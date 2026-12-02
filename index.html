@@ -219,6 +219,23 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #rail button{position:relative}#rail button.nudge::after{content:"";position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:50%;background:#f1c75b;box-shadow:0 0 6px #f1c75b}
 .pfilters,.pall{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}.pall span{font-size:12.5px;color:var(--parch-dim);flex:1 1 100%}
 .ghost.small.on{box-shadow:inset 0 0 0 1px var(--gold);color:var(--gold)}
+#mpBar{position:absolute;left:50%;transform:translateX(-50%);top:72px;z-index:7;display:flex;gap:10px;align-items:center;padding:6px 12px;font-size:13px;max-width:calc(100% - 24px);flex-wrap:wrap;justify-content:center}
+#mpBar .gbtn{margin-left:8px;padding:3px 12px}#mpBar .good{color:#8fc36a;font-weight:700}#mpBar .warn{color:#e0715a}
+.mpdots{display:flex;gap:5px;flex-wrap:wrap}.mpdot{font-size:11.5px;padding:1px 7px;border-radius:9px;background:rgba(0,0,0,.35);border-left:3px solid var(--fc);opacity:.6}.mpdot.on{opacity:1}.mpdot.me{box-shadow:inset 0 0 0 1px var(--gold)}.mpdot.done{color:#8fc36a}
+@media (max-width:700px){#mpBar{top:112px;font-size:12px}}
+.card.mp{max-width:860px}.mpcols{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media (max-width:700px){.mpcols{grid-template-columns:1fr}}
+.mpbox{background:rgba(0,0,0,.18);border:1px solid rgba(201,162,74,.25);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.mprow{display:flex;flex-direction:column;gap:3px;font-size:13px}.mprow span{color:var(--parch-dim)}.mprow select,.mprow input{background:#1d1812;color:var(--parch);border:1px solid var(--gold-dim);border-radius:4px;padding:6px 8px;font:inherit}
+#mpCode{text-transform:uppercase;letter-spacing:.3em;font-size:18px;text-align:center}
+.mpgame{display:block;width:100%;text-align:left;margin:4px 0}.code{font-size:20px;letter-spacing:.25em;color:var(--gold)}
+.mpplayers{display:flex;flex-direction:column;gap:5px}.mpp{display:flex;align-items:center;gap:8px;font-size:13.5px;padding:4px 8px;background:rgba(0,0,0,.2);border-radius:5px}.mpp.me{box-shadow:inset 0 0 0 1px var(--gold-dim)}
+.tag{font-size:11px;padding:1px 6px;border-radius:8px;background:rgba(201,162,74,.2);color:var(--gold)}.tag.tA{background:#2a4e8c}.tag.tB{background:#922c2c;color:#fff}
+.factions.small .fac{padding:6px 8px}.factions.small .fac p{font-size:11.5px}.fac[disabled]{opacity:.45}.warnmsg{color:#e8c06a}
+.optrow{display:flex;align-items:center;gap:10px;font-size:13.5px;margin:2px 0}.optrow span{flex:0 0 120px}.optrow input[type=range]{flex:1;accent-color:var(--gold)}.optrow b{flex:0 0 44px;text-align:right;font-size:12px;color:var(--parch-dim)}
+.optrow.chk span{flex:1}.optrow.chk input{accent-color:var(--gold);width:16px;height:16px}
+.segbtn{display:flex;gap:6px}.segbtn .ghost.small{margin-left:0;flex:1;padding:5px 10px}
+.gopts{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:4px}.gopts label{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;max-width:300px}.gopts input{accent-color:var(--gold);margin-top:3px}.gopts small{display:block;color:var(--parch-dim);font-size:12px}
+#profBox .acct{margin:0}
 .prow{padding:8px 0;border-top:1px solid rgba(160,122,60,.2);display:flex;flex-direction:column;gap:5px}.prow.sel{background:rgba(232,192,106,.07)}
 .prow .ph{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.pname{background:none;border:0;padding:0;color:#fff3d6;font-family:var(--f-title);font-size:15px;cursor:pointer;text-align:left}.pname:hover{color:var(--gold)}
 .ptag{font-size:11px;color:var(--parch-dim);border:1px solid rgba(160,122,60,.4);border-radius:3px;padding:0 4px}
@@ -288,6 +305,8 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <symbol id="i-scroll" viewBox="0 0 24 24"><path fill="currentColor" d="M6 3h12a3 3 0 010 6h-1v10a3 3 0 01-3 3H5a3 3 0 010-6h1zm2 6v2h7V9zm0 4v2h7v-2z"/></symbol>
 <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M11 16h2v2h-2zm1-11a4 4 0 012 7.5c-.8.5-1 .9-1 1.5h-2c0-1.4.6-2.3 1.8-3A2 2 0 1010 9H8a4 4 0 014-4z"/></symbol>
 <symbol id="i-banner" viewBox="0 0 24 24"><path fill="currentColor" d="M5 2h2v20H5zM7 3h13l-3 5 3 5H7z"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="12" cy="7.5" r="4.5"/><path d="M3 22c0-5 4-8 9-8s9 3 9 8z"/></g></symbol>
+<symbol id="i-tower" viewBox="0 0 24 24"><g fill="currentColor"><path d="M7 2h2v2h2V2h2v2h2V2h2v5l-2 2v11h3v2H4v-2h3V9L5 7V2h2z"/></g><path fill="#f1c75b" d="M11 11h2v4h-2z"/></symbol>
 <symbol id="i-gear" viewBox="0 0 24 24"><path fill="currentColor" d="M10 2h4l.6 3 2.4 1 2.6-1.7 2.8 2.8L20.7 9.7l1 2.3 3 .6v4l-3 .6-1 2.4 1.7 2.6-2.8 2.8-2.6-1.7-2.4 1-.6 3h-4l-.6-3-2.4-1-2.6 1.7-2.8-2.8L4.3 19l-1-2.4-3-.6v-4l3-.6 1-2.3L2.6 6.5l2.8-2.8L8 5.4 10.4 4.4z" transform="scale(.85) translate(2 2)"/><circle cx="12" cy="12" r="3" fill="#2a1d10"/></symbol>
 <symbol id="i-castle" viewBox="0 0 24 24"><path fill="currentColor" d="M2 9h2V6h2v3h2V6h2v3h4V6h2v3h2V6h2v3h2v13H2zm8 13v-5a2 2 0 014 0v5zM11 1h2v4h-2zm2 0l4 1.5L13 4z"/></symbol>
 <symbol id="i-t-llanura" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="17" cy="6" r="3"/><path d="M2 20c4-6 8-6 12-3 3-2 5-2 8 0v4H2z"/></g></symbol>
@@ -329,6 +348,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
     <button data-tab="mercado" title="Mercado" aria-label="Mercado"><svg class="ic"><use href="#i-scales"/></svg></button>
     <button data-tab="cronica" title="Crónica" aria-label="Crónica"><svg class="ic"><use href="#i-scroll"/></svg></button>
     <button data-tab="ayuda" title="Cómo jugar" aria-label="Cómo jugar"><svg class="ic"><use href="#i-help"/></svg></button>
+    <button data-tab="opciones" title="Perfil, sonido y vista del mapa" aria-label="Perfil y opciones"><svg class="ic"><use href="#i-user"/></svg></button>
     <div class="zoomgrp"><button id="zin" title="Acercar" aria-label="Acercar">+</button><button id="zout" title="Alejar" aria-label="Alejar">−</button><button id="zfit" title="Ver todo" aria-label="Ver todo el mapa"><svg class="ic"><use href="#i-target"/></svg></button></div>
   </nav>
   <aside id="drawer" class="frame" hidden><div class="dhead"><h3 id="drawerTitle"></h3><button id="drawerClose" aria-label="Cerrar"><svg class="ic"><use href="#i-close"/></svg></button></div><div id="drawerBody"></div></aside>
@@ -732,6 +752,13 @@ function provAt(x, y) { const px = Math.floor(x * RS), py = Math.floor(y * RS); 
 let GEO = null, state = null;
 let NL = 0, SEAZ = [];
 const P = id => id < NL ? state.provs[id] : SEAZ[id - NL];
+// ---------- Jugadores humanos (uno en solitario, varios en multijugador) ----------
+const isHuman = f => !!state && (f === state.player || !!(state.humans && state.humans[f]));
+const humanList = () => FIDS.filter(isHuman);
+const mpMode = () => (state && state.opt && state.opt.mode) || 'single';
+const teamOf = f => { const m = mpMode(); if (m === 'coop') return isHuman(f) ? 'H' : f; if (m === 'teams') return (state.opt.teams && state.opt.teams[f]) || f; return f; };
+// compañeros de equipo: alianza fija, no pueden declararse la guerra
+const locked = (a, b) => a !== b && mpMode() !== 'single' && mpMode() !== 'pvp' && teamOf(a) === teamOf(b);
 const relKey = (a, b) => a < b ? a + '|' + b : b + '|' + a;
 const REL_MAR = { st: 'mar', op: 0 };
 function rel(a, b) { if (a === b) return { st: 'propio' }; if (a === 'mar' || b === 'mar') return REL_MAR; if (a === 'neutral' || b === 'neutral') return { st: 'guerra', neutral: true }; return state.rel[relKey(a, b)]; }
@@ -750,8 +777,8 @@ const turnEq = () => Math.floor(state.time / 6) + 1;
 const fixU = u => { for (const k of UT) if (u[k] == null) u[k] = 0; return u; };
 function newArmy(f, at, u) { const a = { id: state.nextId++, f, u: { ...zero(), ...u }, at, from: null, to: null, prog: 0, path: [] }; state.armies.push(a); return a; }
 
-function newGame(player) {
-  state = { v: 5, seed: WSEED, time: 0, speed: 1, player, provs: [], armies: [], factions: {}, rel: {}, log: [], proposals: [], asked: {}, over: null, nextId: 1, timers: { ai: {}, dip: 6, spawn: 6, check: 1 } };
+function newGame(player, opt) {
+  state = { v: 5, seed: WSEED, time: 0, speed: 1, player, opt: { fog: false, hidden: false, ...(opt || {}) }, seen: {}, provs: [], armies: [], factions: {}, rel: {}, log: [], proposals: [], asked: {}, over: null, nextId: 1, timers: { ai: {}, dip: 6, spawn: 6, check: 1 } };
   SEEDS.forEach((s, i) => {
     const [name, x, y, terrain, owner, cap, ruin, , island, city0] = s;
     const city = !!city0 && owner === 'neutral'; // cada reino arranca solo con su capital como ciudad
@@ -811,7 +838,8 @@ function setCapital(f, id, tag) {
   state.capTag = tag; state.dirty = true;
 }
 function clockStr(t) { const d = Math.floor(t / 24) + 1, h = Math.floor(t % 24); return `Día ${d}, ${String(h).padStart(2, '0')}:00`; }
-function addLog(text, cls = '') { state.log.push({ t: state.time, text, cls }); if (state.log.length > 300) state.log.splice(0, state.log.length - 300); }
+// to: facción (aviso privado), lista de facciones (solo para ellas lleva color) o mapa {facción: clase}
+function addLog(text, cls = '', to) { state.logN = (state.logN || 0) + 1; const e = { t: state.time, text, cls, n: state.logN }; if (to !== undefined && to !== null) e.to = to; state.log.push(e); if (state.log.length > 300) state.log.splice(0, state.log.length - 300); }
 
 // ---------- Economía ----------
 function provProd(p) {
@@ -841,6 +869,9 @@ function provProd(p) {
     out.oro *= 1 + (has(f, 'gremios') ? 0.2 : 0) + (has(f, 'banca') ? 0.25 : 0);
     if (has(f, 'aserr')) out.madera *= 1.2;
     if (has(f, 'minas')) out.hierro *= 1.25;
+    if (has(f, 'u_vega')) out.grano *= 1.4;
+    if (has(f, 'u_forj')) { out.hierro *= 1.4; out.piedra *= 1.6; }
+    if (has(f, 'u_banc')) out.oro *= 1.4;
   }
   if (p.siege) for (const k in out) out[k] *= 0.5;
   return out;
@@ -848,7 +879,7 @@ function provProd(p) {
 function upkeepOf(f) {
   let g = 0;
   for (const a of state.armies) if (a.f === f) g += a.u.lan + a.u.arq + a.u.cab * 2 + (a.u.gua || 0) * 2.5 + a.u.tra * 0.5 + a.u.gal + a.u.nav * 1.5 + (a.u.lev || 0) * 3;
-  return g * (f === 'umbral' ? 0.4 : 0.5) * (has(f, 'intend') ? 0.75 : 1);
+  return g * (f === 'umbral' ? 0.4 : 0.5) * (has(f, 'intend') ? 0.75 : 1) * (has(f, 'u_hues') ? 0.5 : 1);
 }
 // por 6 horas
 function income(f) {
@@ -864,10 +895,11 @@ const popInit = p => p.capital ? 10 : p.city ? 6 : p.ruin ? 1 : 2 + (p.trait ===
 function popCap(p) {
   let c = p.capital ? 20 : p.city ? 14 : 5;
   c += 2 * (p.b.prod || 0) + (p.b.mercado || 0);
+  if (p.owner && p.owner !== 'neutral' && state && state.factions[p.owner]) { if (has(p.owner, 'u_vega') && p.terrain === 'llanura') c += 3; if (has(p.owner, 'u_sauc')) c += 2; }
   if (p.trait === 'fertil') c += 3; if (p.trait === 'santuario') c += 2; if (p.trait === 'arido') c -= 2; if (p.trait === 'pantano') c -= 1;
   return Math.max(2, c);
 }
-const popGrowth = p => { const P0 = p.pop ?? popInit(p), cap = popCap(p); if (P0 >= cap) return 0; return (0.03 * P0 * (1 - P0 / cap) + 0.02) * (p.trait === 'fertil' ? 1.5 : 1) * (p.owner !== 'neutral' && hasWonder(p.owner, 'santua') ? 1.6 : 1) * (p.siege ? 0 : 1) * (p.owner !== 'neutral' && state.factions[p.owner] && state.factions[p.owner].res.grano <= 0 ? 0 : 1); };
+const popGrowth = p => { const P0 = p.pop ?? popInit(p), cap = popCap(p); if (P0 >= cap) return 0; return (0.03 * P0 * (1 - P0 / cap) + 0.02) * (p.trait === 'fertil' ? 1.5 : 1) * (p.owner !== 'neutral' && hasWonder(p.owner, 'santua') ? 1.6 : 1) * (p.owner !== 'neutral' && has(p.owner, 'u_sauc') ? 1.6 : 1) * (p.siege ? 0 : 1) * (p.owner !== 'neutral' && state.factions[p.owner] && state.factions[p.owner].res.grano <= 0 ? 0 : 1); };
 const popSpeed = p => Math.max(0.5, Math.min(2.2, 0.4 + (p.pop ?? popInit(p)) / 12));
 const popNeed = (t, n) => POP_COST[t] * n;
 const popOk = (p, t, n) => (p.pop ?? popInit(p)) - popNeed(t, n) >= 1 - 1e-9;
@@ -876,16 +908,18 @@ function unitCost(f, t, n = 1) {
   const c = { ...U[t].cost }; for (const k in c) c[k] = Math.round(c[k] * UNIT_COST_X);
   if (RACE(f) === 'marcas' && t === 'cab') for (const k in c) c[k] = Math.round(c[k] * 0.7);
   if (f === 'umbral') c.grano = Math.round(c.grano * 0.75);
+  if (isShip(t) && f && state && state.factions[f] && has(f, 'u_cors')) for (const k in c) c[k] = Math.round(c[k] * 0.7);
   for (const k in c) c[k] *= n;
   return c;
 }
-const unitTime = (t, n, f, p) => U[t].time * UNIT_TIME_X * (1 + 0.7 * (n - 1)) * (f && has(f, 'levas') ? 0.7 : 1) * (p && p.trait === 'caballos' && t === 'cab' ? 0.6 : 1) * (p && p.trait === 'puerto' && isShip(t) ? 0.7 : 1);
+const unitTime = (t, n, f, p) => U[t].time * UNIT_TIME_X * (1 + 0.7 * (n - 1)) * (f && has(f, 'levas') ? 0.7 : 1) * (f && (t === 'lan' || t === 'cab') && has(f, 'u_hues') ? 0.5 : 1) * (p && p.trait === 'caballos' && t === 'cab' ? 0.6 : 1) * (p && p.trait === 'puerto' && isShip(t) ? 0.7 : 1);
 const BLD = {
   prod:    { n: 'Granjas y talleres', max: 5, d: '+40 % de producción por nivel', cost: l => ({ madera: 20 + 15 * l, oro: 12 + 12 * l }), time: l => 10 + 8 * l },
   mercado: { n: 'Mercado', max: 3, city: true, d: '+3 de oro cada 6 h por nivel', cost: l => ({ madera: 25 + 15 * l, oro: 20 + 20 * l }), time: l => 14 + 8 * l },
   muro:    { n: 'Murallas', max: 5, d: 'Más defensa y asedios más largos. Dos provincias tuyas vecinas con murallas comparten el muro y resisten más', cost: l => ({ piedra: 70 + 55 * l, madera: 15 + 10 * l, oro: 10 + 10 * l }), time: l => 12 + 8 * l },
   cuartel: { n: 'Cuartel', max: 1, city: true, d: 'Permite reclutar lanceros y arqueros. Solo en ciudades', cost: () => ({ madera: 30, oro: 20 }), time: () => 12 },
   establo: { n: 'Establos', max: 1, city: true, need: 'cuartel', d: 'Permite reclutar caballería', cost: () => ({ madera: 35, oro: 30, grano: 20 }), time: () => 16 },
+  atalaya: { n: 'Atalaya', max: 1, fog: true, d: 'Torre de vigía: con niebla de guerra ves a 3 provincias de distancia', cost: () => ({ madera: 40, piedra: 25, oro: 15 }), time: () => 10 },
   puerto:  { n: 'Astillero', max: 2, coast: true, d: 'Construye barcos: transportes y galeras. Nivel 2: carracas', cost: l => ({ madera: 40 + 30 * l, oro: 25 + 20 * l }), time: l => 18 + 10 * l },
   ciudad:  { n: 'Fundar ciudad', max: 1, village: true, d: 'La aldea crece a ciudad: más oro y grano, permite mercado y establos', cost: () => ({ madera: 70, oro: 60, grano: 50, piedra: 30 }), time: () => 36 },
   supermuro:      { n: 'Supermuralla', max: 1, capSuper: true, d: 'Segunda muralla colosal alrededor de la capital: +60 % de defensa y asedios el doble de largos, además de las murallas normales', cost: () => ({ piedra: 300, hierro: 80, oro: 160, madera: 60 }), time: () => 90 },
@@ -896,8 +930,8 @@ const BLD = {
   coloso:  { n: 'Coloso de Bronce', max: 1, wonder: true, d: 'Maravilla: +30 % de oro en todo el reino', cost: () => ({ piedra: 140, hierro: 120, oro: 160 }), time: () => 70 },
   bastion: { n: 'Bastión Eterno', max: 1, wonder: true, d: 'Maravilla: todas tus murallas defienden un 25 % más', cost: () => ({ piedra: 220, hierro: 80, oro: 140 }), time: () => 70 },
 };
-// maravillas: solo en ciudades con 18 mil habitantes o más, una por ciudad y dos por reino
-const WONDERS = Object.keys(BLD).filter(k => BLD[k].wonder), WONDER_POP = 18, WONDER_MAX = 2;
+// maravillas: solo en ciudades con 15 mil habitantes o más, una por ciudad y dos por reino
+const WONDERS = Object.keys(BLD).filter(k => BLD[k].wonder), WONDER_POP = 15, WONDER_MAX = 2;
 const wonderAt = p => WONDERS.find(k => p.b[k] || queuedBuild(p, k));
 const wonderCount = f => state.provs.reduce((n, p) => n + (p.owner === f ? WONDERS.filter(k => p.b[k] || queuedBuild(p, k)).length : 0), 0);
 const hasWonder = (f, k) => state.provs.some(p => p.owner === f && p.b[k]);
@@ -933,16 +967,18 @@ function buildCost(p, k) {
   const b = BLD[k], l = bLvl(p, k), mx = b.max + (k === 'prod' && has(p.owner, 'ingen') ? 1 : 0);
   if (!b || l >= mx || (b.city && !isCity(p)) || (b.village && isCity(p)) || (b.need && !p.b[b.need] && !p.capital) || (b.coast && !p.coast)) return null;
   if (k === 'ciudad' && !queuedBuild(p, 'ciudad') && !cityRoom(p.owner)) return null;
+  if (b.fog && !(state.opt && (state.opt.fog || state.opt.hidden))) return null;
   if (b.wonder && wonderBlock(p, k)) return null;
   if (b.capSuper && superBlock(p, k)) return null;
   const c = b.cost(l); if (has(p.owner, 'mamp')) for (const r in c) c[r] = Math.round(c[r] * 0.75);
+  if (has(p.owner, 'u_yunq')) for (const r in c) c[r] = Math.round(c[r] * 0.6);
   if (k === 'puerto' && p.trait === 'puerto') for (const r in c) c[r] = Math.round(c[r] * 0.5);
   return c;
 }
-const buildTime = (p, k) => BLD[k].time(bLvl(p, k)) * (has(p.owner, 'mamp') ? 0.75 : 1);
+const buildTime = (p, k) => BLD[k].time(bLvl(p, k)) * (has(p.owner, 'mamp') ? 0.75 : 1) * (has(p.owner, 'u_yunq') ? 0.6 : 1);
 const afford = (res, c) => Object.keys(c).every(k => res[k] >= c[k] - 1e-9);
 const pay = (res, c) => { for (const k in c) res[k] -= c[k]; };
-const canRecruit = (p, t) => t === 'gua' ? !!p.b.supercuartel : t === 'lev' ? !!p.b.superastillero : isShip(t) ? (p.b.puerto || 0) >= (t === 'nav' ? 2 : 1) : (p.capital || (!!p.b.cuartel && isCity(p))) && (t !== 'cab' || p.capital || !!p.b.establo);
+const canRecruit = (p, t) => t === 'gua' ? !!p.b.supercuartel : t === 'lev' ? !!p.b.superastillero || ((p.b.puerto || 0) >= 2 && p.owner !== 'neutral' && has(p.owner, 'u_levi')) : isShip(t) ? (p.b.puerto || 0) >= (t === 'nav' ? 2 : 1) : (p.capital || (!!p.b.cuartel && isCity(p))) && (t !== 'cab' || p.capital || !!p.b.establo);
 const queuedBuild = (p, k) => p.queue.some(q => q.kind === 'build' && q.k === k);
 function queueUnit(f, p, t, n) {
   const c = unitCost(f, t, n); if (!afford(state.factions[f].res, c) || !canRecruit(p, t) || p.owner !== f || !popOk(p, t, n)) return false;
@@ -964,7 +1000,7 @@ const TRADE = 3;
 function trade(f, from, to, give) {
   const r = state.factions[f].res; give = Math.min(give, Math.floor(r[from])); give -= give % TRADE;
   if (from === to || give <= 0) return 0;
-  const rate = has(f, 'banca') ? 2 : TRADE; give -= give % rate; if (give <= 0) return 0; r[from] -= give; r[to] += give / rate; return give / rate;
+  const rate = has(f, 'u_banc') ? 1 : has(f, 'banca') ? 2 : TRADE; give -= give % rate; if (give <= 0) return 0; r[from] -= give; r[to] += give / rate; return give / rate;
 }
 function aiTrade(f) {
   const r = state.factions[f].res;
@@ -994,6 +1030,25 @@ const TECH = {
   intend:   { n: 'Intendencia', br: 'log', tier: 2, req: ['caminos'], cost: { oro: 60, grano: 40 }, t: 24, d: '−25 % de mantenimiento de tropas' },
   naves:    { n: 'Cartas náuticas', br: 'log', tier: 2, req: ['caminos'], cost: { oro: 70, madera: 60 }, t: 30, d: 'Barcos un 20 % más rápidos y galeras +1 de ataque' },
   embarque: { n: 'Embarque de tropas', br: 'log', tier: 3, req: ['naves'], cost: { oro: 120, madera: 60 }, t: 40, d: 'Las tropas cruzan el mar sin barcos, a menos de la mitad de velocidad que un transporte' },
+  // ---- únicas: cada reino tiene una temprana (tier 1) y una tardía (tier 3, pide 5 investigaciones) ----
+  u_cab:    { n: 'Caballeros de la Corona', br: 'uni', only: 'aldric', tier: 1, cost: { oro: 60, hierro: 40 }, t: 20, d: 'Caballería +2 de ataque y +1 de defensa' },
+  u_coro:   { n: 'Derecho de Coronación', br: 'uni', only: 'aldric', tier: 3, reqN: 5, cost: { oro: 180, piedra: 60 }, t: 48, d: 'Te coronas en Valcorona con el 30 % del mapa en vez del 40 %, y +3 de prestigio por ciudad' },
+  u_vega:   { n: 'Vegas de Varn', br: 'uni', only: 'varn', tier: 1, cost: { oro: 50, madera: 40 }, t: 20, d: '+40 % de grano y +3 de población máxima en llanuras' },
+  u_hues:   { n: 'Hueste de las Marcas', br: 'uni', only: 'varn', tier: 3, reqN: 5, cost: { oro: 170, grano: 120 }, t: 48, d: 'Mantenimiento de tropas a la mitad y lanceros y caballería se entrenan el doble de rápido' },
+  u_send:   { n: 'Sendas del Bosque', br: 'uni', only: 'thalyr', tier: 1, cost: { oro: 50, madera: 40 }, t: 20, d: 'Tus ejércitos marchan un 25 % más rápido (50 % en bosques)' },
+  u_nieb:   { n: 'Arcos de Niebla', br: 'uni', only: 'thalyr', tier: 3, reqN: 5, cost: { oro: 180, madera: 100 }, t: 48, d: 'Arqueros +3 de ataque y +1 de defensa' },
+  u_sauc:   { n: 'Cantos de los Sauces', br: 'uni', only: 'eldwen', tier: 1, cost: { oro: 50, grano: 40 }, t: 20, d: 'La población crece un 60 % más rápido y +2 de población máxima en todas tus provincias' },
+  u_velo:   { n: 'Velo de Eldwen', br: 'uni', only: 'eldwen', tier: 3, reqN: 5, cost: { oro: 180, madera: 80 }, t: 48, d: 'Todas tus provincias defienden un 35 % más y los invasores pierden moral el doble de rápido' },
+  u_forj:   { n: 'Forjas Profundas', br: 'uni', only: 'khardun', tier: 1, cost: { oro: 50, hierro: 30 }, t: 20, d: '+40 % de hierro y +60 % de piedra' },
+  u_mart:   { n: 'Martillo de Khar', br: 'uni', only: 'khardun', tier: 3, reqN: 5, cost: { oro: 170, hierro: 120 }, t: 48, d: 'Lanceros +2 de ataque y +2 de defensa; máquinas de asedio el doble de eficaces' },
+  u_runa:   { n: 'Murallas Rúnicas', br: 'uni', only: 'durnhal', tier: 1, cost: { oro: 50, piedra: 40 }, t: 20, d: 'Tus murallas defienden un 50 % más' },
+  u_yunq:   { n: 'Yunque Eterno', br: 'uni', only: 'durnhal', tier: 3, reqN: 5, cost: { oro: 170, piedra: 100 }, t: 48, d: 'Obras un 40 % más baratas y rápidas' },
+  u_cors:   { n: 'Patente de Corso', br: 'uni', only: 'myrr', tier: 1, cost: { oro: 60, madera: 40 }, t: 20, d: 'Barcos un 30 % más baratos y galeras +2 de ataque' },
+  u_banc:   { n: 'Banca de Myrr', br: 'uni', only: 'myrr', tier: 3, reqN: 5, cost: { oro: 200 }, t: 48, d: '+40 % de oro y el mercado cambia 1 por 1' },
+  u_mare:   { n: 'Señores de las Mareas', br: 'uni', only: 'saltmar', tier: 1, cost: { oro: 50, madera: 50 }, t: 20, d: 'Barcos un 40 % más rápidos' },
+  u_levi:   { n: 'Flota Leviatán', br: 'uni', only: 'saltmar', tier: 3, reqN: 5, cost: { oro: 190, madera: 120 }, t: 48, d: 'Leviatanes en cualquier astillero de nivel 2 y +25 % de fuerza en el mar' },
+  u_ceni:   { n: 'Ceniza Viva', br: 'uni', only: 'umbral', tier: 1, cost: { oro: 40, grano: 60 }, t: 20, d: 'Los refuerzos de la ceniza llegan un 50 % más numerosos' },
+  u_ecli:   { n: 'Eclipse', br: 'uni', only: 'umbral', tier: 3, reqN: 5, cost: { oro: 160, hierro: 80 }, t: 48, d: 'Todas tus tropas +20 % de ataque y defensa' },
   levas:    { n: 'Levas reales', br: 'log', tier: 3, req: ['intend', 'naves'], cost: { oro: 130, grano: 80 }, t: 40, d: 'Reclutamiento un 30 % más rápido' },
 };
 // las investigaciones cuestan caro: mucho oro y una buena parte de otros recursos
@@ -1002,11 +1057,15 @@ for (const k in TECH) { const T = TECH[k], c = T.cost; for (const r in c) c[r] =
 const techCost = (f, k) => { const n = Object.keys((state.factions[f] && state.factions[f].tech) || {}).length, c = {}; for (const r in TECH[k].cost) c[r] = Math.round(TECH[k].cost[r] * (1 + 0.5 * n) / 5) * 5; return c; };
 for (const k in TECH) TECH[k].t = Math.round(TECH[k].t * 1.4);
 const BRANCH = { eco: 'Economía'
-, ind: 'Industria', mil: 'Ejército', log: 'Logística' };
+, ind: 'Industria', mil: 'Ejército', log: 'Logística', uni: 'Única del reino' };
+const techFor = (f, k) => !TECH[k].only || TECH[k].only === f;
+const techN = f => Object.keys((state.factions[f] && state.factions[f].tech) || {}).length;
 const has = (f, k) => !!(state.factions[f] && state.factions[f].tech && state.factions[f].tech[k]);
 function techState(f, k) {
   const fs = state.factions[f]; if (has(f, k)) return 'hecho';
   if (fs.study && fs.study.k === k) return 'curso';
+  if (!techFor(f, k)) return 'ajena';
+  if (TECH[k].reqN && techN(f) < TECH[k].reqN) return 'bloq';
   return (TECH[k].req || []).every(r => has(f, r)) ? 'libre' : 'bloq';
 }
 function startResearch(f, k) {
@@ -1034,6 +1093,7 @@ function techAdvice(f) {
   if (building >= 2) add('mamp', 2.2, 'estás construyendo mucho: obras más rápidas y baratas');
   if (coastal && noFront) { add('naves', 3, 'no tienes frontera por tierra: el mar es tu camino'); add('embarque', 3, 'sin frontera por tierra, tus tropas podrán cruzar el mar'); }
   if (mine.length >= 10) add('caminos', 1.8, 'tu reino es grande: ejércitos más rápidos');
+  for (const k of opts) if (TECH[k].only) add(k, TECH[k].tier === 1 ? 2.2 : 2.8, 'es la investigación única de tu reino: un beneficio que nadie más tiene');
   if (army > 250) add('intend', 2, 'tienes un ejército grande: menos mantenimiento');
   if (army > 200) add('levas', 1.6, 'reclutas mucho: reclutamiento más rápido');
   const best = opts.sort((a, b) => sc[b] - sc[a])[0];
@@ -1043,7 +1103,7 @@ function stepResearch(dt) {
   for (const f of FIDS) {
     const fs = state.factions[f]; if (!fs.alive || !fs.study) continue;
     fs.study.left -= dt * (hasWonder(f, 'biblio') ? 1.35 : 1);
-    if (fs.study.left <= 0) { const k = fs.study.k; fs.tech[k] = true; fs.study = null; if (f === state.player) { const nx = techAdvice(f); addLog(`Investigación terminada: ${TECH[k].n}. ${TECH[k].d}.${nx ? ` Sugerencia: sigue con ${TECH[nx.k].n}.` : ''}`, 'good'); } }
+    if (fs.study.left <= 0) { const k = fs.study.k; fs.tech[k] = true; fs.study = null; if (isHuman(f)) { const nx = techAdvice(f); addLog(`Investigación terminada: ${TECH[k].n}. ${TECH[k].d}.${nx ? ` Sugerencia: sigue con ${TECH[nx.k].n}.` : ''}`, 'good', f); } }
   }
 }
 function aiResearch(f) {
@@ -1065,7 +1125,12 @@ function statOf(t, stat, f) {
     if (t === 'arq' && stat === 'atk' && has(f, 'arco')) v += 1;
     if (t === 'cab' && stat === 'atk' && has(f, 'herr')) v += 1;
     if (t === 'gal' && stat === 'atk' && has(f, 'naves')) v += 1;
+    if (t === 'cab' && has(f, 'u_cab')) v += stat === 'atk' ? 2 : 1;
+    if (t === 'arq' && has(f, 'u_nieb')) v += stat === 'atk' ? 3 : 1;
+    if (t === 'lan' && has(f, 'u_mart')) v += 2;
+    if (t === 'gal' && stat === 'atk' && has(f, 'u_cors')) v += 2;
     if (has(f, 'veter')) v *= 1.15;
+    if (has(f, 'u_ecli')) v *= 1.2;
   }
   return v;
 }
@@ -1078,6 +1143,7 @@ function power(us, them, stat, f, sea = false) {
     if (tot) m += 0.5 * (them[U[k].strong] || 0) / tot - 0.3 * (them[U[k].weak] || 0) / tot;
     p += us[k] * statOf(k, stat, f) * m * (sea ? (isShip(k) ? 1 : 0.2) : (isShip(k) ? 0.25 : 1));
   }
+  if (sea && f && state && state.factions[f] && has(f, 'u_levi')) p *= 1.25;
   return p;
 }
 // vecinas propias que también tienen murallas: comparten el muro
@@ -1087,13 +1153,28 @@ function defMult(q, f = q.owner) {
   if (q.sea) return 1;
   if (f !== q.owner) return m; // defender fuera de su tierra: solo terreno
   if (RACE(q.owner) === 'thalyr' && q.terrain === 'bosque') m *= 1.25;
-  m *= 1 + (RACE(q.owner) === 'durn' ? 0.27 : 0.18) * q.b.muro * (q.b.muro && hasWonder(q.owner, 'bastion') ? 1.25 : 1);
+  m *= 1 + (RACE(q.owner) === 'durn' ? 0.27 : 0.18) * q.b.muro * (q.b.muro && hasWonder(q.owner, 'bastion') ? 1.25 : 1) * (has(q.owner, 'u_runa') ? 1.5 : 1);
+  if (has(q.owner, 'u_velo')) m *= 1.35;
   if (q.b.muro) m *= 1 + 0.1 * wallLinks(q);
   if (q.capital) m *= 1.15;
   if (q.b.supermuro) m *= 1.6;
   if (q.trait === 'santuario') m *= 1.15;
   return m;
 }
+// ---------- Niebla de guerra y mapa oculto ----------
+// ves tus provincias y las vecinas, alrededor de tus ejércitos, 2 alrededor de la capital y 3 alrededor de una atalaya; los aliados comparten lo que ven
+const ATALAYA_R = 3;
+function friendsOf(f) { const out = [f]; for (const g of FIDS) if (g !== f && state.factions[g] && state.factions[g].alive && rel(f, g).st === 'alianza') out.push(g); return out; }
+function visibleSet(f) {
+  const fr = friendsOf(f), vis = new Uint8Array(GEO.adj.length), q = [];
+  const seed = (id, r) => { if (id == null || id < 0) return; if (vis[id] < r + 1) { vis[id] = r + 1; q.push(id); } };
+  for (const p of state.provs) if (fr.includes(p.owner)) seed(p.id, p.b.atalaya ? ATALAYA_R : p.capital ? 2 : 1);
+  for (const a of state.armies) if (fr.includes(a.f)) { seed(a.at !== null ? a.at : a.to, 1); if (a.at === null) seed(a.from, 1); }
+  for (let i = 0; i < q.length; i++) { const id = q[i], r = vis[id] - 1; if (r <= 0) continue; for (const n of GEO.adj[id]) if (vis[n] < r) { vis[n] = r; q.push(n); } }
+  return vis;
+}
+// mapa oculto: lo que alguna vez viste queda descubierto
+function markSeen(f, vis) { const s = state.seen[f] || (state.seen[f] = []); let ch = false; for (let i = 0; i < vis.length; i++) if (vis[i] && !s[i]) { s[i] = 1; ch = true; } return ch; }
 const fname = f => f === 'neutral' ? 'los neutrales' : F[f].name;
 // ---------- Defensa, máquinas y logística de asedio ----------
 const ENG_MAX = 3, ENG_COST = { madera: 160, hierro: 70, oro: 40 }, ENG_TIME = 10, SIEGE_FOOD = 0.12;
@@ -1132,12 +1213,12 @@ function stepEngines(dt) {
     if (!a.engB) continue;
     if (a.at === null || a.path.length || P(a.at).owner !== a.f) continue; // la obra se pausa si el ejército se mueve
     a.engB -= dt;
-    if (a.engB <= 0) { delete a.engB; a.eng = Math.min(ENG_MAX, (a.eng || 0) + 1); if (a.f === state.player) addLog(`Lista una máquina de asedio en ${P(a.at).name} (${a.eng} en ese ejército).`, 'me'); }
+    if (a.engB <= 0) { delete a.engB; a.eng = Math.min(ENG_MAX, (a.eng || 0) + 1); if (isHuman(a.f)) addLog(`Lista una máquina de asedio en ${P(a.at).name} (${a.eng} en ese ejército).`, 'me', a.f); }
   }
 }
 function aiEngines() {
   for (const f of FIDS) {
-    if (f === state.player || f === 'umbral' || !state.factions[f].alive) continue;
+    if (isHuman(f) || f === 'umbral' || !state.factions[f].alive) continue;
     if (!FIDS.some(g => g !== f && state.factions[g].alive && hostile(f, g))) continue;
     for (const a of state.armies) if (a.f === f && count(a.u) >= 8 && !engBlock(a) && (a.eng || 0) < 2 && Math.random() < 0.05) buyEngine(a);
   }
@@ -1155,7 +1236,7 @@ function applyDamage(list, lost, sea = false) {
 const armySpeed = a => { const ks = LANDU.filter(k => a.u[k] > 0.01); return (ks.length ? Math.min(...ks.map(k => U[k].spd), 1.7) : 1) * (a.eng ? 0.8 : 1); };
 function seaSpeed(a) {
   const ks = SHIPU.filter(k => a.u[k] > 0.01), v = ks.length ? Math.min(...ks.map(k => U[k].spd)) : EMB_SPD;
-  return (landN(a.u) > capOf(a.u) + 0.01 ? Math.min(v, EMB_SPD) : v) * (has(a.f, 'naves') ? 1.2 : 1);
+  return (landN(a.u) > capOf(a.u) + 0.01 ? Math.min(v, EMB_SPD) : v) * (has(a.f, 'naves') ? 1.2 : 1) * (has(a.f, 'u_mare') ? 1.4 : 1);
 }
 // ¿puede este ejército hacerse a la mar? con transportes suficientes, o con la investigación Embarque
 function canSail(f, u) { const L = landN(u), S = shipN(u); if (S >= 0.5 && L <= capOf(u) + 0.01) return true; return L >= 0.5 && has(f, 'embarque'); }
@@ -1208,7 +1289,7 @@ function stepOrders() {
     while (next === a.at && a.ord.length) next = a.ord.shift();
     if (next === a.at) continue;
     if (!orderMove(a, next)) {
-      if (a.f === state.player) addLog(`Un ejército en ${p.name} no encuentra camino hacia ${P(next).name}; se cancelan sus órdenes.`, 'bad');
+      if (isHuman(a.f)) addLog(`Un ejército en ${p.name} no encuentra camino hacia ${P(next).name}; se cancelan sus órdenes.`, 'bad', a.f);
       a.ord = [];
     }
   }
@@ -1232,7 +1313,7 @@ function readyToGo(a, dt) {
   }
   const n = landN(a.u), up = kind === 'up', c = embCost(n, up), fs = state.factions[a.f];
   if (fs && !afford(fs.res, c)) {
-    if (a.f === state.player && (!a.embWarn || state.time - a.embWarn > 6)) { a.embWarn = state.time; addLog(`Faltan recursos para ${up ? 'embarcar' : 'desembarcar'} ${Math.ceil(n)} tropas en ${P(a.at).name}: ${Object.keys(c).map(r => c[r] + ' de ' + RES_N[r].toLowerCase()).join(', ')}.`, 'bad'); }
+    if (isHuman(a.f) && (!a.embWarn || state.time - a.embWarn > 6)) { a.embWarn = state.time; addLog(`Faltan recursos para ${up ? 'embarcar' : 'desembarcar'} ${Math.ceil(n)} tropas en ${P(a.at).name}: ${Object.keys(c).map(r => c[r] + ' de ' + RES_N[r].toLowerCase()).join(', ')}.`, 'bad', a.f); }
     return false;
   }
   if (fs) pay(fs.res, c);
@@ -1276,7 +1357,7 @@ function stepMove(dt) {
       continue;
     }
     const A = P(a.from), B = P(a.to), L = Math.hypot(B.x - A.x, B.y - A.y) || 1;
-    const v = A.sea || B.sea ? MARCH * seaSpeed(a) : MARCH * armySpeed(a) * TER[B.terrain].spd * (B.trait === 'pantano' ? 0.7 : 1) * (has(a.f, 'caminos') ? 1.15 : 1);
+    const v = A.sea || B.sea ? MARCH * seaSpeed(a) : MARCH * armySpeed(a) * TER[B.terrain].spd * (B.trait === 'pantano' ? 0.7 : 1) * (has(a.f, 'caminos') ? 1.15 : 1) * (has(a.f, 'u_send') ? (B.terrain === 'bosque' ? 1.5 : 1.25) : 1);
     a.prog += v * dt / L;
     if (a.prog >= 1) {
       a.at = a.to; a.from = a.to = null; a.prog = 0;
@@ -1311,6 +1392,7 @@ function stepMorale(dt) {
     else d = -0.012 * (hops - 2);             // cuanto más lejos, peor
     if (far > 900) d -= 0.008 * Math.min(3, (far - 900) / 300); // muy lejos de la capital
     if (has(a.f, 'intend')) d = d < 0 ? d * 0.7 : d;
+    if (d < 0 && a.at !== null && P(a.at).owner !== a.f && P(a.at).owner !== 'neutral' && has(P(a.at).owner, 'u_velo')) d *= 2;
     a.mor = Math.max(0.3, Math.min(1, a.mor + d * dt));
   }
 }
@@ -1332,12 +1414,11 @@ function stepCombat(dt) {
       const sA = fa === p.owner ? power(uA, uB, 'def', fa) * defMult(p) : power(uA, uB, 'atk', fa, sea) * (fb === p.owner ? 1 : defMult(p, fa) * 0.5 + 0.5);
       const sB = fb === p.owner ? power(uB, uA, 'def', fb) * defMult(p) : power(uB, uA, 'atk', fb, sea) * (fa === p.owner ? 1 : defMult(p, fb) * 0.5 + 0.5);
       const K = 0.065 * dt * rnd(0.85, 1.15), mA = 0.4 + 0.6 * moraleOf(A), mB = 0.4 + 0.6 * moraleOf(B);
-      const eA = fa !== p.owner && p.b.muro ? 1 + 0.1 * engAt(pid, fa) : 1, eB = fb !== p.owner && p.b.muro ? 1 + 0.1 * engAt(pid, fb) : 1;
+      const eA = fa !== p.owner && p.b.muro ? 1 + 0.1 * engAt(pid, fa) * (has(fa, 'u_mart') ? 2 : 1) : 1, eB = fb !== p.owner && p.b.muro ? 1 + 0.1 * engAt(pid, fb) * (has(fb, 'u_mart') ? 2 : 1) : 1;
       applyDamage(B, sA * mA * eA * K, sea); applyDamage(A, sB * mB * eB * K, sea);
       fought = true;
       if (!p.battle || state.time - p.battle > 6) {
-        const me = fa === state.player || fb === state.player;
-        addLog(`${sea ? 'Batalla naval' : 'Batalla'} en ${p.name}: ${fname(fa)} contra ${fname(fb)}.`, me ? 'me' : '');
+        addLog(`${sea ? 'Batalla naval' : 'Batalla'} en ${p.name}: ${fname(fa)} contra ${fname(fb)}.`, 'me', [fa, fb]);
       }
       p.battle = state.time;
     }
@@ -1380,7 +1461,7 @@ function neutralRaids() {
       .sort((a, b) => defenseAt(a, 'neutral') - defenseAt(b, 'neutral'))[0];
     if (!tg) continue;
     const raid = splitArmy(g, 0.6); if (!raid) continue; raid.home = p.id;
-    if (orderMove(raid, tg.id)) { n++; if (tg.owner === state.player) addLog(`¡Incursión! ${p.trait === 'bandidos' ? 'Bandidos' : 'Hombres libres'} de ${p.name} atacan ${tg.name}.`, 'bad'); }
+    if (orderMove(raid, tg.id)) { n++; if (isHuman(tg.owner)) addLog(`¡Incursión! ${p.trait === 'bandidos' ? 'Bandidos' : 'Hombres libres'} de ${p.name} atacan ${tg.name}.`, 'bad', tg.owner); }
     else { for (const k of UT) g.u[k] += raid.u[k]; raid.u = zero(); }
   }
 }
@@ -1390,7 +1471,7 @@ function capture(p, f) {
     for (const k of RES) { loot[k] = Math.round(R[k] * 0.12); R[k] -= loot[k]; }
     if (p.b.prod > 0 && Math.random() < 0.5) p.b.prod--; p.pop = Math.max(1, (p.pop ?? popInit(p)) * 0.9);
     state.raids = (state.raids || 0) + 1; state.dirty = true;
-    addLog(`Los saqueadores arrasan ${p.name} y se llevan ${loot.oro} de oro y ${loot.grano} de grano.`, old === state.player ? 'bad' : '');
+    addLog(`Los saqueadores arrasan ${p.name} y se llevan ${loot.oro} de oro y ${loot.grano} de grano.`, '', { [old]: 'bad' });
     for (const a of state.armies) if (a.f === 'neutral' && a.at === p.id) {
       const h = a.home ?? GEO.adj[p.id].find(i => i < NL && P(i).owner === 'neutral');
       if (h == null || P(h).owner !== 'neutral' || !orderMove(a, h)) a.u = zero();
@@ -1398,9 +1479,8 @@ function capture(p, f) {
     return;
   }
   const old = p.owner; p.owner = f; p.siege = null; p.queue = []; p.pop = Math.max(1, (p.pop ?? popInit(p)) * 0.75); p.b.muro = Math.max(0, p.b.muro - 1); p.b.prod = Math.max(0, p.b.prod - 1); state.dirty = true;
-  const me = f === state.player || old === state.player;
-  addLog(`${F[f].name} toma ${p.name}${old === 'neutral' ? '' : ' de ' + F[old].name}.`, me ? (f === state.player ? 'good' : 'bad') : '');
-  if (p.capital && old !== 'neutral') addLog(`¡Cae la capital ${p.name}! El estandarte de ${F[old].name} arde.`, me ? (f === state.player ? 'good' : 'bad') : 'me');
+  addLog(`${F[f].name} toma ${p.name}${old === 'neutral' ? '' : ' de ' + F[old].name}.`, '', { [f]: 'good', [old]: 'bad' });
+  if (p.capital && old !== 'neutral') addLog(`¡Cae la capital ${p.name}! El estandarte de ${F[old].name} arde.`, 'me', { [f]: 'good', [old]: 'bad' });
 }
 function mergeIdle() {
   const seen = new Map();
@@ -1420,7 +1500,7 @@ function stepEconomy(dt) {
     if (fs.res.grano < 0) {
       fs.res.grano = 0;
       for (const a of state.armies) if (a.f === f) for (const k of UT) a.u[k] *= 1 - 0.03 * dt;
-      if (f === state.player && (!state.hungerLog || state.time - state.hungerLog > 12)) { state.hungerLog = state.time; addLog('Hambre en el reino: sin grano, tus tropas desertan poco a poco.', 'bad'); }
+      if (isHuman(f) && (!fs.hungerLog || state.time - fs.hungerLog > 12)) { fs.hungerLog = state.time; addLog('Hambre en el reino: sin grano, tus tropas desertan poco a poco.', 'bad', f); }
     }
   }
   for (const p of state.provs) {
@@ -1434,12 +1514,12 @@ function stepEconomy(dt) {
         let a = state.armies.find(x => x.at === p.id && x.f === p.owner && !x.path.length);
         if (!a) a = newArmy(p.owner, p.id, zero());
         a.u[q.t] += q.n;
-        if (p.owner === state.player) addLog(`${q.n} ${U[q.t].n.toLowerCase()} ${isShip(q.t) ? 'botados' : 'listos'} en ${p.name}.`, 'good');
+        if (isHuman(p.owner)) addLog(`${q.n} ${U[q.t].n.toLowerCase()} ${isShip(q.t) ? 'botados' : 'listos'} en ${p.name}.`, 'good', p.owner);
       } else {
         if (q.k === 'ciudad') { p.city = true; p.pop = Math.max(p.pop, 4); p.b.muro = Math.max(1, p.b.muro); } else if (BLD[q.k].max === 1) p.b[q.k] = 1; else p.b[q.k] = (p.b[q.k] || 0) + 1;
-        if (BLD[q.k] && BLD[q.k].capSuper && p.owner === state.player) addLog(`¡${BLD[q.k].n} terminado en ${p.name}!`, 'good');
-        else if (BLD[q.k] && BLD[q.k].wonder) addLog(`${p.owner === state.player ? '¡' : ''}${F[p.owner].name} termina una maravilla en ${p.name}: ${BLD[q.k].n}!`, p.owner === state.player ? 'good' : 'me');
-        else if (p.owner === state.player) addLog(q.k === 'ciudad' ? `${p.name} ya es una ciudad.` : `Obra terminada en ${p.name}: ${BLD[q.k].n.toLowerCase()}${BLD[q.k].max > 1 ? ' nivel ' + p.b[q.k] : ''}.`, 'good');
+        if (BLD[q.k] && BLD[q.k].capSuper && isHuman(p.owner)) addLog(`¡${BLD[q.k].n} terminado en ${p.name}!`, 'good', p.owner);
+        else if (BLD[q.k] && BLD[q.k].wonder) addLog(`¡${F[p.owner].name} termina una maravilla en ${p.name}: ${BLD[q.k].n}!`, 'me', { [p.owner]: 'good' });
+        else if (isHuman(p.owner)) addLog(q.k === 'ciudad' ? `${p.name} ya es una ciudad.` : `Obra terminada en ${p.name}: ${BLD[q.k].n.toLowerCase()}${BLD[q.k].max > 1 ? ' nivel ' + p.b[q.k] : ''}.`, 'good', p.owner);
       }
       state.dirty = true;
     }
@@ -1451,8 +1531,8 @@ function umbralSpawn() {
   const cap = mine.find(p => p.id === UMBRAL_CAP) || mine[Math.floor(Math.random() * mine.length)];
   const d = day(); const u = { lan: Math.min(6, 2 + Math.floor(d / 4)), arq: Math.min(4, 1 + Math.floor(d / 6)), cab: Math.min(2, Math.floor(d / 10)) };
   let a = state.armies.find(x => x.at === cap.id && x.f === 'umbral' && !x.path.length) || newArmy('umbral', cap.id, zero());
-  for (const k in u) a.u[k] += u[k] * 0.75;
-  if (Math.floor(state.time / 8) % 9 === 0 && state.player !== 'umbral') addLog('Presagio: la ceniza oscurece el cielo del este. Umbral reúne más grauls.', 'bad');
+  for (const k in u) a.u[k] += u[k] * 0.75 * (has('umbral', 'u_ceni') ? 1.5 : 1);
+  if (Math.floor(state.time / 8) % 9 === 0) addLog('Presagio: la ceniza oscurece el cielo del este. Umbral reúne más grauls.', 'bad', { umbral: 'me' });
 }
 
 // ---------- Fuerza y diplomacia ----------
@@ -1460,14 +1540,16 @@ const armyPow = u => u.lan * 4 + u.arq * 3.5 + u.cab * 4.5 + (u.gua || 0) * 8 + 
 function strength(f) { let s = 0; for (const a of state.armies) if (a.f === f) s += armyPow(a.u); return s; }
 function borders(a, b) { return state.provs.some(p => p.owner === a && GEO.adj[p.id].some(n => n < NL && P(n).owner === b)); }
 function declareWar(a, b) {
+  if (locked(a, b)) return false;
   const r = rel(a, b); const wasAlly = r.st === 'alianza';
   r.st = 'guerra'; r.since = state.time; r.op -= wasAlly ? 60 : 40;
   for (const f of FIDS) if (f !== a && f !== b && f !== 'umbral') rel(a, f).op -= wasAlly ? 20 : 8;
-  addLog(`${F[a].name} declara la guerra a ${F[b].name}${wasAlly ? ', traicionando su alianza' : ''}.`, a === state.player || b === state.player ? 'bad' : '');
+  addLog(`${F[a].name} declara la guerra a ${F[b].name}${wasAlly ? ', traicionando su alianza' : ''}.`, 'bad', [a, b]);
+  return true;
 }
 function makePeace(a, b) {
   const r = rel(a, b); r.st = 'paz'; r.since = state.time; r.op += 10;
-  addLog(`${F[a].name} y ${F[b].name} firman la paz.`, a === state.player || b === state.player ? 'good' : '');
+  addLog(`${F[a].name} y ${F[b].name} firman la paz.`, 'good', [a, b]);
   // los ejércitos en tierra del otro vuelven a casa
   for (const x of state.armies) {
     if ((x.f === a || x.f === b) && x.at !== null && P(x.at).owner === (x.f === a ? b : a)) {
@@ -1481,7 +1563,7 @@ function bfsHome(f, start) {
   while (q.length) { const id = q.shift(); if (id < NL && P(id).owner === f) { const path = []; let c = id; while (c !== start) { path.unshift(c); c = prev.get(c); } return path; } for (const n of GEO.adj[id]) if (!prev.has(n)) { prev.set(n, id); q.push(n); } }
   return null;
 }
-function makeAlliance(a, b) { const r = rel(a, b); r.st = 'alianza'; r.since = state.time; r.op += 15; addLog(`${F[a].name} y ${F[b].name} sellan una alianza.`, a === state.player || b === state.player ? 'good' : ''); }
+function makeAlliance(a, b) { const r = rel(a, b); r.st = 'alianza'; r.since = state.time; r.op += 15; addLog(`${F[a].name} y ${F[b].name} sellan una alianza.`, 'good', [a, b]); }
 function umbralThreat(f) { return state.factions.umbral.alive && strength('umbral') > strength(f) * 0.9; }
 function evalPeace(ai, other) {
   const r = rel(ai, other); const ratio = strength(other) / Math.max(1, strength(ai));
@@ -1491,38 +1573,44 @@ function evalAlliance(ai, other) {
   const r = rel(ai, other); if (r.st !== 'paz') return false;
   return r.op + (umbralThreat(ai) ? 25 : 0) + (borders(ai, 'umbral') ? 10 : 0) + (kin(ai, other) ? 15 : 0) > 40;
 }
-function playerPropose(f, kind) {
-  const k = f + kind + Math.floor(state.time / 6); if (state.asked[k]) { addLog(`${F[f].name} ya escuchó tu propuesta. Espera unas horas.`, 'me'); return null; } state.asked[k] = 1;
-  if (kind === 'paz') { if (evalPeace(f, state.player)) { makePeace(state.player, f); return true; } addLog(`${F[f].name} rechaza tu propuesta de paz.`, 'bad'); return false; }
-  if (kind === 'alianza') { if (evalAlliance(f, state.player)) { makeAlliance(state.player, f); return true; } addLog(`${F[f].name} rechaza tu alianza. Todavía no confía en ti.`, 'bad'); return false; }
+function playerPropose(f, kind, from = state.player) {
+  const k = from + f + kind + Math.floor(state.time / 6); if (state.asked[k]) { addLog(`${F[f].name} ya escuchó tu propuesta. Espera unas horas.`, 'me', from); return null; } state.asked[k] = 1;
+  if (isHuman(f)) { // entre jugadores: la propuesta espera respuesta
+    state.proposals = state.proposals.filter(p => !(p.from === from && p.to === f));
+    state.proposals.push({ from, to: f, kind, t: state.time });
+    addLog(`${F[from].name} te ofrece ${kind === 'paz' ? 'la paz' : 'una alianza'}. Respóndele en la pestaña Reinos.`, 'me', f);
+    addLog(`Enviaste tu propuesta de ${kind === 'paz' ? 'paz' : 'alianza'} a ${F[f].name}.`, 'me', from); return null;
+  }
+  if (kind === 'paz') { if (evalPeace(f, from)) { makePeace(from, f); return true; } addLog(`${F[f].name} rechaza tu propuesta de paz.`, 'bad', from); return false; }
+  if (kind === 'alianza') { if (evalAlliance(f, from)) { makeAlliance(from, f); return true; } addLog(`${F[f].name} rechaza tu alianza. Todavía no confía en ti.`, 'bad', from); return false; }
 }
 function diplomacyTick() {
   for (const k in state.rel) { const r = state.rel[k]; if (k.includes('umbral')) continue; if (r.st !== 'guerra') { const [x, y] = k.split('|'); r.op += ((r.st === 'alianza' ? 45 : kin(x, y) ? 40 : 22) - r.op) * 0.06; } }
   const freeLeft = owned('neutral').length;
   state.proposals = state.proposals.filter(p => state.time - p.t < 12);
-  const pl = state.player;
-  const ais = FIDS.filter(f => f !== pl && f !== 'umbral' && state.factions[f].alive);
+  const ais = FIDS.filter(f => !isHuman(f) && f !== 'umbral' && state.factions[f].alive);
   for (const a of ais) {
     for (const b of FIDS) {
       if (b === a || b === 'umbral' || !state.factions[b].alive) continue;
+      const pl = isHuman(b) ? b : null;
       if (b !== pl && a > b) continue;
       const r = rel(a, b), dur = state.time - r.since;
       if (r.st === 'guerra' && dur >= 72) {
-        if (b === pl) { if (strength(a) < strength(pl) * 0.85 && Math.random() < 0.35 && !state.proposals.some(p => p.from === a)) { state.proposals.push({ from: a, kind: 'paz', t: state.time }); addLog(`${F[a].name} te ofrece la paz. Respóndele en la pestaña Reinos.`, 'me'); } }
+        if (b === pl) { if (strength(a) < strength(pl) * 0.85 && Math.random() < 0.35 && !state.proposals.some(p => p.from === a && p.to === b)) { state.proposals.push({ from: a, to: b, kind: 'paz', t: state.time }); addLog(`${F[a].name} te ofrece la paz. Respóndele en la pestaña Reinos.`, 'me', b); } }
         else if (Math.random() < 0.15) makePeace(a, b);
       } else if (r.st === 'paz' && day() >= (b === pl ? 6 : 4) + AI_PERS[a].calma && borders(a, b)) {
         const late = freeLeft < 12, strong = strength(a) > strength(b) * (late ? 1.12 : 1.4), distracted = borders(a, 'umbral') && strength('umbral') > strength(a) * 1.3;
         if (strong && !distracted && r.op < 35 && Math.random() < 0.035 * AI_PERS[a].agr * (late ? 3 : 1) * (kin(a, b) ? 0.3 : 1)) declareWar(a, b);
-        else if (b === pl && evalAlliance(a, pl) && Math.random() < 0.12 && !state.proposals.some(p => p.from === a)) { state.proposals.push({ from: a, kind: 'alianza', t: state.time }); addLog(`${F[a].name} te ofrece una alianza. Respóndele en la pestaña Reinos.`, 'me'); }
+        else if (b === pl && evalAlliance(a, pl) && Math.random() < 0.12 && !state.proposals.some(p => p.from === a && p.to === b)) { state.proposals.push({ from: a, to: b, kind: 'alianza', t: state.time }); addLog(`${F[a].name} te ofrece una alianza. Respóndele en la pestaña Reinos.`, 'me', b); }
       }
     }
   }
 }
-function answerProposal(i, yes) {
-  const pr = state.proposals[i]; if (!pr) return;
+function answerProposal(i, yes, who = state.player) {
+  const pr = state.proposals[i]; if (!pr || (pr.to || state.player) !== who) return;
   state.proposals.splice(i, 1);
-  if (yes) { pr.kind === 'paz' ? makePeace(state.player, pr.from) : makeAlliance(state.player, pr.from); }
-  else { rel(state.player, pr.from).op -= 5; addLog(`Rechazas la propuesta de ${F[pr.from].name}.`, 'me'); }
+  if (yes) { pr.kind === 'paz' ? makePeace(who, pr.from) : makeAlliance(who, pr.from); }
+  else { rel(who, pr.from).op -= 5; addLog(`Rechazas la propuesta de ${F[pr.from].name}.`, 'me', who); if (isHuman(pr.from)) addLog(`${F[who].name} rechaza tu propuesta.`, 'bad', pr.from); }
 }
 
 // ---------- IA ----------
@@ -1600,7 +1688,7 @@ function autoBuild(f) {
   for (const p of mine) {
     if (!p.auto || p.queue.some(q => q.kind === 'build')) continue;
     const o = pickBuild(f, fs, buildOptions(f, p, mine), 40);
-    if (o && f === state.player) addLog(`Obra automática en ${p.name}: ${BLD[o.k].n.toLowerCase()}.`, '');
+    if (o && isHuman(f)) addLog(`Obra automática en ${p.name}: ${BLD[o.k].n.toLowerCase()}.`, '', f);
   }
 }
 const landFront = (f, mine = owned(f)) => mine.some(p => GEO.adj[p.id].some(n => n < NL && P(n).owner !== f));
@@ -1709,7 +1797,7 @@ function prestige(f) {
   if (!state.factions[f] || !state.factions[f].alive) return 0;
   let v = 0;
   for (const p of state.provs) if (p.owner === f) {
-    v += 10 + (p.city ? 12 : 0) + (p.capital ? 25 : 0) + (p.id === VALCORONA ? 40 : 0) + (p.ruin ? 8 : 0);
+    v += 10 + (p.city ? 12 : 0) + (isCity(p) && has(f, 'u_coro') ? 3 : 0) + (p.capital ? 25 : 0) + (p.id === VALCORONA ? 40 : 0) + (p.ruin ? 8 : 0);
     v += (p.pop || 0) * 0.8 + 60 * WONDERS.filter(k => p.b[k]).length + 30 * ((p.b.supermuro || 0) + (p.b.supercuartel || 0) + (p.b.superastillero || 0));
     v += 3 * ((p.b.prod || 0) + (p.b.mercado || 0) + (p.b.muro || 0) + (p.b.puerto || 0));
   }
@@ -1720,14 +1808,16 @@ function prestige(f) {
 function ranking() { return FIDS.filter(f => state.factions[f].alive).map(f => ({ f, pts: prestige(f), prov: owned(f).length, caps: state.provs.filter(p => p.capital && p.owner === f).length })).sort((a, b) => b.pts - a.pts); }
 // Caminos a la victoria: conquista (todas las capitales), corona (Valcorona y el 40 %), prestigio (día 60)
 const CORONA_PCT = 0.4, UMBRAL_PCT = 0.35;
+const coronaPct = f => has(f, 'u_coro') ? 0.3 : CORONA_PCT;
 function victoryOf(f) {
   const caps = state.provs.filter(p => p.capital), N = NL;
   if (caps.every(p => p.owner === f)) return 'conquista';
-  if (f !== 'umbral' && P(VALCORONA).owner === f && owned(f).length >= Math.ceil(N * CORONA_PCT)) return 'corona';
+  if (f !== 'umbral' && P(VALCORONA).owner === f && owned(f).length >= Math.ceil(N * coronaPct(f))) return 'corona';
   if (f === 'umbral' && owned(f).length >= Math.ceil(N * UMBRAL_PCT)) return 'ceniza';
   return null;
 }
 function checkEnd() {
+  if (mpMode() !== 'single') return checkEndMP();
   const pl = state.player;
   for (const f of FIDS) {
     const fs = state.factions[f];
@@ -1741,7 +1831,7 @@ function checkEnd() {
     const v = victoryOf(f);
     if (v === 'ceniza') return state.over = { win: false, why: 'La ceniza cubre Valdmora. La Hueste de Umbral domina el 35 % del mapa y todos los reinos caen con ella.' };
     if (v === 'conquista') return state.over = { win: false, why: `${F[f].name} tomó todas las capitales. Victoria por conquista para ellos.` };
-    if (v === 'corona') return state.over = { win: false, why: `${F[f].name} se corona en Valcorona con el ${Math.round(CORONA_PCT * 100)} % del mapa.` };
+    if (v === 'corona') return state.over = { win: false, why: `${F[f].name} se corona en Valcorona con el ${Math.round(coronaPct(f) * 100)} % del mapa.` };
   }
   if (state.time >= END_HOUR) {
     const r = ranking(), best = r[0].f;
@@ -1761,14 +1851,113 @@ function stepSim(playerAI = false, move = true) {
   stepResearch(dt);
   const T = state.timers;
   for (const f of FIDS) {
-    if (!state.factions[f].alive || (f === state.player && !playerAI)) continue;
+    if (!state.factions[f].alive || (isHuman(f) && !playerAI)) continue;
     T.ai[f] -= dt; if (T.ai[f] <= 0) { T.ai[f] += 3; aiThink(f); }
   }
   T.dip -= dt; if (T.dip <= 0) { T.dip += 6; diplomacyTick(); }
   T.spawn -= dt; if (T.spawn <= 0) { T.spawn += 8; umbralSpawn(); }
-  T.auto = (T.auto ?? 1) - dt; if (T.auto <= 0) { T.auto += 1; autoBuild(state.player); }
+  T.auto = (T.auto ?? 1) - dt; if (T.auto <= 0) { T.auto += 1; for (const h of humanList()) autoBuild(h); }
+  if (mpMode() === 'teams' && !state.teamWar && state.time >= 24) teamWar();
   T.raid = (T.raid ?? 12) - dt; if (T.raid <= 0) { T.raid += 12; neutralRaids(); }
   T.check -= dt; if (T.check <= 0) { T.check += 1; calcHops(); mergeIdle(); aiEngines(); checkEnd(); }
+}
+
+// ---------- Multijugador: partida con varios humanos ----------
+// humans: { facción: { name, uid, team } } · opt: { mode: 'pvp'|'coop'|'teams', fog, hidden, turns }
+function newGameMP(humans, opt, me) {
+  const fs = Object.keys(humans);
+  newGame(me && humans[me] ? me : fs[0], opt);
+  state.log = [];
+  state.humans = humans; state.opt.teams = {};
+  for (const f of fs) if (humans[f].team) state.opt.teams[f] = humans[f].team;
+  state.capWait = fs.slice();
+  for (let i = 0; i < FIDS.length; i++) for (let j = i + 1; j < FIDS.length; j++) {
+    const a = FIDS[i], b = FIDS[j]; if (!locked(a, b)) continue;
+    const r = rel(a, b); r.st = 'alianza'; r.op = 100; r.since = 0;
+  }
+  const mn = { pvp: 'Todos contra todos', coop: 'Cooperativo contra la IA', teams: 'Equipos contra equipos' }[state.opt.mode] || '';
+  addLog(`Comienza una partida multijugador (${mn}): ${fs.map(f => `${humans[f].name || 'Jugador'} con ${F[f].name}`).join(', ')}.`, 'me');
+  if (state.opt.mode === 'teams') addLog('Los equipos tienen un día de tregua. Al empezar el día 2 estalla la guerra entre equipos.', 'me');
+}
+function teamWar() {
+  state.teamWar = true;
+  const hs = humanList();
+  for (const a of hs) for (const b of hs) if (a < b && teamOf(a) !== teamOf(b) && rel(a, b).st !== 'guerra') { const r = rel(a, b); r.st = 'guerra'; r.since = state.time; r.op = -50; }
+  addLog('¡Termina la tregua! Los equipos están en guerra.', 'bad', hs);
+}
+function teamVictory(t, members) {
+  const caps = state.provs.filter(p => p.capital), N = NL;
+  const mine = q => members.includes(q.owner);
+  if (caps.length && caps.every(mine)) return 'conquista';
+  const n = state.provs.filter(mine).length;
+  if (!members.includes('umbral') && mine(P(VALCORONA)) && n >= Math.ceil(N * Math.min(...members.map(coronaPct)))) return 'corona';
+  if (members.includes('umbral') && owned('umbral').length >= Math.ceil(N * UMBRAL_PCT)) return 'ceniza';
+  return null;
+}
+function endMP(winners, why, path) {
+  state.over = { winners, why, path, win: winners.includes(state.player) };
+  return state.over;
+}
+function checkEndMP() {
+  for (const f of FIDS) {
+    const fs = state.factions[f];
+    if (fs.alive && !owned(f).length) { fs.alive = false; state.armies = state.armies.filter(a => a.f !== f); addLog(`${F[f].name} ha caído. Su linaje se apaga.`, 'me', { [f]: 'bad' }); }
+  }
+  const hs = humanList();
+  if (!hs.some(f => state.factions[f].alive)) return endMP([], 'Todos los reinos de los jugadores han caído. La IA escribe la crónica de Valdmora.', 'derrota');
+  const teams = {};
+  for (const f of FIDS) if (state.factions[f].alive) (teams[teamOf(f)] = teams[teamOf(f)] || []).push(f);
+  const tname = (t, m) => mpMode() === 'teams' && (t === 'A' || t === 'B') ? `El equipo ${t}` : mpMode() === 'coop' && t === 'H' ? 'Los jugadores' : F[m[0]].name;
+  for (const t in teams) {
+    const m = teams[t], v = teamVictory(t, m); if (!v) continue;
+    const all = FIDS.filter(f => teamOf(f) === t);
+    if (v === 'ceniza' && !hs.includes('umbral')) return endMP([], 'La ceniza cubre Valdmora. La Hueste de Umbral domina el 35 % del mapa y todos los reinos caen con ella.', 'ceniza');
+    const pl = mpMode() === 'coop' && t === 'H';
+    const why = v === 'conquista' ? `${tname(t, m)} ${pl ? 'toman' : 'toma'} todas las capitales. Victoria por conquista.` : v === 'corona' ? `${tname(t, m)} ${pl ? 'se coronan' : 'se corona'} en Valcorona. Victoria por la corona.` : 'La ceniza cubre Valdmora. Victoria de la Hueste de Umbral.';
+    return endMP(all, why, v);
+  }
+  if (state.time >= END_HOUR) {
+    const sc = {}; for (const t in teams) sc[t] = teams[t].reduce((s, f) => s + prestige(f), 0);
+    const best = Object.keys(sc).sort((a, b) => sc[b] - sc[a])[0];
+    return endMP(FIDS.filter(f => teamOf(f) === best), `Al final del día 60, ${tname(best, teams[best])} ${mpMode() === 'coop' && best === 'H' ? 'acumulan' : 'acumula'} más prestigio (${sc[best]} puntos). Victoria por prestigio.`, 'prestigio');
+  }
+  return null;
+}
+// ---------- Órdenes: todo lo que un jugador puede hacer, validado ----------
+// sirve igual en solitario, en el anfitrión de una partida en vivo y al resolver un turno
+function runCmd(f, c) {
+  if (!c || !state.factions[f] || (!state.factions[f].alive && c.k !== 'cap')) return false;
+  const A = id => state.armies.find(x => x.id === id && x.f === f);
+  const Pm = id => { const p = state.provs[id]; return p && p.owner === f ? p : null; };
+  switch (c.k) {
+    case 'move': { const a = A(c.a); if (!a) return false; if (c.chain && (a.at === null || a.path.length || (a.ord && a.ord.length))) { a.ord = a.ord || []; if (a.ord.length >= 8) return false; a.ord.push(c.dest); return true; } a.ord = []; return orderMove(a, c.dest); }
+    case 'stop': { const a = A(c.a); if (!a) return false; a.path = []; a.ord = []; return true; }
+    case 'clearord': { const a = A(c.a); if (!a) return false; a.ord = []; return true; }
+    case 'split': { const a = A(c.a); if (!a || a.at === null) return false; return splitArmy(a, 0.5); }
+    case 'merge': {
+      const g = (c.ids || []).map(A).filter(Boolean); let n = 0;
+      for (const x of g) for (const y of g) if (x !== y && x.at !== null && x.at === y.at && !x.path.length && !y.path.length && count(y.u) > 0 && count(x.u) > 0) { for (const k of UT) { x.u[k] += y.u[k]; y.u[k] = 0; } x.eng = Math.min(ENG_MAX, (x.eng || 0) + (y.eng || 0)); y.eng = 0; n++; }
+      state.armies = state.armies.filter(x => count(x.u) > 0.01); return n;
+    }
+    case 'eng': { const a = A(c.a); if (!a) return false; return buyEngine(a); }
+    case 'rec': { const p = Pm(c.p); return !!p && queueUnit(f, p, c.t, c.n || 1); }
+    case 'build': { const p = Pm(c.p); return !!p && queueBuild(f, p, c.b); }
+    case 'unq': { const p = Pm(c.p); if (!p) return false; cancelQueue(p, c.i); return true; }
+    case 'auto': { const p = Pm(c.p); if (!p) return false; p.auto = !!c.on; return true; }
+    case 'autoall': { for (const p of owned(f)) p.auto = !!c.on; return true; }
+    case 'war': return !!F[c.t] && c.t !== f && rel(f, c.t).st !== 'guerra' && declareWar(f, c.t);
+    case 'prop': return !!F[c.t] && c.t !== f && playerPropose(c.t, c.kind, f);
+    case 'ans': { const i = state.proposals.findIndex(p => p.from === c.from && (p.to || state.player) === f && p.kind === c.kind); if (i < 0) return false; answerProposal(i, !!c.y, f); return true; }
+    case 'tech': return startResearch(f, c.t);
+    case 'trade': return trade(f, c.from, c.to, c.n);
+    case 'cap': {
+      if (!state.capWait || !state.capWait.includes(f)) return false;
+      const o = capOptions(f).find(o => o.p.id === c.p && o.tag === c.tag); if (!o) return false;
+      setCapital(f, c.p, c.tag); state.capWait = state.capWait.filter(x => x !== f);
+      addLog(`Tu corte se instala en ${P(c.p).name} (${CAP_TAGS[c.tag].n}).`, 'me', f); return true;
+    }
+  }
+  return false;
 }
 /*LOGIC-END*/
 
@@ -1844,8 +2033,10 @@ const ONLINE = (() => {
       ${cloudMeta ? `<p class="hint pcloud">Partida en la nube: ${escH(F[cloudMeta.faction] ? F[cloudMeta.faction].name : cloudMeta.faction)}, ${clockStr(cloudMeta.game_time || 0)} <button class="ghost small" id="cloudBtn">Continuar desde la nube</button></p>` : ''}
       <p id="acctMsg" class="hint"></p></div>`;
   }
-  function paintProfile() {
-    const box = $('#acctBox'); if (!box) return;
+  let editFrom = 'start';
+  function paintProfile(el) {
+    const box = el || $('#acctBox'); if (!box) return;
+    editFrom = el ? 'game' : 'start';
     box.innerHTML = profileHtml();
     const tl = $('#toLogin'); if (tl) tl.addEventListener('click', () => { setGuest(false); showLogin(document.getElementById('overlay')); });
     const o = $('#acctOut'); if (o) o.addEventListener('click', async () => { await sb.auth.signOut(); });
@@ -1864,13 +2055,14 @@ const ONLINE = (() => {
     const repaint = () => { $('#edPrev').innerHTML = avaHtml(av, bg, 'huge'); ov.querySelectorAll('.avapick').forEach(b => { b.classList.toggle('on', b.dataset.a === av); b.querySelector('.ava').style.background = bg; }); ov.querySelectorAll('.bgpick').forEach(b => b.classList.toggle('on', b.dataset.c === bg)); };
     ov.querySelectorAll('.avapick').forEach(b => b.addEventListener('click', () => { av = b.dataset.a; repaint(); }));
     ov.querySelectorAll('.bgpick').forEach(b => b.addEventListener('click', () => { bg = b.dataset.c; repaint(); }));
-    $('#edBack').addEventListener('click', () => showStart());
+    const back = () => { if (editFrom === 'game' && playing) { ov.hidden = true; renderPanel(); } else showStart(); };
+    $('#edBack').addEventListener('click', back);
     $('#edSave').addEventListener('click', async () => {
       const name = $('#edName').value.trim().slice(0, 24) || nick();
       $('#edMsg').textContent = 'Guardando…';
       const { error } = await sb.from('profiles').upsert({ id: user.id, name, avatar: av, avatar_bg: bg });
       if (error) { $('#edMsg').textContent = 'No se pudo guardar: ' + error.message; return; }
-      profile = { name, avatar: av, avatar_bg: bg }; rankAt = 0; showStart();
+      profile = { name, avatar: av, avatar_bg: bg }; rankAt = 0; back();
     });
   }
   async function loadCloud() {
@@ -1918,10 +2110,200 @@ const ONLINE = (() => {
       const el = document.getElementById('globalRank'); if (!el) return; if (rankCache) el.innerHTML = rankCache;
       if (Date.now() - rankAt > 60000) { rankAt = Date.now(); rankCache = '<h4>Ranking global</h4>' + await globalRankHtml(); const e2 = document.getElementById('globalRank'); if (e2) e2.innerHTML = rankCache; }
     },
+    async profileInto(el) { if (!ready) await refreshUser(); if (document.body.contains(el)) paintProfile(el); },
     get user() { return user; },
+    get sb() { return sb; },
+    get profile() { return profile; },
+    nick, avaHtml, escH,
   };
 })();
 window.ONLINE = ONLINE;
+
+// ================= v21: sonido, música, vista del mapa, niebla de guerra y opciones =================
+// ---------- Sonido: efectos sintetizados y música ambiental muy suave (Web Audio, sin archivos) ----------
+const SND = (() => {
+  let ac = null, master, sfxG, musG, revIn, nextChord = 0, chordI = 0, musTimer = null;
+  const DEF = { sfx: 0.6, music: 0.3, mute: false };
+  const cfg = (() => { try { return { ...DEF, ...JSON.parse(localStorage.getItem('coronas-audio') || '{}') }; } catch (e) { return { ...DEF }; } })();
+  const saveCfg = () => { try { localStorage.setItem('coronas-audio', JSON.stringify(cfg)); } catch (e) { } };
+  function init() {
+    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    try { ac = new AC(); } catch (e) { return; }
+    master = ac.createGain(); master.connect(ac.destination);
+    sfxG = ac.createGain(); sfxG.connect(master);
+    musG = ac.createGain(); musG.connect(master);
+    // eco suave para la música: dos retardos con filtro
+    revIn = ac.createGain(); revIn.gain.value = 0.35;
+    const d1 = ac.createDelay(1), d2 = ac.createDelay(1), fb = ac.createGain(), lp = ac.createBiquadFilter();
+    d1.delayTime.value = 0.37; d2.delayTime.value = 0.53; fb.gain.value = 0.38; lp.type = 'lowpass'; lp.frequency.value = 1400;
+    revIn.connect(d1); d1.connect(lp); lp.connect(d2); d2.connect(fb); fb.connect(d1); d2.connect(musG); lp.connect(musG);
+    apply(); musTimer = setInterval(musicTick, 500);
+  }
+  function apply() {
+    if (!ac) return;
+    const t = ac.currentTime;
+    master.gain.setTargetAtTime(cfg.mute ? 0 : 1, t, 0.05);
+    sfxG.gain.setTargetAtTime(cfg.sfx, t, 0.05);
+    musG.gain.setTargetAtTime(cfg.music * 0.32, t, 0.3);
+  }
+  function env(g, t0, a, peak, dur) { g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + a); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); }
+  function tone(f, dur, type = 'sine', vol = 0.3, t0 = 0, slide = 0, dest = sfxG, a = 0.008) {
+    const t = ac.currentTime + t0, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(f * slide, t + dur);
+    env(g, t, a, vol, dur); o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.05);
+  }
+  let NB = null;
+  function noise(dur, vol, freq, q = 1, t0 = 0, type = 'bandpass') {
+    if (!NB) { NB = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = NB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const t = ac.currentTime + t0, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = NB; f.type = type; f.frequency.value = freq; f.Q.value = q; env(g, t, 0.004, vol, dur);
+    s.connect(f); f.connect(g); g.connect(sfxG); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05);
+  }
+  const S = {
+    click() { tone(880, 0.06, 'triangle', 0.12); },
+    select() { tone(523, 0.07, 'triangle', 0.1); tone(784, 0.09, 'triangle', 0.08, 0.04); },
+    build() { for (let i = 0; i < 3; i++) { noise(0.07, 0.5, 1900, 6, i * 0.16); tone(180, 0.08, 'square', 0.06, i * 0.16, 0.6); } },
+    recruit() { tone(196, 0.5, 'sawtooth', 0.09, 0, 1.0, sfxG, 0.06); tone(294, 0.55, 'sawtooth', 0.07, 0.18, 1.0, sfxG, 0.06); noise(0.3, 0.05, 900, 1, 0.1, 'lowpass'); },
+    march() { for (let i = 0; i < 3; i++) { tone(90, 0.16, 'sine', 0.35, i * 0.19, 0.5); noise(0.08, 0.12, 300, 2, i * 0.19); } },
+    attack() { tone(147, 0.45, 'sawtooth', 0.1, 0, 1.0, sfxG, 0.04); tone(220, 0.6, 'sawtooth', 0.09, 0.22, 1.0, sfxG, 0.04); for (let i = 0; i < 2; i++) tone(70, 0.2, 'sine', 0.4, 0.5 + i * 0.2, 0.5); },
+    research() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.5, 'sine', 0.09, i * 0.09)); },
+    coin() { tone(1319, 0.12, 'triangle', 0.1); tone(1760, 0.2, 'triangle', 0.08, 0.07); },
+    good() { [392, 494, 587, 784].forEach((f, i) => tone(f, 0.6, 'triangle', 0.08, i * 0.11)); },
+    bad() { tone(311, 0.5, 'sawtooth', 0.06, 0, 0.8); tone(233, 0.7, 'sawtooth', 0.06, 0.2, 0.8); },
+    error() { tone(160, 0.12, 'square', 0.07); tone(130, 0.16, 'square', 0.07, 0.11); },
+    turn() { [392, 523, 659].forEach((f, i) => tone(f, 0.4, 'triangle', 0.09, i * 0.12)); },
+  };
+  let lastPlay = {};
+  function play(name) {
+    if (!ac || cfg.mute || cfg.sfx <= 0 || !S[name]) return;
+    const now = performance.now(); if (lastPlay[name] && now - lastPlay[name] < 90) return; lastPlay[name] = now;
+    try { S[name](); } catch (e) { }
+  }
+  // música: acordes largos y graves en re dórico, con alguna nota de arpa suelta
+  const CH = [[146.8, 220, 293.7, 349.2], [116.5, 174.6, 233.1, 293.7], [130.8, 196, 261.6, 329.6], [146.8, 220, 261.6, 349.2], [110, 164.8, 220, 261.6]];
+  const HARP = [293.7, 329.6, 349.2, 392, 440, 523.3, 587.3, 659.3];
+  function pad(freqs, t, dur) {
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700; lp.connect(musG); lp.connect(revIn);
+    for (const f of freqs) for (const det of [-4, 4]) {
+      const o = ac.createOscillator(), g = ac.createGain(); o.type = det < 0 ? 'sine' : 'triangle'; o.frequency.value = f; o.detune.value = det;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.05, t + dur * 0.35); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(lp); o.start(t); o.stop(t + dur + 0.1);
+    }
+  }
+  function harp(f, t) { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = f; env(g, t, 0.005, 0.06, 2.4); o.connect(g); g.connect(musG); g.connect(revIn); o.start(t); o.stop(t + 2.5); }
+  function musicTick() {
+    if (!ac || cfg.mute || cfg.music <= 0 || document.hidden) return;
+    const t = ac.currentTime;
+    if (t >= nextChord - 0.3) {
+      const start = Math.max(t + 0.05, nextChord), dur = 11;
+      pad(CH[chordI % CH.length], start, dur);
+      const n = 1 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < n; i++) if (Math.random() < 0.75) harp(HARP[Math.floor(Math.random() * HARP.length)], start + 1.5 + Math.random() * 7);
+      chordI += Math.random() < 0.8 ? 1 : 2; nextChord = start + dur * 0.72;
+    }
+  }
+  ['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, init, { passive: true }));
+  return { play, cfg, set(k, v) { cfg[k] = v; saveCfg(); apply(); if (k !== 'mute' && !cfg.mute) play('click'); } };
+})();
+
+// ---------- Vista del mapa: clásica o política ----------
+const VIEW = (() => { try { return { style: 'clasico', ...JSON.parse(localStorage.getItem('coronas-view') || '{}') }; } catch (e) { return { style: 'clasico' }; } })();
+const polView = () => VIEW.style === 'politico';
+function setMapStyle(s) { VIEW.style = s; try { localStorage.setItem('coronas-view', JSON.stringify(VIEW)); } catch (e) { } tintDirty = true; SND.play('click'); renderPanel(); }
+
+// ---------- Niebla de guerra / mapa oculto ----------
+let VIS = null, visKey = '', fogCv = null, fogCtx = null, fogAcc = 9;
+const fogOn = () => !!(state && state.opt && state.opt.fog);
+const hideOn = () => !!(state && state.opt && state.opt.hidden);
+const anyFog = () => fogOn() || hideOn();
+const seenOf = () => (state.seen && state.seen[state.player]) || [];
+// ¿veo lo que pasa ahora en esta provincia o zona de mar?
+const canSee = id => { if (!anyFog() || !VIS || id == null || id < 0) return true; if (fogOn()) return VIS[id] > 0; return VIS[id] > 0 || !!seenOf()[id]; };
+// ¿la conozco (aunque no vea lo que pasa)?
+const known = id => { if (!hideOn() || !VIS || id == null || id < 0) return true; return VIS[id] > 0 || !!seenOf()[id]; };
+const armyPlace = a => a.at !== null ? a.at : ((a.prog || 0) < 0.5 && a.from != null ? a.from : a.to);
+function seeArmy(a) {
+  if (!anyFog() || !VIS) return true;
+  if (a.f === state.player) return true;
+  if (a.f !== 'neutral' && state.factions[a.f] && rel(state.player, a.f).st === 'alianza') return true;
+  return canSee(armyPlace(a));
+}
+const visArmies = () => anyFog() && VIS ? state.armies.filter(seeArmy) : state.armies;
+function updateFog(force) {
+  if (!anyFog()) { if (VIS) { VIS = null; visKey = ''; } return; }
+  const v = visibleSet(state.player); if (hideOn()) markSeen(state.player, v);
+  let key = ''; const s = seenOf();
+  for (let i = 0; i < v.length; i++) key += v[i] ? '2' : (s[i] ? '1' : '0');
+  VIS = v; if (key === visKey && !force && fogCv) return; visKey = key;
+  paintFog();
+}
+function paintFog() {
+  const FW = Math.ceil(GW / 3), FH = Math.ceil(GH / 3);
+  if (!fogCv) { fogCv = document.createElement('canvas'); fogCv.width = FW; fogCv.height = FH; fogCtx = fogCv.getContext('2d'); }
+  const img = fogCtx.createImageData(FW, FH), d = img.data, ids = GEO.ids, sids = GEO.sids, s = seenOf(), fog = fogOn(), hid = hideOn();
+  for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
+    const gi = Math.min(GH - 1, y * 3 + 1) * GW + Math.min(GW - 1, x * 3 + 1);
+    let id = ids[gi]; if (id < 0) { const k = sids[gi]; id = k >= 0 ? NL + k : -1; }
+    const j = (y * FW + x) * 4;
+    if (id < 0) { d[j + 3] = 0; continue; }
+    const vis = VIS[id] > 0, seen = vis || !!s[id];
+    if (hid && !seen) { d[j] = 38; d[j + 1] = 31; d[j + 2] = 24; d[j + 3] = 246; }
+    else if (fog && !vis) { d[j] = 52; d[j + 1] = 46; d[j + 2] = 40; d[j + 3] = 120; }
+    else d[j + 3] = 0;
+  }
+  fogCtx.putImageData(img, 0, 0);
+}
+function drawFog(c, w, h) { if (anyFog() && fogCv) { c.save(); c.imageSmoothingEnabled = true; c.drawImage(fogCv, 0, 0, w, h); c.restore(); } }
+
+// ---------- Panel de perfil y opciones ----------
+function optsHtml() {
+  const c = SND.cfg, o = state.opt || {};
+  const sl = (k, l) => `<label class="optrow"><span>${l}</span><input type="range" min="0" max="100" step="5" value="${Math.round(c[k] * 100)}" data-snd="${k}"><b>${Math.round(c[k] * 100)} %</b></label>`;
+  return `<div id="profBox"><p class="hint">Cargando perfil…</p></div>
+  <h4>Sonido</h4>
+  ${sl('sfx', 'Efectos')}${sl('music', 'Música de fondo')}
+  <label class="optrow chk"><input type="checkbox" data-snd="mute" ${c.mute ? 'checked' : ''}><span>Silenciar todo</span></label>
+  <h4>Vista del mapa</h4>
+  <div class="segbtn"><button class="ghost small${!polView() ? ' on' : ''}" data-act="mapstyle" data-k="clasico">Clásica</button><button class="ghost small${polView() ? ' on' : ''}" data-act="mapstyle" data-k="politico">Política</button></div>
+  <p class="hint">La vista política pinta cada reino con su color y apaga el terreno en grises. También con la tecla <b>V</b>.</p>
+  <h4>Esta partida</h4>
+  <p class="hint">Niebla de guerra: <b>${o.fog ? 'sí' : 'no'}</b> · Mapa oculto: <b>${o.hidden ? 'sí' : 'no'}</b>${o.mode && o.mode !== 'single' ? ` · Modo: <b>${esc(MODE_N[o.mode] || o.mode)}</b>` : ''}</p>`;
+}
+const MODE_N = { single: 'Un jugador', pvp: 'Todos contra todos', coop: 'Cooperativo contra la IA', teams: 'Equipos contra equipos' };
+function fillProfile() {
+  const el = document.getElementById('profBox'); if (!el) return;
+  if (window.ONLINE && window.ONLINE.profileInto) window.ONLINE.profileInto(el);
+  else el.innerHTML = '<p class="hint">El perfil está disponible en la versión web: corone.emilianomaza.com.</p>';
+}
+document.addEventListener('input', e => {
+  const t = e.target; if (!t.dataset || !t.dataset.snd) return;
+  if (t.dataset.snd === 'mute') SND.set('mute', t.checked);
+  else { const v = +t.value / 100; SND.set(t.dataset.snd, v); const b = t.parentElement.querySelector('b'); if (b) b.textContent = Math.round(v * 100) + ' %'; }
+});
+window.addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input,textarea')) return;
+  if ((e.key === 'v' || e.key === 'V') && playing) setMapStyle(polView() ? 'clasico' : 'politico');
+});
+
+// ---------- Multijugador: avisos y órdenes ----------
+// cada aviso de la crónica puede ser privado (to: facción), de algunos (lista) o con color por facción (mapa)
+function logCls(l) {
+  const me = state.player;
+  if (l.to == null) return l.cls;
+  if (typeof l.to === 'string') return l.to === me ? l.cls : null;
+  if (Array.isArray(l.to)) return l.to.includes(me) ? l.cls : '';
+  return l.to[me] ?? l.cls;
+}
+const myProposals = () => state.proposals.filter(p => (p.to || state.player) === state.player);
+// NET lo instala el modo multijugador: en vivo (anfitrión o invitado) o por turnos
+let NET = null;
+function cmd(c) {
+  if (NET && NET.blocked && NET.blocked(c)) { toast(NET.blocked(c), 'bad'); return false; }
+  const r = runCmd(state.player, c);
+  if (NET && NET.onCmd) NET.onCmd(c, r);
+  return r;
+}
 
 // ================= Interfaz =================
 const cv = document.getElementById('map'), ctx = cv.getContext('2d');
@@ -2086,12 +2468,22 @@ function paintTint() {
   }
   for (let y = 1; y < GH; y++) for (let x = 1; x < GW - 1; x++) { const i = y * GW + x; let v = D[i]; if (!v) continue; v = Math.min(v, D[i - 1] + 1, D[i - GW] + 1, D[i - GW - 1] + 1.41, D[i - GW + 1] + 1.41); D[i] = v; }
   for (let y = GH - 2; y >= 0; y--) for (let x = GW - 2; x > 0; x--) { const i = y * GW + x; let v = D[i]; if (!v) continue; v = Math.min(v, D[i + 1] + 1, D[i + GW] + 1, D[i + GW + 1] + 1.41, D[i + GW - 1] + 1.41); D[i] = v; }
+  const pol = polView();
   for (let i = 0, j = 0; i < GW * GH; i++, j += 4) {
     const id = ids[i];
     let r = b[j], g = b[j + 1], bl = b[j + 2];
+    if (pol) { // vista política: terreno en grises suaves, reinos con color pleno
+      const L = 0.3 * r + 0.59 * g + 0.11 * bl;
+      if (id < 0) { r = 118 + (L - 150) * 0.2; g = r + 26; bl = r + 50; }
+      else { const v = 196 + (L - 170) * 0.22; r = v; g = v; bl = v - 4; }
+    }
     if (id >= 0) {
       const c = col[id];
-      if (c) {
+      if (c && pol) {
+        const um = owners[id] === 'umbral', dd = D[i], a = um ? 0.82 : 0.66 + 0.14 * Math.max(0, 1 - dd / 9);
+        r = r * (1 - a) + c[0] * a; g = g * (1 - a) + c[1] * a; bl = bl * (1 - a) + c[2] * a;
+        if (dd < 2.2) { r = c[0] * 0.42; g = c[1] * 0.42; bl = c[2] * 0.42; }
+      } else if (c) {
         const um = owners[id] === 'umbral', dd = D[i];
         const a = (um ? 0.3 : 0.13) + (um ? 0.32 : 0.42) * Math.max(0, 1 - dd / 13) ** 1.6;
         r = r * (1 - a) + c[0] * a; g = g * (1 - a) + c[1] * a; bl = bl * (1 - a) + c[2] * a;
@@ -2693,13 +3085,16 @@ function render() {
   }
   // detalles del terreno según el zoom
   const lod = k > 2.4 ? 2 : k > 1.4 ? 1 : 0, isc = k > 1.4 ? Math.pow(1.4 / k, 0.35) : 1;
+  const pol = polView(); if (pol) { ctx.save(); ctx.globalAlpha = 0.22; }
   if (k >= 1.1) for (const ic of ICONS) { if (ic.lod > lod || ic.x < vx0 || ic.x > vx1 || ic.y < vy0 || ic.y > vy1) continue; drawIcon(ctx, ic, lw, isc); }
   if (k >= 1.1) { const tl = k > 2.2 ? 2 : 1; for (const t of TERR) { if (t.lod > tl || t.x < vx0 - 20 || t.x > vx1 + 20 || t.y < vy0 || t.y > vy1 + 30) continue; drawTerr(ctx, t); } }
-  drawAmbientSea(k, performance.now() / 1000, vx0, vy0, vx1, vy1);
-  decor(k);
+  if (pol) ctx.restore();
+  if (!pol) { drawAmbientSea(k, performance.now() / 1000, vx0, vy0, vx1, vy1); decor(k); }
   drawSharedWalls(k, vx0, vy0, vx1, vy1);
+  drawFog(ctx, W, H);
+  const ARM = visArmies();
   // caminos de los ejércitos
-  for (const a of state.armies) {
+  for (const a of ARM) {
     if (a.at === null || a.path.length) {
       const mine = a.f === state.player; if (!mine && a.at !== null) continue;
       const [x, y] = dpos(a); ctx.beginPath(); ctx.moveTo(x, y);
@@ -2718,11 +3113,12 @@ function render() {
   }
   // etiquetas, castillos, asedios
   const fsz = 12.5 * Math.pow(k, 0.4) / k, showAll = k >= 1.0, showCity = k >= 0.5;
-  for (const id in DEPOSITS) { const p = P(+id); const dx = p.x + (p.city || p.capital ? 30 : 24), dy = p.y - 3; if (k < 0.55 && !p.city) continue; if (dx < vx0 || dx > vx1 || dy < vy0 || dy > vy1) continue; depositIcon(ctx, DEPOSITS[id], dx, dy, 8.5 * Math.pow(k, 0.35) / k); }
-  if (k >= 0.75) for (const p of state.provs) { if (!p.trait) continue; const tx = p.x - (p.city || p.capital ? 30 : 24), ty = p.y - 3; if (tx < vx0 || tx > vx1 || ty < vy0 || ty > vy1) continue; traitIcon(ctx, p.trait, tx, ty, 8 * Math.pow(k, 0.35) / k); }
+  for (const id in DEPOSITS) { const p = P(+id); if (!known(+id)) continue; const dx = p.x + (p.city || p.capital ? 30 : 24), dy = p.y - 3; if (k < 0.55 && !p.city) continue; if (dx < vx0 || dx > vx1 || dy < vy0 || dy > vy1) continue; depositIcon(ctx, DEPOSITS[id], dx, dy, 8.5 * Math.pow(k, 0.35) / k); }
+  if (k >= 0.75) for (const p of state.provs) { if (!p.trait || !known(p.id)) continue; const tx = p.x - (p.city || p.capital ? 30 : 24), ty = p.y - 3; if (tx < vx0 || tx > vx1 || ty < vy0 || ty > vy1) continue; traitIcon(ctx, p.trait, tx, ty, 8 * Math.pow(k, 0.35) / k); }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   for (const p of state.provs) {
     if (p.x < vx0 - 60 || p.x > vx1 + 60 || p.y < vy0 - 30 || p.y > vy1 + 30) continue;
+    if (!known(p.id)) continue;
     const mini = k >= 0.9 && (p.city || p.capital), cs = 0.95;
     if (mini) cityMini(ctx, p, p.x, p.y - 2);
     else if (p.capital) capIcon(ctx, p, p.x, p.y - 2, Math.pow(k, 0.4) / k * 1.15);
@@ -2735,13 +3131,13 @@ function render() {
     if (p.capital && p.owner !== 'neutral') capStar(ctx, p.x - ctx.measureText(p.name).width / 2 - fz * 0.85, ly - fz * 0.05, fz * 0.75, fcol(p.owner), p.owner === state.player);
     if (p.ruin) { ctx.font = `italic ${fz * 0.78}px "IM Fell English", Georgia, serif`; ctx.lineWidth = fz * 0.25; ctx.strokeText('ruinas del Pacto', p.x, ly + fz * 0.95); ctx.fillText('ruinas del Pacto', p.x, ly + fz * 0.95); }
     if (p.owner === state.player && p.queue.length) { const q = p.queue[0]; const w = 24 / Math.pow(k, 0.6), bx = p.x - w / 2, by = ly - fz * 0.95; ctx.fillStyle = 'rgba(42,29,16,0.8)'; ctx.fillRect(bx, by, w, 3.2 / Math.pow(k, 0.6)); ctx.fillStyle = '#f1c75b'; ctx.fillRect(bx, by, w * (1 - q.left / q.total), 3.2 / Math.pow(k, 0.6)); }
-    if (p.siege) { const w = 30 / Math.pow(k, 0.6), bx = p.x - w / 2, by = p.y + 34 / Math.pow(k, 0.6); ctx.fillStyle = 'rgba(42,29,16,0.85)'; ctx.fillRect(bx, by, w, 4 / Math.pow(k, 0.6)); ctx.fillStyle = fcol(p.siege.f === 'umbral' ? 'umbral' : p.siege.f); ctx.fillStyle = p.siege.f === 'umbral' ? '#c0392b' : fcol(p.siege.f); ctx.fillRect(bx, by, w * (1 - p.siege.left / p.siege.total), 4 / Math.pow(k, 0.6)); }
+    if (p.siege && canSee(p.id)) { const w = 30 / Math.pow(k, 0.6), bx = p.x - w / 2, by = p.y + 34 / Math.pow(k, 0.6); ctx.fillStyle = 'rgba(42,29,16,0.85)'; ctx.fillRect(bx, by, w, 4 / Math.pow(k, 0.6)); ctx.fillStyle = fcol(p.siege.f === 'umbral' ? 'umbral' : p.siege.f); ctx.fillStyle = p.siege.f === 'umbral' ? '#c0392b' : fcol(p.siege.f); ctx.fillRect(bx, by, w * (1 - p.siege.left / p.siege.total), 4 / Math.pow(k, 0.6)); }
   }
   // nombres de los reinos sobre su territorio, en el mapa lejano
   if (k < 1.05) {
     ctx.save(); ctx.globalAlpha = Math.min(1, (1.05 - k) * 3) * 0.62;
     for (const f of FIDS) {
-      const ps = state.provs.filter(p => p.owner === f); if (ps.length < 3) continue;
+      const ps = state.provs.filter(p => p.owner === f && known(p.id)); if (ps.length < 3) continue;
       let sx = 0, sy = 0; for (const p of ps) { sx += p.x; sy += p.y; } sx /= ps.length; sy /= ps.length;
       const c = F[f].rgb, fz = Math.min(46, 14 + ps.length * 1.1) / Math.pow(k, 0.15);
       ctx.font = `${fz}px "IM Fell English SC", Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -2754,7 +3150,7 @@ function render() {
   // ejércitos: fichas de lejos, tropas con estandarte de cerca
   const R = 11 * Math.pow(k, 0.3) / k, now = performance.now() / 1000, form = k >= 1.6;
   drawFx(k, 0);
-  const sorted = state.armies.slice().sort((a, b) => dpos(a)[1] - dpos(b)[1]);
+  const sorted = ARM.slice().sort((a, b) => dpos(a)[1] - dpos(b)[1]);
   for (const a of sorted) {
     const [x, y] = dpos(a); if (x < vx0 || x > vx1 || y < vy0 || y > vy1) continue;
     const mine = a.f === state.player, sel = isSel(a);
@@ -2775,7 +3171,7 @@ function render() {
     ctx.fillStyle = 'rgba(241,199,91,0.12)'; ctx.fill(); ctx.setLineDash([6 / k, 4 / k]); ctx.lineDashOffset = -now * 20 / k; ctx.lineWidth = 2 / k; ctx.strokeStyle = '#f1c75b'; ctx.stroke(); ctx.setLineDash([]);
   }
   drawClouds(k, now);
-  for (const p of state.provs) if (p.battle && state.time - p.battle < 0.3) swords(ctx, p.x, p.y - 2 - R * 1.6, R * (0.9 + 0.1 * Math.sin(now * 8)));
+  for (const p of state.provs) if (p.battle && state.time - p.battle < 0.3 && canSee(p.id)) swords(ctx, p.x, p.y - 2 - R * 1.6, R * (0.9 + 0.1 * Math.sin(now * 8)));
 }
 let SHARED_WALLS = null, SHARED_KEY = '';
 function sharedWallPts() {
@@ -3158,10 +3554,10 @@ function decor(k = 1) {
   c.restore();
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(44,60,62,0.7)';
   const sea = (t, x, y, sz, rot) => { c.save(); c.translate(x, y); if (rot) c.rotate(rot); c.font = `italic ${sz}px "IM Fell English", Georgia, serif`; c.fillText(t, 0, 0); c.restore(); };
-  if (k >= 0.55) { const fz = Math.min(26, 15 / Math.pow(k, 0.5)); for (const z of SEAZ) sea(z.name, z.x, provAt(z.x, z.y - 14) >= 0 ? z.y : z.y - 14, fz, 0); }
+  if (k >= 0.55) { const fz = Math.min(26, 15 / Math.pow(k, 0.5)); for (const z of SEAZ) if (known(z.id)) sea(z.name, z.x, provAt(z.x, z.y - 14) >= 0 ? z.y : z.y - 14, fz, 0); }
   else { sea('Océano del Ocaso', 50, 1050, 44, -Math.PI / 2); sea('Mar de Sal', 1600, 1760, 40); sea('Mares Grises', 1580, 90, 40); sea('Mar del Alba', 2950, 1300, 32, Math.PI / 2); }
   c.fillStyle = 'rgba(42,29,16,0.55)';
-  for (const [t, x, y] of CONT_NAMES) { c.font = `italic 56px "IM Fell English", Georgia, serif`; c.fillText(t, x, y < 400 ? y - 120 : y + 90); }
+  if (!hideOn()) for (const [t, x, y] of CONT_NAMES) { c.font = `italic 56px "IM Fell English", Georgia, serif`; c.fillText(t, x, y < 400 ? y - 120 : y + 90); }
 }
 
 // ---------- Posiciones suavizadas y animación ----------
@@ -3312,7 +3708,7 @@ document.getElementById('zfit').addEventListener('click', () => { cam.z = zMin; 
 function armyAtScreen(sx, sy) {
   const k = cam.z, form = k >= 1.6, R = form ? 16 * Math.pow(k, 0.35) : 11 * Math.pow(k, 0.3) + 5;
   let best = null, bd = 1e9;
-  for (const a of state.armies) {
+  for (const a of visArmies()) {
     const [x, y] = dpos(a), px = (x - cam.x) * k, py = (y - cam.y) * k - (form ? R * 0.45 : R * 0.5), d = Math.hypot(px - sx, py - sy);
     const bias = a.f === state.player ? -4 : 0;
     if (d < R && d + bias < bd) { bd = d + bias; best = a; }
@@ -3349,6 +3745,7 @@ function hover(sx, sy) {
   if (a) text = `${fname(a.f) === 'los neutrales' ? 'Guarnición neutral' : 'Ejército de ' + F[a.f].name} · ${UT.filter(k => a.u[k] >= 0.5).map(k => Math.ceil(a.u[k]) + ' ' + U[k].n.toLowerCase()).join(', ')}`;
   else if (depAt(sx, sy)) { const id = depAt(sx, sy), p = P(id), r = DEPOSITS[id]; text = `${DEP_N[r]} en ${p.name}: +${DEP_V[r]} de ${RES_N[r].toLowerCase()} cada 6 h (+${DEP_V[r] * 4} por día), más con granjas y talleres`; }
   else if (traitAt(sx, sy) >= 0) { const p = P(traitAt(sx, sy)), t = TRAITS[p.trait]; text = `${t.n} en ${p.name}: ${t.d}`; }
+  else if ((() => { const [x, y] = toWorld(sx, sy), id = placeAt(x, y); return id >= 0 && !known(id); })()) text = 'Tierra sin explorar';
   else { const [x, y] = toWorld(sx, sy), id = placeAt(x, y); if (id >= NL) { const z = P(id); text = `${z.name} · ${z.lake ? 'lago navegable' : 'zona de mar'}`; } else if (id >= 0) { const p = P(id), dep = DEPOSITS[id]; text = `${p.name} · ${p.owner === 'neutral' ? 'Neutral' : F[p.owner].name} · ${TER[p.terrain].n}${dep ? ' · ' + DEP_N[dep] : ''}${p.trait ? ' · ' + TRAITS[p.trait].n : ''} · defensa ${DEF_LVL(defMult(p))}${p.b.muro ? ` (murallas ${p.b.muro})` : ''}`; } }
   if (!text) { tip.hidden = true; return; }
   tip.hidden = false; tip.textContent = text;
@@ -3388,9 +3785,10 @@ function sendGroup(dest, chain) {
   if (!q.sea && !passable(state.player, q)) { pendingWar = { f: q.owner, dest, group: true }; renderPanel(); return; }
   let ok = 0, eta = 0;
   for (const a of g) {
-    if (chain && (a.at === null || a.path.length || (a.ord && a.ord.length))) { a.ord = a.ord || []; if (a.ord.length < 8 && dest !== lastStop(a)) { a.ord.push(dest); ok++; } continue; }
-    a.ord = []; if (orderMove(a, dest)) { ok++; eta = Math.max(eta, etaOf(a)); }
+    if (chain && (a.at === null || a.path.length || (a.ord && a.ord.length))) { if (dest !== lastStop(a) && cmd({ k: 'move', a: a.id, dest, chain: true })) ok++; continue; }
+    if (cmd({ k: 'move', a: a.id, dest })) { ok++; eta = Math.max(eta, etaOf(a)); }
   }
+  if (ok) SND.play('march');
   toast(ok ? `${ok} de ${g.length} ejércitos ${chain ? 'suman la orden hacia' : 'marchan hacia'} ${q.name}${!chain && eta ? ' · el último llega en ' + fmtH(eta) : ''}.` : `Ningún ejército encuentra camino hacia ${q.name}.`, ok ? 'me' : 'bad');
   previewDest = -2; renderPanel();
 }
@@ -3399,15 +3797,14 @@ function sendTo(army, dest, chain = false) {
   if (chain && (army.at === null || army.path.length || (army.ord && army.ord.length))) {
     if (!q.sea && !passable(state.player, q)) { toast(`Estás en paz con ${F[q.owner].name}: declara la guerra antes de encadenar esa orden.`, 'bad'); return; }
     if (dest === lastStop(army)) return;
-    army.ord = army.ord || []; if (army.ord.length >= 8) { toast('Máximo 8 órdenes encadenadas.', 'bad'); return; }
-    army.ord.push(dest); toast(`Orden ${army.ord.length + 1}: luego irá a ${q.name}.`, 'me'); renderPanel(); return;
+    if ((army.ord || []).length >= 8) { toast('Máximo 8 órdenes encadenadas.', 'bad'); return; }
+    cmd({ k: 'move', a: army.id, dest, chain: true }); toast(`Orden ${army.ord.length + 1}: luego irá a ${q.name}.`, 'me'); renderPanel(); return;
   }
-  army.ord = [];
   if (!q.sea && !passable(state.player, q)) { pendingWar = { f: q.owner, dest }; renderPanel(); return; }
   pendingWar = null;
-  if (!orderMove(army, dest)) toast(`No hay camino hacia ${q.name}${noSeaWhy(army) || ': hay provincias en paz o defendidas en medio'}.`, 'bad');
+  if (!cmd({ k: 'move', a: army.id, dest })) toast(`No hay camino hacia ${q.name}${noSeaWhy(army) || ': hay provincias en paz o defendidas en medio'}.`, 'bad');
   else if (army.at !== null && !army.path.length) toast(`El ejército ya está en ${q.name}.`);
-  else toast(`En marcha hacia ${q.name} · llega en ${fmtH(etaOf(army))}`, 'me');
+  else { toast(`En marcha hacia ${q.name} · llega en ${fmtH(etaOf(army))}`, 'me'); SND.play(q.sea || q.owner === state.player ? 'march' : 'attack'); }
   previewDest = -2; renderPanel();
 }
 cv.addEventListener('contextmenu', e => {
@@ -3419,9 +3816,10 @@ cv.addEventListener('contextmenu', e => {
   if (dest >= 0) { if (selGroup.length) sendGroup(dest, e.shiftKey || chainMode); else sendTo(mineSel, dest, e.shiftKey || chainMode); }
 });
 let previewDest = -2, previewPath = null;
-function toast(text, cls = '') {
+function toast(text, cls = '', snd = true) {
   const box = document.getElementById('feed'); const el = document.createElement('div');
   el.className = 'toast ' + cls; el.textContent = text; box.appendChild(el);
+  if (snd && cls === 'bad') SND.play('error');
   while (box.children.length > 3) box.firstChild.remove();
   setTimeout(() => el.remove(), 6000);
 }
@@ -3434,7 +3832,7 @@ window.addEventListener('keydown', e => {
 // ---------- HUD ----------
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const rgb = f => fcol(f);
-const BLD_ICO = { supermuro: 'w-bastion', supercuartel: 'gua', superastillero: 'lev', prod: 'prod', mercado: 'scales', muro: 'muro', cuartel: 'cuartel', establo: 'cab', ciudad: 'castle', puerto: 'anchor', biblio: 'w-biblio', santua: 'w-santua', coloso: 'w-coloso', bastion: 'w-bastion' };
+const BLD_ICO = { atalaya: 'tower', supermuro: 'w-bastion', supercuartel: 'gua', superastillero: 'lev', prod: 'prod', mercado: 'scales', muro: 'muro', cuartel: 'cuartel', establo: 'cab', ciudad: 'castle', puerto: 'anchor', biblio: 'w-biblio', santua: 'w-santua', coloso: 'w-coloso', bastion: 'w-bastion' };
 const fmtH = h => h < 1 ? Math.max(1, Math.round(h * 60)) + ' min' : (h < 10 ? h.toFixed(1).replace('.0', '') : Math.round(h)) + ' h';
 const ico = (id, cls = '') => `<svg class="ic ${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 const popHtml = (p, t, n) => `<span class="cst ${popOk(p, t, n) ? '' : 'no'}" title="Población que consume">${ico('pop')}${+popNeed(t, n).toFixed(1)}</span>`;
@@ -3462,15 +3860,15 @@ function renderBar() {
   document.querySelectorAll('#speed button').forEach(b => b.classList.toggle('on', +b.dataset.s === state.speed));
   { const r = ranking(), i = r.findIndex(x => x.f === me); const rb = document.getElementById('rankBadge'); if (rb) rb.innerHTML = `<span class="star">★</span><b>${i + 1}.º</b><small>${r[i] ? r[i].pts : 0} prestigio · 1.º ${esc(F[r[0].f].name.split(' ').pop())}</small>`; }
   { const tb = document.querySelector('#rail button[data-tab="investigacion"]'); if (tb) { const idle = !state.factions[me].study; tb.classList.toggle('nudge', idle); tb.title = idle ? 'Investigación · sin estudio en curso, mira la sugerencia' : 'Investigación'; } }
-  const np = state.proposals.length; const badge = document.getElementById('rbadge'); badge.hidden = !np; badge.textContent = np;
+  const np = myProposals().length; const badge = document.getElementById('rbadge'); badge.hidden = !np; badge.textContent = np;
 }
 function renderLog() {
-  if (state.log.length === lastLogLen) return;
-  if (lastLogLen >= 0 && playing) for (const l of state.log.slice(Math.max(lastLogLen, state.log.length - 3))) if (l.cls === 'good' || l.cls === 'bad') toast(l.text, l.cls);
-  lastLogLen = state.log.length;
+  const LN = state.logN || state.log.length; if (LN === lastLogLen) return;
+  if (lastLogLen >= 0 && playing) for (const l of state.log.filter(l => (l.n || 0) > lastLogLen).slice(-3)) { const c = logCls(l); if (c === 'good' || c === 'bad') { toast(l.text, c, false); SND.play(/termina|lista|listos|botados/.test(l.text) && c === 'good' ? 'turn' : c); } }
+  lastLogLen = LN;
   if (tab === 'cronica') renderDrawer();
 }
-function setSpeed(s) { if (s) state.lastSpeed = s; state.speed = s; renderBar(); }
+function setSpeed(s) { if (NET && NET.speedOk && !NET.speedOk()) { toast(NET.role === 'turns' ? 'En las partidas por turnos el reloj avanza al cerrar cada turno.' : 'Solo el anfitrión controla la velocidad.', 'bad'); return; } if (NET && state.capWait && state.capWait.length) { toast('Esperando a que todos elijan su capital.', 'bad'); return; } if (s) state.lastSpeed = s; state.speed = s; renderBar(); }
 function renderPanel() { renderSel(); renderDrawer(); }
 
 // panel inferior: retrato + datos + tarjeta de órdenes
@@ -3517,8 +3915,9 @@ function renderSel() {
     cmds = cmdTile('split', 'split', 'Dividir', 'Separa la mitad de las tropas', a.at === null) + cmdTile('chain', 'chain', chainMode ? 'Encadenar ✓' : 'Encadenar', 'Suma destinos en orden: marcha, toma la provincia y sigue con la siguiente. En la compu también con Mayús + clic', false, chainMode) + cmdTile('stop', 'stop', 'Detener', 'Cancela la marcha y las órdenes encadenadas', !(a.path.length || a.at === null || (a.ord && a.ord.length))) + cmdTile('eng', 'cat', 'Asedio', `Construir una máquina de asedio (${Object.entries(ENG_COST).map(([k, v]) => v + ' ' + RES_N[k].toLowerCase()).join(', ')}, ${ENG_TIME} h). Acortan los asedios a ciudades amuralladas y pegan más fuerte contra murallas, pero el ejército marcha un 20 % más lento.${engBlock(a) ? ' · ' + engBlock(a) : ''}`, !!engBlock(a)) + cmdTile('center', 'target', 'Centrar', 'Centra la cámara en el ejército') + cmdTile('nextarmy', 'next', 'Siguiente', 'Selecciona otro de tus ejércitos') + cmdTile('desel', 'close', 'Soltar', 'Deja de seleccionar (Esc)');
   } else if (selProv >= 0) {
     const p = P(selProv), mine = p.owner === me, pr = provProd(p), dep = DEPOSITS[p.id];
+    if (!known(p.id)) { selEl.innerHTML = `<div class="portrait" style="--fc:#3a3026">${ico('help', 'big')}<span class="plabel">?</span></div><div class="sinfo"><div class="ttl"><h2>Tierra sin explorar</h2><p>Nadie de tu reino ha llegado hasta aquí. Envía un ejército cerca o construye una atalaya para descubrirla.</p></div></div><div class="cmds"></div>`; selEl.dataset.k = 'u' + p.id; return; }
     portrait = `<div class="portrait terr t-${p.terrain}" style="--fc:${rgb(p.owner)}">${ico(p.capital ? 'castle' : 't-' + p.terrain, 'big')}<span class="plabel">${p.owner === 'neutral' ? 'Neutral' : esc(F[p.owner].name.split(' ').pop())}</span></div>`;
-    const here = armiesAt(p.id);
+    const here = armiesAt(p.id).filter(seeArmy);
     info = `<div class="ttl"><h2>${esc(p.name)}</h2><p>${TER[p.terrain].n}${p.capital ? ' · capital' : p.city ? ' · ciudad' : ''}${p.ruin ? ' · ruinas del Pacto' : ''}${dep ? ' · ' + DEP_N[dep] : ''}${p.trait ? ` · <b style="color:${TRAIT_COL(p.trait)}" title="${esc(TRAITS[p.trait].d)}">${esc(TRAITS[p.trait].n)}</b> (${esc(TRAITS[p.trait].d)})` : ''}${p.coast ? ' · costa' : ''}${p.siege ? ` · <b class="warn">asediada por ${esc(fname(p.siege.f))}, cae en ${fmtH(p.siege.left / (p.siege.r || 1))}</b>${p.siege.eng ? ` · ${p.siege.eng} máquinas` : ''}${p.siege.sup === 'lejos' ? ' · suministro lejano' : p.siege.sup === 'hambre' ? ' · sin grano' : ''}` : ''}</p></div>
       ${defHtml(p)}
       <div class="stack"><div class="stk pop" title="Población: ${(p.pop ?? 0).toFixed(1)} mil de un máximo de ${popCap(p)} mil · crece ${(popGrowth(p) * 24).toFixed(1)} mil por día · obras y reclutas a velocidad ×${popSpeed(p).toFixed(2)} · cada unidad consume población">${ico('pop')}<b>${(p.pop ?? 0).toFixed(1)}<small>/${popCap(p)}</small></b></div>${RES.filter(k => pr[k] >= 0.5).map(k => `<div class="stk prod" title="${RES_N[k]} por día">${ico(k)}<b>+${Math.round(pr[k] * 4)}</b></div>`).join('')}
@@ -3582,9 +3981,9 @@ function techHtml() {
   h += '<div class="tree">';
   for (const br of Object.keys(BRANCH)) {
     h += `<div class="branch"><h4>${BRANCH[br]}</h4>`;
-    for (const k of Object.keys(TECH).filter(k => TECH[k].br === br).sort((a, b) => TECH[a].tier - TECH[b].tier)) {
+    for (const k of Object.keys(TECH).filter(k => TECH[k].br === br && techFor(me, k)).sort((a, b) => TECH[a].tier - TECH[b].tier)) {
       const T = TECH[k], s = techState(me, k), ok = s === 'libre' && !st && afford(fs.res, techCost(me, k));
-      h += `<div class="tnode ${s}${adv && adv.k === k ? ' sug' : ''}" style="--tier:${T.tier}"><div class="tn1"><b>${esc(T.n)}</b><span class="tier">${adv && adv.k === k ? '<em class="sugtag">Sugerida</em> ' : ''}${'I'.repeat(T.tier)}</span></div><p>${esc(T.d)}</p>${T.req ? `<p class="req">Requiere: ${T.req.map(r => esc(TECH[r].n)).join(' y ')}</p>` : ''}${s === 'hecho' ? '<span class="done">Investigado</span>' : s === 'curso' ? '<span class="done">En curso</span>' : `<button class="gbtn${ok ? ' gold' : ''}" data-act="tech" data-k="${k}" ${ok ? '' : 'disabled'}>${costHtml(techCost(me, k), fs.res)} · ${fmtH(T.t)}</button>`}</div>`;
+      h += `<div class="tnode ${s}${adv && adv.k === k ? ' sug' : ''}" style="--tier:${T.tier}"><div class="tn1"><b>${esc(T.n)}</b><span class="tier">${adv && adv.k === k ? '<em class="sugtag">Sugerida</em> ' : ''}${'I'.repeat(T.tier)}</span></div><p>${esc(T.d)}</p>${T.req ? `<p class="req">Requiere: ${T.req.map(r => esc(TECH[r].n)).join(' y ')}</p>` : ''}${T.reqN ? `<p class="req">Requiere ${T.reqN} investigaciones terminadas (tienes ${techN(me)})</p>` : ''}${s === 'hecho' ? '<span class="done">Investigado</span>' : s === 'curso' ? '<span class="done">En curso</span>' : `<button class="gbtn${ok ? ' gold' : ''}" data-act="tech" data-k="${k}" ${ok ? '' : 'disabled'}>${costHtml(techCost(me, k), fs.res)} · ${fmtH(T.t)}</button>`}</div>`;
     }
     h += '</div>';
   }
@@ -3594,10 +3993,11 @@ function renderDrawer() {
   document.querySelectorAll('#rail button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   drawer.hidden = !tab;
   if (!tab) return;
-  const titles = { provincias: 'Tus provincias', ranking: 'Ranking y victoria', investigacion: 'Investigación', reinos: 'Reinos del Pacto', mercado: 'Mercado de Puerto Salén', cronica: 'Crónica', ejercitos: 'Tus ejércitos', ayuda: 'Cómo jugar' };
+  const titles = { provincias: 'Tus provincias', ranking: 'Ranking y victoria', investigacion: 'Investigación', reinos: 'Reinos del Pacto', mercado: 'Mercado de Puerto Salén', cronica: 'Crónica', ejercitos: 'Tus ejércitos', ayuda: 'Cómo jugar', opciones: 'Perfil y opciones' };
   document.getElementById('drawerTitle').textContent = titles[tab];
   const keepTop = drawerBody.dataset.tab === tab ? drawerBody.scrollTop : 0; drawerBody.dataset.tab = tab;
-  drawerBody.innerHTML = tab === 'provincias' ? provsHtml() : tab === 'ranking' ? rankHtml() : tab === 'investigacion' ? techHtml() : tab === 'reinos' ? realmsHtml() : tab === 'mercado' ? marketHtml() : tab === 'ayuda' ? helpHtml() : tab === 'ejercitos' ? armiesHtml() : chronicleHtml();
+  drawerBody.innerHTML = tab === 'provincias' ? provsHtml() : tab === 'ranking' ? rankHtml() : tab === 'investigacion' ? techHtml() : tab === 'reinos' ? realmsHtml() : tab === 'mercado' ? marketHtml() : tab === 'ayuda' ? helpHtml() : tab === 'ejercitos' ? armiesHtml() : tab === 'opciones' ? optsHtml() : chronicleHtml();
+  if (tab === 'opciones') fillProfile();
   if (tab === 'ranking' && window.ONLINE) window.ONLINE.fillRank();
   if (tab === 'cronica') drawerBody.scrollTop = drawerBody.scrollHeight; else drawerBody.scrollTop = keepTop;
 }
@@ -3624,7 +4024,7 @@ function provsHtml() {
   }
   return h || '<p class="hint">No tienes provincias.</p>';
 }
-function chronicleHtml() { return `<ol class="chron">${state.log.slice(-120).map(l => `<li class="${l.cls}"><time>${clockStr(l.t).replace('Día ', 'D')}</time>${esc(l.text)}</li>`).join('')}</ol>`; }
+function chronicleHtml() { return `<ol class="chron">${state.log.filter(l => logCls(l) !== null).slice(-120).map(l => `<li class="${logCls(l)}"><time>${clockStr(l.t).replace('Día ', 'D')}</time>${esc(l.text)}</li>`).join('')}</ol>`; }
 function armiesHtml() {
   const mine = state.armies.filter(x => x.f === state.player);
   return mine.map(x => `<div class="realm"><span class="medal" style="--fc:${rgb(x.f)}">${ico(dominant(x.u))}</span><div class="info"><strong>${Math.ceil(count(x.u))} tropas</strong><span class="meta">${unitsTxt(x.u)}<br>${x.at !== null ? (x.path.length ? 'Parte hacia ' + esc(P(x.path[x.path.length - 1]).name) : 'En ' + esc(P(x.at).name)) : 'Marcha a ' + esc(P(x.path.length ? x.path[x.path.length - 1] : x.to).name) + ' · ' + fmtH(etaOf(x))}</span></div><button class="gbtn" data-act="selarmy" data-id="${x.id}">Elegir</button></div>`).join('') || '<p class="hint">No tienes ejércitos.</p>';
@@ -3638,7 +4038,7 @@ function rankHtml() {
   const d = Math.floor(state.time / 24) + 1;
   h += `<h4>Tus caminos a la victoria</h4>
   ${bar(caps.filter(p => p.owner === me).length, caps.length, 'Conquista: toma todas las capitales')}
-  ${me === 'umbral' ? bar(owned(me).length, Math.ceil(N * UMBRAL_PCT), 'Ceniza: domina el 35 % del mapa') : bar(owned(me).length, Math.ceil(N * CORONA_PCT), `Corona: Valcorona ${P(VALCORONA).owner === me ? '✓' : '✗'} y el 40 % de las provincias`)}
+  ${me === 'umbral' ? bar(owned(me).length, Math.ceil(N * UMBRAL_PCT), 'Ceniza: domina el 35 % del mapa') : bar(owned(me).length, Math.ceil(N * coronaPct(me)), `Corona: Valcorona ${P(VALCORONA).owner === me ? '✓' : '✗'} y el ${Math.round(coronaPct(me) * 100)} % de las provincias`)}
   ${bar(Math.min(60, d), 60, `Prestigio: ser el primero al día 60 (vas ${r.findIndex(x => x.f === me) + 1}.º)`)}
   ${window.ONLINE ? '<div id="globalRank"><p class="hint">Cargando ranking global…</p></div>' : ''}
   <p class="hint">Si la Hueste de Umbral llega al 35 % del mapa, pierden todos. El prestigio suma provincias, ciudades, capitales, Valcorona, edificios, investigaciones y ejército.</p>`;
@@ -3647,7 +4047,7 @@ function rankHtml() {
 function realmsHtml() {
   const me = state.player;
   let h = '';
-  state.proposals.forEach((pr, i) => { h += `<div class="proposal"><strong>${esc(F[pr.from].name)} te ofrece ${pr.kind === 'paz' ? 'la paz' : 'una alianza'}.</strong><div class="btns"><button class="gbtn gold" data-act="ans" data-i="${i}" data-y="1">Aceptar</button><button class="gbtn" data-act="ans" data-i="${i}" data-y="0">Rechazar</button></div></div>`; });
+  myProposals().forEach(pr => { h += `<div class="proposal"><strong>${esc(F[pr.from].name)}${isHuman(pr.from) && state.humans && state.humans[pr.from] ? ` (${esc(state.humans[pr.from].name || 'jugador')})` : ''} te ofrece ${pr.kind === 'paz' ? 'la paz' : 'una alianza'}.</strong><div class="btns"><button class="gbtn gold" data-act="ans" data-f="${pr.from}" data-k="${pr.kind}" data-y="1">Aceptar</button><button class="gbtn" data-act="ans" data-f="${pr.from}" data-k="${pr.kind}" data-y="0">Rechazar</button></div></div>`; });
   h += FIDS.map(f => {
     const fs = state.factions[f], n = owned(f).length, str = Math.round(strength(f));
     if (f === me) return `<div class="realm"><span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span><div class="info"><strong>${esc(F[f].name)} (tú)</strong><span class="meta">${n} provincias · fuerza ${str}</span></div></div>`;
@@ -3676,7 +4076,7 @@ function helpHtml() {
   <li><b>Asedio</b>: si no quedan defensores, la provincia resiste unas horas antes de caer: 1 h + 3 h por nivel de muralla, más con murallas compartidas y el doble con supermuralla.</li>
   <li><b>Máquinas de asedio</b>: un ejército detenido en tu capital o en una ciudad con cuartel puede construir hasta 3. Cada una acelera un 60 % el asedio de una ciudad amurallada y suma un 10 % de daño contra murallas, pero el ejército marcha un 20 % más lento.</li>
   <li><b>Logística</b>: el campamento de asedio come grano (0,12 por tropa y hora). Sin grano el asedio casi se detiene. Si el asedio está a más de 2 provincias de tu territorio, avanza un 40 % más lento.</li></ul>
-  <h4>Población y ciudades</h4><p>Cada provincia tiene población (en miles) que crece sola hasta un tope. Más población acelera obras y reclutas, y cada unidad que reclutas consume población de esa provincia. Solo las ciudades tienen cuartel, y puedes tener 1 ciudad cada 3 provincias. Empiezas solo con tu capital.</p><h4>Cómo se gana</h4><p>Hay tres caminos: <b>conquista</b> (toma todas las capitales), <b>corona</b> (controla Valcorona y el 40 % de las provincias) o <b>prestigio</b> (sé el primero del ranking al día 60). Toca la estrella de arriba a la izquierda para ver el ranking en vivo y cuánto te falta. Si la Hueste de Umbral llega al 35 % del mapa, todos pierden. La partida dura 60 días de juego (unas 12 horas a velocidad normal; se guarda sola). Los primeros días los reinos se dedican a crecer: mejora tus ciudades (granjas, mercado, murallas, establos) y funda ciudades nuevas en tus aldeas. La guerra entre reinos llega más tarde, y Umbral despierta al tercer día.</p>
+  <h4>Investigación única</h4><p>Cada reino tiene dos investigaciones que nadie más puede estudiar, en la rama <b>Única del reino</b>: una temprana, disponible desde el principio, y una tardía, que se abre cuando terminaste 5 investigaciones. Dan beneficios muy fuertes, así que conviene planear el árbol para llegar a ellas.</p><h4>Población y ciudades</h4><p>Cada provincia tiene población (en miles) que crece sola hasta un tope. Más población acelera obras y reclutas, y cada unidad que reclutas consume población de esa provincia. Solo las ciudades tienen cuartel, y puedes tener 1 ciudad cada 3 provincias. Empiezas solo con tu capital.</p><h4>Cómo se gana</h4><p>Hay tres caminos: <b>conquista</b> (toma todas las capitales), <b>corona</b> (controla Valcorona y el 40 % de las provincias) o <b>prestigio</b> (sé el primero del ranking al día 60). Toca la estrella de arriba a la izquierda para ver el ranking en vivo y cuánto te falta. Si la Hueste de Umbral llega al 35 % del mapa, todos pierden. La partida dura 60 días de juego (unas 12 horas a velocidad normal; se guarda sola). Los primeros días los reinos se dedican a crecer: mejora tus ciudades (granjas, mercado, murallas, establos) y funda ciudades nuevas en tus aldeas. La guerra entre reinos llega más tarde, y Umbral despierta al tercer día.</p>
   <h4>Todo pasa en vivo</h4><p>El reloj corre solo. Arriba a la derecha puedes pausar (barra espaciadora) o acelerar. Una hora de juego dura 30 segundos a velocidad normal.</p>
   <h4>Ejércitos</h4><ul><li>Clic en tu ejército (estandarte dorado) y luego clic o clic derecho en una provincia: marcha sola por el camino más corto. Al pasar el ratón ves el camino y la hora de llegada.</li><li>Con tropas enemigas hay batalla, que dura horas. Sin defensores, la provincia se asedia y se toma.</li><li>Bosques, montañas y colinas son lentos de cruzar y ayudan al defensor.</li></ul>
   <h4>Reclutar y construir</h4><p>Elige una provincia tuya con cuartel: abajo a la derecha están las órdenes. Cada provincia prepara una cosa a la vez.</p>
@@ -3697,8 +4097,9 @@ function renderMini() {
   if (mini.width !== Math.round(w * DPR)) { mini.width = Math.round(w * DPR); mini.height = Math.round(h * DPR); }
   const sx = mini.width / W, sy = mini.height / H;
   mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.imageSmoothingEnabled = true; mctx.drawImage(tintCv, 0, 0, mini.width, mini.height);
-  for (const a of state.armies) { if (a.f === 'neutral') continue; const [x, y] = dpos(a); mctx.fillStyle = a.f === state.player ? '#f6d27a' : fcol(a.f === 'umbral' ? 'umbral' : a.f); mctx.fillRect(x * sx - 2 * DPR, y * sy - 2 * DPR, 4 * DPR, 4 * DPR); if (a.f !== state.player) { mctx.strokeStyle = '#efe2c2'; mctx.lineWidth = DPR * 0.6; mctx.strokeRect(x * sx - 2 * DPR, y * sy - 2 * DPR, 4 * DPR, 4 * DPR); } }
-  for (const p of state.provs) if (p.battle && state.time - p.battle < 0.5) { mctx.fillStyle = '#e8674c'; mctx.beginPath(); mctx.arc(p.x * sx, p.y * sy, 3 * DPR, 0, 7); mctx.fill(); }
+  drawFog(mctx, mini.width, mini.height);
+  for (const a of visArmies()) { if (a.f === 'neutral') continue; const [x, y] = dpos(a); mctx.fillStyle = a.f === state.player ? '#f6d27a' : fcol(a.f === 'umbral' ? 'umbral' : a.f); mctx.fillRect(x * sx - 2 * DPR, y * sy - 2 * DPR, 4 * DPR, 4 * DPR); if (a.f !== state.player) { mctx.strokeStyle = '#efe2c2'; mctx.lineWidth = DPR * 0.6; mctx.strokeRect(x * sx - 2 * DPR, y * sy - 2 * DPR, 4 * DPR, 4 * DPR); } }
+  for (const p of state.provs) if (p.battle && state.time - p.battle < 0.5 && canSee(p.id)) { mctx.fillStyle = '#e8674c'; mctx.beginPath(); mctx.arc(p.x * sx, p.y * sy, 3 * DPR, 0, 7); mctx.fill(); }
   mctx.strokeStyle = '#fff4d6'; mctx.lineWidth = 1.5 * DPR; mctx.strokeRect(cam.x * sx, cam.y * sy, viewW / cam.z * sx, viewH / cam.z * sy);
 }
 let miniDrag = false;
@@ -3717,32 +4118,34 @@ document.addEventListener('click', ev => {
   const act = b.dataset.act, me = state.player;
   const a = state.armies.find(x => x.id === selArmy);
   const bp = b.dataset.p !== undefined ? P(+b.dataset.p) : P(selProv);
-  if (act === 'rec') queueUnit(me, bp, b.dataset.t, +b.dataset.n);
-  if (act === 'build') queueBuild(me, bp, b.dataset.k);
-  if (act === 'unq') cancelQueue(bp, +b.dataset.i);
+  if (act === 'mapstyle') { setMapStyle(b.dataset.k); return; }
+  SND.play(act === 'rec' ? 'recruit' : act === 'build' || act === 'eng' ? 'build' : act === 'tech' ? 'research' : act === 'trade' ? 'coin' : act === 'war' || act === 'warmove' ? 'attack' : act === 'selarmy' ? 'select' : 'click');
+  if (act === 'rec') cmd({ k: 'rec', p: bp.id, t: b.dataset.t, n: +b.dataset.n });
+  if (act === 'build') cmd({ k: 'build', p: bp.id, b: b.dataset.k });
+  if (act === 'unq') cmd({ k: 'unq', p: bp.id, i: +b.dataset.i });
   if (act === 'pfilter') provFilter = b.dataset.k;
-  if (act === 'autoprov') bp.auto = b.checked;
-  if (act === 'autoall') for (const p of owned(me)) p.auto = b.dataset.on === '1';
+  if (act === 'autoprov') cmd({ k: 'auto', p: bp.id, on: b.checked });
+  if (act === 'autoall') cmd({ k: 'autoall', on: b.dataset.on === '1' });
   if (act === 'goprov') { selProv = bp.id; selArmy = -1; centerOn(bp.x, bp.y); tintDirty = true; if (innerWidth < 700) { tab = ''; } }
-  if (act === 'toggleauto') bp.auto = !bp.auto;
+  if (act === 'toggleauto') cmd({ k: 'auto', p: bp.id, on: !bp.auto });
   if (act === 'selarmy') { selGroup = []; selArmy = +b.dataset.id; pendingWar = null; const x = state.armies.find(y => y.id === selArmy); if (x) { const [px, py] = dpos(x); centerOn(px, py); } if (innerWidth < 700) tab = ''; }
   if (act === 'center' && a) { const [px, py] = dpos(a); centerOn(px, py); }
   if (act === 'nextarmy') { const mine = state.armies.filter(x => x.f === me); if (mine.length) { const i = mine.findIndex(x => x.id === selArmy); const n = mine[(i + 1) % mine.length]; selArmy = n.id; const [px, py] = dpos(n); centerOn(px, py); } }
-  if (act === 'eng' && a) { const why = buyEngine(a); toast(why || `Los carpinteros empiezan una máquina de asedio: lista en ${ENG_TIME} h si el ejército no se mueve.`, why ? 'bad' : 'me'); }
-  if (act === 'split' && a) { if (a.at !== null) { const n = splitArmy(a, 0.5); if (n) selArmy = n.id; } }
-  if (act === 'stop' && a) { for (const x of selGroup.length ? groupArmies() : [a]) { x.path = []; x.ord = []; } }
-  if (act === 'merge' && selGroup.length) { const g = groupArmies(); let n = 0; for (const x of g) for (const y of g) if (x !== y && x.at !== null && x.at === y.at && !x.path.length && !y.path.length && count(y.u) > 0 && count(x.u) > 0) { for (const k of UT) { x.u[k] += y.u[k]; y.u[k] = 0; } n++; } state.armies = state.armies.filter(x => count(x.u) > 0.01); selGroup = selGroup.filter(id => state.armies.some(x => x.id === id)); if (selGroup.length < 2) { selArmy = selGroup[0] ?? selArmy; selGroup = []; } toast(n ? 'Ejércitos unidos.' : 'Solo se unen los ejércitos detenidos en la misma provincia.', n ? 'me' : 'bad'); }
+  if (act === 'eng' && a) { const why = cmd({ k: 'eng', a: a.id }); toast(why || `Los carpinteros empiezan una máquina de asedio: lista en ${ENG_TIME} h si el ejército no se mueve.`, why ? 'bad' : 'me'); }
+  if (act === 'split' && a) { if (a.at !== null) { const n = cmd({ k: 'split', a: a.id }); if (n && n.id) selArmy = n.id; } }
+  if (act === 'stop' && a) { for (const x of selGroup.length ? groupArmies() : [a]) cmd({ k: 'stop', a: x.id }); }
+  if (act === 'merge' && selGroup.length) { const n = cmd({ k: 'merge', ids: groupArmies().map(x => x.id) }); selGroup = selGroup.filter(id => state.armies.some(x => x.id === id)); if (selGroup.length < 2) { selArmy = selGroup[0] ?? selArmy; selGroup = []; } toast(n ? 'Ejércitos unidos.' : 'Solo se unen los ejércitos detenidos en la misma provincia.', n ? 'me' : 'bad'); }
   if (act === 'chain') { chainMode = !chainMode; toast(chainMode ? 'Encadenar activado: cada destino que toques se suma a la lista de órdenes.' : 'Encadenar desactivado.', 'me'); }
-  if (act === 'clearord' && a) { a.ord = []; }
+  if (act === 'clearord' && a) cmd({ k: 'clearord', a: a.id });
   if (act === 'desel') { selArmy = -1; selGroup = []; pendingWar = null; }
-  if (act === 'warmove' && a && pendingWar) { declareWar(me, pendingWar.f); const dst = pendingWar.dest, grp = pendingWar.group; pendingWar = null; tintDirty = true; if (grp) sendGroup(dst, false); else if (!orderMove(a, dst)) toast('No hay camino hacia allí.', 'bad'); }
+  if (act === 'warmove' && a && pendingWar) { if (!cmd({ k: 'war', t: pendingWar.f })) { toast('No puedes declarar la guerra a un compañero de equipo.', 'bad'); pendingWar = null; } else { const dst = pendingWar.dest, grp = pendingWar.group; pendingWar = null; tintDirty = true; if (grp) sendGroup(dst, false); else if (!cmd({ k: 'move', a: a.id, dest: dst })) toast('No hay camino hacia allí.', 'bad'); } }
   if (act === 'nowar') pendingWar = null;
-  if (act === 'war') declareWar(me, b.dataset.f);
-  if (act === 'prop') playerPropose(b.dataset.f, b.dataset.k);
-  if (act === 'ans') answerProposal(+b.dataset.i, b.dataset.y === '1');
+  if (act === 'war') { if (!cmd({ k: 'war', t: b.dataset.f })) toast('No puedes declarar la guerra a un compañero de equipo.', 'bad'); tintDirty = true; }
+  if (act === 'prop') cmd({ k: 'prop', t: b.dataset.f, kind: b.dataset.k });
+  if (act === 'ans') { cmd({ k: 'ans', from: b.dataset.f, kind: b.dataset.k, y: b.dataset.y === '1' }); tintDirty = true; }
   if (act === 'mpick') { if (b.dataset.w === 'from') mFrom = b.dataset.k; else mTo = b.dataset.k; }
-  if (act === 'tech') { if (startResearch(me, b.dataset.k)) addLog(`Tus eruditos empiezan a estudiar ${TECH[b.dataset.k].n}.`, 'me'); }
-  if (act === 'trade') { const got = trade(me, mFrom, mTo, +b.dataset.n); if (got) addLog(`Cambias ${+b.dataset.n} de ${RES_N[mFrom].toLowerCase()} por ${got} de ${RES_N[mTo].toLowerCase()} en el mercado.`, 'me'); }
+  if (act === 'tech') { if (cmd({ k: 'tech', t: b.dataset.k })) toast(`Tus eruditos empiezan a estudiar ${TECH[b.dataset.k].n}.`, 'me'); }
+  if (act === 'trade') { const got = cmd({ k: 'trade', from: mFrom, to: mTo, n: +b.dataset.n }); if (got) toast(`Cambias ${+b.dataset.n} de ${RES_N[mFrom].toLowerCase()} por ${got} de ${RES_N[mTo].toLowerCase()} en el mercado.`, 'me'); }
   renderPanel(); renderBar(); renderLog();
 });
 document.getElementById('rankBadge').addEventListener('click', () => { tab = tab === 'ranking' ? '' : 'ranking'; renderDrawer(); });
@@ -3751,8 +4154,8 @@ document.getElementById('drawerClose').addEventListener('click', () => { tab = '
 document.getElementById('speed').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b && playing) setSpeed(+b.dataset.s); });
 document.getElementById('menuBtn').addEventListener('click', () => showStart());
 
-function save() { try { localStorage.setItem(SAVE, JSON.stringify(state)); } catch (e) { } if (window.ONLINE) window.ONLINE.onSave(state); }
-function load() { try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && s.armies) for (const a of s.armies) fixU(a.u);
+function save() { if (NET) return; try { localStorage.setItem(SAVE, JSON.stringify(state)); } catch (e) { } if (window.ONLINE) window.ONLINE.onSave(state); }
+function load() { try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && !s.opt) s.opt = { fog: false, hidden: false }; if (s && !s.seen) s.seen = {}; if (s && s.armies) for (const a of s.armies) fixU(a.u);
     if (s && s.factions) for (const f in s.factions) if (s.factions[f].res && s.factions[f].res.piedra == null) s.factions[f].res.piedra = 80; return s && s.v === 5 && s.provs && s.seed ? s : null; } catch (e) { return null; } }
 // genera otro mundo (costas, lagos, terreno y rasgos nuevos) y rehace el arte del mapa
 function rebuildWorld(seed, then) {
@@ -3762,19 +4165,24 @@ function rebuildWorld(seed, then) {
 const newSeed = () => (Math.random() * 1e9) >>> 0;
 
 function showStart() {
-  const ov = document.getElementById('overlay'), saved = playing && state && !state.over ? state : load();
+  const ov = document.getElementById('overlay'), inMP = !!NET && playing, saved = inMP ? null : playing && state && !state.over ? state : load();
   let pick = 'aldric';
   ov.innerHTML = `<div class="card"><div><h1>Coronas de Ceniza</h1></div>
   <p class="lede">El Trono de Sal lleva tres inviernos vacío. Las grandes casas de Valdmora se disputan la corona mientras, en el este, la ceniza vuelve a caer sobre las tierras de Umbral.</p>
   <div><h3>Elige tu reino</h3><div class="factions">${FIDS.map(f => `<button class="fac ${f === pick ? 'on' : ''}" data-f="${f}"><span class="top"><span class="shield" style="background:${rgb(f)};width:22px;height:27px">${embSvg(f)}</span><strong>${esc(F[f].name)}</strong></span><p>${esc(F[f].people)}</p><p>${esc(F[f].adv)}</p><span class="diff">${esc(F[f].diff)}</span></button>`).join('')}</div></div>
+  <div><h3>Opciones de la partida</h3><div class="gopts">
+    <label><input type="checkbox" id="optFog"><span><b>Niebla de guerra</b><small>Solo ves a los otros reinos cerca de tus provincias y ejércitos, o con atalayas.</small></span></label>
+    <label><input type="checkbox" id="optHidden"><span><b>Mapa oculto</b><small>El mapa empieza a oscuras y se descubre a medida que exploras.</small></span></label></div></div>
   <p class="hint">La partida es en tiempo real: el reloj corre solo y puedes pausarlo o acelerarlo cuando quieras.</p>
   <p class="hint">Mapa nº ${WSEED % 100000}: cada partida tiene costas, lagos, cordilleras y rasgos de provincia distintos. <button class="ghost small" id="mapBtn">Generar otro mapa</button></p>
-  <div class="btns"><button class="btn" id="startBtn">Empezar la partida</button>${saved ? `<button class="ghost" id="contBtn">Continuar (${esc(F[saved.player].name)}, ${clockStr(saved.time)})</button>` : ''}</div></div>`;
+  <div class="btns">${inMP ? '<button class="btn" id="mpBackBtn">Volver a la partida multijugador</button>' : ''}<button class="${inMP ? 'ghost' : 'btn'}" id="startBtn">Empezar ${inMP ? 'otra partida' : 'la partida'}</button>${window.MP ? '<button class="ghost" id="mpBtn">Multijugador</button>' : ''}${saved ? `<button class="ghost" id="contBtn">Continuar (${esc(F[saved.player].name)}, ${clockStr(saved.time)})</button>` : ''}</div></div>`;
   ov.hidden = false;
   ov.querySelectorAll('.fac').forEach(b => b.addEventListener('click', () => { pick = b.dataset.f; ov.querySelectorAll('.fac').forEach(x => x.classList.toggle('on', x === b)); }));
   ov.querySelector('#mapBtn').addEventListener('click', () => { const keepPick = pick; rebuildWorld(newSeed(), () => { if (!playing) { newGame('aldric'); state.speed = 0; } showStart(); pickFac(keepPick); }); });
   const pickFac = f => { pick = f; ov.querySelectorAll('.fac').forEach(x => x.classList.toggle('on', x.dataset.f === f)); };
-  ov.querySelector('#startBtn').addEventListener('click', () => { newGame(pick); state.speed = 0; showCapPick(pick); });
+  const mb = ov.querySelector('#mpBtn'); if (mb) mb.addEventListener('click', () => window.MP.showMenu());
+  const mbb = ov.querySelector('#mpBackBtn'); if (mbb) mbb.addEventListener('click', () => { ov.hidden = true; renderAll(); });
+  ov.querySelector('#startBtn').addEventListener('click', () => { if (NET && window.MP) window.MP.leave();  newGame(pick, { fog: ov.querySelector('#optFog').checked, hidden: ov.querySelector('#optHidden').checked, mode: 'single' }); state.speed = 0; VIS = null; visKey = ''; showCapPick(pick); });
   const cb = ov.querySelector('#contBtn'); if (cb) cb.addEventListener('click', () => {
     const go = () => { state = saved; playing = true; selArmy = -1; tintDirty = true; lastLogLen = -1; ov.hidden = true; renderAll(); };
     if (saved.seed !== WSEED) rebuildWorld(saved.seed, go); else go();
@@ -3782,7 +4190,7 @@ function showStart() {
   if (window.ONLINE) window.ONLINE.onStart(ov);
 }
 // segundo paso: elegir cuál de tus 4 provincias es la capital
-function showCapPick(pick) {
+function showCapPick(pick, onChoose) {
   const ov = document.getElementById('overlay'), opts = capOptions(pick);
   const card = o => { const p = o.p, T = CAP_TAGS[o.tag], pr = provProd(p), dep = DEPOSITS[p.id];
     return `<button class="fac capopt" data-id="${p.id}" data-tag="${o.tag}">
@@ -3795,22 +4203,25 @@ function showCapPick(pick) {
   ov.innerHTML = `<div class="card"><div><h1>${esc(F[pick].name)}</h1></div>
     <p class="lede">¿Dónde levantas tu corte? Cada provincia de tu reino ofrece un camino distinto.</p>
     <div class="factions caps">${opts.map(card).join('')}</div>
-    <div class="btns"><button class="ghost" id="backBtn">Volver</button></div></div>`;
+    ${onChoose ? '<p class="hint">Partida multijugador: cuando todos elijan su capital empieza el reloj.</p>' : '<div class="btns"><button class="ghost" id="backBtn">Volver</button></div>'}</div>`;
   ov.hidden = false;
-  ov.querySelector('#backBtn').addEventListener('click', () => showStart());
+  if (!onChoose) ov.querySelector('#backBtn').addEventListener('click', () => showStart());
   ov.querySelectorAll('.capopt').forEach(b => b.addEventListener('click', () => {
+    if (onChoose) { onChoose(+b.dataset.id, b.dataset.tag); return; }
     setCapital(pick, +b.dataset.id, b.dataset.tag); addLog(`Tu corte se instala en ${P(+b.dataset.id).name} (${CAP_TAGS[b.dataset.tag].n}).`, 'me');
     state.speed = 1; playing = true; const cap = owned(pick).find(p => p.capital);
-    selProv = cap.id; selArmy = -1; tab = ''; tintDirty = true; lastLogLen = -1; ov.hidden = true;
+    selProv = cap.id; selArmy = -1; tab = ''; tintDirty = true; lastLogLen = -1; ov.hidden = true; updateFog(true);
     cam.z = Math.max(zMin, Math.min(zMin * 8, 1.7)); centerOn(cap.x, cap.y);
     renderAll();
   }));
 }
 function showEnd() {
   const ov = document.getElementById('overlay'), o = state.over;
+  if (o.winners) o.win = o.winners.includes(state.player);
+  if (NET && NET.onEnd) NET.onEnd();
   ov.innerHTML = `<div class="card"><h1>${o.win ? 'Victoria' : 'Derrota'}</h1><p class="lede">${esc(o.why)}</p><p class="hint">${clockStr(state.time)} · ${esc(F[state.player].name)}</p><div class="btns"><button class="btn" id="againBtn">Nueva partida</button><button class="ghost" id="lookBtn">Ver el mapa</button></div></div>`;
   ov.hidden = false; save();
-  ov.querySelector('#againBtn').addEventListener('click', () => { playing = false; rebuildWorld(newSeed(), () => { newGame('aldric'); state.speed = 0; showStart(); }); });
+  ov.querySelector('#againBtn').addEventListener('click', () => { playing = false; if (NET && NET.leave) NET.leave(); rebuildWorld(newSeed(), () => { newGame('aldric'); state.speed = 0; showStart(); }); });
   ov.querySelector('#lookBtn').addEventListener('click', () => ov.hidden = true);
   if (window.ONLINE) window.ONLINE.onEnd(state, ov);
 }
@@ -3825,7 +4236,9 @@ function frame(now) {
 function frameBody(now) {
   const dt = Math.min(0.25, (now - last) / 1000); last = now;
   const ovHidden = document.getElementById('overlay').hidden;
-  if (playing && !state.over && state.speed > 0 && ovHidden) {
+  if (NET && NET.tick) NET.tick(dt);
+  if (NET && NET.noSim) { if (playing && !state.over && state.speed > 0) { const hrs = dt * state.speed / SEC_PER_HOUR; stepMove(hrs); state.time += hrs; } }
+  else if (playing && !state.over && state.speed > 0 && (ovHidden || (NET && NET.role === 'host'))) {
     const hrs = dt * state.speed / SEC_PER_HOUR;
     stepMove(hrs);
     acc += hrs; let n = 0;
@@ -3834,6 +4247,7 @@ function frameBody(now) {
   }
   if (playing && state.over && !endShown) { endShown = true; showEnd(); }
   if (!state.over) endShown = false;
+  fogAcc += dt; if (fogAcc > 0.4 && playing) { fogAcc = 0; updateFog(); }
   updateDisp(dt);
   emitSmoke(dt);
   render();
@@ -3860,6 +4274,389 @@ function start(data) {
 }
 window.claude?.hot?.snapshot?.(() => ({ state: playing ? state : null }));
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+
+// ================= Multijugador (solo versión web) =================
+// En vivo: salas con código por Supabase Realtime. La compu del anfitrión simula el mundo y manda el estado;
+// los demás mandan sus órdenes. Por turnos (estilo Dominating 12): la partida vive en la base de datos;
+// cada turno son 6 horas de juego. Consecutivo: juega uno por vez. Simultáneo: todos dan órdenes y el turno se resuelve junto.
+const MP = (() => {
+  if (!window.ONLINE) return null;
+  const O = window.ONLINE, $ = s => document.querySelector(s), E = s => O.escH(s);
+  const TURN_H = 6;                        // horas de juego por turno
+  const TURN_LEN = { m3: 180, m5: 300, h24: 86400, h36: 129600 };
+  const TURN_LBL = { m3: '3 minutos', m5: '5 minutos', h24: '24 horas', h36: '36 horas' };
+  const MODES = { pvp: 'Todos contra todos', coop: 'Cooperativo contra la IA', teams: 'Equipos contra equipos' };
+  let barAcc = 0, myId = null, ch = null, room = null, lobby = null, game = null, snapAcc = 0, pollAcc = 0, lastSnapAt = 0;
+  const sb = () => O.sb;
+  const me = () => ({ id: myId, name: (O.user ? O.nick() : guestName()) || 'Jugador', uid: O.user ? O.user.id : null, ava: O.profile ? O.profile.avatar : 'yelmo', bg: O.profile ? O.profile.avatar_bg : null });
+  let gname = null; const guestName = () => gname || (gname = 'Invitado ' + Math.floor(100 + Math.random() * 900));
+  const newCode = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; let s = ''; for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)]; return s; };
+  const fmtLeft = ms => { if (ms <= 0) return 'ya'; const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h} h ${m} min` : m ? `${m} min ${s % 60} s` : `${s} s`; };
+
+  // ---------- Pantalla principal de multijugador ----------
+  function showMenu(msg) {
+    leave(true);
+    const ov = document.getElementById('overlay'), logged = !!O.user;
+    ov.innerHTML = `<div class="card mp"><div><h1>Multijugador</h1></div>
+      <p class="lede">Juega con amigos en la misma partida. Crea una sala y comparte el código, o entra con el código que te pasaron.</p>
+      ${msg ? `<p class="hint warnmsg">${E(msg)}</p>` : ''}
+      <div class="mpcols">
+        <div class="mpbox"><h3>Crear sala</h3>
+          <label class="mprow"><span>Tipo</span><select id="mpType"><option value="live">En vivo (todos a la vez)</option><option value="turns">Por turnos</option></select></label>
+          <div id="mpTurnOpts" hidden>
+            <label class="mprow"><span>Orden de turnos</span><select id="mpOrder"><option value="cons">Consecutivo: uno por vez</option><option value="same">Simultáneo: todos a la vez</option></select></label>
+            <label class="mprow"><span>Tiempo por turno</span><select id="mpLen"><option value="h24">24 horas</option><option value="h36">36 horas</option><option value="m5">5 minutos</option><option value="m3">3 minutos</option></select></label>
+            <p class="hint">Cada turno avanza 6 horas del mundo. El turno termina cuando todos lo cierran o se acaba el tiempo.${logged ? '' : ' <b>Para jugar por turnos tienes que entrar con tu cuenta.</b>'}</p>
+          </div>
+          <label class="mprow"><span>Modo</span><select id="mpMode"><option value="pvp">${MODES.pvp}</option><option value="coop">${MODES.coop}</option><option value="teams">${MODES.teams}</option></select></label>
+          <div class="gopts"><label><input type="checkbox" id="mpFog"><span><b>Niebla de guerra</b></span></label><label><input type="checkbox" id="mpHidden"><span><b>Mapa oculto</b></span></label></div>
+          <div class="btns"><button class="btn" id="mpCreate">Crear sala</button></div>
+        </div>
+        <div class="mpbox"><h3>Unirse</h3>
+          <label class="mprow"><span>Código de sala</span><input id="mpCode" maxlength="5" placeholder="ABCDE" autocomplete="off"></label>
+          <div class="btns"><button class="btn" id="mpJoin">Entrar</button></div>
+          <div id="mpMine"></div>
+        </div>
+      </div>
+      <div class="btns"><button class="ghost" id="mpBack">Volver</button></div></div>`;
+    ov.hidden = false;
+    $('#mpType').addEventListener('change', e => { $('#mpTurnOpts').hidden = e.target.value !== 'turns'; });
+    $('#mpBack').addEventListener('click', () => showStart());
+    $('#mpCreate').addEventListener('click', () => {
+      const type = $('#mpType').value;
+      if (type === 'turns' && !O.user) { showMenu('Para crear una partida por turnos tienes que entrar con tu cuenta (el juego tiene que saber quién eres cuando vuelvas).'); return; }
+      const opt = { mode: $('#mpMode').value, fog: $('#mpFog').checked, hidden: $('#mpHidden').checked };
+      if (type === 'turns') opt.turns = { order: $('#mpOrder').value, len: $('#mpLen').value };
+      openRoom(newCode(), true, { opt, type, seed: WSEED });
+    });
+    $('#mpJoin').addEventListener('click', () => { const c = $('#mpCode').value.trim().toUpperCase(); if (c.length === 5) openRoom(c, false); });
+    if (O.user) listMine();
+  }
+  async function listMine() {
+    const { data } = await sb().from('mp_games').select('id, code, opt, turn, status, active, updated_at, players').eq('status', 'playing').order('updated_at', { ascending: false }).limit(10);
+    const el = $('#mpMine'); if (!el || !data || !data.length) return;
+    el.innerHTML = `<h3>Tus partidas por turnos</h3>${data.map(g => { const mine = Object.keys(g.players).find(f => g.players[f].uid === O.user.id); return `<button class="ghost mpgame" data-id="${g.id}">${E(g.code)} · ${E(MODES[g.opt.mode])} · turno ${g.turn + 1}${mine && F[mine] ? ' · ' + E(F[mine].name) : ''}${g.active && g.active === mine ? ' · <b>te toca</b>' : ''}</button>`; }).join('')}`;
+    el.querySelectorAll('.mpgame').forEach(b => b.addEventListener('click', () => resumeTurns(b.dataset.id)));
+  }
+
+  // ---------- Sala (presencia en vivo) ----------
+  function openRoom(code, host, setup) {
+    leave(true);
+    myId = myId || (O.user ? O.user.id : 'g' + Math.random().toString(36).slice(2, 10));
+    room = { code, host, hostId: host ? myId : null, setup: setup || null, picks: {}, people: {} };
+    if (host) room.picks[myId] = { fac: 'aldric', team: 'A' };
+    ch = sb().channel('coronas-' + code, { config: { broadcast: { self: false }, presence: { key: myId } } });
+    ch.on('presence', { event: 'sync' }, onPresence);
+    ch.on('broadcast', { event: 'lobby' }, ({ payload }) => { if (room && !room.host) { room.setup = payload.setup; room.picks = payload.picks; room.hostId = payload.hostId; paintRoom(); } });
+    ch.on('broadcast', { event: 'pick' }, ({ payload }) => { if (room && room.host) { setPick(payload.id, payload.fac, payload.team); } });
+    ch.on('broadcast', { event: 'hello' }, () => { if (room && room.host) pushLobby(); });
+    ch.on('broadcast', { event: 'start' }, ({ payload }) => { if (room && !room.host) startFromLobby(payload); });
+    ch.on('broadcast', { event: 'snap' }, ({ payload }) => { if (game && game.live && !game.host) applySnap(payload); });
+    ch.on('broadcast', { event: 'cmd' }, ({ payload }) => { if (game && game.live && game.host) hostCmd(payload); });
+    ch.on('broadcast', { event: 'turn' }, () => { if (game && game.turns) pollAcc = 99; });
+    ch.on('broadcast', { event: 'bye' }, ({ payload }) => { if (game && game.live && !game.host && payload.host) hostGone(); });
+    ch.subscribe(async st => {
+      if (st !== 'SUBSCRIBED') return;
+      await ch.track({ ...me(), host: !!host, t: Date.now() });
+      if (host) pushLobby(); else ch.send({ type: 'broadcast', event: 'hello', payload: {} });
+    });
+    paintRoom();
+  }
+  function onPresence() {
+    if (!ch) return;
+    const st = ch.presenceState(), people = {};
+    for (const k in st) { const p = st[k][0]; if (p) people[k] = p; }
+    if (room) {
+      room.people = people;
+      if (room.host) { for (const id in room.picks) if (!people[id] && id !== myId) delete room.picks[id]; for (const id in people) if (!room.picks[id]) autoPick(id); pushLobby(); }
+      if (!game) paintRoom();
+    }
+    if (game && game.live && !game.host && room && room.hostId && !people[room.hostId]) hostGone();
+    if (game) paintBar();
+  }
+  function autoPick(id) {
+    const taken = Object.values(room.picks).map(p => p.fac);
+    const fac = FIDS.find(f => f !== 'umbral' && !taken.includes(f)) || 'umbral';
+    const nA = Object.values(room.picks).filter(p => p.team === 'A').length, nB = Object.values(room.picks).length - nA;
+    room.picks[id] = { fac, team: nA <= nB ? 'A' : 'B' };
+  }
+  function setPick(id, fac, team) {
+    if (!room.picks[id]) return;
+    if (fac && F[fac] && !Object.keys(room.picks).some(k => k !== id && room.picks[k].fac === fac)) room.picks[id].fac = fac;
+    if (team === 'A' || team === 'B') room.picks[id].team = team;
+    pushLobby(); paintRoom();
+  }
+  function pushLobby() { if (ch && room && room.host) ch.send({ type: 'broadcast', event: 'lobby', payload: { setup: room.setup, picks: room.picks, hostId: myId } }); }
+  function paintRoom() {
+    if (!room || game) return;
+    const ov = document.getElementById('overlay'), S = room.setup, my = room.picks[myId] || {};
+    const ppl = Object.keys(room.picks).map(id => ({ id, ...room.picks[id], p: room.people[id] || (id === myId ? me() : { name: '…' }) }));
+    const teams = S && S.opt.mode === 'teams';
+    ov.innerHTML = `<div class="card mp"><div><h1>Sala ${E(room.code)}</h1></div>
+      ${!S ? '<p class="lede">Conectando con la sala… Si nadie la creó, revisa el código.</p>' : `<p class="lede">${E(MODES[S.opt.mode])} · ${S.type === 'turns' ? `por turnos, ${S.opt.turns.order === 'cons' ? 'consecutivos' : 'simultáneos'} de ${TURN_LBL[S.opt.turns.len]}` : 'en vivo'}${S.opt.fog ? ' · niebla de guerra' : ''}${S.opt.hidden ? ' · mapa oculto' : ''}</p>
+      <p class="hint">Comparte este código con tus amigos: <b class="code">${E(room.code)}</b>. Los reinos que nadie elija los maneja la IA.</p>
+      <div class="mpplayers">${ppl.map(x => `<div class="mpp${x.id === myId ? ' me' : ''}">${O.avaHtml(x.p.ava, x.p.bg, 'sm')}<b>${E(x.p.name)}</b>${x.id === room.hostId ? '<span class="tag">anfitrión</span>' : ''}<span class="shield" style="background:${rgb(x.fac)};width:16px;height:20px">${embSvg(x.fac)}</span><span>${E(F[x.fac].name)}</span>${teams ? `<span class="tag t${x.team}">Equipo ${x.team}</span>` : ''}</div>`).join('')}</div>
+      <div><h3>Tu reino</h3><div class="factions small">${FIDS.map(f => { const by = Object.keys(room.picks).find(k => room.picks[k].fac === f); return `<button class="fac ${my.fac === f ? 'on' : ''}" data-f="${f}" ${by && by !== myId ? 'disabled' : ''}><span class="top"><span class="shield" style="background:${rgb(f)};width:18px;height:22px">${embSvg(f)}</span><strong>${E(F[f].name)}</strong></span>${by && by !== myId ? `<p>Elegido por ${E((room.people[by] || {}).name || 'otro jugador')}</p>` : `<p>${E(F[f].adv)}</p>`}</button>`; }).join('')}</div></div>
+      ${teams ? `<div class="segbtn"><button class="ghost small${my.team === 'A' ? ' on' : ''}" data-team="A">Equipo A</button><button class="ghost small${my.team === 'B' ? ' on' : ''}" data-team="B">Equipo B</button></div>` : ''}`}
+      <p id="mpMsg" class="hint"></p>
+      <div class="btns">${room.host && S ? `<button class="btn" id="mpGo" ${ppl.length < 2 ? 'disabled' : ''}>Empezar la partida</button>` : ''}<button class="ghost" id="mpLeave">Salir de la sala</button></div>
+      ${room.host && ppl.length < 2 ? '<p class="hint">Esperando a que entre al menos otro jugador.</p>' : !room.host && S ? '<p class="hint">Esperando a que el anfitrión empiece.</p>' : ''}</div>`;
+    ov.hidden = false;
+    ov.querySelectorAll('.fac[data-f]').forEach(b => b.addEventListener('click', () => pick(b.dataset.f, null)));
+    ov.querySelectorAll('[data-team]').forEach(b => b.addEventListener('click', () => pick(null, b.dataset.team)));
+    $('#mpLeave').addEventListener('click', () => showMenu());
+    const go = $('#mpGo'); if (go) go.addEventListener('click', hostStart);
+  }
+  function pick(fac, team) {
+    if (room.host) setPick(myId, fac, team);
+    else { ch.send({ type: 'broadcast', event: 'pick', payload: { id: myId, fac, team } }); if (room.picks[myId]) { if (fac) room.picks[myId].fac = fac; if (team) room.picks[myId].team = team; paintRoom(); } }
+  }
+  function humansFromPicks() {
+    const H = {};
+    for (const id in room.picks) { const pk = room.picks[id], p = room.people[id] || (id === myId ? me() : {}); H[pk.fac] = { name: p.name || 'Jugador', uid: p.uid || null, pid: id, team: room.setup.opt.mode === 'teams' ? pk.team : null, ava: p.ava || null, bg: p.bg || null }; }
+    return H;
+  }
+  async function hostStart() {
+    const S = room.setup, H = humansFromPicks();
+    if (S.opt.mode === 'teams') { const ts = new Set(Object.values(H).map(h => h.team)); if (ts.size < 2) { $('#mpMsg').textContent = 'Hace falta al menos un jugador en cada equipo.'; return; } }
+    if (S.type === 'turns' && Object.values(H).some(h => !h.uid)) { $('#mpMsg').textContent = 'En las partidas por turnos todos tienen que entrar con su cuenta. Hay invitados en la sala.'; return; }
+    if (S.seed !== WSEED) { await new Promise(r => rebuildWorld(S.seed, r)); }
+    newGameMP(H, S.opt, room.picks[myId].fac);
+    if (S.type === 'turns') {
+      const order = Object.keys(H);
+      const row = { code: room.code, host: O.user.id, opt: S.opt, players: H, turn: 0, active: S.opt.turns.order === 'cons' ? order[0] : null, deadline: new Date(Date.now() + TURN_LEN[S.opt.turns.len] * 1000).toISOString(), state: packFull(state), status: 'playing', updated_at: new Date().toISOString() };
+      const { data, error } = await sb().from('mp_games').insert(row).select('id').single();
+      if (error) { $('#mpMsg').textContent = 'No se pudo crear la partida: ' + error.message; return; }
+      ch.send({ type: 'broadcast', event: 'start', payload: { type: 'turns', id: data.id } });
+      await resumeTurns(data.id);
+    } else {
+      ch.send({ type: 'broadcast', event: 'start', payload: { type: 'live', seed: S.seed, humans: H, opt: S.opt } });
+      beginLive(true);
+    }
+  }
+  async function startFromLobby(p) {
+    if (p.type === 'turns') { await resumeTurns(p.id); return; }
+    if (p.seed !== WSEED) await new Promise(r => rebuildWorld(p.seed, r));
+    const myFac = Object.keys(p.humans).find(f => p.humans[f].pid === myId);
+    newGameMP(p.humans, p.opt, myFac); room.hostId = Object.values(p.humans).find(h => h.pid === room.hostId) ? room.hostId : room.hostId;
+    beginLive(false);
+  }
+
+  // ---------- En vivo ----------
+  function beginLive(host) {
+    game = { live: true, host, capAt: Date.now() };
+    state.speed = 0; playing = true; selArmy = -1; selGroup = []; tintDirty = true; lastLogLen = -1; VIS = null; visKey = '';
+    NET = {
+      role: host ? 'host' : 'client', noSim: !host,
+      blocked: c => null,
+      onCmd: (c, r) => { if (!host) ch.send({ type: 'broadcast', event: 'cmd', payload: { f: state.player, c } }); },
+      speedOk: () => host,
+      tick, leave: () => leave(false), onEnd: () => { },
+    };
+    capPickMP();
+    paintBar();
+  }
+  function hostCmd({ f, c }) {
+    if (!state.humans || !state.humans[f]) return;
+    runCmd(f, c);
+  }
+  function capPickMP() {
+    if (!state.capWait || !state.capWait.includes(state.player)) { document.getElementById('overlay').hidden = true; renderAll(); return; }
+    showCapPick(state.player, (id, tag) => {
+      cmd({ k: 'cap', p: id, tag });
+      const cap = owned(state.player).find(p => p.capital); if (cap) { selProv = cap.id; cam.z = Math.max(zMin, Math.min(zMin * 8, 1.7)); centerOn(cap.x, cap.y); }
+      document.getElementById('overlay').hidden = true; tintDirty = true; updateFog(true); renderAll();
+    });
+  }
+  // el anfitrión manda el mundo una vez por segundo; los invitados mueven los ejércitos entre medio
+  function tick(dt) {
+    if (!game) return;
+    if (game.live && game.host) {
+      if (state.capWait && state.capWait.length) {
+        state.speed = 0;
+        if (Date.now() - game.capAt > 90000) for (const f of state.capWait.slice()) { const o = capOptions(f)[0]; runCmd(f, { k: 'cap', p: o.p.id, tag: o.tag }); }
+      } else if (game.capAt) { game.capAt = 0; state.speed = 1; addLog('Todos eligieron su capital. ¡Comienza la partida!', 'good'); }
+      snapAcc += dt; if (snapAcc >= 1) { snapAcc = 0; ch.send({ type: 'broadcast', event: 'snap', payload: packSnap(state) }); }
+    }
+    if (game.turns) turnTick(dt);
+    barAcc += dt; if (barAcc > 1) { barAcc = 0; paintBar(); }
+  }
+  function hostGone() {
+    if (!game || game.gone) return; game.gone = true; state.speed = 0;
+    toast('El anfitrión salió de la partida. El mundo queda en pausa.', 'bad'); paintBar();
+  }
+
+  // ---------- Empaquetar el estado ----------
+  const R3 = (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1000) / 1000 : v;
+  function packSnap(st) {
+    const o = { ...st }; delete o.seen;
+    o.provs = st.provs.map(p => [p.owner, p.capital ? 1 : 0, p.city ? 1 : 0, p.b, p.queue, p.siege, p.battle, p.pop, p.auto ? 1 : 0, p.trait]);
+    o.log = st.log.slice(-40);
+    return JSON.parse(JSON.stringify(o, R3));
+  }
+  function unpackInto(o) {
+    const provs = state.provs, seen = state.seen || {}, myFac = state.player, oldLog = state.log || [];
+    o.provs.forEach((a, i) => { const p = provs[i]; [p.owner, p.capital, p.city, p.b, p.queue, p.siege, p.battle, p.pop, p.auto, p.trait] = a; p.capital = !!p.capital; p.city = !!p.city; p.auto = !!p.auto; });
+    const ns = { ...o, provs, seen: { ...seen, ...(o.seen || {}) } };
+    const byN = new Map(); for (const l of oldLog) if (l.n) byN.set(l.n, l); for (const l of o.log) byN.set(l.n, l);
+    ns.log = [...byN.values()].sort((a, b) => a.n - b.n).slice(-300);
+    ns.player = myFac; state = ns; state.dirty = true;
+  }
+  function applySnap(o) {
+    const before = state.provs.map(p => p.owner).join();
+    unpackInto(o); lastSnapAt = Date.now(); if (game) game.gone = false;
+    if (state.provs.map(p => p.owner).join() !== before) tintDirty = true;
+    if (state.capWait && state.capWait.includes(state.player) && document.getElementById('overlay').hidden) capPickMP();
+  }
+  const packFull = st => JSON.parse(JSON.stringify({ ...st, player: null }, R3));
+  function loadFull(o, myFac) { o.player = myFac; o.seen = o.seen || {}; state = o; tintDirty = true; lastLogLen = -1; }
+
+  // ---------- Por turnos ----------
+  async function fetchGame(id) { const { data, error } = await sb().from('mp_games').select('*').eq('id', id).single(); if (error) throw error; return data; }
+  async function resumeTurns(id) {
+    let row; try { row = await fetchGame(id); } catch (e) { showMenu('No se pudo abrir la partida: ' + e.message); return; }
+    const myFac = Object.keys(row.players).find(f => row.players[f].uid === (O.user && O.user.id));
+    if (!myFac) { showMenu('No eres parte de esa partida.'); return; }
+    if (row.state.seed !== WSEED) await new Promise(r => rebuildWorld(row.state.seed, r));
+    if (!ch || !room || room.code !== row.code) openRoomQuiet(row.code);
+    game = { turns: true, id, row, myFac, cmds: [], done: false, orders: {} };
+    loadFull(row.state, myFac);
+    playing = true; state.speed = 0; selArmy = -1; selGroup = []; VIS = null; visKey = '';
+    NET = {
+      role: 'turns', noSim: true,
+      blocked: c => { const r = game.row; if (r.status !== 'playing') return 'La partida terminó.'; if (r.opt.turns.order === 'cons' && r.active !== game.myFac) return `Es el turno de ${F[r.active].name}. Espera a que termine.`; if (game.done && r.opt.turns.order === 'same') return 'Ya cerraste tu turno. Espera a los demás.'; return null; },
+      onCmd: (c, r) => { if (r === false) return; game.cmds.push(c); saveOrdersSoon(); },
+      speedOk: () => false, tick, leave: () => leave(false), onEnd: () => { },
+    };
+    await loadMyOrders();
+    document.getElementById('overlay').hidden = true;
+    if (state.capWait && state.capWait.includes(myFac) && canAct()) capPickMP();
+    renderAll(); updateFog(true); paintBar();
+    const cap = owned(myFac).find(p => p.capital); if (cap) { selProv = cap.id; centerOn(cap.x, cap.y); }
+  }
+  function openRoomQuiet(code) {
+    myId = myId || (O.user ? O.user.id : 'g' + Math.random().toString(36).slice(2, 10));
+    room = { code, host: false, picks: {}, people: {} };
+    ch = sb().channel('coronas-' + code, { config: { broadcast: { self: false }, presence: { key: myId } } });
+    ch.on('broadcast', { event: 'turn' }, () => { pollAcc = 99; });
+    ch.on('presence', { event: 'sync' }, onPresence);
+    ch.subscribe(async st => { if (st === 'SUBSCRIBED') await ch.track({ ...me(), t: Date.now() }); });
+  }
+  const canAct = () => game && game.turns && game.row.status === 'playing' && (game.row.opt.turns.order === 'same' ? !game.done : game.row.active === game.myFac);
+  // simultáneo: las órdenes se guardan en mp_orders; consecutivo: se aplican al estado y se guardan al cerrar el turno
+  let ordTimer = null;
+  function saveOrdersSoon() { clearTimeout(ordTimer); ordTimer = setTimeout(() => saveOrders(false), 1500); }
+  async function saveOrders(done) {
+    const g = game; if (!g || !g.turns) return;
+    await sb().from('mp_orders').upsert({ game_id: g.id, turn: g.row.turn, faction: g.myFac, uid: O.user.id, cmds: g.cmds, done: !!done, updated_at: new Date().toISOString() });
+  }
+  async function loadMyOrders() {
+    const g = game;
+    const { data } = await sb().from('mp_orders').select('faction, cmds, done').eq('game_id', g.id).eq('turn', g.row.turn);
+    g.orders = {}; for (const o of data || []) g.orders[o.faction] = o;
+    const mine = g.orders[g.myFac];
+    const cons = g.row.opt.turns.order === 'cons';
+    if (mine && (!cons || g.row.active === g.myFac)) { g.cmds = mine.cmds || []; g.done = !cons && !!mine.done; for (const c of g.cmds) runCmd(g.myFac, c); }
+  }
+  async function endTurn() {
+    const g = game; if (!g || !g.turns || !canAct()) return;
+    if (state.capWait && state.capWait.includes(g.myFac)) { const o = capOptions(g.myFac)[0]; cmd({ k: 'cap', p: o.p.id, tag: o.tag }); }
+    SND.play('turn');
+    if (g.row.opt.turns.order === 'same') { g.done = true; await saveOrders(true); paintBar(); await tryResolve(); }
+    else await consEnd(false);
+  }
+  // consecutivo: el jugador activo ya modificó el estado; se guarda y pasa al siguiente (al cerrar la ronda se simulan 6 h)
+  async function consEnd(skip) {
+    const g = game, r = g.row, order = aliveOrder(r);
+    const i = order.indexOf(r.active), last = i === order.length - 1 || i < 0;
+    clearTimeout(ordTimer);
+    let st = skip ? r.state : packFull(state);
+    if (skip) { const s0 = JSON.parse(JSON.stringify(st)); loadSim(s0); autoCaps(r.active); st = packFull(state); }
+    let turn = r.turn, next = order[(i + 1) % order.length];
+    if (last) { loadSim(JSON.parse(JSON.stringify(st))); autoCaps(); simulate(); st = packFull(state); turn++; next = aliveOrder({ ...r, state: st })[0] || next; }
+    const upd = { state: st, turn, active: next, deadline: new Date(Date.now() + TURN_LEN[r.opt.turns.len] * 1000).toISOString(), updated_at: new Date().toISOString(), status: st.over ? 'over' : 'playing' };
+    const { data, error } = await sb().from('mp_games').update(upd).eq('id', g.id).eq('turn', r.turn).eq('active', r.active).select('id');
+    if (error) toast('No se pudo guardar el turno: ' + error.message, 'bad');
+    else if (data && data.length) ch && ch.send({ type: 'broadcast', event: 'turn', payload: {} });
+    await refresh(true);
+  }
+  const aliveOrder = r => Object.keys(r.players).filter(f => r.state.factions[f] && r.state.factions[f].alive);
+  function loadSim(o) { o.player = game.myFac; state = o; }
+  function autoCaps(only) { for (const f of (state.capWait || []).slice()) if (!only || f === only) { const o = capOptions(f)[0]; runCmd(f, { k: 'cap', p: o.p.id, tag: o.tag }); } }
+  function simulate() { const n = Math.round(TURN_H / STEP); for (let i = 0; i < n && !state.over; i++) { stepSim(false, true); } }
+  // simultáneo: cuando todos cerraron o se acabó el tiempo, cualquiera resuelve el turno (gana el primero que guarda)
+  async function tryResolve(force) {
+    const g = game, r = g.row; if (r.status !== 'playing' || r.opt.turns.order !== 'same') return;
+    const { data } = await sb().from('mp_orders').select('faction, cmds, done').eq('game_id', g.id).eq('turn', r.turn);
+    const ords = {}; for (const o of data || []) ords[o.faction] = o; g.orders = ords;
+    const alive = aliveOrder(r), allDone = alive.every(f => ords[f] && ords[f].done);
+    if (!allDone && !(force || Date.now() > Date.parse(r.deadline))) { paintBar(); return; }
+    const s0 = JSON.parse(JSON.stringify(r.state)); loadSim(s0);
+    const rot = alive.length ? r.turn % alive.length : 0, seq = alive.slice(rot).concat(alive.slice(0, rot));
+    for (const f of seq) for (const c of (ords[f] && ords[f].cmds) || []) runCmd(f, c);
+    autoCaps(); simulate();
+    const st = packFull(state);
+    const upd = { state: st, turn: r.turn + 1, deadline: new Date(Date.now() + TURN_LEN[r.opt.turns.len] * 1000).toISOString(), updated_at: new Date().toISOString(), status: st.over ? 'over' : 'playing' };
+    const res = await sb().from('mp_games').update(upd).eq('id', g.id).eq('turn', r.turn).select('id');
+    if (res.data && res.data.length && ch) ch.send({ type: 'broadcast', event: 'turn', payload: {} });
+    await refresh(true);
+  }
+  async function refresh(force) {
+    const g = game; if (!g || !g.turns) return;
+    let row; try { row = await fetchGame(g.id); } catch (e) { return; }
+    const changed = row.turn !== g.row.turn || row.active !== g.row.active || row.status !== g.row.status;
+    if (!changed && !force) { g.row.deadline = row.deadline; return; }
+    const mine = g.row.opt.turns.order === 'cons' && g.row.active === g.myFac && !changed;
+    g.row = row;
+    if (!mine) {
+      const sel = selProv; loadFull(row.state, g.myFac); selProv = sel;
+      if (changed) { g.cmds = []; g.done = false; await loadMyOrders(); if (row.status === 'playing') { toast(row.opt.turns.order === 'cons' ? (row.active === g.myFac ? '¡Es tu turno!' : `Turno de ${F[row.active].name}.`) : `Comienza el turno ${row.turn + 1}.`, 'me'); SND.play('turn'); } }
+    }
+    if (row.status === 'over' && state.over) { /* showEnd lo muestra el bucle */ }
+    if (state.capWait && state.capWait.includes(g.myFac) && canAct() && document.getElementById('overlay').hidden) capPickMP();
+    renderAll(); updateFog(true); paintBar();
+  }
+  function turnTick(dt) {
+    pollAcc += dt;
+    const g = game, r = g.row, live = r.opt.turns.len.startsWith('m');
+    if (pollAcc > (live ? 4 : 15)) {
+      pollAcc = 0; refresh(false).then(() => {
+        if (!game || !game.turns) return;
+        const over = Date.now() > Date.parse(game.row.deadline) + 2000;
+        if (game.row.status === 'playing' && game.row.opt.turns.order === 'same') tryResolve(false);
+        else if (game.row.status === 'playing' && game.row.opt.turns.order === 'cons' && over) consEnd(true);
+      });
+    }
+  }
+
+  // ---------- Barra de la partida ----------
+  function paintBar() {
+    let bar = document.getElementById('mpBar');
+    if (!game) { if (bar) bar.remove(); return; }
+    if (!bar) { bar = document.createElement('div'); bar.id = 'mpBar'; bar.className = 'frame'; (document.getElementById('stage') || document.body).appendChild(bar); bar.addEventListener('click', e => { if (e.target.closest('#mpEnd')) endTurn(); if (e.target.closest('#mpLeaveG')) { if (confirmLeave()) { leave(false); showStart(); } } }); }
+    const H = state.humans || {}, ppl = room ? room.people : {};
+    const dots = Object.keys(H).map(f => { const h = H[f], on = h.pid ? !!ppl[h.pid] : Object.values(ppl).some(p => p.uid && p.uid === h.uid); const done = game.turns && (game.row.opt.turns.order === 'same' ? game.orders[f] && game.orders[f].done : game.row.active === f); return `<span class="mpdot${on ? ' on' : ''}${done ? ' done' : ''}${f === state.player ? ' me' : ''}" title="${E(h.name)} · ${E(F[f].name)}${on ? ' · conectado' : ''}" style="--fc:${rgb(f)}">${E((h.name || '?').slice(0, 10))}${game.turns && game.row.opt.turns.order === 'same' && done ? ' ✓' : ''}${game.turns && game.row.opt.turns.order === 'cons' && done ? ' ⌛' : ''}</span>`; }).join('');
+    let main = '';
+    if (game.live) main = `<b>En vivo · sala ${E(room ? room.code : '')}</b>${game.host ? ' · eres el anfitrión: no cierres esta pestaña' : game.gone ? ' · <span class="warn">sin anfitrión</span>' : ''}${state.capWait && state.capWait.length ? ` · eligiendo capitales (${state.capWait.length})` : ''}`;
+    else {
+      const r = game.row, left = Date.parse(r.deadline) - Date.now();
+      main = r.status !== 'playing' ? '<b>Partida terminada</b>' : `<b>Turno ${r.turn + 1}</b> · ${r.opt.turns.order === 'cons' ? (r.active === game.myFac ? '<span class="good">te toca</span>' : `juega ${E(F[r.active].name)}`) : (game.done ? 'esperando a los demás' : 'da tus órdenes')} · quedan ${fmtLeft(left)}`;
+      if (canAct()) main += ` <button class="gbtn gold" id="mpEnd">Terminar turno</button>`;
+    }
+    const html = `<div class="mpmain">${main}</div><div class="mpdots">${dots}</div><button class="ghost small" id="mpLeaveG" title="Salir de la partida">Salir</button>`;
+    if (bar._h !== html) { bar._h = html; bar.innerHTML = html; }
+  }
+  const confirmLeave = () => !game || game.turns || !game.host || window.confirm('Eres el anfitrión: si sales, la partida se detiene para todos. ¿Salir?');
+  function leave(quiet) {
+    if (ch) { try { if (game && game.live && game.host) ch.send({ type: 'broadcast', event: 'bye', payload: { host: true } }); ch.unsubscribe(); sb().removeChannel(ch); } catch (e) { } }
+    ch = null; room = null; game = null; NET = null; clearTimeout(ordTimer);
+    const bar = document.getElementById('mpBar'); if (bar) bar.remove();
+    if (!quiet) { playing = false; }
+  }
+  window.addEventListener('beforeunload', () => { if (game && game.live && game.host && ch) ch.send({ type: 'broadcast', event: 'bye', payload: { host: true } }); });
+  return { showMenu, leave, get active() { return !!game; }, get game() { return game; }, endTurn, _pack: packSnap, _unpack: unpackInto };
+})();
+window.MP = MP;
 
 </script>
 
