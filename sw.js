@@ -1,0 +1,15 @@
+// Coronas de Ceniza: guarda el juego para abrirlo sin conexión. Siempre intenta la versión nueva primero.
+const CACHE = 'coronas-v1';
+const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('fetch', e => {
+  const r = e.request, u = new URL(r.url);
+  if (r.method !== 'GET') return;
+  // Supabase (cuentas, partidas, ranking) siempre por red
+  if (u.hostname.endsWith('supabase.co')) return;
+  const same = u.origin === location.origin, lib = u.hostname === 'cdn.jsdelivr.net', fonts = /fonts\.(googleapis|gstatic)\.com$/.test(u.hostname);
+  if (!same && !lib && !fonts) return;
+  e.respondWith(fetch(r).then(res => { if (res && (res.ok || res.type === 'opaque')) { const cp = res.clone(); caches.open(CACHE).then(c => c.put(r, cp)); } return res; })
+    .catch(() => caches.match(r, { ignoreSearch: same && r.mode === 'navigate' }).then(m => m || (r.mode === 'navigate' ? caches.match('index.html') : undefined))));
+});
