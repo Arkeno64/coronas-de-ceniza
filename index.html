@@ -4375,7 +4375,8 @@ function renderBar() {
   { const disk = document.getElementById('astroDisk'); if (disk) { if (!disk.getAttribute('src') && RESIMG.astro) disk.src = RESIMG.astro; const deg = (state.time - 6) / 24 * 360; disk.style.transform = `rotate(${deg}deg)`; } }
   document.querySelectorAll('#speed button').forEach(b => b.classList.toggle('on', +b.dataset.s === state.speed));
   spBar();
-  { const r = ranking(), i = r.findIndex(x => x.f === me); const rb = document.getElementById('rankBadge'); if (rb) rb.innerHTML = `<span class="star">★</span><b>${i + 1}.º</b><small>${r[i] ? r[i].pts : 0} prestigio · 1.º ${esc(F[r[0].f].name.split(' ').pop())}</small>`; }
+  { const r = ranking(), i = r.findIndex(x => x.f === me); const rb = document.getElementById('rankBadge'); if (rb) rb.innerHTML = `<span class="star">★</span><b>${i + 1}.º</b><small>${r[i] ? r[i].pts : 0} prestigio · 1.º ${esc(F[r[0].f].name.split(' ').pop())}</small>`;  // las notificaciones van siempre debajo del ranking
+    const fd = document.getElementById('feed'); if (rb && fd && rb.offsetHeight) { const t = Math.round(rb.getBoundingClientRect().bottom - fd.offsetParent.getBoundingClientRect().top + 8) + 'px'; if (fd.style.top !== t) fd.style.setProperty('top', t, 'important'); } }
   { const tb = document.querySelector('#rail button[data-tab="investigacion"]'); if (tb) { const idle = !state.factions[me].study; tb.classList.toggle('nudge', idle); tb.title = idle ? 'Investigación · sin estudio en curso, mira la sugerencia' : 'Investigación'; } }
   const np = myProposals().length; const badge = document.getElementById('rbadge'); badge.hidden = !np; badge.textContent = np;
 }
