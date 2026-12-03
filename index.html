@@ -585,7 +585,12 @@ img.bimg{border-radius:50%;object-fit:cover;filter:drop-shadow(0 2px 3px rgba(0,
 <script>window.CORONAS_CFG={url:"https://dloylftqbuwdsntinblf.supabase.co",key:"sb_publishable_PsJV9Lq--5pfUuK_gotfXA_7o3z2hQr"};</script>
 <script>
 /*LOGIC-START*/
-const W = 3000, H = 2100, RS = 0.75, GW = W * RS, GH = H * RS;
+// tamaño del mundo: estándar 3000×2100; el mapa enorme tiene 3 veces la superficie (lados ×√3).
+// El tamaño va dentro de la semilla (bit alto), así cualquier partida guardada o sala multijugador lo recupera.
+let W = 3000, H = 2100, RS = 0.75, GW = W * RS, GH = H * RS, MS = 1;
+const HUGE_BIT = 0x80000000;
+const isHugeSeed = s => (s >>> 0) >= HUGE_BIT;
+function setWorldSize(huge) { MS = huge ? Math.sqrt(3) : 1; RS = huge ? 0.55 : 0.75; W = Math.round(3000 * MS); H = Math.round(2100 * MS); GW = Math.round(W * RS); GH = Math.round(H * RS); }
 const UT = ['lan', 'arq', 'cab', 'gua', 'tra', 'gal', 'nav', 'lev'];
 const LANDU = ['lan', 'arq', 'cab', 'gua'], SHIPU = ['tra', 'gal', 'nav', 'lev'];
 const isShip = t => t === 'tra' || t === 'gal' || t === 'nav' || t === 'lev';
@@ -701,6 +706,13 @@ function genShape() {
   // islas sueltas del norte y los bordes
   const isl = [[R(900, 1250), R(120, 200)], [R(1950, 2300), R(110, 190)], [R(90, 220), R(1820, 1960)], [R(2850, 2930), R(180, 320)], [R(30, 120), R(160, 300)], [R(2860, 2950), R(1650, 1900)]];
   for (const [x, y] of isl) if (r() < 0.85) { LANDS.push([x, y, R(70, 160), R(30, 60), 1.1, R(0, 3.14)]); if (r() < 0.5) LANDS.push([x + R(-150, 150), y + R(-60, 60), R(30, 60), R(18, 30), 1, R(0, 3.14)]); }
+  // mapa enorme: el mismo diseño, estirado (las provincias mantienen su tamaño, así que hay 3 veces más)
+  if (MS !== 1) {
+    for (const f in HOMES) HOMES[f] = [HOMES[f][0] * MS, HOMES[f][1] * MS];
+    for (const l of LANDS) { l[0] *= MS; l[1] *= MS; l[2] *= MS; l[3] *= MS; }
+    for (const f of FAULTS) { f.a = [f.a[0] * MS, f.a[1] * MS]; f.b = [f.b[0] * MS, f.b[1] * MS]; f.w *= MS; }
+    for (const l of LAKES) { l[0] *= MS; l[1] *= MS; l[2] *= MS; l[3] *= MS; }
+  }
 }
 genShape();
 function segDist(x, y, f) {
@@ -735,12 +747,17 @@ function fbm(x, y) { return vnoise(x, y) * 0.5 + vnoise(x * 2.1 + 17, y * 2.1 + 
 
 // ---------- Geografía ----------
 function landVal(x, y) {
+  // atajo: lejos de toda masa de tierra (contando la deformación máxima de ±205 px) es mar seguro
+  let near = false;
+  for (const L of LANDS) { const dx = x - L[0], dy = y - L[1], R = (L[2] > L[3] ? L[2] : L[3]) * 1.62 + 210; if (dx * dx + dy * dy < R * R) { near = true; break; } }
+  if (!near) return -1;
   // deformación del dominio: costas quebradas en vez de óvalos
   const qx = x + (fbm(x / 320, y / 320) - 0.5) * 340 + (fbm(x / 95 + 3, y / 95 + 7) - 0.5) * 70;
   const qy = y + (fbm(x / 320 + 41, y / 320 + 13) - 0.5) * 340 + (fbm(x / 95 + 23, y / 95 + 51) - 0.5) * 70;
   let m = -9, nzB = 1;
   for (const [cx, cy, rx, ry, nz, an] of LANDS) {
-    const c = Math.cos(an), s = Math.sin(an), ux = qx - cx, uy = qy - cy;
+    const ux = qx - cx, uy = qy - cy, rm = (rx > ry ? rx : ry) * 1.62; if (ux * ux + uy * uy > rm * rm) continue; // no puede superar −1.6
+    const c = Math.cos(an), s = Math.sin(an);
     const dx = (ux * c + uy * s) / rx, dy = (-ux * s + uy * c) / ry, v = 1 - dx * dx - dy * dy;
     if (v > m) { m = v; nzB = nz; }
   }
@@ -764,10 +781,10 @@ function landVal(x, y) {
 let LANDCOMP = null;
 function genSeeds() {
   if (SEEDS.length) return;
-  const rng = mulberry32(WSEED), D = 100, pts = [];
+  const rng = mulberry32(WSEED), D = 100, pts = [], TRIES = Math.round(50000 * MS * MS);
   const far = (x, y, d) => pts.every(p => (p[0] - x) ** 2 + (p[1] - y) ** 2 >= d * d);
   for (const f in HOMES) pts.push([HOMES[f][0], HOMES[f][1]]);
-  for (let t = 0; t < 50000; t++) {
+  for (let t = 0; t < TRIES; t++) {
     const x = 30 + rng() * (W - 60), y = 30 + rng() * (H - 60);
     if (landVal(x, y) > 0.08 && far(x, y, D)) pts.push([x, y]);
   }
@@ -786,9 +803,9 @@ function genSeeds() {
   const coastal = (x, y) => { for (let a = 0; a < 8; a++) { if (landVal(x + Math.cos(a * 0.785) * 75, y + Math.sin(a * 0.785) * 75) <= 0) return true; } return false; };
   pts.forEach(([x, y]) => {
     let ter;
-    const e = fbm(x / 330, y / 330), m = fbm(x / 300 + 19, y / 300 + 4) + (x < 1000 ? 0.22 : 0);
+    const e = fbm(x / 330, y / 330), m = fbm(x / 300 + 19, y / 300 + 4) + (x < 1000 * MS ? 0.22 : 0);
     const rg = faultNear(x, y, 'ridge');
-    if (x + (fbm(x / 200, y / 200 + 40) - 0.5) * 200 > 2260 && y < 1650) ter = rg < 1.1 ? 'montana' : 'ceniza';
+    if (x + (fbm(x / 200, y / 200 + 40) - 0.5) * 200 > 2260 * MS && y < 1650 * MS) ter = rg < 1.1 ? 'montana' : 'ceniza';
     else if (coastal(x, y) && rng() < 0.7) ter = 'costa';
     else if (e > 0.7 || rg < 1.3) ter = 'montana';
     else if (e > 0.61 || rg < 2.4) ter = 'colina';
@@ -848,11 +865,11 @@ function buildGeo() {
   for (let y = 0; y < GH - 1; y++) for (let x = 0; x < GW - 1; x++) {
     const a = ids[y * GW + x]; if (a < 0) continue;
     for (const b of [ids[y * GW + x + 1], ids[(y + 1) * GW + x]]) {
-      if (b >= 0 && b !== a) { const k = a < b ? a * 1000 + b : b * 1000 + a; cnt.set(k, (cnt.get(k) || 0) + 1); }
+      if (b >= 0 && b !== a) { const k = a < b ? a * 4096 + b : b * 4096 + a; cnt.set(k, (cnt.get(k) || 0) + 1); }
     }
   }
   const adj = Array.from({ length: N }, () => new Set());
-  for (const [k, c] of cnt) if (c >= 8 * RS) { const a = Math.floor(k / 1000), b = k % 1000; adj[a].add(b); adj[b].add(a); }
+  for (const [k, c] of cnt) if (c >= 8 * RS) { const a = Math.floor(k / 4096), b = k % 4096; adj[a].add(b); adj[b].add(a); }
   // islas: componentes de tierra conectada
   { const comp = new Int16Array(N).fill(-1); let nc = 0;
     for (let i = 0; i < N; i++) if (comp[i] < 0) { const st = [i]; comp[i] = nc; while (st.length) { const v = st.pop(); for (const w of adj[v]) if (comp[w] < 0) { comp[w] = nc; st.push(w); } } nc++; }
@@ -876,8 +893,8 @@ function buildSea(ids, adj, N) {
       if (y < GH - 1 && lab[v + GW] < 0 && comp[v + GW] < 0) { comp[v + GW] = c; st.push(v + GW); } }
     sizes.push(n); border.push(bd);
   }
-  const MIN = 2500, rng = mulberry32(WSEED + 5), pts = [], D = 250 * RS;
-  for (let t = 0; t < 30000; t++) {
+  const MIN = 2500 * (RS / 0.75) ** 2, rng = mulberry32(WSEED + 5), pts = [], D = 250 * RS;
+  for (let t = 0; t < 30000 * MS * MS; t++) {
     const px = Math.floor(rng() * GW), py = Math.floor(rng() * GH), i = py * GW + px, c = comp[i];
     if (c < 0 || sizes[c] < MIN) continue;
     // lejos de la costa, mejor; y separadas entre sí
@@ -945,7 +962,7 @@ function assignWorld(geo, area) {
   });
   const free = SEEDS.map((s, i) => i).filter(i => !taken.has(i) && area[i] > 2000);
   free.forEach(i => { if (rng() < 0.2) SEEDS[i][9] = 1; });
-  for (const [x, y] of [[2160, 980], [1000, 1000], [1560, 1700], [560, 1020]]) {
+  for (const [x, y] of [[2160, 980], [1000, 1000], [1560, 1700], [560, 1020]].map(([a, b]) => [a * MS, b * MS])) {
     const c = free.filter(i => !SEEDS[i][6] && SEEDS[i][3] !== 'ceniza').sort((a, b) => dist(a, x, y) - dist(b, x, y))[0];
     if (c !== undefined) { SEEDS[c][6] = 1; SEEDS[c][9] = 0; }
   }
@@ -963,7 +980,7 @@ function assignWorld(geo, area) {
 function seaAt(x, y) { const px = Math.floor(x * RS), py = Math.floor(y * RS); if (px < 0 || py < 0 || px >= GW || py >= GH) return -1; const k = GEO.sids[py * GW + px]; return k < 0 ? -1 : NL + k; }
 // nuevo mundo para una partida: borra todo lo generado y lo vuelve a crear con otra semilla
 function resetWorld(seed) {
-  WSEED = seed >>> 0; SEEDS.length = 0; LANDCOMP = null; for (const k in DEPOSITS) delete DEPOSITS[k];
+  WSEED = seed >>> 0; setWorldSize(isHugeSeed(WSEED)); SEEDS.length = 0; LANDCOMP = null; for (const k in DEPOSITS) delete DEPOSITS[k];
   genShape(); GEO = buildGeo(); return GEO;
 }
 function provAt(x, y) { const px = Math.floor(x * RS), py = Math.floor(y * RS); if (px < 0 || py < 0 || px >= GW || py >= GH) return -1; return GEO.ids[py * GW + px]; }
@@ -1646,7 +1663,7 @@ function stepMorale(dt) {
     if (hops === 0) d = 0.05;                 // en tierra propia: se recupera
     else if (hops <= 2) d = 0;                // junto a la frontera: aguanta
     else d = -0.012 * (hops - 2);             // cuanto más lejos, peor
-    if (far > 900) d -= 0.008 * Math.min(3, (far - 900) / 300); // muy lejos de la capital
+    if (far > 900 * MS) d -= 0.008 * Math.min(3, (far - 900 * MS) / 300); // muy lejos de la capital
     if (has(a.f, 'intend')) d = d < 0 ? d * 0.7 : d;
     if (d < 0 && vetLvl(a) >= 5) d *= 0.75; // los veteranos aguantan mejor
     if (d < 0 && a.at !== null && P(a.at).owner !== a.f && P(a.at).owner !== 'neutral' && has(P(a.at).owner, 'u_velo')) d *= 2;
@@ -2667,6 +2684,7 @@ function updateFog(force) {
 }
 function paintFog() {
   const FW = Math.ceil(GW / 3), FH = Math.ceil(GH / 3);
+  if (fogCv && fogCv.width !== FW) fogCv = null;
   if (!fogCv) { fogCv = document.createElement('canvas'); fogCv.width = FW; fogCv.height = FH; fogCtx = fogCv.getContext('2d'); }
   const img = fogCtx.createImageData(FW, FH), d = img.data, ids = GEO.ids, sids = GEO.sids, s = seenOf(), fog = fogOn(), hid = hideOn();
   for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
@@ -2904,7 +2922,7 @@ function paintTint() {
   const hl = new Float32Array(N); if (selProv >= 0) hl[selProv] = 0.22;
   const walled = state.provs.map(p => p.owner !== 'neutral' && p.b.muro > 0);
   // distancia al borde del reino (para el lavado de acuarela junto a las fronteras)
-  if (!ownDist) ownDist = new Float32Array(GW * GH);
+  if (!ownDist || ownDist.length !== GW * GH) ownDist = new Float32Array(GW * GH);
   const D = ownDist, oid = owners.map(o => FIDS.indexOf(o));
   for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
     const i = y * GW + x, a = ids[i]; if (a < 0) { D[i] = 0; continue; }
@@ -3047,9 +3065,9 @@ function buildTerrain() {
   const put = (kind, x, y, sc, lod) => { if (kind === 'peak' || kind === 'hill' || kind === 'ash') return; const arr = SPR[kind], spr = arr[Math.floor(rng() * arr.length)]; const h = SPR_H[kind] * sc, w = h * spr.width / spr.height; TERR.push({ spr, x, y, w, h, lod, flip: rng() < 0.5 }); };
   // bosques: masas densas en provincias de bosque, sotos en el resto
   const grid = new Map(), cell = 5;
-  const free = (x, y, d) => { const gx = Math.floor(x / cell), gy = Math.floor(y / cell); for (let yy = gy - 2; yy <= gy + 2; yy++) for (let xx = gx - 2; xx <= gx + 2; xx++) { const L = grid.get(xx + yy * 1000); if (L) for (const [px, py] of L) if ((px - x) ** 2 + ((py - y) * 1.4) ** 2 < d * d) return false; } return true; };
-  const mark = (x, y) => { const k = Math.floor(x / cell) + Math.floor(y / cell) * 1000; if (!grid.has(k)) grid.set(k, []); grid.get(k).push([x, y]); };
-  for (let t = 0; t < 420000; t++) {
+  const free = (x, y, d) => { const gx = Math.floor(x / cell), gy = Math.floor(y / cell); for (let yy = gy - 2; yy <= gy + 2; yy++) for (let xx = gx - 2; xx <= gx + 2; xx++) { const L = grid.get(xx + yy * 4096); if (L) for (const [px, py] of L) if ((px - x) ** 2 + ((py - y) * 1.4) ** 2 < d * d) return false; } return true; };
+  const mark = (x, y) => { const k = Math.floor(x / cell) + Math.floor(y / cell) * 4096; if (!grid.has(k)) grid.set(k, []); grid.get(k).push([x, y]); };
+  for (let t = 0; t < 420000 * MS * MS; t++) {
     const x = rng() * W, y = rng() * H, id = provAt(x, y); if (id < 0) continue;
     const T = ter(id), n = fbm(x / 60 + 3, y / 60 + 11);
     let dens = 0;
@@ -3101,7 +3119,7 @@ function buildTerrain() {
     }
   }
   // relleno de montañas y colinas
-  for (let t = 0; t < 60000; t++) {
+  for (let t = 0; t < 60000 * MS * MS; t++) {
     const x = rng() * W, y = rng() * H, id = provAt(x, y); if (id < 0 || !clearOf(x, y)) continue;
     const T = ter(id);
     if (T === 'montana' && pkFree(x, y, 13) && rng() < 0.5) { placedPk.push([x, y]); put('peak', x, y + 4, 0.55 + rng() * 0.3, 1); }
@@ -3119,11 +3137,11 @@ function drawTerr(c, t) {
 let WAVES = [], CLOUDS = [];
 function buildAmbient(seaD) {
   const rng = mulberry32(44); WAVES = [];
-  for (let t = 0; t < 40000 && WAVES.length < 900; t++) {
+  for (let t = 0; t < 40000 * MS * MS && WAVES.length < 900 * MS * MS; t++) {
     const x = rng() * W, y = rng() * H, d = seaD[pix(x, y)] / RS;
     if (d > 7 && d < 70 && WAVES.every(w => Math.abs(w.x - x) > 14 || Math.abs(w.y - y) > 9)) WAVES.push({ x, y, ph: rng() * 6.3, s: 0.7 + rng() * 0.6 });
   }
-  CLOUDS = []; for (let i = 0; i < 9; i++) CLOUDS.push({ x: rng() * (W + 600) - 300, y: rng() * H, s: 0.7 + rng() * 0.9, blobs: Array.from({ length: 6 }, () => [(rng() - 0.5) * 220, (rng() - 0.5) * 70, 50 + rng() * 60]) });
+  CLOUDS = []; for (let i = 0; i < Math.round(9 * MS * MS); i++) CLOUDS.push({ x: rng() * (W + 600) - 300, y: rng() * H, s: 0.7 + rng() * 0.9, blobs: Array.from({ length: 6 }, () => [(rng() - 0.5) * 220, (rng() - 0.5) * 70, 50 + rng() * 60]) });
 }
 function seaCurve(a, b) { const A = P(a), B = P(b); return [A.x, A.y, (A.x + B.x) / 2 - 20, (A.y + B.y) / 2 + 12, B.x, B.y]; }
 let TRADE_LANES = [];
@@ -4013,7 +4031,7 @@ function decor(k = 1) {
   if (k >= 0.55) { const fz = Math.min(26, 15 / Math.pow(k, 0.5)); for (const z of SEAZ) if (known(z.id)) sea(z.name, z.x, provAt(z.x, z.y - 14) >= 0 ? z.y : z.y - 14, fz, 0); }
   else { sea('Océano del Ocaso', 50, 1050, 44, -Math.PI / 2); sea('Mar de Sal', 1600, 1760, 40); sea('Mares Grises', 1580, 90, 40); sea('Mar del Alba', 2950, 1300, 32, Math.PI / 2); }
   c.fillStyle = 'rgba(42,29,16,0.55)';
-  if (!hideOn()) for (const [t, x, y] of CONT_NAMES) { c.font = `italic 56px "IM Fell English", Georgia, serif`; c.fillText(t, x, y < 400 ? y - 120 : y + 90); }
+  if (!hideOn()) for (const [t, x0, y0] of CONT_NAMES) { const x = x0 * MS, y = y0 * MS; c.font = `italic ${Math.round(56 * MS)}px "IM Fell English", Georgia, serif`; c.fillText(t, x, y0 < 400 ? y - 120 * MS : y + 90 * MS); }
 }
 
 // ---------- Posiciones suavizadas y animación ----------
@@ -4722,10 +4740,13 @@ function load() { try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s 
     if (s && s.factions) for (const f in s.factions) if (s.factions[f].res && s.factions[f].res.piedra == null) s.factions[f].res.piedra = 80; return s && s.v === 5 && s.provs && s.seed ? s : null; } catch (e) { return null; } }
 // genera otro mundo (costas, lagos, terreno y rasgos nuevos) y rehace el arte del mapa
 function rebuildWorld(seed, then) {
-  const loading = document.getElementById('loading'); loading.hidden = false;
+  const loading = document.getElementById('loading'); loading.hidden = false; loading.textContent = isHugeSeed(seed) ? 'Dibujando un mapa enorme de Valdmora… tarda unos segundos' : 'Dibujando el mapa de Valdmora…';
   setTimeout(() => { resetWorld(seed); CITY_CACHE.clear(); buildArt(); DISP.clear(); resize(); tintDirty = true; loading.hidden = true; then && then(); }, 40);
 }
-const newSeed = () => (Math.random() * 1e9) >>> 0;
+// tamaño de mapa elegido (se recuerda): el bit alto de la semilla marca el mapa enorme
+let mapHuge = (() => { try { return localStorage.getItem('coronas-mapsize') === 'enorme'; } catch (e) { return false; } })();
+const setMapHuge = v => { mapHuge = !!v; try { localStorage.setItem('coronas-mapsize', v ? 'enorme' : 'estandar'); } catch (e) { } };
+const newSeed = () => { const s = (Math.random() * 1e9) >>> 0; return mapHuge ? (s | HUGE_BIT) >>> 0 : s; };
 let seedUsed = false;
 
 // ---------- Menú principal ----------
@@ -4836,14 +4857,24 @@ function showNewGame() {
   <div><h3>Modo de juego</h3><div class="gopts">
     <label><input type="radio" name="spMode" value="real" checked><span><b>Tiempo real</b><small>El reloj corre solo y puedes pausarlo o acelerarlo cuando quieras.</small></span></label>
     <label><input type="radio" name="spMode" value="turns"><span><b>Por turnos</b><small>El reloj está quieto mientras das órdenes. Al terminar el turno pasan <select id="spTurnH"><option value="6" selected>6 horas</option><option value="12">12 horas</option><option value="24">1 día</option></select> y se vuelve a pausar.</small></span></label></div></div>
-  <p class="hint">Mapa nº ${WSEED % 100000}: cada partida tiene costas, lagos, cordilleras y rasgos de provincia distintos. <button class="ghost small" id="mapBtn">Generar otro mapa</button></p>
+  <div><h3>Tamaño del mapa</h3><div class="gopts">
+    <label><input type="radio" name="mapSize" value="std" ${mapHuge ? '' : 'checked'}><span><b>Estándar</b><small>Unas ${isHugeSeed(WSEED) ? Math.round(NL / 3) : NL} provincias. Partidas más rápidas.</small></span></label>
+    <label><input type="radio" name="mapSize" value="huge" ${mapHuge ? 'checked' : ''}><span><b>Enorme</b><small>Tres veces más grande: unas ${isHugeSeed(WSEED) ? NL : NL * 3} provincias, reinos más separados y más mar. Tarda unos segundos en generarse.</small></span></label></div></div>
+  <p class="hint">Mapa nº ${WSEED % 100000}${isHugeSeed(WSEED) ? ' (enorme)' : ''}: cada partida tiene costas, lagos, cordilleras y rasgos de provincia distintos. <button class="ghost small" id="mapBtn">Generar otro mapa</button></p>
   <div class="btns"><button class="btn" id="goBtn">Empezar la partida</button><button class="ghost" id="backBtn">Volver al menú</button></div></div>`;
   ov.hidden = false;
   ov.querySelectorAll('.fac').forEach(b => b.addEventListener('click', () => { pick = lastPick = b.dataset.f; ov.querySelectorAll('.fac').forEach(x => x.classList.toggle('on', x === b)); ov.querySelector('#kDetail').innerHTML = facDetail(pick); SND.play('select'); }));
+  ov.querySelectorAll('input[name=mapSize]').forEach(r => r.addEventListener('change', () => setMapHuge(r.value === 'huge' && r.checked)));
   ov.querySelector('#mapBtn').addEventListener('click', () => { const keepPick = pick; rebuildWorld(newSeed(), () => { if (!playing) { newGame('aldric'); state.speed = 0; } showNewGame(); pickFac(keepPick); }); });
   const pickFac = f => { pick = lastPick = f; ov.querySelectorAll('.fac').forEach(x => x.classList.toggle('on', x.dataset.f === f)); ov.querySelector('#kDetail').innerHTML = facDetail(f); };
   ov.querySelector('#backBtn').addEventListener('click', () => showStart());
-  ov.querySelector('#goBtn').addEventListener('click', () => { seedUsed = true; if (NET && window.MP) window.MP.leave();  const tm = (ov.querySelector('input[name=spMode]:checked') || {}).value === 'turns'; newGame(pick, { fog: ov.querySelector('#optFog').checked, hidden: ov.querySelector('#optHidden').checked, mode: 'single', sp: tm ? 'turns' : 'real', turnH: +ov.querySelector('#spTurnH').value || 6 }); if (tm) state.turnNo = 1; state.speed = 0; VIS = null; visKey = ''; showCapPick(pick); });
+  ov.querySelector('#goBtn').addEventListener('click', () => {
+    if (NET && window.MP) window.MP.leave();
+    const tm = (ov.querySelector('input[name=spMode]:checked') || {}).value === 'turns', opt = { fog: ov.querySelector('#optFog').checked, hidden: ov.querySelector('#optHidden').checked, mode: 'single', sp: tm ? 'turns' : 'real', turnH: +ov.querySelector('#spTurnH').value || 6 };
+    const go = () => { seedUsed = true; newGame(pick, opt); if (tm) state.turnNo = 1; state.speed = 0; VIS = null; visKey = ''; showCapPick(pick); };
+    // si eligió otro tamaño de mapa, primero se genera un mundo de ese tamaño
+    if (mapHuge !== isHugeSeed(WSEED)) rebuildWorld(newSeed(), go); else go();
+  });
 }
 // segundo paso: elegir cuál de tus 4 provincias es la capital
 function showCapPick(pick, onChoose) {
@@ -4978,6 +5009,7 @@ const MP = (() => {
             <p class="hint">Cada turno avanza 6 horas del mundo. El turno termina cuando todos lo cierran o se acaba el tiempo.${logged ? '' : ' <b>Para jugar por turnos tienes que entrar con tu cuenta.</b>'}</p>
           </div>
           <label class="mprow"><span>Modo</span><select id="mpMode"><option value="pvp">${MODES.pvp}</option><option value="coop">${MODES.coop}</option><option value="teams">${MODES.teams}</option></select></label>
+          <label class="mprow"><span>Mapa</span><select id="mpSize"><option value="std"${mapHuge ? '' : ' selected'}>Estándar</option><option value="huge"${mapHuge ? ' selected' : ''}>Enorme (3 veces más grande)</option></select></label>
           <label class="mprow"><span>Jugadores</span><select id="mpMax">${FIDS.slice(1).map((_, i) => `<option value="${i + 2}"${i + 2 === 4 ? ' selected' : ''}>${i + 2} jugadores</option>`).join('')}</select></label>
           <div class="gopts"><label><input type="checkbox" id="mpFog"><span><b>Niebla de guerra</b></span></label><label><input type="checkbox" id="mpHidden"><span><b>Mapa oculto</b></span></label><label><input type="checkbox" id="mpPub" checked><span><b>Sala pública</b><small>Aparece en el buscador de salas. Si la desmarcas, solo entra quien tenga el código.</small></span></label></div>
           <div class="btns"><button class="btn" id="mpCreate">Crear sala</button></div>
@@ -5001,7 +5033,8 @@ const MP = (() => {
       if (type === 'turns' && !O.user) { showMenu('Para crear una partida por turnos tienes que entrar con tu cuenta (el juego tiene que saber quién eres cuando vuelvas).'); return; }
       const opt = { mode: $('#mpMode').value, max: +$('#mpMax').value, pub: $('#mpPub').checked, fog: $('#mpFog').checked, hidden: $('#mpHidden').checked };
       if (type === 'turns') opt.turns = { order: $('#mpOrder').value, len: $('#mpLen').value };
-      openRoom(newCode(), true, { opt, type, seed: WSEED });
+      setMapHuge($('#mpSize').value === 'huge');
+      openRoom(newCode(), true, { opt, type, seed: newSeed() }); // cada sala, un mapa nuevo del tamaño elegido
     });
     $('#mpJoin').addEventListener('click', () => { const c = $('#mpCode').value.trim().toUpperCase(); if (c.length === 5) openRoom(c, false); });
     if (O.user) listMine();
