@@ -236,6 +236,9 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .segbtn{display:flex;gap:6px}.segbtn .ghost.small{margin-left:0;flex:1;padding:5px 10px}
 .gopts{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:4px}.gopts label{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;max-width:300px}.gopts input{accent-color:var(--gold);margin-top:3px}.gopts small{display:block;color:var(--parch-dim);font-size:12px}
 #profBox .acct{margin:0}
+.nickask{grid-column:1/-1;display:flex;flex-direction:column;gap:5px;padding:8px 10px;border:1px solid var(--gold);border-radius:6px;background:rgba(232,192,106,.12)}.nickask b{color:var(--gold);font-family:var(--f-title);font-weight:400;font-size:16px}
+.nickrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.nickrow span{font-size:13px;color:var(--gold)}.nickrow input{flex:1;min-width:140px;max-width:260px;padding:6px 8px;background:rgba(0,0,0,.35);border:1px solid var(--gold-dim);border-radius:5px;color:inherit;font:inherit}
+.nickedit{margin-left:6px;padding:1px 7px;font-size:11px;vertical-align:middle}
 .prow{padding:8px 0;border-top:1px solid rgba(160,122,60,.2);display:flex;flex-direction:column;gap:5px}.prow.sel{background:rgba(232,192,106,.07)}
 .prow .ph{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.pname{background:none;border:0;padding:0;color:#fff3d6;font-family:var(--f-title);font-size:15px;cursor:pointer;text-align:left}.pname:hover{color:var(--gold)}
 .ptag{font-size:11px;color:var(--parch-dim);border:1px solid rgba(160,122,60,.4);border-radius:3px;padding:0 4px}
@@ -1977,6 +1980,10 @@ const ONLINE = (() => {
   let guestMem = false;
   const isGuest = () => { if (guestMem) return true; try { return sessionStorage.getItem('coronas-guest') === '1'; } catch (e) { return false; } };
   const setGuest = v => { guestMem = !!v; try { v ? sessionStorage.setItem('coronas-guest', '1') : sessionStorage.removeItem('coronas-guest'); } catch (e) { } };
+  let gNickMem = null;
+  const guestNick = () => { if (gNickMem !== null) return gNickMem; try { return localStorage.getItem('coronas-nick') || ''; } catch (e) { return ''; } };
+  const setGuestNick = v => { gNickMem = v; try { localStorage.setItem('coronas-nick', v); } catch (e) { } };
+  const cleanNick = v => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 24);
   const nick = () => (profile && profile.name) || (user && user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) || (user ? user.email.split('@')[0] : '');
 
   async function refreshUser() {
@@ -1989,7 +1996,7 @@ const ONLINE = (() => {
       ]);
       profile = pr.data || null; cloudMeta = sv.data || null; stats = st.data || { wins: 0, games: 0, score: 0, best_prestige: null };
       // primera vez: crear el perfil con el nombre de la cuenta de Google
-      if (!profile) { profile = { name: nick().slice(0, 24), avatar: 'yelmo', avatar_bg: AVA_BG[0] }; await sb.from('profiles').upsert({ id: user.id, ...profile }); }
+      if (!profile) { profile = { name: cleanNick(guestNick() || nick()), avatar: 'yelmo', avatar_bg: AVA_BG[0] }; await sb.from('profiles').upsert({ id: user.id, ...profile }); profile.fresh = true; }
     }
     ready = true;
   }
@@ -2024,10 +2031,11 @@ const ONLINE = (() => {
 
   // ---------- Perfil ----------
   function profileHtml() {
-    if (!user) return `<div class="acct guest"><p class="hint">Juegas sin cuenta: tu progreso no suma al ranking. <button class="ghost small" id="toLogin">Entrar</button></p></div>`;
+    if (!user) return `<div class="acct guest"><label class="nickrow"><span>Tu apodo</span><input id="gNick" maxlength="24" placeholder="Elige un apodo" value="${escH(guestNick())}"></label><p class="hint">Juegas sin cuenta: tu progreso no suma al ranking. <button class="ghost small" id="toLogin">Entrar</button></p></div>`;
     const s = stats || {};
-    return `<div class="acct prof">${avaHtml(profile.avatar, profile.avatar_bg, 'big')}
-      <div class="pinfo"><b>${escH(nick())}</b><span class="pmail">${escH(user.email || '')}</span>
+    const ask = profile.fresh ? `<div class="nickask"><b>Elige tu apodo</b><span class="hint">Es el nombre que verán los demás en el ranking y en las partidas.</span><label class="nickrow"><input id="nkIn" maxlength="24" value="${escH(nick())}"><button class="btn small" id="nkOk">Usar este apodo</button></label><span id="nkMsg" class="hint"></span></div>` : '';
+    return `<div class="acct prof">${ask}${avaHtml(profile.avatar, profile.avatar_bg, 'big')}
+      <div class="pinfo"><b>${escH(nick())} <button class="ghost small nickedit" id="nkEdit" title="Cambiar apodo">✎ Cambiar apodo</button></b><span class="pmail">${escH(user.email || '')}</span>
         <div class="pstats"><span><b>${s.games || 0}</b> partidas</span><span><b>${s.wins || 0}</b> victorias</span><span><b>${s.score || 0}</b> puntos</span>${s.best_prestige ? `<span><b>${s.best_prestige}</b> mejor ★</span>` : ''}</div></div>
       <div class="pbtns"><button class="ghost small" id="editProf">Editar perfil</button><button class="ghost small" id="acctOut">Salir</button></div>
       ${cloudMeta ? `<p class="hint pcloud">Partida en la nube: ${escH(F[cloudMeta.faction] ? F[cloudMeta.faction].name : cloudMeta.faction)}, ${clockStr(cloudMeta.game_time || 0)} <button class="ghost small" id="cloudBtn">Continuar desde la nube</button></p>` : ''}
@@ -2040,25 +2048,36 @@ const ONLINE = (() => {
     box.innerHTML = profileHtml();
     const tl = $('#toLogin'); if (tl) tl.addEventListener('click', () => { setGuest(false); showLogin(document.getElementById('overlay')); });
     const o = $('#acctOut'); if (o) o.addEventListener('click', async () => { await sb.auth.signOut(); });
-    const ep = $('#editProf'); if (ep) ep.addEventListener('click', showEditor);
+    const ep = $('#editProf'); if (ep) ep.addEventListener('click', () => showEditor());
+    const ne = $('#nkEdit'); if (ne) ne.addEventListener('click', () => showEditor(true));
+    const gn = $('#gNick'); if (gn) gn.addEventListener('change', () => { const v = cleanNick(gn.value); gn.value = v; setGuestNick(v); });
+    const ok = $('#nkOk'); if (ok) ok.addEventListener('click', async () => {
+      const v = cleanNick($('#nkIn').value); if (v.length < 2) { $('#nkMsg').textContent = 'El apodo necesita al menos 2 letras.'; return; }
+      $('#nkMsg').textContent = 'Guardando…';
+      const { error } = await sb.from('profiles').upsert({ id: user.id, name: v, avatar: profile.avatar, avatar_bg: profile.avatar_bg });
+      if (error) { $('#nkMsg').textContent = 'No se pudo guardar: ' + error.message; return; }
+      profile = { name: v, avatar: profile.avatar, avatar_bg: profile.avatar_bg }; rankAt = 0; paintProfile(el);
+    });
     const cb = $('#cloudBtn'); if (cb) cb.addEventListener('click', loadCloud);
   }
-  function showEditor() {
+  function showEditor(focusName) {
     const ov = document.getElementById('overlay'); let av = profile.avatar || 'yelmo', bg = profile.avatar_bg || AVA_BG[0];
     ov.innerHTML = `<div class="card"><div><h1>Tu perfil</h1></div>
-      <div class="edtop"><span id="edPrev">${avaHtml(av, bg, 'huge')}</span><label class="edname">Nombre en el ranking<input id="edName" maxlength="24" value="${escH(nick())}"></label></div>
+      <div class="edtop"><span id="edPrev">${avaHtml(av, bg, 'huge')}</span><label class="edname">Apodo<input id="edName" maxlength="24" value="${escH(nick())}"></label></div>
       <div><h3>Avatar</h3><div class="avagrid">${Object.keys(AVATARS).map(k => `<button class="avapick ${k === av ? 'on' : ''}" data-a="${k}" title="${AVATARS[k]}">${avaHtml(k, bg)}<span>${AVATARS[k]}</span></button>`).join('')}</div></div>
       <div><h3>Color de fondo</h3><div class="bggrid">${AVA_BG.map(c => `<button class="bgpick ${c === bg ? 'on' : ''}" data-c="${c}" style="background:${c}" aria-label="Color ${c}"></button>`).join('')}</div></div>
       <p id="edMsg" class="hint"></p>
       <div class="btns"><button class="btn" id="edSave">Guardar</button><button class="ghost" id="edBack">Volver</button></div></div>`;
     ov.hidden = false;
+    if (focusName) { const i = $('#edName'); i.focus(); i.select(); }
     const repaint = () => { $('#edPrev').innerHTML = avaHtml(av, bg, 'huge'); ov.querySelectorAll('.avapick').forEach(b => { b.classList.toggle('on', b.dataset.a === av); b.querySelector('.ava').style.background = bg; }); ov.querySelectorAll('.bgpick').forEach(b => b.classList.toggle('on', b.dataset.c === bg)); };
     ov.querySelectorAll('.avapick').forEach(b => b.addEventListener('click', () => { av = b.dataset.a; repaint(); }));
     ov.querySelectorAll('.bgpick').forEach(b => b.addEventListener('click', () => { bg = b.dataset.c; repaint(); }));
     const back = () => { if (editFrom === 'game' && playing) { ov.hidden = true; renderPanel(); } else showStart(); };
     $('#edBack').addEventListener('click', back);
     $('#edSave').addEventListener('click', async () => {
-      const name = $('#edName').value.trim().slice(0, 24) || nick();
+      const name = cleanNick($('#edName').value);
+      if (name.length < 2) { $('#edMsg').textContent = 'El apodo necesita al menos 2 letras.'; return; }
       $('#edMsg').textContent = 'Guardando…';
       const { error } = await sb.from('profiles').upsert({ id: user.id, name, avatar: av, avatar_bg: bg });
       if (error) { $('#edMsg').textContent = 'No se pudo guardar: ' + error.message; return; }
@@ -2114,7 +2133,7 @@ const ONLINE = (() => {
     get user() { return user; },
     get sb() { return sb; },
     get profile() { return profile; },
-    nick, avaHtml, escH,
+    nick, avaHtml, escH, guestNick,
   };
 })();
 window.ONLINE = ONLINE;
@@ -4289,7 +4308,7 @@ const MP = (() => {
   let barAcc = 0, myId = null, ch = null, room = null, lobby = null, game = null, snapAcc = 0, pollAcc = 0, lastSnapAt = 0;
   const sb = () => O.sb;
   const me = () => ({ id: myId, name: (O.user ? O.nick() : guestName()) || 'Jugador', uid: O.user ? O.user.id : null, ava: O.profile ? O.profile.avatar : 'yelmo', bg: O.profile ? O.profile.avatar_bg : null });
-  let gname = null; const guestName = () => gname || (gname = 'Invitado ' + Math.floor(100 + Math.random() * 900));
+  let gname = null; const guestName = () => (O.guestNick && O.guestNick()) || gname || (gname = 'Invitado ' + Math.floor(100 + Math.random() * 900));
   const newCode = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; let s = ''; for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)]; return s; };
   const fmtLeft = ms => { if (ms <= 0) return 'ya'; const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h} h ${m} min` : m ? `${m} min ${s % 60} s` : `${s} s`; };
 
