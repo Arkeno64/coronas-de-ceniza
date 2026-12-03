@@ -397,7 +397,8 @@ const RES_C = { grano: '#d9b44a', madera: '#8a6a3e', hierro: '#9aa3a8', oro: '#f
 const STEP = 0.1;          // horas de juego por paso de simulación
 const SEC_PER_HOUR = 30;    // segundos reales por hora de juego a velocidad x1
 const MARCH = 16;          // px de mapa por hora a paso de infantería
-const END_HOUR = 24 * 60;  // 60 días
+const END_HOUR = 24 * 300;  // 300 días: la victoria por prestigio es la más lenta
+const PRESTIGE_LEAD = 1.25;  // y la más difícil: hay que superar al segundo por un 25 %
 
 const F = {
   aldric:  { name: 'Casa Aldric', race: 'marcas', people: 'Hombres de las Marcas', rgb: [42, 78, 140], adv: '+25 % grano y caballería un 30 % más barata.', diff: 'Dificultad: media. Corazón de Valdmora, rodeado de vecinos.' },
@@ -1813,7 +1814,7 @@ function aiArmies(f) {
 }
 
 // ---------- Ciclo ----------
-// Prestigio: lo que da puesto en el ranking y decide la partida al día 60
+// Prestigio: lo que da puesto en el ranking y decide la partida desde el día 300
 function prestige(f) {
   if (!state.factions[f] || !state.factions[f].alive) return 0;
   let v = 0;
@@ -1827,7 +1828,7 @@ function prestige(f) {
   return Math.round(v);
 }
 function ranking() { return FIDS.filter(f => state.factions[f].alive).map(f => ({ f, pts: prestige(f), prov: owned(f).length, caps: state.provs.filter(p => p.capital && p.owner === f).length })).sort((a, b) => b.pts - a.pts); }
-// Caminos a la victoria: conquista (todas las capitales), corona (Valcorona y el 40 %), prestigio (día 60)
+// Caminos a la victoria: conquista (todas las capitales), corona (Valcorona y el 40 %), prestigio (desde el día 300)
 const CORONA_PCT = 0.4, UMBRAL_PCT = 0.35;
 const coronaPct = f => has(f, 'u_coro') ? 0.3 : CORONA_PCT;
 function victoryOf(f) {
@@ -1856,7 +1857,8 @@ function checkEnd() {
   }
   if (state.time >= END_HOUR) {
     const r = ranking(), best = r[0].f;
-    return state.over = { win: best === pl, path: 'prestigio', why: best === pl ? `Al final del día 60 eres el reino de más prestigio (${r[0].pts} puntos). Victoria por prestigio.` : `Al final del día 60, ${F[best].name} acumula más prestigio (${r[0].pts} contra tus ${prestige(pl)}).` };
+    if (r[1] && r[0].pts < r[1].pts * PRESTIGE_LEAD) return null; // sin ventaja clara, la guerra sigue
+    return state.over = { win: best === pl, path: 'prestigio', why: best === pl ? `Pasado el día 300 eres el reino de más prestigio (${r[0].pts} puntos). Victoria por prestigio.` : `Pasado el día 300, ${F[best].name} supera a todos en prestigio (${r[0].pts} contra tus ${prestige(pl)}).` };
   }
   return null;
 }
@@ -1939,8 +1941,9 @@ function checkEndMP() {
   }
   if (state.time >= END_HOUR) {
     const sc = {}; for (const t in teams) sc[t] = teams[t].reduce((s, f) => s + prestige(f), 0);
-    const best = Object.keys(sc).sort((a, b) => sc[b] - sc[a])[0];
-    return endMP(FIDS.filter(f => teamOf(f) === best), `Al final del día 60, ${tname(best, teams[best])} ${mpMode() === 'coop' && best === 'H' ? 'acumulan' : 'acumula'} más prestigio (${sc[best]} puntos). Victoria por prestigio.`, 'prestigio');
+    const ord = Object.keys(sc).sort((a, b) => sc[b] - sc[a]), best = ord[0];
+    if (ord[1] && sc[best] < sc[ord[1]] * PRESTIGE_LEAD) return null;
+    return endMP(FIDS.filter(f => teamOf(f) === best), `Pasado el día 300, ${tname(best, teams[best])} ${mpMode() === 'coop' && best === 'H' ? 'acumulan' : 'acumula'} más prestigio (${sc[best]} puntos). Victoria por prestigio.`, 'prestigio');
   }
   return null;
 }
@@ -2159,8 +2162,8 @@ window.ONLINE = ONLINE;
 // ================= v21: sonido, música, vista del mapa, niebla de guerra y opciones =================
 // ---------- Sonido: efectos sintetizados y música ambiental muy suave (Web Audio, sin archivos) ----------
 const SND = (() => {
-  let ac = null, master, sfxG, musG, revIn, nextChord = 0, chordI = 0, musTimer = null;
-  const DEF = { sfx: 0.6, music: 0.3, mute: false };
+  let ac = null, master, sfxG, musG, revIn, nextChord = 0, chordI = 0, musTimer = null, epicG, hall, hallIn, nextBar = 0, barI = 0, mood = 'epic', moodLv = 1;
+  const DEF = { sfx: 0.6, music: 0.45, mute: false, style: 'epica' };
   const cfg = (() => { try { return { ...DEF, ...JSON.parse(localStorage.getItem('coronas-audio') || '{}') }; } catch (e) { return { ...DEF }; } })();
   const saveCfg = () => { try { localStorage.setItem('coronas-audio', JSON.stringify(cfg)); } catch (e) { } };
   function init() {
@@ -2175,14 +2178,18 @@ const SND = (() => {
     const d1 = ac.createDelay(1), d2 = ac.createDelay(1), fb = ac.createGain(), lp = ac.createBiquadFilter();
     d1.delayTime.value = 0.37; d2.delayTime.value = 0.53; fb.gain.value = 0.38; lp.type = 'lowpass'; lp.frequency.value = 1400;
     revIn.connect(d1); d1.connect(lp); lp.connect(d2); d2.connect(fb); fb.connect(d1); d2.connect(musG); lp.connect(musG);
-    apply(); musTimer = setInterval(musicTick, 500);
+    // bus épico: compresor + sala de concierto (respuesta al impulso generada)
+    epicG = ac.createGain(); const comp = ac.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 4; comp.attack.value = 0.01; comp.release.value = 0.3;
+    epicG.connect(comp); comp.connect(musG);
+    hall = ac.createConvolver(); hall.buffer = impulse(3.2, 2.6); hallIn = ac.createGain(); hallIn.gain.value = 0.55; hallIn.connect(hall); const hallOut = ac.createGain(); hallOut.gain.value = 0.7; hall.connect(hallOut); hallOut.connect(comp);
+    apply(); musTimer = setInterval(musicTick, 200);
   }
   function apply() {
     if (!ac) return;
     const t = ac.currentTime;
     master.gain.setTargetAtTime(cfg.mute ? 0 : 1, t, 0.05);
     sfxG.gain.setTargetAtTime(cfg.sfx, t, 0.05);
-    musG.gain.setTargetAtTime(cfg.music * 0.32, t, 0.3);
+    musG.gain.setTargetAtTime(cfg.music * (cfg.style === 'epica' ? 0.9 : 0.32), t, 0.3);
   }
   function env(g, t0, a, peak, dur) { g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + a); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); }
   function tone(f, dur, type = 'sine', vol = 0.3, t0 = 0, slide = 0, dest = sfxG, a = 0.008) {
@@ -2200,7 +2207,20 @@ const SND = (() => {
   const S = {
     click() { tone(880, 0.06, 'triangle', 0.12); },
     select() { tone(523, 0.07, 'triangle', 0.1); tone(784, 0.09, 'triangle', 0.08, 0.04); },
-    build() { for (let i = 0; i < 3; i++) { noise(0.07, 0.5, 1900, 6, i * 0.16); tone(180, 0.08, 'square', 0.06, i * 0.16, 0.6); } },
+    // obra: martillazos sobre madera y piedra, un cincel metálico y un serrucho
+    build() {
+      [0, 0.22, 0.44, 0.78, 1.0].forEach((t, i) => { tone(i % 2 ? 150 : 120, 0.12, 'sine', 0.35, t, 0.45); noise(0.06, 0.55, i % 2 ? 1300 : 900, 3, t); if (i === 2 || i === 4) { tone(2350, 0.18, 'triangle', 0.05, t + 0.005); tone(3520, 0.12, 'sine', 0.03, t + 0.005); } });
+      for (let i = 0; i < 4; i++) noise(0.11, 0.12, 2600 + (i % 2) * 900, 2.5, 1.25 + i * 0.13);
+    },
+    // declaración de guerra: cuerdas disonantes que crecen, redoble de timbal, golpe grave y gong
+    war() {
+      const d = ac.currentTime; if (epicG) { epicG.gain.setTargetAtTime(0.15, d, 0.1); epicG.gain.setTargetAtTime(1, d + 3.2, 0.8); }
+      for (const [f, det] of [[73.4, 0], [77.8, 0], [146.8, -6], [155.6, 6]]) { const t = d, o = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det; lp.type = 'lowpass'; lp.frequency.setValueAtTime(200, t); lp.frequency.linearRampToValueAtTime(1400, t + 2.2); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.06, t + 2.1); g.gain.linearRampToValueAtTime(0.0001, t + 2.35); o.connect(lp); lp.connect(g); g.connect(sfxG); o.start(t); o.stop(t + 2.4); }
+      for (let i = 0; i < 18; i++) { const t = i * 0.11, v = 0.05 + i * 0.016; tone(68, 0.25, 'sine', v, t, 0.8); noise(0.06, v * 0.6, 400, 1, t, 'lowpass'); }
+      tone(55, 1.6, 'sine', 0.6, 2.25, 0.5); noise(0.5, 0.35, 180, 1, 2.25, 'lowpass');
+      [110, 164.8, 233.1, 311.1].forEach((f, i) => tone(f, 3.2, 'triangle', 0.05 - i * 0.008, 2.27, 0.985, sfxG, 0.01));
+      noise(2.6, 0.06, 5200, 0.7, 2.27, 'highpass');
+    },
     recruit() { tone(196, 0.5, 'sawtooth', 0.09, 0, 1.0, sfxG, 0.06); tone(294, 0.55, 'sawtooth', 0.07, 0.18, 1.0, sfxG, 0.06); noise(0.3, 0.05, 900, 1, 0.1, 'lowpass'); },
     march() { for (let i = 0; i < 3; i++) { tone(90, 0.16, 'sine', 0.35, i * 0.19, 0.5); noise(0.08, 0.12, 300, 2, i * 0.19); } },
     attack() { tone(147, 0.45, 'sawtooth', 0.1, 0, 1.0, sfxG, 0.04); tone(220, 0.6, 'sawtooth', 0.09, 0.22, 1.0, sfxG, 0.04); for (let i = 0; i < 2; i++) tone(70, 0.2, 'sine', 0.4, 0.5 + i * 0.2, 0.5); },
@@ -2229,8 +2249,80 @@ const SND = (() => {
     }
   }
   function harp(f, t) { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = f; env(g, t, 0.005, 0.06, 2.4); o.connect(g); g.connect(musG); g.connect(revIn); o.start(t); o.stop(t + 2.5); }
+
+  // ---------- Música épica: orquesta sintetizada en re menor (cuerdas en ostinato, metales, coro y taikos) ----------
+  function impulse(sec, decay) {
+    const n = Math.floor(ac.sampleRate * sec), b = ac.createBuffer(2, n, ac.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay); }
+    return b;
+  }
+  const mf = m => 440 * Math.pow(2, (m - 69) / 12);
+  const BPM = 84, BEAT = 60 / BPM, BAR = BEAT * 4;
+  const CHD = { Dm: [50, 53, 57], Bb: [46, 50, 53], F: [53, 57, 60], C: [48, 52, 55], Gm: [43, 46, 50], A: [45, 49, 52] };
+  const SECS = {
+    A: { ch: ['Dm', 'Bb', 'F', 'C', 'Dm', 'Bb', 'Gm', 'A'], mel: [[[0, 62, 1.5], [1.5, 65, .5], [2, 69, 2]], [[0, 70, 1.5], [1.5, 69, .5], [2, 65, 2]], [[0, 72, 1.5], [1.5, 70, .5], [2, 69, 1], [3, 65, 1]], [[0, 67, 3], [3, 64, 1]], [[0, 62, 1.5], [1.5, 65, .5], [2, 69, 2]], [[0, 74, 2], [2, 72, 1], [3, 70, 1]], [[0, 70, 1.5], [1.5, 69, .5], [2, 67, 2]], [[0, 69, 4]]] },
+    B: { ch: ['Bb', 'C', 'Dm', 'Dm', 'Bb', 'C', 'A', 'A'], mel: [[[0, 74, 2], [2, 72, 1], [3, 70, 1]], [[0, 72, 2], [2, 70, 1], [3, 69, 1]], [[0, 69, 1], [1, 74, 3]], [[0, 72, 1], [1, 70, 1], [2, 69, 2]], [[0, 70, 1.5], [1.5, 72, .5], [2, 74, 2]], [[0, 76, 2], [2, 74, 1], [3, 72, 1]], [[0, 73, 4]], [[0, 69, 2], [2, 73, 2]]] },
+    Q: { ch: ['Dm', 'Dm', 'Bb', 'Bb', 'Gm', 'Gm', 'A', 'A'], mel: null },
+  };
+  // orden: calma = Q y A sin metales; guerra/menú = A y B completos
+  const FORM = { epic: ['Q', 'A', 'B', 'A', 'B', 'Q'], war: ['A', 'B', 'A', 'B'], calm: ['Q', 'A', 'Q', 'Q', 'A', 'Q'] };
+  let formI = 0, secBar = 0;
+  function voice(f, t, dur, { type = 'sawtooth', vol = 0.05, cut = 1800, a = 0.02, rel = 0.15, det = [-7, 7], wet = 0.5, q = 0.7, swell = false, bp = null } = {}) {
+    const g = ac.createGain(), fl = ac.createBiquadFilter(); fl.type = bp ? 'bandpass' : 'lowpass'; fl.frequency.value = bp || cut; fl.Q.value = bp ? 5 : q;
+    if (swell) { fl.frequency.setValueAtTime(cut * 0.35, t); fl.frequency.linearRampToValueAtTime(cut, t + Math.min(dur * 0.6, 0.9)); }
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + a); g.gain.setValueAtTime(vol, t + Math.max(a, dur - rel)); g.gain.linearRampToValueAtTime(0.0001, t + dur + rel);
+    fl.connect(g); g.connect(epicG); if (wet) { const w = ac.createGain(); w.gain.value = wet; g.connect(w); w.connect(hallIn); }
+    for (const d of det) { const o = ac.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = d; o.connect(fl); o.start(t); o.stop(t + dur + rel + 0.05); }
+    return g;
+  }
+  function taiko(t, vol, pitch = 1) {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(130 * pitch, t); o.frequency.exponentialRampToValueAtTime(42 * pitch, t + 0.35);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+    o.connect(g); g.connect(epicG); const w = ac.createGain(); w.gain.value = 0.35; g.connect(w); w.connect(hallIn); o.start(t); o.stop(t + 1);
+    epicNoise(t, 0.12, vol * 0.5, 700, 'lowpass');
+  }
+  function epicNoise(t, dur, vol, freq, type = 'bandpass', swell = false) {
+    if (!NB) { NB = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = NB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = NB; s.loop = true; f.type = type; f.frequency.value = freq;
+    if (swell) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.6); }
+    else { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); }
+    s.connect(f); f.connect(g); g.connect(epicG); const w = ac.createGain(); w.gain.value = 0.4; g.connect(w); w.connect(hallIn); s.start(t); s.stop(t + dur + 0.7);
+  }
+  function epicBar(t) {
+    const form = FORM[mood] || FORM.epic, secK = form[formI % form.length], sec = SECS[secK], ch = CHD[sec.ch[secBar]], big = mood !== 'calm', last = secBar === 7;
+    const L = big ? 1 : 0.6;
+    // contrabajos y chelos: nota larga
+    voice(mf(ch[0] - 12), t, BAR, { vol: 0.07 * L, cut: 500, a: 0.25, rel: 0.4, wet: 0.4 });
+    // coro "ah": acordes con formantes
+    if (secK !== 'Q' || secBar >= 4 || !big) for (const m of ch) for (const bp of [720, 1150]) voice(mf(m + 12), t, BAR, { type: 'sawtooth', vol: (big ? 0.035 : 0.028), bp, a: 0.6, rel: 0.8, det: [-9, 0, 9], wet: 0.9 });
+    // cuerdas en ostinato (corcheas)
+    if (secK !== 'Q' || big) {
+      const r = ch[0], pat = [r, r + 12, ch[2], r + 12, r, r + 12, ch[2], ch[1] + 12];
+      pat.forEach((m, i) => voice(mf(m), t + i * BEAT / 2, BEAT * 0.32, { vol: (i % 2 ? 0.03 : 0.042) * L, cut: 2200, a: 0.008, rel: 0.06, wet: 0.35 }));
+    }
+    // metales: tema en las secciones A y B (solo con intensidad)
+    if (sec.mel && big) for (const [b, m, d] of sec.mel[secBar]) {
+      voice(mf(m - 12), t + b * BEAT, d * BEAT * 0.95, { vol: 0.05, cut: 1500, a: 0.07, rel: 0.25, swell: true, det: [-5, 5], wet: 0.6 });
+      if (secK === 'B') voice(mf(m), t + b * BEAT, d * BEAT * 0.95, { type: 'triangle', vol: 0.035, cut: 3000, a: 0.12, rel: 0.4, det: [-6, 6], wet: 0.8 }); // violines en octava
+    } else if (sec.mel && !big && secBar % 2 === 0) for (const [b, m, d] of sec.mel[secBar]) voice(mf(m), t + b * BEAT, d * BEAT, { type: 'triangle', vol: 0.025, cut: 1800, a: 0.15, rel: 0.5, det: [0], wet: 0.9 }); // flauta suave
+    // percusión
+    if (big) {
+      const hits = secK === 'Q' ? [[0, 0.5]] : secK === 'B' ? [[0, 0.7], [1.5, 0.35], [2, 0.6], [3, 0.4], [3.5, 0.3]] : [[0, 0.65], [2, 0.5], [2.5, 0.3]];
+      hits.forEach(([b, v]) => taiko(t + b * BEAT, v * moodLv, b ? 1.25 : 1));
+      if (last) { for (let i = 0; i < 8; i++) taiko(t + (2 + i * 0.25) * BEAT, 0.18 + i * 0.05, 1.6); epicNoise(t + BEAT * 1.2, BEAT * 2.8, 0.09, 6000, 'highpass', true); }
+      if (secBar === 0 && secK !== 'Q') epicNoise(t, 1.6, 0.08, 7000, 'highpass');
+    } else if (secBar % 4 === 0) taiko(t, 0.28, 0.9);
+    secBar++; if (secBar >= 8) { secBar = 0; formI++; }
+  }
+  function epicTick() {
+    const t = ac.currentTime;
+    if (nextBar < t) nextBar = t + 0.1;
+    while (nextBar < t + 0.6) { epicBar(nextBar); nextBar += BAR; }
+  }
+  function setMood(m) { if (m === mood) return; mood = m; formI = 0; secBar = 0; moodLv = m === 'war' ? 1.1 : 1; }
   function musicTick() {
     if (!ac || cfg.mute || cfg.music <= 0 || document.hidden) return;
+    if (cfg.style === 'epica') { epicTick(); return; }
     const t = ac.currentTime;
     if (t >= nextChord - 0.3) {
       const start = Math.max(t + 0.05, nextChord), dur = 11;
@@ -2241,7 +2333,7 @@ const SND = (() => {
     }
   }
   ['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, init, { passive: true }));
-  return { play, cfg, set(k, v) { cfg[k] = v; saveCfg(); apply(); if (k !== 'mute' && !cfg.mute) play('click'); } };
+  return { play, cfg, setMood, get mood() { return mood; }, set(k, v) { cfg[k] = v; saveCfg(); apply(); if (k !== 'mute' && !cfg.mute) play('click'); } };
 })();
 
 // ---------- Vista del mapa: clásica o política ----------
@@ -2300,6 +2392,7 @@ function optsHtml(menu) {
   return `<div id="profBox"><p class="hint">Cargando perfil…</p></div>
   <h4>Sonido</h4>
   ${sl('sfx', 'Efectos')}${sl('music', 'Música de fondo')}
+  <div class="segbtn"><button class="ghost small${c.style === 'epica' ? ' on' : ''}" data-mstyle="epica">Música épica</button><button class="ghost small${c.style !== 'epica' ? ' on' : ''}" data-mstyle="ambiental">Música ambiental</button></div>
   <label class="optrow chk"><input type="checkbox" data-snd="mute" ${c.mute ? 'checked' : ''}><span>Silenciar todo</span></label>
   <h4>Vista del mapa</h4>
   <div class="segbtn"><button class="ghost small${!polView() ? ' on' : ''}" data-act="mapstyle" data-k="clasico">Clásica</button><button class="ghost small${polView() ? ' on' : ''}" data-act="mapstyle" data-k="politico">Política</button></div>
@@ -2313,6 +2406,23 @@ function fillProfile() {
   if (window.ONLINE && window.ONLINE.profileInto) window.ONLINE.profileInto(el);
   else el.innerHTML = '<p class="hint">El perfil está disponible en la versión web: corone.emilianomaza.com.</p>';
 }
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-mstyle]'); if (!b) return;
+  SND.set('style', b.dataset.mstyle); b.parentElement.querySelectorAll('[data-mstyle]').forEach(x => x.classList.toggle('on', x === b));
+});
+// el ánimo de la música sigue a la partida: épica en el menú, tensa en guerra, tranquila en paz
+setInterval(() => {
+  try {
+    const ov = document.getElementById('overlay');
+    let m = 'epic';
+    if (playing && ov && ov.hidden && state && !state.over) {
+      const me = state.player; m = 'calm';
+      for (const f of FIDS) if (f !== me && f !== 'umbral' && state.factions[f] && state.factions[f].alive && rel(me, f).st === 'guerra') { m = 'war'; break; }
+      if (m === 'calm' && state.provs.some(p => p.owner === me && p.battle && state.time - p.battle < 6)) m = 'war';
+    }
+    SND.setMood(m);
+  } catch (e) { }
+}, 2000);
 document.addEventListener('input', e => {
   const t = e.target; if (!t.dataset || !t.dataset.snd) return;
   if (t.dataset.snd === 'mute') SND.set('mute', t.checked);
@@ -4076,7 +4186,7 @@ function rankHtml() {
   h += `<h4>Tus caminos a la victoria</h4>
   ${bar(caps.filter(p => p.owner === me).length, caps.length, 'Conquista: toma todas las capitales')}
   ${me === 'umbral' ? bar(owned(me).length, Math.ceil(N * UMBRAL_PCT), 'Ceniza: domina el 35 % del mapa') : bar(owned(me).length, Math.ceil(N * coronaPct(me)), `Corona: Valcorona ${P(VALCORONA).owner === me ? '✓' : '✗'} y el ${Math.round(coronaPct(me) * 100)} % de las provincias`)}
-  ${bar(Math.min(60, d), 60, `Prestigio: ser el primero al día 60 (vas ${r.findIndex(x => x.f === me) + 1}.º)`)}
+  ${bar(Math.min(300, d), 300, `Prestigio: desde el día 300, ser el primero con un 25 % más que el segundo (vas ${r.findIndex(x => x.f === me) + 1}.º)`)}
   ${window.ONLINE ? '<div id="globalRank"><p class="hint">Cargando ranking global…</p></div>' : ''}
   <p class="hint">Si la Hueste de Umbral llega al 35 % del mapa, pierden todos. El prestigio suma provincias, ciudades, capitales, Valcorona, edificios, investigaciones y ejército.</p>`;
   return h;
@@ -4113,7 +4223,7 @@ function helpHtml() {
   <li><b>Asedio</b>: si no quedan defensores, la provincia resiste unas horas antes de caer: 1 h + 3 h por nivel de muralla, más con murallas compartidas y el doble con supermuralla.</li>
   <li><b>Máquinas de asedio</b>: un ejército detenido en tu capital o en una ciudad con cuartel puede construir hasta 3. Cada una acelera un 60 % el asedio de una ciudad amurallada y suma un 10 % de daño contra murallas, pero el ejército marcha un 20 % más lento.</li>
   <li><b>Logística</b>: el campamento de asedio come grano (0,12 por tropa y hora). Sin grano el asedio casi se detiene. Si el asedio está a más de 2 provincias de tu territorio, avanza un 40 % más lento.</li></ul>
-  <h4>Investigación única</h4><p>Cada reino tiene dos investigaciones que nadie más puede estudiar, en la rama <b>Única del reino</b>: una temprana, disponible desde el principio, y una tardía, que se abre cuando terminaste 5 investigaciones. Dan beneficios muy fuertes, así que conviene planear el árbol para llegar a ellas.</p><h4>Población y ciudades</h4><p>Cada provincia tiene población (en miles) que crece sola hasta un tope. Más población acelera obras y reclutas, y cada unidad que reclutas consume población de esa provincia. Solo las ciudades tienen cuartel, y puedes tener 1 ciudad cada 3 provincias. Empiezas solo con tu capital.</p><h4>Cómo se gana</h4><p>Hay tres caminos: <b>conquista</b> (toma todas las capitales), <b>corona</b> (controla Valcorona y el 40 % de las provincias) o <b>prestigio</b> (sé el primero del ranking al día 60). Toca la estrella de arriba a la izquierda para ver el ranking en vivo y cuánto te falta. Si la Hueste de Umbral llega al 35 % del mapa, todos pierden. La partida dura 60 días de juego (unas 12 horas a velocidad normal; se guarda sola). Los primeros días los reinos se dedican a crecer: mejora tus ciudades (granjas, mercado, murallas, establos) y funda ciudades nuevas en tus aldeas. La guerra entre reinos llega más tarde, y Umbral despierta al tercer día.</p>
+  <h4>Investigación única</h4><p>Cada reino tiene dos investigaciones que nadie más puede estudiar, en la rama <b>Única del reino</b>: una temprana, disponible desde el principio, y una tardía, que se abre cuando terminaste 5 investigaciones. Dan beneficios muy fuertes, así que conviene planear el árbol para llegar a ellas.</p><h4>Población y ciudades</h4><p>Cada provincia tiene población (en miles) que crece sola hasta un tope. Más población acelera obras y reclutas, y cada unidad que reclutas consume población de esa provincia. Solo las ciudades tienen cuartel, y puedes tener 1 ciudad cada 3 provincias. Empiezas solo con tu capital.</p><h4>Cómo se gana</h4><p>Hay tres caminos: <b>conquista</b> (toma todas las capitales), <b>corona</b> (controla Valcorona y el 40 % de las provincias) o <b>prestigio</b> (la más lenta y difícil: desde el día 300, sé el primero del ranking con un 25 % más de prestigio que el segundo). Toca la estrella de arriba a la izquierda para ver el ranking en vivo y cuánto te falta. Si la Hueste de Umbral llega al 35 % del mapa, todos pierden. La partida se guarda sola y sigue hasta que alguien gane. Los primeros días los reinos se dedican a crecer: mejora tus ciudades (granjas, mercado, murallas, establos) y funda ciudades nuevas en tus aldeas. La guerra entre reinos llega más tarde, y Umbral despierta al tercer día.</p>
   <h4>Todo pasa en vivo</h4><p>El reloj corre solo. Arriba a la derecha puedes pausar (barra espaciadora) o acelerar. Una hora de juego dura 30 segundos a velocidad normal.</p>
   <h4>Ejércitos</h4><ul><li>Clic en tu ejército (estandarte dorado) y luego clic o clic derecho en una provincia: marcha sola por el camino más corto. Al pasar el ratón ves el camino y la hora de llegada.</li><li>Con tropas enemigas hay batalla, que dura horas. Sin defensores, la provincia se asedia y se toma.</li><li>Bosques, montañas y colinas son lentos de cruzar y ayudan al defensor.</li></ul>
   <h4>Reclutar y construir</h4><p>Elige una provincia tuya con cuartel: abajo a la derecha están las órdenes. Cada provincia prepara una cosa a la vez.</p>
@@ -4156,7 +4266,7 @@ document.addEventListener('click', ev => {
   const a = state.armies.find(x => x.id === selArmy);
   const bp = b.dataset.p !== undefined ? P(+b.dataset.p) : P(selProv);
   if (act === 'mapstyle') { setMapStyle(b.dataset.k); return; }
-  SND.play(act === 'rec' ? 'recruit' : act === 'build' || act === 'eng' ? 'build' : act === 'tech' ? 'research' : act === 'trade' ? 'coin' : act === 'war' || act === 'warmove' ? 'attack' : act === 'selarmy' ? 'select' : 'click');
+  SND.play(act === 'rec' ? 'recruit' : act === 'build' || act === 'eng' ? 'build' : act === 'tech' ? 'research' : act === 'trade' ? 'coin' : act === 'war' || act === 'warmove' ? 'war' : act === 'selarmy' ? 'select' : 'click');
   if (act === 'rec') cmd({ k: 'rec', p: bp.id, t: b.dataset.t, n: +b.dataset.n });
   if (act === 'build') cmd({ k: 'build', p: bp.id, b: b.dataset.k });
   if (act === 'unq') cmd({ k: 'unq', p: bp.id, i: +b.dataset.i });
