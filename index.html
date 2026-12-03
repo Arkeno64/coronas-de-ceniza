@@ -4299,6 +4299,7 @@ function sendGroup(dest, chain) {
     if (cmd({ k: 'move', a: a.id, dest })) { ok++; eta = Math.max(eta, etaOf(a)); }
   }
   if (ok) SND.play('march');
+  if (ok && !chain) { selArmy = -1; selGroup = []; previewPath = null; } // orden dada: se sueltan solos
   toast(ok ? `${ok} de ${g.length} ejércitos ${chain ? 'suman la orden hacia' : 'marchan hacia'} ${q.name}${!chain && eta ? ' · el último llega en ' + fmtH(eta) : ''}.` : `Ningún ejército encuentra camino hacia ${q.name}.`, ok ? 'me' : 'bad');
   previewDest = -2; renderPanel();
 }
@@ -4314,7 +4315,7 @@ function sendTo(army, dest, chain = false) {
   pendingWar = null;
   if (!cmd({ k: 'move', a: army.id, dest })) toast(`No hay camino hacia ${q.name}${noSeaWhy(army) || ': hay provincias en paz o defendidas en medio'}.`, 'bad');
   else if (army.at !== null && !army.path.length) toast(`El ejército ya está en ${q.name}.`);
-  else { toast(`En marcha hacia ${q.name} · llega en ${fmtH(etaOf(army))}`, 'me'); SND.play(q.sea || q.owner === state.player ? 'march' : 'attack'); }
+  else { toast(`En marcha hacia ${q.name} · llega en ${fmtH(etaOf(army))}`, 'me'); SND.play(q.sea || q.owner === state.player ? 'march' : 'attack'); selArmy = -1; selGroup = []; previewPath = null; }
   previewDest = -2; renderPanel();
 }
 cv.addEventListener('contextmenu', e => {
@@ -4699,7 +4700,7 @@ document.addEventListener('click', ev => {
   if (act === 'chain') { chainMode = !chainMode; toast(chainMode ? 'Encadenar activado: cada destino que toques se suma a la lista de órdenes.' : 'Encadenar desactivado.', 'me'); }
   if (act === 'clearord' && a) cmd({ k: 'clearord', a: a.id });
   if (act === 'desel') { selArmy = -1; selGroup = []; pendingWar = null; }
-  if (act === 'warmove' && a && pendingWar) { if (!cmd({ k: 'war', t: pendingWar.f })) { toast('No puedes declarar la guerra a un compañero de equipo.', 'bad'); pendingWar = null; } else { const dst = pendingWar.dest, grp = pendingWar.group; pendingWar = null; tintDirty = true; if (grp) sendGroup(dst, false); else if (!cmd({ k: 'move', a: a.id, dest: dst })) toast('No hay camino hacia allí.', 'bad'); } }
+  if (act === 'warmove' && a && pendingWar) { if (!cmd({ k: 'war', t: pendingWar.f })) { toast('No puedes declarar la guerra a un compañero de equipo.', 'bad'); pendingWar = null; } else { const dst = pendingWar.dest, grp = pendingWar.group; pendingWar = null; tintDirty = true; if (grp) sendGroup(dst, false); else if (!cmd({ k: 'move', a: a.id, dest: dst })) toast('No hay camino hacia allí.', 'bad'); else { selArmy = -1; previewPath = null; } } }
   if (act === 'nowar') pendingWar = null;
   if (act === 'war') { if (!cmd({ k: 'war', t: b.dataset.f })) toast('No puedes declarar la guerra a un compañero de equipo.', 'bad'); tintDirty = true; }
   if (act === 'prop') cmd({ k: 'prop', t: b.dataset.f, kind: b.dataset.k });
