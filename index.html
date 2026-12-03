@@ -236,6 +236,24 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .segbtn{display:flex;gap:6px}.segbtn .ghost.small{margin-left:0;flex:1;padding:5px 10px}
 .gopts{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:4px}.gopts label{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;max-width:300px}.gopts input{accent-color:var(--gold);margin-top:3px}.gopts small{display:block;color:var(--parch-dim);font-size:12px}
 #profBox .acct{margin:0}
+.card.mainmenu{max-width:470px;align-items:stretch;gap:14px;padding:30px 28px 18px;background:linear-gradient(180deg,rgba(40,32,22,.97),rgba(22,18,13,.97));box-shadow:0 20px 60px rgba(0,0,0,.6),inset 0 0 0 1px rgba(232,192,106,.12)}
+.mmhead{text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}.mmcrown{width:44px;height:44px;color:var(--gold);fill:var(--gold);filter:drop-shadow(0 2px 6px rgba(232,192,106,.35))}
+.mainmenu h1{font-size:clamp(32px,7vw,46px);text-align:center;text-shadow:0 3px 12px rgba(0,0,0,.6)}.mmsub{margin:0;font-family:var(--f-italic);font-style:italic;color:var(--parch);opacity:.8}
+.mmlist{display:flex;flex-direction:column;gap:7px;margin-top:4px}
+.mmbtn{display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 14px;background:rgba(0,0,0,.28);border:1px solid rgba(160,122,60,.4);border-radius:6px;color:var(--parch);cursor:pointer;transition:background .15s,border-color .15s,transform .15s;outline:none;position:relative}
+.mmbtn b{font-family:var(--f-title);font-weight:400;font-size:20px;letter-spacing:.04em;color:var(--gold)}.mmbtn small{font-size:12px;opacity:.7}
+.mmbtn:hover,.mmbtn:focus-visible,.mmbtn:focus{background:rgba(232,192,106,.14);border-color:var(--gold);transform:scale(1.02)}
+.mmbtn:focus::before,.mmbtn:hover::before{content:'❖';position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--gold);font-size:14px}
+.mmbtn:focus::after,.mmbtn:hover::after{content:'❖';position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--gold);font-size:14px}
+.mmfoot{margin:2px 0 0;text-align:center;font-size:11px;opacity:.5}
+.mainmenu #acctBox .acct{margin:0}.mainmenu #acctBox .acct.prof{padding:8px 10px}.mainmenu .mmbtn:focus{outline:none;box-shadow:0 0 0 1px var(--gold),0 0 14px rgba(232,192,106,.25)}
+.card.sub .subhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.drawerish h4{font-family:var(--f-title);font-weight:400;color:var(--gold);font-size:17px;margin:14px 0 6px}.drawerish h4:first-child{margin-top:0}
+.card.cfg{max-width:620px}.card.lore{max-width:760px}
+.lore p{max-width:68ch;font-size:15px;line-height:1.5}.lorefacs{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.lorefac{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;background:rgba(0,0,0,.22);border:1px solid rgba(160,122,60,.3);border-radius:6px}.lorefac b{font-family:var(--f-title);font-weight:400;color:var(--gold);font-size:16px}.lorefac small{display:block;font-size:12px;opacity:.7}.lorefac p{margin:4px 0 0;font-size:13.5px}
+@media (max-width:520px){.card.mainmenu{padding:22px 16px 14px}.mmbtn b{font-size:18px}}
+
 .nickask{grid-column:1/-1;display:flex;flex-direction:column;gap:5px;padding:8px 10px;border:1px solid var(--gold);border-radius:6px;background:rgba(232,192,106,.12)}.nickask b{color:var(--gold);font-family:var(--f-title);font-weight:400;font-size:16px}
 .nickrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.nickrow span{font-size:13px;color:var(--gold)}.nickrow input{flex:1;min-width:140px;max-width:260px;padding:6px 8px;background:rgba(0,0,0,.35);border:1px solid var(--gold-dim);border-radius:5px;color:inherit;font:inherit}
 .nickedit{margin-left:6px;padding:1px 7px;font-size:11px;vertical-align:middle}
@@ -2115,7 +2133,7 @@ const ONLINE = (() => {
       if (!ready) await refreshUser();
       if (!user && !isGuest()) { if (!playing) { showLogin(ov); return; } }
       const card = ov.querySelector('.card'); if (!card || ov.querySelector('#acctBox') || !ov.querySelector('#startBtn')) return;
-      const box = document.createElement('div'); box.id = 'acctBox'; card.insertBefore(box, card.children[1] || null); paintProfile();
+      const box = document.createElement('div'); box.id = 'acctBox'; const nav = card.querySelector('.mmlist'); if (nav) nav.after(box); else card.insertBefore(box, card.children[1] || null); paintProfile();
     },
     onSave(st) { saveCloud(st, false); },
     async onEnd(st, ov) {
@@ -2276,7 +2294,7 @@ function paintFog() {
 function drawFog(c, w, h) { if (anyFog() && fogCv) { c.save(); c.imageSmoothingEnabled = true; c.drawImage(fogCv, 0, 0, w, h); c.restore(); } }
 
 // ---------- Panel de perfil y opciones ----------
-function optsHtml() {
+function optsHtml(menu) {
   const c = SND.cfg, o = state.opt || {};
   const sl = (k, l) => `<label class="optrow"><span>${l}</span><input type="range" min="0" max="100" step="5" value="${Math.round(c[k] * 100)}" data-snd="${k}"><b>${Math.round(c[k] * 100)} %</b></label>`;
   return `<div id="profBox"><p class="hint">Cargando perfil…</p></div>
@@ -2286,8 +2304,8 @@ function optsHtml() {
   <h4>Vista del mapa</h4>
   <div class="segbtn"><button class="ghost small${!polView() ? ' on' : ''}" data-act="mapstyle" data-k="clasico">Clásica</button><button class="ghost small${polView() ? ' on' : ''}" data-act="mapstyle" data-k="politico">Política</button></div>
   <p class="hint">La vista política pinta cada reino con su color y apaga el terreno en grises. También con la tecla <b>V</b>.</p>
-  <h4>Esta partida</h4>
-  <p class="hint">Niebla de guerra: <b>${o.fog ? 'sí' : 'no'}</b> · Mapa oculto: <b>${o.hidden ? 'sí' : 'no'}</b>${o.mode && o.mode !== 'single' ? ` · Modo: <b>${esc(MODE_N[o.mode] || o.mode)}</b>` : ''}</p>`;
+  ${menu && !playing ? '' : `<h4>Esta partida</h4>
+  <p class="hint">Niebla de guerra: <b>${o.fog ? 'sí' : 'no'}</b> · Mapa oculto: <b>${o.hidden ? 'sí' : 'no'}</b>${o.mode && o.mode !== 'single' ? ` · Modo: <b>${esc(MODE_N[o.mode] || o.mode)}</b>` : ''}</p>`}`;
 }
 const MODE_N = { single: 'Un jugador', pvp: 'Todos contra todos', coop: 'Cooperativo contra la IA', teams: 'Equipos contra equipos' };
 function fillProfile() {
@@ -4183,30 +4201,98 @@ function rebuildWorld(seed, then) {
 }
 const newSeed = () => (Math.random() * 1e9) >>> 0;
 
+// ---------- Menú principal ----------
 function showStart() {
   const ov = document.getElementById('overlay'), inMP = !!NET && playing, saved = inMP ? null : playing && state && !state.over ? state : load();
-  let pick = 'aldric';
-  ov.innerHTML = `<div class="card"><div><h1>Coronas de Ceniza</h1></div>
-  <p class="lede">El Trono de Sal lleva tres inviernos vacío. Las grandes casas de Valdmora se disputan la corona mientras, en el este, la ceniza vuelve a caer sobre las tierras de Umbral.</p>
+  const items = [
+    inMP && ['mpBackBtn', 'Volver a la partida', 'Tu partida multijugador sigue en curso'],
+    saved && ['contBtn', 'Continuar', `${F[saved.player].name} · ${clockStr(saved.time)}`],
+    ['startBtn', 'Nueva partida', 'Elige tu reino y las reglas del mundo'],
+    window.MP && ['mpBtn', 'Multijugador', 'En vivo o por turnos, con amigos'],
+    ['cfgBtn', 'Configuración', 'Sonido, vista del mapa y perfil'],
+    ['loreBtn', 'Historia', 'Valdmora, el Trono de Sal y las casas en guerra'],
+    ['helpBtn', 'Ayuda', 'Cómo se juega'],
+  ].filter(Boolean);
+  ov.innerHTML = `<div class="card mainmenu" id="mainMenu">
+    <div class="mmhead"><svg class="mmcrown"><use href="#i-crown"/></svg><h1>Coronas de Ceniza</h1><p class="mmsub">La guerra por el Trono de Sal</p></div>
+    <nav class="mmlist">${items.map(it => `<button class="mmbtn" id="${it[0]}"><b>${esc(it[1])}</b><small>${esc(it[2])}</small></button>`).join('')}</nav>
+    <p class="mmfoot">Flechas para moverte · Enter para elegir</p></div>`;
+  ov.hidden = false;
+  const on = (id, fn) => { const b = ov.querySelector('#' + id); if (b) b.addEventListener('click', () => { SND.play('click'); fn(); }); };
+  on('mpBackBtn', () => { ov.hidden = true; renderAll(); });
+  on('contBtn', () => {
+    const go = () => { state = saved; playing = true; selArmy = -1; tintDirty = true; lastLogLen = -1; ov.hidden = true; renderAll(); };
+    if (saved.seed !== WSEED) rebuildWorld(saved.seed, go); else go();
+  });
+  on('startBtn', showNewGame);
+  on('mpBtn', () => window.MP.showMenu());
+  on('cfgBtn', showConfig);
+  on('loreBtn', showLore);
+  on('helpBtn', showHelpScreen);
+  const btns = [...ov.querySelectorAll('.mmbtn')];
+  btns.forEach(b => b.addEventListener('mouseenter', () => b.focus({ preventScroll: true })));
+  setTimeout(() => { if (ov.querySelector('#mainMenu') && !ov.querySelector('#acctBox input:focus')) btns[0].focus({ preventScroll: true }); }, 30);
+  if (window.ONLINE) window.ONLINE.onStart(ov);
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !document.getElementById('overlay').hidden && document.querySelector('#overlay .card.sub') && !(e.target.closest && e.target.closest('input,textarea,select'))) { showStart(); return; }
+  const m = document.getElementById('mainMenu'); if (!m || document.getElementById('overlay').hidden) return;
+  if (e.target.closest && e.target.closest('input,textarea,select')) return;
+  const btns = [...m.querySelectorAll('.mmbtn')], i = btns.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = i < 0 ? 0 : (i + (e.key === 'ArrowDown' ? 1 : -1) + btns.length) % btns.length; btns[n].focus(); SND.play('click'); }
+});
+function subScreen(title, body, cls) {
+  const ov = document.getElementById('overlay');
+  ov.innerHTML = `<div class="card sub ${cls || ''}"><div class="subhead"><h1>${esc(title)}</h1><button class="ghost" id="backBtn">Volver al menú</button></div>${body}<div class="btns"><button class="btn" id="backBtn2">Volver al menú</button></div></div>`;
+  ov.hidden = false; ov.scrollTop = 0;
+  ['backBtn', 'backBtn2'].forEach(id => ov.querySelector('#' + id).addEventListener('click', () => { SND.play('click'); showStart(); }));
+  return ov;
+}
+function showConfig() {
+  const ov = subScreen('Configuración', `<div class="cfgbody drawerish">${optsHtml(true)}</div>`, 'cfg');
+  ov.querySelectorAll('[data-act="mapstyle"]').forEach(b => b.addEventListener('click', () => { setMapStyle(b.dataset.k); ov.querySelectorAll('[data-act="mapstyle"]').forEach(x => x.classList.toggle('on', x === b)); }));
+  fillProfile();
+}
+function showHelpScreen() { subScreen('Ayuda', `<div class="drawerish">${helpHtml()}</div>`, 'help'); }
+const LORE = {
+  aldric: 'Guardianes de Valcorona, la vieja ciudad de la corona. Creen que el trono les pertenece por sangre.',
+  varn: 'Señores de las vegas del sur. Juraron lealtad a Aldric hace un siglo y llevan cien años arrepintiéndose.',
+  thalyr: 'Arqueros del bosque de niebla de Silvaren. Recuerdan la última caída de la ceniza como si fuera ayer.',
+  eldwen: 'Primos de los thalyr, junto a los sauces del sur. Prefieren el comercio de madera a la guerra, hasta que no les queda otra.',
+  khardun: 'Clanes de las montañas del norte. Sus murallas no cayeron nunca, y no piensan dejar que eso cambie.',
+  durnhal: 'Herreros de los picos del noreste. Son los primeros en ver la ceniza y los primeros en sangrar.',
+  myrr: 'Mercaderes y corsarios de Puerto Salén. Para ellos la corona es otra mercancía con precio.',
+  saltmar: 'Una hermandad de islas dispersas. Nadie los gobierna, y quien lo intentó terminó en el fondo del mar.',
+  umbral: 'La hueste de la ceniza. No firma pactos ni pide tributo: solo avanza mientras el cielo se oscurece.',
+};
+function showLore() {
+  subScreen('Historia', `<div class="prose lore">
+    <p class="lede">El Trono de Sal lleva tres inviernos vacío.</p>
+    <p>El último rey de Valdmora murió sin herederos, y con él se rompió el Pacto que mantuvo unidas a las grandes casas durante dos siglos. Desde entonces cada señor afila su espada y cuenta sus graneros, esperando ver quién se mueve primero.</p>
+    <p>La corona es de quien tome Valcorona y domine buena parte del reino, de quien conquiste todas las capitales, o de quien junte más prestigio antes de que termine la estación de guerra.</p>
+    <p>Mientras tanto, en el este, la ceniza vuelve a caer. Las tierras de Umbral despiertan y su hueste crece cada noche. Si la ceniza cubre un tercio del mundo, no habrá trono que heredar.</p>
+    <h4>Las casas</h4>
+    <div class="lorefacs">${FIDS.map(f => `<div class="lorefac"><span class="shield" style="background:${rgb(f)};width:26px;height:32px">${embSvg(f)}</span><div><b>${esc(F[f].name)}</b><small>${esc(F[f].people)} · ${esc(CAP_NAMES[f])}</small><p>${esc(LORE[f])}</p></div></div>`).join('')}</div>
+  </div>`, 'lore');
+}
+let lastPick = 'aldric';
+function showNewGame() {
+  const ov = document.getElementById('overlay');
+  let pick = lastPick;
+  ov.innerHTML = `<div class="card"><div><h1>Nueva partida</h1></div>
   <div><h3>Elige tu reino</h3><div class="factions">${FIDS.map(f => `<button class="fac ${f === pick ? 'on' : ''}" data-f="${f}"><span class="top"><span class="shield" style="background:${rgb(f)};width:22px;height:27px">${embSvg(f)}</span><strong>${esc(F[f].name)}</strong></span><p>${esc(F[f].people)}</p><p>${esc(F[f].adv)}</p><span class="diff">${esc(F[f].diff)}</span></button>`).join('')}</div></div>
   <div><h3>Opciones de la partida</h3><div class="gopts">
     <label><input type="checkbox" id="optFog"><span><b>Niebla de guerra</b><small>Solo ves a los otros reinos cerca de tus provincias y ejércitos, o con atalayas.</small></span></label>
     <label><input type="checkbox" id="optHidden"><span><b>Mapa oculto</b><small>El mapa empieza a oscuras y se descubre a medida que exploras.</small></span></label></div></div>
   <p class="hint">La partida es en tiempo real: el reloj corre solo y puedes pausarlo o acelerarlo cuando quieras.</p>
   <p class="hint">Mapa nº ${WSEED % 100000}: cada partida tiene costas, lagos, cordilleras y rasgos de provincia distintos. <button class="ghost small" id="mapBtn">Generar otro mapa</button></p>
-  <div class="btns">${inMP ? '<button class="btn" id="mpBackBtn">Volver a la partida multijugador</button>' : ''}<button class="${inMP ? 'ghost' : 'btn'}" id="startBtn">Empezar ${inMP ? 'otra partida' : 'la partida'}</button>${window.MP ? '<button class="ghost" id="mpBtn">Multijugador</button>' : ''}${saved ? `<button class="ghost" id="contBtn">Continuar (${esc(F[saved.player].name)}, ${clockStr(saved.time)})</button>` : ''}</div></div>`;
+  <div class="btns"><button class="btn" id="goBtn">Empezar la partida</button><button class="ghost" id="backBtn">Volver al menú</button></div></div>`;
   ov.hidden = false;
-  ov.querySelectorAll('.fac').forEach(b => b.addEventListener('click', () => { pick = b.dataset.f; ov.querySelectorAll('.fac').forEach(x => x.classList.toggle('on', x === b)); }));
-  ov.querySelector('#mapBtn').addEventListener('click', () => { const keepPick = pick; rebuildWorld(newSeed(), () => { if (!playing) { newGame('aldric'); state.speed = 0; } showStart(); pickFac(keepPick); }); });
-  const pickFac = f => { pick = f; ov.querySelectorAll('.fac').forEach(x => x.classList.toggle('on', x.dataset.f === f)); };
-  const mb = ov.querySelector('#mpBtn'); if (mb) mb.addEventListener('click', () => window.MP.showMenu());
-  const mbb = ov.querySelector('#mpBackBtn'); if (mbb) mbb.addEventListener('click', () => { ov.hidden = true; renderAll(); });
-  ov.querySelector('#startBtn').addEventListener('click', () => { if (NET && window.MP) window.MP.leave();  newGame(pick, { fog: ov.querySelector('#optFog').checked, hidden: ov.querySelector('#optHidden').checked, mode: 'single' }); state.speed = 0; VIS = null; visKey = ''; showCapPick(pick); });
-  const cb = ov.querySelector('#contBtn'); if (cb) cb.addEventListener('click', () => {
-    const go = () => { state = saved; playing = true; selArmy = -1; tintDirty = true; lastLogLen = -1; ov.hidden = true; renderAll(); };
-    if (saved.seed !== WSEED) rebuildWorld(saved.seed, go); else go();
-  });
-  if (window.ONLINE) window.ONLINE.onStart(ov);
+  ov.querySelectorAll('.fac').forEach(b => b.addEventListener('click', () => { pick = lastPick = b.dataset.f; ov.querySelectorAll('.fac').forEach(x => x.classList.toggle('on', x === b)); }));
+  ov.querySelector('#mapBtn').addEventListener('click', () => { const keepPick = pick; rebuildWorld(newSeed(), () => { if (!playing) { newGame('aldric'); state.speed = 0; } showNewGame(); pickFac(keepPick); }); });
+  const pickFac = f => { pick = lastPick = f; ov.querySelectorAll('.fac').forEach(x => x.classList.toggle('on', x.dataset.f === f)); };
+  ov.querySelector('#backBtn').addEventListener('click', () => showStart());
+  ov.querySelector('#goBtn').addEventListener('click', () => { if (NET && window.MP) window.MP.leave();  newGame(pick, { fog: ov.querySelector('#optFog').checked, hidden: ov.querySelector('#optHidden').checked, mode: 'single' }); state.speed = 0; VIS = null; visKey = ''; showCapPick(pick); });
 }
 // segundo paso: elegir cuál de tus 4 provincias es la capital
 function showCapPick(pick, onChoose) {
@@ -4224,7 +4310,7 @@ function showCapPick(pick, onChoose) {
     <div class="factions caps">${opts.map(card).join('')}</div>
     ${onChoose ? '<p class="hint">Partida multijugador: cuando todos elijan su capital empieza el reloj.</p>' : '<div class="btns"><button class="ghost" id="backBtn">Volver</button></div>'}</div>`;
   ov.hidden = false;
-  if (!onChoose) ov.querySelector('#backBtn').addEventListener('click', () => showStart());
+  if (!onChoose) ov.querySelector('#backBtn').addEventListener('click', () => showNewGame());
   ov.querySelectorAll('.capopt').forEach(b => b.addEventListener('click', () => {
     if (onChoose) { onChoose(+b.dataset.id, b.dataset.tag); return; }
     setCapital(pick, +b.dataset.id, b.dataset.tag); addLog(`Tu corte se instala en ${P(+b.dataset.id).name} (${CAP_TAGS[b.dataset.tag].n}).`, 'me');
