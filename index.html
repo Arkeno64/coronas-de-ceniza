@@ -379,6 +379,9 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #menuBtn[data-tip]{position:relative}#menuBtn[data-tip]:hover::before{content:attr(data-tip);position:absolute;top:calc(100% + 8px);right:0;white-space:nowrap;padding:4px 10px;background:linear-gradient(#4a3a28,#241a10);border:1px solid #c9a058;border-radius:4px;color:#f3e2bc;font-family:var(--f-title);font-size:14px;box-shadow:0 3px 8px rgba(0,0,0,.6);pointer-events:none;z-index:50}
 
 /* celular: panel inferior plegable, menos datos a la vista y órdenes siempre visibles */
+.vetbadge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 4px;clip-path:polygon(50% 0,95% 22%,95% 68%,50% 100%,5% 68%,5% 22%);background:#b9b2a2;color:#2a1d10;font:800 12px 'Alegreya Sans',sans-serif;vertical-align:middle}.vetbadge.l4,.vetbadge.l5,.vetbadge.l6{background:#e3b13f}.vetbadge.l7,.vetbadge.l8,.vetbadge.l9{background:#c0392b;color:#fff3d6}
+.portrait .vetbadge{position:absolute;top:6px;right:6px;min-width:24px;height:26px;font-size:14px}
+.vetrow{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center;font-size:12.5px}.vetrow .pbar{grid-column:2;display:block;height:6px;background:rgba(0,0,0,.4);border-radius:3px;overflow:hidden}.vetrow .pbar i{display:block;height:100%;background:linear-gradient(90deg,#b98a3a,#f1c75b)}.vetrow small{grid-column:2;color:var(--parch-dim);font-size:11.5px}.vetrow .vetbadge{grid-row:span 3}
 #selMin{display:none}
 @media (max-width:760px),(max-height:520px){
   .bottom{flex-direction:column;align-items:stretch;gap:0}
@@ -975,6 +978,21 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const turnEq = () => Math.floor(state.time / 6) + 1;
 
 const fixU = u => { for (const k of UT) if (u[k] == null) u[k] = 0; return u; };
+// experiencia: cada ejército suma las bajas que causa y sube de nivel (máx. 9). Del 1 al 2 hacen falta 5 bajas, luego 10, 20, 40… (se duplica)
+const VET_T = [0, 5, 15, 35, 75, 155, 315, 635, 1275], VET_MAX = 9, VET_BONUS = 0.06;
+const vetLvl = a => { const x = (a && a.xp) || 0; let l = 1; while (l < VET_MAX && x >= VET_T[l]) l++; return l; };
+const vetMult = a => 1 + VET_BONUS * (vetLvl(a) - 1);
+const vetNext = a => vetLvl(a) >= VET_MAX ? null : VET_T[vetLvl(a)];
+const vetOf = list => { let n = 0, m = 0; for (const a of list) { const c = count(a.u); n += c; m += c * vetMult(a); } return n ? m / n : 1; };
+function giveXp(list, kills) {
+  const n = list.reduce((t, a) => t + count(a.u), 0); if (!n || !(kills > 0)) return;
+  for (const a of list) {
+    const before = vetLvl(a); a.xp = (a.xp || 0) + kills * count(a.u) / n; const after = vetLvl(a);
+    if (after > before && isHuman(a.f)) { const p = P(a.at); addLog(`Tu ejército${p ? ' en ' + p.name : ''} sube a nivel ${after}: +${Math.round(VET_BONUS * (after - 1) * 100)} % de ataque y defensa${after >= 5 ? ', y aguanta mejor la moral lejos de casa' : ''}.`, 'good', a.f); }
+  }
+}
+// al juntar ejércitos la experiencia se promedia según las tropas (los reclutas nuevos la diluyen)
+function mixXp(x, y) { const cx = count(x.u), cy = count(y.u); x.xp = cx + cy > 0 ? ((x.xp || 0) * cx + (y.xp || 0) * cy) / (cx + cy) : 0; }
 function newArmy(f, at, u) { const a = { id: state.nextId++, f, u: { ...zero(), ...u }, at, from: null, to: null, prog: 0, path: [] }; state.armies.push(a); return a; }
 
 function newGame(player, opt) {
@@ -1413,7 +1431,7 @@ function siegeRate(p, f) {
 const DEF_LVL = m => m < 1.25 ? 'Débil' : m < 1.6 ? 'Media' : m < 2.2 ? 'Fuerte' : m < 3 ? 'Muy fuerte' : 'Inexpugnable';
 function defInfo(p, att) {
   const mult = defMult(p); let gar = 0;
-  for (const a of armiesAt(p.id)) if (a.f === p.owner) gar += power(a.u, null, 'def', a.f, false) * mult;
+  for (const a of armiesAt(p.id)) if (a.f === p.owner) gar += power(a.u, null, 'def', a.f, false) * mult * vetMult(a);
   const sr = att ? siegeRate(p, att) : { r: 1, eng: 0, sup: 'ok' };
   return { mult, lvl: DEF_LVL(mult), walls: p.b.muro || 0, links: p.b.muro ? wallLinks(p) : 0, superm: !!p.b.supermuro, terr: TER[p.terrain].def, gar, siegeH: siegeBase(p, att) / sr.r, eng: sr.eng, sup: sr.sup };
 }
@@ -1452,6 +1470,7 @@ function applyDamage(list, lost, sea = false) {
   const tot = ks.reduce((t, k) => t + s[k], 0); if (tot <= 0) return;
   const fr = Math.min(1, lost / tot);
   for (const a of list) for (const k of ks) a.u[k] = Math.max(0, a.u[k] * (1 - fr));
+  return tot * fr; // bajas causadas
 }
 const armySpeed = a => { const ks = LANDU.filter(k => a.u[k] > 0.01); return (ks.length ? Math.min(...ks.map(k => U[k].spd), 1.7) : 1) * (a.eng ? 0.8 : 1); };
 function seaSpeed(a) {
@@ -1544,14 +1563,14 @@ function depart(a) {
   // al marchar tierra adentro, los barcos se quedan amarrados en el puerto
   const nx = P(a.path[0]);
   if (!P(a.at).sea && !nx.sea && shipN(a.u) > 0.01 && landN(a.u) > 0.01) {
-    const s = zero(); for (const k of SHIPU) { s[k] = a.u[k]; a.u[k] = 0; } newArmy(a.f, a.at, s);
+    const s = zero(); for (const k of SHIPU) { s[k] = a.u[k]; a.u[k] = 0; } newArmy(a.f, a.at, s).xp = a.xp || 0;
   }
   a.from = a.at; a.to = a.path.shift(); a.at = null; a.prog = 0;
 }
 function splitArmy(a, fr) {
   const u = {}; for (const k of UT) { u[k] = Math.floor(a.u[k] * fr); a.u[k] -= u[k]; }
   if (count(u) < 1) { for (const k of UT) a.u[k] += u[k]; return null; }
-  return newArmy(a.f, a.at, u);
+  const b = newArmy(a.f, a.at, u); b.xp = a.xp || 0; return b;
 }
 function armyPos(a) {
   if (a.at !== null) {
@@ -1612,6 +1631,7 @@ function stepMorale(dt) {
     else d = -0.012 * (hops - 2);             // cuanto más lejos, peor
     if (far > 900) d -= 0.008 * Math.min(3, (far - 900) / 300); // muy lejos de la capital
     if (has(a.f, 'intend')) d = d < 0 ? d * 0.7 : d;
+    if (d < 0 && vetLvl(a) >= 5) d *= 0.75; // los veteranos aguantan mejor
     if (d < 0 && a.at !== null && P(a.at).owner !== a.f && P(a.at).owner !== 'neutral' && has(P(a.at).owner, 'u_velo')) d *= 2;
     a.mor = Math.max(0.3, Math.min(1, a.mor + d * dt));
   }
@@ -1631,11 +1651,11 @@ function stepCombat(dt) {
       const uA = sumU(A), uB = sumU(B);
       // quien es dueño de la provincia defiende con su bonus
       const sea = !!p.sea;
-      const sA = fa === p.owner ? power(uA, uB, 'def', fa) * defMult(p) : power(uA, uB, 'atk', fa, sea) * (fb === p.owner ? 1 : defMult(p, fa) * 0.5 + 0.5);
-      const sB = fb === p.owner ? power(uB, uA, 'def', fb) * defMult(p) : power(uB, uA, 'atk', fb, sea) * (fa === p.owner ? 1 : defMult(p, fb) * 0.5 + 0.5);
+      const sA = (fa === p.owner ? power(uA, uB, 'def', fa) * defMult(p) : power(uA, uB, 'atk', fa, sea) * (fb === p.owner ? 1 : defMult(p, fa) * 0.5 + 0.5)) * vetOf(A);
+      const sB = (fb === p.owner ? power(uB, uA, 'def', fb) * defMult(p) : power(uB, uA, 'atk', fb, sea) * (fa === p.owner ? 1 : defMult(p, fb) * 0.5 + 0.5)) * vetOf(B);
       const K = 0.065 * dt * rnd(0.85, 1.15), mA = 0.4 + 0.6 * moraleOf(A), mB = 0.4 + 0.6 * moraleOf(B);
       const eA = fa !== p.owner && p.b.muro ? 1 + 0.1 * engAt(pid, fa) * (has(fa, 'u_mart') ? 2 : 1) : 1, eB = fb !== p.owner && p.b.muro ? 1 + 0.1 * engAt(pid, fb) * (has(fb, 'u_mart') ? 2 : 1) : 1;
-      applyDamage(B, sA * mA * eA * K, sea); applyDamage(A, sB * mB * eB * K, sea);
+      const kB = applyDamage(B, sA * mA * eA * K, sea), kA = applyDamage(A, sB * mB * eB * K, sea); giveXp(A, kB); giveXp(B, kA);
       fought = true;
       if (!p.battle || state.time - p.battle > 6) {
         addLog(`${sea ? 'Batalla naval' : 'Batalla'} en ${p.name}: ${fname(fa)} contra ${fname(fb)}.`, 'me', [fa, fb]);
@@ -1707,7 +1727,7 @@ function mergeIdle() {
   for (const a of state.armies) {
     if (a.at === null || a.path.length) continue;
     const k = a.at + a.f;
-    if (seen.has(k)) { const b = seen.get(k); for (const t of UT) b.u[t] += a.u[t]; a.u = zero(); a.merged = b.id; }
+    if (seen.has(k)) { const b = seen.get(k); mixXp(b, a); for (const t of UT) b.u[t] += a.u[t]; a.u = zero(); a.merged = b.id; }
     else seen.set(k, a);
   }
   if (state.armies.some(a => a.merged)) { state.armies = state.armies.filter(a => !a.merged || count(a.u) > 0); state.mergedFlag = true; }
@@ -1847,7 +1867,7 @@ function threatOn(p, f) {
 }
 function defenseAt(q, f) {
   let d = 0;
-  for (const a of armiesAt(q.id)) if (hostile(f, a.f)) d += power(a.u, null, 'def', a.f, !!q.sea) * (a.f === q.owner ? defMult(q) : 1);
+  for (const a of armiesAt(q.id)) if (hostile(f, a.f)) d += power(a.u, null, 'def', a.f, !!q.sea) * (a.f === q.owner ? defMult(q) : 1) * vetMult(a);
   return d;
 }
 // Personalidades: calma = días sin atacar; agr = agresividad; obra = gusto por construir; ejer = tamaño de ejército deseado
@@ -1964,7 +1984,7 @@ function aiArmies(f) {
     const S = P(a.at);
     if (S.owner !== f && canAttack(f, S)) continue;                 // asediando
     if (armiesAt(S.id).some(b => hostile(f, b.f))) continue;           // en batalla
-    const pw = power(a.u, null, 'atk', f), ap = Math.max(1, armyPow(a.u));
+    const pw = power(a.u, null, 'atk', f) * vetMult(a), ap = Math.max(1, armyPow(a.u));
     const T = hostilePowerNear(S, f);
     const frFor = n => { let tn = 0; for (const b of armiesAt(n)) if (b.f !== 'neutral' && hostile(f, b.f)) tn += armyPow(b.u); let fr = Math.max(0, Math.min(1, 1 - Math.max(0, T - tn) / ap)); if (S.capital && T > tn) fr = Math.min(fr, 0.6); return fr; };
     let best = null;
@@ -2158,7 +2178,7 @@ function runCmd(f, c) {
     case 'split': { const a = A(c.a); if (!a || a.at === null) return false; return splitArmy(a, 0.5); }
     case 'merge': {
       const g = (c.ids || []).map(A).filter(Boolean); let n = 0;
-      for (const x of g) for (const y of g) if (x !== y && x.at !== null && x.at === y.at && !x.path.length && !y.path.length && count(y.u) > 0 && count(x.u) > 0) { for (const k of UT) { x.u[k] += y.u[k]; y.u[k] = 0; } x.eng = Math.min(ENG_MAX, (x.eng || 0) + (y.eng || 0)); y.eng = 0; n++; }
+      for (const x of g) for (const y of g) if (x !== y && x.at !== null && x.at === y.at && !x.path.length && !y.path.length && count(y.u) > 0 && count(x.u) > 0) { mixXp(x, y); for (const k of UT) { x.u[k] += y.u[k]; y.u[k] = 0; } x.eng = Math.min(ENG_MAX, (x.eng || 0) + (y.eng || 0)); y.eng = 0; n++; }
       state.armies = state.armies.filter(x => count(x.u) > 0.01); return n;
     }
     case 'eng': { const a = A(c.a); if (!a) return false; return buyEngine(a); }
@@ -3707,6 +3727,10 @@ function countPill(a, x, y, R, mine) {
   c.save(); rr(x0, y0, w, h, R * 0.22); c.clip(); c.fillStyle = fcol(a.f); c.fillRect(x0, y0, ic, h); c.restore();
   unitGlyph(c, dominant(a.u), x0 + ic / 2, y, R * 0.36);
   c.fillStyle = '#2a1d10'; c.fillText(n, x0 + ic + R * 0.25, y + R * 0.04);
+  { const lv = vetLvl(a); if (lv > 1) { const bx = x0 + w + R * 0.2, by = y0 + R * 0.05, br = R * 0.5; // insignia de nivel
+    c.beginPath(); c.moveTo(bx, by - br); c.lineTo(bx + br * 0.9, by - br * 0.45); c.lineTo(bx + br * 0.9, by + br * 0.35); c.lineTo(bx, by + br); c.lineTo(bx - br * 0.9, by + br * 0.35); c.lineTo(bx - br * 0.9, by - br * 0.45); c.closePath();
+    c.fillStyle = lv >= 7 ? '#c0392b' : lv >= 4 ? '#e3b13f' : '#b9b2a2'; c.fill(); c.lineWidth = R * 0.08; c.strokeStyle = '#2a1d10'; c.stroke();
+    c.font = `800 ${R * 0.72}px "Alegreya Sans", sans-serif`; c.textAlign = 'center'; c.fillStyle = lv >= 7 ? '#fff3d6' : '#2a1d10'; c.fillText(lv, bx, by + R * 0.04); c.textAlign = 'left'; } }
   // barra de composición: lanceros, arqueros, caballería, barcos
   const tot = Math.max(0.01, count(a.u)); let bx = x0 + ic + R * 0.12; const bw = w - ic - R * 0.24, by = y0 + h - R * 0.2;
   for (const [ks, col] of [[['lan'], '#7fae5a'], [['arq'], '#d8b14a'], [['cab'], '#c96b4a'], [['gua'], '#e8c06a'], [SHIPU, '#5f8fb0']]) { const v = ks.reduce((t, k) => t + a.u[k], 0) / tot * bw; if (v > 0.01) { c.fillStyle = col; c.fillRect(bx, by, v, R * 0.12); bx += v; } }
@@ -4211,6 +4235,7 @@ function hover(sx, sy) {
     }
   } else previewDest = -2;
   if (a) text = `${fname(a.f) === 'los neutrales' ? 'Guarnición neutral' : 'Ejército de ' + F[a.f].name} · ${UT.filter(k => a.u[k] >= 0.5).map(k => Math.ceil(a.u[k]) + ' ' + U[k].n.toLowerCase()).join(', ')}`;
+  if (a) { if (vetLvl(a) > 1) text += ` · nivel ${vetLvl(a)}`; }
   else if (depAt(sx, sy)) { const id = depAt(sx, sy), p = P(id), r = DEPOSITS[id]; text = `${DEP_N[r]} en ${p.name}: +${DEP_V[r]} de ${RES_N[r].toLowerCase()} cada 6 h (+${DEP_V[r] * 4} por día), más con granjas y talleres`; }
   else if (traitAt(sx, sy) >= 0) { const p = P(traitAt(sx, sy)), t = TRAITS[p.trait]; text = `${t.n} en ${p.name}: ${t.d}`; }
   else if ((() => { const [x, y] = toWorld(sx, sy), id = placeAt(x, y); return id >= 0 && !known(id); })()) text = 'Tierra sin explorar';
@@ -4416,10 +4441,11 @@ function renderSel() {
     const mor = Math.round((a.mor ?? 1) * 100), morTxt = ` · moral <b style="color:${mor >= 80 ? '#8fc36a' : mor >= 55 ? '#e8c06a' : '#e0715a'}" title="La moral baja lejos de tu territorio y de tu capital y se recupera en tierra propia. Con moral baja pelea peor.">${mor} %</b>`;
     const engTxt = a.eng || a.engB ? ` · ${ico('cat')} ${a.eng || 0} máquinas de asedio${a.engB ? ` (otra lista en ${fmtH(a.engB)})` : ''}` : '';
     const ordTxt = a.ord && a.ord.length ? ` · luego ${a.ord.map(i => esc(P(i).name)).join(' → ')} <button class="linkbtn" data-act="clearord">quitar</button>` : '';
-    portrait = `<div class="portrait" style="--fc:${rgb(a.f)}">${ico(dominant(a.u), 'big')}<span class="plabel">${Math.ceil(count(a.u))}</span></div>`;
+    portrait = `<div class="portrait" style="--fc:${rgb(a.f)}">${ico(dominant(a.u), 'big')}<span class="plabel">${Math.ceil(count(a.u))}</span>${vetLvl(a) > 1 ? `<span class="vetbadge l${vetLvl(a)}">${vetLvl(a)}</span>` : ''}</div>`;
     info = `<div class="ttl"><h2>Ejército de ${esc(F[me].name.replace('Casa ', '').replace('Clanes de ', '').replace('Liga de ', '').replace('Hueste de ', ''))}</h2><p>${loc}${embTxt}${fighting ? ' · <b class="warn">en batalla</b>' : ''}${morTxt}${engTxt}${ordTxt}</p></div>
       <div class="stack">${UT.filter(k => !isShip(k) || a.u[k] >= 0.5).map(k => `<div class="stk ${a.u[k] < 0.5 ? 'off' : ''}" title="${U[k].n}">${ico(k)}<b>${Math.ceil(a.u[k] - 0.001)}</b></div>`).join('')}
-      <div class="stat" title="Ataque${afloat(a) ? ' en el mar' : ''}">${ico('atk')}<b>${Math.round(power(a.u, null, 'atk', a.f, afloat(a)))}</b></div><div class="stat" title="Defensa">${ico('def')}<b>${Math.round(power(a.u, null, 'def', a.f, afloat(a)))}</b></div></div>
+      <div class="stat" title="Ataque${afloat(a) ? ' en el mar' : ''}">${ico('atk')}<b>${Math.round(power(a.u, null, 'atk', a.f, afloat(a)) * vetMult(a))}</b></div><div class="stat" title="Defensa">${ico('def')}<b>${Math.round(power(a.u, null, 'def', a.f, afloat(a)) * vetMult(a))}</b></div></div>
+      ${vetHtml(a)}
       ${shipN(a.u) >= 0.5 ? `<p class="hint">Flota: lleva ${Math.floor(capOf(a.u))} tropas${landN(a.u) > capOf(a.u) + 0.01 ? ` · <b class="warn">sobran ${Math.ceil(landN(a.u) - capOf(a.u))}</b>${has(me, 'embarque') ? ' (irán embarcadas, más lento)' : ''}` : ''}.</p>` : ''}
       ${pendingWar ? `<div class="warbox">En ${rel(me, pendingWar.f).st === 'alianza' ? 'alianza' : 'paz'} con ${esc(F[pendingWar.f].name)}. ¿Declarar la guerra para entrar en ${esc(P(pendingWar.dest).name)}? <button class="gbtn red" data-act="warmove">Declarar y marchar</button><button class="gbtn" data-act="nowar">Cancelar</button></div>` : `<p class="hint">Clic o clic derecho en el mapa para enviarlo.</p>`}`;
     cmds = cmdTile('split', 'split', 'Dividir', 'Separa la mitad de las tropas', a.at === null) + cmdTile('chain', 'chain', chainMode ? 'Encadenar ✓' : 'Encadenar', 'Suma destinos en orden: marcha, toma la provincia y sigue con la siguiente. En la compu también con Mayús + clic', false, chainMode) + cmdTile('stop', 'stop', 'Detener', 'Cancela la marcha y las órdenes encadenadas', !(a.path.length || a.at === null || (a.ord && a.ord.length))) + cmdTile('eng', 'cat', 'Asedio', `Construir una máquina de asedio (${Object.entries(ENG_COST).map(([k, v]) => v + ' ' + RES_N[k].toLowerCase()).join(', ')}, ${ENG_TIME} h). Acortan los asedios a ciudades amuralladas y pegan más fuerte contra murallas, pero el ejército marcha un 20 % más lento.${engBlock(a) ? ' · ' + engBlock(a) : ''}`, !!engBlock(a)) + cmdTile('center', 'target', 'Centrar', 'Centra la cámara en el ejército') + cmdTile('nextarmy', 'next', 'Siguiente', 'Selecciona otro de tus ejércitos') + cmdTile('desel', 'close', 'Soltar', 'Deja de seleccionar (Esc)');
@@ -4536,9 +4562,15 @@ function provsHtml() {
   return h || '<p class="hint">No tienes provincias.</p>';
 }
 function chronicleHtml() { return `<ol class="chron">${state.log.filter(l => logCls(l) !== null).slice(-120).map(l => `<li class="${logCls(l)}"><time>${clockStr(l.t).replace('Día ', 'D')}</time>${esc(l.text)}</li>`).join('')}</ol>`; }
+// nivel de experiencia del ejército: barra hasta el siguiente nivel
+function vetHtml(a) {
+  const lv = vetLvl(a), x = a.xp || 0, nx = vetNext(a), prev = VET_T[lv - 1];
+  const pct = nx ? Math.min(100, (x - prev) / (nx - prev) * 100) : 100;
+  return `<div class="vetrow" title="Cada nivel da +${VET_BONUS * 100} % de ataque y defensa; desde el nivel 5 la moral baja más despacio. Al juntar ejércitos la experiencia se promedia según las tropas."><span class="vetbadge l${lv}">${lv}</span><span><b>Nivel ${lv}</b>${lv > 1 ? ` · +${Math.round(VET_BONUS * (lv - 1) * 100)} % ataque y defensa` : ''}</span><span class="pbar"><i style="width:${pct}%"></i></span><small>${nx ? `${Math.floor(x)} / ${nx} bajas para el nivel ${lv + 1}` : `${Math.floor(x)} bajas · nivel máximo`}</small></div>`;
+}
 function armiesHtml() {
   const mine = state.armies.filter(x => x.f === state.player);
-  return mine.map(x => `<div class="realm"><span class="medal" style="--fc:${rgb(x.f)}">${ico(dominant(x.u))}</span><div class="info"><strong>${Math.ceil(count(x.u))} tropas</strong><span class="meta">${unitsTxt(x.u)}<br>${x.at !== null ? (x.path.length ? 'Parte hacia ' + esc(P(x.path[x.path.length - 1]).name) : 'En ' + esc(P(x.at).name)) : 'Marcha a ' + esc(P(x.path.length ? x.path[x.path.length - 1] : x.to).name) + ' · ' + fmtH(etaOf(x))}</span></div><button class="gbtn" data-act="selarmy" data-id="${x.id}">Elegir</button></div>`).join('') || '<p class="hint">No tienes ejércitos.</p>';
+  return mine.map(x => `<div class="realm"><span class="medal" style="--fc:${rgb(x.f)}">${ico(dominant(x.u))}</span><div class="info"><strong>${Math.ceil(count(x.u))} tropas${vetLvl(x) > 1 ? ` <span class="vetbadge l${vetLvl(x)}">${vetLvl(x)}</span>` : ''}</strong><span class="meta">${unitsTxt(x.u)}<br>${x.at !== null ? (x.path.length ? 'Parte hacia ' + esc(P(x.path[x.path.length - 1]).name) : 'En ' + esc(P(x.at).name)) : 'Marcha a ' + esc(P(x.path.length ? x.path[x.path.length - 1] : x.to).name) + ' · ' + fmtH(etaOf(x))}</span></div><button class="gbtn" data-act="selarmy" data-id="${x.id}">Elegir</button></div>`).join('') || '<p class="hint">No tienes ejércitos.</p>';
 }
 function rankHtml() {
   const me = state.player, r = ranking(), N = NL, caps = state.provs.filter(p => p.capital);
@@ -4582,6 +4614,7 @@ function marketHtml() {
 }
 function helpHtml() {
   return `<div class="prose">
+  <h4>Experiencia de las tropas</h4><p>Cada ejército suma las bajas que causa en batalla y sube de nivel, hasta el 9. Del nivel 1 al 2 hacen falta 5 bajas, y cada nivel siguiente pide el doble que el anterior: 10, 20, 40, 80… Cada nivel da +${VET_BONUS * 100} % de ataque y defensa (nivel 9: +${VET_BONUS * 800} %), y desde el nivel 5 la moral baja más despacio lejos de casa. El nivel se ve en la insignia junto al número de tropas. Si juntas ejércitos, la experiencia se promedia según las tropas: los reclutas nuevos la diluyen; al dividir, las dos mitades conservan el nivel.</p>
   <h4>Defensa y asedios</h4><p>Cada provincia tiene un nivel de defensa: Débil, Media, Fuerte, Muy fuerte o Inexpugnable. Lo ves al pasar el ratón, en el panel de la provincia y, con un ejército elegido, junto a la hora de llegada, con la guarnición contra tu ataque.</p>
   <ul><li><b>Multiplicador</b>: el defensor pelea con su fuerza por terreno (montaña ×1.4, bosque ×1.25, colinas ×1.2), murallas (+18 % por nivel, +27 % los Durnkin), murallas vecinas compartidas (+10 % cada una), capital (+15 %), supermuralla (×1.6), paso estratégico y santuario.</li>
   <li><b>Asedio</b>: si no quedan defensores, la provincia resiste unas horas antes de caer: 1 h + 3 h por nivel de muralla, más con murallas compartidas y el doble con supermuralla.</li>
