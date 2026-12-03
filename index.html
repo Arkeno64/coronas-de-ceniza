@@ -445,6 +445,7 @@ img.bimg{border-radius:50%;object-fit:cover;filter:drop-shadow(0 2px 3px rgba(0,
 .capopt{overflow:hidden}
 .factions.caps{grid-template-columns:repeat(2,1fr)}@media (max-width:620px){.factions.caps{grid-template-columns:1fr}.capimg{height:110px}}
 .aname{display:flex;align-items:center;gap:6px}.aname .renbtn{font-size:.8em;opacity:.6;padding:0 4px}.aname .renbtn:hover{opacity:1}.aninp{font:inherit;font-size:.9em;background:#1c1610;color:#f0e2c0;border:1px solid #b08a4a;border-radius:4px;padding:2px 6px;width:min(240px,60vw)}
+.krand{display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#3a2c1a,#14100b)}.krand .krq{font:700 64px/1 Cinzel,serif;color:#e8c06a;text-shadow:0 0 18px rgba(232,192,106,.5)}.krandemb{display:flex;align-items:center;justify-content:center;background:#3a2c1a;color:#e8c06a;font:700 30px Cinzel,serif}
 </style>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>
@@ -4862,14 +4863,16 @@ function showLore() {
   </div>`, 'lore');
 }
 let lastPick = 'aldric';
+const PLAYABLE = () => FIDS.filter(f => f !== 'umbral'); // la Hueste de Umbral nunca es jugable
 function facDetail(f) {
+  if (f === 'random') return `<span class="kemb big shield krandemb">?</span><div><h3>Reino al azar</h3><p class="kpeople">El destino elige por ti</p><p>Al empezar se sortea uno de los ocho reinos. Lo descubres al elegir tu capital.</p><p class="kadv"><b>Para quién:</b> quien quiere una partida distinta cada vez.</p></div>`;
   return `<span class="kemb big shield" style="background:${rgb(f)}">${embSvg(f)}</span><div><h3>${esc(F[f].name)}</h3><p class="kpeople">${esc(F[f].people)} · capital ${esc(CAP_NAMES[f])}</p><p>${esc(LORE[f] || '')}</p><p class="kadv"><b>Ventaja:</b> ${esc(F[f].adv)}</p><p class="diff">${esc(F[f].diff)}</p></div>`;
 }
 function showNewGame() {
   const ov = document.getElementById('overlay');
   let pick = lastPick;
   ov.innerHTML = `<div class="card"><div><h1>Nueva partida</h1></div>
-  <div class="kwrap"><div class="kplate">Elige tu reino</div><div class="kgrid">${FIDS.map(f => `<button class="fac kcard ${f === pick ? 'on' : ''}" data-f="${f}">${PORTRAIT[f] ? `<img src="${PORTRAIT[f]}" alt="" draggable="false">` : ''}<span class="kemb shield" style="background:${rgb(f)}">${embSvg(f)}</span><span class="kname">${esc(F[f].name)}</span></button>`).join('')}</div>
+  <div class="kwrap"><div class="kplate">Elige tu reino</div><div class="kgrid">${FIDS.filter(f => f !== 'umbral').map(f => `<button class="fac kcard ${f === pick ? 'on' : ''}" data-f="${f}">${PORTRAIT[f] ? `<img src="${PORTRAIT[f]}" alt="" draggable="false">` : ''}<span class="kemb shield" style="background:${rgb(f)}">${embSvg(f)}</span><span class="kname">${esc(F[f].name)}</span></button>`).join('')}<button class="fac kcard krand ${pick === 'random' ? 'on' : ''}" data-f="random"><span class="krq">?</span><span class="kname">Reino al azar</span></button></div>
   <div class="kdetail" id="kDetail">${facDetail(pick)}</div></div>
   <div><h3>Opciones de la partida</h3><div class="gopts">
     <label><input type="checkbox" id="optFog"><span><b>Niebla de guerra</b><small>Solo ves a los otros reinos cerca de tus provincias y ejércitos, o con atalayas.</small></span></label>
@@ -4891,7 +4894,8 @@ function showNewGame() {
   ov.querySelector('#goBtn').addEventListener('click', () => {
     if (NET && window.MP) window.MP.leave();
     const tm = (ov.querySelector('input[name=spMode]:checked') || {}).value === 'turns', opt = { fog: ov.querySelector('#optFog').checked, hidden: ov.querySelector('#optHidden').checked, mode: 'single', sp: tm ? 'turns' : 'real', turnH: +ov.querySelector('#spTurnH').value || 6 };
-    const go = () => { seedUsed = true; newGame(pick, opt); if (tm) state.turnNo = 1; state.speed = 0; VIS = null; visKey = ''; showCapPick(pick); };
+    const real = pick === 'random' || pick === 'umbral' ? PLAYABLE()[Math.floor(Math.random() * PLAYABLE().length)] : pick;
+    const go = () => { seedUsed = true; newGame(real, opt); if (tm) state.turnNo = 1; state.speed = 0; VIS = null; visKey = ''; showCapPick(real); if (pick === 'random') toast(`El destino te da ${F[real].name}`); };
     // si eligió otro tamaño de mapa, primero se genera un mundo de ese tamaño
     if (mapHuge !== isHugeSeed(WSEED)) rebuildWorld(newSeed(), go); else go();
   });
@@ -5030,7 +5034,7 @@ const MP = (() => {
           </div>
           <label class="mprow"><span>Modo</span><select id="mpMode"><option value="pvp">${MODES.pvp}</option><option value="coop">${MODES.coop}</option><option value="teams">${MODES.teams}</option></select></label>
           <label class="mprow"><span>Mapa</span><select id="mpSize"><option value="std"${mapHuge ? '' : ' selected'}>Estándar</option><option value="huge"${mapHuge ? ' selected' : ''}>Enorme (3 veces más grande)</option></select></label>
-          <label class="mprow"><span>Jugadores</span><select id="mpMax">${FIDS.slice(1).map((_, i) => `<option value="${i + 2}"${i + 2 === 4 ? ' selected' : ''}>${i + 2} jugadores</option>`).join('')}</select></label>
+          <label class="mprow"><span>Jugadores</span><select id="mpMax">${FIDS.slice(2).map((_, i) => `<option value="${i + 2}"${i + 2 === 4 ? ' selected' : ''}>${i + 2} jugadores</option>`).join('')}</select></label>
           <div class="gopts"><label><input type="checkbox" id="mpFog"><span><b>Niebla de guerra</b></span></label><label><input type="checkbox" id="mpHidden"><span><b>Mapa oculto</b></span></label><label><input type="checkbox" id="mpPub" checked><span><b>Sala pública</b><small>Aparece en el buscador de salas. Si la desmarcas, solo entra quien tenga el código.</small></span></label></div>
           <div class="btns"><button class="btn" id="mpCreate">Crear sala</button></div>
         </div>
@@ -5151,17 +5155,17 @@ const MP = (() => {
   }
   function autoPick(id) {
     const taken = Object.values(room.picks).map(p => p.fac);
-    const fac = FIDS.find(f => f !== 'umbral' && !taken.includes(f)) || 'umbral';
+    const free = FIDS.filter(f => f !== 'umbral' && !taken.includes(f)), fac = free[Math.floor(Math.random() * free.length)] || 'aldric';
     const nA = Object.values(room.picks).filter(p => p.team === 'A').length, nB = Object.values(room.picks).length - nA;
     room.picks[id] = { fac, team: nA <= nB ? 'A' : 'B' };
   }
   function setPick(id, fac, team) {
     if (!room.picks[id]) return;
-    if (fac && F[fac] && !Object.keys(room.picks).some(k => k !== id && room.picks[k].fac === fac)) room.picks[id].fac = fac;
+    if (fac && F[fac] && fac !== 'umbral' && !Object.keys(room.picks).some(k => k !== id && room.picks[k].fac === fac)) room.picks[id].fac = fac;
     if (team === 'A' || team === 'B') room.picks[id].team = team;
     pushLobby(); paintRoom();
   }
-  function roomMax() { const m = room && room.setup && room.setup.opt.max; return Math.max(2, Math.min(FIDS.length, m || FIDS.length)); }
+  function roomMax() { const m = room && room.setup && room.setup.opt.max; return Math.max(2, Math.min(FIDS.length - 1, m || FIDS.length - 1)); } // la Hueste de Umbral nunca es jugable
   function pushLobby() { advertise(); if (ch && room && room.host) ch.send({ type: 'broadcast', event: 'lobby', payload: { setup: room.setup, picks: room.picks, hostId: myId } }); }
   function paintRoom() {
     if (!room || game) return;
@@ -5175,7 +5179,7 @@ const MP = (() => {
       <p class="hint">Comparte este código con tus amigos: <b class="code">${E(room.code)}</b>. Los reinos que nadie elija los maneja la IA.</p>
       <div class="invite"><input id="mpLink" readonly value="${E(inviteLink(room.code))}" aria-label="Enlace de invitación"><button class="btn small" id="mpInvite">Invitar: copiar enlace</button>${navigator.share ? '<button class="ghost small" id="mpShare">Compartir…</button>' : ''}</div>
       <div class="mpplayers">${ppl.map(x => `<div class="mpp${x.id === myId ? ' me' : ''}">${O.avaHtml(x.p.ava, x.p.bg, 'sm')}<b>${E(x.p.name)}</b>${x.id === room.hostId ? '<span class="tag">anfitrión</span>' : ''}<span class="shield" style="background:${rgb(x.fac)};width:16px;height:20px">${embSvg(x.fac)}</span><span>${E(F[x.fac].name)}</span>${teams ? `<span class="tag t${x.team}">Equipo ${x.team}</span>` : ''}</div>`).join('')}</div>
-      ${!room.picks[myId] ? '' : `<div><h3>Tu reino</h3><div class="factions small">${FIDS.map(f => { const by = Object.keys(room.picks).find(k => room.picks[k].fac === f); return `<button class="fac ${my.fac === f ? 'on' : ''}" data-f="${f}" ${by && by !== myId ? 'disabled' : ''}><span class="top"><span class="shield" style="background:${rgb(f)};width:18px;height:22px">${embSvg(f)}</span><strong>${E(F[f].name)}</strong></span>${by && by !== myId ? `<p>Elegido por ${E((room.people[by] || {}).name || 'otro jugador')}</p>` : `<p>${E(F[f].adv)}</p>`}</button>`; }).join('')}</div></div>`}
+      ${!room.picks[myId] ? '' : `<div><h3>Tu reino</h3><div class="factions small">${FIDS.filter(f => f !== 'umbral').map(f => { const by = Object.keys(room.picks).find(k => room.picks[k].fac === f); return `<button class="fac ${my.fac === f ? 'on' : ''}" data-f="${f}" ${by && by !== myId ? 'disabled' : ''}><span class="top"><span class="shield" style="background:${rgb(f)};width:18px;height:22px">${embSvg(f)}</span><strong>${E(F[f].name)}</strong></span>${by && by !== myId ? `<p>Elegido por ${E((room.people[by] || {}).name || 'otro jugador')}</p>` : `<p>${E(F[f].adv)}</p>`}</button>`; }).join('')}</div></div>`}
       ${teams && room.picks[myId] ? `<div class="segbtn"><button class="ghost small${my.team === 'A' ? ' on' : ''}" data-team="A">Equipo A</button><button class="ghost small${my.team === 'B' ? ' on' : ''}" data-team="B">Equipo B</button></div>` : ''}`}
       <p id="mpMsg" class="hint"></p>
       <div class="btns">${room.host && S ? `<button class="btn" id="mpGo" ${ppl.length < 2 ? 'disabled' : ''}>Empezar la partida</button>` : ''}<button class="ghost" id="mpLeave">Salir de la sala</button></div>
