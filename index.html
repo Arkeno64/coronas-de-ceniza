@@ -236,6 +236,10 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .segbtn{display:flex;gap:6px}.segbtn .ghost.small{margin-left:0;flex:1;padding:5px 10px}
 .gopts{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:4px}.gopts label{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;max-width:300px}.gopts input{accent-color:var(--gold);margin-top:3px}.gopts small{display:block;color:var(--parch-dim);font-size:12px}
 #profBox .acct{margin:0}
+.mpsearch{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.mpsearch input{flex:1;min-width:160px}.mpsearch input,.mpsearch select{padding:6px 8px;background:rgba(0,0,0,.35);border:1px solid var(--gold-dim);border-radius:5px;color:inherit;font:inherit;font-size:13px}
+.mprooms{display:flex;flex-direction:column;gap:5px;max-height:260px;overflow:auto}.mproom{display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center;padding:6px 9px;background:rgba(0,0,0,.22);border:1px solid rgba(160,122,60,.3);border-radius:5px}.mproom .code{letter-spacing:.12em;color:var(--gold)}.mprinfo{display:flex;flex-direction:column;font-size:13px}.mprinfo small{opacity:.7;font-size:12px}.mpcount{font-size:13px;font-weight:700}.mpcount.full{color:#e0715a}
+.rkplayer{opacity:.75;font-size:11.5px}
+@media (max-width:560px){.mproom{grid-template-columns:auto 1fr auto}.mproom .mpcount{display:none}}
 .card.mainmenu{max-width:470px;align-items:stretch;gap:14px;padding:30px 28px 18px;background:linear-gradient(180deg,rgba(40,32,22,.97),rgba(22,18,13,.97));box-shadow:0 20px 60px rgba(0,0,0,.6),inset 0 0 0 1px rgba(232,192,106,.12)}
 .mmhead{text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}.mmcrown{width:44px;height:44px;color:var(--gold);fill:var(--gold);filter:drop-shadow(0 2px 6px rgba(232,192,106,.35))}
 .mainmenu h1{font-size:clamp(32px,7vw,46px);text-align:center;text-shadow:0 3px 12px rgba(0,0,0,.6)}.mmsub{margin:0;font-family:var(--f-italic);font-style:italic;color:var(--parch);opacity:.8}
@@ -1991,7 +1995,7 @@ const ONLINE = (() => {
   const cfg = window.CORONAS_CFG || {};
   if (!window.supabase || !cfg.url || !cfg.key) return null;
   const sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'pkce' } });
-  let rankCache = null, rankAt = 0, user = null, profile = null, stats = null, lastCloud = 0, cloudMeta = null, sentResult = false, ready = false;
+  let rankCache = null, rankView = null, rankAt = 0, user = null, profile = null, stats = null, lastCloud = 0, cloudMeta = null, sentResult = false, ready = false;
   const $ = s => document.querySelector(s);
   const escH = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // 10 avatares (símbolos SVG del juego) y 10 colores de fondo
@@ -2115,18 +2119,18 @@ const ONLINE = (() => {
     if (s.seed !== WSEED) rebuildWorld(s.seed, go); else go();
   }
   async function saveCloud(st, force) {
-    if (!user || !st || !playing) return;
+    if (!user || !st || !playing || NET || (st.opt && st.opt.mode && st.opt.mode !== 'single')) return;
     const now = Date.now(); if (!force && now - lastCloud < 60000) return; lastCloud = now;
     await sb.from('saves').upsert({ user_id: user.id, data: st, faction: st.player, game_time: Math.round(st.time), updated_at: new Date().toISOString() });
   }
   async function sendResult(st) {
     if (!user || sentResult || !st.over) return; sentResult = true;
     const me = st.player, r = ranking();
-    await sb.from('results').insert({ user_id: user.id, faction: me, win: !!st.over.win, path: st.over.path || null, day: Math.floor(st.time / 24) + 1, prestige: prestige(me), provinces: owned(me).length, rank: r.findIndex(x => x.f === me) + 1 });
+    await sb.from('results').insert({ user_id: user.id, faction: me, win: !!st.over.win, path: st.over.path || null, day: Math.floor(st.time / 24) + 1, prestige: prestige(me), provinces: owned(me).length, rank: r.findIndex(x => x.f === me) + 1, mode: (st.opt && st.opt.mode) || 'single' });
     const { data } = await sb.from('leaderboard').select('wins, games, score, best_prestige').eq('user_id', user.id).maybeSingle(); if (data) stats = data;
   }
-  async function globalRankHtml() {
-    const { data, error } = await sb.from('leaderboard').select('*').limit(15);
+  async function globalRankHtml(view) {
+    const { data, error } = await sb.from(view || 'leaderboard').select('*').limit(15);
     if (error) return '<p class="hint">No se pudo cargar el ranking global.</p>';
     if (!data.length) return '<p class="hint">Todavía no hay partidas terminadas. ¡Sé el primero!</p>';
     return `<table class="rank"><thead><tr><th>#</th><th>Jugador</th><th title="Puntos">Pts.</th><th title="Victorias">Vic.</th><th title="Partidas">Part.</th></tr></thead><tbody>${data.map((x, i) => `<tr class="${user && x.user_id === user.id ? 'me' : ''}"><td>${i + 1}.º</td><td class="rkname">${avaHtml(x.avatar, x.avatar_bg, 'sm')}${escH(x.name || 'Anónimo')}</td><td><b>${x.score ?? 0}</b></td><td>${x.wins}</td><td>${x.games}</td></tr>`).join('')}</tbody></table>`;
@@ -2143,18 +2147,20 @@ const ONLINE = (() => {
       sentResult = false; await saveCloud(st, true); await sendResult(st); rankAt = 0;
       const c = ov.querySelector('.card'); if (!c) return;
       const d = document.createElement('div');
-      d.innerHTML = (user && stats ? `<p class="hint">Tu perfil: ${stats.games} partidas, ${stats.wins} victorias, <b>${stats.score} puntos</b>.</p>` : '<p class="hint">Entra con tu cuenta para que tus partidas sumen puntos.</p>') + '<h3>Ranking global</h3>' + await globalRankHtml();
+      d.innerHTML = (user && stats ? `<p class="hint">Tu perfil: ${stats.games} partidas, ${stats.wins} victorias, <b>${stats.score} puntos</b>.</p>` : '<p class="hint">Entra con tu cuenta para que tus partidas sumen puntos.</p>') + (st.opt && st.opt.mode && st.opt.mode !== 'single' ? '<h3>Ranking multijugador</h3>' + await globalRankHtml('mp_leaderboard') : '<h3>Ranking global</h3>' + await globalRankHtml());
       c.appendChild(d);
     },
     async fillRank() {
-      const el = document.getElementById('globalRank'); if (!el) return; if (rankCache) el.innerHTML = rankCache;
-      if (Date.now() - rankAt > 60000) { rankAt = Date.now(); rankCache = '<h4>Ranking global</h4>' + await globalRankHtml(); const e2 = document.getElementById('globalRank'); if (e2) e2.innerHTML = rankCache; }
+      const mp = state && state.opt && state.opt.mode && state.opt.mode !== 'single', view = mp ? 'mp_leaderboard' : 'leaderboard', title = mp ? 'Ranking multijugador' : 'Ranking global';
+      const el = document.getElementById('globalRank'); if (!el) return; if (rankCache && rankView === view) el.innerHTML = rankCache;
+      if (rankView !== view || Date.now() - rankAt > 60000) { rankAt = Date.now(); rankView = view; rankCache = `<h4>${title}</h4>` + await globalRankHtml(view); const e2 = document.getElementById('globalRank'); if (e2) e2.innerHTML = rankCache; }
     },
     async profileInto(el) { if (!ready) await refreshUser(); if (document.body.contains(el)) paintProfile(el); },
     get user() { return user; },
     get sb() { return sb; },
     get profile() { return profile; },
     nick, avaHtml, escH, guestNick,
+    mpRankHtml: () => globalRankHtml('mp_leaderboard'),
   };
 })();
 window.ONLINE = ONLINE;
@@ -2257,30 +2263,65 @@ const SND = (() => {
     return b;
   }
   const mf = m => 440 * Math.pow(2, (m - 69) / 12);
-  const BPM = 84, BEAT = 60 / BPM, BAR = BEAT * 4;
-  const CHD = { Dm: [50, 53, 57], Bb: [46, 50, 53], F: [53, 57, 60], C: [48, 52, 55], Gm: [43, 46, 50], A: [45, 49, 52] };
-  const SECS = {
-    A: { ch: ['Dm', 'Bb', 'F', 'C', 'Dm', 'Bb', 'Gm', 'A'], mel: [[[0, 62, 1.5], [1.5, 65, .5], [2, 69, 2]], [[0, 70, 1.5], [1.5, 69, .5], [2, 65, 2]], [[0, 72, 1.5], [1.5, 70, .5], [2, 69, 1], [3, 65, 1]], [[0, 67, 3], [3, 64, 1]], [[0, 62, 1.5], [1.5, 65, .5], [2, 69, 2]], [[0, 74, 2], [2, 72, 1], [3, 70, 1]], [[0, 70, 1.5], [1.5, 69, .5], [2, 67, 2]], [[0, 69, 4]]] },
-    B: { ch: ['Bb', 'C', 'Dm', 'Dm', 'Bb', 'C', 'A', 'A'], mel: [[[0, 74, 2], [2, 72, 1], [3, 70, 1]], [[0, 72, 2], [2, 70, 1], [3, 69, 1]], [[0, 69, 1], [1, 74, 3]], [[0, 72, 1], [1, 70, 1], [2, 69, 2]], [[0, 70, 1.5], [1.5, 72, .5], [2, 74, 2]], [[0, 76, 2], [2, 74, 1], [3, 72, 1]], [[0, 73, 4]], [[0, 69, 2], [2, 73, 2]]] },
-    Q: { ch: ['Dm', 'Dm', 'Bb', 'Bb', 'Gm', 'Gm', 'A', 'A'], mel: null },
+  const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const QUAL = { '': [0, 4, 7], m: [0, 3, 7], sus: [0, 5, 7], dim: [0, 3, 6] };
+  const chordOf = n => { const x = /^([A-G])([b#]?)(m|sus|dim)?$/.exec(n); let r = 48 + PC[x[1]] + (x[2] === '#' ? 1 : x[2] === 'b' ? -1 : 0); if (r > 54) r -= 12; return QUAL[x[3] || ''].map(i => r + i); };
+  const noteOf = n => { const x = /^([A-G])([b#]?)(\d)$/.exec(n); return 12 * (+x[3] + 1) + PC[x[1]] + (x[2] === '#' ? 1 : x[2] === 'b' ? -1 : 0); };
+  const melOf = str => { let b = 0; return str.trim().split(/\s+/).map(tk => { const [n, d] = tk.split(':'); const r = n === '-' ? null : [b, noteOf(n), +d]; b += +d; return r; }).filter(Boolean); };
+  // ---------- Banda sonora: cinco temas originales de fantasía épica, con secciones que suben y bajan ----------
+  // capas: b bajo · p cuerdas largas · c coro "ah" · C coro grave · o ostinato · t trémolo · h arpa · k bodhrán · d taikos · D latido · B fanfarria
+  // melodía (mi): w flauta irlandesa · v voz solista · r trompas · s violines · f flauta · fin: x platillo · R redoble · g gong al empezar
+  const THEMES = {
+    valles: { n: 'Los valles de Valdmora', bpm: 100, beats: 3, secs: [
+      { L: 'hp', d: .4, ch: 'D G D A' },
+      { L: 'hpbk', d: .6, mi: 'w', ch: 'D C G D D Em A D', m: ['A4:1 D5:1 E5:1', 'G5:2 E5:1', 'D5:1 B4:1 D5:1', 'A4:3', 'A4:1 D5:1 F#5:1', 'G5:1.5 F#5:.5 E5:1', 'C#5:1 E5:1 A5:1', 'D5:3'] },
+      { L: 'hpbck', d: .85, mi: 'sw', ch: 'G A Bm G Em A D D', m: ['G5:2 F#5:1', 'E5:1 F#5:1 A5:1', 'B5:2 A5:1', 'G5:1 F#5:1 E5:1', 'G5:1.5 F#5:.5 E5:1', 'E5:1 C#5:1 A4:1', 'D5:3', 'D5:2 -:1'], end: 'x' },
+      { L: 'hpbk', d: .55, mi: 'f', ch: 'D C G D D Em A D', m: ['A4:1 D5:1 E5:1', 'G5:2 E5:1', 'D5:1 B4:1 D5:1', 'A4:3', 'A4:1 D5:1 F#5:1', 'G5:1.5 F#5:.5 E5:1', 'E5:1 C#5:1 E5:1', 'D5:3'] },
+      { L: 'hp', d: .3, ch: 'G D' } ] },
+    juramento: { n: 'El juramento de las casas', bpm: 84, beats: 4, secs: [
+      { L: 'bCD', d: .45, ch: 'Dm Dm Bb Bb Gm Gm A A', end: 'R' },
+      { L: 'bpod', d: .7, mi: 'r', ch: 'Dm Bb F C Dm Bb Gm A', m: ['D4:1.5 F4:.5 A4:2', 'Bb4:1.5 A4:.5 F4:2', 'C5:1.5 Bb4:.5 A4:1 F4:1', 'G4:3 E4:1', 'D4:1.5 F4:.5 A4:2', 'D5:2 C5:1 Bb4:1', 'Bb4:1.5 A4:.5 G4:2', 'A4:4'] },
+      { L: 'bpcod', d: .9, mi: 'sr', ch: 'Bb C Dm Dm Bb C A A', m: ['D5:2 C5:1 Bb4:1', 'C5:2 Bb4:1 A4:1', 'A4:1 D5:3', 'C5:1 Bb4:1 A4:2', 'Bb4:1.5 C5:.5 D5:2', 'E5:2 D5:1 C5:1', 'C#5:4', 'A4:2 C#5:2'], end: 'xR' },
+      { L: 'bpcCodB', d: 1, mi: 'sr', ch: 'Dm Bb F C Dm Bb Gm A', m: ['D5:1.5 F5:.5 A5:2', 'Bb5:1.5 A5:.5 F5:2', 'C6:1.5 Bb5:.5 A5:1 F5:1', 'G5:3 E5:1', 'D5:1.5 F5:.5 A5:2', 'D6:2 C6:1 Bb5:1', 'Bb5:1.5 A5:.5 G5:2', 'A5:4'], g: 1, end: 'x' },
+      { L: 'bpC', d: .4, ch: 'Dm Dm', g: 1 } ] },
+    sombras: { n: 'Sombras de Umbral', bpm: 66, beats: 4, secs: [
+      { L: 'bD', d: .45, ch: 'Cm Cm Db Cm' },
+      { L: 'bCtD', d: .6, ch: 'Cm Ab Db G Cm Ab Db G' },
+      { L: 'bCtDd', d: .85, mi: 'r', ch: 'Cm Cm Ab G Cm Db Ab G', m: ['C4:2 Eb4:1 Db4:1', 'C4:4', 'Ab3:2 Bb3:1 C4:1', 'B3:4', 'C4:2 Eb4:1 F4:1', 'Gb4:2 F4:1 Eb4:1', 'C4:3 Ab3:1', 'G3:4'], end: 'xR' },
+      { L: 'bpCtcD', d: .95, mi: 's', ch: 'Fm Db Ab G Fm Db G G', m: ['C5:2 Ab4:2', 'Db5:3 C5:1', 'Eb5:2 Db5:1 C5:1', 'B4:4', 'Ab4:2 C5:2', 'F5:2 Eb5:1 Db5:1', 'D5:4', 'B4:4'], g: 1, end: 'x' },
+      { L: 'bD', d: .3, ch: 'Cm Cm' } ] },
+    lamento: { n: 'Lamento por el Trono de Sal', bpm: 70, beats: 4, secs: [
+      { L: 'hp', d: .35, ch: 'Am F C G' },
+      { L: 'hpb', d: .55, mi: 'v', ch: 'Am F C G Am F Dm E', m: ['E5:2 D5:1 C5:1', 'A4:3 C5:1', 'G4:2 E4:2', 'D5:4', 'E5:2 G5:1 E5:1', 'D5:2 C5:1 A4:1', 'F4:2 A4:2', 'G#4:4'] },
+      { L: 'hpbc', d: .9, mi: 's', ch: 'F G Em Am F G Esus E', m: ['C5:2 D5:1 E5:1', 'F5:2 E5:1 D5:1', 'G5:2 E5:2', 'A5:4', 'F5:2 E5:1 C5:1', 'D5:2 B4:2', 'E5:4', 'E5:2 -:2'], end: 'x' },
+      { L: 'hpb', d: .5, mi: 'v', ch: 'Am F C G Am F E Am', m: ['E5:2 D5:1 C5:1', 'A4:3 C5:1', 'G4:2 E4:2', 'D5:4', 'C5:2 B4:1 A4:1', 'A4:2 C5:2', 'B4:4', 'A4:4'] },
+      { L: 'h', d: .3, ch: 'Am Am' } ] },
+    amanecer: { n: 'Amanecer de la corona', bpm: 88, beats: 4, secs: [
+      { L: 'bpB', d: .7, ch: 'Bb F Gm Eb', g: 1 },
+      { L: 'bpcod', d: .85, mi: 'r', ch: 'Bb F Gm Eb Bb F Eb F', m: ['F4:1 Bb4:1 D5:2', 'C5:2 A4:2', 'Bb4:1 D5:1 G5:2', 'G5:1.5 F5:.5 Eb5:2', 'D5:1 F5:1 Bb5:2', 'A5:2 F5:2', 'G5:1.5 F5:.5 Eb5:1 D5:1', 'C5:4'] },
+      { L: 'bpcCodB', d: 1, mi: 'sr', ch: 'Eb F Dm Gm Eb F Bb Bb', m: ['G5:2 Bb5:2', 'A5:2 F5:2', 'F5:1.5 G5:.5 A5:2', 'Bb5:4', 'G5:1 Bb5:1 Eb6:2', 'C6:2 A5:2', 'Bb5:4', 'Bb5:2 -:2'], end: 'xR' },
+      { L: 'hpc', d: .45, mi: 'f', ch: 'Bb Eb F Bb', m: ['D5:2 F5:2', 'G5:2 Eb5:2', 'F5:2 C5:2', 'Bb4:4'] } ] },
   };
-  // orden: calma = Q y A sin metales; guerra/menú = A y B completos
-  const FORM = { epic: ['Q', 'A', 'B', 'A', 'B', 'Q'], war: ['A', 'B', 'A', 'B'], calm: ['Q', 'A', 'Q', 'Q', 'A', 'Q'] };
-  let formI = 0, secBar = 0;
-  function voice(f, t, dur, { type = 'sawtooth', vol = 0.05, cut = 1800, a = 0.02, rel = 0.15, det = [-7, 7], wet = 0.5, q = 0.7, swell = false, bp = null } = {}) {
+  const LISTS = { epic: ['juramento', 'valles', 'lamento', 'sombras', 'amanecer'], calm: ['valles', 'lamento', 'amanecer', 'valles', 'sombras'], war: ['juramento', 'sombras', 'amanecer', 'sombras'] };
+  let themeK = 'juramento', listI = 0, secI = 0, barN = 0, switchMood = false;
+  const ON = (s, k) => s.L.indexOf(k) >= 0;
+  function voice(f, t, dur, { type = 'sawtooth', vol = 0.05, cut = 1800, a = 0.02, rel = 0.15, det = [-7, 7], wet = 0.5, q = 0.7, swell = false, bp = null, vib = 0 } = {}) {
     const g = ac.createGain(), fl = ac.createBiquadFilter(); fl.type = bp ? 'bandpass' : 'lowpass'; fl.frequency.value = bp || cut; fl.Q.value = bp ? 5 : q;
     if (swell) { fl.frequency.setValueAtTime(cut * 0.35, t); fl.frequency.linearRampToValueAtTime(cut, t + Math.min(dur * 0.6, 0.9)); }
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + a); g.gain.setValueAtTime(vol, t + Math.max(a, dur - rel)); g.gain.linearRampToValueAtTime(0.0001, t + dur + rel);
     fl.connect(g); g.connect(epicG); if (wet) { const w = ac.createGain(); w.gain.value = wet; g.connect(w); w.connect(hallIn); }
-    for (const d of det) { const o = ac.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = d; o.connect(fl); o.start(t); o.stop(t + dur + rel + 0.05); }
+    let lfo = null; if (vib) { lfo = ac.createOscillator(); const lg = ac.createGain(); lfo.frequency.value = 5.4; lg.gain.value = vib; lfo.connect(lg); lfo.start(t); lfo.stop(t + dur + rel + 0.05); lfo.__g = lg; }
+    for (const d of det) { const o = ac.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = d; if (lfo) lfo.__g.connect(o.detune); o.connect(fl); o.start(t); o.stop(t + dur + rel + 0.05); }
     return g;
   }
+  function pluck(f, t, vol) { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.2); o.connect(g); g.connect(epicG); const w = ac.createGain(); w.gain.value = 0.6; g.connect(w); w.connect(hallIn); o.start(t); o.stop(t + 2.3); }
   function taiko(t, vol, pitch = 1) {
     const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(130 * pitch, t); o.frequency.exponentialRampToValueAtTime(42 * pitch, t + 0.35);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
     o.connect(g); g.connect(epicG); const w = ac.createGain(); w.gain.value = 0.35; g.connect(w); w.connect(hallIn); o.start(t); o.stop(t + 1);
     epicNoise(t, 0.12, vol * 0.5, 700, 'lowpass');
   }
+  function gong(t, vol) { [55, 83.4, 116.3, 148.7, 201.2].forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol / (i + 1.5), t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 5); o.connect(g); g.connect(epicG); const w = ac.createGain(); w.gain.value = 0.8; g.connect(w); w.connect(hallIn); o.start(t); o.stop(t + 5.1); }); epicNoise(t, 1.2, vol * 0.25, 2500, 'bandpass'); }
   function epicNoise(t, dur, vol, freq, type = 'bandpass', swell = false) {
     if (!NB) { NB = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = NB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
     const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = NB; s.loop = true; f.type = type; f.frequency.value = freq;
@@ -2288,38 +2329,50 @@ const SND = (() => {
     else { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); }
     s.connect(f); f.connect(g); g.connect(epicG); const w = ac.createGain(); w.gain.value = 0.4; g.connect(w); w.connect(hallIn); s.start(t); s.stop(t + dur + 0.7);
   }
-  function epicBar(t) {
-    const form = FORM[mood] || FORM.epic, secK = form[formI % form.length], sec = SECS[secK], ch = CHD[sec.ch[secBar]], big = mood !== 'calm', last = secBar === 7;
-    const L = big ? 1 : 0.6;
-    // contrabajos y chelos: nota larga
-    voice(mf(ch[0] - 12), t, BAR, { vol: 0.07 * L, cut: 500, a: 0.25, rel: 0.4, wet: 0.4 });
-    // coro "ah": acordes con formantes
-    if (secK !== 'Q' || secBar >= 4 || !big) for (const m of ch) for (const bp of [720, 1150]) voice(mf(m + 12), t, BAR, { type: 'sawtooth', vol: (big ? 0.035 : 0.028), bp, a: 0.6, rel: 0.8, det: [-9, 0, 9], wet: 0.9 });
-    // cuerdas en ostinato (corcheas)
-    if (secK !== 'Q' || big) {
-      const r = ch[0], pat = [r, r + 12, ch[2], r + 12, r, r + 12, ch[2], ch[1] + 12];
-      pat.forEach((m, i) => voice(mf(m), t + i * BEAT / 2, BEAT * 0.32, { vol: (i % 2 ? 0.03 : 0.042) * L, cut: 2200, a: 0.008, rel: 0.06, wet: 0.35 }));
+  function melNote(kind, f, t, dur, d) {
+    if (kind === 'w') { voice(f, t, dur, { type: 'sine', vol: 0.06 * d, cut: 4000, a: 0.03, rel: 0.12, det: [0], vib: 9, wet: 0.6 }); voice(f * 2, t, dur, { type: 'sine', vol: 0.008 * d, cut: 6000, a: 0.03, rel: 0.1, det: [0], wet: 0.4 }); }
+    else if (kind === 'f') voice(f, t, dur, { type: 'triangle', vol: 0.04 * d, cut: 2400, a: 0.12, rel: 0.4, det: [0], vib: 6, wet: 0.9 });
+    else if (kind === 'v') { voice(f, t, dur, { type: 'sine', vol: 0.04 * d, cut: 3000, a: 0.18, rel: 0.5, det: [0], vib: 14, wet: 1 }); for (const bp of [800, 1150]) voice(f, t, dur, { type: 'sawtooth', vol: 0.022 * d, bp, a: 0.2, rel: 0.5, det: [0], vib: 14, wet: 1 }); }
+    else if (kind === 'r') voice(f > 520 ? f / 2 : f, t, dur, { vol: 0.055 * d, cut: 1400, a: 0.07, rel: 0.25, swell: true, det: [-5, 5], wet: 0.6 });
+    else if (kind === 's') voice(f, t, dur, { type: 'sawtooth', vol: 0.03 * d, cut: 2800, a: 0.14, rel: 0.45, det: [-8, 0, 8], vib: 8, wet: 0.85 });
+  }
+  function themeBar(t) {
+    const th = THEMES[themeK], sec = th.secs[secI], names = sec.ch.split(' '), ch = chordOf(names[barN]), B = 60 / th.bpm, nb = th.beats, BAR = B * nb, last = barN === names.length - 1;
+    const d = sec.d, r = ch[0];
+    if (ON(sec, 'b')) voice(mf(r - 12), t, BAR, { vol: 0.075 * d, cut: 450, a: 0.3, rel: 0.5, wet: 0.4 });
+    if (ON(sec, 'p')) for (const m of ch) voice(mf(m + 12), t, BAR, { vol: 0.02 * d, cut: 1300, a: 0.5, rel: 0.7, det: [-8, 8], wet: 0.7 });
+    if (ON(sec, 'c')) for (const m of ch) for (const bp of [720, 1150]) voice(mf(m + 12), t, BAR, { vol: 0.03 * d, bp, a: 0.7, rel: 0.9, det: [-9, 0, 9], wet: 0.95 });
+    if (ON(sec, 'C')) for (const m of ch) for (const bp of [420, 820]) voice(mf(m), t, BAR, { vol: 0.04 * d, bp, a: 0.9, rel: 1, det: [-9, 0, 9], wet: 0.95 });
+    if (ON(sec, 'o')) { const pat = [r, r + 12, ch[2], r + 12, r, r + 12, ch[2], ch[1] + 12]; for (let i = 0; i < nb * 2; i++) voice(mf(pat[i % 8]), t + i * B / 2, B * 0.32, { vol: (i % 2 ? 0.028 : 0.04) * d, cut: 2200, a: 0.008, rel: 0.06, wet: 0.35 }); }
+    if (ON(sec, 't')) for (const m of [r + 12, ch[1] + 12, ch[2] + 12]) { const g = voice(mf(m), t, BAR, { vol: 0.018 * d, cut: 1700, a: 0.3, rel: 0.4, det: [-6, 6], wet: 0.6 }); const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 11; lg.gain.value = 0.014 * d; lfo.connect(lg); lg.connect(g.gain); lfo.start(t); lfo.stop(t + BAR + 0.5); }
+    if (ON(sec, 'h')) { const tones = [r + 12, ch[1] + 12, ch[2] + 12, r + 24, ch[1] + 24, ch[2] + 24, r + 24, ch[2] + 12]; for (let i = 0; i < nb * 2; i++) pluck(mf(tones[i % tones.length]), t + i * B / 2, 0.05 * d); }
+    if (ON(sec, 'k')) { const hits = nb === 3 ? [[0, 1], [1, .45], [2, .55], [2.5, .35]] : [[0, 1], [1.5, .4], [2, .7], [3, .45]]; for (const [b, v] of hits) { epicNoise(t + b * B, 0.18, 0.22 * v * d, 260, 'lowpass'); taiko(t + b * B, 0.12 * v * d, 1.5); } }
+    if (ON(sec, 'd')) { const hits = d > 0.95 ? [[0, .75], [1, .3], [1.5, .4], [2, .65], [3, .45], [3.5, .35]] : d > 0.8 ? [[0, .7], [1.5, .35], [2, .6], [3, .4], [3.5, .3]] : [[0, .65], [2, .5], [2.5, .3]]; for (const [b, v] of hits) taiko(t + b * B, v * d, b ? 1.25 : 1); }
+    if (ON(sec, 'D')) { taiko(t, 0.42 * d, 0.55); taiko(t + B * 0.42, 0.3 * d, 0.55); }
+    if (ON(sec, 'B')) for (const at of [0, 2.5]) for (const m of ch) voice(mf(m + 12), t + at * B, B * (at ? 1.4 : 0.9), { vol: 0.03 * d, cut: 1800, a: 0.03, rel: 0.2, swell: true, det: [-5, 5], wet: 0.6 });
+    if (sec.mi && sec.m) for (const [b, m, dur] of melOf(sec.m[barN])) for (const k of sec.mi) melNote(k, mf(m), t + b * B, dur * B * 0.95, d);
+    if (sec.g && barN === 0) gong(t, 0.5 * d);
+    if (last && sec.end) {
+      if (sec.end.includes('R')) for (let i = 0; i < 8; i++) taiko(t + (nb - 2 + i * 0.25) * B, (0.15 + i * 0.05) * Math.max(d, .5), 1.6);
+      if (sec.end.includes('x')) epicNoise(t + B * (nb - 2.8), B * 2.6, 0.08 * d, 6000, 'highpass', true);
     }
-    // metales: tema en las secciones A y B (solo con intensidad)
-    if (sec.mel && big) for (const [b, m, d] of sec.mel[secBar]) {
-      voice(mf(m - 12), t + b * BEAT, d * BEAT * 0.95, { vol: 0.05, cut: 1500, a: 0.07, rel: 0.25, swell: true, det: [-5, 5], wet: 0.6 });
-      if (secK === 'B') voice(mf(m), t + b * BEAT, d * BEAT * 0.95, { type: 'triangle', vol: 0.035, cut: 3000, a: 0.12, rel: 0.4, det: [-6, 6], wet: 0.8 }); // violines en octava
-    } else if (sec.mel && !big && secBar % 2 === 0) for (const [b, m, d] of sec.mel[secBar]) voice(mf(m), t + b * BEAT, d * BEAT, { type: 'triangle', vol: 0.025, cut: 1800, a: 0.15, rel: 0.5, det: [0], wet: 0.9 }); // flauta suave
-    // percusión
-    if (big) {
-      const hits = secK === 'Q' ? [[0, 0.5]] : secK === 'B' ? [[0, 0.7], [1.5, 0.35], [2, 0.6], [3, 0.4], [3.5, 0.3]] : [[0, 0.65], [2, 0.5], [2.5, 0.3]];
-      hits.forEach(([b, v]) => taiko(t + b * BEAT, v * moodLv, b ? 1.25 : 1));
-      if (last) { for (let i = 0; i < 8; i++) taiko(t + (2 + i * 0.25) * BEAT, 0.18 + i * 0.05, 1.6); epicNoise(t + BEAT * 1.2, BEAT * 2.8, 0.09, 6000, 'highpass', true); }
-      if (secBar === 0 && secK !== 'Q') epicNoise(t, 1.6, 0.08, 7000, 'highpass');
-    } else if (secBar % 4 === 0) taiko(t, 0.28, 0.9);
-    secBar++; if (secBar >= 8) { secBar = 0; formI++; }
+    // avanzar
+    barN++;
+    if (barN >= names.length) { barN = 0; secI++; if (switchMood || secI >= th.secs.length) nextTheme(); }
+    return BAR;
+  }
+  function nextTheme() {
+    const L = LISTS[mood] || LISTS.epic;
+    if (switchMood) { listI = 0; switchMood = false; if (L[0] === themeK) listI = 1 % L.length; }
+    else listI = (listI + 1) % L.length;
+    themeK = L[listI]; secI = 0; barN = 0;
   }
   function epicTick() {
     const t = ac.currentTime;
     if (nextBar < t) nextBar = t + 0.1;
-    while (nextBar < t + 0.6) { epicBar(nextBar); nextBar += BAR; }
+    while (nextBar < t + 0.7) nextBar += themeBar(nextBar);
   }
-  function setMood(m) { if (m === mood) return; mood = m; formI = 0; secBar = 0; moodLv = m === 'war' ? 1.1 : 1; }
+  function setMood(m) { if (m === mood) return; mood = m; switchMood = true; }
   function musicTick() {
     if (!ac || cfg.mute || cfg.music <= 0 || document.hidden) return;
     if (cfg.style === 'epica') { epicTick(); return; }
@@ -2333,7 +2386,7 @@ const SND = (() => {
     }
   }
   ['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, init, { passive: true }));
-  return { play, cfg, setMood, get mood() { return mood; }, set(k, v) { cfg[k] = v; saveCfg(); apply(); if (k !== 'mute' && !cfg.mute) play('click'); } };
+  return { play, cfg, setMood, get mood() { return mood; }, get track() { return THEMES[themeK].n; }, set(k, v) { cfg[k] = v; saveCfg(); apply(); if (k !== 'mute' && !cfg.mute) play('click'); } };
 })();
 
 // ---------- Vista del mapa: clásica o política ----------
@@ -2393,6 +2446,7 @@ function optsHtml(menu) {
   <h4>Sonido</h4>
   ${sl('sfx', 'Efectos')}${sl('music', 'Música de fondo')}
   <div class="segbtn"><button class="ghost small${c.style === 'epica' ? ' on' : ''}" data-mstyle="epica">Música épica</button><button class="ghost small${c.style !== 'epica' ? ' on' : ''}" data-mstyle="ambiental">Música ambiental</button></div>
+  <p class="hint">La banda sonora tiene cinco temas que se encadenan según el momento: <i>Los valles de Valdmora</i>, <i>El juramento de las casas</i>, <i>Sombras de Umbral</i>, <i>Lamento por el Trono de Sal</i> y <i>Amanecer de la corona</i>. En guerra suena más intensa.${SND.track ? ` Sonando ahora: <b>${esc(SND.track)}</b>.` : ''}</p>
   <label class="optrow chk"><input type="checkbox" data-snd="mute" ${c.mute ? 'checked' : ''}><span>Silenciar todo</span></label>
   <h4>Vista del mapa</h4>
   <div class="segbtn"><button class="ghost small${!polView() ? ' on' : ''}" data-act="mapstyle" data-k="clasico">Clásica</button><button class="ghost small${polView() ? ' on' : ''}" data-act="mapstyle" data-k="politico">Política</button></div>
@@ -4180,7 +4234,7 @@ function rankHtml() {
   const me = state.player, r = ranking(), N = NL, caps = state.provs.filter(p => p.capital);
   const bar = (v, max, lbl) => `<div class="vic"><div class="vt"><span>${lbl}</span><b>${Math.min(v, max)} / ${max}</b></div><span class="pbar"><i style="width:${Math.min(100, v / max * 100)}%"></i></span></div>`;
   let h = `<table class="rank"><thead><tr><th>#</th><th>Reino</th><th title="Prestigio">★</th><th title="Provincias">Prov.</th><th title="Capitales">Cap.</th></tr></thead><tbody>`;
-  r.forEach((x, i) => { h += `<tr class="${x.f === me ? 'me' : ''}"><td>${i + 1}.º</td><td><span class="shield" style="background:${rgb(x.f)};width:14px;height:17px;vertical-align:-3px">${embSvg(x.f)}</span> ${esc(F[x.f].name)}</td><td><b>${x.pts}</b></td><td>${x.prov}</td><td>${x.caps}</td></tr>`; });
+  r.forEach((x, i) => { h += `<tr class="${x.f === me ? 'me' : ''}"><td>${i + 1}.º</td><td><span class="shield" style="background:${rgb(x.f)};width:14px;height:17px;vertical-align:-3px">${embSvg(x.f)}</span> ${esc(F[x.f].name)}${state.humans && state.humans[x.f] ? ` <small class="rkplayer">${esc(state.humans[x.f].name || 'Jugador')}</small>` : ''}</td><td><b>${x.pts}</b></td><td>${x.prov}</td><td>${x.caps}</td></tr>`; });
   h += '</tbody></table>';
   const d = Math.floor(state.time / 24) + 1;
   h += `<h4>Tus caminos a la victoria</h4>
@@ -4525,7 +4579,7 @@ const MP = (() => {
           </div>
           <label class="mprow"><span>Modo</span><select id="mpMode"><option value="pvp">${MODES.pvp}</option><option value="coop">${MODES.coop}</option><option value="teams">${MODES.teams}</option></select></label>
           <label class="mprow"><span>Jugadores</span><select id="mpMax">${FIDS.slice(1).map((_, i) => `<option value="${i + 2}"${i + 2 === 4 ? ' selected' : ''}>${i + 2} jugadores</option>`).join('')}</select></label>
-          <div class="gopts"><label><input type="checkbox" id="mpFog"><span><b>Niebla de guerra</b></span></label><label><input type="checkbox" id="mpHidden"><span><b>Mapa oculto</b></span></label></div>
+          <div class="gopts"><label><input type="checkbox" id="mpFog"><span><b>Niebla de guerra</b></span></label><label><input type="checkbox" id="mpHidden"><span><b>Mapa oculto</b></span></label><label><input type="checkbox" id="mpPub" checked><span><b>Sala pública</b><small>Aparece en el buscador de salas. Si la desmarcas, solo entra quien tenga el código.</small></span></label></div>
           <div class="btns"><button class="btn" id="mpCreate">Crear sala</button></div>
         </div>
         <div class="mpbox"><h3>Unirse</h3>
@@ -4534,6 +4588,11 @@ const MP = (() => {
           <div id="mpMine"></div>
         </div>
       </div>
+      <div class="mpbox"><h3>Buscar salas</h3>
+        <div class="mpsearch"><input id="mpFind" placeholder="Buscar por código o anfitrión" autocomplete="off"><select id="mpFindMode"><option value="">Todos los modos</option><option value="pvp">${MODES.pvp}</option><option value="coop">${MODES.coop}</option><option value="teams">${MODES.teams}</option></select><select id="mpFindType"><option value="">En vivo y por turnos</option><option value="live">En vivo</option><option value="turns">Por turnos</option></select></div>
+        <div id="mpRooms"><p class="hint">Buscando salas abiertas…</p></div>
+      </div>
+      <div class="mpbox"><h3>Ranking multijugador</h3><div id="mpRank"><p class="hint">Cargando ranking…</p></div></div>
       <div class="btns"><button class="ghost" id="mpBack">Volver</button></div></div>`;
     ov.hidden = false;
     $('#mpType').addEventListener('change', e => { $('#mpTurnOpts').hidden = e.target.value !== 'turns'; });
@@ -4541,12 +4600,45 @@ const MP = (() => {
     $('#mpCreate').addEventListener('click', () => {
       const type = $('#mpType').value;
       if (type === 'turns' && !O.user) { showMenu('Para crear una partida por turnos tienes que entrar con tu cuenta (el juego tiene que saber quién eres cuando vuelvas).'); return; }
-      const opt = { mode: $('#mpMode').value, max: +$('#mpMax').value, fog: $('#mpFog').checked, hidden: $('#mpHidden').checked };
+      const opt = { mode: $('#mpMode').value, max: +$('#mpMax').value, pub: $('#mpPub').checked, fog: $('#mpFog').checked, hidden: $('#mpHidden').checked };
       if (type === 'turns') opt.turns = { order: $('#mpOrder').value, len: $('#mpLen').value };
       openRoom(newCode(), true, { opt, type, seed: WSEED });
     });
     $('#mpJoin').addEventListener('click', () => { const c = $('#mpCode').value.trim().toUpperCase(); if (c.length === 5) openRoom(c, false); });
     if (O.user) listMine();
+    $('#mpFind').addEventListener('input', paintRooms); ['#mpFindMode', '#mpFindType'].forEach(id => $(id).addEventListener('change', paintRooms));
+    loadRooms(); clearInterval(roomsTimer); roomsTimer = setInterval(() => { if ($('#mpRooms')) loadRooms(); else clearInterval(roomsTimer); }, 5000);
+    if (O.mpRankHtml) O.mpRankHtml().then(h => { const el = $('#mpRank'); if (el) el.innerHTML = h; });
+  }
+  // ---------- Buscador de salas ----------
+  let roomsTimer = null, roomsData = null;
+  async function loadRooms() {
+    const since = new Date(Date.now() - 60000).toISOString();
+    const { data, error } = await sb().from('mp_rooms').select('code, host_name, opt, type, max_players, players, updated_at').gt('updated_at', since).order('updated_at', { ascending: false }).limit(50);
+    roomsData = error ? null : (data || []); paintRooms();
+  }
+  function paintRooms() {
+    const el = $('#mpRooms'); if (!el) return;
+    if (roomsData === null) { el.__html = null; el.innerHTML = '<p class="hint">No se pudo cargar la lista de salas.</p>'; return; }
+    const q = ($('#mpFind').value || '').trim().toLowerCase(), fm = $('#mpFindMode').value, ft = $('#mpFindType').value;
+    const rows = roomsData.filter(r => (!q || r.code.toLowerCase().includes(q) || (r.host_name || '').toLowerCase().includes(q)) && (!fm || (r.opt && r.opt.mode) === fm) && (!ft || r.type === ft));
+    if (!rows.length) { el.__html = null; el.innerHTML = `<p class="hint">${roomsData.length ? 'Ninguna sala coincide con la búsqueda.' : 'No hay salas abiertas ahora. ¡Crea una!'}</p>`; return; }
+    const html = `<div class="mprooms">${rows.map(r => { const o = r.opt || {}, full = r.players >= r.max_players; return `<div class="mproom"><b class="code">${E(r.code)}</b><div class="mprinfo"><span>${E(r.host_name || 'Anfitrión')} · ${E(MODES[o.mode] || '')}</span><small>${r.type === 'turns' ? `Por turnos${o.turns ? ', ' + (o.turns.order === 'cons' ? 'consecutivos' : 'simultáneos') + ' de ' + TURN_LBL[o.turns.len] : ''}` : 'En vivo'}${o.fog ? ' · niebla' : ''}${o.hidden ? ' · mapa oculto' : ''}</small></div><span class="mpcount${full ? ' full' : ''}">${r.players} / ${r.max_players}</span><button class="btn small" data-room="${E(r.code)}" ${full ? 'disabled' : ''}>${full ? 'Llena' : 'Entrar'}</button></div>`; }).join('')}</div>`;
+    if (el.__html === html) return; el.__html = html; el.innerHTML = html;
+    el.querySelectorAll('[data-room]').forEach(b => b.addEventListener('click', () => openRoom(b.dataset.room, false)));
+  }
+  // el anfitrión publica su sala mientras espera jugadores
+  let advTimer = null, advAt = 0, advLate = null;
+  function advertise(force) {
+    if (!room || !room.host || !room.setup || room.setup.opt.pub === false || game) return;
+    if (!force && Date.now() - advAt < 4000) { if (!advLate) advLate = setTimeout(() => { advLate = null; advertise(true); }, 4000); return; } advAt = Date.now();
+    room.key = room.key || Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+    sb().rpc('mp_room_put', { p_code: room.code, p_key: room.key, p_host: me().name, p_opt: room.setup.opt, p_type: room.setup.type, p_max: roomMax(), p_players: Math.max(1, Object.keys(room.picks).length) }).then(() => { }, () => { });
+    clearInterval(advTimer); advTimer = setInterval(() => { if (room && room.host && !game) advertise(true); else clearInterval(advTimer); }, 20000);
+  }
+  function unadvertise() {
+    clearInterval(advTimer);
+    if (room && room.key) { try { sb().rpc('mp_room_close', { p_code: room.code, p_key: room.key }).then(() => { }, () => { }); } catch (e) { } room.key = null; }
   }
   async function listMine() {
     const { data } = await sb().from('mp_games').select('id, code, opt, turn, status, active, updated_at, players').eq('status', 'playing').order('updated_at', { ascending: false }).limit(10);
@@ -4603,7 +4695,7 @@ const MP = (() => {
     pushLobby(); paintRoom();
   }
   function roomMax() { const m = room && room.setup && room.setup.opt.max; return Math.max(2, Math.min(FIDS.length, m || FIDS.length)); }
-  function pushLobby() { if (ch && room && room.host) ch.send({ type: 'broadcast', event: 'lobby', payload: { setup: room.setup, picks: room.picks, hostId: myId } }); }
+  function pushLobby() { advertise(); if (ch && room && room.host) ch.send({ type: 'broadcast', event: 'lobby', payload: { setup: room.setup, picks: room.picks, hostId: myId } }); }
   function paintRoom() {
     if (!room || game) return;
     const ov = document.getElementById('overlay'), S = room.setup, my = room.picks[myId] || {};
@@ -4638,6 +4730,7 @@ const MP = (() => {
   }
   async function hostStart() {
     const S = room.setup, H = humansFromPicks();
+    unadvertise();
     if (S.opt.mode === 'teams') { const ts = new Set(Object.values(H).map(h => h.team)); if (ts.size < 2) { $('#mpMsg').textContent = 'Hace falta al menos un jugador en cada equipo.'; return; } }
     if (S.type === 'turns' && Object.values(H).some(h => !h.uid)) { $('#mpMsg').textContent = 'En las partidas por turnos todos tienen que entrar con su cuenta. Hay invitados en la sala.'; return; }
     if (S.seed !== WSEED) { await new Promise(r => rebuildWorld(S.seed, r)); }
@@ -4868,12 +4961,13 @@ const MP = (() => {
   }
   const confirmLeave = () => !game || game.turns || !game.host || window.confirm('Eres el anfitrión: si sales, la partida se detiene para todos. ¿Salir?');
   function leave(quiet) {
+    unadvertise();
     if (ch) { try { if (game && game.live && game.host) ch.send({ type: 'broadcast', event: 'bye', payload: { host: true } }); ch.unsubscribe(); sb().removeChannel(ch); } catch (e) { } }
     ch = null; room = null; game = null; NET = null; clearTimeout(ordTimer);
     const bar = document.getElementById('mpBar'); if (bar) bar.remove();
     if (!quiet) { playing = false; }
   }
-  window.addEventListener('beforeunload', () => { if (game && game.live && game.host && ch) ch.send({ type: 'broadcast', event: 'bye', payload: { host: true } }); });
+  window.addEventListener('beforeunload', () => { unadvertise(); if (game && game.live && game.host && ch) ch.send({ type: 'broadcast', event: 'bye', payload: { host: true } }); });
   return { showMenu, leave, get active() { return !!game; }, get game() { return game; }, endTurn, _pack: packSnap, _unpack: unpackInto };
 })();
 window.MP = MP;
