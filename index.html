@@ -147,6 +147,21 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .cmdhint{align-self:center;max-width:160px}
 .warbox{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;background:rgba(196,81,58,.15);border:1px solid var(--blood);border-radius:5px;padding:6px 8px}
 #tip{position:absolute;pointer-events:none;background:rgba(18,14,10,.94);border:1px solid var(--gold-dim);border-radius:4px;padding:5px 9px;font-size:13px;white-space:nowrap;z-index:7}
+#tip.pcard{pointer-events:auto;white-space:normal;width:290px;padding:10px 12px;font-size:13.5px;line-height:1.35;box-shadow:0 6px 22px rgba(0,0,0,.55)}
+.pc-h{display:flex;gap:9px;align-items:center;margin-bottom:6px}.pc-h .shield{width:26px;height:30px;flex:none}.pc-h b{font:17px 'IM Fell English SC',Georgia,serif;color:#fff3d6;display:block}.pc-h small{color:var(--parch-dim);font-size:12px}
+.pc-val,.pd-val{padding:3px 8px;border-radius:3px;margin:4px 0;background:rgba(241,199,91,.1);border-left:3px solid #d8cfba}.v2{border-left-color:#ead58c}.v3{border-left-color:#e8b04a}.v4{border-left-color:#d9792a}.v5{border-left-color:#b23a26}
+.pc-res{display:flex;flex-wrap:wrap;gap:4px 10px;margin:6px 0}.pc-res span{display:inline-flex;align-items:center;gap:3px;font-weight:700}.pc-res .ic,.pc-row .ic{width:15px;height:15px}
+.pc-row{display:flex;align-items:center;gap:4px;font-size:12.5px;color:var(--parch);margin:3px 0}.pc-row.warn{color:#e0715a}#tip.pcard .gbtn{margin-top:7px;width:100%}
+#pdet{position:fixed;inset:0;z-index:40;background:rgba(10,8,6,.55);display:flex;align-items:center;justify-content:center;padding:16px}#pdet[hidden]{display:none}
+.pdcard{position:relative;width:min(860px,100%);max-height:88vh;overflow:auto;padding:18px 20px;background:linear-gradient(#2a2119,#17120d);border:1px solid var(--gold-dim);border-radius:6px}
+.pdx{position:absolute;right:10px;top:8px;background:none;border:0;color:var(--parch);font-size:18px;cursor:pointer}
+.pd-h{display:flex;gap:12px;align-items:center}.pd-h h2{margin:0;font:26px 'IM Fell English SC',Georgia,serif;color:#fff3d6}.pd-h p{margin:2px 0 0;color:var(--parch-dim);font-size:13px}.pd-h .shield.big{width:40px;height:46px;flex:none}
+.pd-val small{display:block;color:var(--parch-dim);font-size:12px}
+.pd-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:6px 22px;margin-top:8px}.pd-grid h3{margin:10px 0 4px;font:15px 'IM Fell English SC',Georgia,serif;color:var(--gold)}
+.pd-grid table{width:100%;border-collapse:collapse;font-size:13px}.pd-grid td{padding:3px 4px;border-bottom:1px solid rgba(201,160,90,.15);vertical-align:top}.pd-grid td:first-child{color:var(--parch-dim);white-space:nowrap}.pd-grid td small{display:block;color:var(--parch-dim);font-size:11.5px}.pd-grid td .ic{width:15px;height:15px;vertical-align:-3px}
+.pd-blds{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:4px}.pd-b{display:flex;align-items:center;gap:5px;font-size:12px;padding:2px 4px;border:1px solid rgba(201,160,90,.2);border-radius:3px}.pd-b.off{opacity:.38}.pd-b img,.pd-b svg{width:24px;height:24px;flex:none}.pd-b span{flex:1}.pd-b b{color:#fff3d6}
+.pd-nb{display:flex;flex-wrap:wrap;gap:4px}.pd-grid p{font-size:13px;margin:2px 0}
+.worthbox .gbtn{margin-left:auto}
 #loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--f-italic);font-style:italic;font-size:20px;color:var(--ink);background:#d9c9a3;z-index:30}
 /* pantallas medianas y celular */
 @media (max-width:1100px){.miniwrap{display:none}.cmds{max-width:58%}}
@@ -2549,7 +2564,7 @@ const SND = (() => {
 const VIEW = (() => { try { return { style: 'clasico', ...JSON.parse(localStorage.getItem('coronas-view') || '{}') }; } catch (e) { return { style: 'clasico' }; } })();
 const polView = () => VIEW.style === 'politico';
 const valView = () => VIEW.style === 'valor';
-function setMapStyle(s) { VIEW.style = s; try { localStorage.setItem('coronas-view', JSON.stringify(VIEW)); } catch (e) { } tintDirty = true; SND.play('click'); renderPanel(); const zv = document.getElementById('zval'); if (zv) zv.classList.toggle('on', s === 'valor'); if (s === 'valor') toast('Vista de valor: cuanto más oscuro y más estrellas, más vale conquistar esa provincia.', 'good', false); }
+function setMapStyle(s) { VIEW.style = s; try { localStorage.setItem('coronas-view', JSON.stringify(VIEW)); } catch (e) { } tintDirty = true; SND.play('click'); renderPanel(); const zv = document.getElementById('zval'); if (zv) zv.classList.toggle('on', s === 'valor'); if (s === 'valor') toast('Vista de valor: cuanto más oscura la provincia, más vale conquistarla.', 'good', false); }
 
 // ---------- Niebla de guerra / mapa oculto ----------
 let VIS = null, visKey = '', fogCv = null, fogCtx = null, fogAcc = 9;
@@ -3487,14 +3502,12 @@ function render() {
     if (mini) cityMini(ctx, p, p.x, p.y - 2);
     else if (p.capital) capIcon(ctx, p, p.x, p.y - 2, Math.pow(k, 0.4) / k * 1.15);
     else if (p.city) town(ctx, p.x, p.y - 2, Math.pow(k, 0.4) / k * 1.45, p.owner === 'neutral' ? '#d8c7a0' : '#efe3c6', p.id);
-    const vstar = p.owner !== state.player && (showAll || (valView() ? worthStars(p) >= 4 : showCity && (p.city || p.capital)));
-    if (!p.capital && !(showAll || (showCity && p.city))) { if (vstar) worthMark(ctx, p, p.x, p.y + 12 * Math.pow(k, 0.4) / k, fsz * 1.25); continue; }
+    if (!p.capital && !(showAll || (showCity && p.city))) continue;
     const fz = p.capital ? fsz * 1.18 : p.city ? fsz * 1.06 : fsz, ly = mini ? p.y - 2 - cityR(p) * 0.95 - 8 * Math.pow(k, 0.4) / k : p.y - (p.capital ? 22 : p.city ? 17 : 14) * Math.pow(k, 0.4) / k * 1.0;
     ctx.font = `${fz}px "IM Fell English SC", Georgia, serif`;
     ctx.lineWidth = fz * 0.3; ctx.strokeStyle = 'rgba(238,226,198,0.92)'; ctx.strokeText(p.name, p.x, ly); ctx.fillStyle = '#2a1d10'; ctx.fillText(p.name, p.x, ly);
     { const wk = WONDERS.find(k => p.b[k]); if (wk) wonderMark(ctx, p.x + ctx.measureText(p.name).width / 2 + fz * 0.9, ly - fz * 0.05, fz * 0.7); }
     if (p.capital && p.owner !== 'neutral') capStar(ctx, p.x - ctx.measureText(p.name).width / 2 - fz * 0.85, ly - fz * 0.05, fz * 0.75, fcol(p.owner), p.owner === state.player);
-    if (vstar) worthMark(ctx, p, p.x, ly + fz * (p.ruin ? 1.9 : 1.0), fz * (valView() ? 1.2 : 0.95));
     if (p.ruin) { ctx.font = `italic ${fz * 0.78}px "IM Fell English", Georgia, serif`; ctx.lineWidth = fz * 0.25; ctx.strokeText('ruinas del Pacto', p.x, ly + fz * 0.95); ctx.fillText('ruinas del Pacto', p.x, ly + fz * 0.95); }
     if (p.owner === state.player && p.queue.length) { const q = p.queue[0]; const w = 24 / Math.pow(k, 0.6), bx = p.x - w / 2, by = ly - fz * 0.95; ctx.fillStyle = 'rgba(42,29,16,0.8)'; ctx.fillRect(bx, by, w, 3.2 / Math.pow(k, 0.6)); ctx.fillStyle = '#f1c75b'; ctx.fillRect(bx, by, w * (1 - q.left / q.total), 3.2 / Math.pow(k, 0.6)); }
     if (p.siege && canSee(p.id)) { const w = 30 / Math.pow(k, 0.6), bx = p.x - w / 2, by = p.y + 34 / Math.pow(k, 0.6); ctx.fillStyle = 'rgba(42,29,16,0.85)'; ctx.fillRect(bx, by, w, 4 / Math.pow(k, 0.6)); ctx.fillStyle = fcol(p.siege.f === 'umbral' ? 'umbral' : p.siege.f); ctx.fillStyle = p.siege.f === 'umbral' ? '#c0392b' : fcol(p.siege.f); ctx.fillRect(bx, by, w * (1 - p.siege.left / p.siege.total), 4 / Math.pow(k, 0.6)); }
@@ -4066,7 +4079,58 @@ const endPtr = e => {
 cv.addEventListener('pointerup', endPtr);
 cv.addEventListener('pointercancel', e => { pointers.delete(e.pointerId); pinch = null; drag = null; lasso = null; });
 cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0016)); }, { passive: false });
-cv.addEventListener('mouseleave', () => tip.hidden = true);
+cv.addEventListener('mouseleave', e => { if (e.relatedTarget && tip.contains(e.relatedTarget)) return; tip.hidden = true; tipProv = -1; });
+tip.addEventListener('mouseleave', e => { if (e.relatedTarget === cv) return; tip.hidden = true; tipProv = -1; });
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-det]'); if (!b) return; e.stopPropagation(); SND.play('click'); tip.hidden = true; tipProv = -1; showProvDetail(+b.dataset.det); }, true);
+// ---------- Ficha flotante de provincia (al pasar el ratón) y detalle completo ----------
+let tipProv = -1;
+function plainTip() { if (tip.classList.contains('pcard')) { tip.classList.remove('pcard'); tipProv = -1; } }
+const valLab = n => ['Poco valiosa', 'Modesta', 'Buena', 'Muy valiosa', 'Joya del reino'][n - 1];
+function provTip(id, sx, sy) {
+  const p = P(id);
+  if (tipProv === id && !tip.hidden) return; // queda quieta mientras sigues en la misma provincia, para poder llegar a «Ver detalles»
+  tipProv = id; tip.classList.add('pcard');
+  const pr = provProd(p), dep = DEPOSITS[id], see = canSee(id), di = defInfo(p, p.owner === state.player ? null : state.player), n = worthStars(p), w = worthParts(p);
+  const own = p.owner === 'neutral' ? 'Neutral' : F[p.owner].name;
+  tip.innerHTML = `<div class="pc-h">${p.owner !== 'neutral' ? `<span class="shield" style="background:${rgb(p.owner)}">${embSvg(p.owner)}</span>` : ''}<div><b>${esc(p.name)}</b><small>${esc(own)} · ${TER[p.terrain].n}${p.capital ? ' · capital' : p.city ? ' · ciudad' : ''}${p.coast ? ' · costa' : ''}</small></div></div>
+    <div class="pc-val v${n}"><b>${valLab(n)}</b> · valor ${w.total}</div>
+    <div class="pc-res">${RES.map(k => `<span title="${RES_N[k]} por día">${ico(k)}${Math.round(pr[k] * 4)}</span>`).join('')}<span title="Población (miles)">${ico('pop')}${(p.pop ?? 0).toFixed(1)}</span></div>
+    <div class="pc-row">${ico('def')}Defensa ${di.lvl} ×${di.mult.toFixed(2)}${di.walls ? ` · murallas ${di.walls}` : ''}${see ? ` · guarnición ${Math.round(di.gar)}` : ' · guarnición sin ver'}</div>
+    ${dep || p.trait ? `<div class="pc-row">${dep ? esc(DEP_N[dep]) : ''}${dep && p.trait ? ' · ' : ''}${p.trait ? `<span style="color:${(TRAITS[p.trait].good ? '#8fc36a' : '#e0715a')}">${esc(TRAITS[p.trait].n)}</span>` : ''}</div>` : ''}
+    ${p.siege ? `<div class="pc-row warn">Asediada por ${esc(fname(p.siege.f))}</div>` : ''}
+    <button class="gbtn gold small" data-det="${id}">Ver detalles</button>`;
+  tip.hidden = false;
+  tip.style.left = Math.max(4, Math.min(sx + 10, viewW - tip.offsetWidth - 6)) + 'px'; tip.style.top = Math.max(4, Math.min(sy + 10, viewH - tip.offsetHeight - 6)) + 'px';
+}
+function showProvDetail(id) {
+  const p = P(id), me = state.player, mine = p.owner === me, see = canSee(id), pr = provProd(p), dep = DEPOSITS[id], w = worthParts(p), n = worthStars(p);
+  const di = defInfo(p, mine ? null : me), mult = 1 + 0.4 * (p.b.prod || 0), base = TER[p.terrain].p || {};
+  let el = document.getElementById('pdet');
+  if (!el) { el = document.createElement('div'); el.id = 'pdet'; document.body.appendChild(el); el.addEventListener('click', e => { if (e.target === el || e.target.closest('[data-x]')) el.hidden = true; }); document.addEventListener('keydown', e => { if (e.key === 'Escape') el.hidden = true; }); }
+  const row = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`;
+  const why = k => { const o = [k === 'piedra' ? 'base 3' : 'base 6']; if (base[k]) o.push(`terreno +${Math.round(base[k] * 6 * mult)}`); if (dep === k) o.push(`${DEP_N[dep].toLowerCase()} +${Math.round(DEP_V[dep] * mult * 4)}`); if (k === 'oro' && p.capital) o.push('capital +16'); else if (k === 'oro' && p.city) o.push('ciudad +10'); if (k === 'grano' && p.capital) o.push('capital +8'); else if (k === 'grano' && p.city) o.push('ciudad +6'); if (k === 'oro' && p.ruin) o.push('ruinas +12'); if (p.b.prod && (base[k] || dep === k)) o.push(`granjas y talleres ×${mult.toFixed(1)}`); if (p.trait === 'fertil' && k === 'grano') o.push('fértil ×1.5'); if (p.trait === 'arido' && k === 'grano') o.push('árido ×0.6'); if (p.trait === 'santuario' && k === 'oro') o.push('santuario +12'); if (p.trait === 'bandidos' && k === 'oro') o.push('bandidos −12'); if (p.trait === 'pantano') o.push('pantano ×0.75'); if (k === 'oro' && p.b.mercado) o.push(`mercado +${Math.round(12 * p.b.mercado * mult)}`); if (k === 'oro' && p.owner !== 'neutral' && hasWonder(p.owner, 'coloso')) o.push('coloso ×1.3'); const rc = RACE(p.owner), rb = { marcas: ['grano', '×1.25'], durn: ['hierro', '×1.5'], myrr: ['oro', '×1.5'], thalyr: ['madera', '×1.25'] }[rc]; if (rb && rb[0] === k) o.push(`pueblo del dueño ${rb[1]}`); return o.join(' · '); };
+  const blds = Object.keys(BLD).filter(k => k !== 'ciudad' && (!BLD[k].wonder && !BLD[k].capSuper || p.b[k]));
+  const here = see ? armiesAt(id).filter(seeArmy) : [];
+  const nb = GEO.adj[id].map(j => P(j)).filter(q => q && !q.sea).map(q => `<button class="chipbtn" data-det="${q.id}" style="--fc:${q.owner === 'neutral' ? '#8a7d66' : rgb(q.owner)}">${esc(q.name)}</button>`).join('');
+  const seas = GEO.adj[id].filter(j => j >= NL).map(j => esc(P(j).name)).join(', ');
+  el.innerHTML = `<div class="frame pdcard" role="dialog" aria-label="Detalle de ${esc(p.name)}">
+    <button class="pdx" data-x aria-label="Cerrar">✕</button>
+    <div class="pd-h">${p.owner !== 'neutral' ? `<span class="shield big" style="background:${rgb(p.owner)}">${embSvg(p.owner)}</span>` : ''}<div><h2>${esc(p.name)}</h2><p>${p.owner === 'neutral' ? 'Neutral' : esc(F[p.owner].name)}${mine ? ' (tuya)' : p.owner !== 'neutral' ? ` · relación: ${rel(me, p.owner).st}` : ''} · ${TER[p.terrain].n}${p.capital ? ' · capital' : p.city ? ' · ciudad' : ' · aldea'}${p.coast ? ' · costa' : ' · interior'}${p.island ? ' · isla' : ''}${p.ruin ? ' · ruinas del Pacto' : ''}</p></div></div>
+    <div class="pd-val v${n}"><b>${valLab(n)}</b> · valor ${w.total}<small>producción ${w.prod} · población ${w.pop}${w.seat ? ` · ${p.capital ? 'capital' : 'ciudad'} ${w.seat}` : ''}${w.won ? ` · maravilla ${w.won}` : ''}${w.bld ? ` · edificios ${w.bld}` : ''}</small></div>
+    <div class="pd-grid">
+      <section><h3>Recursos por día</h3><table>${RES.map(k => row(`${ico(k)} ${RES_N[k]}`, `<b>+${Math.round(pr[k] * 4)}</b><small>${why(k)}</small>`)).join('')}</table><p class="hint">Si cambia de dueño, el bono del pueblo cambia por el del nuevo reino.</p></section>
+      <section><h3>Población</h3><table>${row('Habitantes', `<b>${(p.pop ?? 0).toFixed(1)} mil</b> de ${popCap(p)} mil`)}${row('Crecimiento', `${(popGrowth(p) * 24).toFixed(1)} mil por día`)}${row('Velocidad de obras y reclutas', `×${popSpeed(p).toFixed(2)}`)}${!isCity(p) ? row('Fundar ciudad', (p.pop ?? 0) >= CITY_POP ? 'tiene habitantes suficientes' : `necesita ${CITY_POP} mil`) : ''}</table>
+        <h3>Defensa</h3><table>${row('Nivel', `<b>${di.lvl}</b> ×${di.mult.toFixed(2)}`)}${row('Terreno', `×${di.terr.toFixed(2)}${p.trait === 'paso' ? ' · paso estratégico' : ''}`)}${row('Murallas', di.walls ? `nivel ${di.walls}${di.links ? ` · ${di.links} vecinas compartidas` : ''}${di.superm ? ' · supermuralla' : ''}` : 'ninguna')}${row('Guarnición', see ? Math.round(di.gar) : 'no la ves (niebla)')}${row(mine ? 'Un asedio tardaría' : 'Tu asedio tardaría', fmtH(di.siegeH))}${p.siege ? row('Asedio en curso', `${esc(fname(p.siege.f))} · cae en ${fmtH(p.siege.left / (p.siege.r || 1))}`) : ''}</table></section>
+      <section><h3>Edificios</h3><div class="pd-blds">${blds.map(k => { const l = bLvl(p, k); return `<div class="pd-b${l ? '' : ' off'}" title="${esc(BLD[k].d)}">${bIco(k, Math.max(1, l))}<span>${BLD[k].n}</span><b>${BLD[k].max > 1 ? `${l}/${BLD[k].max}` : l ? 'sí' : 'no'}</b></div>`; }).join('')}</div>
+        ${mine && p.queue.length ? `<h3>En cola</h3><p>${p.queue.map(q => q.kind === 'unit' ? `${q.n} ${U[q.t].n.toLowerCase()}` : BLD[q.k].n).join(', ')} · lo primero listo en ${fmtH(p.queue[0].left)}</p>` : ''}</section>
+      <section><h3>Rasgos</h3><table>${row('Yacimiento', dep ? `${esc(DEP_N[dep])}: +${DEP_V[dep] * 4} de ${RES_N[dep].toLowerCase()} por día` : 'ninguno')}${row('Rasgo', p.trait ? `<span style="color:${(TRAITS[p.trait].good ? '#8fc36a' : '#e0715a')}">${esc(TRAITS[p.trait].n)}</span>: ${esc(TRAITS[p.trait].d)}` : 'ninguno')}${seas ? row('Mares', seas) : ''}</table>
+        <h3>Tropas aquí</h3><p>${!see ? 'No ves lo que pasa en esta provincia.' : here.length ? here.map(a => `${a.f === 'neutral' ? 'Neutrales' : esc(F[a.f].name)}: ${UT.filter(k => a.u[k] >= 0.5).map(k => Math.ceil(a.u[k]) + ' ' + U[k].n.toLowerCase()).join(', ')}`).join('<br>') : 'Ninguna.'}</p>
+        <h3>Vecinas</h3><div class="pd-nb">${nb}</div></section>
+    </div>
+    <div class="btns"><button class="gbtn" data-x>Cerrar</button><button class="gbtn gold" id="pdGo">Ir a la provincia</button></div></div>`;
+  el.hidden = false;
+  el.querySelector('#pdGo').addEventListener('click', () => { el.hidden = true; selProv = id; selArmy = -1; centerOn(p.x, p.y); tintDirty = true; renderPanel(); });
+}
 document.getElementById('zin').addEventListener('click', () => zoomAt(viewW / 2, viewH / 2, 1.5));
 document.getElementById('zout').addEventListener('click', () => zoomAt(viewW / 2, viewH / 2, 1 / 1.5));
 document.getElementById('zfit').addEventListener('click', () => { cam.z = zMin; centerOn(W / 2, H / 2); });
@@ -4104,7 +4168,7 @@ function hover(sx, sy) {
       else if (!previewPath) text = `${q.name} · no hay camino${noSeaWhy(mineSel)}`;
       else { text = `Enviar a ${q.name} · llega en ${fmtH(etaOf({ ...mineSel, path: previewPath }))}`;
         if (!q.sea && q.owner !== state.player) { const di = defInfo(q, state.player), ap = power(mineSel.u, null, 'atk', state.player, false) * (0.4 + 0.6 * (mineSel.mor ?? 1)); text += ` · defensa ${di.lvl} ×${di.mult.toFixed(2)}${di.walls ? ` · murallas ${di.walls}` : ''}${di.superm ? ' + supermuralla' : ''} · guarnición ${Math.round(di.gar)} contra tu ataque ${Math.round(ap)}${di.gar > ap * 1.2 ? ' ⚠' : ''}`; } }
-      tip.hidden = false; tip.textContent = text;
+      plainTip(); tip.hidden = false; tip.textContent = text;
       tip.style.left = Math.min(sx + 14, viewW - tip.offsetWidth - 6) + 'px'; tip.style.top = Math.min(sy + 14, viewH - 30) + 'px';
       cv.style.cursor = 'crosshair'; return;
     }
@@ -4113,9 +4177,9 @@ function hover(sx, sy) {
   else if (depAt(sx, sy)) { const id = depAt(sx, sy), p = P(id), r = DEPOSITS[id]; text = `${DEP_N[r]} en ${p.name}: +${DEP_V[r]} de ${RES_N[r].toLowerCase()} cada 6 h (+${DEP_V[r] * 4} por día), más con granjas y talleres`; }
   else if (traitAt(sx, sy) >= 0) { const p = P(traitAt(sx, sy)), t = TRAITS[p.trait]; text = `${t.n} en ${p.name}: ${t.d}`; }
   else if ((() => { const [x, y] = toWorld(sx, sy), id = placeAt(x, y); return id >= 0 && !known(id); })()) text = 'Tierra sin explorar';
-  else { const [x, y] = toWorld(sx, sy), id = placeAt(x, y); if (id >= NL) { const z = P(id); text = `${z.name} · ${z.lake ? 'lago navegable' : 'zona de mar'}`; } else if (id >= 0) { const p = P(id), dep = DEPOSITS[id]; text = `${p.name} · ${p.owner === 'neutral' ? 'Neutral' : F[p.owner].name} · ${TER[p.terrain].n}${dep ? ' · ' + DEP_N[dep] : ''}${p.trait ? ' · ' + TRAITS[p.trait].n : ''} · defensa ${DEF_LVL(defMult(p))}${p.b.muro ? ` (murallas ${p.b.muro})` : ''}`; } }
-  if (!text) { tip.hidden = true; return; }
-  tip.hidden = false; tip.textContent = text;
+  else { const [x, y] = toWorld(sx, sy), id = placeAt(x, y); if (id >= NL) { const z = P(id); text = `${z.name} · ${z.lake ? 'lago navegable' : 'zona de mar'}`; } else if (id >= 0) { provTip(id, sx, sy); cv.style.cursor = selArmy >= 0 ? 'crosshair' : ''; return; } }
+  if (!text) { plainTip(); tip.hidden = true; return; }
+  plainTip(); tip.hidden = false; tip.textContent = text;
   tip.style.left = Math.min(sx + 14, viewW - tip.offsetWidth - 6) + 'px'; tip.style.top = Math.min(sy + 14, viewH - 30) + 'px';
   cv.style.cursor = a ? 'pointer' : (selArmy >= 0 ? 'crosshair' : '');
 }
@@ -4274,12 +4338,12 @@ function worthMark(c, p, x, y, sz) {
 }
 // cuadro de valor en la ficha de la provincia: qué ganas si la conquistas
 function worthHtml(p, mine) {
-  const n = worthStars(p), w = worthParts(p), stars = `<span class="wstars s${n}">${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i></span>`;
+  const n = worthStars(p), w = worthParts(p);
   const lab = ['Poco valiosa', 'Modesta', 'Buena', 'Muy valiosa', 'Joya del reino'][n - 1];
   const why = [w.prod ? `producción ${w.prod}` : '', w.pop ? `población ${w.pop}` : '', w.seat ? (p.capital ? 'capital' : 'ciudad') + ' ' + w.seat : '', w.won ? 'maravilla ' + w.won : '', w.bld ? 'edificios ' + w.bld : ''].filter(Boolean).join(' · ');
   const di = mine ? null : defInfo(p, state.player), hard = di ? ['Débil', 'Media', 'Fuerte', 'Muy fuerte', 'Inexpugnable'].indexOf(di.lvl) : 0;
   const verdict = mine ? '' : n >= 4 && hard <= 1 ? '<b class="good">Objetivo ideal: vale mucho y está poco defendida.</b>' : n >= 4 ? '<b>Vale mucho, pero prepárate para un asedio.</b>' : n <= 2 && hard >= 2 ? '<b class="warn">Cuesta más de lo que vale.</b>' : '';
-  return `<div class="worthbox" title="Valor ${w.total}: ${esc(why)}. Las estrellas comparan esta provincia con todas las del mapa.">${stars}<span><b>${lab}</b> · valor ${w.total}</span><small>${esc(why)}</small>${verdict ? `<small>${verdict}</small>` : ''}</div>`;
+  return `<div class="worthbox v${n}" title="Valor ${w.total}: ${esc(why)}. Comparado con todas las provincias del mapa."><span><b>${lab}</b> · valor ${w.total}</span><button class="gbtn small" data-det="${p.id}">Ver detalles</button><small>${esc(why)}</small>${verdict ? `<small>${verdict}</small>` : ''}</div>`;
 }
 function defHtml(p) {
   if (p.sea) return '';
