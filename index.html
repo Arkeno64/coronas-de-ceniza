@@ -444,6 +444,7 @@ img.bimg{border-radius:50%;object-fit:cover;filter:drop-shadow(0 2px 3px rgba(0,
 .capopt:hover .capimg img{filter:none;transform:scale(1.04)}
 .capopt{overflow:hidden}
 .factions.caps{grid-template-columns:repeat(2,1fr)}@media (max-width:620px){.factions.caps{grid-template-columns:1fr}.capimg{height:110px}}
+.aname{display:flex;align-items:center;gap:6px}.aname .renbtn{font-size:.8em;opacity:.6;padding:0 4px}.aname .renbtn:hover{opacity:1}.aninp{font:inherit;font-size:.9em;background:#1c1610;color:#f0e2c0;border:1px solid #b08a4a;border-radius:4px;padding:2px 6px;width:min(240px,60vw)}
 </style>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>
@@ -590,6 +591,8 @@ img.bimg{border-radius:50%;object-fit:cover;filter:drop-shadow(0 2px 3px rgba(0,
 let W = 3000, H = 2100, RS = 0.75, GW = W * RS, GH = H * RS, MS = 1;
 const HUGE_BIT = 0x80000000;
 const isHugeSeed = s => (s >>> 0) >= HUGE_BIT;
+const MIX_BIT = 0x40000000; // reinos en lugares al azar
+const isMixSeed = s => !!((s >>> 0) & MIX_BIT);
 function setWorldSize(huge) { MS = huge ? Math.sqrt(3) : 1; RS = huge ? 0.55 : 0.75; W = Math.round(3000 * MS); H = Math.round(2100 * MS); GW = Math.round(W * RS); GH = Math.round(H * RS); }
 const UT = ['lan', 'arq', 'cab', 'gua', 'tra', 'gal', 'nav', 'lev'];
 const LANDU = ['lan', 'arq', 'cab', 'gua'], SHIPU = ['tra', 'gal', 'nav', 'lev'];
@@ -666,8 +669,14 @@ const REGIONS = [[150, 260, 800, 1780, ['thalyr', 'eldwen']], [1060, 330, 2150, 
 function genShape() {
   const r = mulberry32(WSEED * 7 + 1), R = (a, b) => a + r() * (b - a);
   LANDS.length = FAULTS.length = LAKES.length = 0;
-  for (const f in HOME0) HOMES[f] = [HOME0[f][0] + R(-70, 70), HOME0[f][1] + R(-60, 60)];
-  for (const [x0, y0, x1, y1, fs] of REGIONS) {
+  // reinos mezclados (Emiliano 2026-12-03): cada reino ocupa un lugar al azar; la Hueste de Umbral siempre en el este.
+  // Solo con MIX_BIT en la semilla, así las partidas guardadas antes conservan su mapa.
+  const slots = Object.keys(HOME0).filter(f => f !== 'umbral'), who = {}; // who[lugar] = reino que lo ocupa
+  for (const f of Object.keys(HOME0)) who[f] = f;
+  if (isMixSeed(WSEED)) { const q = mulberry32(WSEED * 13 + 5), pf = slots.slice(); for (let i = pf.length - 1; i > 0; i--) { const j = Math.floor(q() * (i + 1)); [pf[i], pf[j]] = [pf[j], pf[i]]; } slots.forEach((sl, i) => { who[sl] = pf[i]; }); }
+  for (const sl in HOME0) { const j = [R(-70, 70), R(-60, 60)]; HOMES[who[sl]] = [HOME0[sl][0] + j[0], HOME0[sl][1] + j[1]]; }
+  for (const [x0, y0, x1, y1, fs0] of REGIONS) {
+    const fs = fs0.map(sl => who[sl]);
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = x1 - x0, h = y1 - y0;
     LANDS.push([cx, cy, w * 0.36, h * 0.36, 1, R(-0.2, 0.2)]);
     for (const f of fs) LANDS.push([HOMES[f][0], HOMES[f][1], R(190, 260), R(160, 220), 1, R(0, 3.14)]);
@@ -700,7 +709,7 @@ function genShape() {
   FAULTS.push({ t: 'rift', a: [R(880, 940), 80], b: [R(900, 960), 1950], w: R(50, 65), k: 1.35 });
   FAULTS.push({ t: 'rift', a: [R(2240, 2290), 150], b: [R(2250, 2310), 1800], w: R(45, 58), k: 1.35 });
   // arco de islas del sur, alrededor de Saltmar
-  const [sx, sy] = HOMES.saltmar; LANDS.push([sx, sy, R(170, 210), R(70, 90), 1.1, R(-0.4, 0.1)]);
+  const [sx, sy] = HOMES[who.saltmar]; LANDS.push([sx, sy, R(170, 210), R(70, 90), 1.1, R(-0.4, 0.1)]);
   let ax = 1150 + R(0, 120);
   while (ax < 2800) { const ay = 1960 - (ax - 1150) * R(0.08, 0.16) + R(-50, 50); if (Math.abs(ax - sx) > 260) LANDS.push([ax, ay, R(60, 150), R(25, 55), 1.1, R(-0.6, 0.3)]); ax += R(170, 300); }
   // islas sueltas del norte y los bordes
@@ -1022,12 +1031,16 @@ function giveXp(list, kills) {
   const n = list.reduce((t, a) => t + count(a.u), 0); if (!n || !(kills > 0)) return;
   for (const a of list) {
     const before = vetLvl(a); a.xp = (a.xp || 0) + kills * count(a.u) / n; const after = vetLvl(a);
-    if (after > before && isHuman(a.f)) { const p = P(a.at); addLog(`Tu ejército${p ? ' en ' + p.name : ''} sube a nivel ${after}: +${Math.round(VET_BONUS * (after - 1) * 100)} % de ataque y defensa${after >= 5 ? ', y aguanta mejor la moral lejos de casa' : ''}.`, 'good', a.f); }
+    if (after > before && isHuman(a.f)) { const p = P(a.at); addLog(`${armyName(a)}${p ? ' en ' + p.name : ''} sube a nivel ${after}: +${Math.round(VET_BONUS * (after - 1) * 100)} % de ataque y defensa${after >= 5 ? ', y aguanta mejor la moral lejos de casa' : ''}.`, 'good', a.f); }
   }
 }
 // al juntar ejércitos la experiencia se promedia según las tropas (los reclutas nuevos la diluyen)
 function mixXp(x, y) { const cx = count(x.u), cy = count(y.u); x.xp = cx + cy > 0 ? ((x.xp || 0) * cx + (y.xp || 0) * cy) / (cx + cy) : 0; }
-function newArmy(f, at, u) { const a = { id: state.nextId++, f, u: { ...zero(), ...u }, at, from: null, to: null, prog: 0, path: [] }; state.armies.push(a); return a; }
+// nombres de ejércitos (Emiliano 2026-12-03): «3.ª Legión», cada reino con su palabra; se pueden renombrar
+const ARMY_NOUN = { aldric: 'Legión', varn: 'Mesnada', thalyr: 'Guardia', eldwen: 'Compañía', khardun: 'Hueste', durnhal: 'Falange', myrr: 'Compañía', saltmar: 'Escuadra', umbral: 'Horda' };
+function autoArmyName(f) { state.armyN = state.armyN || {}; const n = state.armyN[f] = (state.armyN[f] || 0) + 1; return `${n}.ª ${ARMY_NOUN[f] || 'Compañía'}`; }
+function armyName(a) { if (!a.name) a.name = autoArmyName(a.f); return a.name; }
+function newArmy(f, at, u) { const a = { id: state.nextId++, f, u: { ...zero(), ...u }, at, from: null, to: null, prog: 0, path: [] }; a.name = autoArmyName(f); state.armies.push(a); return a; }
 
 function newGame(player, opt) {
   state = { v: 5, seed: WSEED, time: 0, speed: 1, player, opt: { fog: false, hidden: false, ...(opt || {}) }, seen: {}, provs: [], armies: [], factions: {}, rel: {}, log: [], proposals: [], asked: {}, over: null, nextId: 1, timers: { ai: {}, dip: 6, spawn: 6, check: 1 } };
@@ -1327,7 +1340,9 @@ const TECH = {
 for (const k in TECH) { const T = TECH[k], c = T.cost; for (const r in c) c[r] = Math.round(c[r] * (r === 'oro' ? 7 : 6) / 5) * 5; if (!c.grano) c.grano = 80 * T.tier; }
 // cada investigación terminada encarece las siguientes un 50 %
 const techCost = (f, k) => { const n = Object.keys((state.factions[f] && state.factions[f].tech) || {}).length, c = {}; for (const r in TECH[k].cost) c[r] = Math.round(TECH[k].cost[r] * (1 + 0.5 * n) / 5) * 5; return c; };
-for (const k in TECH) TECH[k].t = Math.round(TECH[k].t * 1.4);
+// investigación lenta (Emiliano 2026-12-03): 4 veces más larga, y cada investigación terminada alarga las siguientes un 15 %
+for (const k in TECH) TECH[k].t = Math.round(TECH[k].t * 1.4 * 4);
+const techTime = (f, k) => Math.round(TECH[k].t * (1 + 0.15 * techN(f)));
 const BRANCH = { eco: 'Economía'
 , ind: 'Industria', mil: 'Ejército', log: 'Logística', uni: 'Única del reino' };
 const techFor = (f, k) => !TECH[k].only || TECH[k].only === f;
@@ -1342,7 +1357,7 @@ function techState(f, k) {
 }
 function startResearch(f, k) {
   const fs = state.factions[f]; if (fs.study || techState(f, k) !== 'libre' || !afford(fs.res, techCost(f, k))) return false;
-  pay(fs.res, techCost(f, k)); fs.study = { k, left: TECH[k].t, total: TECH[k].t }; return true;
+  pay(fs.res, techCost(f, k)); const t = techTime(f, k); fs.study = { k, left: t, total: t }; return true;
 }
 // Consejo del erudito: qué investigar ahora según la situación del reino
 function techAdvice(f) {
@@ -2208,6 +2223,7 @@ function runCmd(f, c) {
   switch (c.k) {
     case 'move': { const a = A(c.a); if (!a) return false; if (c.chain && (a.at === null || a.path.length || (a.ord && a.ord.length))) { a.ord = a.ord || []; if (a.ord.length >= 8) return false; a.ord.push(c.dest); return true; } a.ord = []; return orderMove(a, c.dest); }
     case 'stop': { const a = A(c.a); if (!a) return false; a.path = []; a.ord = []; return true; }
+    case 'rename': { const a = A(c.a), n = String(c.n || '').replace(/[<>]/g, '').trim().slice(0, 32); if (!a) return false; a.name = n || autoArmyName(f); return true; }
     case 'clearord': { const a = A(c.a); if (!a) return false; a.ord = []; return true; }
     case 'split': { const a = A(c.a); if (!a || a.at === null) return false; return splitArmy(a, 0.5); }
     case 'merge': {
@@ -4269,7 +4285,7 @@ function hover(sx, sy) {
       cv.style.cursor = 'crosshair'; return;
     }
   } else previewDest = -2;
-  if (a) text = `${fname(a.f) === 'los neutrales' ? 'Guarnición neutral' : 'Ejército de ' + F[a.f].name} · ${UT.filter(k => a.u[k] >= 0.5).map(k => Math.ceil(a.u[k]) + ' ' + U[k].n.toLowerCase()).join(', ')}`;
+  if (a) text = `${fname(a.f) === 'los neutrales' ? 'Guarnición neutral' : (F[a.f] && a.f !== 'neutral' ? esc(armyName(a)) + ' de ' : 'Ejército de ') + (F[a.f] ? F[a.f].name : '')} · ${UT.filter(k => a.u[k] >= 0.5).map(k => Math.ceil(a.u[k]) + ' ' + U[k].n.toLowerCase()).join(', ')}`;
   if (a) { if (vetLvl(a) > 1) text += ` · nivel ${vetLvl(a)}`; }
   else if (depAt(sx, sy)) { const id = depAt(sx, sy), p = P(id), r = DEPOSITS[id]; text = `${DEP_N[r]} en ${p.name}: +${DEP_V[r]} de ${RES_N[r].toLowerCase()} cada 6 h (+${DEP_V[r] * 4} por día), más con granjas y talleres`; }
   else if (traitAt(sx, sy) >= 0) { const p = P(traitAt(sx, sy)), t = TRAITS[p.trait]; text = `${t.n} en ${p.name}: ${t.d}`; }
@@ -4364,7 +4380,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const rgb = f => fcol(f);
 const BLD_ICO = { atalaya: 'tower', supermuro: 'w-bastion', supercuartel: 'gua', superastillero: 'lev', prod: 'prod', mercado: 'scales', muro: 'muro', cuartel: 'cuartel', establo: 'cab', ciudad: 'castle', puerto: 'anchor', biblio: 'w-biblio', santua: 'w-santua', coloso: 'w-coloso', bastion: 'w-bastion' };
 const bIco = (k, l) => { const mx = BLD[k] ? BLD[k].max : 5; let lv = l ? Math.max(1, Math.min(l, mx)) : 1; if (mx > 1 && mx < 5) lv = Math.round(1 + (lv - 1) * 4 / (mx - 1)); if (BLDIMG[k + '-' + lv]) k = k + '-' + lv; return BLDIMG[k] ? `<img class="ic bimg" src="${BLDIMG[k]}" alt="">` : ico(BLD_ICO[k.replace(/-\d$/, '')]); };
-const fmtH = h => h < 1 ? Math.max(1, Math.round(h * 60)) + ' min' : (h < 10 ? h.toFixed(1).replace('.0', '') : Math.round(h)) + ' h';
+const fmtH = h => h < 1 ? Math.max(1, Math.round(h * 60)) + ' min' : h >= 48 ? (Math.round(h / 12) / 2).toString().replace('.5', ',5') + ' días' : (h < 10 ? h.toFixed(1).replace('.0', '') : Math.round(h)) + ' h';
 const ico = (id, cls = '') => `<svg class="ic ${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 const popHtml = (p, t, n) => `<span class="cst ${popOk(p, t, n) ? '' : 'no'}" title="Población que consume">${ico('pop')}${+popNeed(t, n).toFixed(1)}</span>`;
 function costHtml(c, res) { return Object.keys(c).map(k => `<span class="cst ${res[k] < c[k] ? 'no' : ''}">${ico(k)}${Math.round(c[k])}</span>`).join(''); }
@@ -4454,6 +4470,7 @@ function defHtml(p) {
     <span>${ico('cat')}Asedio ${fmtH(di.siegeH)}${att && di.eng ? ` (con ${di.eng} máquinas)` : ''}</span></div>`;
 }
 function renderSel() {
+  { const ae = document.activeElement; if (ae && ae.classList && ae.classList.contains('aninp')) return; } // no pisar el nombre mientras se escribe
   const me = state.player, fs = state.factions[me];
   const a = state.armies.find(x => x.id === selArmy && x.f === me);
   if (selArmy >= 0 && !a) selArmy = -1;
@@ -4479,7 +4496,7 @@ function renderSel() {
     const engTxt = a.eng || a.engB ? ` · ${ico('cat')} ${a.eng || 0} máquinas de asedio${a.engB ? ` (otra lista en ${fmtH(a.engB)})` : ''}` : '';
     const ordTxt = a.ord && a.ord.length ? ` · luego ${a.ord.map(i => esc(P(i).name)).join(' → ')} <button class="linkbtn" data-act="clearord">quitar</button>` : '';
     portrait = `<div class="portrait" style="--fc:${rgb(a.f)}">${ico(dominant(a.u), 'big')}<span class="plabel">${Math.ceil(count(a.u))}</span>${vetLvl(a) > 1 ? `<span class="vetbadge l${vetLvl(a)}">${vetLvl(a)}</span>` : ''}</div>`;
-    info = `<div class="ttl"><h2>Ejército de ${esc(F[me].name.replace('Casa ', '').replace('Clanes de ', '').replace('Liga de ', '').replace('Hueste de ', ''))}</h2><p>${loc}${embTxt}${fighting ? ' · <b class="warn">en batalla</b>' : ''}${morTxt}${engTxt}${ordTxt}</p></div>
+    info = `<div class="ttl"><h2 class="aname"><span>${esc(armyName(a))}</span><button class="linkbtn renbtn" data-act="rename" title="Cambiar el nombre del ejército">✎</button></h2><p>${loc}${embTxt}${fighting ? ' · <b class="warn">en batalla</b>' : ''}${morTxt}${engTxt}${ordTxt}</p></div>
       <div class="stack">${UT.filter(k => !isShip(k) || a.u[k] >= 0.5).map(k => `<div class="stk ${a.u[k] < 0.5 ? 'off' : ''}" title="${U[k].n}">${ico(k)}<b>${Math.ceil(a.u[k] - 0.001)}</b></div>`).join('')}
       <div class="stat" title="Ataque${afloat(a) ? ' en el mar' : ''}">${ico('atk')}<b>${Math.round(power(a.u, null, 'atk', a.f, afloat(a)) * vetMult(a))}</b></div><div class="stat" title="Defensa">${ico('def')}<b>${Math.round(power(a.u, null, 'def', a.f, afloat(a)) * vetMult(a))}</b></div></div>
       ${vetHtml(a)}
@@ -4550,14 +4567,14 @@ const cmdTile = (act, icon, label, tip, dis = false, on = false) => `<div class=
 function techHtml() {
   const me = state.player, fs = state.factions[me], st = fs.study;
   const adv = techAdvice(me);
-  let h = adv ? `<div class="advice"><span class="ai-ic">${ico('flask')}</span><div><b>Sugerencia del erudito: ${esc(TECH[adv.k].n)}</b><p>Porque ${esc(adv.why)}. ${esc(TECH[adv.k].d)}.</p><p class="cost">${costHtml(techCost(me, adv.k), fs.res)} · ${fmtH(TECH[adv.k].t)}</p></div></div>` : '';
+  let h = adv ? `<div class="advice"><span class="ai-ic">${ico('flask')}</span><div><b>Sugerencia del erudito: ${esc(TECH[adv.k].n)}</b><p>Porque ${esc(adv.why)}. ${esc(TECH[adv.k].d)}.</p><p class="cost">${costHtml(techCost(me, adv.k), fs.res)} · ${fmtH(techTime(me, adv.k))}</p></div></div>` : '';
   h += st ? `<div class="study"><strong>Estudiando: ${esc(TECH[st.k].n)}</strong><span class="pbar"><i style="width:${(1 - st.left / st.total) * 100}%"></i></span><span class="meta">Termina en ${fmtH(st.left)}</span></div>` : '<p class="hint">Elige una investigación. Solo se estudia una a la vez.</p>';
   h += '<div class="tree">';
   for (const br of Object.keys(BRANCH)) {
     h += `<div class="branch"><h4>${BRANCH[br]}</h4>`;
     for (const k of Object.keys(TECH).filter(k => TECH[k].br === br && techFor(me, k)).sort((a, b) => TECH[a].tier - TECH[b].tier)) {
       const T = TECH[k], s = techState(me, k), ok = s === 'libre' && !st && afford(fs.res, techCost(me, k));
-      h += `<div class="tnode ${s}${adv && adv.k === k ? ' sug' : ''}" style="--tier:${T.tier}"><div class="tn1"><b>${esc(T.n)}</b><span class="tier">${adv && adv.k === k ? '<em class="sugtag">Sugerida</em> ' : ''}${'I'.repeat(T.tier)}</span></div><p>${esc(T.d)}</p>${T.req ? `<p class="req">Requiere: ${T.req.map(r => esc(TECH[r].n)).join(' y ')}</p>` : ''}${T.reqN ? `<p class="req">Requiere ${T.reqN} investigaciones terminadas (tienes ${techN(me)})</p>` : ''}${s === 'hecho' ? '<span class="done">Investigado</span>' : s === 'curso' ? '<span class="done">En curso</span>' : `<button class="gbtn${ok ? ' gold' : ''}" data-act="tech" data-k="${k}" ${ok ? '' : 'disabled'}>${costHtml(techCost(me, k), fs.res)} · ${fmtH(T.t)}</button>`}</div>`;
+      h += `<div class="tnode ${s}${adv && adv.k === k ? ' sug' : ''}" style="--tier:${T.tier}"><div class="tn1"><b>${esc(T.n)}</b><span class="tier">${adv && adv.k === k ? '<em class="sugtag">Sugerida</em> ' : ''}${'I'.repeat(T.tier)}</span></div><p>${esc(T.d)}</p>${T.req ? `<p class="req">Requiere: ${T.req.map(r => esc(TECH[r].n)).join(' y ')}</p>` : ''}${T.reqN ? `<p class="req">Requiere ${T.reqN} investigaciones terminadas (tienes ${techN(me)})</p>` : ''}${s === 'hecho' ? '<span class="done">Investigado</span>' : s === 'curso' ? '<span class="done">En curso</span>' : `<button class="gbtn${ok ? ' gold' : ''}" data-act="tech" data-k="${k}" ${ok ? '' : 'disabled'}>${costHtml(techCost(me, k), fs.res)} · ${fmtH(techTime(me, k))}</button>`}</div>`;
     }
     h += '</div>';
   }
@@ -4607,7 +4624,7 @@ function vetHtml(a) {
 }
 function armiesHtml() {
   const mine = state.armies.filter(x => x.f === state.player);
-  return mine.map(x => `<div class="realm"><span class="medal" style="--fc:${rgb(x.f)}">${ico(dominant(x.u))}</span><div class="info"><strong>${Math.ceil(count(x.u))} tropas${vetLvl(x) > 1 ? ` <span class="vetbadge l${vetLvl(x)}">${vetLvl(x)}</span>` : ''}</strong><span class="meta">${unitsTxt(x.u)}<br>${x.at !== null ? (x.path.length ? 'Parte hacia ' + esc(P(x.path[x.path.length - 1]).name) : 'En ' + esc(P(x.at).name)) : 'Marcha a ' + esc(P(x.path.length ? x.path[x.path.length - 1] : x.to).name) + ' · ' + fmtH(etaOf(x))}</span></div><button class="gbtn" data-act="selarmy" data-id="${x.id}">Elegir</button></div>`).join('') || '<p class="hint">No tienes ejércitos.</p>';
+  return mine.map(x => `<div class="realm"><span class="medal" style="--fc:${rgb(x.f)}">${ico(dominant(x.u))}</span><div class="info"><strong>${esc(armyName(x))} · ${Math.ceil(count(x.u))} tropas${vetLvl(x) > 1 ? ` <span class="vetbadge l${vetLvl(x)}">${vetLvl(x)}</span>` : ''}</strong><span class="meta">${unitsTxt(x.u)}<br>${x.at !== null ? (x.path.length ? 'Parte hacia ' + esc(P(x.path[x.path.length - 1]).name) : 'En ' + esc(P(x.at).name)) : 'Marcha a ' + esc(P(x.path.length ? x.path[x.path.length - 1] : x.to).name) + ' · ' + fmtH(etaOf(x))}</span></div><button class="gbtn" data-act="selarmy" data-id="${x.id}">Elegir</button></div>`).join('') || '<p class="hint">No tienes ejércitos.</p>';
 }
 function rankHtml() {
   const me = state.player, r = ranking(), N = NL, caps = state.provs.filter(p => p.capital);
@@ -4700,6 +4717,9 @@ document.addEventListener('click', ev => {
   const a = state.armies.find(x => x.id === selArmy);
   const bp = b.dataset.p !== undefined ? P(+b.dataset.p) : P(selProv);
   if (act === 'mapstyle') { setMapStyle(b.dataset.k); return; }
+  if (act === 'rename' && a) { const h = b.closest('h2'); if (!h || h.querySelector('input')) return; const inp = document.createElement('input'); inp.className = 'aninp'; inp.maxLength = 32; inp.value = armyName(a); h.innerHTML = ''; h.appendChild(inp); inp.focus(); inp.select();
+    let done = false; const fin = ok => { if (done) return; done = true; inp.classList.remove('aninp'); if (ok && inp.value.trim() && inp.value.trim() !== a.name) cmd({ k: 'rename', a: a.id, n: inp.value }); renderPanel(); };
+    inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') fin(true); if (e.key === 'Escape') fin(false); }); inp.addEventListener('blur', () => fin(true)); return; }
   SND.play(act === 'rec' ? 'recruit' : act === 'build' || act === 'eng' ? 'build' : act === 'tech' ? 'research' : act === 'trade' ? 'coin' : act === 'war' || act === 'warmove' ? 'war' : act === 'selarmy' ? 'select' : 'click');
   if (act === 'rec') cmd({ k: 'rec', p: bp.id, t: b.dataset.t, n: +b.dataset.n });
   if (act === 'build') cmd({ k: 'build', p: bp.id, b: b.dataset.k });
@@ -4746,7 +4766,7 @@ function rebuildWorld(seed, then) {
 // tamaño de mapa elegido (se recuerda): el bit alto de la semilla marca el mapa enorme
 let mapHuge = (() => { try { return localStorage.getItem('coronas-mapsize') === 'enorme'; } catch (e) { return false; } })();
 const setMapHuge = v => { mapHuge = !!v; try { localStorage.setItem('coronas-mapsize', v ? 'enorme' : 'estandar'); } catch (e) { } };
-const newSeed = () => { const s = (Math.random() * 1e9) >>> 0; return mapHuge ? (s | HUGE_BIT) >>> 0 : s; };
+const newSeed = () => { const s = ((Math.random() * 1e9) >>> 0) | MIX_BIT; return (mapHuge ? (s | HUGE_BIT) : s) >>> 0; };
 let seedUsed = false;
 
 // ---------- Menú principal ----------
