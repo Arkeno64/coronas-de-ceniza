@@ -2800,11 +2800,12 @@ const SND = (() => {
     src.connect(g); out(g, dest, wet); src.start(t); src.stop(t + len + 0.05);
   }
   // golpe de percusión: una de las variantes del grupo, al azar
-  function hit(grp, t, vol, { rate = 1, dest = epicG, wet = 0.4, len = 0 } = {}) {
+  function hit(grp, t, vol, { rate = 1, dest = epicG, wet = 0.4, len = 0, cresc = false } = {}) {
     const H = HIT[grp]; if (!H) return; vol *= dest === sfxG ? 0.7 : 0.72; const ks = Object.keys(H), buf = H[ks[Math.floor(Math.random() * ks.length)]];
     const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buf; src.playbackRate.value = rate * (0.98 + Math.random() * 0.04); g.gain.value = vol;
-    if (len) { g.gain.setValueAtTime(vol, t + len * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + len); }
-    src.connect(g); out(g, dest, wet); src.start(t); if (len) src.stop(t + len + 0.02);
+    if (cresc) { g.gain.setValueAtTime(vol * 0.08, t); g.gain.linearRampToValueAtTime(vol, t + len); g.gain.linearRampToValueAtTime(0.0001, t + len + 0.08); }
+    else if (len) { g.gain.setValueAtTime(vol, t + len * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + len); }
+    src.connect(g); out(g, dest, wet); src.start(t); if (len) src.stop(t + len + 0.1);
     return buf.duration / rate;
   }
   const at = t0 => ac.currentTime + (t0 || 0);
@@ -2819,8 +2820,8 @@ const SND = (() => {
   // melodía (mi): w flauta irlandesa · v voz solista · r trompas · u trombones y chelos una octava abajo · s violines · f flauta · fin: x platillo · R redoble · g gong al empezar
   const THEMES = {
     marcha: { n: 'La marcha de las coronas', bpm: 76, beats: 4, secs: [
-      { L: 'bCD', d: .5, ch: 'Dm Dm Bb C', end: 'R' },
-      { L: 'bpoD', d: .7, mi: 'ru', ch: 'Dm Bb F C Dm Gm Bb A', m: ['D4:2 A4:2', 'Bb4:1.5 A4:.5 G4:1 F4:1', 'A4:2 C5:2', 'G4:4', 'D4:2 A4:1 D5:1', 'D5:1.5 C5:.5 Bb4:2', 'G4:1 Bb4:1 D5:2', 'C#5:4'] },
+      { L: 'Sh', d: .55, mi: 'r', ch: 'Dm Dm Bb C', m: ['D4:2 A4:2', 'A4:4', 'Bb4:1.5 A4:.5 G4:2', 'G4:2 -:2'], end: 'T' },
+      { L: 'bpod', d: .75, mi: 'ru', g: 1, ch: 'Dm Bb F C Dm Gm Bb A', m: ['D4:2 A4:2', 'Bb4:1.5 A4:.5 G4:1 F4:1', 'A4:2 C5:2', 'G4:4', 'D4:2 A4:1 D5:1', 'D5:1.5 C5:.5 Bb4:2', 'G4:1 Bb4:1 D5:2', 'C#5:4'] },
       { L: 'bpcotd', d: .88, mi: 'sr', ch: 'Bb F C Dm Gm Bb Asus A', m: ['F5:2 D5:2', 'C5:1 D5:1 F5:2', 'E5:1.5 D5:.5 C5:2', 'D5:4', 'D5:1 G5:1 Bb5:2', 'A5:1.5 G5:.5 F5:1 D5:1', 'E5:4', 'C#5:2 E5:2'], end: 'xR' },
       { L: 'bpcCodB', d: 1, mi: 'sru', ch: 'Dm Bb F C Dm Gm Bb A', m: ['D5:2 A5:2', 'Bb5:1.5 A5:.5 G5:1 F5:1', 'A5:2 C6:2', 'G5:4', 'D5:2 A5:1 D6:1', 'D6:1.5 C6:.5 Bb5:2', 'G5:1 Bb5:1 D6:2', 'C#6:4'], g: 1, end: 'x' },
       { L: 'bpC', d: .45, ch: 'Dm Dm', g: 1 } ] },
@@ -2831,8 +2832,8 @@ const SND = (() => {
       { L: 'hpb', d: .55, mi: 'f', ch: 'G C G D G Em C D', m: ['D5:1 G5:1 A5:1', 'B5:2 G5:1', 'A5:1 G5:1 E5:1', 'D5:3', 'B4:1 D5:1 G5:1', 'G5:1 A5:1 B5:1', 'A5:1.5 G5:.5 F#5:1', 'G5:3'] },
       { L: 'hp', d: .3, ch: 'C G' } ] },
     montanas: { n: 'El paso de las montañas', bpm: 68, beats: 4, secs: [
-      { L: 'bCtD', d: .5, ch: 'Em Em C C' },
-      { L: 'bptD', d: .7, mi: 'ru', ch: 'Em C G D Em C Am B', m: ['E4:3 B4:1', 'C5:2 B4:1 A4:1', 'B4:2 G4:2', 'A4:3 F#4:1', 'E4:2 G4:1 B4:1', 'E5:3 D5:1', 'C5:1 B4:1 A4:2', 'B4:4'] },
+      { L: 'Sh', d: .5, mi: 'f', ch: 'Em Em C C', m: ['E5:3 B4:1', 'B4:4', 'C5:2 B4:1 A4:1', 'B4:4'], end: 'T' },
+      { L: 'bpt', d: .72, mi: 'ru', g: 1, ch: 'Em C G D Em C Am B', m: ['E4:3 B4:1', 'C5:2 B4:1 A4:1', 'B4:2 G4:2', 'A4:3 F#4:1', 'E4:2 G4:1 B4:1', 'E5:3 D5:1', 'C5:1 B4:1 A4:2', 'B4:4'] },
       { L: 'bpcCtd', d: .92, mi: 'sr', ch: 'C D G Em C D B B', m: ['G5:2 E5:2', 'F#5:2 A5:2', 'B5:3 A5:1', 'G5:2 E5:2', 'E5:1 G5:1 C6:2', 'B5:1.5 A5:.5 F#5:2', 'D#5:4', 'F#5:2 D#5:2'], end: 'xR' },
       { L: 'bpcCodB', d: 1, mi: 'sru', ch: 'Em C G D Em C Am B', m: ['E5:3 B5:1', 'C6:2 B5:1 A5:1', 'B5:2 G5:2', 'A5:3 F#5:1', 'E5:2 G5:1 B5:1', 'E6:3 D6:1', 'C6:1 B5:1 A5:2', 'B5:4'], g: 1, end: 'x' },
       { L: 'bpC', d: .45, ch: 'Em Em', g: 1 } ] },
@@ -2915,6 +2916,7 @@ const SND = (() => {
     if (L('C')) for (const m of ch) smp('tb', m, t, hold, 0.085 * d, { a: 0.5, rel: 0.9, wet: 0.8 });
     if (L('o')) { const pat = [r, r + 12, ch[2], r + 12, r, r + 12, ch[2], ch[1] + 12]; for (let i = 0; i < nb * 2; i++) smp('sp', pat[i % 8], t + i * B / 2, B * 0.45, (i % 2 ? 0.16 : 0.24) * d, { a: 0.004, rel: 0.12, wet: 0.35 }); }
     if (L('t')) { for (const m of [r + 12, ch[1] + 12, ch[2] + 12]) smp('tv', m, t, hold, 0.06 * d, { a: 0.25, rel: 0.5, wet: 0.6 }); smp('tc', r, t, hold, 0.1 * d, { a: 0.25, rel: 0.5, wet: 0.5 }); }
+    if (L('S')) { smp('tc', r - 12, t, hold, 0.2 * d, { a: BAR * 0.85, rel: 0.3, wet: 0.5 }); smp('tc', r, t, hold, 0.13 * d, { a: BAR * 0.85, rel: 0.3, wet: 0.5 }); for (const m of [ch[2] + 12, r + 24]) smp('tv', m, t, hold, 0.06 * d, { a: BAR * 0.9, rel: 0.3, wet: 0.7 }); }
     if (L('h')) { const tones = [r + 12, ch[1] + 12, ch[2] + 12, r + 24, ch[1] + 24, ch[2] + 24, r + 24, ch[2] + 12]; for (let i = 0; i < nb * 2; i++) smp('hp', tones[i % tones.length], t + i * B / 2, 2.2, 0.2 * d, { a: 0.003, rel: 0.6, wet: 0.6 }); }
     if (L('k')) { const hits = nb === 3 ? [[0, 1], [1, .45], [2, .55], [2.5, .35]] : [[0, 1], [1.5, .4], [2, .7], [3, .45]]; for (const [b, v] of hits) hit('tk', t + b * B, 0.16 * v * d, { rate: 1.45, wet: 0.3 }); }
     if (L('d')) { const hits = d > 0.95 ? [[0, .75], [1, .3], [1.5, .4], [2, .65], [3, .45], [3.5, .35]] : d > 0.8 ? [[0, .7], [1.5, .35], [2, .6], [3, .4], [3.5, .3]] : [[0, .65], [2, .5], [2.5, .3]]; for (const [b, v] of hits) { hit('tk', t + b * B, 0.5 * v * d, { rate: b ? 1.05 : 0.95, wet: 0.45 }); if (!b) hit('bd', t, 0.35 * d, { wet: 0.4 }); } }
@@ -2931,6 +2933,7 @@ const SND = (() => {
     }
     if (sec.g && barN === 0) hit('gg', t, 0.45 * d, { wet: 0.7 });
     if (last && sec.end) {
+      if (sec.end.includes('T')) hit('tr', t + BAR - 2.6 * B, 1.0 * Math.max(d, .6), { wet: 0.5, len: 2.6 * B, cresc: true }); hit('sw', t + BAR - 2.6 * B, 0.25 * d, { wet: 0.6, len: 2.6 * B, cresc: true });
       if (sec.end.includes('R')) for (let i = 0; i < 8; i++) hit('sn', t + (nb - 2 + i * 0.25) * B, (0.08 + i * 0.03) * Math.max(d, .5), { wet: 0.4 });
       if (sec.end.includes('x')) { const H = HIT.sw; if (H) { const buf = Object.values(H)[0], st = Math.max(t, t + BAR - buf.duration); hit('sw', st, 0.22 * d, { wet: 0.6, len: t + BAR - st + 0.3 }); } hit('cr', t + BAR, 0.16 * d, { wet: 0.7 }); }
     }
