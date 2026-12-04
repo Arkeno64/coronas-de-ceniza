@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Coronas de Ceniza</title><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Coronas"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Valdmora</title><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Coronas"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
 window.PWA = (() => {
   let prompt = null;
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -16,7 +16,7 @@ window.PWA = (() => {
   };
 })();
 </script></head><body>
-<title>Coronas de Ceniza</title>
+<title>Valdmora</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Cinzel:wght@600;700&family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&family=Alegreya+Sans:wght@400;500;700&display=swap">
@@ -332,7 +332,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .ovmenu .mmrail::after{content:'';position:absolute;left:-6px;top:50%;width:11px;height:11px;border-left:1px solid rgba(232,192,106,.7);border-bottom:1px solid rgba(232,192,106,.7);transform:translateY(-50%) rotate(45deg);background:#0b0f18}
 .ovmenu .card.mainmenu{position:relative;z-index:2;max-width:none;width:auto;background:none;border:0;box-shadow:none;padding:clamp(40px,12vh,130px) 24px 24px clamp(96px,9vw,140px);gap:clamp(18px,4vh,40px);align-items:flex-start;min-height:100%;justify-content:flex-start}
 .ovmenu .mmhead{align-items:flex-start;text-align:left}
-.ovmenu .mainmenu h1{display:flex;flex-direction:column;align-items:flex-start;text-align:left;margin:0;font-family:'Cinzel',var(--f-title);font-weight:700;font-size:clamp(40px,5.6vw,84px);line-height:.98;letter-spacing:.01em;background:linear-gradient(180deg,#fbf0d4 0%,#e9d3a2 45%,#b88f4f 100%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 3px 2px rgba(0,0,0,.8)) drop-shadow(0 0 18px rgba(0,0,0,.6))}
+.ovmenu .mainmenu h1{display:flex;flex-direction:column;align-items:flex-start;text-align:left;margin:0;font-family:'Cinzel',var(--f-title);font-weight:700;font-size:clamp(46px,6.6vw,100px);line-height:.98;letter-spacing:.01em;background:linear-gradient(180deg,#fbf0d4 0%,#e9d3a2 45%,#b88f4f 100%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 3px 2px rgba(0,0,0,.8)) drop-shadow(0 0 18px rgba(0,0,0,.6))}
 .ovmenu .mml1{display:flex;align-items:center;gap:.12em}.ovmenu .mml2{white-space:nowrap}
 .ovmenu .mmcrown{width:.95em;height:.95em;color:#e8b743;fill:#e8b743;filter:drop-shadow(0 0 10px rgba(240,190,80,.55));transform:translateY(-.08em)}
 .ovmenu .mmlist{gap:clamp(4px,1vh,10px);align-items:flex-start;margin-top:clamp(4px,2vh,24px)}
@@ -2502,7 +2502,7 @@ const ONLINE = (() => {
 
   // ---------- Pantalla de acceso ----------
   function loginHtml() {
-    return `<div class="card login"><div><h1>Coronas de Ceniza</h1></div>
+    return `<div class="card login"><div><h1>Valdmora</h1></div>
       <p class="lede">Entra con tu cuenta para guardar tus partidas en la nube, sumar puntos y aparecer en el ranking de todos los reinos.</p>
       <button class="gbtn-google" id="gBtn"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Entrar con Google</button>
       <div class="orline"><span>o con tu correo</span></div>
@@ -3995,6 +3995,8 @@ function fleet(c, a, x, y, ss, face, now, mine) {
   }
   ks.forEach((k, i) => {
     const sz = k === 'lev' ? 1.6 : k === 'nav' ? 1.25 : k === 'gal' ? 1 : 0.9, ox = (i - (ks.length - 1) / 2) * ss * 0.8, oy = (i % 2) * ss * 0.3;
+    const im = window.SQUADIMG && a.f !== 'neutral' ? sqImg(a.f, SQ_KEY[k] || k) : null;
+    if (im) { const H = ss * sz * 1.5, W = im.naturalWidth / im.naturalHeight * H, bob = Math.sin(now * 1.5 + i * 1.7) * ss * 0.05; c.save(); c.translate(x + ox * 1.25, y + oy + ss * 0.35 + bob); c.scale(face, 1); c.drawImage(im, -W / 2, -H, W, H); c.restore(); return; }
     ship(c, x + ox, y + oy, ss * sz, face, k === 'tra' ? '#efe6cf' : fc, i === 0 ? flag : null, now + i * 1.7, mine);
     if (k === 'nav' || k === 'lev') ship(c, x + ox - face * ss * 0.25, y + oy, ss * sz * 0.85, face, fc, null, now + 3, false);
     if (k === 'lev') ship(c, x + ox + face * ss * 0.3, y + oy + ss * 0.1, ss * sz * 0.9, face, '#e8c06a', null, now + 5, false);
@@ -4131,9 +4133,41 @@ function drawChip(a, x, y, k, sel, mine, fighting, now) {
   if (fighting) { const pr = (now * 1.6) % 1; ctx.beginPath(); ctx.arc(0, 0, R * (1.1 + pr * 0.9), 0, 7); ctx.strokeStyle = `rgba(214,60,40,${0.9 * (1 - pr)})`; ctx.lineWidth = R * 0.2; ctx.stroke(); }
   if (d.moving && d.hx !== undefined) { const ax = d.hx, ay = d.hy; ctx.beginPath(); ctx.moveTo(ax * R * 1.75, ay * R * 1.75); ctx.lineTo(ax * R * 1.2 - ay * R * 0.42, ay * R * 1.2 + ax * R * 0.42); ctx.lineTo(ax * R * 1.2 + ay * R * 0.42, ay * R * 1.2 - ax * R * 0.42); ctx.closePath(); ctx.fillStyle = mine ? '#f1c75b' : '#efe2c2'; ctx.fill(); ctx.strokeStyle = 'rgba(28,22,16,0.8)'; ctx.lineWidth = R * 0.08; ctx.stroke(); }
   const hit = d.hit ? Math.max(0, 1 - (now - d.hit) * 3) : 0;
-  chessPiece(ctx, dominant(a.u), R, a.f, mine, sel, hit, now + (a.id % 7));
+  if (!(window.SQUADIMG && squadDraw(a, R, d, hit, now))) chessPiece(ctx, dominant(a.u), R, a.f, mine, sel, hit, now + (a.id % 7));
   ctx.restore();
   countPill(a, x, y + R * 1.3, R, mine); engMark(a, x - R * 1.75, y + R * 1.3, R);
+}
+// Escuadrón representativo (vista previa, Emiliano 2026-12-04): hasta 6 figuras según la composición del ejército
+const SQ_KEY = { lan: 'lan', arq: 'arq', cab: 'cab', gua: 'exp', exp: 'cab', bal: 'bal', amo: 'arq', cpe: 'cab', cle: 'cle', tra: 'tra', gal: 'gal', nav: 'nav', bru: 'bru', lev: 'lev' };
+const SQ_IMG = {};
+const sqImg = (f, k) => { const id = f + '-' + k; if (!(id in SQ_IMG)) { const src = SQUADIMG[id] || (k === 'lev' ? SQUADIMG[f + '-nav'] : null); if (src) { const im = new Image(); im.src = src; SQ_IMG[id] = im; } else SQ_IMG[id] = null; } const im = SQ_IMG[id]; return im && im.complete && im.naturalWidth ? im : null; };
+function squadSlots(u) {
+  const ks = Object.keys(u).filter(k => u[k] >= 0.5 && SQ_KEY[k]), tot = ks.reduce((s, k) => s + u[k], 0); if (!tot) return [];
+  const land = ks.filter(k => !isShip(k)), ships = ks.filter(isShip);
+  const n = Math.max(2, Math.min(5, Math.round(Math.sqrt(tot)) + 1)), out = [];
+  const share = (list, m) => { if (!list.length || m <= 0) return; const t = list.reduce((s, k) => s + u[k], 0), q = list.map(k => [k, u[k] / t * m]); q.forEach(e => { const c = Math.max(1, Math.floor(e[1])); e[2] = c; }); let sum = q.reduce((s, e) => s + e[2], 0); q.sort((x, y) => (y[1] - y[2]) - (x[1] - x[2])); while (sum > m) { const e = q.slice().reverse().find(e => e[2] > 1) || q[q.length - 1]; e[2]--; sum--; } let i = 0; while (sum < m) { q[i % q.length][2]++; sum++; i++; } q.sort((x, y) => u[y[0]] - u[x[0]]); for (const [k, , c] of q) for (let j = 0; j < c; j++) out.push(k); };
+  if (ships.length && land.length) { const ns = Math.max(1, Math.min(3, Math.round(n * 0.5))); share(ships, ns); share(land, n - ns); } else share(ships.length ? ships : land, ships.length ? Math.min(3, n) : n);
+  return out;
+}
+function squadDraw(a, R, d, hit, now) {
+  if (!sqImg(a.f, 'std')) return false;
+  const sl = squadSlots(a.u); if (!sl.length) return false;
+  const ships = sl.filter(isShip), land = sl.filter(k => !isShip(k)), flip = d.hx !== undefined ? d.hx < -0.15 : (a.id % 2 === 1);
+  const fig = [];
+  if (ships.length) { const P = [[0, 0.1], [-1.05, -0.35], [1.05, -0.3]]; ships.forEach((k, i) => fig.push([k, P[i][0], P[i][1], 2.3])); }
+  const L = ships.length ? [[-0.55, 0.55], [0.55, 0.6], [0, 0.85], [-1.1, 0.8], [1.1, 0.8]] : [[-0.6, 0.3], [0.6, 0.3], [-1.15, -0.35], [1.15, -0.35], [0, 0.6]];
+  if (!ships.length) fig.push(['std', 0, -0.45, 1.75]);
+  land.forEach((k, i) => { const p = L[i % L.length]; fig.push([k, p[0], p[1], SQ_KEY[k] === 'cab' ? 1.85 : 1.55]); });
+  ctx.save(); if (flip) ctx.scale(-1, 1);
+  ctx.beginPath(); ctx.ellipse(0, R * 0.95, R * 1.75, R * 0.5, 0, 0, 7); ctx.fillStyle = fcol(a.f, 0.45); ctx.fill(); ctx.strokeStyle = fcol(a.f, 0.9); ctx.lineWidth = R * 0.1; ctx.stroke();
+  fig.sort((x, y) => x[2] - y[2]);
+  fig.forEach(([k, x, y, h], i) => {
+    const im = sqImg(a.f, SQ_KEY[k] || k) || sqImg(a.f, 'lan'); if (!im) return;
+    const H = h * R, W = im.naturalWidth / im.naturalHeight * H, bob = d.moving && !isShip(k) ? Math.abs(Math.sin(d.walk * 0.9 + i * 1.7)) * R * 0.12 : isShip(k) ? Math.sin(now * 1.6 + i) * R * 0.06 : 0;
+    ctx.drawImage(im, x * R - W / 2, y * R + R * 0.95 - H - bob, W, H);
+  });
+  if (hit > 0.02) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = hit * 0.5; ctx.beginPath(); ctx.ellipse(0, 0, R * 1.8, R * 1.4, 0, 0, 7); ctx.fillStyle = '#ff5030'; ctx.fill(); }
+  ctx.restore(); return true;
 }
 // Pieza de ajedrez torneada con el color de la casa y un estandarte que ondea
 // lanceros = peón, arqueros = alfil, caballería = caballo
@@ -4335,6 +4369,8 @@ function figSprite(t, f, ph, atk) {
   figArt(g, t, f, fr / 3 - 1, aq / 2); FIG_CACHE.set(key, c); return c;
 }
 function figure(c, t, x, y, s, f, face, ph, atk = 0) {
+  const im = window.SQUADIMG && f !== 'neutral' && SQ_KEY[t] ? sqImg(f, SQ_KEY[t]) : null;
+  if (im) { const H = s * (SQ_KEY[t] === 'cab' ? 1.75 : 1.5), W = im.naturalWidth / im.naturalHeight * H; c.save(); c.translate(x + atk * face * s * 0.15, y + s * 0.38); c.scale(face, 1); c.rotate(ph * 0.04); c.drawImage(im, -W / 2, -H, W, H); c.restore(); return; }
   const spr = figSprite(t, f, ph, atk), k = s / 13;
   c.save(); c.translate(x, y); c.scale(face * k, k); c.drawImage(spr, -13, -19, 28, 24); c.restore();
 }
@@ -5159,7 +5195,7 @@ function showStart() {
   const emb = Array.from({ length: 26 }, () => `<i style="left:${(38 + Math.random() * 60).toFixed(1)}%;bottom:${(Math.random() * 30).toFixed(1)}%;animation-duration:${(5 + Math.random() * 7).toFixed(1)}s;animation-delay:-${(Math.random() * 10).toFixed(1)}s;--dx:${(Math.random() * 80 - 40).toFixed(0)}px;--s:${(0.6 + Math.random() * 1.2).toFixed(2)}"></i>`).join('');
   ov.innerHTML = `<div class="mmbg"><div class="mmstage">${MI.fondo ? `<img class="mmfondo" src="${MI.fondo}" alt="" draggable="false">` : ''}<span class="mmtorchglow"></span>${MI.fuego ? `<img class="mmflame" src="${MI.fuego}" alt="" draggable="false">` : ''}${MI.caballero ? `<img class="mmknight" src="${MI.caballero}" alt="" draggable="false">` : ''}</div><div class="mmshade"></div></div><div class="mmembers" aria-hidden="true">${emb}</div><i class="mmrail" aria-hidden="true"></i>
   <div class="card mainmenu" id="mainMenu">
-    <div class="mmhead"><h1><span class="mml1">Coronas<svg class="mmcrown"><use href="#i-crown"/></svg></span><span class="mml2">de Ceniza</span></h1></div>
+    <div class="mmhead"><h1><span class="mml1">Valdmora<svg class="mmcrown"><use href="#i-crown"/></svg></span></h1></div>
     <nav class="mmlist">${items.map((it, i) => `<button class="mmbtn${i === 0 ? ' prime' : ''}" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b>${it[0] === 'contBtn' || it[0] === 'mpBackBtn' ? `<small>· ${esc(it[2])}</small>` : ''}${it[3] ? '<span class="mmchev">›</span>' : ''}</button>`).join('')}</nav>
     <div id="mmGames" class="mmgames" hidden></div>
     <p class="mmfoot">Flechas para moverte · Enter para elegir</p></div>
@@ -5571,7 +5607,7 @@ const MP = (() => {
     ov.querySelectorAll('[data-team]').forEach(b => b.addEventListener('click', () => pick(null, b.dataset.team)));
     $('#mpLeave').addEventListener('click', () => showMenu());
     if ($('#mpInvite')) $('#mpInvite').addEventListener('click', async () => { const l = inviteLink(room.code), b = $('#mpInvite'); let ok = false; try { await navigator.clipboard.writeText(l); ok = true; } catch (e) { const i = $('#mpLink'); i.select(); try { ok = document.execCommand('copy'); } catch (e2) { } } b.textContent = ok ? '¡Enlace copiado!' : 'Copia el enlace de la izquierda'; setTimeout(() => { if (document.body.contains(b)) b.textContent = 'Invitar: copiar enlace'; }, 2500); });
-    const sh = $('#mpShare'); if (sh) sh.addEventListener('click', () => navigator.share({ title: 'Coronas de Ceniza', text: `Únete a mi partida de Coronas de Ceniza (sala ${room.code})`, url: inviteLink(room.code) }).catch(() => { }));
+    const sh = $('#mpShare'); if (sh) sh.addEventListener('click', () => navigator.share({ title: 'Valdmora', text: `Únete a mi partida de Valdmora (sala ${room.code})`, url: inviteLink(room.code) }).catch(() => { }));
     const go = $('#mpGo'); if (go) go.addEventListener('click', hostStart);
   }
   function pick(fac, team) {

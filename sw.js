@@ -1,4 +1,4 @@
-// Coronas de Ceniza: guarda el juego para abrirlo sin conexión. Siempre intenta la versión nueva primero.
+// Valdmora: guarda el juego para abrirlo sin conexión. Siempre intenta la versión nueva primero.
 const CACHE = 'coronas-v2';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
