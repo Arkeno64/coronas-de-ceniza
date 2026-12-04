@@ -5115,8 +5115,8 @@ function showNewGame() {
   <div class="kwrap"><div class="kplate">Elige tu reino</div><div class="kgrid">${FIDS.filter(f => f !== 'umbral').map(f => `<button class="fac kcard ${f === pick ? 'on' : ''}" data-f="${f}">${PORTRAIT[f] ? `<img src="${PORTRAIT[f]}" alt="" draggable="false">` : ''}<span class="kemb shield" style="background:${rgb(f)}">${embSvg(f)}</span><span class="kname">${esc(F[f].name)}</span></button>`).join('')}<button class="fac kcard krand ${pick === 'random' ? 'on' : ''}" data-f="random"><span class="krq">?</span><span class="kname">Reino al azar</span></button></div>
   <div class="kdetail" id="kDetail">${facDetail(pick)}</div></div>
   <div><h3>Opciones de la partida</h3><div class="gopts">
-    <label><input type="checkbox" id="optFog"><span><b>Niebla de guerra</b><small>Solo ves a los otros reinos cerca de tus provincias y ejércitos, o con atalayas.</small></span></label>
-    <label><input type="checkbox" id="optHidden"><span><b>Mapa oculto</b><small>El mapa empieza a oscuras y se descubre a medida que exploras.</small></span></label></div></div>
+    <label><input type="checkbox" id="optFog" checked><span><b>Niebla de guerra</b><small>Solo ves a los otros reinos cerca de tus provincias y ejércitos, o con atalayas.</small></span></label>
+    <label><input type="checkbox" id="optHidden" checked><span><b>Mapa oculto</b><small>El mapa empieza a oscuras y se descubre a medida que exploras.</small></span></label></div></div>
   <div><h3>Modo de juego</h3><div class="gopts">
     <label><input type="radio" name="spMode" value="real" checked><span><b>Tiempo real</b><small>El reloj corre solo y puedes pausarlo o acelerarlo cuando quieras.</small></span></label>
     <label><input type="radio" name="spMode" value="turns"><span><b>Por turnos</b><small>El reloj está quieto mientras das órdenes. Al terminar el turno pasan <select id="spTurnH"><option value="6" selected>6 horas</option><option value="12">12 horas</option><option value="24">1 día</option></select> y se vuelve a pausar.</small></span></label></div></div>
@@ -5276,7 +5276,7 @@ const MP = (() => {
           <label class="mprow"><span>Modo</span><select id="mpMode"><option value="pvp">${MODES.pvp}</option><option value="coop">${MODES.coop}</option><option value="teams">${MODES.teams}</option></select></label>
           <label class="mprow"><span>Mapa</span><select id="mpSize"><option value="std"${mapHuge ? '' : ' selected'}>Estándar</option><option value="huge"${mapHuge ? ' selected' : ''}>Enorme (3 veces más grande)</option></select></label>
           <label class="mprow"><span>Jugadores</span><select id="mpMax">${FIDS.slice(2).map((_, i) => `<option value="${i + 2}"${i + 2 === 4 ? ' selected' : ''}>${i + 2} jugadores</option>`).join('')}</select></label>
-          <div class="gopts"><label><input type="checkbox" id="mpFog"><span><b>Niebla de guerra</b></span></label><label><input type="checkbox" id="mpHidden"><span><b>Mapa oculto</b></span></label><label><input type="checkbox" id="mpPub" checked><span><b>Sala pública</b><small>Aparece en el buscador de salas. Si la desmarcas, solo entra quien tenga el código.</small></span></label></div>
+          <div class="gopts"><label><input type="checkbox" id="mpFog" checked><span><b>Niebla de guerra</b></span></label><label><input type="checkbox" id="mpHidden" checked><span><b>Mapa oculto</b></span></label><label><input type="checkbox" id="mpPub" checked><span><b>Sala pública</b><small>Aparece en el buscador de salas. Si la desmarcas, solo entra quien tenga el código.</small></span></label></div>
           <div class="btns"><button class="btn" id="mpCreate">Crear sala</button></div>
         </div>
         <div class="mpbox"><h3>Unirse</h3>
