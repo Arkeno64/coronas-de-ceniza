@@ -446,6 +446,9 @@ img.bimg{border-radius:50%;object-fit:cover;filter:drop-shadow(0 2px 3px rgba(0,
 .factions.caps{grid-template-columns:repeat(2,1fr)}@media (max-width:620px){.factions.caps{grid-template-columns:1fr}.capimg{height:110px}}
 .aname{display:flex;align-items:center;gap:6px}.aname .renbtn{font-size:.8em;opacity:.6;padding:0 4px}.aname .renbtn:hover{opacity:1}.aninp{font:inherit;font-size:.9em;background:#1c1610;color:#f0e2c0;border:1px solid #b08a4a;border-radius:4px;padding:2px 6px;width:min(240px,60vw)}
 .krand{display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#3a2c1a,#14100b)}.krand .krq{font:700 64px/1 Cinzel,serif;color:#e8c06a;text-shadow:0 0 18px rgba(232,192,106,.5)}.krandemb{display:flex;align-items:center;justify-content:center;background:#3a2c1a;color:#e8c06a;font:700 30px Cinzel,serif}
+.perstag{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid rgba(232,192,106,.5);border-radius:9px;font:600 10px/16px inherit;letter-spacing:.04em;color:#e8c06a;vertical-align:middle;cursor:help}
+.pnav{display:flex;align-items:center;gap:8px}.navbtn{width:28px;height:28px;flex:none;display:inline-flex;align-items:center;justify-content:center;padding:0;border:1px solid rgba(232,192,106,.55);border-radius:6px;background:linear-gradient(#3a2c1a,#1f170f);color:#f0d48a;font:700 20px/1 serif;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.4)}.navbtn:hover{background:linear-gradient(#5a4226,#2c2015);color:#fff}.navn{font:500 11px/1 inherit;color:#b8a27a;letter-spacing:.03em;margin-left:2px}
+@media (hover:none){.navbtn{width:34px;height:34px}}
 </style>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>
@@ -597,7 +600,9 @@ const isMixSeed = s => !!((s >>> 0) & MIX_BIT);
 function setWorldSize(huge) { MS = huge ? Math.sqrt(3) : 1; RS = huge ? 0.55 : 0.75; W = Math.round(3000 * MS); H = Math.round(2100 * MS); GW = Math.round(W * RS); GH = Math.round(H * RS); }
 const UT = ['lan', 'arq', 'cab', 'gua', 'tra', 'gal', 'nav', 'lev'];
 const LANDU = ['lan', 'arq', 'cab', 'gua'], SHIPU = ['tra', 'gal', 'nav', 'lev'];
-const isShip = t => t === 'tra' || t === 'gal' || t === 'nav' || t === 'lev';
+const EXTRA_U = []; // tipos de unidad agregados por una extensión (vista previa de unidades nuevas); vacío en la versión publicada
+const xsum = (u, f) => { let s = 0; for (const k of EXTRA_U) if (u[k]) s += u[k] * f(U[k], k); return s; };
+const isShip = t => SHIPU.includes(t);
 const RES = ['grano', 'madera', 'hierro', 'oro', 'piedra'];
 const RES_N = { grano: 'Grano', madera: 'Madera', hierro: 'Hierro', oro: 'Oro', piedra: 'Piedra' };
 const RES_C = { grano: '#d9b44a', madera: '#8a6a3e', hierro: '#9aa3a8', oro: '#f0cf6a', piedra: '#b5ab98' };
@@ -1013,11 +1018,12 @@ const hostile = (a, b) => a !== b && rel(a, b).st === 'guerra';
 function canAttack(f, q) { return q.owner !== f && (q.owner === 'neutral' || rel(f, q.owner).st === 'guerra'); }
 function passable(f, q) { return q.owner === f || canAttack(f, q) || rel(f, q.owner).st === 'alianza'; }
 const owned = f => state.provs.filter(p => p.owner === f);
-const count = u => u.lan + u.arq + u.cab + (u.gua || 0) + (u.tra || 0) + (u.gal || 0) + (u.nav || 0) + (u.lev || 0);
-const landN = u => u.lan + u.arq + u.cab;
-const shipN = u => (u.tra || 0) + (u.gal || 0) + (u.nav || 0) + (u.lev || 0);
-const capOf = u => (u.tra || 0) * 6 + (u.nav || 0) * 2 + (u.gal || 0) + (u.lev || 0) * 4;
-const zero = () => ({ lan: 0, arq: 0, cab: 0, gua: 0, tra: 0, gal: 0, nav: 0, lev: 0 });
+const count = u => u.lan + u.arq + u.cab + (u.gua || 0) + (u.tra || 0) + (u.gal || 0) + (u.nav || 0) + (u.lev || 0) + (EXTRA_U.length ? xsum(u, () => 1) : 0);
+const landN = u => u.lan + u.arq + u.cab + (EXTRA_U.length ? xsum(u, (T, k) => isShip(k) ? 0 : 1) : 0);
+const shipN = u => (u.tra || 0) + (u.gal || 0) + (u.nav || 0) + (u.lev || 0) + (EXTRA_U.length ? xsum(u, (T, k) => isShip(k) ? 1 : 0) : 0);
+const capOf = u => (u.tra || 0) * 6 + (u.nav || 0) * 2 + (u.gal || 0) + (u.lev || 0) * 4 + (EXTRA_U.length ? xsum(u, (T, k) => isShip(k) ? T.cap || 0 : 0) : 0);
+let ZT = null; // plantilla de ejército vacío (se rehace si se agregan tipos de unidad)
+const zero = () => { if (!ZT || ZT.n !== UT.length) ZT = { n: UT.length, o: Object.fromEntries(UT.map(k => [k, 0])) }; return { ...ZT.o }; };
 const rnd = (a, b) => a + Math.random() * (b - a);
 const turnEq = () => Math.floor(state.time / 6) + 1;
 
@@ -1044,7 +1050,7 @@ function armyName(a) { if (!a.name) a.name = autoArmyName(a.f); return a.name; }
 function newArmy(f, at, u) { const a = { id: state.nextId++, f, u: { ...zero(), ...u }, at, from: null, to: null, prog: 0, path: [] }; a.name = autoArmyName(f); state.armies.push(a); return a; }
 
 function newGame(player, opt) {
-  state = { v: 5, seed: WSEED, time: 0, speed: 1, player, opt: { fog: false, hidden: false, ...(opt || {}) }, seen: {}, provs: [], armies: [], factions: {}, rel: {}, log: [], proposals: [], asked: {}, over: null, nextId: 1, timers: { ai: {}, dip: 6, spawn: 6, check: 1 } };
+  state = { v: 5, seed: WSEED, time: 0, speed: 1, player, opt: { fog: false, hidden: false, ...(opt || {}) }, seen: {}, provs: [], armies: [], factions: {}, rel: {}, log: [], proposals: [], asked: {}, over: null, nextId: 1, pers: null, timers: { ai: {}, dip: 6, spawn: 6, check: 1 } }; state.pers = assignPers();
   SEEDS.forEach((s, i) => {
     const [name, x, y, terrain, owner, cap, ruin, , island, city0] = s;
     const city = !!city0 && owner === 'neutral'; // cada reino arranca solo con su capital como ciudad
@@ -1144,7 +1150,7 @@ function provProd(p) {
 }
 function upkeepOf(f) {
   let g = 0;
-  for (const a of state.armies) if (a.f === f) g += a.u.lan + a.u.arq + a.u.cab * 2 + (a.u.gua || 0) * 2.5 + a.u.tra * 0.5 + a.u.gal + a.u.nav * 1.5 + (a.u.lev || 0) * 3;
+  for (const a of state.armies) if (a.f === f) g += a.u.lan + a.u.arq + a.u.cab * 2 + (a.u.gua || 0) * 2.5 + a.u.tra * 0.5 + a.u.gal + a.u.nav * 1.5 + (a.u.lev || 0) * 3 + (EXTRA_U.length ? xsum(a.u, T => T.upk || 1) : 0);
   return g * (f === 'umbral' ? 0.4 : 0.5) * (has(f, 'intend') ? 0.75 : 1) * (has(f, 'u_hues') ? 0.5 : 1);
 }
 // por 6 horas
@@ -1264,7 +1270,7 @@ function buildCost(p, k) {
 const buildTime = (p, k) => BLD[k].time(bLvl(p, k)) * (has(p.owner, 'mamp') ? 0.75 : 1) * (has(p.owner, 'u_yunq') ? 0.6 : 1);
 const afford = (res, c) => Object.keys(c).every(k => res[k] >= c[k] - 1e-9);
 const pay = (res, c) => { for (const k in c) res[k] -= c[k]; };
-const canRecruit = (p, t) => t === 'gua' ? !!p.b.supercuartel : t === 'lev' ? !!p.b.superastillero || ((p.b.puerto || 0) >= 2 && p.owner !== 'neutral' && has(p.owner, 'u_levi')) : isShip(t) ? (p.b.puerto || 0) >= (t === 'nav' ? 2 : 1) : (p.capital || (!!p.b.cuartel && isCity(p))) && (t !== 'cab' || p.capital || !!p.b.establo);
+const canRecruit = (p, t) => U[t] && U[t].req ? U[t].req(p) : t === 'gua' ? !!p.b.supercuartel : t === 'lev' ? !!p.b.superastillero || ((p.b.puerto || 0) >= 2 && p.owner !== 'neutral' && has(p.owner, 'u_levi')) : isShip(t) ? (p.b.puerto || 0) >= (t === 'nav' ? 2 : 1) : (p.capital || (!!p.b.cuartel && isCity(p))) && (t !== 'cab' || p.capital || !!p.b.establo);
 const queuedBuild = (p, k) => p.queue.some(q => q.kind === 'build' && q.k === k);
 function queueUnit(f, p, t, n) {
   const c = unitCost(f, t, n); if (!afford(state.factions[f].res, c) || !canRecruit(p, t) || p.owner !== f || !popOk(p, t, n)) return false;
@@ -1398,7 +1404,7 @@ function aiResearch(f) {
   const fs = state.factions[f]; if (fs.study) return;
   const adv = Math.random() < 0.5 ? techAdvice(f) : null;
   if (adv) { const c = techCost(f, adv.k); if (Object.keys(c).every(r => fs.res[r] - c[r] >= 40)) { startResearch(f, adv.k); return; } }
-  const pref = AI_PERS[f].pref, opts = Object.keys(TECH).filter(k => techState(f, k) === 'libre');
+  const pref = persOf(f).pref, opts = Object.keys(TECH).filter(k => techState(f, k) === 'libre');
   opts.sort((a, b) => (TECH[a].tier - (TECH[a].br === pref ? 1 : 0) + Math.random()) - (TECH[b].tier - (TECH[b].br === pref ? 1 : 0) + Math.random()));
   for (const k of opts.slice(0, 2)) { const c = techCost(f, k); if (Object.keys(c).every(r => fs.res[r] - c[r] >= 40)) { startResearch(f, k); return; } }
 }
@@ -1457,7 +1463,7 @@ function visibleSet(f) {
   const fr = friendsOf(f), vis = new Uint8Array(GEO.adj.length), q = [];
   const seed = (id, r) => { if (id == null || id < 0) return; if (vis[id] < r + 1) { vis[id] = r + 1; q.push(id); } };
   for (const p of state.provs) if (fr.includes(p.owner)) seed(p.id, p.b.atalaya ? ATALAYA_R : p.capital ? 2 : 1);
-  for (const a of state.armies) if (fr.includes(a.f)) { seed(a.at !== null ? a.at : a.to, 1); if (a.at === null) seed(a.from, 1); }
+  for (const a of state.armies) if (fr.includes(a.f)) { const vr = Math.max(1, ...UT.filter(k => U[k].vision && a.u[k] > 0.01).map(k => U[k].vision)); seed(a.at !== null ? a.at : a.to, vr); if (a.at === null) seed(a.from, 1); }
   for (let i = 0; i < q.length; i++) { const id = q[i], r = vis[id] - 1; if (r <= 0) continue; for (const n of GEO.adj[id]) if (vis[n] < r) { vis[n] = r; q.push(n); } }
   return vis;
 }
@@ -1512,14 +1518,16 @@ function aiEngines() {
   }
 }
 const cap1 = s => s[0].toUpperCase() + s.slice(1);
-function sumU(list) { const t = zero(); for (const a of list) for (const k of UT) t[k] += a.u[k]; return t; }
+function sumU(list) { const t = zero(); for (const a of list) for (const k of UT) t[k] += a.u[k] || 0; return t; }
 // el daño cae sobre los barcos en el mar y sobre las tropas en tierra
+// unidades de apoyo con 'heal' reducen las bajas del ejército (hasta el tope de su tipo)
+function healOf(a) { let red = 0; const n = count(a.u) || 1; for (const k of UT) if (U[k].heal && a.u[k] > 0.01) red = Math.max(red, Math.min(U[k].heal, U[k].heal * a.u[k] * 8 / n)); return 1 - red; }
 function applyDamage(list, lost, sea = false) {
   const s = sumU(list), grp = sea ? SHIPU : LANDU;
   let ks = grp.filter(k => s[k] > 0.01); if (!ks.length) ks = UT;
   const tot = ks.reduce((t, k) => t + s[k], 0); if (tot <= 0) return;
   const fr = Math.min(1, lost / tot);
-  for (const a of list) for (const k of ks) a.u[k] = Math.max(0, a.u[k] * (1 - fr));
+  for (const a of list) { const h = healOf(a); for (const k of ks) a.u[k] = Math.max(0, a.u[k] * (1 - fr * h)); }
   return tot * fr; // bajas causadas
 }
 const armySpeed = a => { const ks = LANDU.filter(k => a.u[k] > 0.01); return (ks.length ? Math.min(...ks.map(k => U[k].spd), 1.7) : 1) * (a.eng ? 0.8 : 1); };
@@ -1622,9 +1630,15 @@ function splitArmy(a, fr) {
   if (count(u) < 1) { for (const k of UT) a.u[k] += u[k]; return null; }
   const b = newArmy(a.f, a.at, u); b.xp = a.xp || 0; return b;
 }
+// ejércitos por provincia, recalculado una vez por cuadro (antes se filtraba la lista entera por cada ejército)
+let APOS = null;
+function armiesHere(id) {
+  if (!APOS || APOS.t !== state.time || APOS.n !== state.armies.length || APOS.s !== state) { const m = new Map(); for (const b of state.armies) if (b.at !== null) { let l = m.get(b.at); if (!l) m.set(b.at, l = []); l.push(b); } APOS = { t: state.time, n: state.armies.length, s: state, m }; }
+  return APOS.m.get(id) || [];
+}
 function armyPos(a) {
   if (a.at !== null) {
-    const p = P(a.at), here = state.armies.filter(b => b.at === a.at), i = here.indexOf(a), n = here.length;
+    const p = P(a.at), here = armiesHere(a.at), i = here.indexOf(a), n = here.length;
     if (n === 1) return [p.x, p.y + 15];
     const ang = -Math.PI / 2 + (i / n) * Math.PI * 2, r = 13 + n * 1.5;
     return [p.x + Math.cos(ang) * r, p.y + 15 + Math.sin(ang) * r * 0.75];
@@ -1826,7 +1840,7 @@ function umbralSpawn() {
 }
 
 // ---------- Fuerza y diplomacia ----------
-const armyPow = u => u.lan * 4 + u.arq * 3.5 + u.cab * 4.5 + (u.gua || 0) * 8 + (u.gal || 0) * 2 + (u.nav || 0) * 3 + (u.lev || 0) * 6 + (u.tra || 0) * 0.3;
+const armyPow = u => (u.lan || 0) * 4 + (u.arq || 0) * 3.5 + (u.cab || 0) * 4.5 + (u.gua || 0) * 8 + (u.gal || 0) * 2 + (u.nav || 0) * 3 + (u.lev || 0) * 6 + (u.tra || 0) * 0.3 + (EXTRA_U.length ? xsum(u, T => T.pow || 4) : 0);
 function strength(f) { let s = 0; for (const a of state.armies) if (a.f === f) s += armyPow(a.u); return s; }
 function borders(a, b) { return state.provs.some(p => p.owner === a && GEO.adj[p.id].some(n => n < NL && P(n).owner === b)); }
 function declareWar(a, b) {
@@ -1883,15 +1897,22 @@ function diplomacyTick() {
     for (const b of FIDS) {
       if (b === a || b === 'umbral' || !state.factions[b].alive) continue;
       const pl = isHuman(b) ? b : null;
-      if (b !== pl && a > b) continue;
-      const r = rel(a, b), dur = state.time - r.since;
-      if (r.st === 'guerra' && dur >= 72) {
-        if (b === pl) { if (strength(a) < strength(pl) * 0.85 && Math.random() < 0.35 && !state.proposals.some(p => p.from === a && p.to === b)) { state.proposals.push({ from: a, to: b, kind: 'paz', t: state.time }); addLog(`${F[a].name} te ofrece la paz. Respóndele en la pestaña Reinos.`, 'me', b); } }
-        else if (Math.random() < 0.15) makePeace(a, b);
-      } else if (r.st === 'paz' && day() >= (b === pl ? 6 : 4) + AI_PERS[a].calma && borders(a, b)) {
-        const late = freeLeft < 12, strong = strength(a) > strength(b) * (late ? 1.12 : 1.4), distracted = borders(a, 'umbral') && strength('umbral') > strength(a) * 1.3;
-        if (strong && !distracted && r.op < 35 && Math.random() < 0.035 * AI_PERS[a].agr * (late ? 3 : 1) * (kin(a, b) ? 0.3 : 1)) declareWar(a, b);
-        else if (b === pl && evalAlliance(a, pl) && Math.random() < 0.12 && !state.proposals.some(p => p.from === a && p.to === b)) { state.proposals.push({ from: a, to: b, kind: 'alianza', t: state.time }); addLog(`${F[a].name} te ofrece una alianza. Respóndele en la pestaña Reinos.`, 'me', b); }
+      const r = rel(a, b), dur = state.time - r.since, PA0 = persOf(a);
+      if (r.st === 'guerra' && (b === pl || a < b) && dur >= (PA0.peace >= 0.4 ? 60 : PA0.peace < 0.1 ? 120 : 84)) {
+        if (b === pl) { if (strength(a) < strength(pl) * (PA0.peace >= 0.4 ? 1 : 0.85) && state.time - (r.propT || -99) > 48 && Math.random() < Math.min(0.9, 0.35 * PA0.peace / 0.15) && (r.propT = state.time) && !state.proposals.some(p => p.from === a && p.to === b)) { state.proposals.push({ from: a, to: b, kind: 'paz', t: state.time }); addLog(`${F[a].name} te ofrece la paz. Respóndele en la pestaña Reinos.`, 'me', b); } }
+        else if (Math.random() < (PA0.peace + persOf(b).peace) / 4) makePeace(a, b);
+      } else if (r.st === 'paz' && day() >= (b === pl ? 6 : 4) + persOf(a).calma && dur >= 120 + 48 * persOf(a).calma && borders(a, b)) {
+        const PA = persOf(a), late = freeLeft < 12, busyB = FIDS.some(g => g !== a && g !== b && g !== 'umbral' && state.factions[g].alive && rel(b, g).st === 'guerra');
+        let thr = PA.warTh * (late ? 0.8 : 1), pr = 0.035 * PA.agr * (late ? 3 : 1) * (kin(a, b) ? 0.3 : 1) * (b === pl ? 1 : 0.5);
+        if (PA.vulture && busyB) { thr *= 0.75; pr *= 3; }
+        if (PA.valc && P(VALCORONA).owner === b) { thr *= 0.85; pr *= 2; }
+        const allyAtWar = FIDS.some(g => g !== a && g !== b && state.factions[g].alive && rel(a, g).st === 'alianza' && rel(g, b).st === 'guerra');
+        if (PA.joins) pr *= allyAtWar ? 6 : 0.2;
+        if (PA.crusade) pr *= 0.4;
+        const strong = strength(a) > strength(b) * (PA.joins && allyAtWar ? 0.8 : thr), distracted = borders(a, 'umbral') && strength('umbral') > strength(a) * (PA.crusade ? 0.9 : 1.3);
+        if (strong && !distracted && r.op < (PA.joins && allyAtWar ? 70 : 35) && Math.random() < pr) declareWar(a, b);
+        else if (b !== pl && a < b && r.op > 30 && Math.max(PA.ally, persOf(b).ally) >= 1.5 && (evalAlliance(a, b) || (PA.crusade && persOf(b).crusade)) && Math.random() < 0.012 * (PA.ally + persOf(b).ally)) makeAlliance(a, b);
+        else if (b === pl && evalAlliance(a, pl) && state.time - (r.propT || -99) > 72 && Math.random() < 0.12 * Math.min(PA.ally, 1.5) && (r.propT = state.time) && !state.proposals.some(p => p.from === a && p.to === b)) { state.proposals.push({ from: a, to: b, kind: 'alianza', t: state.time }); addLog(`${F[a].name} te ofrece una alianza. Respóndele en la pestaña Reinos.`, 'me', b); }
       }
     }
   }
@@ -1932,9 +1953,29 @@ const AI_PERS = {
   saltmar: { calma: 1.8, agr: 0.95, obra: 1.1, ejer: 0.95, pref: 'log' },
   umbral:  { calma: 3.0, agr: 1.0, obra: 0.5, ejer: 0.9, pref: 'mil' },
 };
+// Carácter de cada IA (Emiliano 2026-12-04): se sortea en cada partida; Umbral sigue igual.
+// warTh: ventaja de fuerza que pide para declarar la guerra · care: prudencia al atacar · peace/ally: ganas de paz y de alianzas
+// mix: reparto lanceros/arqueros/caballería · val: qué objetivos prefiere · bld: obras que favorece
+const ARCH = {
+  conquistador: { n: 'Conquistador', d: 'Arma un gran ejército y ataca pronto a los vecinos débiles. Rara vez acepta la paz.', calma: 0.6, agr: 1.8, obra: 0.7, ejer: 1.4, pref: 'mil', warTh: 1.15, care: 0.85, peace: 0.05, ally: 0.3, mix: [0.2, 0.3, 0.5], val: { cap: 4, neu: 0.2, dep: 0.3 }, bld: { cuartel: 1.6, establo: 1.6, supercuartel: 1.6, muro: 0.7, wonder: 0.6 } },
+  constructor: { n: 'Constructor', d: 'Desarrolla ciudades, murallas y maravillas. Casi nunca empieza una guerra, pero defiende bien.', calma: 4, agr: 0.4, obra: 1.8, ejer: 0.75, pref: 'ind', warTh: 2.2, care: 1.6, peace: 0.5, ally: 0.8, mix: [0.45, 0.4, 0.15], val: { cap: 1.5, neu: 0.6, dep: 0.8 }, bld: { prod: 1.3, mercado: 1.2, muro: 1.5, wonder: 2.2, supermuro: 1.7 } },
+  diplomatico: { n: 'Diplomático', d: 'Busca alianzas y entra en guerra sobre todo junto a sus aliados.', calma: 3, agr: 0.6, obra: 1.2, ejer: 0.95, pref: 'eco', warTh: 1.6, care: 1.2, peace: 0.4, ally: 3, mix: [0.35, 0.4, 0.25], val: { cap: 2, neu: 0.4, dep: 0.4 }, bld: { mercado: 1.4 }, joins: true },
+  oportunista: { n: 'Oportunista', d: 'Ataca a quien está debilitado o metido en otra guerra, y firma la paz rápido.', calma: 1.5, agr: 1.2, obra: 1, ejer: 1.05, pref: 'log', warTh: 1.05, care: 1, peace: 0.45, ally: 0.6, mix: [0.25, 0.35, 0.4], val: { cap: 2, neu: 0.5, dep: 0.5 }, bld: { establo: 1.3 }, vulture: true },
+  mercader: { n: 'Mercader', d: 'Comercia, construye puertos y flotas y se expande por las costas.', calma: 2.5, agr: 0.7, obra: 1.3, ejer: 0.9, pref: 'eco', warTh: 1.5, care: 1.3, peace: 0.4, ally: 1.2, mix: [0.35, 0.45, 0.2], val: { cap: 1.5, neu: 0.6, dep: 1, coast: 0.8 }, bld: { mercado: 1.8, puerto: 2 }, fleet: true },
+  ambicioso: { n: 'Ambicioso', d: 'Quiere la corona: va a por Valcorona y por el mayor número de provincias.', calma: 1.2, agr: 1.3, obra: 0.9, ejer: 1.2, pref: 'mil', warTh: 1.25, care: 1, peace: 0.15, ally: 0.5, mix: [0.3, 0.3, 0.4], val: { cap: 2.5, neu: 0.8, dep: 0.3, valc: 6 }, bld: { prod: 1.1 } },
+  cruzado: { n: 'Cruzado', d: 'Odia la ceniza: lucha contra Umbral y se alía con quien también la combata.', calma: 3, agr: 0.5, obra: 1, ejer: 1.2, pref: 'mil', warTh: 1.8, care: 1.1, peace: 0.5, ally: 1.5, mix: [0.4, 0.35, 0.25], val: { cap: 2, neu: 0.4, dep: 0.3, umbral: 3 }, bld: { muro: 1.2, cuartel: 1.3 }, crusade: true },
+};
+const PERS_DEF = { warTh: 1.4, care: null, peace: 0.15, ally: 1, mix: [0.2, 0.33, 0.22], val: { cap: 3, neu: 0.3, dep: 0.4 }, bld: {} };
+function assignPers() {
+  const ks = Object.keys(ARCH), out = {}; let bag = [];
+  for (const f of FIDS) { if (f === 'umbral') continue; if (!bag.length) { bag = ks.slice(); for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } } out[f] = bag.pop(); }
+  return out;
+}
+const persKey = f => f === 'umbral' ? null : ((state.pers || (state.pers = assignPers()))[f] || null);
+function persOf(f) { const k = persKey(f), b = { ...PERS_DEF, ...AI_PERS[f] }; return k ? { ...b, ...ARCH[k], key: k } : b; }
 const day = () => state.time / 24;
 function aiBuild(f, fs, mine) {
-  const P_ = AI_PERS[f], d = day();
+  const P_ = persOf(f), d = day();
   const building = mine.filter(p => p.queue.some(q => q.kind === 'build')).length;
   if (building >= 1 + Math.floor(mine.length / 5)) return;
   const opts = [];
@@ -1942,6 +1983,7 @@ function aiBuild(f, fs, mine) {
     if (p.queue.some(q => q.kind === 'build')) continue;
     buildOptions(f, p, mine, opts);
   }
+  if (P_.bld) for (const o of opts) o.sc *= (WONDERS.includes(o.k) ? P_.bld.wonder : P_.bld[o.k]) || 1;
   pickBuild(f, fs, opts, 30 / P_.obra);
 }
 // puntúa las obras posibles en una provincia (lo usan la IA y la construcción automática del jugador)
@@ -1984,7 +2026,7 @@ function autoBuild(f) {
 const landFront = (f, mine = owned(f)) => mine.some(p => GEO.adj[p.id].some(n => n < NL && P(n).owner !== f));
 function aiThink(f) {
   const fs = state.factions[f]; const mine = owned(f); if (!mine.length) return;
-  const P_ = AI_PERS[f], d = day();
+  const P_ = persOf(f), d = day();
   aiTrade(f);
   if (f !== 'umbral' || Math.random() < 0.4) aiBuild(f, fs, mine);
   // ejército deseado: crece con los días y con la amenaza de los vecinos
@@ -1997,14 +2039,14 @@ function aiThink(f) {
       const inc = income(f).grano; if (inc < 0 && fs.res.grano < -inc * 6) break;
       const bn = Math.min(fs.res.grano > 250 ? 5 : 3, Math.floor((s.pop ?? popInit(s)) - 1));
       if (bn < 1) continue;
-      const r = Math.random(); let t = canRecruit(s, 'gua') && r < 0.25 ? 'gua' : r < 0.45 ? 'lan' : r < 0.78 ? 'arq' : 'cab';
+      const r = Math.random(); const mx = P_.mix, r2 = Math.random() * (mx[0] + mx[1] + mx[2]); let t = canRecruit(s, 'gua') && r < 0.25 ? 'gua' : r2 < mx[0] ? 'lan' : r2 < mx[0] + mx[1] ? 'arq' : 'cab';
       if (!canRecruit(s, t) || !afford(fs.res, unitCost(f, t, bn))) { t = LANDU.find(x => canRecruit(s, x) && afford(fs.res, unitCost(f, x, bn))); if (!t) break; }
       if (queueUnit(f, s, t, bn)) break;
     }
   }
   // flota: sin frontera terrestre (o pueblo marino), transportes y alguna galera en el astillero
   const lf = landFront(f, mine), ports = mine.filter(p => p.b.puerto && p.queue.length < 2);
-  if (ports.length && (!lf || RACE(f) === 'myrr')) {
+  if (ports.length && (!lf || RACE(f) === 'myrr' || P_.fleet)) {
     let tra = 0, gal = 0; for (const a of state.armies) if (a.f === f) { tra += a.u.tra; gal += a.u.gal; }
     for (const p of mine) for (const q of p.queue) if (q.kind === 'unit') { if (q.t === 'tra') tra += q.n; if (q.t === 'gal') gal += q.n; }
     const pt = ports[0];
@@ -2025,11 +2067,11 @@ function aiArmies(f) {
   const claimed = new Map();
   for (const a of state.armies) if (a.f === f && a.path.length) { const d = a.path[a.path.length - 1]; claimed.set(d, (claimed.get(d) || 0) + armyPow(a.u)); }
   const idle = state.armies.filter(a => a.f === f && a.at !== null && !a.path.length);
-  const P_ = AI_PERS[f], d = day();
+  const P_ = persOf(f), d = day(), V = P_.val;
   const calm = d < P_.calma;
   let ops = 0; for (const a of state.armies) if (a.f === f && a.path.length) { const t = P(a.path[a.path.length - 1]); if (t.owner !== f) ops++; }
   const maxOps = Math.floor(1 + d * 0.6 * P_.agr);
-  const care = 1.6 - 0.35 * P_.agr;
+  const care = P_.care || 1.6 - 0.35 * P_.agr;
   for (const a of idle) {
     const S = P(a.at);
     if (S.owner !== f && canAttack(f, S)) continue;                 // asediando
@@ -2054,7 +2096,7 @@ function aiArmies(f) {
           if (canAttack(f, pr)) {
             const D = defenseAt(pr, f) - (claimed.get(n) || 0) * 0.8;
             const need = Math.max(0, D) * care + 3, fr = d === 0 ? frFor(n) : frFor(-1);
-            if (pw * fr > need) { const val = (pr.capital ? 3 : 1) + (pr.ruin ? 0.5 : 0) + (pr.owner === 'neutral' ? 0.3 : 0) + (DEPOSITS[n] ? 0.4 : 0); const sc = val / (Math.max(0, D) + 5) / (d + 1); if (!best || sc > best.sc) best = { id: n, sc, fr }; }
+            if (pw * fr > need) { const val = (pr.capital ? V.cap : 1) + (pr.ruin ? 0.5 : 0) + (pr.owner === 'neutral' ? V.neu : 0) + (DEPOSITS[n] ? V.dep : 0) + (n === VALCORONA ? V.valc || 0 : 0) + (pr.owner === 'umbral' ? V.umbral || 0 : 0) + (pr.coast ? V.coast || 0 : 0); const sc = val / (Math.max(0, D) + 5) / (d + 1); if (!best || sc > best.sc) best = { id: n, sc, fr }; }
           } else q.push(n);
         }
       }
@@ -3145,6 +3187,39 @@ function buildTerrain() {
   }
   TERR.sort((a, b) => a.y - b.y);
 }
+// Rendimiento (2026-12-04): el relieve (iconos + bosques y montañas) se dibuja en baldosas cacheadas por nivel de zoom
+const TT = new Map(); let TT_KEY = '', TGRID = null, needFrame = false, RIV_CH = { src: null, ch: [] };
+function terrLayer(k, vx0, vy0, vx1, vy1, lod, tl, isc, lw) {
+  const zb = Math.pow(2, Math.round(Math.log2(DPR * k) * 3) / 3), key = zb + '|' + lod + '|' + tl + '|' + WSEED;
+  if (key !== TT_KEY) { TT.clear(); TT_KEY = key; }
+  if (!TGRID || TGRID.n !== TERR.length + ICONS.length) { // índice espacial (celdas de 256) para no recorrer todo el relieve por baldosa
+    TGRID = { n: TERR.length + ICONS.length, c: new Map() };
+    const add = (o, x0, y0, x1, y1) => { for (let gy = Math.floor(y0 / 256); gy <= Math.floor(y1 / 256); gy++) for (let gx = Math.floor(x0 / 256); gx <= Math.floor(x1 / 256); gx++) { const kk = gx + ',' + gy; let a = TGRID.c.get(kk); if (!a) TGRID.c.set(kk, a = []); a.push(o); } };
+    ICONS.forEach((o, i) => add({ i, ic: o }, o.x - 40, o.y - 40, o.x + 40, o.y + 40));
+    TERR.forEach((o, i) => add({ i: 1e7 + i, te: o }, o.x - o.w / 2, o.y - o.h, o.x + o.w / 2, o.y));
+  }
+  const t0 = performance.now(); let budget = true;
+  const PX = zb >= 2.4 ? 256 : 512, TS = PX / zb, kk = zb / DPR, lw2 = Math.max(0.35, 1.05 / kk), isc2 = kk > 1.4 ? Math.pow(1.4 / kk, 0.35) : 1;
+  const tx0 = Math.floor(vx0 / TS), tx1 = Math.floor(vx1 / TS), ty0 = Math.floor(vy0 / TS), ty1 = Math.floor(vy1 / TS);
+  for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+    if (tx < 0 || ty < 0 || tx * TS > W || ty * TS > H) continue;
+    const id = tx + ',' + ty; let t = TT.get(id);
+    if (!t && budget && performance.now() - t0 > 10) budget = false; // como mucho ~10 ms de baldosas nuevas por cuadro
+    if (!t && !budget) { needFrame = true; continue; }
+    if (!t) {
+      t = document.createElement('canvas'); t.width = t.height = PX; const g = t.getContext('2d');
+      const x0 = tx * TS, y0 = ty * TS, x1 = x0 + TS, y1 = y0 + TS;
+      g.setTransform(zb, 0, 0, zb, -x0 * zb, -y0 * zb); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      const seen = new Set(), L = [];
+      for (let gy = Math.floor(y0 / 256) - 1; gy <= Math.floor(y1 / 256) + 1; gy++) for (let gx = Math.floor(x0 / 256) - 1; gx <= Math.floor(x1 / 256) + 1; gx++) for (const o of TGRID.c.get(gx + ',' + gy) || []) if (!seen.has(o.i)) { seen.add(o.i); L.push(o); }
+      L.sort((a, b) => a.i - b.i); // mismo orden que antes: primero iconos, luego relieve
+      for (const o of L) { if (o.ic) { const ic = o.ic; if (ic.lod > lod || ic.x < x0 - 40 || ic.x > x1 + 40 || ic.y < y0 - 40 || ic.y > y1 + 40) continue; drawIcon(g, ic, lw2, isc2); } else { const e = o.te; if (e.lod > tl || e.x + e.w / 2 < x0 || e.x - e.w / 2 > x1 || e.y < y0 || e.y - e.h > y1) continue; drawTerr(g, e); } }
+      if (TT.size > (PX === 256 ? 220 : 70)) TT.delete(TT.keys().next().value);
+      TT.set(id, t);
+    } else { TT.delete(id); TT.set(id, t); } // LRU
+    ctx.drawImage(t, tx * TS, ty * TS, TS, TS);
+  }
+}
 function drawTerr(c, t) {
   if (t.flip) { c.save(); c.translate(t.x, 0); c.scale(-1, 1); c.drawImage(t.spr, -t.w / 2, t.y - t.h, t.w, t.h); c.restore(); }
   else c.drawImage(t.spr, t.x - t.w / 2, t.y - t.h, t.w, t.h);
@@ -3426,6 +3501,53 @@ function buildHamlets() {
     c.M = M; HAMLETS.push(c);
   }
 }
+// Astillero en el mapa (Emiliano 2026-12-04): muelles, grada con un casco a medio armar y grúa, en la orilla más cercana
+const HARBOR = new Map();
+function harborPos(p) {
+  if (HARBOR.has(p.id)) return HARBOR.get(p.id);
+  let best = null;
+  for (let r = 10; r <= 150 && !best; r += 6) for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283, x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r * 0.9; if (landVal(x, y) <= 0) { best = { a, r }; break; } }
+  const out = best ? { x: p.x + Math.cos(best.a) * (best.r - 4), y: p.y + Math.sin(best.a) * (best.r - 4) * 0.9, a: best.a } : { x: p.x + 18, y: p.y + 10, a: 0 };
+  const near = isCity(p) ? cityR(p) + 6 : 10, d = Math.hypot(out.x - p.x, out.y - p.y);
+  if (d < near) { out.x = p.x + Math.cos(out.a) * near; out.y = p.y + Math.sin(out.a) * near * 0.9; }
+  HARBOR.set(p.id, out); return out;
+}
+function shipyardMini(c, p, k) {
+  const h = harborPos(p), lv = Math.max(1, p.b.puerto || 0), sup = !!p.b.superastillero;
+  const s = Math.max(2.3, Math.pow(k, 0.4) / k * 2.6) * (sup ? 1.3 : 1);
+  c.save(); c.translate(h.x, h.y); c.scale(s, s); c.rotate(h.a);
+  // el eje x local apunta al mar: los muelles salen hacia +x
+  const wood = '#8a5f3a', dark = '#4b3220', light = '#c49a68';
+  c.fillStyle = 'rgba(30,22,14,0.35)'; c.fillRect(-3.4, -5.4, 4.6, 11.4); // sombra del varadero
+  c.fillStyle = '#b9a57e'; c.fillRect(-4, -6, 4.4, 11.6); c.strokeStyle = dark; c.lineWidth = 0.35; c.strokeRect(-4, -6, 4.4, 11.6); // explanada de tierra
+  const piers = Math.min(3, 1 + Math.floor(lv / 2));
+  for (let i = 0; i < piers; i++) { const y = -4.2 + i * (8.4 / Math.max(1, piers - 1 || 1)) * (piers > 1 ? 1 : 0) + (piers === 1 ? 4.2 : 0);
+    c.fillStyle = 'rgba(20,30,40,0.35)'; c.fillRect(0.6, y - 0.6, 9.5, 1.6);
+    c.fillStyle = wood; c.fillRect(0.2, y - 0.9, 9.5, 1.5); c.strokeStyle = dark; c.lineWidth = 0.18;
+    for (let x = 1.2; x < 9.6; x += 1.1) { c.beginPath(); c.moveTo(x, y - 0.9); c.lineTo(x, y + 0.6); c.stroke(); }
+    c.fillStyle = dark; c.beginPath(); c.arc(9.6, y - 0.15, 0.45, 0, 7); c.fill(); }
+  // grada con un casco a medio construir
+  const hl = sup ? 9 : 6.6;
+  c.save(); c.translate(-2.2 + hl / 2 - 1.2, 0); c.rotate(0.02);
+  c.fillStyle = 'rgba(30,22,14,0.4)'; c.beginPath(); c.ellipse(0.5, 0.6, hl / 2, 1.9, 0, 0, 7); c.fill();
+  c.fillStyle = '#6b4526'; c.beginPath(); c.moveTo(-hl / 2, 0); c.quadraticCurveTo(-hl / 4, -2, hl / 2, -1.2); c.lineTo(hl / 2 + 0.8, 0); c.lineTo(hl / 2, 1.2); c.quadraticCurveTo(-hl / 4, 2, -hl / 2, 0); c.fill();
+  c.strokeStyle = light; c.lineWidth = 0.22; for (let x = -hl / 2 + 0.9; x < hl / 2; x += 0.85) { c.beginPath(); c.moveTo(x, -1.5); c.lineTo(x, 1.5); c.stroke(); }
+  c.strokeStyle = dark; c.lineWidth = 0.3; c.beginPath(); c.moveTo(-hl / 2, 0); c.lineTo(hl / 2 + 0.8, 0); c.stroke();
+  c.restore();
+  // grúa de madera (cabria)
+  c.strokeStyle = dark; c.lineWidth = 0.55; c.beginPath(); c.moveTo(-3.2, 4.6); c.lineTo(-1.2, -3.6); c.lineTo(3.6, -5.6); c.stroke();
+  c.lineWidth = 0.2; c.beginPath(); c.moveTo(3.6, -5.6); c.lineTo(3.6, -2.4); c.stroke(); c.fillStyle = dark; c.fillRect(3.1, -2.6, 1, 0.8);
+  // barco amarrado en el muelle (más niveles, más barcos)
+  const ships = Math.min(3, lv >= 2 ? lv - 1 : 0) + (sup ? 1 : 0);
+  for (let i = 0; i < ships; i++) { const y = (i % 2 ? 2.2 : -2.2) - (i >= 2 ? 0 : 0), x = 5.2 + (i >= 2 ? 3.5 : 0);
+    c.fillStyle = 'rgba(20,30,40,0.35)'; c.beginPath(); c.ellipse(x + 0.4, y + 0.5, 2.6, 0.9, 0, 0, 7); c.fill();
+    c.fillStyle = '#5a3b22'; c.beginPath(); c.ellipse(x, y, 2.6, 0.85, 0, 0, 7); c.fill();
+    c.strokeStyle = '#2e1e12'; c.lineWidth = 0.3; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - 0.1); c.stroke();
+    c.fillStyle = '#efe3c6'; c.beginPath(); c.moveTo(x - 0.2, y - 0.4); c.lineTo(x + 1.6, y - 0.1); c.lineTo(x - 0.2, y + 0.5); c.fill(); }
+  c.restore();
+  // estandarte del dueño sobre la explanada
+  if (p.owner !== 'neutral') { const fx = h.x - Math.cos(h.a) * 2 * s, fy = h.y - Math.sin(h.a) * 2 * s; c.strokeStyle = '#3a2a1a'; c.lineWidth = 0.5 * s; c.beginPath(); c.moveTo(fx, fy); c.lineTo(fx, fy - 7 * s); c.stroke(); c.fillStyle = fcol(p.owner); c.fillRect(fx, fy - 7 * s, 3.6 * s, 2.4 * s); }
+}
 function cityMini(c, p, x, y) { const spr = citySprite(p); c.drawImage(spr, x - spr.M, y - spr.M, spr.M * 2, spr.M * 2); }
 function tower(c, x, y, s, h, lv) {
   const w = (1.6 + lv * 0.25) * s;
@@ -3565,16 +3687,18 @@ function render() {
   const lw = Math.max(0.35, 1.05 / k);
   // ríos
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  for (const rv of RIVERS) {
-    ctx.beginPath(); rv.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  // ríos: tramos de 24 puntos con su caja, solo se trazan los visibles, todos en un solo camino
+  if (RIV_CH.src !== RIVERS) { RIV_CH = { src: RIVERS, ch: [] }; for (const rv of RIVERS) for (let i = 0; i < rv.length - 1; i += 23) { const pts = rv.slice(i, i + 24); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } RIV_CH.ch.push({ pts, x0, y0, x1, y1 }); } }
+  ctx.beginPath(); let anyR = false;
+  for (const c of RIV_CH.ch) { if (c.x1 < vx0 || c.x0 > vx1 || c.y1 < vy0 || c.y0 > vy1) continue; anyR = true; c.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); }
+  if (anyR) {
     ctx.strokeStyle = 'rgba(58,40,22,0.55)'; ctx.lineWidth = Math.max(1.6, 3.4 / Math.sqrt(k)); ctx.stroke();
     ctx.strokeStyle = '#6f98a8'; ctx.lineWidth = Math.max(1.0, 2.2 / Math.sqrt(k)); ctx.stroke();
   }
   // detalles del terreno según el zoom
   const lod = k > 2.4 ? 2 : k > 1.4 ? 1 : 0, isc = k > 1.4 ? Math.pow(1.4 / k, 0.35) : 1;
   const pol = polView() || valView(); if (pol) { ctx.save(); ctx.globalAlpha = 0.22; }
-  if (k >= 1.1) for (const ic of ICONS) { if (ic.lod > lod || ic.x < vx0 || ic.x > vx1 || ic.y < vy0 || ic.y > vy1) continue; drawIcon(ctx, ic, lw, isc); }
-  if (k >= 1.1) { const tl = k > 2.2 ? 2 : 1; for (const t of TERR) { if (t.lod > tl || t.x < vx0 - 20 || t.x > vx1 + 20 || t.y < vy0 || t.y > vy1 + 30) continue; drawTerr(ctx, t); } }
+  if (k >= 1.1) terrLayer(k, vx0, vy0, vx1, vy1, lod, k > 2.2 ? 2 : 1, isc, lw);
   if (pol) ctx.restore();
   if (!pol) { drawAmbientSea(k, performance.now() / 1000, vx0, vy0, vx1, vy1); decor(k); }
   drawSharedWalls(k, vx0, vy0, vx1, vy1);
@@ -3610,6 +3734,7 @@ function render() {
     if (mini) cityMini(ctx, p, p.x, p.y - 2);
     else if (p.capital) capIcon(ctx, p, p.x, p.y - 2, Math.pow(k, 0.4) / k * 1.15);
     else if (p.city) town(ctx, p.x, p.y - 2, Math.pow(k, 0.4) / k * 1.45, p.owner === 'neutral' ? '#d8c7a0' : '#efe3c6', p.id);
+    if ((p.b.puerto || p.b.superastillero) && k >= 0.45) shipyardMini(ctx, p, k);
     if (!p.capital && !(showAll || (showCity && p.city))) continue;
     const fz = p.capital ? fsz * 1.18 : p.city ? fsz * 1.06 : fsz, ly = mini ? p.y - 2 - cityR(p) * 0.95 - 8 * Math.pow(k, 0.4) / k : p.y - (p.capital ? 22 : p.city ? 17 : 14) * Math.pow(k, 0.4) / k * 1.0;
     ctx.font = `${fz}px "IM Fell English SC", Georgia, serif`;
@@ -3641,8 +3766,8 @@ function render() {
   for (const a of sorted) {
     const [x, y] = dpos(a); if (x < vx0 || x > vx1 || y < vy0 || y > vy1) continue;
     const mine = a.f === state.player, sel = isSel(a);
-    const fighting = a.at !== null && armiesAt(a.at).some(b => hostile(a.f, b.f));
-    if (a.f === 'neutral' && k < 1.15 && !fighting) continue;
+    if (a.f === 'neutral' && k < 1.15 && !(a.at !== null && P(a.at).battle && state.time - P(a.at).battle < 1)) continue;
+    const fighting = a.at !== null && armiesHere(a.at).some(b => hostile(a.f, b.f));
     if (afloat(a) || landN(a.u) < 0.5) {
       const d = DISP.get(a.id) || {}, ss = Math.max(9, 16 * Math.pow(k, 0.35) / k);
       if (sel) { ctx.beginPath(); ctx.ellipse(x, y, ss * 1.4, ss * 0.6, 0, 0, 7); ctx.strokeStyle = '#f1c75b'; ctx.lineWidth = ss * 0.08; ctx.stroke(); }
@@ -3849,7 +3974,22 @@ function drawChip(a, x, y, k, sel, mine, fighting, now) {
 }
 // Pieza de ajedrez torneada con el color de la casa y un estandarte que ondea
 // lanceros = peón, arqueros = alfil, caballería = caballo
+// las piezas se dibujan una vez por tamaño en pantalla y fase del estandarte, y luego se copian
+const PIECE = new Map();
 function chessPiece(c, t, R, f, mine, sel, hit, now) {
+  if (hit > 0.02) return chessPieceRaw(c, t, R, f, mine, sel, hit, now);
+  const m = c.getTransform(), sc = Math.hypot(m.a, m.b), px = Math.max(4, Math.round(R * sc * 2) / 2);
+  const ph = Math.floor(((now * 4) / 6.2832 % 1) * 8), key = t + f + (mine ? 1 : 0) + (sel ? 1 : 0) + '|' + px + '|' + ph;
+  let spr = PIECE.get(key);
+  if (!spr) {
+    spr = document.createElement('canvas'); const L = 1.4 * px + 2, T_ = 3.9 * px + 2; spr.width = Math.ceil(3.4 * px + 4); spr.height = Math.ceil(5.2 * px + 4);
+    const g = spr.getContext('2d'); g.translate(L, T_); chessPieceRaw(g, t, px, f, mine, sel, 0, (ph + 0.5) / 8 * 6.2832 / 4); spr.L = L; spr.T = T_;
+    if (PIECE.size > 900) PIECE.delete(PIECE.keys().next().value);
+    PIECE.set(key, spr);
+  }
+  c.drawImage(spr, -spr.L * R / px, -spr.T * R / px, spr.width * R / px, spr.height * R / px);
+}
+function chessPieceRaw(c, t, R, f, mine, sel, hit, now) {
   const col = fcol(f), rim = mine ? '#f1c75b' : 'rgba(30,22,14,0.85)';
   const shade = (x0, x1) => { const g = c.createLinearGradient(x0 * R, 0, x1 * R, 0); g.addColorStop(0, 'rgba(0,0,0,0.45)'); g.addColorStop(0.3, 'rgba(255,255,255,0.32)'); g.addColorStop(0.45, 'rgba(255,255,255,0.08)'); g.addColorStop(1, 'rgba(0,0,0,0.5)'); return g; };
   const paint = (x0 = -1, x1 = 1) => { c.fillStyle = col; c.fill(); c.fillStyle = shade(x0, x1); c.fill(); if (hit) { c.fillStyle = `rgba(255,90,60,${hit * 0.6})`; c.fill(); } c.lineWidth = R * (sel ? 0.16 : 0.09); c.strokeStyle = sel ? '#f1c75b' : rim; c.stroke(); };
@@ -4371,6 +4511,7 @@ function toast(text, cls = '', snd = true) {
 }
 window.addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input,textarea')) return;
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && playing && document.getElementById('overlay').hidden && selArmy < 0 && !selGroup.length) { e.preventDefault(); provNav(e.key === 'ArrowLeft' ? -1 : 1); return; }
   if (e.key === 'Escape') { selArmy = -1; selGroup = []; pendingWar = null; renderPanel(); }
   if ((e.key === ' ' || e.key === 'Enter') && playing && spTurns() && document.getElementById('overlay').hidden && !/INPUT|TEXTAREA|SELECT|BUTTON/.test((document.activeElement || {}).tagName || '')) { e.preventDefault(); spEndTurn(); return; }
   if (e.key === ' ' && playing) { e.preventDefault(); setSpeed(state.speed ? 0 : (state.lastSpeed || 1)); }
@@ -4470,6 +4611,13 @@ function defHtml(p) {
     <span>${ico('atk')}Guarnición ${Math.round(di.gar)}</span>
     <span>${ico('cat')}Asedio ${fmtH(di.siegeH)}${att && di.eng ? ` (con ${di.eng} máquinas)` : ''}</span></div>`;
 }
+// navegar entre tus provincias con ‹ › (como en Call of War): capital, luego ciudades, luego el resto por nombre
+function navList() { const me = state.player; return owned(me).slice().sort((a, b) => (b.capital - a.capital) || (isCity(b) - isCity(a)) || a.name.localeCompare(b.name, 'es')); }
+function provNav(d) {
+  const L = navList(); if (!L.length) return;
+  const i = L.findIndex(p => p.id === selProv), p = L[i < 0 ? (d > 0 ? 0 : L.length - 1) : (i + d + L.length) % L.length];
+  selProv = p.id; selArmy = -1; selGroup = []; centerOn(p.x, p.y); tintDirty = true; SND.play('select'); renderPanel();
+}
 function renderSel() {
   { const ae = document.activeElement; if (ae && ae.classList && ae.classList.contains('aninp')) return; } // no pisar el nombre mientras se escribe
   const me = state.player, fs = state.factions[me];
@@ -4509,7 +4657,8 @@ function renderSel() {
     if (!known(p.id)) { selEl.innerHTML = `<div class="portrait" style="--fc:#3a3026">${ico('help', 'big')}<span class="plabel">?</span></div><div class="sinfo"><div class="ttl"><h2>Tierra sin explorar</h2><p>Nadie de tu reino ha llegado hasta aquí. Envía un ejército cerca o construye una atalaya para descubrirla.</p></div></div><div class="cmds"></div>`; selEl.dataset.k = 'u' + p.id; return; }
     portrait = `<div class="portrait terr t-${p.terrain}" style="--fc:${rgb(p.owner)}">${ico(p.capital ? 'castle' : 't-' + p.terrain, 'big')}<span class="plabel">${p.owner === 'neutral' ? 'Neutral' : esc(F[p.owner].name.split(' ').pop())}</span></div>`;
     const here = armiesAt(p.id).filter(seeArmy);
-    info = `<div class="ttl"><h2>${esc(p.name)}</h2><p>${TER[p.terrain].n}${p.capital ? ' · capital' : p.city ? ' · ciudad' : ''}${p.ruin ? ' · ruinas del Pacto' : ''}${dep ? ' · ' + DEP_N[dep] : ''}${p.trait ? ` · <b style="color:${TRAIT_COL(p.trait)}" title="${esc(TRAITS[p.trait].d)}">${esc(TRAITS[p.trait].n)}</b> (${esc(TRAITS[p.trait].d)})` : ''}${p.coast ? ' · costa' : ''}${p.siege ? ` · <b class="warn">asediada por ${esc(fname(p.siege.f))}, cae en ${fmtH(p.siege.left / (p.siege.r || 1))}</b>${p.siege.eng ? ` · ${p.siege.eng} máquinas` : ''}${p.siege.sup === 'lejos' ? ' · suministro lejano' : p.siege.sup === 'hambre' ? ' · sin grano' : ''}` : ''}</p></div>
+    const nav = navList();
+    info = `<div class="ttl"><h2 class="pnav">${nav.length > 1 ? `<button class="navbtn" data-act="pnav" data-d="-1" title="Provincia anterior (←)">‹</button>` : ''}<span>${esc(p.name)}</span>${nav.length > 1 ? `<button class="navbtn" data-act="pnav" data-d="1" title="Provincia siguiente (→)">›</button><small class="navn">${nav.indexOf(p) >= 0 ? nav.indexOf(p) + 1 + ' / ' + nav.length : nav.length + ' tuyas'}</small>` : ''}</h2><p>${TER[p.terrain].n}${p.capital ? ' · capital' : p.city ? ' · ciudad' : ''}${p.ruin ? ' · ruinas del Pacto' : ''}${dep ? ' · ' + DEP_N[dep] : ''}${p.trait ? ` · <b style="color:${TRAIT_COL(p.trait)}" title="${esc(TRAITS[p.trait].d)}">${esc(TRAITS[p.trait].n)}</b> (${esc(TRAITS[p.trait].d)})` : ''}${p.coast ? ' · costa' : ''}${p.siege ? ` · <b class="warn">asediada por ${esc(fname(p.siege.f))}, cae en ${fmtH(p.siege.left / (p.siege.r || 1))}</b>${p.siege.eng ? ` · ${p.siege.eng} máquinas` : ''}${p.siege.sup === 'lejos' ? ' · suministro lejano' : p.siege.sup === 'hambre' ? ' · sin grano' : ''}` : ''}</p></div>
       ${worthHtml(p, mine)}${defHtml(p)}
       <div class="stack"><div class="stk pop" title="Población: ${(p.pop ?? 0).toFixed(1)} mil de un máximo de ${popCap(p)} mil · crece ${(popGrowth(p) * 24).toFixed(1)} mil por día · obras y reclutas a velocidad ×${popSpeed(p).toFixed(2)} · cada unidad consume población">${ico('pop')}<b>${(p.pop ?? 0).toFixed(1)}<small>/${popCap(p)}</small></b></div>${RES.filter(k => pr[k] >= 0.5).map(k => `<div class="stk prod" title="${RES_N[k]} por día">${ico(k)}<b>+${Math.round(pr[k] * 4)}</b></div>`).join('')}
       ${Object.keys(BLD).filter(k => k !== 'ciudad' && bLvl(p, k) > 0).map(k => `<div class="stk bld" title="${BLD[k].n}">${bIco(k, bLvl(p, k))}${BLD[k].max > 1 ? `<b>${p.b[k]}</b>` : ''}</div>`).join('')}</div>
@@ -4655,9 +4804,9 @@ function realmsHtml() {
     else if (r.st === 'guerra') btns = `<button class="gbtn" data-act="prop" data-f="${f}" data-k="paz">Proponer la paz</button>`;
     else if (r.st === 'paz') btns = `<button class="gbtn" data-act="prop" data-f="${f}" data-k="alianza">Alianza</button><button class="gbtn red" data-act="war" data-f="${f}">Guerra</button>`;
     else btns = `<button class="gbtn red" data-act="war" data-f="${f}">Romper y atacar</button>`;
-    return `<div class="realm"><span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span><div class="info"><strong>${esc(F[f].name)}</strong><span class="meta"><span class="pill ${r.st}">${r.st}</span> ${f === 'umbral' || me === 'umbral' ? '' : '· opinión ' + Math.round(r.op)} · ${n} prov. · fuerza ${str}</span>${f !== 'umbral' && me !== 'umbral' ? `<span class="opbar"><i style="width:${Math.max(0, Math.min(100, (r.op + 60) / 1.2))}%"></i></span>` : ''}<div class="btns">${btns}</div></div></div>`;
+    return `<div class="realm"><span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span><div class="info"><strong>${esc(F[f].name)}${!isHuman(f) && persKey(f) ? ` <span class="perstag" title="${esc(ARCH[persKey(f)].d)}">${ARCH[persKey(f)].n}</span>` : ''}</strong><span class="meta"><span class="pill ${r.st}">${r.st}</span> ${f === 'umbral' || me === 'umbral' ? '' : '· opinión ' + Math.round(r.op)} · ${n} prov. · fuerza ${str}</span>${f !== 'umbral' && me !== 'umbral' ? `<span class="opbar"><i style="width:${Math.max(0, Math.min(100, (r.op + 60) / 1.2))}%"></i></span>` : ''}<div class="btns">${btns}</div></div></div>`;
   }).join('');
-  return h + `<p class="hint">La opinión sube con el tiempo en paz y baja si declaras guerras. Si Umbral es fuerte, los reinos aceptan alianzas con más facilidad.</p>`;
+  return h + `<p class="hint">La opinión sube con el tiempo en paz y baja si declaras guerras. Si Umbral es fuerte, los reinos aceptan alianzas con más facilidad. Cada reino de la IA tiene un carácter que cambia en cada partida: pasa el cursor sobre él para ver cómo juega.</p>`;
 }
 let mFrom = 'oro', mTo = 'grano';
 function marketHtml() {
@@ -4718,6 +4867,7 @@ document.addEventListener('click', ev => {
   const a = state.armies.find(x => x.id === selArmy);
   const bp = b.dataset.p !== undefined ? P(+b.dataset.p) : P(selProv);
   if (act === 'mapstyle') { setMapStyle(b.dataset.k); return; }
+  if (act === 'pnav') { provNav(+b.dataset.d); return; }
   if (act === 'rename' && a) { const h = b.closest('h2'); if (!h || h.querySelector('input')) return; const inp = document.createElement('input'); inp.className = 'aninp'; inp.maxLength = 32; inp.value = armyName(a); h.innerHTML = ''; h.appendChild(inp); inp.focus(); inp.select();
     let done = false; const fin = ok => { if (done) return; done = true; inp.classList.remove('aninp'); if (ok && inp.value.trim() && inp.value.trim() !== a.name) cmd({ k: 'rename', a: a.id, n: inp.value }); renderPanel(); };
     inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') fin(true); if (e.key === 'Escape') fin(false); }); inp.addEventListener('blur', () => fin(true)); return; }
@@ -4762,7 +4912,7 @@ function load() { try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s 
 // genera otro mundo (costas, lagos, terreno y rasgos nuevos) y rehace el arte del mapa
 function rebuildWorld(seed, then) {
   const loading = document.getElementById('loading'); loading.hidden = false; loading.textContent = isHugeSeed(seed) ? 'Dibujando un mapa enorme de Valdmora… tarda unos segundos' : 'Dibujando el mapa de Valdmora…';
-  setTimeout(() => { resetWorld(seed); CITY_CACHE.clear(); buildArt(); DISP.clear(); resize(); tintDirty = true; loading.hidden = true; then && then(); }, 40);
+  setTimeout(() => { resetWorld(seed); CITY_CACHE.clear(); HARBOR.clear(); TT.clear(); TT_KEY = ''; TGRID = null; buildArt(); DISP.clear(); resize(); tintDirty = true; loading.hidden = true; then && then(); }, 40);
 }
 // tamaño de mapa elegido (se recuerda): el bit alto de la semilla marca el mapa enorme
 let mapHuge = (() => { try { return localStorage.getItem('coronas-mapsize') === 'enorme'; } catch (e) { return false; } })();
@@ -4946,6 +5096,7 @@ function frame(now) {
   try { frameBody(now); } catch (e) { if (frameErr++ < 3) { console.error(e); try { toast('Error del juego: ' + (e && e.message ? e.message : e) + '. Mandale una captura a Claude.', 'bad'); } catch (e2) { } } }
 }
 function frameBody(now) {
+  APOS = null;
   const dt = Math.min(0.25, (now - last) / 1000); last = now;
   const ovHidden = document.getElementById('overlay').hidden;
   if (NET && NET.tick) NET.tick(dt);
@@ -4963,7 +5114,7 @@ function frameBody(now) {
   fogAcc += dt; if (fogAcc > 0.4 && playing) { fogAcc = 0; updateFog(); }
   updateDisp(dt);
   emitSmoke(dt);
-  render();
+  APOS = null; render();
   uiAcc += dt; if (uiAcc > 0.5) { uiAcc = 0; if (playing) { renderBar(); if (!panelPress) renderSel(); if (tab === 'reinos' || tab === 'ejercitos' || tab === 'investigacion' || tab === 'ranking' || tab === 'provincias') { if (!panelPress) renderDrawer(); } renderLog(); } }
   miniAcc += dt; if (miniAcc > 0.2) { miniAcc = 0; renderMini(); }
   saveAcc += dt; if (saveAcc > 5 && playing) { saveAcc = 0; save(); }
