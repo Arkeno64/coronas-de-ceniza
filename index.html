@@ -449,6 +449,48 @@ img.bimg{border-radius:50%;object-fit:cover;filter:drop-shadow(0 2px 3px rgba(0,
 .perstag{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid rgba(232,192,106,.5);border-radius:9px;font:600 10px/16px inherit;letter-spacing:.04em;color:#e8c06a;vertical-align:middle;cursor:help}
 .pnav{display:flex;align-items:center;gap:8px}.navbtn{width:28px;height:28px;flex:none;display:inline-flex;align-items:center;justify-content:center;padding:0;border:1px solid rgba(232,192,106,.55);border-radius:6px;background:linear-gradient(#3a2c1a,#1f170f);color:#f0d48a;font:700 20px/1 serif;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.4)}.navbtn:hover{background:linear-gradient(#5a4226,#2c2015);color:#fff}.navn{font:500 11px/1 inherit;color:#b8a27a;letter-spacing:.03em;margin-left:2px}
 @media (hover:none){.navbtn{width:34px;height:34px}}
+
+/* taller de la provincia: pestañas, cola y tarjetas */
+.cmds.wk{display:block;max-width:none;flex:0 1 560px;min-width:360px;overflow:visible;touch-action:auto}
+.cwork{display:flex;flex-direction:column;gap:6px;height:100%;max-height:236px}
+.cwtabs{display:flex;gap:6px;align-items:center}
+.cwtab,.cwauto{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:6px;border:1px solid var(--gold-dim);background:linear-gradient(#3a2e22,#1c1610);color:var(--parch);font:700 13px/1 inherit;cursor:pointer}
+.cwtab .ic,.cwauto .ic{width:16px;height:16px}
+.cwtab small{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:rgba(232,192,106,.2);color:var(--gold);font-size:11px;display:inline-grid;place-items:center}
+.cwtab.on{background:linear-gradient(#6a5030,#3a2a18);border-color:var(--gold);color:#fff3d6;box-shadow:0 0 10px rgba(232,192,106,.25)}
+.cwtab:disabled{opacity:.4;cursor:not-allowed}
+.cwauto{margin-left:auto;font-weight:600;font-size:12px}.cwauto.on{border-color:var(--gold);color:var(--gold)}
+.cwq{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;min-height:38px;align-items:stretch}
+.cwq.empty{font-size:12px;color:#a8946f;align-items:center;font-style:italic;min-height:24px}
+.cwqi{display:flex;align-items:center;gap:6px;flex:none;padding:3px 4px 3px 4px;border-radius:6px;border:1px solid var(--gold-dim);background:rgba(0,0,0,.35);max-width:210px}
+.cwqi.wait{opacity:.7}
+.cwqic{width:30px;height:30px;flex:none;display:grid;place-items:center}.cwqic .ic{width:22px;height:22px;color:var(--parch)}.cwqic img.bimg{width:30px;height:30px}
+.cwqt{position:relative;display:flex;flex-direction:column;min-width:86px;padding-bottom:4px}.cwqt b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cwqt small{font-size:11px;color:#c9b48a}
+.cwqt i{position:absolute;left:0;bottom:0;height:3px;border-radius:2px;background:linear-gradient(90deg,#c99a3c,#f1c75b)}
+.cwqt::after{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:2px;background:rgba(255,255,255,.08)}
+.cwx{width:22px;height:22px;flex:none;border-radius:4px;border:1px solid rgba(224,113,90,.45);background:rgba(80,20,14,.5);color:#f0b0a0;font-size:12px;cursor:pointer}.cwx:hover{background:#8a2a1c;color:#fff}
+.cwbody{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;min-height:0;flex:1}
+.cwqty{display:flex;align-items:center;gap:4px;font-size:12px;color:#c9b48a;margin-bottom:6px}
+.cwqty button{min-width:34px;height:24px;border-radius:5px;border:1px solid var(--gold-dim);background:linear-gradient(#3a2e22,#1c1610);color:var(--parch);font:700 12px/1 inherit;cursor:pointer}.cwqty button.on{border-color:var(--gold);color:#1d1610;background:linear-gradient(#f1c75b,#c99a3c)}
+.cwgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:6px}
+.wcard{display:flex;align-items:center;gap:8px;min-height:62px;padding:5px 7px 5px 5px;border-radius:7px;border:1px solid #000;background:linear-gradient(#4a3c2b,#231c15);box-shadow:inset 0 0 0 1px var(--gold-dim);color:var(--parch);text-align:left;cursor:pointer;transition:transform .12s,box-shadow .12s}
+.wcard:hover:not(:disabled){box-shadow:inset 0 0 0 1px var(--gold),0 0 10px rgba(232,192,106,.3);transform:translateY(-1px)}
+.wcard:active:not(:disabled){transform:translateY(1px)}
+.wcard:disabled{cursor:not-allowed}.wcard:disabled:not(.lock) .wimg{filter:grayscale(.5) brightness(.75)}
+.wcard.lock{opacity:.55;background:linear-gradient(#2e261d,#1a1510)}
+.wcard.wonder{background:linear-gradient(#5a4520,#2a1d0c);box-shadow:inset 0 0 0 1px #f1c75b}
+.wimg{position:relative;width:50px;height:50px;flex:none;display:grid;place-items:center;border-radius:6px;overflow:hidden;background:rgba(0,0,0,.3)}
+.wimg img.bimg{width:50px;height:50px}.wimg .ic{width:28px;height:28px;color:var(--gold)}
+.wimg .uart{width:50px;height:50px;margin:0}.wimg .uart img.uimg{width:100%;height:100%;object-fit:cover}
+.wq{position:absolute;right:2px;bottom:2px;padding:0 4px;border-radius:4px;background:rgba(0,0,0,.75);color:var(--gold);font-size:11px}
+.wtx{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.wn{font-size:13px;font-weight:700;line-height:1.1}.wn small{font-weight:500;color:#c9b48a;font-size:11px}
+.wc{display:flex;flex-wrap:wrap;gap:0 6px;font-size:11px}.wc .cst .ic{width:12px;height:12px}
+.wt{display:flex;align-items:center;gap:3px;font-size:11px;color:#c9b48a}.wt .ic{width:11px;height:11px}
+.wl{font-size:11px;color:#e0a080;line-height:1.15}
+@media (max-width:760px){.cmds.wk{min-width:0;flex:none;width:100%}.cwork{max-height:none}.cwgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.wcard{min-height:58px}.wimg,.wimg img.bimg,.wimg .uart{width:42px;height:42px}.cwbody{max-height:34vh}}
+.wst{display:inline-flex;align-items:center;gap:2px}.wst .ic{width:11px;height:11px;color:#c9b48a}
+#sel:has(.cmds.wk) .portrait{width:72px}
 </style>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>
@@ -487,7 +529,7 @@ img.bimg{border-radius:50%;object-fit:cover;filter:drop-shadow(0 2px 3px rgba(0,
 <symbol id="i-banner" viewBox="0 0 24 24"><path fill="currentColor" d="M5 2h2v20H5zM7 3h13l-3 5 3 5H7z"/></symbol>
 <symbol id="i-user" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="12" cy="7.5" r="4.5"/><path d="M3 22c0-5 4-8 9-8s9 3 9 8z"/></g></symbol>
 <symbol id="i-tower" viewBox="0 0 24 24"><g fill="currentColor"><path d="M7 2h2v2h2V2h2v2h2V2h2v5l-2 2v11h3v2H4v-2h3V9L5 7V2h2z"/></g><path fill="#f1c75b" d="M11 11h2v4h-2z"/></symbol>
-<symbol id="i-gear" viewBox="0 0 24 24"><path fill="currentColor" d="M10 2h4l.6 3 2.4 1 2.6-1.7 2.8 2.8L20.7 9.7l1 2.3 3 .6v4l-3 .6-1 2.4 1.7 2.6-2.8 2.8-2.6-1.7-2.4 1-.6 3h-4l-.6-3-2.4-1-2.6 1.7-2.8-2.8L4.3 19l-1-2.4-3-.6v-4l3-.6 1-2.3L2.6 6.5l2.8-2.8L8 5.4 10.4 4.4z" transform="scale(.85) translate(2 2)"/><circle cx="12" cy="12" r="3" fill="#2a1d10"/></symbol>
+<symbol id="i-hammer" viewBox="0 0 24 24"><g fill="currentColor"><path d="M3 7l6-4 3 3-2 2 1.5 1.5-1.4 1.4L8.6 9.4 6.5 11.5z"/><path d="M10.2 10.6l1.4-1.4L21 18.6 19.6 20z"/></g></symbol><symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></g></symbol><symbol id="i-gear" viewBox="0 0 24 24"><path fill="currentColor" d="M10 2h4l.6 3 2.4 1 2.6-1.7 2.8 2.8L20.7 9.7l1 2.3 3 .6v4l-3 .6-1 2.4 1.7 2.6-2.8 2.8-2.6-1.7-2.4 1-.6 3h-4l-.6-3-2.4-1-2.6 1.7-2.8-2.8L4.3 19l-1-2.4-3-.6v-4l3-.6 1-2.3L2.6 6.5l2.8-2.8L8 5.4 10.4 4.4z" transform="scale(.85) translate(2 2)"/><circle cx="12" cy="12" r="3" fill="#2a1d10"/></symbol>
 <symbol id="i-castle" viewBox="0 0 24 24"><path fill="currentColor" d="M2 9h2V6h2v3h2V6h2v3h4V6h2v3h2V6h2v3h2v13H2zm8 13v-5a2 2 0 014 0v5zM11 1h2v4h-2zm2 0l4 1.5L13 4z"/></symbol>
 <symbol id="i-t-llanura" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="17" cy="6" r="3"/><path d="M2 20c4-6 8-6 12-3 3-2 5-2 8 0v4H2z"/></g></symbol>
 <symbol id="i-t-bosque" viewBox="0 0 24 24"><path fill="currentColor" d="M8 2l5 7h-2l4 6h-3l3 4H3l3-4H3l4-6H5zM16 6l4 6h-2l3 5h-5zM7 19h2v3H7z"/></symbol>
@@ -4618,6 +4660,64 @@ function provNav(d) {
   const i = L.findIndex(p => p.id === selProv), p = L[i < 0 ? (d > 0 ? 0 : L.length - 1) : (i + d + L.length) % L.length];
   selProv = p.id; selArmy = -1; selGroup = []; centerOn(p.x, p.y); tintDirty = true; SND.play('select'); renderPanel();
 }
+// ---------- Taller de la provincia (Emiliano 2026-12-04): pestañas Construir / Reclutar, cola con nombres y cantidades ----------
+let cityTab = 'build', recQty = 1;
+const unitInfo = (k, me) => isShip(k) ? `${U[k].d} Ataque ${statOf(k, 'atk', me)} · defensa ${statOf(k, 'def', me)}.` : `Ataque ${statOf(k, 'atk', me)} · defensa ${statOf(k, 'def', me)} · vence a ${(U[U[k].strong] || { n: '—' }).n.toLowerCase()}, sufre contra ${(U[U[k].weak] || { n: '—' }).n.toLowerCase()}.${U[k].d && U[k].special ? ' ' + U[k].d : ''}`;
+function maxRec(p, k) { const me = state.player, fs = state.factions[me]; let n = 0; while (n < 50 && afford(fs.res, unitCost(me, k, n + 1)) && popOk(p, k, n + 1)) n++; return n; }
+function recLock(p, k) {
+  if (canRecruit(p, k)) return '';
+  if (isShip(k)) return k === 'nav' ? 'Necesita astillero de nivel 2' : k === 'lev' ? 'Necesita el superastillero' : 'Necesita astillero';
+  if (k === 'gua') return 'Necesita el supercuartel';
+  if (k === 'cab') return 'Necesita establos';
+  return U[k].d ? U[k].d.split('. Pide ')[1] ? 'Pide ' + U[k].d.split('. Pide ')[1].replace(/\.$/, '') : 'No disponible aquí' : 'No disponible aquí';
+}
+function wcard(o) { // o: {act, data, img, name, sub, cost, time, info, lock, on, wonder, qty}
+  return `<button class="wcard${o.lock ? ' lock' : ''}${o.wonder ? ' wonder' : ''}" ${o.act && !o.lock && o.on ? `data-act="${o.act}" ${o.data}` : 'disabled'} title="${esc(o.info || '')}">
+    <span class="wimg">${o.img}${o.qty ? `<b class="wq">×${o.qty}</b>` : ''}</span>
+    <span class="wtx"><span class="wn">${o.name}${o.sub ? ` <small>${o.sub}</small>` : ''}</span>
+    ${o.lock ? `<span class="wl">${esc(o.lock)}</span>` : `<span class="wc">${o.cost}</span><span class="wt">${ico('clock')}${o.time}</span>`}</span></button>`;
+}
+function cityWork(p) {
+  const me = state.player, fs = state.factions[me], ps = popSpeed(p);
+  const recAll = LANDU.concat(p.b.puerto || p.b.superastillero ? SHIPU : []);
+  const canAnyRec = recAll.some(k => canRecruit(p, k));
+  if (!canAnyRec && cityTab === 'rec') cityTab = 'build';
+  // obras
+  const avail = [], locked = [];
+  for (const k of Object.keys(BLD)) {
+    const c = buildCost(p, k), B = BLD[k], lv = bLvl(p, k);
+    const base = { img: bIco(k, lv + 1), name: B.n, sub: B.max > 1 ? (lv ? `${lv} → ${lv + 1}` : 'nivel 1') : '', info: B.d, wonder: B.wonder || B.capSuper };
+    if (!c) {
+      let why = '';
+      if (B.capSuper && p.capital && !p.b[k]) { why = superBlock(p, k); if (!why || why.startsWith('Ya elegiste') || (k === 'superastillero' && !p.coast)) why = ''; }
+      else if (B.wonder && isCity(p) && !p.b[k]) { why = wonderBlock(p, k); if (why === 'Esta ciudad ya tiene una maravilla' || why === 'Ya tienes esta maravilla en otra ciudad') why = ''; else if (why) why = why.split('(')[0].trim(); }
+      else if (k === 'ciudad' && !isCity(p)) why = cityRoom(me) && (p.pop ?? popInit(p)) < CITY_POP ? `Faltan habitantes (${(p.pop ?? popInit(p)).toFixed(1)} de ${CITY_POP} mil)` : `Límite: ${cityCount(me)} de ${cityCap(me)} ciudades`;
+      if (why) locked.push(wcard({ ...base, sub: '', lock: why }));
+      continue;
+    }
+    const q = queuedBuild(p, k), ok = afford(fs.res, c) && !q;
+    avail.push({ ok, h: wcard({ ...base, act: 'build', data: `data-k="${k}"`, on: ok, cost: q ? 'En cola' : costHtml(c, fs.res), time: fmtH(buildTime(p, k) / ps) }) });
+  }
+  avail.sort((a, b) => b.ok - a.ok);
+  // reclutas
+  const recs = [];
+  for (const k of recAll) {
+    if (U[k].special && !canRecruit(p, k)) continue;
+    const lock = recLock(p, k), mx = lock ? 0 : maxRec(p, k), n = recQty === 'max' ? Math.max(1, mx) : recQty;
+    const c = unitCost(me, k, n), ok = !lock && afford(fs.res, c) && popOk(p, k, n);
+    const img = `<span class="uart${isShip(k) ? ' sea' : ''}${uImg(me, k) ? ' pic' : ''}">${uImg(me, k) ? `<img class="uimg" src="${uImg(me, k)}" alt="">` : ico(k)}</span>`;
+    recs.push(wcard({ act: 'rec', data: `data-t="${k}" data-n="${n}"`, img, name: U[k].n, sub: `<span class="wst">${ico('atk')}${statOf(k, 'atk', me)} ${ico('def')}${statOf(k, 'def', me)}</span>`, cost: costHtml(c, fs.res) + popHtml(p, k, n), time: fmtH(unitTime(k, n, me, p) / ps), info: unitInfo(k, me), lock, on: ok, qty: lock ? 0 : n }));
+  }
+  // cola
+  const queue = p.queue.length ? `<div class="cwq">${p.queue.map((q, i) => { const nm = q.kind === 'unit' ? `${U[q.t].n} ×${q.n}` : `${BLD[q.k].n}${BLD[q.k].max > 1 ? ' ' + (bLvl(p, q.k) + 1) : ''}`; const pc = i === 0 ? Math.round((1 - q.left / q.total) * 100) : 0;
+    return `<div class="cwqi${i ? ' wait' : ''}"><span class="cwqic">${q.kind === 'unit' ? ico(q.t) : bIco(q.k, bLvl(p, q.k) + 1)}</span><span class="cwqt"><b>${nm}</b><small>${i === 0 ? fmtH(q.left) : 'en espera'}</small><i style="width:${pc}%"></i></span><button class="cwx" data-act="unq" data-i="${i}" title="Cancelar y recuperar los recursos">✕</button></div>`; }).join('')}</div>` : `<div class="cwq empty">Cola vacía: elige una obra o una tropa.</div>`;
+  const tabs = `<div class="cwtabs"><button class="cwtab${cityTab === 'build' ? ' on' : ''}" data-act="ctab" data-t="build">${ico('hammer')}Construir <small>${avail.filter(a => a.ok).length}</small></button><button class="cwtab${cityTab === 'rec' ? ' on' : ''}" data-act="ctab" data-t="rec" ${canAnyRec ? '' : 'disabled title="Esta provincia no tiene cuartel ni astillero"'}>${ico('lan')}Reclutar</button>
+    <button class="cwauto${p.auto ? ' on' : ''}" data-act="toggleauto" title="Construcción automática: cuando la cola está libre elige y paga la mejor obra para esta provincia">${ico('gear')}Auto${p.auto ? ' ✓' : ''}</button></div>`;
+  let body;
+  if (cityTab === 'rec') body = `<div class="cwqty">Cantidad ${[1, 5, 10].map(n => `<button class="${recQty === n ? 'on' : ''}" data-act="rqty" data-n="${n}">${n}</button>`).join('')}<button class="${recQty === 'max' ? 'on' : ''}" data-act="rqty" data-n="max">Máx</button></div><div class="cwgrid">${recs.join('')}</div>`;
+  else body = `<div class="cwgrid">${avail.map(a => a.h).join('')}${locked.join('')}</div>${!canAnyRec ? `<p class="hint">${isCity(p) ? 'Construye un cuartel para reclutar aquí' : `Solo las ciudades tienen cuartel (1 ciudad cada ${PROV_PER_CITY} provincias)`}${p.coast && !p.b.puerto ? ', o un astillero para botar barcos' : ''}.</p>` : ''}`;
+  return `<div class="cwork">${tabs}${queue}<div class="cwbody">${body}</div></div>`;
+}
 function renderSel() {
   { const ae = document.activeElement; if (ae && ae.classList && ae.classList.contains('aninp')) return; } // no pisar el nombre mientras se escribe
   const me = state.player, fs = state.factions[me];
@@ -4663,31 +4763,19 @@ function renderSel() {
       <div class="stack"><div class="stk pop" title="Población: ${(p.pop ?? 0).toFixed(1)} mil de un máximo de ${popCap(p)} mil · crece ${(popGrowth(p) * 24).toFixed(1)} mil por día · obras y reclutas a velocidad ×${popSpeed(p).toFixed(2)} · cada unidad consume población">${ico('pop')}<b>${(p.pop ?? 0).toFixed(1)}<small>/${popCap(p)}</small></b></div>${RES.filter(k => pr[k] >= 0.5).map(k => `<div class="stk prod" title="${RES_N[k]} por día">${ico(k)}<b>+${Math.round(pr[k] * 4)}</b></div>`).join('')}
       ${Object.keys(BLD).filter(k => k !== 'ciudad' && bLvl(p, k) > 0).map(k => `<div class="stk bld" title="${BLD[k].n}">${bIco(k, bLvl(p, k))}${BLD[k].max > 1 ? `<b>${p.b[k]}</b>` : ''}</div>`).join('')}</div>
       ${here.length ? `<div class="here">${here.map(x => `<button class="chipbtn" ${x.f === me ? `data-act="selarmy" data-id="${x.id}"` : 'disabled'} style="--fc:${rgb(x.f)}">${ico(dominant(x.u))}${Math.ceil(count(x.u))} ${x.f === 'neutral' ? 'neutrales' : esc(F[x.f].name.split(' ').pop())}</button>`).join('')}</div>` : ''}
-      ${mine && p.queue.length ? `<div class="queue">${p.queue.map((q, i) => `<button class="qslot" data-act="unq" data-i="${i}" title="${q.kind === 'unit' ? q.n + ' ' + U[q.t].n.toLowerCase() : 'Obra'} · ${i === 0 ? 'listo en ' + fmtH(q.left) : 'en cola'} · clic para cancelar" style="--p:${i === 0 ? (1 - q.left / q.total) * 360 : 0}deg">${(q.kind === 'unit' ? ico(q.t) : bIco(q.k, bLvl(p, q.k) + 1))}${q.kind === 'unit' ? `<b>${q.n}</b>` : ''}</button>`).join('')}<span class="qtime">${fmtH(p.queue[0].left)}</span></div>` : ''}
+      ${false && mine && p.queue.length ? `<div class="queue">${p.queue.map((q, i) => `<button class="qslot" data-act="unq" data-i="${i}" title="${q.kind === 'unit' ? q.n + ' ' + U[q.t].n.toLowerCase() : 'Obra'} · ${i === 0 ? 'listo en ' + fmtH(q.left) : 'en cola'} · clic para cancelar" style="--p:${i === 0 ? (1 - q.left / q.total) * 360 : 0}deg">${(q.kind === 'unit' ? ico(q.t) : bIco(q.k, bLvl(p, q.k) + 1))}${q.kind === 'unit' ? `<b>${q.n}</b>` : ''}</button>`).join('')}<span class="qtime">${fmtH(p.queue[0].left)}</span></div>` : ''}
       ${!mine && p.owner !== 'neutral' ? `<p class="hint">Relación: <span class="pill ${rel(me, p.owner).st}">${rel(me, p.owner).st}</span>. Elige un ejército y haz clic aquí para atacar.</p>` : ''}${p.owner === 'neutral' ? '<p class="hint">Neutral: envía un ejército para tomarla.</p>' : ''}`;
-    if (mine) {
-      const recK = (canRecruit(p, 'lan') ? LANDU : []).concat(p.b.puerto ? SHIPU : []).filter(k => !U[k].special || canRecruit(p, k)).concat(p.b.superastillero && !p.b.puerto ? ['lev'] : []).concat(p.b.supercuartel && !canRecruit(p, 'lan') ? ['gua'] : []);
-      if (recK.length) cmds += recK.map(k => { const c = unitCost(me, k), ok = canRecruit(p, k); return `<div class="tcol"><button class="tile" data-act="rec" data-t="${k}" data-n="1" ${afford(fs.res, c) && ok && popOk(p, k, 1) ? '' : 'disabled'} ${ok ? '' : `title="${isShip(k) ? 'Necesita astillero de nivel 2' : 'Necesita establos'}"`}><span class="uart${isShip(k) ? ' sea' : ''}${uImg(me, k) ? ' pic' : ''}">${uImg(me, k) ? `<img class="uimg" src="${uImg(me, k)}" alt="">` : ico(k)}<span class="ushield shield" style="background:${rgb(me)}">${embSvg(me)}</span></span><span class="tn">${U[k].n}</span><span class="tc">${costHtml(c, fs.res)}${popHtml(p, k, 1)}</span><span class="tt">${fmtH(unitTime(k, 1, me, p) / popSpeed(p))} · ${isShip(k) ? U[k].d + ' · ataque ' + statOf(k, 'atk', me) + ' · defensa ' + statOf(k, 'def', me) : `ataque ${statOf(k, 'atk', me)} · defensa ${statOf(k, 'def', me)} · vence a ${U[U[k].strong].n.toLowerCase()}`}</span></button><button class="mini" data-act="rec" data-t="${k}" data-n="${isShip(k) ? 2 : 5}" ${afford(fs.res, unitCost(me, k, isShip(k) ? 2 : 5)) && ok && popOk(p, k, isShip(k) ? 2 : 5) ? '' : 'disabled'} title="${isShip(k) ? 'Botar 2' : 'Reclutar 5'} (${fmtH(unitTime(k, isShip(k) ? 2 : 5, me, p) / popSpeed(p))}, ${popNeed(k, isShip(k) ? 2 : 5)} de población)">×${isShip(k) ? 2 : 5}</button></div>`; }).join('');
-      for (const k of Object.keys(BLD)) {
-        const c = buildCost(p, k), B = BLD[k];
-        if (!c && B.capSuper && p.capital && !p.b[k]) { const why = superBlock(p, k); if (why && !why.startsWith('Ya elegiste') && !(k === 'superastillero' && !p.coast)) cmds += `<div class="tcol"><button class="tile bt wonder" disabled>${bIco(k)}<span class="tn">${B.n}</span><span class="tc">Bloqueado</span><span class="tt">${B.d}. ${esc(why)}.</span></button></div>`; continue; }
-        if (!c && B.wonder && isCity(p) && !p.b[k]) { const why = wonderBlock(p, k); if (why && why !== 'Esta ciudad ya tiene una maravilla' && why !== 'Ya tienes esta maravilla en otra ciudad') cmds += `<div class="tcol"><button class="tile bt wonder" disabled>${bIco(k)}<span class="tn">${B.n}</span><span class="tc">${esc(why.split('(')[0])}</span><span class="tt">${B.d}. ${esc(why)}. Máximo ${WONDER_MAX} maravillas por reino.</span></button></div>`; continue; }
-        if (!c && k === 'ciudad' && !isCity(p) && cityRoom(me) && (p.pop ?? popInit(p)) < CITY_POP) { cmds += `<div class="tcol"><button class="tile bt" disabled>${bIco(k)}<span class="tn">${B.n}</span><span class="tc">Faltan habitantes</span><span class="tt">Para fundar una ciudad la aldea necesita ${CITY_POP} mil habitantes (tiene ${(p.pop ?? popInit(p)).toFixed(1)}). Las granjas y talleres suben el tope de población.</span></button></div>`; continue; }
-        if (!c && k === 'ciudad' && !isCity(p)) { cmds += `<div class="tcol"><button class="tile bt" disabled>${bIco(k)}<span class="tn">${B.n}</span><span class="tc">Límite alcanzado</span><span class="tt">Tienes ${cityCount(me)} ciudades y tu reino admite ${cityCap(me)}: una por cada ${PROV_PER_CITY} provincias. Conquista ${PROV_PER_CITY * (cityCount(me) + 1) - owned(me).length} provincias más para fundar otra.</span></button></div>`; continue; }
-        if (!c) continue; const q = queuedBuild(p, k);
-        cmds += `<div class="tcol"><button class="tile bt${B.wonder || B.capSuper ? ' wonder' : ''}" data-act="build" data-k="${k}" ${afford(fs.res, c) && !q ? '' : 'disabled'}>${bIco(k, bLvl(p, k) + 1)}<span class="tn">${B.n}${B.max > 1 ? ' ' + (bLvl(p, k) + 1) : ''}</span><span class="tc">${q ? 'En cola' : costHtml(c, fs.res)}</span><span class="tt">${B.d} · ${fmtH(buildTime(p, k) / popSpeed(p))}</span></button></div>`;
-      }
-      cmds = cmdTile('toggleauto', 'gear', p.auto ? 'Auto ✓' : 'Auto', 'Construcción automática: cuando la cola está libre elige y paga la mejor obra para esta provincia', false, !!p.auto) + cmds;
-      if (!canRecruit(p, 'lan')) cmds = `<p class="hint cmdhint">${isCity(p) ? 'Construye un cuartel para reclutar aquí' : `Solo las ciudades tienen cuartel. Puedes tener 1 ciudad cada ${PROV_PER_CITY} provincias: tienes ${cityCount(me)} y tu reino admite ${Math.max(cityCap(me), 0)}`}${p.coast && !p.b.puerto ? ', o un astillero para botar barcos' : ''}.</p>` + cmds;
-    }
+    if (mine) cmds = cityWork(p);
   } else {
     const idle = state.armies.filter(x => x.f === me);
     portrait = `<div class="portrait" style="--fc:${rgb(me)}">${ico('crown', 'big')}</div>`;
     info = `<div class="ttl"><h2>Tus órdenes</h2><p>Haz clic en un ejército tuyo (estandarte dorado) o en una provincia.</p></div><div class="here">${idle.map(x => `<button class="chipbtn" data-act="selarmy" data-id="${x.id}" style="--fc:${rgb(me)}">${ico(dominant(x.u))}${Math.ceil(count(x.u))} · ${esc(x.at !== null ? P(x.at).name : '→ ' + P(x.to).name)}</button>`).join('')}</div>`;
   }
-  { const oc = selEl.querySelector('.cmds'), sl = oc ? oc.scrollLeft : 0, key = (a ? 'a' + a.id : 'p' + selProv);
-  selEl.innerHTML = `${portrait}<div class="sinfo">${info}</div><div class="cmds">${cmds}</div>`;
-    const nc = selEl.querySelector('.cmds'); if (nc && selEl.dataset.k === key) nc.scrollLeft = sl; selEl.dataset.k = key; }
+  { const oc = selEl.querySelector('.cmds'), sl = oc ? oc.scrollLeft : 0, key = (a ? 'a' + a.id : 'p' + selProv + cityTab);
+  selEl.innerHTML = `${portrait}<div class="sinfo">${info}</div><div class="cmds${cmds.startsWith('<div class="cwork') ? ' wk' : ''}">${cmds}</div>`;
+    const nc = selEl.querySelector('.cmds'); if (nc && selEl.dataset.k === key) nc.scrollLeft = sl;
+    { const ob = oc && oc.querySelector('.cwbody'), nb = nc && nc.querySelector('.cwbody'); if (ob && nb && selEl.dataset.k === key) nb.scrollTop = ob.scrollTop; }
+    selEl.dataset.k = key; }
   if (ttPt) setTimeout(showTT, 0);
 }
 // ficha flotante de las órdenes: vive fuera del panel para que nada la recorte
@@ -4868,6 +4956,8 @@ document.addEventListener('click', ev => {
   const bp = b.dataset.p !== undefined ? P(+b.dataset.p) : P(selProv);
   if (act === 'mapstyle') { setMapStyle(b.dataset.k); return; }
   if (act === 'pnav') { provNav(+b.dataset.d); return; }
+  if (act === 'ctab') { cityTab = b.dataset.t; renderSel(); return; }
+  if (act === 'rqty') { recQty = b.dataset.n === 'max' ? 'max' : +b.dataset.n; renderSel(); return; }
   if (act === 'rename' && a) { const h = b.closest('h2'); if (!h || h.querySelector('input')) return; const inp = document.createElement('input'); inp.className = 'aninp'; inp.maxLength = 32; inp.value = armyName(a); h.innerHTML = ''; h.appendChild(inp); inp.focus(); inp.select();
     let done = false; const fin = ok => { if (done) return; done = true; inp.classList.remove('aninp'); if (ok && inp.value.trim() && inp.value.trim() !== a.name) cmd({ k: 'rename', a: a.id, n: inp.value }); renderPanel(); };
     inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') fin(true); if (e.key === 'Escape') fin(false); }); inp.addEventListener('blur', () => fin(true)); return; }
