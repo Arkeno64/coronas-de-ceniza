@@ -562,6 +562,7 @@ img.bimg{border-radius:50%;object-fit:cover;filter:drop-shadow(0 2px 3px rgba(0,
 .wst{display:inline-flex;align-items:center;gap:2px}.wst .ic{width:11px;height:11px;color:#c9b48a}
 #sel:has(.cmds.wk) .portrait{width:72px}
 </style>
+<div id="boot" aria-live="polite"><style>#boot{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(ellipse at 50% 40%,#1a2030 0%,#0a0c12 70%);color:#e9d3a2;transition:opacity .6s}#boot.out{opacity:0;pointer-events:none}#boot b{font:700 clamp(34px,7vw,64px)/1 'Cinzel',Georgia,serif;letter-spacing:.06em;background:linear-gradient(180deg,#fbf0d4,#b88f4f);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 6px rgba(0,0,0,.8))}#boot span{font:600 15px/1 'Cinzel',Georgia,serif;letter-spacing:.3em;text-transform:uppercase;opacity:.85}#boot span:after{content:'';display:inline-block;width:1.4em;text-align:left;animation:bootDots 1.4s steps(4) infinite}#boot i{width:min(240px,60vw);height:2px;background:rgba(232,192,106,.18);position:relative;overflow:hidden}#boot i:after{content:'';position:absolute;inset:0;width:40%;background:linear-gradient(90deg,transparent,#e8c06a,transparent);animation:bootBar 1.3s ease-in-out infinite}@keyframes bootBar{from{transform:translateX(-100%)}to{transform:translateX(250%)}}@keyframes bootDots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}</style><b>Valdmora</b><i></i><span>Cargando</span></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>
 <symbol id="i-grano" viewBox="0 0 24 24"><g fill="currentColor"><path d="M11.2 22h1.6V9h-1.6z"/><ellipse cx="9.4" cy="8" rx="1.6" ry="2.8" transform="rotate(-25 9.4 8)"/><ellipse cx="14.6" cy="8" rx="1.6" ry="2.8" transform="rotate(25 14.6 8)"/><ellipse cx="12" cy="4.6" rx="1.6" ry="2.8"/><ellipse cx="9.2" cy="13" rx="1.6" ry="2.8" transform="rotate(-30 9.2 13)"/><ellipse cx="14.8" cy="13" rx="1.6" ry="2.8" transform="rotate(30 14.8 13)"/></g></symbol>
@@ -5299,7 +5300,10 @@ const newSeed = () => { const s = seedWithLayout(Math.random(), pickType()) | MI
 let seedUsed = false;
 
 // ---------- Menú principal ----------
+function bootDone() { const b = document.getElementById('boot'); if (!b || b.classList.contains('out')) return; b.classList.add('out'); setTimeout(() => b.remove(), 700); }
+window.addEventListener('load', () => setTimeout(bootDone, 2500));
 function showStart() {
+  bootDone();
   const ov = document.getElementById('overlay'), inMP = !!NET && playing, saved = inMP ? null : playing && state && !state.over ? state : load();
   const items = [
     inMP && ['mpBackBtn', 'Volver a la partida', 'Tu partida multijugador sigue en curso'],
