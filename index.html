@@ -2653,7 +2653,7 @@ const PORTRAIT={"aldric": "data:image/webp;base64,UklGRmqyAABXRUJQVlA4INabAABQLQ
 // ================= v21: sonido, música, vista del mapa, niebla de guerra y opciones =================
 // ---------- Sonido: efectos sintetizados y música ambiental muy suave (Web Audio, sin archivos) ----------
 const SND = (() => {
-  let ac = null, master, sfxG, musG, revIn, nextChord = 0, chordI = 0, musTimer = null, epicG, hall, hallIn, nextBar = 0, barI = 0, mood = 'epic', moodLv = 1;
+  let ac = null, sfxHall, sfxWet, master, sfxG, musG, revIn, nextChord = 0, chordI = 0, musTimer = null, epicG, hall, hallIn, nextBar = 0, barI = 0, mood = 'epic', moodLv = 1;
   const DEF = { sfx: 0.6, music: 0.45, mute: false, style: 'epica' };
   const cfg = (() => { try { return { ...DEF, ...JSON.parse(localStorage.getItem('coronas-audio') || '{}') }; } catch (e) { return { ...DEF }; } })();
   const saveCfg = () => { try { localStorage.setItem('coronas-audio', JSON.stringify(cfg)); } catch (e) { } };
@@ -2673,7 +2673,8 @@ const SND = (() => {
     epicG = ac.createGain(); const comp = ac.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 4; comp.attack.value = 0.01; comp.release.value = 0.3;
     epicG.connect(comp); comp.connect(musG);
     hall = ac.createConvolver(); hall.buffer = impulse(3.2, 2.6); hallIn = ac.createGain(); hallIn.gain.value = 0.55; hallIn.connect(hall); const hallOut = ac.createGain(); hallOut.gain.value = 0.7; hall.connect(hallOut); hallOut.connect(comp);
-    apply(); musTimer = setInterval(musicTick, 200);
+    sfxHall = ac.createConvolver(); sfxHall.buffer = impulse(2.2, 3); sfxWet = ac.createGain(); sfxWet.gain.value = 0.3; sfxWet.connect(sfxHall); sfxHall.connect(sfxG);
+    loadLib(); apply(); musTimer = setInterval(musicTick, 200);
   }
   function apply() {
     if (!ac) return;
@@ -2722,16 +2723,44 @@ const SND = (() => {
     error() { tone(160, 0.12, 'square', 0.07); tone(130, 0.16, 'square', 0.07, 0.11); },
     turn() { [392, 523, 659].forEach((f, i) => tone(f, 0.4, 'triangle', 0.09, i * 0.12)); },
   };
+  // efectos con instrumentos y percusión reales (se usan cuando las muestras ya cargaron)
+  const SR = {
+    click() { hit('ck', at(), 0.35, { rate: 1.5, dest: sfxG, wet: 0.1 }); },
+    select() { smp('hp', 79, at(), 0.8, 0.3, { dest: sfxG, wet: 0.3, a: 0.002 }); smp('hp', 86, at(0.05), 0.8, 0.22, { dest: sfxG, wet: 0.3, a: 0.002 }); },
+    // obra: martillo sobre madera, golpes de yunque y un serrucho
+    build() {
+      [0, 0.24, 0.48, 0.8, 1.02].forEach((t, i) => { hit(i % 2 ? 'cl' : 'sk', at(t), i % 2 ? 0.45 : 0.55, { rate: i % 2 ? 0.7 : 0.85, dest: sfxG, wet: 0.25 }); if (i === 2 || i === 4) hit('an', at(t + 0.01), 0.3, { rate: 1.1, dest: sfxG, wet: 0.35, len: 0.9 }); });
+      for (let i = 0; i < 4; i++) noise(0.11, 0.1, 2600 + (i % 2) * 900, 2.5, 1.3 + i * 0.13);
+    },
+    // declaración de guerra: trémolo grave que crece, redoble de timbal, golpe de bombo, gong y platillo
+    war() {
+      const d = ac.currentTime; if (epicG) { epicG.gain.setTargetAtTime(0.15, d, 0.1); epicG.gain.setTargetAtTime(1, d + 3.4, 0.8); }
+      for (const m of [38, 39, 50]) smp('tc', m, d, 2.2, 0.22, { dest: sfxG, a: 2.0, rel: 0.2, wet: 0.4 });
+      hit('tr', d, 0.6, { dest: sfxG, wet: 0.3, len: 2.3 });
+      hit('bd', d + 2.25, 0.9, { dest: sfxG, wet: 0.5 }); hit('ti', d + 2.25, 0.7, { rate: 0.75, dest: sfxG, wet: 0.5 }); hit('gg', d + 2.27, 0.6, { dest: sfxG, wet: 0.6 }); hit('cr', d + 2.27, 0.35, { dest: sfxG, wet: 0.6 });
+      for (const m of [38, 45, 50, 53]) smp('tb', m, d + 2.27, 2.6, 0.12, { dest: sfxG, a: 0.02, rel: 0.8, wet: 0.6 });
+    },
+    recruit() { smp('hn', 55, at(), 0.35, 0.4, { dest: sfxG, a: 0.03, rel: 0.2, wet: 0.4 }); smp('hn', 62, at(0.32), 0.7, 0.42, { dest: sfxG, a: 0.03, rel: 0.4, wet: 0.5 }); hit('sn', at(), 0.25, { dest: sfxG, wet: 0.2 }); hit('sn', at(0.16), 0.2, { dest: sfxG, wet: 0.2 }); },
+    march() { for (let i = 0; i < 3; i++) { hit('bd', at(i * 0.2), 0.45, { dest: sfxG, wet: 0.2 }); hit('sn', at(i * 0.2 + 0.1), 0.18, { dest: sfxG, wet: 0.2 }); } },
+    attack() { smp('hn', 50, at(), 0.4, 0.42, { dest: sfxG, a: 0.03, rel: 0.2, wet: 0.4 }); smp('hn', 57, at(0.22), 0.6, 0.45, { dest: sfxG, a: 0.03, rel: 0.3, wet: 0.4 }); smp('tb', 45, at(0.22), 0.6, 0.25, { dest: sfxG, a: 0.03, rel: 0.3, wet: 0.4 }); for (let i = 0; i < 2; i++) hit('tk', at(0.5 + i * 0.2), 0.8, { dest: sfxG, wet: 0.35 }); hit('cr', at(0.5), 0.2, { dest: sfxG, wet: 0.5 }); },
+    research() { [72, 76, 79, 84].forEach((m, i) => smp('hp', m, at(i * 0.09), 1.2, 0.3, { dest: sfxG, a: 0.002, wet: 0.4 })); hit('glc', at(0.36), 0.2, { dest: sfxG, wet: 0.4 }); },
+    coin() { hit('glg', at(), 0.3, { dest: sfxG, wet: 0.2, rate: 1.0 }); hit('glc', at(0.07), 0.28, { dest: sfxG, wet: 0.2 }); },
+    good() { [67, 71, 74, 79].forEach((m, i) => smp('hp', m, at(i * 0.1), 1.4, 0.3, { dest: sfxG, a: 0.002, wet: 0.4 })); for (const m of [55, 59, 62]) smp('hn', m, at(0.3), 0.9, 0.14, { dest: sfxG, a: 0.08, rel: 0.5, wet: 0.5 }); },
+    bad() { smp('tb', 46, at(), 0.5, 0.3, { dest: sfxG, a: 0.05, rel: 0.3, wet: 0.5 }); smp('tb', 43, at(0.3), 0.8, 0.3, { dest: sfxG, a: 0.05, rel: 0.5, wet: 0.5 }); smp('vc', 43, at(0.3), 0.8, 0.2, { dest: sfxG, a: 0.05, rel: 0.5, wet: 0.5 }); },
+    error() { hit('cl', at(), 0.4, { rate: 0.55, dest: sfxG, wet: 0.1 }); hit('cl', at(0.12), 0.4, { rate: 0.5, dest: sfxG, wet: 0.1 }); },
+    turn() { [67, 72, 76].forEach((m, i) => smp('hp', m, at(i * 0.12), 1.2, 0.28, { dest: sfxG, a: 0.002, wet: 0.4 })); hit('tri', at(0.24), 0.12, { dest: sfxG, wet: 0.4 }); },
+  };
   let lastPlay = {};
   function play(name) {
     if (!ac || cfg.mute || cfg.sfx <= 0 || !S[name]) return;
     const now = performance.now(); if (lastPlay[name] && now - lastPlay[name] < 90) return; lastPlay[name] = now;
-    try { S[name](); } catch (e) { }
+    try { (sbReady && SR[name] || S[name])(); } catch (e) { }
   }
   // música: acordes largos y graves en re dórico, con alguna nota de arpa suelta
   const CH = [[146.8, 220, 293.7, 349.2], [116.5, 174.6, 233.1, 293.7], [130.8, 196, 261.6, 329.6], [146.8, 220, 261.6, 349.2], [110, 164.8, 220, 261.6]];
   const HARP = [293.7, 329.6, 349.2, 392, 440, 523.3, 587.3, 659.3];
   function pad(freqs, t, dur) {
+    if (sbReady) { const m = f => Math.round(69 + 12 * Math.log2(f / 440)); freqs.forEach((f, i) => smp(i ? 'vln' : 'vc', m(f) + (i ? 12 : 0), t, dur * 0.9, i ? 0.05 : 0.08, { dest: musG, a: dur * 0.35, rel: dur * 0.3, wet: 0 })); return; }
     const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700; lp.connect(musG); lp.connect(revIn);
     for (const f of freqs) for (const det of [-4, 4]) {
       const o = ac.createOscillator(), g = ac.createGain(); o.type = det < 0 ? 'sine' : 'triangle'; o.frequency.value = f; o.detune.value = det;
@@ -2739,7 +2768,7 @@ const SND = (() => {
       o.connect(g); g.connect(lp); o.start(t); o.stop(t + dur + 0.1);
     }
   }
-  function harp(f, t) { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = f; env(g, t, 0.005, 0.06, 2.4); o.connect(g); g.connect(musG); g.connect(revIn); o.start(t); o.stop(t + 2.5); }
+  function harp(f, t) { if (sbReady) { smp('hp', Math.round(69 + 12 * Math.log2(f / 440)), t, 2.4, 0.18, { dest: musG, wet: 0 }); return; } const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = f; env(g, t, 0.005, 0.06, 2.4); o.connect(g); g.connect(musG); g.connect(revIn); o.start(t); o.stop(t + 2.5); }
 
   // ---------- Música épica: orquesta sintetizada en re menor (cuerdas en ostinato, metales, coro y taikos) ----------
   function impulse(sec, decay) {
@@ -2747,6 +2776,38 @@ const SND = (() => {
     for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay); }
     return b;
   }
+  // ---------- Instrumentos reales: muestras de orquesta VSCO-2 (dominio público, CC0) en SNDLIB ----------
+  const INST = {}, HIT = {}; let sbReady = false, sbLoading = false;
+  function loadLib() {
+    const L = window.SNDLIB; if (!L || sbLoading || !ac) return; sbLoading = true;
+    const ks = Object.keys(L.data); let left = ks.length;
+    ks.forEach(k => {
+      fetch(L.data[k]).then(r => r.arrayBuffer()).then(ab => new Promise((ok, ko) => ac.decodeAudioData(ab, ok, ko))).then(buf => {
+        const m = L.meta[k] || {}, inst = k.replace(/_\d+$/, '').replace(/\d+$/, '');
+        if (m.nm != null) (INST[inst] = INST[inst] || []).push({ nm: m.nm, buf }); else (HIT[inst] = HIT[inst] || {})[k] = buf;
+      }).catch(() => { }).finally(() => { if (--left === 0) sbReady = !!INST.vln; });
+    });
+  }
+  function out(g, dest, wet) { g.connect(dest); if (wet) { const w = ac.createGain(); w.gain.value = wet; g.connect(w); w.connect(dest === sfxG ? sfxWet : hallIn); } }
+  // nota con altura: elige la muestra más cercana y la transpone
+  function smp(inst, midi, t, dur, vol, { dest = epicG, wet = 0.55, a = 0.015, rel = 0.35 } = {}) {
+    const arr = INST[inst]; if (!arr) return;
+    vol *= dest === sfxG ? 0.7 : 0.72;
+    let b = arr[0]; for (const x of arr) if (Math.abs(x.nm - midi) < Math.abs(b.nm - midi)) b = x;
+    const src = ac.createBufferSource(), g = ac.createGain(), rate = Math.pow(2, (midi - b.nm) / 12); src.buffer = b.buf; src.playbackRate.value = rate;
+    const len = b.buf.duration / rate, end = t + Math.max(a + 0.02, Math.min(dur, len - 0.05));
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + a); g.gain.setValueAtTime(vol, end); g.gain.exponentialRampToValueAtTime(0.0001, Math.min(end + rel, t + len));
+    src.connect(g); out(g, dest, wet); src.start(t); src.stop(t + len + 0.05);
+  }
+  // golpe de percusión: una de las variantes del grupo, al azar
+  function hit(grp, t, vol, { rate = 1, dest = epicG, wet = 0.4, len = 0 } = {}) {
+    const H = HIT[grp]; if (!H) return; vol *= dest === sfxG ? 0.7 : 0.72; const ks = Object.keys(H), buf = H[ks[Math.floor(Math.random() * ks.length)]];
+    const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buf; src.playbackRate.value = rate * (0.98 + Math.random() * 0.04); g.gain.value = vol;
+    if (len) { g.gain.setValueAtTime(vol, t + len * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + len); }
+    src.connect(g); out(g, dest, wet); src.start(t); if (len) src.stop(t + len + 0.02);
+    return buf.duration / rate;
+  }
+  const at = t0 => ac.currentTime + (t0 || 0);
   const mf = m => 440 * Math.pow(2, (m - 69) / 12);
   const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   const QUAL = { '': [0, 4, 7], m: [0, 3, 7], sus: [0, 5, 7], dim: [0, 3, 6] };
@@ -2821,9 +2882,38 @@ const SND = (() => {
     else if (kind === 'r') voice(f > 520 ? f / 2 : f, t, dur, { vol: 0.055 * d, cut: 1400, a: 0.07, rel: 0.25, swell: true, det: [-5, 5], wet: 0.6 });
     else if (kind === 's') voice(f, t, dur, { type: 'sawtooth', vol: 0.03 * d, cut: 2800, a: 0.14, rel: 0.45, det: [-8, 0, 8], vib: 8, wet: 0.85 });
   }
+  // capas con instrumentos reales (mismo arreglo que la versión sintetizada)
+  function layersReal(sec, ch, B, nb, BAR, last, d, r, t) {
+    const L = k => ON(sec, k), hold = BAR + 0.15;
+    if (L('b')) { smp('cb', r - 12, t, hold, 0.34 * d, { a: 0.12, rel: 0.6, wet: 0.35 }); smp('vc', r - 12, t, hold, 0.22 * d, { a: 0.15, rel: 0.6, wet: 0.4 }); }
+    if (L('p')) { for (const m of ch) smp('vln', m + 12, t, hold, 0.075 * d, { a: 0.35, rel: 0.8, wet: 0.7 }); smp('vc', ch[1], t, hold, 0.09 * d, { a: 0.35, rel: 0.8, wet: 0.6 }); }
+    if (L('c')) for (const m of ch) smp('hn', m + 12, t, hold, 0.06 * d, { a: 0.6, rel: 0.9, wet: 0.9 });
+    if (L('C')) for (const m of ch) smp('tb', m, t, hold, 0.085 * d, { a: 0.5, rel: 0.9, wet: 0.8 });
+    if (L('o')) { const pat = [r, r + 12, ch[2], r + 12, r, r + 12, ch[2], ch[1] + 12]; for (let i = 0; i < nb * 2; i++) smp('sp', pat[i % 8], t + i * B / 2, B * 0.45, (i % 2 ? 0.16 : 0.24) * d, { a: 0.004, rel: 0.12, wet: 0.35 }); }
+    if (L('t')) { for (const m of [r + 12, ch[1] + 12, ch[2] + 12]) smp('tv', m, t, hold, 0.06 * d, { a: 0.25, rel: 0.5, wet: 0.6 }); smp('tc', r, t, hold, 0.1 * d, { a: 0.25, rel: 0.5, wet: 0.5 }); }
+    if (L('h')) { const tones = [r + 12, ch[1] + 12, ch[2] + 12, r + 24, ch[1] + 24, ch[2] + 24, r + 24, ch[2] + 12]; for (let i = 0; i < nb * 2; i++) smp('hp', tones[i % tones.length], t + i * B / 2, 2.2, 0.2 * d, { a: 0.003, rel: 0.6, wet: 0.6 }); }
+    if (L('k')) { const hits = nb === 3 ? [[0, 1], [1, .45], [2, .55], [2.5, .35]] : [[0, 1], [1.5, .4], [2, .7], [3, .45]]; for (const [b, v] of hits) hit('tk', t + b * B, 0.16 * v * d, { rate: 1.45, wet: 0.3 }); }
+    if (L('d')) { const hits = d > 0.95 ? [[0, .75], [1, .3], [1.5, .4], [2, .65], [3, .45], [3.5, .35]] : d > 0.8 ? [[0, .7], [1.5, .35], [2, .6], [3, .4], [3.5, .3]] : [[0, .65], [2, .5], [2.5, .3]]; for (const [b, v] of hits) { hit('tk', t + b * B, 0.5 * v * d, { rate: b ? 1.05 : 0.95, wet: 0.45 }); if (!b) hit('bd', t, 0.35 * d, { wet: 0.4 }); } }
+    if (L('D')) { hit('ti', t, 0.5 * d, { rate: 0.8, wet: 0.4 }); hit('ti', t + B * 0.42, 0.34 * d, { rate: 0.8, wet: 0.4 }); }
+    if (L('B')) for (const at of [0, 2.5]) for (const m of ch) { smp('hn', m + 12, t + at * B, B * (at ? 1.4 : 0.9), 0.11 * d, { a: 0.03, rel: 0.3, wet: 0.6 }); smp('tb', m, t + at * B, B * (at ? 1.4 : 0.9), 0.07 * d, { a: 0.03, rel: 0.3, wet: 0.6 }); }
+    if (sec.mi && sec.m) for (const [b, m, dur] of melOf(sec.m[barN])) for (const k of sec.mi) {
+      const tt = t + b * B, dd = dur * B * 0.95;
+      if (k === 'w') smp('fl', m, tt, dd, 0.2 * d, { a: 0.04, rel: 0.25, wet: 0.6 });
+      else if (k === 'f') smp('fl', m, tt, dd, 0.14 * d, { a: 0.12, rel: 0.4, wet: 0.85 });
+      else if (k === 'v') smp('sv', m, tt, dd, 0.2 * d, { a: 0.15, rel: 0.5, wet: 0.85 });
+      else if (k === 'r') smp('hn', m > 72 ? m - 12 : m, tt, dd, 0.24 * d, { a: 0.06, rel: 0.35, wet: 0.6 });
+      else if (k === 's') { smp('vln', m, tt, dd, 0.16 * d, { a: 0.12, rel: 0.45, wet: 0.8 }); smp('sv', m, tt, dd, 0.06 * d, { a: 0.12, rel: 0.45, wet: 0.8 }); }
+    }
+    if (sec.g && barN === 0) hit('gg', t, 0.45 * d, { wet: 0.7 });
+    if (last && sec.end) {
+      if (sec.end.includes('R')) for (let i = 0; i < 8; i++) hit('sn', t + (nb - 2 + i * 0.25) * B, (0.08 + i * 0.03) * Math.max(d, .5), { wet: 0.4 });
+      if (sec.end.includes('x')) { const H = HIT.sw; if (H) { const buf = Object.values(H)[0], st = Math.max(t, t + BAR - buf.duration); hit('sw', st, 0.22 * d, { wet: 0.6, len: t + BAR - st + 0.3 }); } hit('cr', t + BAR, 0.16 * d, { wet: 0.7 }); }
+    }
+  }
   function themeBar(t) {
     const th = THEMES[themeK], sec = th.secs[secI], names = sec.ch.split(' '), ch = chordOf(names[barN]), B = 60 / th.bpm, nb = th.beats, BAR = B * nb, last = barN === names.length - 1;
     const d = sec.d, r = ch[0];
+    if (sbReady) layersReal(sec, ch, B, nb, BAR, last, d, r, t); else {
     if (ON(sec, 'b')) voice(mf(r - 12), t, BAR, { vol: 0.075 * d, cut: 450, a: 0.3, rel: 0.5, wet: 0.4 });
     if (ON(sec, 'p')) for (const m of ch) voice(mf(m + 12), t, BAR, { vol: 0.02 * d, cut: 1300, a: 0.5, rel: 0.7, det: [-8, 8], wet: 0.7 });
     if (ON(sec, 'c')) for (const m of ch) for (const bp of [720, 1150]) voice(mf(m + 12), t, BAR, { vol: 0.03 * d, bp, a: 0.7, rel: 0.9, det: [-9, 0, 9], wet: 0.95 });
@@ -2840,6 +2930,7 @@ const SND = (() => {
     if (last && sec.end) {
       if (sec.end.includes('R')) for (let i = 0; i < 8; i++) taiko(t + (nb - 2 + i * 0.25) * B, (0.15 + i * 0.05) * Math.max(d, .5), 1.6);
       if (sec.end.includes('x')) epicNoise(t + B * (nb - 2.8), B * 2.6, 0.08 * d, 6000, 'highpass', true);
+    }
     }
     // avanzar
     barN++;
@@ -2859,6 +2950,7 @@ const SND = (() => {
   }
   function setMood(m) { if (m === mood) return; mood = m; switchMood = true; }
   function musicTick() {
+    if (ac && !sbLoading) loadLib();
     if (!ac || cfg.mute || cfg.music <= 0 || document.hidden) return;
     if (cfg.style === 'epica') { epicTick(); return; }
     const t = ac.currentTime;
@@ -2871,7 +2963,7 @@ const SND = (() => {
     }
   }
   ['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, init, { passive: true }));
-  return { play, cfg, setMood, get mood() { return mood; }, get track() { return THEMES[themeK].n; }, set(k, v) { cfg[k] = v; saveCfg(); apply(); if (k !== 'mute' && !cfg.mute) play('click'); } };
+  return { play, cfg, setMood, get real() { return sbReady; }, get mood() { return mood; }, get track() { return THEMES[themeK].n; }, set(k, v) { cfg[k] = v; saveCfg(); apply(); if (k !== 'mute' && !cfg.mute) play('click'); } };
 })();
 
 // ---------- Vista del mapa: clásica o política ----------
@@ -5868,4 +5960,5 @@ window.MP = MP;
 
 </script>
 
+<script src="snd.js" async></script>
 </body></html>
