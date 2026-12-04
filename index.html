@@ -2816,8 +2816,31 @@ const SND = (() => {
   const melOf = str => { let b = 0; return str.trim().split(/\s+/).map(tk => { const [n, d] = tk.split(':'); const r = n === '-' ? null : [b, noteOf(n), +d]; b += +d; return r; }).filter(Boolean); };
   // ---------- Banda sonora: cinco temas originales de fantasía épica, con secciones que suben y bajan ----------
   // capas: b bajo · p cuerdas largas · c coro "ah" · C coro grave · o ostinato · t trémolo · h arpa · k bodhrán · d taikos · D latido · B fanfarria
-  // melodía (mi): w flauta irlandesa · v voz solista · r trompas · s violines · f flauta · fin: x platillo · R redoble · g gong al empezar
+  // melodía (mi): w flauta irlandesa · v voz solista · r trompas · u trombones y chelos una octava abajo · s violines · f flauta · fin: x platillo · R redoble · g gong al empezar
   const THEMES = {
+    marcha: { n: 'La marcha de las coronas', bpm: 76, beats: 4, secs: [
+      { L: 'bCD', d: .5, ch: 'Dm Dm Bb C', end: 'R' },
+      { L: 'bpoD', d: .7, mi: 'ru', ch: 'Dm Bb F C Dm Gm Bb A', m: ['D4:2 A4:2', 'Bb4:1.5 A4:.5 G4:1 F4:1', 'A4:2 C5:2', 'G4:4', 'D4:2 A4:1 D5:1', 'D5:1.5 C5:.5 Bb4:2', 'G4:1 Bb4:1 D5:2', 'C#5:4'] },
+      { L: 'bpcotd', d: .88, mi: 'sr', ch: 'Bb F C Dm Gm Bb Asus A', m: ['F5:2 D5:2', 'C5:1 D5:1 F5:2', 'E5:1.5 D5:.5 C5:2', 'D5:4', 'D5:1 G5:1 Bb5:2', 'A5:1.5 G5:.5 F5:1 D5:1', 'E5:4', 'C#5:2 E5:2'], end: 'xR' },
+      { L: 'bpcCodB', d: 1, mi: 'sru', ch: 'Dm Bb F C Dm Gm Bb A', m: ['D5:2 A5:2', 'Bb5:1.5 A5:.5 G5:1 F5:1', 'A5:2 C6:2', 'G5:4', 'D5:2 A5:1 D6:1', 'D6:1.5 C6:.5 Bb5:2', 'G5:1 Bb5:1 D6:2', 'C#6:4'], g: 1, end: 'x' },
+      { L: 'bpC', d: .45, ch: 'Dm Dm', g: 1 } ] },
+    tierra: { n: 'La tierra de los padres', bpm: 92, beats: 3, secs: [
+      { L: 'hp', d: .4, ch: 'G C G D' },
+      { L: 'hpbk', d: .6, mi: 'w', ch: 'G C G D G Em C D', m: ['D5:1 G5:1 A5:1', 'B5:2 G5:1', 'A5:1 G5:1 E5:1', 'D5:3', 'B4:1 D5:1 G5:1', 'G5:1 A5:1 B5:1', 'C6:1.5 B5:.5 A5:1', 'A5:3'] },
+      { L: 'hpbck', d: .85, mi: 'sw', ch: 'C D Bm Em C D G G', m: ['E5:2 G5:1', 'F#5:2 A5:1', 'B5:2 A5:1', 'G5:1 F#5:1 E5:1', 'E5:1 G5:1 C6:1', 'B5:1.5 A5:.5 F#5:1', 'G5:3', 'G5:2 -:1'], end: 'x' },
+      { L: 'hpb', d: .55, mi: 'f', ch: 'G C G D G Em C D', m: ['D5:1 G5:1 A5:1', 'B5:2 G5:1', 'A5:1 G5:1 E5:1', 'D5:3', 'B4:1 D5:1 G5:1', 'G5:1 A5:1 B5:1', 'A5:1.5 G5:.5 F#5:1', 'G5:3'] },
+      { L: 'hp', d: .3, ch: 'C G' } ] },
+    montanas: { n: 'El paso de las montañas', bpm: 68, beats: 4, secs: [
+      { L: 'bCtD', d: .5, ch: 'Em Em C C' },
+      { L: 'bptD', d: .7, mi: 'ru', ch: 'Em C G D Em C Am B', m: ['E4:3 B4:1', 'C5:2 B4:1 A4:1', 'B4:2 G4:2', 'A4:3 F#4:1', 'E4:2 G4:1 B4:1', 'E5:3 D5:1', 'C5:1 B4:1 A4:2', 'B4:4'] },
+      { L: 'bpcCtd', d: .92, mi: 'sr', ch: 'C D G Em C D B B', m: ['G5:2 E5:2', 'F#5:2 A5:2', 'B5:3 A5:1', 'G5:2 E5:2', 'E5:1 G5:1 C6:2', 'B5:1.5 A5:.5 F#5:2', 'D#5:4', 'F#5:2 D#5:2'], end: 'xR' },
+      { L: 'bpcCodB', d: 1, mi: 'sru', ch: 'Em C G D Em C Am B', m: ['E5:3 B5:1', 'C6:2 B5:1 A5:1', 'B5:2 G5:2', 'A5:3 F#5:1', 'E5:2 G5:1 B5:1', 'E6:3 D6:1', 'C6:1 B5:1 A5:2', 'B5:4'], g: 1, end: 'x' },
+      { L: 'bpC', d: .45, ch: 'Em Em', g: 1 } ] },
+    carga: { n: 'La carga', bpm: 112, beats: 4, secs: [
+      { L: 'boD', d: .6, ch: 'Cm Cm Ab Bb', end: 'R' },
+      { L: 'bpodD', d: .85, mi: 'ru', ch: 'Cm Cm Ab Bb Cm Cm Fm G', m: ['C4:1 C4:.5 C4:.5 G4:2', 'G4:1 F4:1 Eb4:2', 'Ab4:2 G4:1 F4:1', 'Bb4:4', 'C5:1 C5:.5 C5:.5 G4:2', 'Eb5:2 D5:1 C5:1', 'C5:1 Ab4:1 F4:2', 'G4:4'] },
+      { L: 'bpcCotdB', d: 1, mi: 'sr', ch: 'Ab Bb Cm Cm Ab Bb G G', m: ['Eb5:2 C5:2', 'D5:2 Bb4:2', 'C5:1 Eb5:1 G5:2', 'G5:4', 'Ab5:2 G5:1 F5:1', 'F5:2 D5:2', 'D5:4', 'B4:4'], g: 1, end: 'xR' },
+      { L: 'bpcodD', d: .9, mi: 'sru', ch: 'Cm Cm Ab Bb Cm Cm Fm G', m: ['C5:1 C5:.5 C5:.5 G5:2', 'G5:1 F5:1 Eb5:2', 'Ab5:2 G5:1 F5:1', 'Bb5:4', 'C6:1 C6:.5 C6:.5 G5:2', 'Eb6:2 D6:1 C6:1', 'C6:1 Ab5:1 F5:2', 'G5:4'], end: 'x' } ] },
     valles: { n: 'Los valles de Valdmora', bpm: 100, beats: 3, secs: [
       { L: 'hp', d: .4, ch: 'D G D A' },
       { L: 'hpbk', d: .6, mi: 'w', ch: 'D C G D D Em A D', m: ['A4:1 D5:1 E5:1', 'G5:2 E5:1', 'D5:1 B4:1 D5:1', 'A4:3', 'A4:1 D5:1 F#5:1', 'G5:1.5 F#5:.5 E5:1', 'C#5:1 E5:1 A5:1', 'D5:3'] },
@@ -2848,8 +2871,8 @@ const SND = (() => {
       { L: 'bpcCodB', d: 1, mi: 'sr', ch: 'Eb F Dm Gm Eb F Bb Bb', m: ['G5:2 Bb5:2', 'A5:2 F5:2', 'F5:1.5 G5:.5 A5:2', 'Bb5:4', 'G5:1 Bb5:1 Eb6:2', 'C6:2 A5:2', 'Bb5:4', 'Bb5:2 -:2'], end: 'xR' },
       { L: 'hpc', d: .45, mi: 'f', ch: 'Bb Eb F Bb', m: ['D5:2 F5:2', 'G5:2 Eb5:2', 'F5:2 C5:2', 'Bb4:4'] } ] },
   };
-  const LISTS = { epic: ['juramento', 'valles', 'lamento', 'sombras', 'amanecer'], calm: ['valles', 'lamento', 'amanecer', 'valles', 'sombras'], war: ['juramento', 'sombras', 'amanecer', 'sombras'] };
-  let themeK = 'juramento', listI = 0, secI = 0, barN = 0, switchMood = false;
+  const LISTS = { epic: ['marcha', 'tierra', 'montanas', 'lamento', 'amanecer'], calm: ['tierra', 'valles', 'lamento', 'tierra', 'montanas'], war: ['carga', 'marcha', 'sombras', 'montanas'] };
+  let themeK = 'marcha', listI = 0, secI = 0, barN = 0, switchMood = false;
   const ON = (s, k) => s.L.indexOf(k) >= 0;
   function voice(f, t, dur, { type = 'sawtooth', vol = 0.05, cut = 1800, a = 0.02, rel = 0.15, det = [-7, 7], wet = 0.5, q = 0.7, swell = false, bp = null, vib = 0 } = {}) {
     const g = ac.createGain(), fl = ac.createBiquadFilter(); fl.type = bp ? 'bandpass' : 'lowpass'; fl.frequency.value = bp || cut; fl.Q.value = bp ? 5 : q;
@@ -2880,6 +2903,7 @@ const SND = (() => {
     else if (kind === 'f') voice(f, t, dur, { type: 'triangle', vol: 0.04 * d, cut: 2400, a: 0.12, rel: 0.4, det: [0], vib: 6, wet: 0.9 });
     else if (kind === 'v') { voice(f, t, dur, { type: 'sine', vol: 0.04 * d, cut: 3000, a: 0.18, rel: 0.5, det: [0], vib: 14, wet: 1 }); for (const bp of [800, 1150]) voice(f, t, dur, { type: 'sawtooth', vol: 0.022 * d, bp, a: 0.2, rel: 0.5, det: [0], vib: 14, wet: 1 }); }
     else if (kind === 'r') voice(f > 520 ? f / 2 : f, t, dur, { vol: 0.055 * d, cut: 1400, a: 0.07, rel: 0.25, swell: true, det: [-5, 5], wet: 0.6 });
+    else if (kind === 'u') voice(f / 2, t, dur, { vol: 0.045 * d, cut: 900, a: 0.06, rel: 0.25, det: [-5, 5], wet: 0.5 });
     else if (kind === 's') voice(f, t, dur, { type: 'sawtooth', vol: 0.03 * d, cut: 2800, a: 0.14, rel: 0.45, det: [-8, 0, 8], vib: 8, wet: 0.85 });
   }
   // capas con instrumentos reales (mismo arreglo que la versión sintetizada)
@@ -2902,6 +2926,7 @@ const SND = (() => {
       else if (k === 'f') smp('fl', m, tt, dd, 0.14 * d, { a: 0.12, rel: 0.4, wet: 0.85 });
       else if (k === 'v') smp('sv', m, tt, dd, 0.2 * d, { a: 0.15, rel: 0.5, wet: 0.85 });
       else if (k === 'r') smp('hn', m > 72 ? m - 12 : m, tt, dd, 0.24 * d, { a: 0.06, rel: 0.35, wet: 0.6 });
+      else if (k === 'u') { smp('tb', m - 12, tt, dd, 0.16 * d, { a: 0.05, rel: 0.35, wet: 0.55 }); smp('vc', m - 12, tt, dd, 0.12 * d, { a: 0.06, rel: 0.35, wet: 0.55 }); }
       else if (k === 's') { smp('vln', m, tt, dd, 0.16 * d, { a: 0.12, rel: 0.45, wet: 0.8 }); smp('sv', m, tt, dd, 0.06 * d, { a: 0.12, rel: 0.45, wet: 0.8 }); }
     }
     if (sec.g && barN === 0) hit('gg', t, 0.45 * d, { wet: 0.7 });
@@ -2963,7 +2988,7 @@ const SND = (() => {
     }
   }
   ['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, init, { passive: true }));
-  return { play, cfg, setMood, get real() { return sbReady; }, get mood() { return mood; }, get track() { return THEMES[themeK].n; }, set(k, v) { cfg[k] = v; saveCfg(); apply(); if (k !== 'mute' && !cfg.mute) play('click'); } };
+  return { play, cfg, setMood, theme(k) { if (THEMES[k]) { themeK = k; secI = 0; barN = 0; nextBar = 0; } }, get real() { return sbReady; }, get mood() { return mood; }, get track() { return THEMES[themeK].n; }, set(k, v) { cfg[k] = v; saveCfg(); apply(); if (k !== 'mute' && !cfg.mute) play('click'); } };
 })();
 
 // ---------- Vista del mapa: clásica o política ----------
