@@ -267,6 +267,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .optrow.chk span{flex:1}.optrow.chk input{accent-color:var(--gold);width:16px;height:16px}
 .segbtn{display:flex;gap:6px}.segbtn .ghost.small{margin-left:0;flex:1;padding:5px 10px}
 .gopts{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:4px}.gopts label{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;max-width:300px}.gopts input{accent-color:var(--gold);margin-top:3px}.worthbox{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;margin:4px 0 6px;padding:6px 10px;border:1px solid var(--gold-dim);border-radius:4px;background:rgba(241,199,91,.08);font-size:13px}.worthbox small{flex-basis:100%;color:var(--parch-dim);font-size:12px}.worthbox .good{color:#8fc36a}.worthbox .warn{color:#e0715a}.wstars{font-size:18px;letter-spacing:1px;color:#f1c75b;text-shadow:0 1px 0 #000}.wstars i{font-style:normal;color:rgba(241,199,91,.22)}.wstars.s5,.wstars.s4{color:#ffd970}#zval{color:#f1c75b;font-size:16px}#zval.on{background:linear-gradient(#f0cf7c,#b98a3a);color:#24190b}.gopts select{background:#1f1913;color:var(--parch);border:1px solid var(--gold-dim);border-radius:3px;font-size:12px}#spEnd{padding:6px 14px;white-space:nowrap}.gopts small{display:block;color:var(--parch-dim);font-size:12px}
+.mtype{display:flex;gap:10px;align-items:center;font-size:13.5px;margin:4px 0 8px}.mtype select{background:#1f1913;color:var(--parch);border:1px solid var(--gold-dim);border-radius:3px;font-size:13px;padding:3px 6px}
 #profBox .acct{margin:0}
 .kwrap{display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:10px;background:radial-gradient(ellipse at top,rgba(60,46,30,.55),rgba(14,11,8,.85));border:1px solid rgba(160,122,60,.35)}
 .kplate{align-self:center;font-family:var(--f-title);color:var(--gold);font-size:19px;letter-spacing:.05em;padding:5px 18px;background:linear-gradient(180deg,#3a2c1c,#21180f);border:1px solid var(--gold-dim);border-radius:4px;box-shadow:0 3px 10px rgba(0,0,0,.5)}
@@ -714,30 +715,60 @@ const HOME0 = JSON.parse(JSON.stringify(HOMES));
 const LANDS = [], FAULTS = [], LAKES = [];
 // regiones de cada masa de tierra: [x0, y0, x1, y1, facciones]
 const REGIONS = [[150, 260, 800, 1780, ['thalyr', 'eldwen']], [1060, 330, 2150, 1640, ['khardun', 'durnhal', 'aldric', 'varn', 'myrr']], [2390, 380, 2880, 1560, ['umbral']]];
+// Tipos de mundo (Emiliano 2026-12-04): las semillas nuevas llevan el tipo (parte baja >= 1e9); las viejas siguen con tres continentes
+const WORLD_TYPES = ['tres', 'pangea', 'dos', 'archi', 'anillo', 'nortesur'];
+const WORLD_N = { tres: 'Tres continentes', pangea: 'Pangea', dos: 'Dos continentes', archi: 'Archipiélago', anillo: 'Mar interior', nortesur: 'Norte y sur' };
+const WORLD_D = { tres: 'Dos continentes grandes, las Tierras de Ceniza al este y un arco de islas al sur.', pangea: 'Un solo continente enorme con lagos y golfos: todos los reinos comparten fronteras.', dos: 'Dos continentes separados por un estrecho, con islas al sur.', archi: 'Cada reino en su propia isla: la guerra se hace por mar.', anillo: 'Un anillo de tierras alrededor de un gran mar interior.', nortesur: 'Un continente al norte y otro al sur, separados por un mar largo.' };
+const layoutOf = s => { const l = (s >>> 0) & 0x3fffffff; return l >= 1e9 ? WORLD_TYPES[(l - 1e9) % 8] || 'tres' : 'tres'; };
+const seedWithLayout = (rnd, type) => 1e9 + Math.floor(rnd * 9e6) * 8 + Math.max(0, WORLD_TYPES.indexOf(type));
+const HS = { thalyr: 0, eldwen: 0, aldric: 0, varn: 0, khardun: 0, durnhal: 0, myrr: 0, saltmar: 0, umbral: 0 };
+const L_ = (homes, regions, rifts, extra) => ({ homes: { ...HS, ...homes }, regions, rifts, arc: false, blobS: 1, names: [], ...extra });
+const LAYOUTS = {
+  tres: { homes: HOME0, regions: REGIONS, arc: true, blobS: 1, old: true, names: [['Silvaren', 520, 300], ['Valdmora', 1560, 300], ['Tierras de Ceniza', 2600, 260], ['Archipiélago de Saltmar', 2060, 2050]],
+    rifts: [R => ({ t: 'rift', a: [R(880, 940), 80], b: [R(900, 960), 1950], w: R(50, 65), k: 1.35 }), R => ({ t: 'rift', a: [R(2240, 2290), 150], b: [R(2250, 2310), 1800], w: R(45, 58), k: 1.35 })] },
+  pangea: L_({ thalyr: [460, 560], eldwen: [480, 1460], khardun: [1150, 430], aldric: [1500, 1000], varn: [1050, 1560], durnhal: [1950, 450], myrr: [1950, 1580], saltmar: [2380, 1700], umbral: [2600, 880] },
+    [[170, 200, 2870, 1890, ['thalyr', 'eldwen', 'khardun', 'aldric', 'varn', 'durnhal', 'myrr', 'saltmar', 'umbral']]], [], { lakes: 5, names: [['Valdmora', 1500, 260]] }),
+  dos: L_({ thalyr: [430, 560], eldwen: [480, 1450], khardun: [1050, 480], varn: [1000, 1420], aldric: [1950, 1050], durnhal: [2050, 460], myrr: [2050, 1560], saltmar: [1500, 1860], umbral: [2600, 880] },
+    [[150, 230, 1330, 1800, ['thalyr', 'eldwen', 'khardun', 'varn']], [1680, 230, 2880, 1800, ['aldric', 'durnhal', 'myrr', 'umbral']]],
+    [R => ({ t: 'rift', a: [R(1480, 1530), 60], b: [R(1480, 1530), 1980], w: R(70, 90), k: 1.35 })], { arc: true, names: [['Silvaren', 700, 260], ['Valdmora', 2200, 260]] }),
+  archi: L_({ thalyr: [430, 430], khardun: [1300, 380], durnhal: [2120, 420], eldwen: [420, 1250], aldric: [1270, 1080], myrr: [2050, 1220], varn: [820, 1820], saltmar: [1680, 1820], umbral: [2660, 1000] },
+    [[190, 220, 680, 660, ['thalyr']], [1060, 170, 1540, 600, ['khardun']], [1880, 200, 2360, 640, ['durnhal']], [180, 1030, 660, 1470, ['eldwen']], [1030, 860, 1510, 1300, ['aldric']], [1810, 1000, 2290, 1440, ['myrr']], [580, 1610, 1060, 2000, ['varn']], [1440, 1610, 1920, 2010, ['saltmar']], [2470, 560, 2880, 1460, ['umbral']]],
+    [], { blobS: 0.45, isles: 12, names: [['Mil Islas', 1500, 260]] }),
+  anillo: L_({ thalyr: [520, 430], khardun: [1300, 400], durnhal: [2080, 420], aldric: [400, 1050], eldwen: [520, 1680], varn: [1250, 1700], myrr: [1950, 1680], saltmar: [2420, 1760], umbral: [2620, 1000] },
+    [[200, 170, 2400, 680, ['thalyr', 'khardun', 'durnhal']], [200, 1430, 2700, 1920, ['eldwen', 'varn', 'myrr', 'saltmar']], [150, 600, 650, 1500, ['aldric']], [2360, 450, 2880, 1600, ['umbral']]],
+    [], { blobS: 0.7, inner: true, names: [['Mar del Anillo', 1500, 1060], ['Valdmora', 1300, 260]] }),
+  nortesur: L_({ thalyr: [440, 500], khardun: [1150, 460], aldric: [1680, 620], durnhal: [2150, 440], umbral: [2620, 600], eldwen: [450, 1620], varn: [1100, 1580], myrr: [1750, 1640], saltmar: [2380, 1660] },
+    [[150, 170, 2880, 900, ['thalyr', 'khardun', 'aldric', 'durnhal', 'umbral']], [150, 1260, 2650, 1920, ['eldwen', 'varn', 'myrr', 'saltmar']]],
+    [R => ({ t: 'rift', a: [60, R(1060, 1100)], b: [2950, R(1060, 1110)], w: R(55, 70), k: 1.35 })], { blobS: 0.85, names: [['Valdmora', 1400, 250], ['Tierras del Sur', 1400, 2010]] }),
+};
+let WLAY = LAYOUTS.tres;
+let CONT_NAMES = [['Silvaren', 520, 300], ['Valdmora', 1560, 300], ['Tierras de Ceniza', 2600, 260], ['Archipiélago de Saltmar', 2060, 2050]];
 function genShape() {
   const r = mulberry32(WSEED * 7 + 1), R = (a, b) => a + r() * (b - a);
   LANDS.length = FAULTS.length = LAKES.length = 0;
   // reinos mezclados (Emiliano 2026-12-03): cada reino ocupa un lugar al azar; la Hueste de Umbral siempre en el este.
   // Solo con MIX_BIT en la semilla, así las partidas guardadas antes conservan su mapa.
-  const slots = Object.keys(HOME0).filter(f => f !== 'umbral'), who = {}; // who[lugar] = reino que lo ocupa
-  for (const f of Object.keys(HOME0)) who[f] = f;
+  const LY = WLAY = LAYOUTS[layoutOf(WSEED)] || LAYOUTS.tres, H0 = LY.homes; CONT_NAMES = LY.names;
+  const slots = Object.keys(H0).filter(f => f !== 'umbral'), who = {}; // who[lugar] = reino que lo ocupa
+  for (const f of Object.keys(H0)) who[f] = f;
   if (isMixSeed(WSEED)) { const q = mulberry32(WSEED * 13 + 5), pf = slots.slice(); for (let i = pf.length - 1; i > 0; i--) { const j = Math.floor(q() * (i + 1)); [pf[i], pf[j]] = [pf[j], pf[i]]; } slots.forEach((sl, i) => { who[sl] = pf[i]; }); }
-  for (const sl in HOME0) { const j = [R(-70, 70), R(-60, 60)]; HOMES[who[sl]] = [HOME0[sl][0] + j[0], HOME0[sl][1] + j[1]]; }
-  for (const [x0, y0, x1, y1, fs0] of REGIONS) {
+  for (const sl in H0) { const j = [R(-70, 70), R(-60, 60)]; HOMES[who[sl]] = [H0[sl][0] + j[0], H0[sl][1] + j[1]]; }
+  const bs = LY.blobS || 1, big = !LY.old;
+  for (const [x0, y0, x1, y1, fs0] of LY.regions) {
     const fs = fs0.map(sl => who[sl]);
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = x1 - x0, h = y1 - y0;
     LANDS.push([cx, cy, w * 0.36, h * 0.36, 1, R(-0.2, 0.2)]);
-    for (const f of fs) LANDS.push([HOMES[f][0], HOMES[f][1], R(190, 260), R(160, 220), 1, R(0, 3.14)]);
+    for (const f of fs) { const a = R(190, 260), b = R(160, 220); LANDS.push([HOMES[f][0], HOMES[f][1], big ? a * Math.max(bs, 0.6) : a, big ? b * Math.max(bs, 0.6) : b, 1, R(0, 3.14)]); }
     const k = Math.round(w * h / 160000) + 2;
-    for (let i = 0; i < k; i++) LANDS.push([R(x0 + 60, x1 - 60), R(y0 + 60, y1 - 60), R(140, 320), R(90, 200), 1, R(0, 3.14)]);
+    for (let i = 0; i < k; i++) { const px = R(x0 + 60, x1 - 60), py = R(y0 + 60, y1 - 60), a = R(140, 320), b = R(90, 200); LANDS.push([px, py, big ? a * bs : a, big ? b * bs : b, 1, R(0, 3.14)]); }
     // cordilleras: líneas de falla levantadas
-    const nr = w > 900 ? 2 : 1;
+    const nr = big ? Math.max(1, Math.round(w * h / 900000)) : w > 900 ? 2 : 1;
     for (let i = 0; i < nr; i++) {
       const an = R(0, 3.14), L = Math.min(w, h) * R(0.45, 0.8), mx = R(x0 + w * 0.25, x1 - w * 0.25), my = R(y0 + h * 0.2, y1 - h * 0.2);
       FAULTS.push({ t: 'ridge', a: [mx - Math.cos(an) * L / 2, my - Math.sin(an) * L / 2], b: [mx + Math.cos(an) * L / 2, my + Math.sin(an) * L / 2], w: R(55, 75) });
     }
     // golfos y fiordos: fosas que entran desde la costa
-    const ni = 2 + Math.floor(r() * 3);
+    let ni = 2 + Math.floor(r() * 3); if (big) ni = Math.max(1, Math.round(ni * Math.min(2.5, w * h / 900000)));
     for (let i = 0; i < ni; i++) {
       const side = Math.floor(r() * 4), ex = side === 0 ? x0 - 80 : side === 1 ? x1 + 80 : R(x0, x1), ey = side === 2 ? y0 - 80 : side === 3 ? y1 + 80 : R(y0, y1);
       const an = Math.atan2(cy - ey, cx - ex) + R(-0.6, 0.6), L = R(220, 420);
@@ -746,7 +777,7 @@ function genShape() {
       FAULTS.push({ t: 'rift', a: [ex, ey], b: [bx, by], w: R(18, 34), k: R(1.1, 1.4) });
     }
     // grandes lagos
-    const nl = w > 900 ? 2 + Math.floor(r() * 2) : 1 + Math.floor(r() * 2);
+    let nl = w > 900 ? 2 + Math.floor(r() * 2) : 1 + Math.floor(r() * 2); if (big) nl = LY.lakes != null ? LY.lakes : w * h < 400000 ? 0 : nl;
     for (let i = 0, t = 0; i < nl && t < 60; t++) {
       const lx = R(x0 + 120, x1 - 120), ly = R(y0 + 120, y1 - 120);
       if (Object.values(HOMES).some(([hx, hy]) => Math.hypot(hx - lx, hy - ly) < 230) || LAKES.some(l => Math.hypot(l[0] - lx, l[1] - ly) < 320)) continue;
@@ -754,12 +785,19 @@ function genShape() {
     }
   }
   // estrechos rectos entre continentes (fosas tectónicas)
-  FAULTS.push({ t: 'rift', a: [R(880, 940), 80], b: [R(900, 960), 1950], w: R(50, 65), k: 1.35 });
-  FAULTS.push({ t: 'rift', a: [R(2240, 2290), 150], b: [R(2250, 2310), 1800], w: R(45, 58), k: 1.35 });
+  for (const fn of LY.rifts) FAULTS.push(fn(R));
   // arco de islas del sur, alrededor de Saltmar
-  const [sx, sy] = HOMES[who.saltmar]; LANDS.push([sx, sy, R(170, 210), R(70, 90), 1.1, R(-0.4, 0.1)]);
-  let ax = 1150 + R(0, 120);
-  while (ax < 2800) { const ay = 1960 - (ax - 1150) * R(0.08, 0.16) + R(-50, 50); if (Math.abs(ax - sx) > 260) LANDS.push([ax, ay, R(60, 150), R(25, 55), 1.1, R(-0.6, 0.3)]); ax += R(170, 300); }
+  if (LY.arc) {
+    const [sx, sy] = HOMES[who.saltmar]; LANDS.push([sx, sy, R(170, 210), R(70, 90), 1.1, R(-0.4, 0.1)]);
+    let ax = 1150 + R(0, 120);
+    while (ax < 2800) { const ay = 1960 - (ax - 1150) * R(0.08, 0.16) + R(-50, 50); if (Math.abs(ax - sx) > 260) LANDS.push([ax, ay, R(60, 150), R(25, 55), 1.1, R(-0.6, 0.3)]); ax += R(170, 300); }
+  }
+  // islas pequeñas sueltas (archipiélago)
+  for (let i = 0, t = 0; i < (LY.isles || 0) && t < 400; t++) {
+    const x = R(120, 2880), y = R(120, 1960);
+    if (Object.values(HOMES).some(([hx, hy]) => Math.hypot(hx - x, hy - y) < 380)) continue;
+    LANDS.push([x, y, R(60, 130), R(35, 70), 1.1, R(0, 3.14)]); i++;
+  }
   // islas sueltas del norte y los bordes
   const isl = [[R(900, 1250), R(120, 200)], [R(1950, 2300), R(110, 190)], [R(90, 220), R(1820, 1960)], [R(2850, 2930), R(180, 320)], [R(30, 120), R(160, 300)], [R(2860, 2950), R(1650, 1900)]];
   for (const [x, y] of isl) if (r() < 0.85) { LANDS.push([x, y, R(70, 160), R(30, 60), 1.1, R(0, 3.14)]); if (r() < 0.5) LANDS.push([x + R(-150, 150), y + R(-60, 60), R(30, 60), R(18, 30), 1, R(0, 3.14)]); }
@@ -778,7 +816,6 @@ function segDist(x, y, f) {
   return [Math.hypot(x - ax - u * dx, y - ay - u * dy), u];
 }
 const faultNear = (x, y, t) => { let best = 1e9; for (const f of FAULTS) if (f.t === t) { const [d] = segDist(x, y, f); if (d / f.w < best) best = d / f.w; } return best; };
-const CONT_NAMES = [['Silvaren', 520, 300], ['Valdmora', 1560, 300], ['Tierras de Ceniza', 2600, 260], ['Archipiélago de Saltmar', 2060, 2050]];
 const OLD_NAMES = { 'Bosque Lirio': 'bosque', 'Velo Gris': 'bosque', 'Fuentenieve': 'bosque', 'Robledal': 'bosque', 'Picos Hondos': 'montana', 'Hornoviejo': 'montana', 'Cumbre Helada': 'montana', 'Dientes de Lobo': 'montana', 'Colinas de Brasa': 'colina', 'Pasos Grises': 'colina', 'El Yermo': 'colina', 'Campos de Oro': 'llanura', 'Vado del Ciervo': 'llanura', 'Lindemar': 'llanura', 'Valle de Orn': 'llanura', 'Marjal de Juncos': 'llanura', 'Tres Torres': 'llanura', 'Bahía Turquesa': 'costa', 'Cabo Corsario': 'costa', 'Dunas de Nácar': 'costa', 'Ciénaga Ámbar': 'costa', 'Llanos de Ceniza': 'ceniza', 'Garganta Negra': 'ceniza', 'Brasas Rotas': 'ceniza' };
 const SYL_A = ['Val', 'Mor', 'Ar', 'Bel', 'Cal', 'Dor', 'El', 'Fen', 'Gal', 'Har', 'Ist', 'Kel', 'Lor', 'Mar', 'Nor', 'Os', 'Pel', 'Ros', 'Sar', 'Tor', 'Ul', 'Ver', 'Yr', 'Bran', 'Cor', 'Drav', 'Eld', 'Gor', 'Hal', 'Lin', 'Mir', 'Ner', 'Ost', 'Rav', 'Sil', 'Tal', 'Wen', 'Aes', 'Thar', 'Bri'];
 const SYL_B = ['dor', 'mar', 'wen', 'gard', 'hal', 'ford', 'mere', 'rin', 'oth', 'ias', 'orn', 'ath', 'eth', 'ion', 'os', 'ham', 'dun', 'vel', 'wick', 'aran', 'ost', 'hen'];
@@ -862,7 +899,7 @@ function genSeeds() {
     let ter;
     const e = fbm(x / 330, y / 330), m = fbm(x / 300 + 19, y / 300 + 4) + (x < 1000 * MS ? 0.22 : 0);
     const rg = faultNear(x, y, 'ridge');
-    if (x + (fbm(x / 200, y / 200 + 40) - 0.5) * 200 > 2260 * MS && y < 1650 * MS) ter = rg < 1.1 ? 'montana' : 'ceniza';
+    if (WLAY.old ? x + (fbm(x / 200, y / 200 + 40) - 0.5) * 200 > 2260 * MS && y < 1650 * MS : Math.hypot(x - HOMES.umbral[0], y - HOMES.umbral[1]) + (fbm(x / 200, y / 200 + 40) - 0.5) * 240 < 470 * MS) ter = rg < 1.1 ? 'montana' : 'ceniza';
     else if (coastal(x, y) && rng() < 0.7) ter = 'costa';
     else if (e > 0.7 || rg < 1.3) ter = 'montana';
     else if (e > 0.61 || rg < 2.4) ter = 'colina';
@@ -5007,7 +5044,12 @@ function rebuildWorld(seed, then) {
 // tamaño de mapa elegido (se recuerda): el bit alto de la semilla marca el mapa enorme
 let mapHuge = (() => { try { return localStorage.getItem('coronas-mapsize') === 'enorme'; } catch (e) { return false; } })();
 const setMapHuge = v => { mapHuge = !!v; try { localStorage.setItem('coronas-mapsize', v ? 'enorme' : 'estandar'); } catch (e) { } };
-const newSeed = () => { const s = ((Math.random() * 1e9) >>> 0) | MIX_BIT; return (mapHuge ? (s | HUGE_BIT) : s) >>> 0; };
+// tipo de mundo (Emiliano 2026-12-04): 'random' o una clave de WORLD_TYPES
+let mapType = (() => { try { const v = localStorage.getItem('coronas-maptype'); return v && (v === 'random' || WORLD_TYPES.includes(v)) ? v : 'random'; } catch (e) { return 'random'; } })();
+const setMapType = v => { mapType = v; try { localStorage.setItem('coronas-maptype', v); } catch (e) { } };
+const pickType = () => mapType === 'random' ? WORLD_TYPES[Math.floor(Math.random() * WORLD_TYPES.length)] : mapType;
+const typeOk = () => mapType === 'random' || layoutOf(WSEED) === mapType;
+const newSeed = () => { const s = seedWithLayout(Math.random(), pickType()) | MIX_BIT; return (mapHuge ? (s | HUGE_BIT) : s) >>> 0; };
 let seedUsed = false;
 
 // ---------- Menú principal ----------
@@ -5120,14 +5162,15 @@ function showNewGame() {
   <div><h3>Modo de juego</h3><div class="gopts">
     <label><input type="radio" name="spMode" value="real" checked><span><b>Tiempo real</b><small>El reloj corre solo y puedes pausarlo o acelerarlo cuando quieras.</small></span></label>
     <label><input type="radio" name="spMode" value="turns"><span><b>Por turnos</b><small>El reloj está quieto mientras das órdenes. Al terminar el turno pasan <select id="spTurnH"><option value="6" selected>6 horas</option><option value="12">12 horas</option><option value="24">1 día</option></select> y se vuelve a pausar.</small></span></label></div></div>
-  <div><h3>Tamaño del mapa</h3><div class="gopts">
+  <div><h3>Mapa</h3><label class="mtype"><span>Tipo de mundo</span><select id="mapType"><option value="random"${mapType === 'random' ? ' selected' : ''}>Aleatorio</option>${WORLD_TYPES.map(t => `<option value="${t}"${mapType === t ? ' selected' : ''}>${WORLD_N[t]}</option>`).join('')}</select></label><div class="gopts">
     <label><input type="radio" name="mapSize" value="std" ${mapHuge ? '' : 'checked'}><span><b>Estándar</b><small>Unas ${isHugeSeed(WSEED) ? Math.round(NL / 3) : NL} provincias. Partidas más rápidas.</small></span></label>
     <label><input type="radio" name="mapSize" value="huge" ${mapHuge ? 'checked' : ''}><span><b>Enorme</b><small>Tres veces más grande: unas ${isHugeSeed(WSEED) ? NL : NL * 3} provincias, reinos más separados y más mar. Tarda unos segundos en generarse.</small></span></label></div></div>
-  <p class="hint">Mapa nº ${WSEED % 100000}${isHugeSeed(WSEED) ? ' (enorme)' : ''}: cada partida tiene costas, lagos, cordilleras y rasgos de provincia distintos. <button class="ghost small" id="mapBtn">Generar otro mapa</button></p>
+  <p class="hint">Mapa nº ${WSEED % 100000}${isHugeSeed(WSEED) ? ' (enorme)' : ''}, <b>${WORLD_N[layoutOf(WSEED)]}</b>: ${WORLD_D[layoutOf(WSEED)]} Cada partida tiene costas, lagos, cordilleras y rasgos de provincia distintos. <button class="ghost small" id="mapBtn">Generar otro mapa</button></p>
   <div class="btns"><button class="btn" id="goBtn">Empezar la partida</button><button class="ghost" id="backBtn">Volver al menú</button></div></div>`;
   ov.hidden = false;
   ov.querySelectorAll('.fac').forEach(b => b.addEventListener('click', () => { pick = lastPick = b.dataset.f; ov.querySelectorAll('.fac').forEach(x => x.classList.toggle('on', x === b)); ov.querySelector('#kDetail').innerHTML = facDetail(pick); SND.play('select'); }));
   ov.querySelectorAll('input[name=mapSize]').forEach(r => r.addEventListener('change', () => setMapHuge(r.value === 'huge' && r.checked)));
+  ov.querySelector('#mapType').addEventListener('change', e => { setMapType(e.target.value); if (!typeOk()) { const keepPick = pick; rebuildWorld(newSeed(), () => { if (!playing) { newGame('aldric'); state.speed = 0; } showNewGame(); pickFac(keepPick); }); } });
   ov.querySelector('#mapBtn').addEventListener('click', () => { const keepPick = pick; rebuildWorld(newSeed(), () => { if (!playing) { newGame('aldric'); state.speed = 0; } showNewGame(); pickFac(keepPick); }); });
   const pickFac = f => { pick = lastPick = f; ov.querySelectorAll('.fac').forEach(x => x.classList.toggle('on', x.dataset.f === f)); ov.querySelector('#kDetail').innerHTML = facDetail(f); };
   ov.querySelector('#backBtn').addEventListener('click', () => showStart());
@@ -5137,7 +5180,7 @@ function showNewGame() {
     const real = pick === 'random' || pick === 'umbral' ? PLAYABLE()[Math.floor(Math.random() * PLAYABLE().length)] : pick;
     const go = () => { seedUsed = true; newGame(real, opt); if (tm) state.turnNo = 1; state.speed = 0; VIS = null; visKey = ''; showCapPick(real); if (pick === 'random') toast(`El destino te da ${F[real].name}`); };
     // si eligió otro tamaño de mapa, primero se genera un mundo de ese tamaño
-    if (mapHuge !== isHugeSeed(WSEED)) rebuildWorld(newSeed(), go); else go();
+    if (mapHuge !== isHugeSeed(WSEED) || !typeOk()) rebuildWorld(newSeed(), go); else go();
   });
 }
 // segundo paso: elegir cuál de tus 4 provincias es la capital
@@ -5275,6 +5318,7 @@ const MP = (() => {
           </div>
           <label class="mprow"><span>Modo</span><select id="mpMode"><option value="pvp">${MODES.pvp}</option><option value="coop">${MODES.coop}</option><option value="teams">${MODES.teams}</option></select></label>
           <label class="mprow"><span>Mapa</span><select id="mpSize"><option value="std"${mapHuge ? '' : ' selected'}>Estándar</option><option value="huge"${mapHuge ? ' selected' : ''}>Enorme (3 veces más grande)</option></select></label>
+          <label class="mprow"><span>Tipo de mundo</span><select id="mpWorld"><option value="random"${mapType === 'random' ? ' selected' : ''}>Aleatorio</option>${WORLD_TYPES.map(t => `<option value="${t}"${mapType === t ? ' selected' : ''}>${WORLD_N[t]}</option>`).join('')}</select></label>
           <label class="mprow"><span>Jugadores</span><select id="mpMax">${FIDS.slice(2).map((_, i) => `<option value="${i + 2}"${i + 2 === 4 ? ' selected' : ''}>${i + 2} jugadores</option>`).join('')}</select></label>
           <div class="gopts"><label><input type="checkbox" id="mpFog" checked><span><b>Niebla de guerra</b></span></label><label><input type="checkbox" id="mpHidden" checked><span><b>Mapa oculto</b></span></label><label><input type="checkbox" id="mpPub" checked><span><b>Sala pública</b><small>Aparece en el buscador de salas. Si la desmarcas, solo entra quien tenga el código.</small></span></label></div>
           <div class="btns"><button class="btn" id="mpCreate">Crear sala</button></div>
@@ -5298,7 +5342,7 @@ const MP = (() => {
       if (type === 'turns' && !O.user) { showMenu('Para crear una partida por turnos tienes que entrar con tu cuenta (el juego tiene que saber quién eres cuando vuelvas).'); return; }
       const opt = { mode: $('#mpMode').value, max: +$('#mpMax').value, pub: $('#mpPub').checked, fog: $('#mpFog').checked, hidden: $('#mpHidden').checked };
       if (type === 'turns') opt.turns = { order: $('#mpOrder').value, len: $('#mpLen').value };
-      setMapHuge($('#mpSize').value === 'huge');
+      setMapHuge($('#mpSize').value === 'huge'); setMapType($('#mpWorld').value);
       openRoom(newCode(), true, { opt, type, seed: newSeed() }); // cada sala, un mapa nuevo del tamaño elegido
     });
     $('#mpJoin').addEventListener('click', () => { const c = $('#mpCode').value.trim().toUpperCase(); if (c.length === 5) openRoom(c, false); });
