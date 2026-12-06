@@ -3356,7 +3356,8 @@ function cmd(c) {
 // ================= Interfaz =================
 const cv = document.getElementById('map'), ctx = cv.getContext('2d');
 const tip = document.getElementById('tip');
-const DPR = Math.min(2, window.devicePixelRatio || 1);
+// en pantallas grandes con retina se limita la resolución del mapa a unos 6 millones de píxeles
+const DPR = Math.max(1, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(6e6 / Math.max(1, (screen.width || 1440) * (screen.height || 900)))));
 let viewW = 800, viewH = 560, zMin = 0.8;
 const cam = { x: 0, y: 0, z: 1, init: false };
 let tintCv, tintCtx, tintImg, baseImg, borderMask, ICONS = [], RIVERS = [];
@@ -5701,7 +5702,7 @@ function showStart() {
   ].filter(Boolean);
   // menú de inicio (Emiliano 2026-12-04): pantalla completa con fondo y caballero, menú a la izquierda
   const MI = typeof MENUIMG !== 'undefined' ? MENUIMG : {};
-  const emb = Array.from({ length: 26 }, () => `<i style="left:${(38 + Math.random() * 60).toFixed(1)}%;bottom:${(Math.random() * 30).toFixed(1)}%;animation-duration:${(5 + Math.random() * 7).toFixed(1)}s;animation-delay:-${(Math.random() * 10).toFixed(1)}s;--dx:${(Math.random() * 80 - 40).toFixed(0)}px;--s:${(0.6 + Math.random() * 1.2).toFixed(2)}"></i>`).join('');
+  const emb = Array.from({ length: 14 }, () => `<i style="left:${(38 + Math.random() * 60).toFixed(1)}%;bottom:${(Math.random() * 30).toFixed(1)}%;animation-duration:${(5 + Math.random() * 7).toFixed(1)}s;animation-delay:-${(Math.random() * 10).toFixed(1)}s;--dx:${(Math.random() * 80 - 40).toFixed(0)}px;--s:${(0.6 + Math.random() * 1.2).toFixed(2)}"></i>`).join('');
   ov.innerHTML = `<div class="mmbg"><div class="mmstage">${MI.fondo ? `<img class="mmfondo" src="${MI.fondo}" alt="" draggable="false">` : ''}<span class="mmtorchglow"></span>${MI.fuego ? `<img class="mmflame" src="${MI.fuego}" alt="" draggable="false">` : ''}${MI.caballero ? `<img class="mmknight" src="${MI.caballero}" alt="" draggable="false">` : ''}</div><div class="mmshade"></div></div><div class="mmembers" aria-hidden="true">${emb}</div><i class="mmrail" aria-hidden="true"></i>
   <div class="card mainmenu" id="mainMenu">
     <div class="mmhead"><h1>${MI.logo ? `<img class="mmlogo" src="${MI.logo}" alt="Valdmora" draggable="false">` : `<span class="mml1">Valdmora<svg class="mmcrown"><use href="#i-crown"/></svg></span>`}</h1></div>
@@ -5866,9 +5867,20 @@ function showEnd() {
 function renderAll() { renderBar(); renderPanel(); renderLog(); }
 
 let last = performance.now(), acc = 0, uiAcc = 0, saveAcc = 0, miniAcc = 0, endShown = false;
-let frameErr = 0;
+let frameErr = 0, lastFrame = 0, lastInput = 0;
+// limita los cuadros por segundo: 60 mientras el jugador mueve el mapa, 30 con el tiempo corriendo, 5 en pausa y 4 con el menú encima
+['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart', 'touchmove'].forEach(ev => window.addEventListener(ev, () => { lastInput = performance.now(); }, { passive: true, capture: true }));
+function frameGap(now) {
+  if (now - lastInput < 1500) return 16;
+  const ov = document.getElementById('overlay');
+  if (ov && !ov.hidden && (!playing || ov.classList.contains('ovmenu'))) return 250;
+  if (playing && !state.over && state.speed > 0) return 33;
+  return 200;
+}
 function frame(now) {
   requestAnimationFrame(frame);
+  if (now - lastFrame < frameGap(now) - 3) return;
+  lastFrame = now;
   try { frameBody(now); } catch (e) { if (frameErr++ < 3) { console.error(e); try { toast('Error del juego: ' + (e && e.message ? e.message : e) + '. Mandale una captura a Claude.', 'bad'); } catch (e2) { } } }
 }
 function frameBody(now) {
