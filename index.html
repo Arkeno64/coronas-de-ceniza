@@ -566,7 +566,7 @@ img.bimg{border-radius:50%;object-fit:cover;filter:drop-shadow(0 2px 3px rgba(0,
 .saga .sg-h{display:flex;gap:10px;align-items:center;border-bottom:1px solid rgba(90,60,30,.35);padding-bottom:8px;margin-bottom:10px}.saga h3{margin:0;font:700 18px 'IM Fell English SC',Georgia,serif;color:#3a2412}.saga .sg-h p{margin:2px 0 0;font-size:13px;font-style:italic;color:#5a3d20}
 .saga .sg-p{margin:0 0 10px;font-size:15px;line-height:1.45;text-align:justify}.saga .sg-p:first-of-type::first-letter{float:left;font:700 40px/0.9 'IM Fell English SC',Georgia,serif;color:#7a2a18;margin:4px 6px 0 0}
 .saga .sg-p.win{color:#2c2410}.saga .sg-p.loss{color:#5a1e14}.saga .sg-p.reign{font-style:italic}.drawer .saga h4,.saga h4{margin:12px 0 4px!important;color:#3a2412!important;font:700 14px 'IM Fell English SC',Georgia,serif;color:#3a2412}
-.sg-b{margin:0;padding-left:18px;font-size:13px}.sg-b li{margin:2px 0}.sg-b li.win::marker{color:#4a7a2a}.sg-b li.loss::marker{color:#a33}.saga .linkbtn{color:#7a2a18;font-weight:700}
+.sg-b{margin:0;padding-left:18px;font-size:13px}.sg-st{margin:3px 0 8px;font:italic 13px/1.45 'IM Fell English',Georgia,serif;color:#4a3420}.sg-b li{margin:2px 0}.sg-b li.win::marker{color:#4a7a2a}.sg-b li.loss::marker{color:#a33}.saga .linkbtn{color:#7a2a18;font-weight:700}
 .adt{width:100%}.adt th{font-size:11px;text-align:left;opacity:.7;font-weight:600}.adt td{padding:3px 4px}.portrait.aport{cursor:pointer}
 .gopts.pace,.card .gopts.pace{display:grid;grid-template-columns:repeat(3,1fr)}.gopts .wins{margin-top:6px;line-height:1.45;opacity:.85}@media (max-width:760px){.gopts.pace,.card .gopts.pace{grid-template-columns:1fr}}
 
@@ -2126,7 +2126,7 @@ function battleTick(key, p, fa, fb, dead, size, x, y, road, armies) {
   const B = state.btl || (state.btl = {}); let b = B[key];
   if (!b) b = B[key] = { p: p.id, t0: state.time, f: {}, dead: 0, max: 0, x, y, road, gens: {} };
   b.t1 = state.time; b.dead += dead; b.max = Math.max(b.max, size); b.x = x; b.y = y;
-  for (const a of armies) { const g = b.f[a.f] || (b.f[a.f] = { n: 0, start: 0 }); const c = count(a.u); g.n = c; if (!g.start) g.start = c; if (a.gen && a.f !== 'neutral') b.gens[a.f] = a.gen; }
+  for (const a of armies) { const g = b.f[a.f] || (b.f[a.f] = { n: 0, start: 0 }); const c = count(a.u); g.n = c; if (!g.start) { g.start = c; g.u = Object.keys(a.u).filter(k => a.u[k] >= 0.5).sort((x, y) => a.u[y] - a.u[x])[0]; } if (a.gen && a.f !== 'neutral') b.gens[a.f] = a.gen; }
 }
 function closeBattles() {
   const B = state.btl; if (!B) return;
@@ -2139,10 +2139,34 @@ function closeBattles() {
     const win = fs.slice().sort((x, y) => left(y) - left(x))[0], lose = fs.filter(f => f !== win);
     const nm = battleName(p, b.road);
     const rec = { id: (state.btlN = (state.btlN || 0) + 1), name: nm, p: p.id, x: b.x, y: b.y, t: b.t0, dead: Math.round(b.dead), win, lose, gens: b.gens, size: Math.round(b.max) };
+    rec.story = battleStory(b, rec, p);
     (state.battles || (state.battles = [])).push(rec); if (state.battles.length > 80) state.battles.shift();
     addLog(`${nm}: ${fname(win)} vence a ${lose.map(fname).join(' y ')}. Caen ${rec.dead} hombres.`, 'me', fs);
     for (const h of humanList()) if (fs.includes(h)) sagaBattle(h, rec);
   }
+}
+// mini historia de cada batalla recordada, armada con lo que pasó de verdad (Emiliano 2026-12-06)
+function battleStory(b, rec, p) {
+  const win = rec.win, lose = rec.lose[0], W = b.f[win] || {}, Lz = b.f[lose] || {};
+  const nm = f => f === 'neutral' ? 'los señores libres' : fname(f), cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const who = f => b.gens[f] ? `${genT(b.gens[f])} ${b.gens[f]}` : nm(f);
+  const h = Math.floor(b.t0 % 24);
+  const when = h < 5 ? pick(['En plena noche', 'Antes del alba', 'Bajo las estrellas']) : h < 8 ? pick(['Al alba', 'Con la primera luz', 'Entre la niebla de la madrugada']) : h < 12 ? pick(['Por la mañana', 'Con el sol todavía bajo', 'Con el rocío aún en el pasto']) : h < 15 ? pick(['A mediodía', 'Con el sol en lo alto']) : h < 19 ? pick(['Por la tarde', 'Con el sol cayendo']) : pick(['Al anochecer', 'Con las últimas luces', 'Ya de noche']);
+  const sky = pick(['', '', ' y bajo una lluvia fría', ' y con viento del norte', ' y entre la niebla', ' y bajo un cielo plomizo']);
+  const ter = { llanura: 'en campo abierto', bosque: 'entre los árboles', montana: 'en los pasos de montaña', colina: 'sobre las lomas', costa: 'junto al mar', ceniza: 'sobre la tierra de ceniza' }[p.terrain] || '';
+  const place = b.road ? `en el camino de ${p.name}` : `${ter} de ${p.name}`;
+  const atk = p.owner === lose ? win : p.owner === win ? lose : (W.start >= (Lz.start || 0) ? win : lose), def = atk === win ? lose : win;
+  const nA = Math.round(b.f[atk].start || 0), nD = Math.round(b.f[def].start || 0);
+  const s1 = `${when} del ${dayS(b.t0)}${sky}, ${who(atk)} ${pick(who(atk).startsWith('los ') ? ['cayeron sobre', 'marcharon contra', 'salieron al encuentro de'] : ['cayó sobre', 'marchó contra', 'salió al encuentro de'])} ${who(def) === nm(def) ? nm(def) : `${nm(def)}, que mandaba ${who(def)},`} ${place}. Eran ${nA} contra ${nD}.`;
+  const UV = { lan: f => `los lanceros de ${nm(f)} ${pick(['cerraron filas y aguantaron la carga', 'clavaron las picas en el barro y no cedieron'])}`, arq: f => `los arqueros de ${nm(f)} ${pick(['oscurecieron el cielo con sus flechas', 'tiraron hasta vaciar las aljabas'])}`,
+    cab: f => `la caballería de ${nm(f)} ${pick(['cargó por el flanco', 'rompió la línea en una sola carga'])}`, cat: f => `las catapultas de ${nm(f)} ${pick(['abrieron huecos en las filas', 'llovieron piedras sobre el enemigo'])}` };
+  const uw = UV[W.u], ul = UV[Lz.u];
+  const s2 = uw ? `${cap(uw(win))}${ul && Lz.u !== W.u ? `, aunque ${ul(lose)} al principio` : ''}.` : ul ? `${cap(ul(lose))}, pero no alcanzó para frenarlos.` : '';
+  const dur = b.t1 - b.t0, s3 = dur < 3 ? 'Todo se decidió en pocas horas.' : dur < 12 ? `La lucha duró ${Math.round(dur)} horas.` : dur < 30 ? 'Se combatió un día entero.' : `Se combatió durante ${Math.round(dur / 24)} días.`;
+  const lw = W.n / Math.max(1, W.start), ll = (Lz.n || 0) / Math.max(1, Lz.start || 1);
+  const s4 = lw > 0.7 ? `Fue una victoria aplastante de ${nm(win)}.` : lw < 0.35 ? `${cap(nm(win))} ${nm(win).startsWith('los ') ? 'ganaron' : 'ganó'}, pero a un precio terrible: ${Math.round(W.n) <= 1 ? 'le quedó un solo hombre' : `le quedaron ${Math.round(W.n)} hombres`}.` : `${cap(nm(win))} ${nm(win).startsWith('los ') ? 'se quedaron' : 'se quedó'} con el campo.`;
+  const s5 = ll < 0.05 ? `De ${nm(lose)} no quedó nadie para contarlo.` : `Los restos de ${nm(lose)} ${pick(['huyeron en desorden', 'se retiraron como pudieron', 'escaparon dejando atrás sus estandartes'])}.`;
+  return [s1, s2, s3, s4, s5, `Cayeron ${rec.dead} hombres.`].filter(Boolean).join(' ');
 }
 function battleName(p, road) {
   const used = (state.battles || []).filter(b => b.p === p.id).length;
@@ -3359,18 +3383,23 @@ function relief(b, ids) {
     const wx = x / RS, wy = y / RS; let mm = m[i];
     let hv = (vnoise(wx / 28, wy / 28) - 0.5) * 0.05;
     if (pv[ids[i]] >= 0.3) { const fr = faultNear(wx, wy, 'ridge'); if (fr < 1.8) { const e = Math.exp(-fr * fr * 1.6) * 0.35; m[i] = Math.max(m[i], e); mm = Math.max(mm, e); } }
-    if (mm > 0.05) hv += mm * (0.06 + ridged(wx / 120, wy / 120) * 0.38 + ridged(wx / 46 + 7, wy / 46) * 0.36 + ridged(wx / 17, wy / 17 + 3) * 0.2 + ridged(wx / 7 + 1, wy / 7) * 0.08);
+    if (mm > 0.05) { const qx = wx + (vnoise(wx / 150, wy / 150) - 0.5) * 90, qy = wy + (vnoise(wx / 150 + 9, wy / 150 + 4) - 0.5) * 90; // cordilleras deformadas
+      const r1 = ridged(qx / 120, qy / 120), r2 = ridged(qx / 46 + 7, qy / 46);
+      hv += mm * (0.06 + r1 * 0.38 + r2 * (0.2 + 0.25 * r1) + ridged(qx / 17, qy / 17 + 3) * (0.1 + 0.15 * r2) + ridged(wx / 7 + 1, wy / 7) * 0.07); }
     hgt[i] = hv;
   }
   const S = 7.5 / RS;
+  const lo = hgt.slice(); { const r = Math.max(3, Math.round(10 * RS)); boxBlur(lo, GW, GH, r); }   // relieve medio: los valles quedan en sombra suave
   for (let y = 1; y < GH - 1; y++) for (let x = 1; x < GW - 1; x++) {
     const i = y * GW + x; if (ids[i] < 0) continue;
     const hx = hgt[i + 1] - hgt[i - 1], hy = hgt[i + GW] - hgt[i - GW];
-    const sh = Math.max(-0.45, Math.min(0.24, (-hx * 0.8 - hy * 0.6) * S));
+    const sh = Math.max(-0.5, Math.min(0.28, (-hx * 0.8 - hy * 0.6) * S)), sh2 = Math.max(-0.2, Math.min(0.12, (-hx * 0.2 - hy * 0.9) * S * 0.5));
     const mm = Math.max(0, m[i]), mix = Math.min(0.5, mm * 0.6), j = i * 4;
     const ash = SEEDS[ids[i]][3] === 'ceniza', st = ash ? [128, 116, 108] : [184, 170, 142];
-    const lift = hgt[i] * (ash ? 6 : 14);
-    for (let c = 0; c < 3; c++) b[j + c] = Math.max(0, Math.min(255, (b[j + c] * (1 - mix) + st[c] * mix) * (1 + sh) + lift));
+    const lift = hgt[i] * (ash ? 6 : 14), cav = Math.max(-0.14, Math.min(0.08, (hgt[i] - lo[i]) * 2.2)), s = sh + sh2 + cav;
+    // lado iluminado cálido, sombra fría (como acuarela)
+    const warm = s > 0 ? [62, 48, 18] : [0, 0, 0], cool = s < 0 ? [1, 0.97, 0.88] : [1, 1, 1];
+    for (let c = 0; c < 3; c++) { const v0 = b[j + c] * (1 - mix) + st[c] * mix; b[j + c] = Math.max(0, Math.min(255, s < 0 ? v0 * (1 + s * cool[c]) + lift : v0 + s * warm[c] * 1.5 + lift)); }
   }
 }
 function buildArt() {
@@ -3388,6 +3417,13 @@ function buildArt() {
   for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { const i = y * GW + x; if (!dist[i]) continue; let d = dist[i]; if (x > 0) d = Math.min(d, dist[i - 1] + 1); if (y > 0) { d = Math.min(d, dist[i - GW] + 1); if (x > 0) d = Math.min(d, dist[i - GW - 1] + 1.414); if (x < GW - 1) d = Math.min(d, dist[i - GW + 1] + 1.414); } dist[i] = d; }
   for (let y = GH - 1; y >= 0; y--) for (let x = GW - 1; x >= 0; x--) { const i = y * GW + x; if (!dist[i]) continue; let d = dist[i]; if (x < GW - 1) d = Math.min(d, dist[i + 1] + 1); if (y < GH - 1) { d = Math.min(d, dist[i + GW] + 1); if (x < GW - 1) d = Math.min(d, dist[i + GW + 1] + 1.414); if (x > 0) d = Math.min(d, dist[i + GW - 1] + 1.414); } dist[i] = d; }
   const rng = mulberry32(11);
+  // tintes del terreno mezclados suavemente entre provincias (a media resolución)
+  const PAINT = { llanura: [224, 205, 146], bosque: [192, 202, 146], montana: [204, 192, 170], colina: [216, 192, 144], costa: [230, 213, 172], ceniza: [146, 132, 122] };
+  const hw = GW >> 1, hh = GH >> 1, TR = new Float32Array(hw * hh), TG = new Float32Array(hw * hh), TB = new Float32Array(hw * hh), TW = new Float32Array(hw * hh);
+  for (let y = 0; y < hh; y++) for (let x = 0; x < hw; x++) { const id = ids[(y * 2) * GW + x * 2], k = y * hw + x; if (id < 0) continue; const t = PAINT[SEEDS[id][3]] || TER[SEEDS[id][3]].tint; TR[k] = t[0]; TG[k] = t[1]; TB[k] = t[2]; TW[k] = 1; }
+  { const r = Math.max(2, Math.round(7 * RS)); for (const A of [TR, TG, TB, TW]) { boxBlur(A, hw, hh, r); boxBlur(A, hw, hh, r); } }
+  const tintAt = (x, y, c) => { const fx = Math.min(hw - 1.001, x / 2), fy = Math.min(hh - 1.001, y / 2), xi = fx | 0, yi = fy | 0, u = fx - xi, v = fy - yi, k = yi * hw + xi;
+    const bl = A => A[k] * (1 - u) * (1 - v) + A[k + 1] * u * (1 - v) + A[k + hw] * (1 - u) * v + A[k + hw + 1] * u * v; const w = bl(TW); return w > 0.02 ? bl(c) / w : -1; };
   baseImg = new ImageData(GW, GH); const b = baseImg.data;
   for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
     const i = y * GW + x, j = i * 4, id = ids[i], wx = x / RS, wy = y / RS;
@@ -3403,9 +3439,16 @@ function buildArt() {
       if (sk >= 0 && GEO.sea[sk].lake) { r -= 8; g += 2; bl -= 4; }
       // límites de las zonas de mar: línea punteada tenue
       if (sk >= 0 && d > 6 && ((x < GW - 1 && GEO.sids[i + 1] >= 0 && GEO.sids[i + 1] !== sk) || (y < GH - 1 && GEO.sids[i + GW] >= 0 && GEO.sids[i + GW] !== sk)) && ((x + y) >> 3) % 2 === 0) { r -= 26; g -= 22; bl -= 16; }
+      const dk = Math.min(1, d / 240), mo = (vnoise(wx / 160 + 5, wy / 160) - 0.5) * 10;  // mar profundo más oscuro, con manchas suaves
+      r -= 30 * dk - mo; g -= 22 * dk - mo; bl -= 8 * dk - mo * 0.6;
     } else {
-      const t = TER[SEEDS[id][3]].tint; r = t[0]; g = t[1]; bl = t[2];
+      const t = TER[SEEDS[id][3]].tint, tr = tintAt(x, y, TR);
+      if (tr < 0) { r = t[0]; g = t[1]; bl = t[2]; } else { r = tr; g = tintAt(x, y, TG); bl = tintAt(x, y, TB); }
+      // aguadas de acuarela: el color se enfría o se calienta en manchas grandes
+      const w1 = vnoise(wx / 140 + 13, wy / 140 + 2) - 0.5, w2 = vnoise(wx / 70 + 31, wy / 70 + 7) - 0.5;
+      r += w1 * 16 + w2 * 6; g += w1 * 6 + w2 * 10; bl -= w1 * 6 - w2 * 4;
     }
+    { const st = vnoise(wx / 320 + 70, wy / 320 + 40); if (st > 0.58) { const k = (st - 0.58) * 32; r -= k; g -= k * 1.05; bl -= k * 1.3; } } // manchas de pergamino viejo
     b[j] = r + n - vig; b[j + 1] = g + n - vig; b[j + 2] = bl + n * 0.8 - vig; b[j + 3] = 255;
   }
   relief(b, ids);
@@ -4942,7 +4985,7 @@ function showArmyDetail0(id) {
         <p class="hint">Tu reino: ${Math.round(troopsOf(a.f))} de ${lim} tropas${has(a.f, 'mando') ? '' : ' (100 con Estado mayor)'} y ${armiesOf(a.f)} de ${armyCap(a.f)} ejércitos.</p></section>
       <section><h3>Fuerza</h3><table>${row(`${ico('atk')} Ataque${sea ? ' en el mar' : ''}`, `<b>${Math.round(power(a.u, null, 'atk', a.f, sea) * vm)}</b>`)}${row(`${ico('def')} Defensa`, `<b>${Math.round(power(a.u, null, 'def', a.f, sea) * vm)}</b>`)}${row('Moral', `<b style="color:${mor >= 80 ? '#8fc36a' : mor >= 55 ? '#e8c06a' : '#e0715a'}">${mor} %</b> · baja lejos de tu territorio`)}${row('Experiencia', `nivel <b>${vetLvl(a)}</b> · ${Math.floor(a.xp || 0)} bajas causadas${vetNext(a) ? ` · próximo nivel a las ${vetNext(a)}` : ''}`)}${row('Máquinas de asedio', `${a.eng || 0} de ${ENG_MAX}`)}${row('Mantenimiento', `${upk.toFixed(1)} de grano por día`)}</table></section>
       <section><h3>Situación</h3><table>${row('Dónde está', esc(loc))}${row('Destino', dest ? esc(dest) + (a.at === null || (a.path || []).length ? ` · llega en ${fmtH(etaOf(a))}` : '') : 'quieto')}${a.ord && a.ord.length ? row('Luego', a.ord.map(i => esc(P(i).name)).join(' → ')) : ''}${a.meet ? row('Estado', '<b class="warn">peleando en el camino</b>') : ''}</table>
-        <h3>Batallas de su general</h3>${bats.length ? `<ul class="sg-b">${bats.map(b => `<li class="${b.win === a.f ? 'win' : 'loss'}">${esc(b.name)} · ${dayS(b.t)} · ${b.win === a.f ? 'victoria' : 'derrota'}</li>`).join('')}</ul>` : '<p class="hint">Todavía no peleó una batalla grande.</p>'}</section>
+        <h3>Batallas de su general</h3>${bats.length ? `<ul class="sg-b">${bats.map(b => `<li class="${b.win === a.f ? 'win' : 'loss'}">${esc(b.name)} · ${dayS(b.t)} · ${b.win === a.f ? 'victoria' : 'derrota'}${b.story ? `<p class="sg-st">${esc(b.story)}</p>` : ''}</li>`).join('')}</ul>` : '<p class="hint">Todavía no peleó una batalla grande.</p>'}</section>
     </div>
     <div class="btns"><button class="gbtn" data-x>Cerrar</button>${a.f === me ? '<button class="gbtn gold" id="adGo">Centrar en el mapa</button>' : ''}</div></div>`;
   el.hidden = false;
@@ -5465,7 +5508,7 @@ function sagaHtml() {
   const bat = (state.battles || []).filter(b => b.win === f || b.lose.includes(f)).slice().reverse();
   return `<div class="saga"><div class="sg-h"><span class="shield big" style="background:${rgb(f)}">${embSvg(f)}</span><div><h3>Crónica de ${esc(F[f].name)}</h3><p>${c ? `Reina ${esc(rulerS(f))}${c.dead.length ? ` · antes reinaron ${c.dead.map(x => esc(x.name)).join(', ')}` : ''}` : ''}</p></div></div>
     ${L.length ? L.map(e => `<p class="sg-p ${e.kind}">${esc(e.text)}</p>`).join('') : '<p class="sg-p">La historia de tu reino todavía no se escribió.</p>'}
-    ${bat.length ? `<h4>Batallas recordadas</h4><ul class="sg-b">${bat.map(b => `<li class="${b.win === f ? 'win' : 'loss'}"><button class="linkbtn" data-act="gobattle" data-id="${b.id}">${esc(b.name)}</button> · ${dayS(b.t)} · ${b.win === f ? 'victoria' : 'derrota'} · ${b.dead} muertos</li>`).join('')}</ul>` : ''}</div>`;
+    ${bat.length ? `<h4>Batallas recordadas</h4><ul class="sg-b">${bat.map(b => `<li class="${b.win === f ? 'win' : 'loss'}"><button class="linkbtn" data-act="gobattle" data-id="${b.id}">${esc(b.name)}</button> · ${dayS(b.t)} · ${b.win === f ? 'victoria' : 'derrota'} · ${b.dead} muertos${b.story ? `<p class="sg-st">${esc(b.story)}</p>` : ''}</li>`).join('')}</ul>` : ''}</div>`;
 }
 function chronicleHtml() { return `<div class="chtabs"><button class="${chronView === 'saga' ? 'on' : ''}" data-act="chron" data-v="saga">Saga del reino</button><button class="${chronView === 'news' ? 'on' : ''}" data-act="chron" data-v="news">Noticias</button></div>` + (chronView === 'saga' ? sagaHtml() : newsHtml()); }
 function newsHtml() { return `<ol class="chron">${state.log.filter(l => logCls(l) !== null).slice(-120).map(l => `<li class="${logCls(l)}"><time>${clockStr(l.t).replace('Día ', 'D')}</time>${esc(l.text)}</li>`).join('')}</ol>`; }
