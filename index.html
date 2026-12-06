@@ -571,6 +571,7 @@ img.bimg{border-radius:50%;object-fit:cover;filter:drop-shadow(0 2px 3px rgba(0,
 .gopts.pace,.card .gopts.pace{display:grid;grid-template-columns:repeat(3,1fr)}.gopts .wins{margin-top:6px;line-height:1.45;opacity:.85}@media (max-width:760px){.gopts.pace,.card .gopts.pace{grid-template-columns:1fr}}
 
 /* investigación a pantalla completa */
+.advice .sugbtn{margin-left:auto;flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:7px 12px}.advice .sugbtn>span{display:inline-flex}
 body.tfull #drawer{left:max(10px,env(safe-area-inset-left,0px))!important;right:calc(max(10px,env(safe-area-inset-right,0px)) + 64px)!important;top:128px!important;bottom:10px!important;width:auto!important;max-height:none!important;z-index:8}
 body.tfull #drawerBody{gap:10px}
 .tline h4,.ttwrap h4{margin:0 0 6px}
@@ -1248,7 +1249,12 @@ function armyName(a) { if (!a.name) a.name = autoArmyName(a.f); return a.name; }
 // Límites (Emiliano 2026-12-06: demasiados ejércitos, poco estratégico): cuántos ejércitos tiene cada reino y cuántas tropas por ejército
 const ARMY_BASE = 5, ARMY_PER_CITY = 2, ARMY_SIZE = 75, ARMY_SIZE_T = 100; // Emiliano 2026-12-06
 const armyCap = f => f === 'neutral' ? 1e9 : f === 'umbral' ? 12 : ARMY_BASE + ARMY_PER_CITY * cityCount(f);
-const armySize = f => f === 'neutral' ? 1e9 : f === 'umbral' ? 90 : has(f, 'mando') ? ARMY_SIZE_T : ARMY_SIZE;
+// tope de tropas de TODO el reino (Emiliano 2026-12-06): 75, o 100 con Estado mayor; un ejército nunca supera ese total
+const troopCap = f => f === 'neutral' ? 1e9 : f === 'umbral' ? 220 : has(f, 'mando') ? ARMY_SIZE_T : ARMY_SIZE;
+const armySize = troopCap;
+const troopsOf = f => { let n = 0; for (const a of state.armies) if (a.f === f) n += count(a.u); return n; };
+const troopsQueued = f => { let n = 0; for (const p of state.provs) if (p.owner === f) for (const q of p.queue) if (q.kind === 'unit') n += q.n; return n; };
+const troopRoom = f => Math.max(0, Math.floor(troopCap(f) - troopsOf(f) - troopsQueued(f) + 1e-6));
 const armiesOf = f => { let n = 0; for (const a of state.armies) if (a.f === f) n++; return n; };
 const armyRoom = f => armiesOf(f) < armyCap(f);
 function newArmy(f, at, u) { const a = { id: state.nextId++, f, u: { ...zero(), ...u }, at, from: null, to: null, prog: 0, path: [] }; a.name = autoArmyName(f); if (f !== 'neutral') genOf(a); state.armies.push(a); return a; }
@@ -1477,7 +1483,7 @@ const pay = (res, c) => { for (const k in c) res[k] -= c[k]; };
 const canRecruit = (p, t) => U[t] && U[t].req ? U[t].req(p) : t === 'gua' ? !!p.b.supercuartel : t === 'lev' ? !!p.b.superastillero || ((p.b.puerto || 0) >= 2 && p.owner !== 'neutral' && has(p.owner, 'u_levi')) : isShip(t) ? (p.b.puerto || 0) >= (t === 'nav' ? 2 : 1) : (p.capital || (!!p.b.cuartel && isCity(p))) && (t !== 'cab' || p.capital || !!p.b.establo);
 const queuedBuild = (p, k) => p.queue.some(q => q.kind === 'build' && q.k === k);
 function queueUnit(f, p, t, n) {
-  const c = unitCost(f, t, n); if (!afford(state.factions[f].res, c) || !canRecruit(p, t) || p.owner !== f || !popOk(p, t, n)) return false;
+  const c = unitCost(f, t, n); if (!afford(state.factions[f].res, c) || !canRecruit(p, t) || p.owner !== f || !popOk(p, t, n) || n > troopRoom(f)) return false;
   pay(state.factions[f].res, c); p.pop = (p.pop ?? popInit(p)) - popNeed(t, n); const tt = unitTime(t, n, f, p); p.queue.push({ kind: 'unit', t, n, left: tt, total: tt }); return true;
 }
 function queueBuild(f, p, k) {
@@ -1545,7 +1551,7 @@ const TECH = {
   u_levi:   { n: 'Flota Leviatán', br: 'uni', only: 'saltmar', tier: 3, reqN: 5, cost: { oro: 190, madera: 120 }, t: 48, d: 'Leviatanes en cualquier astillero de nivel 2 y +25 % de fuerza en el mar' },
   u_ceni:   { n: 'Ceniza Viva', br: 'uni', only: 'umbral', tier: 1, cost: { oro: 40, grano: 60 }, t: 20, d: 'Los refuerzos de la ceniza llegan un 50 % más numerosos' },
   u_ecli:   { n: 'Eclipse', br: 'uni', only: 'umbral', tier: 3, reqN: 5, cost: { oro: 160, hierro: 80 }, t: 48, d: 'Todas tus tropas +20 % de ataque y defensa' },
-  mando:    { n: 'Estado mayor', br: 'log', tier: 3, req: ['intend'], cost: { oro: 120, grano: 60 }, t: 40, d: 'Ejércitos de hasta 100 tropas (en vez de 75)' },
+  mando:    { n: 'Estado mayor', br: 'log', tier: 3, req: ['intend'], cost: { oro: 120, grano: 60 }, t: 40, d: 'Tu reino puede tener hasta 100 tropas en total (en vez de 75)' },
   levas:    { n: 'Levas reales', br: 'log', tier: 3, req: ['intend', 'naves'], cost: { oro: 130, grano: 80 }, t: 40, d: 'Reclutamiento un 30 % más rápido' },
 };
 // las investigaciones cuestan caro: mucho oro y una buena parte de otros recursos
@@ -2085,7 +2091,7 @@ function umbralSpawn() {
   const cap = mine.find(p => p.id === UMBRAL_CAP) || mine[Math.floor(Math.random() * mine.length)];
   const d = day(); const u = { lan: Math.min(6, 2 + Math.floor(d / 4)), arq: Math.min(4, 1 + Math.floor(d / 6)), cab: Math.min(2, Math.floor(d / 10)) };
   let a = state.armies.find(x => x.at === cap.id && x.f === 'umbral' && !x.path.length && count(x.u) < armySize('umbral')) || (armyRoom('umbral') ? newArmy('umbral', cap.id, zero()) : null);
-  if (!a) return;
+  if (!a || troopsOf('umbral') >= troopCap('umbral')) return;
   for (const k in u) a.u[k] += u[k] * 0.75 * (has('umbral', 'u_ceni') ? 1.5 : 1);
   if (Math.floor(state.time / 8) % 9 === 0) addLog('Presagio: la ceniza oscurece el cielo del este. Umbral reúne más grauls.', 'bad', { umbral: 'me' });
 }
@@ -2381,7 +2387,7 @@ function aiThink(f) {
       if (s.queue.filter(q => q.kind === 'unit').length >= 2) continue;
       const inc = income(f).grano; if (inc < 0 && fs.res.grano < -inc * 6) break;
       const bn = Math.min(fs.res.grano > 250 ? 5 : 3, Math.floor((s.pop ?? popInit(s)) - 1));
-      if (bn < 1) continue;
+      if (bn < 1 || bn > troopRoom(f)) continue;
       if (!armyRoom(f) && !state.armies.some(x => x.at === s.id && x.f === f && !x.path.length && count(x.u) + bn <= armySize(f))) continue; // límite de ejércitos
       const r = Math.random(); const mx = P_.mix, r2 = Math.random() * (mx[0] + mx[1] + mx[2]); let t = canRecruit(s, 'gua') && r < 0.25 ? 'gua' : r2 < mx[0] ? 'lan' : r2 < mx[0] + mx[1] ? 'arq' : 'cab';
       if (!canRecruit(s, t) || !afford(fs.res, unitCost(f, t, bn))) { t = LANDU.find(x => canRecruit(s, x) && afford(fs.res, unitCost(f, x, bn))); if (!t) break; }
@@ -4904,12 +4910,12 @@ function showArmyDetail0(id) {
   const dest = (a.path || []).length ? P(a.path[a.path.length - 1]).name : a.at === null ? P(a.to).name : null;
   const bats = (state.battles || []).filter(b => b.gens && Object.values(b.gens).includes(a.gen)).slice(-6).reverse();
   const tot = count(a.u), lim = armySize(a.f);
-  el.innerHTML = `<div class="frame pdcard adcard" role="dialog" aria-label="Ficha de ${esc(armyName(a))}">
+  el.innerHTML = `<div class="frame pdcard armysheet" role="dialog" aria-label="Ficha de ${esc(armyName(a))}">
     <button class="pdx" data-x aria-label="Cerrar">✕</button>
     <div class="pd-h"><span class="shield big" style="background:${rgb(a.f)}">${embSvg(a.f)}</span><div><h2>${esc(armyName(a))}</h2><p>${esc(F[a.f].name)}${a.gen ? ` · al mando de <b>${esc(a.gen)}</b>` : ''}</p></div></div>
     <div class="pd-grid">
       <section><h3>Tropas</h3><table class="adt"><tr><th></th><th>Cant.</th><th>Ataque</th><th>Defensa</th><th>Veloc.</th></tr>${ks.map(k => `<tr><td>${ico(k)} ${U[k].n}</td><td><b>${Math.ceil(a.u[k] - 0.001)}</b></td><td>${statOf(k, 'atk', a.f)}</td><td>${statOf(k, 'def', a.f)}</td><td>${U[k].spd != null ? '×' + U[k].spd : '—'}</td></tr>`).join('')}</table>
-        <p class="hint">Tamaño: <b>${Math.ceil(tot)}</b> de ${lim} tropas por ejército${has(a.f, 'mando') ? '' : ' (100 con Estado mayor)'}. Tu reino tiene ${armiesOf(a.f)} de ${armyCap(a.f)} ejércitos.</p></section>
+        <p class="hint">Tu reino: ${Math.round(troopsOf(a.f))} de ${lim} tropas${has(a.f, 'mando') ? '' : ' (100 con Estado mayor)'} y ${armiesOf(a.f)} de ${armyCap(a.f)} ejércitos.</p></section>
       <section><h3>Fuerza</h3><table>${row(`${ico('atk')} Ataque${sea ? ' en el mar' : ''}`, `<b>${Math.round(power(a.u, null, 'atk', a.f, sea) * vm)}</b>`)}${row(`${ico('def')} Defensa`, `<b>${Math.round(power(a.u, null, 'def', a.f, sea) * vm)}</b>`)}${row('Moral', `<b style="color:${mor >= 80 ? '#8fc36a' : mor >= 55 ? '#e8c06a' : '#e0715a'}">${mor} %</b> · baja lejos de tu territorio`)}${row('Experiencia', `nivel <b>${vetLvl(a)}</b> · ${Math.floor(a.xp || 0)} bajas causadas${vetNext(a) ? ` · próximo nivel a las ${vetNext(a)}` : ''}`)}${row('Máquinas de asedio', `${a.eng || 0} de ${ENG_MAX}`)}${row('Mantenimiento', `${upk.toFixed(1)} de grano por día`)}</table></section>
       <section><h3>Situación</h3><table>${row('Dónde está', esc(loc))}${row('Destino', dest ? esc(dest) + (a.at === null || (a.path || []).length ? ` · llega en ${fmtH(etaOf(a))}` : '') : 'quieto')}${a.ord && a.ord.length ? row('Luego', a.ord.map(i => esc(P(i).name)).join(' → ')) : ''}${a.meet ? row('Estado', '<b class="warn">peleando en el camino</b>') : ''}</table>
         <h3>Batallas de su general</h3>${bats.length ? `<ul class="sg-b">${bats.map(b => `<li class="${b.win === a.f ? 'win' : 'loss'}">${esc(b.name)} · ${dayS(b.t)} · ${b.win === a.f ? 'victoria' : 'derrota'}</li>`).join('')}</ul>` : '<p class="hint">Todavía no peleó una batalla grande.</p>'}</section>
@@ -5108,7 +5114,7 @@ function renderBar() {
   const troops = Math.round(state.armies.filter(a => a.f === me).reduce((s, a) => s + count(a.u), 0));
   const tile = (art, lbl, val, inc, tip, c) => `<div class="rt" title="${tip}" style="--c:${c}">${RESIMG[art] ? `<span class="art med"><img src="${RESIMG[art]}" alt=""></span>` : `<span class="art med svg"><svg><use href="#a-${art}"/></svg></span>`}<span class="lbl">${lbl}</span><span class="val">${val}${typeof inc === 'string' ? `<i>${inc}</i>` : inc === null ? '' : `<i class="${inc < 0 ? 'neg' : ''}">${inc >= 0 ? '+' : ''}${Math.round(inc * 4)}/día</i>`}</span></div>`;
   const RORD = ['oro', 'grano', 'madera', 'hierro', 'piedra'];
-  const resHtml = RORD.map(k => tile(k, RES_N[k], Math.floor(fs.res[k]), inc[k], `${RES_N[k]}: ${inc[k] >= 0 ? '+' : ''}${Math.round(inc[k] * 4)} por día`, RES_C[k])).join('') + tile('tropas', 'Tropas', `${troops}/${armyCap(me) * armySize(me)}`, `${armiesOf(me)}/${armyCap(me)} ejérc.`, `Tropas: ${troops} de ${armyCap(me) * armySize(me)} (${armyCap(me)} ejércitos de hasta ${armySize(me)}). Cada ciudad suma 2 ejércitos; Estado mayor sube el tope a 100 por ejército.`, '#b0453a');
+  const resHtml = RORD.map(k => tile(k, RES_N[k], Math.floor(fs.res[k]), inc[k], `${RES_N[k]}: ${inc[k] >= 0 ? '+' : ''}${Math.round(inc[k] * 4)} por día`, RES_C[k])).join('') + tile('tropas', 'Tropas', `${troops}/${troopCap(me)}`, `${armiesOf(me)}/${armyCap(me)} ejérc.`, `Tropas de todo el reino: ${troops} de ${troopCap(me)}${has(me, 'mando') ? '' : ' (100 con Estado mayor)'}. Ejércitos: ${armiesOf(me)} de ${armyCap(me)} (5 + 2 por ciudad).`, '#b0453a');
   const resEl = document.getElementById('res'); if (resEl.__h !== resHtml) { resEl.__h = resHtml; resEl.innerHTML = resHtml; }
   const d = Math.floor(state.time / 24) + 1, h = Math.floor(state.time % 24);
   document.getElementById('clock').innerHTML = `<b>Día ${d}</b><span>${String(h).padStart(2, '0')}:00 · ${h >= 6 && h < 20 ? 'día' : 'noche'}</span>`;
@@ -5185,8 +5191,9 @@ function provNav(d) {
 // ---------- Taller de la provincia (Emiliano 2026-12-04): pestañas Construir / Reclutar, cola con nombres y cantidades ----------
 let cityTab = 'build', recQty = 1;
 const unitInfo = (k, me) => isShip(k) ? `${U[k].d} Ataque ${statOf(k, 'atk', me)} · defensa ${statOf(k, 'def', me)}.` : `Ataque ${statOf(k, 'atk', me)} · defensa ${statOf(k, 'def', me)} · vence a ${(U[U[k].strong] || { n: '—' }).n.toLowerCase()}, sufre contra ${(U[U[k].weak] || { n: '—' }).n.toLowerCase()}.${U[k].d && U[k].special ? ' ' + U[k].d : ''}`;
-function maxRec(p, k) { const me = state.player, fs = state.factions[me]; let n = 0; while (n < 50 && afford(fs.res, unitCost(me, k, n + 1)) && popOk(p, k, n + 1)) n++; return n; }
+function maxRec(p, k) { const me = state.player, fs = state.factions[me], room = troopRoom(me); let n = 0; while (n < 50 && n < room && afford(fs.res, unitCost(me, k, n + 1)) && popOk(p, k, n + 1)) n++; return n; }
 function recLock(p, k) {
+  if (troopRoom(state.player) < 1) return `Llegaste al tope de ${troopCap(state.player)} tropas del reino`;
   if (canRecruit(p, k)) return '';
   if (isShip(k)) return k === 'nav' ? 'Necesita astillero de nivel 2' : k === 'lev' ? 'Necesita el superastillero' : 'Necesita astillero';
   if (k === 'gua') return 'Necesita el supercuartel';
@@ -5338,7 +5345,8 @@ function techHtml() {
   tl += sts.map(x => `<div class="tl cur" data-tk="${x.k}"><small>Termina el día ${dayOf(state.time + x.left / spd)}</small><b>${esc(TECH[x.k].n)}</b><span class="pbar"><i style="width:${Math.round((1 - x.left / x.total) * 100)}%"></i></span></div>`).join('');
   if (canStudy(fs)) tl += `<div class="tl free"><small>${R2 && sts.length ? 'Otra categoría' : 'Libre'}</small><b>Elige una investigación</b></div>`;
   let h = `<div class="tline"><h4>Línea de tiempo</h4><div class="tlrow">${tl}</div></div>`;
-  if (adv) h += `<div class="advice"><span class="ai-ic">${ico('flask')}</span><div><b>Sugerencia del erudito: ${esc(TECH[adv.k].n)}</b><p>Porque ${esc(adv.why)}. ${esc(TECH[adv.k].d)}.</p></div></div>`;
+  if (adv) { const ac = techCost(me, adv.k), aok = canStudy(fs) && !busyCat(fs, adv.k) && afford(fs.res, ac);
+    h += `<div class="advice"><span class="ai-ic">${ico('flask')}</span><div><b>Sugerencia del erudito: ${esc(TECH[adv.k].n)}</b><p>Porque ${esc(adv.why)}. ${esc(TECH[adv.k].d)}.</p></div><button class="gbtn${aok ? ' gold' : ''} sugbtn" data-act="tech" data-k="${adv.k}" ${aok ? '' : 'disabled'} title="${aok ? '' : !canStudy(fs) ? 'Ya hay una investigación en curso' : 'Faltan recursos'}"><b>Investigar ahora</b>${costHtml(ac, fs.res)}<span class="cst">${fmtH(techTime(me, adv.k))}</span></button></div>`; }
   // árbol: una fila por rama, una columna por nivel
   const groups = R2 ? Object.keys(CAT).map(c => [c, CAT[c], k => catOf(k) === c]) : Object.keys(BRANCH).map(br => [br, BRANCH[br], k => TECH[k].br === br]);
   let g = `<div class="tthead"></div>${[1, 2, 3].map(t => `<div class="tthead">Nivel ${'I'.repeat(t)}</div>`).join('')}`;
