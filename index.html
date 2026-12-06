@@ -3365,6 +3365,7 @@ let selProv = -1, selArmy = -1, tab = '', playing = false, tintDirty = true, pen
 const SAVE = 'coronas-ceniza-v5';
 
 // ---------- Arte del mapa ----------
+const NEWART = typeof NEW_ART !== 'undefined' && NEW_ART; // arte 2D nuevo: solo en la vista previa por ahora
 // relieve sombreado estilo mapa topográfico (sin íconos de montaña)
 function boxBlur(a, w, h, r) {
   const t = new Float32Array(a.length);
@@ -3383,7 +3384,8 @@ function relief(b, ids) {
     const wx = x / RS, wy = y / RS; let mm = m[i];
     let hv = (vnoise(wx / 28, wy / 28) - 0.5) * 0.05;
     if (pv[ids[i]] >= 0.3) { const fr = faultNear(wx, wy, 'ridge'); if (fr < 1.8) { const e = Math.exp(-fr * fr * 1.6) * 0.35; m[i] = Math.max(m[i], e); mm = Math.max(mm, e); } }
-    if (mm > 0.05) { const qx = wx + (vnoise(wx / 150, wy / 150) - 0.5) * 90, qy = wy + (vnoise(wx / 150 + 9, wy / 150 + 4) - 0.5) * 90; // cordilleras deformadas
+    if (mm > 0.05 && !NEWART) hv += mm * (0.06 + ridged(wx / 120, wy / 120) * 0.38 + ridged(wx / 46 + 7, wy / 46) * 0.36 + ridged(wx / 17, wy / 17 + 3) * 0.2 + ridged(wx / 7 + 1, wy / 7) * 0.08);
+    else if (mm > 0.05) { const qx = wx + (vnoise(wx / 150, wy / 150) - 0.5) * 90, qy = wy + (vnoise(wx / 150 + 9, wy / 150 + 4) - 0.5) * 90; // cordilleras deformadas
       const r1 = ridged(qx / 120, qy / 120), r2 = ridged(qx / 46 + 7, qy / 46);
       hv += mm * (0.06 + r1 * 0.38 + r2 * (0.2 + 0.25 * r1) + ridged(qx / 17, qy / 17 + 3) * (0.1 + 0.15 * r2) + ridged(wx / 7 + 1, wy / 7) * 0.07); }
     hgt[i] = hv;
@@ -3399,6 +3401,7 @@ function relief(b, ids) {
     const lift = hgt[i] * (ash ? 6 : 14), cav = Math.max(-0.14, Math.min(0.08, (hgt[i] - lo[i]) * 2.2)), s = sh + sh2 + cav;
     // lado iluminado cálido, sombra fría (como acuarela)
     const warm = s > 0 ? [62, 48, 18] : [0, 0, 0], cool = s < 0 ? [1, 0.97, 0.88] : [1, 1, 1];
+    if (!NEWART) { const sh0 = Math.max(-0.45, Math.min(0.24, (-hx * 0.8 - hy * 0.6) * S)); for (let c = 0; c < 3; c++) b[j + c] = Math.max(0, Math.min(255, (b[j + c] * (1 - mix) + st[c] * mix) * (1 + sh0) + lift)); continue; }
     for (let c = 0; c < 3; c++) { const v0 = b[j + c] * (1 - mix) + st[c] * mix; b[j + c] = Math.max(0, Math.min(255, s < 0 ? v0 * (1 + s * cool[c]) + lift : v0 + s * warm[c] * 1.5 + lift)); }
   }
 }
@@ -3419,9 +3422,9 @@ function buildArt() {
   const rng = mulberry32(11);
   // tintes del terreno mezclados suavemente entre provincias (a media resolución)
   const PAINT = { llanura: [224, 205, 146], bosque: [192, 202, 146], montana: [204, 192, 170], colina: [216, 192, 144], costa: [230, 213, 172], ceniza: [146, 132, 122] };
-  const hw = GW >> 1, hh = GH >> 1, TR = new Float32Array(hw * hh), TG = new Float32Array(hw * hh), TB = new Float32Array(hw * hh), TW = new Float32Array(hw * hh);
+  const hw = NEWART ? GW >> 1 : 1, hh = NEWART ? GH >> 1 : 1, TR = new Float32Array(hw * hh), TG = new Float32Array(hw * hh), TB = new Float32Array(hw * hh), TW = new Float32Array(hw * hh);
   for (let y = 0; y < hh; y++) for (let x = 0; x < hw; x++) { const id = ids[(y * 2) * GW + x * 2], k = y * hw + x; if (id < 0) continue; const t = PAINT[SEEDS[id][3]] || TER[SEEDS[id][3]].tint; TR[k] = t[0]; TG[k] = t[1]; TB[k] = t[2]; TW[k] = 1; }
-  { const r = Math.max(2, Math.round(7 * RS)); for (const A of [TR, TG, TB, TW]) { boxBlur(A, hw, hh, r); boxBlur(A, hw, hh, r); } }
+  if (NEWART) { const r = Math.max(2, Math.round(7 * RS)); for (const A of [TR, TG, TB, TW]) { boxBlur(A, hw, hh, r); boxBlur(A, hw, hh, r); } }
   const tintAt = (x, y, c) => { const fx = Math.min(hw - 1.001, x / 2), fy = Math.min(hh - 1.001, y / 2), xi = fx | 0, yi = fy | 0, u = fx - xi, v = fy - yi, k = yi * hw + xi;
     const bl = A => A[k] * (1 - u) * (1 - v) + A[k + 1] * u * (1 - v) + A[k + hw] * (1 - u) * v + A[k + hw + 1] * u * v; const w = bl(TW); return w > 0.02 ? bl(c) / w : -1; };
   baseImg = new ImageData(GW, GH); const b = baseImg.data;
@@ -3440,15 +3443,15 @@ function buildArt() {
       // límites de las zonas de mar: línea punteada tenue
       if (sk >= 0 && d > 6 && ((x < GW - 1 && GEO.sids[i + 1] >= 0 && GEO.sids[i + 1] !== sk) || (y < GH - 1 && GEO.sids[i + GW] >= 0 && GEO.sids[i + GW] !== sk)) && ((x + y) >> 3) % 2 === 0) { r -= 26; g -= 22; bl -= 16; }
       const dk = Math.min(1, d / 240), mo = (vnoise(wx / 160 + 5, wy / 160) - 0.5) * 10;  // mar profundo más oscuro, con manchas suaves
-      r -= 30 * dk - mo; g -= 22 * dk - mo; bl -= 8 * dk - mo * 0.6;
+      if (NEWART) { r -= 30 * dk - mo; g -= 22 * dk - mo; bl -= 8 * dk - mo * 0.6; }
     } else {
       const t = TER[SEEDS[id][3]].tint, tr = tintAt(x, y, TR);
-      if (tr < 0) { r = t[0]; g = t[1]; bl = t[2]; } else { r = tr; g = tintAt(x, y, TG); bl = tintAt(x, y, TB); }
+      if (tr < 0 || !NEWART) { r = t[0]; g = t[1]; bl = t[2]; } else { r = tr; g = tintAt(x, y, TG); bl = tintAt(x, y, TB); }
       // aguadas de acuarela: el color se enfría o se calienta en manchas grandes
       const w1 = vnoise(wx / 140 + 13, wy / 140 + 2) - 0.5, w2 = vnoise(wx / 70 + 31, wy / 70 + 7) - 0.5;
-      r += w1 * 16 + w2 * 6; g += w1 * 6 + w2 * 10; bl -= w1 * 6 - w2 * 4;
+      if (NEWART) { r += w1 * 16 + w2 * 6; g += w1 * 6 + w2 * 10; bl -= w1 * 6 - w2 * 4; }
     }
-    { const st = vnoise(wx / 320 + 70, wy / 320 + 40); if (st > 0.58) { const k = (st - 0.58) * 32; r -= k; g -= k * 1.05; bl -= k * 1.3; } } // manchas de pergamino viejo
+    if (NEWART) { const st = vnoise(wx / 320 + 70, wy / 320 + 40); if (st > 0.58) { const k = (st - 0.58) * 32; r -= k; g -= k * 1.05; bl -= k * 1.3; } } // manchas de pergamino viejo
     b[j] = r + n - vig; b[j + 1] = g + n - vig; b[j + 2] = bl + n * 0.8 - vig; b[j + 3] = 255;
   }
   relief(b, ids);
