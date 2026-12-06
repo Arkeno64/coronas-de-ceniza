@@ -1705,12 +1705,22 @@ function siegeRate(p, f) {
   }
   return { r, eng, sup };
 }
+// Milicia de las ciudades (Emiliano 2026-12-06): guarnición propia que crece con atalaya, murallas, cuartel y población.
+// Hay que vencerla antes de poder asediar; se repone sola cuando no hay enemigos.
+const GAR_DEF = 4, GAR_ATK = 2;
+function garMax(p) {
+  if (!p || p.sea || p.owner === 'neutral' || !(p.capital || isCity(p))) return 0;
+  return (p.capital ? 8 : 4) + 2 * (p.b.atalaya || 0) + 2 * (p.b.muro || 0) + 2 * (p.b.cuartel || 0) + (p.b.supermuro ? 4 : 0) + 0.3 * Math.min(30, p.pop ?? popInit(p));
+}
+const garOf = p => { const m = garMax(p); if (p.gar == null) p.gar = m; return Math.min(p.gar, m); };
+const garPow = p => garOf(p) * GAR_DEF * defMult(p);
 const DEF_LVL = m => m < 1.25 ? 'Débil' : m < 1.6 ? 'Media' : m < 2.2 ? 'Fuerte' : m < 3 ? 'Muy fuerte' : 'Inexpugnable';
 function defInfo(p, att) {
   const mult = defMult(p); let gar = 0;
   for (const a of armiesAt(p.id)) if (a.f === p.owner) gar += power(a.u, null, 'def', a.f, false) * mult * vetMult(a);
+  const mil = garOf(p), milMax = garMax(p); gar += mil * GAR_DEF * mult;
   const sr = att ? siegeRate(p, att) : { r: 1, eng: 0, sup: 'ok' };
-  return { mult, lvl: DEF_LVL(mult), walls: p.b.muro || 0, links: p.b.muro ? wallLinks(p) : 0, superm: !!p.b.supermuro, terr: TER[p.terrain].def, gar, siegeH: siegeBase(p, att) / sr.r, eng: sr.eng, sup: sr.sup };
+  return { mil, milMax, mult, lvl: DEF_LVL(mult), walls: p.b.muro || 0, links: p.b.muro ? wallLinks(p) : 0, superm: !!p.b.supermuro, terr: TER[p.terrain].def, gar, siegeH: siegeBase(p, att) / sr.r, eng: sr.eng, sup: sr.sup };
 }
 function engBlock(a) {
   if (a.f === 'neutral') return 'No disponible';
@@ -1970,6 +1980,16 @@ function stepCombat(dt) {
     // asedio: atacantes sin defensores
     const att = facs.find(f => f !== p.owner && canAttack(f, p) && list.some(a => a.f === f && landN(a.u) >= 0.5));
     if (!att) { p.siege = null; continue; }
+    // primero hay que vencer a la milicia de la ciudad
+    if (garOf(p) > 0.05) {
+      const A = list.filter(a => a.f === att), uA = sumU(A), K = 0.065 * dt * rnd(0.85, 1.15);
+      const sA = power(uA, null, 'atk', att, false) * vetOf(A) * (0.4 + 0.6 * moraleOf(A)) * (p.b.muro ? 1 + 0.1 * engAt(pid, att) : 1);
+      const kA = applyDamage(A, garOf(p) * GAR_ATK * defMult(p) * K) || 0, kG = Math.min(p.gar, sA * K / GAR_DEF);
+      p.gar = Math.max(0, garOf(p) - kG); giveXp(A, kG); p.siege = null;
+      battleTick('p' + pid, p, att, p.owner, kA + kG, count(uA) + garOf(p), p.x, p.y, false, A);
+      if (!p.battle || state.time - p.battle > 6) addLog(`La milicia de ${p.name} resiste a ${fname(att)}.`, 'me', [att, p.owner]);
+      p.battle = state.time; continue;
+    }
     if (!p.siege || p.siege.f !== att) { const sl = siegeBase(p, att); p.siege = { f: att, left: sl, total: sl }; }
     const sr = siegeRate(p, att); p.siege.sup = sr.sup; p.siege.eng = sr.eng; p.siege.r = sr.r;
     p.siege.left -= dt * sr.r;
@@ -1977,6 +1997,8 @@ function stepCombat(dt) {
     if (att !== 'neutral' && att !== 'umbral') { const R = state.factions[att].res, n = list.reduce((t, a) => t + (a.f === att ? count(a.u) : 0), 0); R.grano = Math.max(0, R.grano - SIEGE_FOOD * n * dt); }
     if (p.siege.left <= 0) capture(p, att);
   }
+  // la milicia se repone (unos 4 días de vacío a lleno) cuando no hay enemigos en la provincia
+  for (const p of state.provs) { if (p.gar == null || p.sea) continue; const m = garMax(p); if (p.gar < m && !(byProv.get(p.id) || []).some(a => hostile(a.f, p.owner))) p.gar = Math.min(m, p.gar + m * 0.01 * dt); }
   // choques en el camino: sin murallas ni defensa del terreno, ataque contra ataque
   const done = new Set();
   for (const a of state.armies) {
@@ -2022,6 +2044,7 @@ function neutralRaids() {
   }
 }
 function capture(p, f) {
+  p.gar = 0;
   if (f === 'neutral') { // los neutrales no conquistan: saquean y vuelven a casa
     const old = p.owner, R = state.factions[old].res, loot = {}; p.siege = null; p.queue = [];
     for (const k of RES) { loot[k] = Math.round(R[k] * 0.12); R[k] -= loot[k]; }
@@ -2288,6 +2311,7 @@ function threatOn(p, f) {
 function defenseAt(q, f) {
   let d = 0;
   for (const a of armiesAt(q.id)) if (hostile(f, a.f)) d += power(a.u, null, 'def', a.f, !!q.sea) * (a.f === q.owner ? defMult(q) : 1) * vetMult(a);
+  if (hostile(f, q.owner) && !q.sea) d += garPow(q);
   return d;
 }
 // Personalidades: calma = días sin atacar; agr = agresividad; obra = gusto por construir; ejer = tamaño de ejército deseado
@@ -4888,7 +4912,7 @@ function provTip(id, sx, sy) {
   tip.innerHTML = `<div class="pc-h">${p.owner !== 'neutral' ? `<span class="shield" style="background:${rgb(p.owner)}">${embSvg(p.owner)}</span>` : ''}<div><b>${esc(p.name)}</b><small>${esc(own)} · ${TER[p.terrain].n}${p.capital ? ' · capital' : p.city ? ' · ciudad' : ''}${p.coast ? ' · costa' : ''}</small></div></div>
     <div class="pc-val v${n}"><b>${valLab(n)}</b> · valor ${w.total}</div>
     <div class="pc-res">${RES.map(k => `<span title="${RES_N[k]} por día">${ico(k)}${Math.round(pr[k] * 4)}</span>`).join('')}<span title="Población (miles)">${ico('pop')}${(p.pop ?? 0).toFixed(1)}</span></div>
-    <div class="pc-row">${ico('def')}Defensa ${di.lvl} ×${di.mult.toFixed(2)}${di.walls ? ` · murallas ${di.walls}` : ''}${see ? ` · guarnición ${Math.round(di.gar)}` : ' · guarnición sin ver'}</div>
+    <div class="pc-row">${ico('def')}Defensa ${di.lvl} ×${di.mult.toFixed(2)}${di.walls ? ` · murallas ${di.walls}` : ''}${see ? ` · guarnición ${Math.round(di.gar)}` : ' · guarnición sin ver'}${see && di.milMax ? ` · milicia ${Math.round(di.mil)}/${Math.round(di.milMax)}` : ''}</div>
     ${dep || p.trait ? `<div class="pc-row">${dep ? esc(DEP_N[dep]) : ''}${dep && p.trait ? ' · ' : ''}${p.trait ? `<span style="color:${(TRAITS[p.trait].good ? '#8fc36a' : '#e0715a')}">${esc(TRAITS[p.trait].n)}</span>` : ''}</div>` : ''}
     ${p.siege ? `<div class="pc-row warn">Asediada por ${esc(fname(p.siege.f))}</div>` : ''}
     <button class="gbtn gold small" data-det="${id}">Ver detalles</button>`;
@@ -4942,7 +4966,7 @@ function showProvDetail(id) {
     <div class="pd-grid">
       <section><h3>Recursos por día</h3><table>${RES.map(k => row(`${ico(k)} ${RES_N[k]}`, `<b>+${Math.round(pr[k] * 4)}</b><small>${why(k)}</small>`)).join('')}</table><p class="hint">Si cambia de dueño, el bono del pueblo cambia por el del nuevo reino.</p></section>
       <section><h3>Población</h3><table>${row('Habitantes', `<b>${(p.pop ?? 0).toFixed(1)} mil</b> de ${popCap(p)} mil`)}${row('Crecimiento', `${(popGrowth(p) * 24).toFixed(1)} mil por día`)}${row('Velocidad de obras y reclutas', `×${popSpeed(p).toFixed(2)}`)}${!isCity(p) ? row('Fundar ciudad', (p.pop ?? 0) >= CITY_POP ? 'tiene habitantes suficientes' : `necesita ${CITY_POP} mil`) : ''}</table>
-        <h3>Defensa</h3><table>${row('Nivel', `<b>${di.lvl}</b> ×${di.mult.toFixed(2)}`)}${row('Terreno', `×${di.terr.toFixed(2)}${p.trait === 'paso' ? ' · paso estratégico' : ''}`)}${row('Murallas', di.walls ? `nivel ${di.walls}${di.links ? ` · ${di.links} vecinas compartidas` : ''}${di.superm ? ' · supermuralla' : ''}` : 'ninguna')}${row('Guarnición', see ? Math.round(di.gar) : 'no la ves (niebla)')}${row(mine ? 'Un asedio tardaría' : 'Tu asedio tardaría', fmtH(di.siegeH))}${p.siege ? row('Asedio en curso', `${esc(fname(p.siege.f))} · cae en ${fmtH(p.siege.left / (p.siege.r || 1))}`) : ''}</table></section>
+        <h3>Defensa</h3><table>${row('Nivel', `<b>${di.lvl}</b> ×${di.mult.toFixed(2)}`)}${row('Terreno', `×${di.terr.toFixed(2)}${p.trait === 'paso' ? ' · paso estratégico' : ''}`)}${row('Murallas', di.walls ? `nivel ${di.walls}${di.links ? ` · ${di.links} vecinas compartidas` : ''}${di.superm ? ' · supermuralla' : ''}` : 'ninguna')}${row('Guarnición', see ? Math.round(di.gar) : 'no la ves (niebla)')}${di.milMax ? row('Milicia', see ? `${Math.round(di.mil)} de ${Math.round(di.milMax)}` : '?') : ''}${row(mine ? 'Un asedio tardaría' : 'Tu asedio tardaría', fmtH(di.siegeH))}${p.siege ? row('Asedio en curso', `${esc(fname(p.siege.f))} · cae en ${fmtH(p.siege.left / (p.siege.r || 1))}`) : ''}</table></section>
       <section><h3>Edificios</h3><div class="pd-blds">${blds.map(k => { const l = bLvl(p, k); return `<div class="pd-b${l ? '' : ' off'}" title="${esc(BLD[k].d)}">${bIco(k, Math.max(1, l))}<span>${BLD[k].n}</span><b>${BLD[k].max > 1 ? `${l}/${BLD[k].max}` : l ? 'sí' : 'no'}</b></div>`; }).join('')}</div>
         ${mine && p.queue.length ? `<h3>En cola</h3><p>${p.queue.map(q => q.kind === 'unit' ? `${q.n} ${U[q.t].n.toLowerCase()}` : BLD[q.k].n).join(', ')} · lo primero listo en ${fmtH(p.queue[0].left)}</p>` : ''}</section>
       <section><h3>Rasgos</h3><table>${row('Yacimiento', dep ? `${esc(DEP_N[dep])}: +${DEP_V[dep] * 4} de ${RES_N[dep].toLowerCase()} por día` : 'ninguno')}${row('Rasgo', p.trait ? `<span style="color:${(TRAITS[p.trait].good ? '#8fc36a' : '#e0715a')}">${esc(TRAITS[p.trait].n)}</span>: ${esc(TRAITS[p.trait].d)}` : 'ninguno')}${seas ? row('Mares', seas) : ''}</table>
@@ -5178,7 +5202,7 @@ function defHtml(p) {
   const tip = `Multiplicador de defensa ×${di.mult.toFixed(2)}: terreno ×${di.terr.toFixed(2)}${p.trait === 'paso' ? ', paso estratégico' : ''}${di.walls ? `, murallas nivel ${di.walls}` : ''}${di.links ? `, ${di.links} murallas vecinas compartidas` : ''}${p.capital ? ', capital' : ''}${di.superm ? ', supermuralla' : ''}. Sin defensores, ${att ? 'tu asedio tardaría' : 'un asedio tardaría'} unas ${fmtH(di.siegeH)}.`;
   return `<div class="defbox" title="${esc(tip)}"><span class="deflvl lv${['Débil', 'Media', 'Fuerte', 'Muy fuerte', 'Inexpugnable'].indexOf(di.lvl)}">${ico('def')}Defensa ${di.lvl} ×${di.mult.toFixed(2)}</span>
     <span>${ico('muro')}${di.walls ? `Murallas ${di.walls}${di.links ? ` +${di.links} compartidas` : ''}` : 'Sin murallas'}${di.superm ? ' · supermuralla' : ''}</span>
-    <span>${ico('atk')}Guarnición ${Math.round(di.gar)}</span>
+    <span>${ico('atk')}Guarnición ${Math.round(di.gar)}</span>${di.milMax ? `<span>${ico('def')}Milicia ${Math.round(di.mil)}/${Math.round(di.milMax)}</span>` : ''}
     <span>${ico('cat')}Asedio ${fmtH(di.siegeH)}${att && di.eng ? ` (con ${di.eng} máquinas)` : ''}</span></div>`;
 }
 // navegar entre tus provincias con ‹ › (como en Call of War): capital, luego ciudades, luego el resto por nombre
