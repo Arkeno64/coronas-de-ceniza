@@ -3466,7 +3466,8 @@ const SAVE = 'coronas-ceniza-v5';
 
 // ---------- Arte del mapa ----------
 const NEWART = typeof NEW_ART !== 'undefined' && NEW_ART; // arte 2D nuevo del mapa (publicado 2026-12-06)
-if (NEWART) { const st = document.createElement('style'); st.textContent = '#rail{background:rgba(18,13,8,.82);border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.45)}#rail button{filter:saturate(.7) brightness(.88)}#rail button:hover,#rail button.on{filter:none}'; document.head.appendChild(st); }
+// un solo filter por elemento: Safari de iPhone no pinta una imagen con filter dentro de un botón con filter
+if (NEWART) { const st = document.createElement('style'); st.textContent = '#rail{background:rgba(18,13,8,.82);border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.45)}#rail button.picbtn img.pic{filter:saturate(.7) brightness(.88) drop-shadow(0 2px 3px rgba(0,0,0,.7))}#rail button.picbtn:hover img.pic,#rail button.picbtn.on img.pic{filter:drop-shadow(0 2px 3px rgba(0,0,0,.7))}'; document.head.appendChild(st); }
 // relieve sombreado estilo mapa topográfico (sin íconos de montaña)
 function boxBlur(a, w, h, r) {
   const t = new Float32Array(a.length);
