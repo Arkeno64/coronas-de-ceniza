@@ -4751,7 +4751,7 @@ function drawChip(a, x, y, k, sel, mine, fighting, now) {
 // Escuadrón representativo (vista previa, Emiliano 2026-12-04): hasta 6 figuras según la composición del ejército
 const SQ_KEY = { lan: 'lan', arq: 'arq', cab: 'cab', gua: 'exp', exp: 'cab', bal: 'bal', amo: 'arq', cpe: 'cpe', cle: 'cle', tra: 'tra', gal: 'gal', nav: 'nav', bru: 'bru', lev: 'lev' };
 const SQ_IMG = {};
-const sqImg = (f, k) => { const id = f + '-' + k; if (!(id in SQ_IMG)) { const src = SQUADIMG[id] || (k === 'lev' ? SQUADIMG[f + '-nav'] : k === 'cpe' ? SQUADIMG[f + '-cab'] : null); if (src) { const im = new Image(); im.src = src; SQ_IMG[id] = im; } else SQ_IMG[id] = null; } const im = SQ_IMG[id]; return im && im.complete && im.naturalWidth ? sqOut(im) : null; };
+const sqImg = (f, k) => { const id = f + '-' + k; if (!(id in SQ_IMG)) { const src = SQUADIMG[id] || SQUADIMG[f + '-' + ({ lev: 'nav', cpe: 'cab', bal: 'arq', exp: 'cab', cle: 'lan', bru: 'gal' }[k] || 'lan')]; if (src) { const im = new Image(); im.src = src; SQ_IMG[id] = im; } else SQ_IMG[id] = null; } const im = SQ_IMG[id]; return im && im.complete && im.naturalWidth ? sqOut(im) : null; };
 // contorno oscuro + halo claro, calculado una vez por imagen, para despegar las tropas del bosque
 // dibuja la figura con contorno: (x, y) es el centro de los pies, H la altura de la figura sin contorno
 function sqBlit(c, im, x, y, H) { const sc = H / im.ih, W = im.iw * sc; c.drawImage(im, x - W / 2 - im.pd * sc, y - H - im.pd * sc, im.width * sc, im.height * sc); }
