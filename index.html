@@ -1402,6 +1402,7 @@ function income(f) {
   const out = { grano: 0, madera: 0, hierro: 0, oro: 0, piedra: 0 };
   const pi = paceOf().inc; for (const p of state.provs) if (p.owner === f) { const pr = provProd(p); for (const k of RES) out[k] += pr[k] * pi; }
   out.grano -= upkeepOf(f);
+  if (f !== 'neutral' && f !== 'umbral') out.oro += roadGold(f) * pi;
   return out;
 }
 // ---------- Población (en miles) ----------
@@ -1814,17 +1815,21 @@ const armiesAt = id => state.armies.filter(a => a.at === id);
 const LAND1 = { lan: 1, arq: 0, cab: 0, gua: 0, tra: 0, gal: 0, nav: 0, lev: 0 };
 function findPath(f, start, dest, u = LAND1) {
   if (start === dest) return [];
-  const prev = new Map([[start, -1]]), q = [start];
-  while (q.length) {
-    const id = q.shift();
+  // camino más rápido (Dijkstra por tiempo de marcha): prefiere caminos y terreno llano
+  const prev = new Map([[start, -1]]), cost = new Map([[start, 0]]), done = new Set(), h = [[0, start]];
+  const push = e => { h.push(e); let i = h.length - 1; while (i) { const j = (i - 1) >> 1; if (h[j][0] <= h[i][0]) break; [h[i], h[j]] = [h[j], h[i]]; i = j; } };
+  const pop = () => { const t = h[0], e = h.pop(); if (h.length) { h[0] = e; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < h.length && h[l][0] < h[m][0]) m = l; if (r < h.length && h[r][0] < h[m][0]) m = r; if (m === i) break; [h[i], h[m]] = [h[m], h[i]]; i = m; } } return t; };
+  while (h.length) {
+    const [c0, id] = pop(); if (done.has(id)) continue; done.add(id);
+    if (id === dest) { const path = []; let c = id; while (c !== start) { path.unshift(c); c = prev.get(c); } return path; }
+    if (id !== start) { const pi = P(id); if (canAttack(f, pi) && armiesAt(id).some(a => a.f === pi.owner || a.f === 'neutral')) continue; } // no se atraviesa una provincia hostil defendida (pero sí puede ser destino)
+    const A = P(id);
     for (const n of GEO.adj[id]) {
-      if (prev.has(n)) continue;
+      if (done.has(n)) continue;
       const pr = P(n); if (!canEnter(f, u, pr)) continue;
-      prev.set(n, id);
-      if (n === dest) { const path = []; let c = n; while (c !== start) { path.unshift(c); c = prev.get(c); } return path; }
-      // no se atraviesa una provincia hostil defendida: se pelea allí primero (pero sí puede ser destino)
-      if (canAttack(f, pr) && armiesAt(n).some(a => a.f === pr.owner || a.f === 'neutral')) continue;
-      q.push(n);
+      const sp = A.sea || pr.sea ? 1.1 : TER[pr.terrain].spd * (pr.trait === 'pantano' ? 0.7 : 1) * (onRoad(id, n) ? ROAD_SPD : 1);
+      const c = c0 + Math.hypot(pr.x - A.x, pr.y - A.y) / sp + 1e-3;
+      if (c < (cost.get(n) ?? 1e18)) { cost.set(n, c); prev.set(n, id); push([c, n]); }
     }
   }
   return null;
@@ -1945,6 +1950,27 @@ function retreat(a) {
   if (hot) { for (const k of UT) a.u[k] *= 0.9; a.mor = Math.max(0.3, (a.mor ?? 1) - 0.2); }
   return true;
 }
+// red de caminos (Emiliano 2026-12-08): cada ciudad se une con las 2 más cercanas por tierra (hasta 5 provincias); por camino se marcha un 50 % más rápido
+let ROADE = { sig: '', m: new Map(), pairs: [] };
+// los caminos unen ciudades propias o de aliados; una ciudad conquistada tarda 2 días en hacer los suyos (p.roadAt)
+const hasRoad = p => isCity(p) && p.owner !== 'neutral' && !(p.roadAt > state.time);
+const roadLink = (a, b) => a === b || rel(a, b).st === 'alianza';
+function roadEdges() {
+  const cs = state.provs.filter(p => !p.sea && p.id < NL && hasRoad(p)), own = [...new Set(cs.map(p => p.owner))].sort();
+  const sig = cs.map(p => p.id + p.owner).join(',') + '|' + WSEED + '|' + own.flatMap((a, i) => own.slice(i + 1).map(b => roadLink(a, b) ? 1 : 0)).join('');
+  if (sig === ROADE.sig) return ROADE.m;
+  const hop = s => { const d = new Map([[s, -1]]), q = [s]; for (let i = 0; i < q.length; i++) { const u = q[i]; if (q.length > 400) break; for (const n of GEO.adj[u]) if (n < NL && !P(n).sea && !d.has(n)) { d.set(n, u); q.push(n); } } return d; };
+  const pairs = new Map();
+  for (const c of cs) { const par = hop(c.id), got = []; for (const [n] of par) { const q = P(n); if (n !== c.id && hasRoad(q) && roadLink(c.owner, q.owner)) { let L = 0, u = n; while (u !== c.id) { u = par.get(u); L++; } if (L <= 5) got.push([L, n, par]); } } got.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    for (const [L, n, par] of got.slice(0, 2)) { const key = Math.min(c.id, n) + '-' + Math.max(c.id, n); if (pairs.has(key)) continue; const path = [n]; let u = n; while (u !== c.id) { u = par.get(u); path.push(u); } pairs.set(key, path); } }
+  const m = new Map(), pl = [];
+  for (const path of pairs.values()) { pl.push([P(path[0]).owner, P(path[path.length - 1]).owner]); for (let i = 0; i < path.length - 1; i++) { const a = Math.min(path[i], path[i + 1]), b = Math.max(path[i], path[i + 1]); m.set(a + '-' + b, [a, b]); } }
+  ROADE = { sig, m, pairs: pl }; return m;
+}
+const ROAD_GOLD = 0.4; // oro cada 6 h por cada tramo entre dos ciudades (para cada reino de los extremos)
+const roadGold = f => { roadEdges(); let n = 0; for (const [a, b] of ROADE.pairs) { if (a === f) n++; if (b === f && b !== a) n++; } return n * ROAD_GOLD; };
+const ROAD_SPD = 1.5;
+const onRoad = (x, y) => x != null && y != null && x < NL && y < NL && roadEdges().has(Math.min(x, y) + '-' + Math.max(x, y));
 function stepMove(dt) {
   findMeets();
   for (const a of state.armies) {
@@ -1959,7 +1985,7 @@ function stepMove(dt) {
       continue;
     }
     const A = P(a.from), B = P(a.to), L = Math.hypot(B.x - A.x, B.y - A.y) || 1;
-    const v = A.sea || B.sea ? MARCH * seaSpeed(a) : MARCH * armySpeed(a) * TER[B.terrain].spd * (B.trait === 'pantano' ? 0.7 : 1) * (has(a.f, 'caminos') ? 1.15 : 1) * (has(a.f, 'u_send') ? (B.terrain === 'bosque' ? 1.5 : 1.25) : 1);
+    const v = A.sea || B.sea ? MARCH * seaSpeed(a) : MARCH * armySpeed(a) * TER[B.terrain].spd * (B.trait === 'pantano' ? 0.7 : 1) * (has(a.f, 'caminos') ? 1.15 : 1) * (onRoad(a.from, a.to) ? ROAD_SPD : 1) * (has(a.f, 'u_send') ? (B.terrain === 'bosque' ? 1.5 : 1.25) : 1);
     a.prog += v * dt / L;
     if (a.prog >= 1) {
       a.at = a.to; a.from = a.to = null; a.prog = 0;
@@ -2108,6 +2134,7 @@ function capture(p, f) {
     return;
   }
   const old = p.owner; p.owner = f; p.siege = null; p.queue = []; p.pop = Math.max(1, (p.pop ?? popInit(p)) * 0.75); p.b.muro = Math.max(0, p.b.muro - 1); p.b.prod = Math.max(0, p.b.prod - 1); state.dirty = true;
+  if (isCity(p) && old !== 'neutral') { p.roadAt = state.time + 48; if (isHuman(f)) addLog(`Construyendo los caminos de ${p.name}: 2 días antes de cualquier otra obra.`, '', f); }
   addLog(`${F[f].name} toma ${p.name}${old === 'neutral' ? '' : ' de ' + F[old].name}.`, '', { [f]: 'good', [old]: 'bad' }); sagaEvent('take', f, old, p);
   if (p.capital && old !== 'neutral') addLog(`¡Cae la capital ${p.name}! El estandarte de ${F[old].name} arde.`, 'me', { [f]: 'good', [old]: 'bad' });
 }
@@ -2136,7 +2163,9 @@ function stepEconomy(dt) {
   for (const p of state.provs) {
     if (p.pop == null) p.pop = popInit(p);
     p.pop = Math.min(Math.max(p.pop, popCap(p)) , p.pop + popGrowth(p) * dt);
+    if (p.roadAt && p.roadAt <= state.time) { p.roadAt = 0; if (isHuman(p.owner)) addLog(`Caminos terminados en ${p.name}: ya está unida a tu red.`, 'good', p.owner); }
     const q = p.queue[0]; if (!q || p.owner === 'neutral') continue;
+    if (p.roadAt > state.time) continue; // primero los caminos
     q.left -= dt * popSpeed(p);
     if (q.left <= 0) {
       if (q.kind === 'unit') {
@@ -3561,34 +3590,54 @@ function buildBorders() {
 // caminos de tierra entre ciudades (Emiliano 2026-12-08): red mínima entre ciudades vecinas por tierra, trazada con textura
 let ROADS = { sig: '', list: [] }, ROADIM = null;
 function buildRoads() {
-  const cs = state.provs.filter(p => !p.sea && p.id < NL && isCity(p)), sig = cs.map(p => p.id).join(',') + '|' + WSEED;
+  const edges = roadEdges(), sig = ROADE.sig;
   if (sig === ROADS.sig) return ROADS.list;
-  const hop = (s) => { const d = new Map([[s, -1]]), q = [s]; for (let i = 0; i < q.length; i++) { const u = q[i]; if (q.length > 400) break; for (const n of GEO.adj[u]) if (n < NL && !P(n).sea && !d.has(n)) { d.set(n, u); q.push(n); } } return d; };
-  const isC = new Set(cs.map(p => p.id)), pairs = new Map();
-  for (const c of cs) { const par = hop(c.id), got = []; for (const [n] of par) if (n !== c.id && isC.has(n)) { let L = 0, u = n; while (u !== c.id) { u = par.get(u); L++; } if (L <= 5) got.push([L, n, par]); } got.sort((a, b) => a[0] - b[0]);
-    for (const [L, n, par] of got.slice(0, 2)) { const key = Math.min(c.id, n) + '-' + Math.max(c.id, n); if (pairs.has(key)) continue; const path = [n]; let u = n; while (u !== c.id) { u = par.get(u); path.push(u); } pairs.set(key, path); } }
-  const edges = new Map();
-  for (const path of pairs.values()) for (let i = 0; i < path.length - 1; i++) { const a = Math.min(path[i], path[i + 1]), b = Math.max(path[i], path[i + 1]); edges.set(a + '-' + b, [a, b]); }
   const list = [];
   for (const [key, [ia, ib]] of edges) {
     const rng = mulberry32((ia * 7919 + ib * 104729) ^ WSEED), A = P(ia), B = P(ib), ax = A.x, ay = A.y, bx = B.x, by = B.y, L = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / L, ny = (bx - ax) / L, w1 = (rng() - 0.5) * L * 0.22, w2 = (rng() - 0.5) * L * 0.22;
     const c1 = [ax + (bx - ax) * 0.33 + nx * w1, ay + (by - ay) * 0.33 + ny * w1], c2 = [ax + (bx - ax) * 0.66 + nx * w2, ay + (by - ay) * 0.66 + ny * w2];
     const p2 = new Path2D(); p2.moveTo(ax, ay); p2.bezierCurveTo(c1[0], c1[1], c2[0], c2[1], bx, by);
-    list.push({ path: p2, ids: [ia, ib], x0: Math.min(ax, bx, c1[0], c2[0]), y0: Math.min(ay, by, c1[1], c2[1]), x1: Math.max(ax, bx, c1[0], c2[0]), y1: Math.max(ay, by, c1[1], c2[1]) });
+    list.push({ bz: [ax, ay, c1[0], c1[1], c2[0], c2[1], bx, by], len: L, seed: rng(), path: p2, ids: [ia, ib], x0: Math.min(ax, bx, c1[0], c2[0]), y0: Math.min(ay, by, c1[1], c2[1]), x1: Math.max(ax, bx, c1[0], c2[0]), y1: Math.max(ay, by, c1[1], c2[1]) });
   }
   ROADS = { sig, list }; return list;
 }
 function drawRoads(k, vx0, vy0, vx1, vy1) {
   if (k < 0.7 || typeof ROADTEX === 'undefined') return;
   if (!ROADIM) { ROADIM = new Image(); ROADIM.src = ROADTEX; }
-  const vis = buildRoads().filter(r => !(r.x1 < vx0 || r.x0 > vx1 || r.y1 < vy0 || r.y0 > vy1) && r.ids.every(id => known(id))); if (!vis.length) return;
-  const c = ctx, w = Math.max(2.4, 5.2 / Math.sqrt(k)); c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
-  c.lineWidth = w * 1.4; c.strokeStyle = 'rgba(92,64,34,0.45)'; for (const r of vis) c.stroke(r.path);
-  c.lineWidth = w; c.strokeStyle = '#c4a06a'; for (const r of vis) c.stroke(r.path); c.globalAlpha = 0.7;
-  if (ROADIM.complete && ROADIM.naturalWidth) { const pat = c.createPattern(ROADIM, 'repeat'), sc = 26 / ROADIM.width; pat.setTransform(new DOMMatrix([sc, 0, 0, sc, 0, 0])); c.strokeStyle = pat; } else c.strokeStyle = '#b89a6a';
-  c.lineWidth = w; for (const r of vis) c.stroke(r.path); c.globalAlpha = 1;
-  c.lineWidth = w * 0.35; c.strokeStyle = 'rgba(240,222,180,0.18)'; for (const r of vis) c.stroke(r.path);
+  ROADS.vis = null; const vis = buildRoads().filter(r => !(r.x1 < vx0 || r.x0 > vx1 || r.y1 < vy0 || r.y0 > vy1) && r.ids.every(id => known(id))); if (!vis.length) return;
+  const c = ctx, w = Math.max(2.2, 4.6 / Math.sqrt(k)); c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+  c.lineWidth = w * 1.35; c.strokeStyle = 'rgba(84,66,44,0.28)'; for (const r of vis) c.stroke(r.path);
+  c.lineWidth = w; c.strokeStyle = 'rgba(182,164,130,0.75)'; for (const r of vis) c.stroke(r.path); c.globalAlpha = 0.45;
+  if (ROADIM.complete && ROADIM.naturalWidth) { const pat = c.createPattern(ROADIM, 'repeat'), sc = 26 / ROADIM.width; pat.setTransform(new DOMMatrix([sc, 0, 0, sc, 0, 0])); c.strokeStyle = pat; c.lineWidth = w; for (const r of vis) c.stroke(r.path); }
+  c.globalAlpha = 1;
+  ROADS.vis = k >= 1.5 ? vis : null;
   c.restore();
+}
+// viajeros en los caminos (provisorios hasta tener los sprites de Emiliano): pocos, cada tanto
+function roadFolk(c, vis, k) {
+  const now = performance.now() / 1000, s = 4.2 / Math.sqrt(k);
+  for (const r of vis) {
+    if (r.seed > 0.35) continue; // solo algunos caminos tienen tránsito
+    const per = r.len / 3 + 40, ph = ((now + r.seed * 997) / per) % 1; if (ph > 0.45) continue; // pasa uno y después un rato vacío
+    let t = ph / 0.45; const back = r.seed < 0.17; if (back) t = 1 - t;
+    const [x0, y0, x1, y1, x2, y2, x3, y3] = r.bz, u = 1 - t, bx = (a, b2, c2, d) => u * u * u * a + 3 * u * u * t * b2 + 3 * u * t * t * c2 + t * t * t * d;
+    const x = bx(x0, x1, x2, x3), y = bx(y0, y1, y2, y3), face = (back ? -1 : 1) * (x3 >= x0 ? 1 : -1), fade = Math.min(1, t * 8, (1 - t) * 8);
+    c.save(); c.globalAlpha = 0.9 * fade; c.translate(x, y); c.scale(face, 1);
+    if (r.seed < 0.12) { // carreta con buey
+      c.fillStyle = 'rgba(30,20,10,0.25)'; c.beginPath(); c.ellipse(0, s * 0.9, s * 2.2, s * 0.45, 0, 0, 7); c.fill();
+      c.fillStyle = '#6b4a2a'; c.fillRect(-s * 1.8, -s * 0.6, s * 2.2, s * 1.1); c.fillStyle = '#d8c79e'; c.beginPath(); c.ellipse(-s * 0.7, -s * 0.7, s * 1.1, s * 0.7, 0, Math.PI, 0); c.fill();
+      c.fillStyle = '#3a2614'; c.beginPath(); c.arc(-s * 1.2, s * 0.6, s * 0.45, 0, 7); c.arc(s * 0.1, s * 0.6, s * 0.45, 0, 7); c.fill();
+      const st = Math.sin(now * 6 + r.seed * 50) * s * 0.15; c.fillStyle = '#5a3d22'; c.fillRect(s * 0.6, -s * 0.4, s * 1.3, s * 0.8); c.fillRect(s * 0.7, s * 0.3 + st, s * 0.2, s * 0.5); c.fillRect(s * 1.5, s * 0.3 - st, s * 0.2, s * 0.5); c.fillRect(s * 1.7, -s * 0.6, s * 0.5, s * 0.5);
+    } else { // dos caminantes
+      for (let i = 0; i < 2; i++) { const ox = -i * s * 1.1, st = Math.sin(now * 7 + i * 2) * s * 0.2;
+        c.fillStyle = 'rgba(30,20,10,0.25)'; c.beginPath(); c.ellipse(ox, s * 0.9, s * 0.5, s * 0.2, 0, 0, 7); c.fill();
+        c.strokeStyle = '#3a2a1a'; c.lineWidth = s * 0.22; c.beginPath(); c.moveTo(ox, s * 0.1); c.lineTo(ox - st, s * 0.85); c.moveTo(ox, s * 0.1); c.lineTo(ox + st, s * 0.85); c.stroke();
+        c.fillStyle = i ? '#7a5b3a' : '#8d6f48'; c.beginPath(); c.moveTo(ox - s * 0.35, s * 0.2); c.lineTo(ox + s * 0.35, s * 0.2); c.lineTo(ox + s * 0.2, -s * 0.6); c.lineTo(ox - s * 0.2, -s * 0.6); c.fill();
+        c.fillStyle = '#e0c49a'; c.beginPath(); c.arc(ox, -s * 0.85, s * 0.27, 0, 7); c.fill(); }
+      c.strokeStyle = '#4a3420'; c.lineWidth = s * 0.12; c.beginPath(); c.moveTo(s * 0.45, -s * 1.1); c.lineTo(s * 0.45, s * 0.85); c.stroke();
+    }
+    c.restore();
+  }
 }
 function drawBorders(k, vx0, vy0, vx1, vy1) {
   const c = ctx, own = state.provs.map(p => p.owner), inner = [], realm = [], sel = [];
@@ -4534,6 +4583,7 @@ function render() {
   if (k >= 1.1) terrLayer(k, vx0, vy0, vx1, vy1, lod, k > 2.2 ? 2 : 1, isc, lw);
   if (pol) ctx.restore();
   if (NEWART && !pol && BORD.length) drawBorders(k, vx0, vy0, vx1, vy1);
+  if (NEWART && !pol && ROADS.vis) roadFolk(ctx, ROADS.vis, k);
   if (!pol) { drawAmbientSea(k, performance.now() / 1000, vx0, vy0, vx1, vy1); decor(k); }
   drawSharedWalls(k, vx0, vy0, vx1, vy1);
   drawFog(ctx, W, H);
@@ -5278,7 +5328,7 @@ function provTip(id, sx, sy) {
   tipProv = id; tip.classList.add('pcard');
   const pr = provProd(p), dep = DEPOSITS[id], see = canSee(id), di = defInfo(p, p.owner === state.player ? null : state.player), n = worthStars(p), w = worthParts(p);
   const own = p.owner === 'neutral' ? 'Neutral' : F[p.owner].name;
-  tip.innerHTML = `<div class="pc-h">${p.owner !== 'neutral' ? `<span class="shield" style="background:${rgb(p.owner)}">${embSvg(p.owner)}</span>` : ''}<div><b>${esc(p.name)}</b><small>${esc(own)} · ${TER[p.terrain].n}${p.capital ? ' · capital' : p.city ? ' · ciudad' : ''}${p.coast ? ' · costa' : ''}</small></div></div>
+  tip.innerHTML = `<div class="pc-h">${p.owner !== 'neutral' ? `<span class="shield" style="background:${rgb(p.owner)}">${embSvg(p.owner)}</span>` : ''}<div><b>${esc(p.name)}</b><small>${esc(own)} · ${TER[p.terrain].n}${p.capital ? ' · capital' : p.city ? ' · ciudad' : ''}${p.roadAt > state.time ? ` · caminos en ${fmtH(p.roadAt - state.time)}` : ''}${p.coast ? ' · costa' : ''}</small></div></div>
     <div class="pc-val v${n}"><b>${valLab(n)}</b> · valor ${w.total}</div>
     <div class="pc-res">${RES.map(k => `<span title="${RES_N[k]} por día">${ico(k)}${Math.round(pr[k] * 4)}</span>`).join('')}<span title="Población (miles)">${ico('pop')}${(p.pop ?? 0).toFixed(1)}</span></div>
     <div class="pc-row">${ico('def')}Defensa ${di.lvl} ×${di.mult.toFixed(2)}${di.walls ? ` · murallas ${di.walls}` : ''}${see ? ` · guarnición ${Math.round(di.gar)}` : ' · guarnición sin ver'}${see && di.milMax ? ` · milicia ${Math.round(di.mil)}/${Math.round(di.milMax)}` : ''}</div>
@@ -5495,7 +5545,7 @@ const unitsTxt = u => UT.filter(k => u[k] >= 0.5).map(k => Math.ceil(u[k]) + ' '
 function etaOf(a) {
   if (a.at !== null && !a.path.length) return 0;
   const prep = a.emb ? a.emb.left : 0;
-  const leg = (A, B) => A.sea || B.sea ? MARCH * seaSpeed(a) : MARCH * armySpeed(a) * TER[B.terrain].spd * (B.trait === 'pantano' ? 0.7 : 1) * (has(a.f, 'caminos') ? 1.15 : 1);
+  const leg = (A, B) => A.sea || B.sea ? MARCH * seaSpeed(a) : MARCH * armySpeed(a) * TER[B.terrain].spd * (B.trait === 'pantano' ? 0.7 : 1) * (has(a.f, 'caminos') ? 1.15 : 1) * (has(a.f, 'u_send') ? (B.terrain === 'bosque' ? 1.5 : 1.25) : 1) * (onRoad(A.id, B.id) ? ROAD_SPD : 1);
   let pts = [], h = 0;
   if (a.at === null) { const A = P(a.from), B = P(a.to); h += Math.hypot(B.x - A.x, B.y - A.y) * (1 - a.prog) / leg(A, B); pts = [a.to, ...a.path]; } else pts = [a.at, ...a.path];
   for (let i = 0; i < pts.length - 1; i++) { const A = P(pts[i]), B = P(pts[i + 1]); h += Math.hypot(B.x - A.x, B.y - A.y) / leg(A, B); }
@@ -5683,7 +5733,7 @@ function renderSel() {
     portrait = `<div class="portrait terr t-${p.terrain}" style="--fc:${rgb(p.owner)}">${ico(p.capital ? 'castle' : 't-' + p.terrain, 'big')}<span class="plabel">${p.owner === 'neutral' ? 'Neutral' : esc(F[p.owner].name.split(' ').pop())}</span></div>`;
     const here = armiesAt(p.id).filter(seeArmy);
     const nav = navList();
-    info = `<div class="ttl"><h2 class="pnav">${nav.length > 1 ? `<button class="navbtn" data-act="pnav" data-d="-1" title="Provincia anterior (←)">‹</button>` : ''}<span>${esc(p.name)}</span>${nav.length > 1 ? `<button class="navbtn" data-act="pnav" data-d="1" title="Provincia siguiente (→)">›</button><small class="navn">${nav.indexOf(p) >= 0 ? nav.indexOf(p) + 1 + ' / ' + nav.length : nav.length + ' tuyas'}</small>` : ''}</h2><p>${TER[p.terrain].n}${p.capital ? ' · capital' : p.city ? ' · ciudad' : ''}${p.ruin ? ' · ruinas del Pacto' : ''}${dep ? ' · ' + DEP_N[dep] : ''}${p.trait ? ` · <b style="color:${TRAIT_COL(p.trait)}" title="${esc(TRAITS[p.trait].d)}">${esc(TRAITS[p.trait].n)}</b> (${esc(TRAITS[p.trait].d)})` : ''}${p.coast ? ' · costa' : ''}${p.siege ? ` · <b class="warn">asediada por ${esc(fname(p.siege.f))}, cae en ${fmtH(p.siege.left / (p.siege.r || 1))}</b>${p.siege.eng ? ` · ${p.siege.eng} máquinas` : ''}${p.siege.sup === 'lejos' ? ' · suministro lejano' : p.siege.sup === 'hambre' ? ' · sin grano' : ''}` : ''}</p></div>
+    info = `<div class="ttl"><h2 class="pnav">${nav.length > 1 ? `<button class="navbtn" data-act="pnav" data-d="-1" title="Provincia anterior (←)">‹</button>` : ''}<span>${esc(p.name)}</span>${nav.length > 1 ? `<button class="navbtn" data-act="pnav" data-d="1" title="Provincia siguiente (→)">›</button><small class="navn">${nav.indexOf(p) >= 0 ? nav.indexOf(p) + 1 + ' / ' + nav.length : nav.length + ' tuyas'}</small>` : ''}</h2><p>${TER[p.terrain].n}${p.capital ? ' · capital' : p.city ? ' · ciudad' : ''}${p.roadAt > state.time ? ` · <b style="color:#e8c06a">caminos en ${fmtH(p.roadAt - state.time)}</b>` : ''}${p.ruin ? ' · ruinas del Pacto' : ''}${dep ? ' · ' + DEP_N[dep] : ''}${p.trait ? ` · <b style="color:${TRAIT_COL(p.trait)}" title="${esc(TRAITS[p.trait].d)}">${esc(TRAITS[p.trait].n)}</b> (${esc(TRAITS[p.trait].d)})` : ''}${p.coast ? ' · costa' : ''}${p.siege ? ` · <b class="warn">asediada por ${esc(fname(p.siege.f))}, cae en ${fmtH(p.siege.left / (p.siege.r || 1))}</b>${p.siege.eng ? ` · ${p.siege.eng} máquinas` : ''}${p.siege.sup === 'lejos' ? ' · suministro lejano' : p.siege.sup === 'hambre' ? ' · sin grano' : ''}` : ''}</p></div>
       ${worthHtml(p, mine)}${defHtml(p)}
       <div class="stack"><div class="stk pop" title="Población: ${(p.pop ?? 0).toFixed(1)} mil de un máximo de ${popCap(p)} mil · crece ${(popGrowth(p) * 24).toFixed(1)} mil por día · obras y reclutas a velocidad ×${popSpeed(p).toFixed(2)} · cada unidad consume población">${ico('pop')}<b>${(p.pop ?? 0).toFixed(1)}<small>/${popCap(p)}</small></b></div>${RES.filter(k => pr[k] >= 0.5).map(k => `<div class="stk prod" title="${RES_N[k]} por día">${ico(k)}<b>+${Math.round(pr[k] * 4)}</b></div>`).join('')}
       ${Object.keys(BLD).filter(k => k !== 'ciudad' && bLvl(p, k) > 0).map(k => `<div class="stk bld" title="${BLD[k].n}">${bIco(k, bLvl(p, k))}${BLD[k].max > 1 ? `<b>${p.b[k]}</b>` : ''}</div>`).join('')}</div>
