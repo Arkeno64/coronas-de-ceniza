@@ -1250,6 +1250,13 @@ function rel(a, b) { if (a === b) return { st: 'propio' }; if (a === 'mar' || b 
 const hostile = (a, b) => a !== b && rel(a, b).st === 'guerra';
 function canAttack(f, q) { return q.owner !== f && (q.owner === 'neutral' || rel(f, q.owner).st === 'guerra'); }
 function passable(f, q) { return q.owner === f || canAttack(f, q) || rel(f, q.owner).st === 'alianza'; }
+// murallas (Emiliano 2026-12-08): aliados pasan, neutrales no, enemigos tienen que derribarlas; resistencia según nivel
+const WALL_HP = 120, WALL_STOP = 0.82;
+const wallMax = p => WALL_HP * (p.b.muro || 0);
+const wallHp = p => Math.max(0, wallMax(p) - (p.wallDmg || 0));
+const walledUp = p => !p.sea && p.owner !== 'neutral' && (p.b.muro || 0) > 0 && !p.breach;
+// ¿la muralla de q frena a f al entrar desde 'from'?
+const wallBlocks = (f, q, from) => walledUp(q) && f !== q.owner && rel(f, q.owner).st !== 'alianza' && !(from != null && from < NL && P(from).owner === q.owner);
 const owned = f => state.provs.filter(p => p.owner === f);
 const count = u => u.lan + u.arq + u.cab + (u.gua || 0) + (u.tra || 0) + (u.gal || 0) + (u.nav || 0) + (u.lev || 0) + (EXTRA_U.length ? xsum(u, () => 1) : 0);
 const landN = u => u.lan + u.arq + u.cab + (EXTRA_U.length ? xsum(u, (T, k) => isShip(k) ? 0 : 1) : 0);
@@ -1755,7 +1762,7 @@ function defInfo(p, att) {
   for (const a of armiesAt(p.id)) if (a.f === p.owner) gar += power(a.u, null, 'def', a.f, false) * mult * vetMult(a);
   const mil = garOf(p), milMax = garMax(p); gar += mil * GAR_DEF * mult;
   const sr = att ? siegeRate(p, att) : { r: 1, eng: 0, sup: 'ok' };
-  return { mil, milMax, mult, lvl: DEF_LVL(mult), walls: p.b.muro || 0, links: p.b.muro ? wallLinks(p) : 0, superm: !!p.b.supermuro, terr: TER[p.terrain].def, gar, siegeH: siegeBase(p, att) / sr.r, eng: sr.eng, sup: sr.sup };
+  return { mil, milMax, mult, lvl: DEF_LVL(mult), walls: p.b.muro || 0, whp: wallHp(p), wmax: wallMax(p), breach: !!p.breach, links: p.b.muro ? wallLinks(p) : 0, superm: !!p.b.supermuro, terr: TER[p.terrain].def, gar, siegeH: siegeBase(p, att) / sr.r, eng: sr.eng, sup: sr.sup };
 }
 function engBlock(a) {
   if (a.f === 'neutral') return 'No disponible';
@@ -1806,6 +1813,7 @@ function canSail(f, u) { const L = landN(u), S = shipN(u); if (S >= 0.5 && L <= 
 function canEnter(f, u, q) {
   if (q.sea) return canSail(f, u);
   if (!passable(f, q)) return false;
+  if (f === 'neutral' && walledUp(q)) return false; // los neutrales no cruzan murallas
   if (landN(u) < 0.5) return q.coast && (q.owner === f || rel(f, q.owner).st === 'alianza'); // barcos solos: solo a puertos propios o aliados
   return true;
 }
@@ -1987,6 +1995,8 @@ function stepMove(dt) {
     const A = P(a.from), B = P(a.to), L = Math.hypot(B.x - A.x, B.y - A.y) || 1;
     const v = A.sea || B.sea ? MARCH * seaSpeed(a) : MARCH * armySpeed(a) * TER[B.terrain].spd * (B.trait === 'pantano' ? 0.7 : 1) * (has(a.f, 'caminos') ? 1.15 : 1) * (onRoad(a.from, a.to) ? ROAD_SPD : 1) * (has(a.f, 'u_send') ? (B.terrain === 'bosque' ? 1.5 : 1.25) : 1);
     a.prog += v * dt / L;
+    if (!B.sea && wallBlocks(a.f, B, a.from)) { if (a.prog >= WALL_STOP) { a.prog = WALL_STOP; a.atWall = B.id; } continue; } // frenado ante la muralla
+    a.atWall = null;
     if (a.prog >= 1) {
       a.at = a.to; a.from = a.to = null; a.prog = 0;
       if (!B.sea && !passable(a.f, B)) a.path = []; // ahora en paz: se queda quieto
@@ -2133,7 +2143,7 @@ function capture(p, f) {
     }
     return;
   }
-  const old = p.owner; p.owner = f; p.siege = null; p.queue = []; p.pop = Math.max(1, (p.pop ?? popInit(p)) * 0.75); p.b.muro = Math.max(0, p.b.muro - 1); p.b.prod = Math.max(0, p.b.prod - 1); state.dirty = true;
+  const old = p.owner; p.owner = f; p.siege = null; p.queue = []; p.pop = Math.max(1, (p.pop ?? popInit(p)) * 0.75); p.b.muro = Math.max(0, p.b.muro - 1); p.wallDmg = wallMax(p); p.breach = p.b.muro > 0; p.b.prod = Math.max(0, p.b.prod - 1); state.dirty = true;
   if (isCity(p) && old !== 'neutral') { p.roadAt = state.time + 48; if (isHuman(f)) addLog(`Construyendo los caminos de ${p.name}: 2 días antes de cualquier otra obra.`, '', f); }
   addLog(`${F[f].name} toma ${p.name}${old === 'neutral' ? '' : ' de ' + F[old].name}.`, '', { [f]: 'good', [old]: 'bad' }); sagaEvent('take', f, old, p);
   if (p.capital && old !== 'neutral') addLog(`¡Cae la capital ${p.name}! El estandarte de ${F[old].name} arde.`, 'me', { [f]: 'good', [old]: 'bad' });
@@ -2651,10 +2661,24 @@ function checkEnd() {
   }
   return null;
 }
+function stepWalls(dt) {
+  const hit = new Map();
+  for (const a of state.armies) if (a.at === null && a.atWall != null && a.to === a.atWall) { const q = P(a.to); if (!wallBlocks(a.f, q, a.from)) { a.atWall = null; continue; }
+    const r = armyPow(a.u) * 0.4 * (1 + (a.eng || 0)) * (has(a.f, 'ingen') ? 1.5 : 1); hit.set(q.id, (hit.get(q.id) || 0) + r * dt);
+    const loss = 0.004 * (q.b.muro || 0) * dt; for (const k of UT) a.u[k] *= 1 - loss; } // arqueros en las almenas
+  for (const p of state.provs) { if (!p.b.muro) { p.wallDmg = 0; p.breach = false; continue; }
+    const h = hit.get(p.id);
+    if (h) { p.wallDmg = Math.min(wallMax(p), (p.wallDmg || 0) + h); if (p.wallDmg >= wallMax(p) && !p.breach) { p.breach = true; addLog(`Las murallas de ${p.name} han caído`, p.owner === state.player ? 'bad' : 'me'); state.dirty = true; } continue; }
+    if (!p.wallDmg) continue;
+    if (p.owner === 'neutral' || armiesAt(p.id).some(a => hostile(p.owner, a.f)) || GEO.adj[p.id].some(n => armiesAt(n).some(a => hostile(p.owner, a.f)))) continue;
+    p.wallDmg = Math.max(0, p.wallDmg - wallMax(p) * 0.02 * dt); // reparación lenta en paz
+    if (!p.wallDmg && p.breach) { p.breach = false; state.dirty = true; } }
+}
 function stepSim(playerAI = false, move = true) {
   if (state.over) return;
   const dt = STEP; state.time += dt;
   if (move) stepMove(dt);
+  stepWalls(dt);
   stepCombat(dt);
   stepOrders();
   stepMorale(dt);
@@ -3653,7 +3677,7 @@ function roadFolk(c, vis, k) {
 function drawBorders(k, vx0, vy0, vx1, vy1) {
   const c = ctx, own = state.provs.map(p => p.owner), inner = [], realm = [], sel = [];
   for (const e of BORD) { if (e.x1 < vx0 || e.x0 > vx1 || e.y1 < vy0 || e.y0 > vy1) continue; if (!known(e.a) && !known(e.b)) continue;
-    if (e.a === selProv || e.b === selProv) sel.push(e); if (own[e.a] !== own[e.b]) realm.push(e); else if (!SHARED_SET.has(e)) inner.push(e); }
+    if (e.a === selProv || e.b === selProv) sel.push(e); if (SHARED_SET.has(e)) continue; if (own[e.a] !== own[e.b]) realm.push(e); else inner.push(e); }
   c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
   c.setLineDash([3.2 / Math.sqrt(k), 2.6 / Math.sqrt(k)]); c.lineWidth = Math.max(0.5, 1.15 / Math.sqrt(k)); c.strokeStyle = 'rgba(58,40,22,0.55)'; for (const e of inner) c.stroke(e.path); c.setLineDash([]);
   c.lineWidth = Math.max(0.9, 3.2 / Math.sqrt(k)); c.strokeStyle = 'rgba(244,234,208,0.5)'; for (const e of realm) c.stroke(e.path);
@@ -4696,23 +4720,28 @@ let SHARED_WALLS = null, SHARED_KEY = '', SHARED_SET = new Set();
 // murallas compartidas entre provincias amuralladas vecinas del mismo dueño, sobre la frontera vectorial
 let WALLSTYLE = 1;
 function sharedWallPts() {
-  const key = state.provs.map(p => p.b.muro > 0 && p.owner !== 'neutral' ? p.id + p.owner : '').join(',') + BORD.length;
+  const key = state.provs.map(p => p.b.muro > 0 && p.owner !== 'neutral' ? p.id + p.owner + (p.breach ? 'x' : '') : '').join(',') + BORD.length;
   if (key === SHARED_KEY && SHARED_WALLS) return SHARED_WALLS;
   SHARED_KEY = key; SHARED_WALLS = []; SHARED_SET = new Set();
   const walled = state.provs.map(p => p.owner !== 'neutral' && p.b.muro > 0);
-  for (const e of BORD) { if (e.a >= NL || e.b >= NL || !walled[e.a] || !walled[e.b] || P(e.a).owner !== P(e.b).owner) continue;
+  for (const e of BORD) { if (e.a >= NL || e.b >= NL) continue; const A = P(e.a), B = P(e.b), same = A.owner === B.owner;
+    if (same ? !(walled[e.a] && walled[e.b]) : !(walled[e.a] || walled[e.b])) continue;
+    const broken = [A, B].filter(q => walled[q.id]).every(q => q.breach);
     // remuestreo cada 2 unidades: puntos con normal para almenas y torres
     const R = []; let carry = 0;
     for (let i = 1; i < e.pts.length; i++) { const [ax, ay] = e.pts[i - 1], [bx, by] = e.pts[i], L = Math.hypot(bx - ax, by - ay); if (!L) continue; const ux = (bx - ax) / L, uy = (by - ay) / L;
       for (let d = carry; d < L; d += 2) R.push([ax + ux * d, ay + uy * d, ux, uy]); carry = (carry - L) % 2; if (carry < 0) carry += 2; }
-    SHARED_SET.add(e); SHARED_WALLS.push({ e, R, x0: e.x0, y0: e.y0, x1: e.x1, y1: e.y1 }); }
+    SHARED_SET.add(e); SHARED_WALLS.push({ e, R, broken, x0: e.x0, y0: e.y0, x1: e.x1, y1: e.y1 }); }
   return SHARED_WALLS;
 }
 function drawSharedWalls(k, vx0, vy0, vx1, vy1) {
   if (k < 0.45 || !BORD.length) return;
-  const walls = sharedWallPts().filter(w => !(w.x1 < vx0 || w.x0 > vx1 || w.y1 < vy0 || w.y0 > vy1)); if (!walls.length) return;
+  let walls = sharedWallPts().filter(w => !(w.x1 < vx0 || w.x0 > vx1 || w.y1 < vy0 || w.y0 > vy1)); if (!walls.length) return;
   const c = ctx, w = Math.max(2, 4.2 / Math.sqrt(k)); c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
   const towerEvery = Math.max(12, Math.round(22 / Math.sqrt(k)));
+  const ok = walls.filter(o => !o.broken), brk = walls.filter(o => o.broken);
+  if (brk.length) { c.setLineDash([w * 2.2, w * 2.6]); c.lineCap = 'butt'; c.lineWidth = w * 0.9; c.strokeStyle = 'rgba(110,98,80,0.75)'; for (const o of brk) c.stroke(o.e.path); c.setLineDash([]); c.lineCap = 'round'; }
+  walls = ok; if (!walls.length) { c.restore(); return; }
   if (WALLSTYLE === 1) { // A: muralla almenada vista desde arriba, con torres redondas
     c.translate(w * 0.3, w * 0.45); c.lineWidth = w * 1.5; c.strokeStyle = 'rgba(30,22,14,0.45)'; for (const o of walls) c.stroke(o.e.path); c.setTransform(c.getTransform().translate(-w * 0.3, -w * 0.45));
     c.lineWidth = w * 1.25; c.strokeStyle = '#4a3f30'; for (const o of walls) c.stroke(o.e.path);
@@ -5401,7 +5430,7 @@ function showArmyDetail0(id) {
       <section><h3>Tropas</h3><table class="adt"><tr><th></th><th>Cant.</th><th>Ataque</th><th>Defensa</th><th>Veloc.</th></tr>${ks.map(k => `<tr><td>${ico(k)} ${U[k].n}</td><td><b>${Math.ceil(a.u[k] - 0.001)}</b></td><td>${statOf(k, 'atk', a.f)}</td><td>${statOf(k, 'def', a.f)}</td><td>${U[k].spd != null ? '×' + U[k].spd : '—'}</td></tr>`).join('')}</table>
         <p class="hint">Tu reino: ${Math.round(troopsOf(a.f))} de ${lim} tropas${has(a.f, 'mando') ? '' : ' (100 con Estado mayor)'} y ${armiesOf(a.f)} de ${armyCap(a.f)} ejércitos.</p></section>
       <section><h3>Fuerza</h3><table>${row(`${ico('atk')} Ataque${sea ? ' en el mar' : ''}`, `<b>${Math.round(power(a.u, null, 'atk', a.f, sea) * vm)}</b>`)}${row(`${ico('def')} Defensa`, `<b>${Math.round(power(a.u, null, 'def', a.f, sea) * vm)}</b>`)}${row('Moral', `<b style="color:${mor >= 80 ? '#8fc36a' : mor >= 55 ? '#e8c06a' : '#e0715a'}">${mor} %</b> · baja lejos de tu territorio`)}${row('Experiencia', `nivel <b>${vetLvl(a)}</b> · ${Math.floor(a.xp || 0)} bajas causadas${vetNext(a) ? ` · próximo nivel a las ${vetNext(a)}` : ''}`)}${row('Máquinas de asedio', `${a.eng || 0} de ${ENG_MAX}`)}${row('Mantenimiento', `${upk.toFixed(1)} de grano por día`)}</table></section>
-      <section><h3>Situación</h3><table>${row('Dónde está', esc(loc))}${row('Destino', dest ? esc(dest) + (a.at === null || (a.path || []).length ? ` · llega en ${fmtH(etaOf(a))}` : '') : 'quieto')}${a.ord && a.ord.length ? row('Luego', a.ord.map(i => esc(P(i).name)).join(' → ')) : ''}${a.meet ? row('Estado', '<b class="warn">peleando en el camino</b>') : ''}</table>
+      <section><h3>Situación</h3><table>${row('Dónde está', esc(loc))}${row('Destino', dest ? esc(dest) + (a.at === null || (a.path || []).length ? ` · llega en ${fmtH(etaOf(a))}` : '') : 'quieto')}${a.ord && a.ord.length ? row('Luego', a.ord.map(i => esc(P(i).name)).join(' → ')) : ''}${a.meet ? row('Estado', '<b class="warn">peleando en el camino</b>') : ''}${a.atWall != null && a.at === null ? row('Estado', `<b class="warn">derribando la muralla de ${esc(P(a.atWall).name)}</b> · ${Math.round(wallHp(P(a.atWall)))}/${Math.round(wallMax(P(a.atWall)))}`) : ''}</table>
         <h3>Batallas de su general</h3>${bats.length ? `<ul class="sg-b">${bats.map(b => `<li class="${b.win === a.f ? 'win' : 'loss'}">${esc(b.name)} · ${dayS(b.t)} · ${b.win === a.f ? 'victoria' : 'derrota'}${b.story ? `<p class="sg-st">${esc(b.story)}</p>` : ''}</li>`).join('')}</ul>` : '<p class="hint">Todavía no peleó una batalla grande.</p>'}</section>
     </div>
     <div class="btns"><button class="gbtn" data-x>Cerrar</button>${a.f === me ? '<button class="gbtn gold" id="adGo">Centrar en el mapa</button>' : ''}</div></div>`;
@@ -5426,7 +5455,7 @@ function showProvDetail(id) {
     <div class="pd-grid">
       <section><h3>Recursos por día</h3><table>${RES.map(k => row(`${ico(k)} ${RES_N[k]}`, `<b>+${Math.round(pr[k] * 4)}</b><small>${why(k)}</small>`)).join('')}</table><p class="hint">Si cambia de dueño, el bono del pueblo cambia por el del nuevo reino.</p></section>
       <section><h3>Población</h3><table>${row('Habitantes', `<b>${(p.pop ?? 0).toFixed(1)} mil</b> de ${popCap(p)} mil`)}${row('Crecimiento', `${(popGrowth(p) * 24).toFixed(1)} mil por día`)}${row('Velocidad de obras y reclutas', `×${popSpeed(p).toFixed(2)}`)}${!isCity(p) ? row('Fundar ciudad', (p.pop ?? 0) >= CITY_POP ? 'tiene habitantes suficientes' : `necesita ${CITY_POP} mil`) : ''}</table>
-        <h3>Defensa</h3><table>${row('Nivel', `<b>${di.lvl}</b> ×${di.mult.toFixed(2)}`)}${row('Terreno', `×${di.terr.toFixed(2)}${p.trait === 'paso' ? ' · paso estratégico' : ''}`)}${row('Murallas', di.walls ? `nivel ${di.walls}${di.links ? ` · ${di.links} vecinas compartidas` : ''}${di.superm ? ' · supermuralla' : ''}` : 'ninguna')}${row('Guarnición', see ? Math.round(di.gar) : 'no la ves (niebla)')}${di.milMax ? row('Milicia', see ? `${Math.round(di.mil)} de ${Math.round(di.milMax)}` : '?') : ''}${row(mine ? 'Un asedio tardaría' : 'Tu asedio tardaría', fmtH(di.siegeH))}${p.siege ? row('Asedio en curso', `${esc(fname(p.siege.f))} · cae en ${fmtH(p.siege.left / (p.siege.r || 1))}`) : ''}</table></section>
+        <h3>Defensa</h3><table>${row('Nivel', `<b>${di.lvl}</b> ×${di.mult.toFixed(2)}`)}${row('Terreno', `×${di.terr.toFixed(2)}${p.trait === 'paso' ? ' · paso estratégico' : ''}`)}${row('Murallas', di.walls ? `nivel ${di.walls} · ${di.breach ? 'derribadas' : Math.round(di.whp) + '/' + Math.round(di.wmax)}`+`${di.links ? ` · ${di.links} vecinas compartidas` : ''}${di.superm ? ' · supermuralla' : ''}` : 'ninguna')}${row('Guarnición', see ? Math.round(di.gar) : 'no la ves (niebla)')}${di.milMax ? row('Milicia', see ? `${Math.round(di.mil)} de ${Math.round(di.milMax)}` : '?') : ''}${row(mine ? 'Un asedio tardaría' : 'Tu asedio tardaría', fmtH(di.siegeH))}${p.siege ? row('Asedio en curso', `${esc(fname(p.siege.f))} · cae en ${fmtH(p.siege.left / (p.siege.r || 1))}`) : ''}</table></section>
       <section><h3>Edificios</h3><div class="pd-blds">${blds.map(k => { const l = bLvl(p, k); return `<div class="pd-b${l ? '' : ' off'}" title="${esc(BLD[k].d)}">${bIco(k, Math.max(1, l))}<span>${BLD[k].n}</span><b>${BLD[k].max > 1 ? `${l}/${BLD[k].max}` : l ? 'sí' : 'no'}</b></div>`; }).join('')}</div>
         ${mine && p.queue.length ? `<h3>En cola</h3><p>${p.queue.map(q => q.kind === 'unit' ? `${q.n} ${U[q.t].n.toLowerCase()}` : BLD[q.k].n).join(', ')} · lo primero listo en ${fmtH(p.queue[0].left)}</p>` : ''}</section>
       <section><h3>Rasgos</h3><table>${row('Yacimiento', dep ? `${esc(DEP_N[dep])}: +${DEP_V[dep] * 4} de ${RES_N[dep].toLowerCase()} por día` : 'ninguno')}${row('Rasgo', p.trait ? `<span style="color:${(TRAITS[p.trait].good ? '#8fc36a' : '#e0715a')}">${esc(TRAITS[p.trait].n)}</span>: ${esc(TRAITS[p.trait].d)}` : 'ninguno')}${seas ? row('Mares', seas) : ''}</table>
