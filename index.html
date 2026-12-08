@@ -3615,7 +3615,7 @@ function drawRoads(k, vx0, vy0, vx1, vy1) {
 }
 // viajeros en los caminos (provisorios hasta tener los sprites de Emiliano): pocos, cada tanto
 function roadFolk(c, vis, k) {
-  const now = performance.now() / 1000, s = 4.2 / Math.sqrt(k);
+  const now = performance.now() / 1000, s = 0.9 / Math.sqrt(k);
   for (const r of vis) {
     if (r.seed > 0.35) continue; // solo algunos caminos tienen tránsito
     const per = r.len / 3 + 40, ph = ((now + r.seed * 997) / per) % 1; if (ph > 0.45) continue; // pasa uno y después un rato vacío
