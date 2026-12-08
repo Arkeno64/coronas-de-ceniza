@@ -1,0 +1,11 @@
+node_modules/
+/build/
+dist/
+desktop/web/
+mobile/www/
+mobile/android/
+mobile/ios/
+*.keystore
+*.jks
+steam/content/
+steam/output/

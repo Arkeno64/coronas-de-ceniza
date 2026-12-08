@@ -1,0 +1,14 @@
+"AppBuild"
+{
+	"AppID"	"TU_APP_ID"
+	"Desc"	"Valdmora"
+	"ContentRoot"	"./content/"
+	"BuildOutput"	"./output/"
+	"SetLive"	""
+	"Depots"
+	{
+		"TU_DEPOT_WINDOWS"	"depot_windows.vdf"
+		"TU_DEPOT_MAC"	"depot_mac.vdf"
+		"TU_DEPOT_LINUX"	"depot_linux.vdf"
+	}
+}
