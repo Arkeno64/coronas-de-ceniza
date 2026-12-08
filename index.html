@@ -4294,167 +4294,330 @@ function emblem(c, f, x, y, r) {
 const embSvg = f => EMB[f] ? `<svg class="emb" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" fill="${embFill(f)}" d="${EMB[f]}"/></svg>` : '';
 // arquitectura de la capital según el pueblo que la fundó
 const capRace = p => RACE(SEEDS[p.id] && SEEDS[p.id][4]) || RACE(p.owner) || 'marcas';
-function capLandmark(g, p, race, rng) {
-  const own = p.owner === 'neutral' ? [150, 130, 100] : F[p.owner].rgb, oc = `rgb(${own})`;
-  const sh = (fn, dx = 0.8, dy = 1) => { g.save(); g.translate(dx, dy); g.fillStyle = 'rgba(30,20,12,0.45)'; fn(); g.fill(); g.restore(); };
-  const circ = (x, y, r) => () => { g.beginPath(); g.arc(x, y, r, 0, 7); };
-  const rg = (x, y, r, a, b) => { const q = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r); q.addColorStop(0, a); q.addColorStop(1, b); return q; };
-  const flag = (x, y, s) => { g.strokeStyle = '#3a2816'; g.lineWidth = 0.18; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - s * 2.2); g.stroke(); g.fillStyle = oc; g.beginPath(); g.moveTo(x, y - s * 2.2); g.lineTo(x + s * 1.6, y - s * 1.85); g.lineTo(x, y - s * 1.45); g.closePath(); g.fill(); };
-  // aura dorada: se lee como capital desde lejos
-  { const q = g.createRadialGradient(0, 0, 2, 0, 0, 11); q.addColorStop(0, 'rgba(255,214,120,0.35)'); q.addColorStop(1, 'rgba(255,214,120,0)'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 11, 0, 7); g.fill(); }
-  if (race === 'thalyr') { // Árbol madre con agujas blancas
-    g.beginPath(); g.arc(0, 0, 8.2, 0, 7); g.fillStyle = 'rgba(214,206,176,0.9)'; g.fill(); g.lineWidth = 0.3; g.strokeStyle = '#a99f84'; g.stroke();
-    for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + 0.3, x = Math.cos(a) * 6.6, y = Math.sin(a) * 6 * 0.9; sh(circ(x, y, 1)); g.fillStyle = rg(x, y, 1.1, '#ffffff', '#b9c4c8'); g.beginPath(); g.arc(x, y, 1, 0, 7); g.fill(); g.fillStyle = '#7fb6c8'; g.beginPath(); g.arc(x, y, 0.4, 0, 7); g.fill(); }
-    sh(circ(0, 0, 5.4), 1.2, 1.4);
-    for (const [x, y, r, c1, c2] of [[-2.2, 1.2, 3.4, '#7fae5a', '#2f5a2c'], [2.4, 1, 3.2, '#89b860', '#335e2e'], [0.3, -2, 3.8, '#9cc66a', '#3a6a32'], [0, 0.4, 3, '#a8d074', '#40703a']]) { g.fillStyle = rg(x, y, r, c1, c2); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
-    for (let i = 0; i < 14; i++) { const a = rng() * 6.283, r = rng() * 4.4; g.fillStyle = 'rgba(255,240,170,0.9)'; g.beginPath(); g.arc(Math.cos(a) * r, Math.sin(a) * r, 0.22, 0, 7); g.fill(); }
-    flag(0.2, -4.6, 0.9);
-  } else if (race === 'durn') { // Salón tallado en la montaña, con forja encendida
-    g.beginPath(); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283, r = 7.6 + (rng() - 0.5) * 1.8; i ? g.lineTo(Math.cos(a) * r, Math.sin(a) * r * 0.9) : g.moveTo(Math.cos(a) * r, Math.sin(a) * r * 0.9); } g.closePath();
-    g.fillStyle = rg(0, 0, 8, '#b5a68c', '#5d5244'); g.fill(); g.lineWidth = 0.35; g.strokeStyle = '#3e352a'; g.stroke();
-    const hex = s => () => { g.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + 0.52; i ? g.lineTo(Math.cos(a) * s, Math.sin(a) * s) : g.moveTo(Math.cos(a) * s, Math.sin(a) * s); } g.closePath(); };
-    sh(hex(4.6), 1, 1.2); hex(4.6)(); g.fillStyle = '#6b6254'; g.fill(); g.strokeStyle = '#2e281f'; g.stroke();
-    hex(3.4)(); g.fillStyle = rg(0, 0, 3.4, '#d58a4a', '#7a3e1c'); g.fill(); g.stroke();
-    { const q = g.createRadialGradient(0, 0, 0.2, 0, 0, 2.2); q.addColorStop(0, '#fff2a0'); q.addColorStop(0.5, '#ff8a2a'); q.addColorStop(1, 'rgba(200,60,20,0)'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 2.2, 0, 7); g.fill(); }
-    for (const [x, y] of [[-5.6, -2.6], [5.6, -2.6]]) { sh(() => g.rect(x - 0.8, y - 0.8, 1.6, 1.6)); g.fillStyle = '#4a4238'; g.fillRect(x - 0.8, y - 0.8, 1.6, 1.6); g.fillStyle = 'rgba(120,110,100,0.5)'; for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(x + k * 0.6, y - 1.6 - k * 1.2, 0.7 + k * 0.4, 0, 7); g.fill(); } }
-    for (const sx of [-1, 1]) { g.fillStyle = '#c9bca2'; g.fillRect(sx * 2.1 - 0.5, 4.4, 1, 2.2); g.fillStyle = '#e6dcc6'; g.beginPath(); g.arc(sx * 2.1, 4.3, 0.6, 0, 7); g.fill(); }
-    flag(0, -4.2, 0.9);
-  } else if (race === 'myrr') { // Faro y palacio de los mercaderes junto a la dársena
-    g.beginPath(); g.arc(3.4, 3, 4.4, 0, 7); g.fillStyle = 'rgba(70,120,140,0.9)'; g.fill(); g.lineWidth = 0.6; g.strokeStyle = '#cfc4ac'; g.stroke();
-    g.strokeStyle = '#6b4a2a'; g.lineWidth = 0.45; for (let i = 0; i < 4; i++) { const a = 2.2 + i * 0.55; g.beginPath(); g.moveTo(3.4 + Math.cos(a) * 4.4, 3 + Math.sin(a) * 4.4); g.lineTo(3.4 + Math.cos(a) * 2.6, 3 + Math.sin(a) * 2.6); g.stroke(); }
-    for (const [x, y, a] of [[4.6, 2.2, 0.4], [2.4, 4.4, -0.8]]) { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = '#8a5a2e'; g.beginPath(); g.ellipse(0, 0, 1.2, 0.45, 0, 0, 7); g.fill(); g.fillStyle = '#f2ead6'; g.fillRect(-0.15, -0.9, 0.3, 0.9); g.restore(); }
-    sh(() => g.rect(-6, -4.8, 7.2, 5), 0.9, 1.1); g.fillStyle = '#e8dcc2'; g.fillRect(-6, -4.8, 7.2, 5); g.strokeStyle = '#8c7e66'; g.lineWidth = 0.25; g.strokeRect(-6, -4.8, 7.2, 5);
-    for (const [x, y, r] of [[-2.4, -2.3, 1.7], [-4.8, -3.6, 0.9], [-0.2, -3.6, 0.9], [-4.8, -1, 0.9], [-0.2, -1, 0.9]]) { g.fillStyle = rg(x, y, r, '#9fe0cf', '#2f8a7c'); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.strokeStyle = '#1f5a50'; g.lineWidth = 0.15; g.stroke(); }
-    g.fillStyle = '#f1c75b'; g.beginPath(); g.arc(-2.4, -2.3, 0.35, 0, 7); g.fill();
-    const lx = 7.4, ly = 5.4; sh(circ(lx, ly, 1.4)); { const q = g.createRadialGradient(lx, ly, 0.3, lx, ly, 4.5); q.addColorStop(0, 'rgba(255,236,150,0.85)'); q.addColorStop(1, 'rgba(255,236,150,0)'); g.fillStyle = q; g.beginPath(); g.arc(lx, ly, 4.5, 0, 7); g.fill(); }
-    g.fillStyle = '#f4efe2'; g.beginPath(); g.arc(lx, ly, 1.4, 0, 7); g.fill(); g.strokeStyle = '#a5392a'; g.lineWidth = 0.4; g.beginPath(); g.arc(lx, ly, 1, 0, 7); g.stroke(); g.fillStyle = '#ffe680'; g.beginPath(); g.arc(lx, ly, 0.5, 0, 7); g.fill();
-    flag(-2.4, -4.2, 0.9);
-  } else if (race === 'umbral') { // Ciudadela de obsidiana con grietas de lava
-    const star = (R1, R2) => () => { g.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 - 1.57, r = i % 2 ? R2 : R1; i ? g.lineTo(Math.cos(a) * r, Math.sin(a) * r * 0.9) : g.moveTo(Math.cos(a) * r, Math.sin(a) * r * 0.9); } g.closePath(); };
-    { const q = g.createRadialGradient(0, 0, 1, 0, 0, 10); q.addColorStop(0, 'rgba(230,70,30,0.55)'); q.addColorStop(1, 'rgba(230,70,30,0)'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 10, 0, 7); g.fill(); }
-    sh(star(8, 4.6), 1.1, 1.3); star(8, 4.6)(); g.fillStyle = rg(0, 0, 8, '#4a4250', '#141018'); g.fill(); g.strokeStyle = '#000'; g.lineWidth = 0.3; g.stroke();
-    g.strokeStyle = '#ff6a2a'; g.lineWidth = 0.35; g.shadowColor = '#ff4a1a'; g.shadowBlur = 2;
-    for (let i = 0; i < 7; i++) { const a = rng() * 6.283; let x = Math.cos(a) * 2, y = Math.sin(a) * 2; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 3; k++) { x += Math.cos(a + (rng() - 0.5)) * 1.6; y += Math.sin(a + (rng() - 0.5)) * 1.4; g.lineTo(x, y); } g.stroke(); }
-    g.shadowBlur = 0;
-    star(3.4, 1.8)(); g.fillStyle = '#231c28'; g.fill(); g.strokeStyle = '#7a2a1a'; g.stroke();
-    g.fillStyle = rg(0, 0, 1.2, '#ffd27a', '#c0391b'); g.beginPath(); g.arc(0, 0, 1.2, 0, 7); g.fill();
-    flag(0, -3.4, 0.9);
-  } else { // Marcas: palacio-catedral de la corona con cúpula dorada
-    g.beginPath(); g.arc(0, 0, 7.8, 0, 7); g.fillStyle = 'rgba(222,212,186,0.95)'; g.fill(); g.lineWidth = 0.3; g.strokeStyle = '#a99f84'; g.stroke();
-    g.strokeStyle = 'rgba(150,138,112,0.6)'; g.lineWidth = 0.15; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; g.beginPath(); g.moveTo(Math.cos(a) * 3, Math.sin(a) * 3); g.lineTo(Math.cos(a) * 7.6, Math.sin(a) * 7.6); g.stroke(); }
-    const cross = () => { g.beginPath(); g.rect(-5.4, -1.5, 10.8, 3); g.rect(-1.5, -5.4, 3, 10.8); };
-    sh(cross, 1, 1.2); cross(); g.fillStyle = '#5d6b80'; g.fill(); g.strokeStyle = '#2e3644'; g.lineWidth = 0.25; g.stroke();
-    g.fillStyle = '#8695ab'; g.fillRect(-5.4, -1.5, 10.8, 1.1); g.fillRect(-1.5, -5.4, 1.1, 10.8);
-    g.fillStyle = rg(0, 0, 2.3, '#fff0b0', '#b9852a'); g.beginPath(); g.arc(0, 0, 2.3, 0, 7); g.fill(); g.strokeStyle = '#7a5418'; g.stroke();
-    g.fillStyle = '#fff6d0'; g.beginPath(); g.arc(-0.5, -0.6, 0.6, 0, 7); g.fill();
-    for (const [x, y] of [[-5.6, -5.2], [5.6, -5.2], [5.6, 5.2], [-5.6, 5.2]]) { sh(circ(x, y, 1.4)); g.fillStyle = rg(x, y, 1.4, '#e8dfc9', '#8e8270'); g.beginPath(); g.arc(x, y, 1.4, 0, 7); g.fill(); g.strokeStyle = '#5e5444'; g.lineWidth = 0.2; g.stroke(); g.fillStyle = rg(x, y, 0.9, '#8aa0c0', '#3a4a66'); g.beginPath(); g.arc(x, y, 0.85, 0, 7); g.fill(); flag(x, y - 0.4, 0.75); }
-    flag(0, -2.2, 1.05);
+// ---------- Ciudades ilustradas en perspectiva (Emiliano 2026-12-08) ----------
+// Cada ciudad es una maqueta vista en 3/4: murallas con altura, torres con techo, casas con tejado a dos aguas,
+// un monumento según el pueblo que la fundó y puerto si está en la costa. Todo sale de la semilla de la ciudad,
+// así que no hay dos iguales. Se pinta una vez en caché (CITY_CACHE) y solo se repinta si cambia su nivel, murallas o dueño.
+const CY = 0.62; // aplastamiento del suelo (vista en 3/4)
+const CITY_STYLE = {
+  marcas: { wall: 'oct', stone: ['#ddd2bc', '#b3a790', '#7e735f'], roofs: [[184, 78, 52], [196, 96, 62], [164, 68, 48], [204, 116, 72], [152, 84, 62]], cone: '#3f5f98', grand: '#3f5f98', plaster: '#eadfc8', ground: [196, 178, 140] },
+  thalyr: { wall: 'pal', stone: ['#a7845a', '#7d5e3c', '#4e3922'], roofs: [[118, 140, 72], [96, 122, 62], [146, 116, 68], [112, 94, 60], [150, 152, 88]], cone: '#4f7a3a', grand: '#ecebe2', plaster: '#dccfb2', ground: [150, 166, 104] },
+  durn: { wall: 'hex', stone: ['#aaa398', '#7a746a', '#4c4842'], roofs: [[126, 98, 80], [98, 88, 82], [146, 104, 72], [112, 76, 58], [88, 84, 80]], cone: '#4a4440', grand: '#5c544a', plaster: '#b0a490', ground: [170, 156, 130] },
+  myrr: { wall: 'round', stone: ['#eee0bc', '#cbb78e', '#927f5e'], roofs: [[204, 124, 82], [218, 174, 112], [192, 104, 72], [228, 200, 146], [184, 134, 92]], cone: '#2f8a7c', grand: '#2f8a7c', plaster: '#f4ead4', ground: [222, 198, 146] },
+  umbral: { wall: 'star', stone: ['#56505c', '#34303a', '#16121a'], roofs: [[66, 44, 48], [52, 40, 44], [86, 44, 38], [44, 36, 40]], cone: '#1c161e', grand: '#2a1a1a', plaster: '#5c525a', ground: [92, 82, 80] },
+};
+// pueblo de la arquitectura: el que la fundó; las ciudades libres toman el estilo de su tierra
+function cityRace(p) {
+  const r = RACE(SEEDS[p.id] && SEEDS[p.id][4]); if (r) return r;
+  if (p.owner !== 'neutral') return RACE(p.owner) || 'marcas';
+  const t = p.terrain; return t === 'bosque' ? 'thalyr' : t === 'montana' || t === 'colina' ? 'durn' : t === 'costa' ? 'myrr' : t === 'ceniza' ? 'umbral' : 'marcas';
+}
+const czMix = (c, k) => `rgb(${Math.round(c[0] * k)},${Math.round(c[1] * k)},${Math.round(c[2] * k)})`;
+const czHex = (h, k) => { const n = parseInt(h.slice(1), 16); return czMix([n >> 16, (n >> 8) & 255, n & 255], k); };
+function czInPoly(x, y, pts) { let ins = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) ins = !ins; } return ins; }
+function czSegDist(px, py, ax, ay, bx, by) { const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L)); return Math.hypot(px - ax - dx * t, py - ay - dy * t); }
+// contorno de la muralla según el estilo, con variaciones por ciudad
+function czOutline(kind, R, rng) {
+  const rot = rng() * 6.283, asp = 0.92 + rng() * 0.2, pts = [];
+  const push = (a, r) => pts.push([Math.cos(a + rot) * r * asp, Math.sin(a + rot) * r / asp]);
+  if (kind === 'oct') { const n = 8; for (let i = 0; i < n; i++) push(i / n * 6.283, R * (0.97 + rng() * 0.06)); }
+  else if (kind === 'hex') { const n = rng() < 0.5 ? 6 : 7; for (let i = 0; i < n; i++) push(i / n * 6.283, R * (0.9 + rng() * 0.16)); }
+  else if (kind === 'star') { const n = 7 + Math.floor(rng() * 3); for (let i = 0; i < n * 2; i++) push(i / (n * 2) * 6.283, R * (i % 2 ? 0.8 : 1.06)); }
+  else if (kind === 'round') { const n = 18, ph = rng() * 6.3; for (let i = 0; i < n; i++) { const a = i / n * 6.283; push(a, R * (0.95 + 0.07 * Math.sin(a * 2 + ph) + rng() * 0.04)); } }
+  else if (kind === 'pal') { const n = 22, ph = rng() * 6.3, ph2 = rng() * 6.3; for (let i = 0; i < n; i++) { const a = i / n * 6.283; push(a, R * (0.92 + 0.08 * Math.sin(a * 3 + ph) + 0.05 * Math.sin(a * 5 + ph2))); } }
+  else { const n = 5 + Math.floor(rng() * 4); for (let i = 0; i < n; i++) push((i + (rng() - 0.5) * 0.5) / n * 6.283, R * (0.86 + rng() * 0.22)); }
+  return pts;
+}
+// ---- primitivas en 3/4: suelo (x, y) y altura z; en pantalla y' = y*CY - z ----
+function czBox(g, x, y, w, d, h, rh, roof, wall, alongX, ink) {
+  const fy = (y + d / 2) * CY, by = (y - d / 2) * CY, cy = y * CY, L = x - w / 2, Rr = x + w / 2;
+  g.fillStyle = 'rgba(34,24,14,0.3)'; g.beginPath(); g.moveTo(Rr, by); g.lineTo(Rr + (h + rh) * 0.55, by + 0.2); g.lineTo(Rr + (h + rh) * 0.55, fy + 0.2); g.lineTo(L + 0.3, fy + 0.2); g.lineTo(L + 0.3, fy); g.lineTo(Rr, fy); g.closePath(); g.fill();
+  g.lineWidth = 0.09; g.strokeStyle = ink; g.lineJoin = 'round';
+  g.fillStyle = wall; g.beginPath(); g.rect(L, fy - h, w, h); g.fill(); g.stroke();
+  if (alongX) {
+    g.fillStyle = czMix(roof, 0.72); g.beginPath(); g.moveTo(L, by - h); g.lineTo(Rr, by - h); g.lineTo(Rr, cy - h - rh); g.lineTo(L, cy - h - rh); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = czMix(roof, 1); g.beginPath(); g.moveTo(L, cy - h - rh); g.lineTo(Rr, cy - h - rh); g.lineTo(Rr, fy - h); g.lineTo(L, fy - h); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = czMix(roof, 0.55); g.lineWidth = 0.05; for (let t = L + 0.35; t < Rr; t += 0.35) { g.beginPath(); g.moveTo(t, cy - h - rh); g.lineTo(t, fy - h); g.stroke(); }
+  } else {
+    g.fillStyle = czMix(roof, 1.05); g.beginPath(); g.moveTo(L, by - h); g.lineTo(x, by - h - rh); g.lineTo(x, fy - h - rh); g.lineTo(L, fy - h); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = czMix(roof, 0.7); g.beginPath(); g.moveTo(Rr, by - h); g.lineTo(x, by - h - rh); g.lineTo(x, fy - h - rh); g.lineTo(Rr, fy - h); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = wall; g.beginPath(); g.moveTo(L, fy - h); g.lineTo(x, fy - h - rh); g.lineTo(Rr, fy - h); g.closePath(); g.fill(); g.stroke();
+  }
+  // puerta y ventanita
+  if (w > 0.9 && h > 0.5) { g.fillStyle = 'rgba(50,34,22,0.75)'; g.fillRect(x - w * 0.12, fy - h * 0.55, w * 0.18, h * 0.55); if (w > 1.3) g.fillRect(x + w * 0.22, fy - h * 0.75, w * 0.12, h * 0.22); }
+}
+function czFlatBox(g, x, y, w, d, h, top, wall, ink) { // tejado plano (desierto, ceniza)
+  const fy = (y + d / 2) * CY, by = (y - d / 2) * CY, L = x - w / 2;
+  g.lineWidth = 0.09; g.strokeStyle = ink; g.fillStyle = wall; g.beginPath(); g.rect(L, fy - h, w, h); g.fill(); g.stroke();
+  g.fillStyle = top; g.beginPath(); g.rect(L, by - h, w, fy - by); g.fill(); g.stroke();
+  g.fillStyle = 'rgba(50,34,22,0.7)'; g.fillRect(x - w * 0.1, fy - h * 0.55, w * 0.18, h * 0.55);
+}
+function czTower(g, x, y, r, h, st, roof, ink, flagCol, coneK) {
+  const yb = y * CY, yt = yb - h;
+  g.fillStyle = 'rgba(34,24,14,0.3)'; g.beginPath(); g.ellipse(x + h * 0.3, yb + 0.1, r + h * 0.3, r * CY + 0.1, 0, 0, 7); g.fill();
+  const gr = g.createLinearGradient(x - r, 0, x + r, 0); gr.addColorStop(0, st[0]); gr.addColorStop(0.55, st[1]); gr.addColorStop(1, st[2]);
+  g.lineWidth = 0.1; g.strokeStyle = ink; g.fillStyle = gr;
+  g.beginPath(); g.moveTo(x - r, yt); g.lineTo(x - r, yb); g.ellipse(x, yb, r, r * CY, 0, Math.PI, 0, true); g.lineTo(x + r, yt); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = 'rgba(40,28,18,0.6)'; g.fillRect(x - r * 0.18, yt + h * 0.3, r * 0.3, h * 0.16);
+  if (roof) { // techo cónico
+    const tip = yt - r * (coneK || 2.3), cg = g.createLinearGradient(x - r, 0, x + r, 0); cg.addColorStop(0, czHex(roof, 1.35)); cg.addColorStop(1, czHex(roof, 0.7));
+    g.fillStyle = cg; g.beginPath(); g.moveTo(x - r * 1.18, yt); g.lineTo(x, tip); g.lineTo(x + r * 1.18, yt); g.ellipse(x, yt, r * 1.18, r * 1.18 * CY, 0, 0, Math.PI); g.closePath(); g.fill(); g.stroke();
+    if (flagCol) czFlag(g, x, tip, r * 0.9, flagCol, ink);
+  } else { // almenada
+    g.fillStyle = st[0]; g.beginPath(); g.ellipse(x, yt, r * 1.08, r * 1.08 * CY, 0, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = st[2]; g.beginPath(); g.ellipse(x, yt, r * 0.7, r * 0.7 * CY, 0, 0, 7); g.fill();
+    g.fillStyle = st[1]; for (let i = 0; i < 6; i++) { const a = Math.PI * (i / 5); const mx = x - Math.cos(a) * r * 0.95, my = yt + Math.sin(a) * r * 0.95 * CY; g.fillRect(mx - 0.18, my - 0.4, 0.36, 0.4); }
+    if (flagCol) czFlag(g, x, yt, r * 0.9, flagCol, ink);
   }
 }
+function czFlag(g, x, y, s, col, ink) {
+  s = Math.max(0.7, s); g.strokeStyle = ink; g.lineWidth = 0.1; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - s * 2.4); g.stroke();
+  g.fillStyle = col; g.beginPath(); g.moveTo(x, y - s * 2.4); g.quadraticCurveTo(x + s * 1, y - s * 2.5, x + s * 1.9, y - s * 2.05); g.quadraticCurveTo(x + s * 1, y - s * 1.75, x, y - s * 1.6); g.closePath(); g.fill(); g.lineWidth = 0.06; g.stroke();
+}
+function czTree(g, x, y, r, rng, cols) {
+  const yb = y * CY; g.fillStyle = 'rgba(30,24,14,0.3)'; g.beginPath(); g.ellipse(x + r * 0.4, yb + r * 0.15, r, r * CY, 0, 0, 7); g.fill();
+  g.fillStyle = '#5a3e24'; g.fillRect(x - r * 0.12, yb - r * 0.9, r * 0.24, r * 0.9);
+  const c = cols || ['#9cbf6a', '#5f8a42', '#3e6230'];
+  for (let i = 0; i < 4; i++) { const ox = (rng() - 0.5) * r * 0.8, oy = (rng() - 0.5) * r * 0.5, rr = r * (0.55 + rng() * 0.3), cx = x + ox, cy = yb - r * 1.15 + oy;
+    const gr = g.createRadialGradient(cx - rr * 0.35, cy - rr * 0.4, rr * 0.1, cx, cy, rr); gr.addColorStop(0, c[0]); gr.addColorStop(0.6, c[1]); gr.addColorStop(1, c[2]);
+    g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, rr, 0, 7); g.fill(); }
+}
+// tramo de muralla de A a B con altura h y grosor t (cara visible + adarve con almenas)
+function czWall(g, A, B, h, t, st, ink, cx, cy, pal) {
+  const ax = A[0], ay = A[1] * CY, bx = B[0], by = B[1] * CY, dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1;
+  // hacia el centro: grosor del adarve
+  const mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2; let nx = -dy / L, ny = dx / L; if (nx * (cx - mx) + ny * (cy - my) < 0) { nx = -nx; ny = -ny; }
+  const lit = 0.78 + 0.3 * Math.abs(dx / L);
+  g.lineWidth = 0.1; g.strokeStyle = ink;
+  if (pal) { // empalizada de troncos
+    g.fillStyle = czHex(st[1], lit); g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.lineTo(bx, by - h); g.lineTo(ax, ay - h); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = czHex(st[2], 1); g.lineWidth = 0.07; const n = Math.max(2, Math.round(L / 0.45));
+    for (let i = 1; i < n; i++) { const u = i / n, x = ax + (bx - ax) * u, y = ay + (by - ay) * u; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - h - 0.25); g.stroke(); }
+    g.fillStyle = czHex(st[0], 1); for (let i = 0; i <= n; i++) { const u = i / n, x = ax + (bx - ax) * u, y = ay + (by - ay) * u - h; g.beginPath(); g.moveTo(x - 0.2, y); g.lineTo(x, y - 0.38); g.lineTo(x + 0.2, y); g.fill(); }
+    return;
+  }
+  const tx = nx * t, ty = ny * t * CY;
+  g.fillStyle = 'rgba(34,24,14,0.28)'; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.lineTo(bx + h * 0.55, by + 0.25); g.lineTo(ax + h * 0.55, ay + 0.25); g.closePath(); g.fill();
+  g.fillStyle = czHex(st[1], lit); g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.lineTo(bx, by - h); g.lineTo(ax, ay - h); g.closePath(); g.fill(); g.stroke();
+  // hiladas
+  g.strokeStyle = czHex(st[2], 0.95); g.globalAlpha = 0.35; g.lineWidth = 0.05; for (let k = 1; k < 3; k++) { const f = k / 3 * h; g.beginPath(); g.moveTo(ax, ay - f); g.lineTo(bx, by - f); g.stroke(); } g.globalAlpha = 1;
+  // adarve (parte superior)
+  g.strokeStyle = ink; g.lineWidth = 0.08; g.fillStyle = st[0]; g.beginPath(); g.moveTo(ax, ay - h); g.lineTo(bx, by - h); g.lineTo(bx + tx, by - h + ty); g.lineTo(ax + tx, ay - h + ty); g.closePath(); g.fill(); g.stroke();
+  // almenas en el borde exterior
+  g.fillStyle = czHex(st[1], lit * 1.05); const n = Math.max(2, Math.round(L / 0.55));
+  for (let i = 0; i < n; i++) { const u = (i + 0.25) / n, u2 = (i + 0.65) / n; g.beginPath(); g.moveTo(ax + (bx - ax) * u, ay + (by - ay) * u - h); g.lineTo(ax + (bx - ax) * u2, ay + (by - ay) * u2 - h); g.lineTo(ax + (bx - ax) * u2, ay + (by - ay) * u2 - h - 0.32); g.lineTo(ax + (bx - ax) * u, ay + (by - ay) * u - h - 0.32); g.closePath(); g.fill(); }
+}
+function czGate(g, A, B, h, st, ink, flag) { // puerta: arco oscuro en el tramo
+  const x = (A[0] + B[0]) / 2, y = (A[1] + B[1]) / 2 * CY, w = Math.min(1.4, Math.hypot(B[0] - A[0], B[1] - A[1]) * 0.35);
+  g.fillStyle = '#2a1e14'; g.beginPath(); g.moveTo(x - w / 2, y); g.lineTo(x - w / 2, y - h * 0.55); g.arc(x, y - h * 0.55, w / 2, Math.PI, 0); g.lineTo(x + w / 2, y); g.closePath(); g.fill();
+  g.strokeStyle = '#6a4a2a'; g.lineWidth = 0.06; for (let k = -1; k <= 1; k++) { g.beginPath(); g.moveTo(x + k * w * 0.25, y); g.lineTo(x + k * w * 0.25, y - h * 0.7); g.stroke(); }
+}
+// un prisma poligonal (torreón de los Durnkin, base de palacio...)
+function czPrism(g, x, y, r, n, z0, h, st, ink, rot) {
+  const P = []; for (let i = 0; i < n; i++) { const a = rot + i / n * 6.283; P.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); }
+  g.lineWidth = 0.1; g.strokeStyle = ink;
+  for (let i = 0; i < n; i++) { const A = P[i], B = P[(i + 1) % n], my = (A[1] + B[1]) / 2; if (my < y) continue; const dx = B[0] - A[0], lit = 0.75 + 0.35 * (dx > 0 ? 1 : 0.3) * Math.abs(dx) / (Math.hypot(dx, B[1] - A[1]) || 1);
+    g.fillStyle = czHex(st[1], lit); g.beginPath(); g.moveTo(A[0], A[1] * CY - z0); g.lineTo(B[0], B[1] * CY - z0); g.lineTo(B[0], B[1] * CY - z0 - h); g.lineTo(A[0], A[1] * CY - z0 - h); g.closePath(); g.fill(); g.stroke(); }
+  g.fillStyle = st[0]; g.beginPath(); P.forEach(([px, py], i) => i ? g.lineTo(px, py * CY - z0 - h) : g.moveTo(px, py * CY - z0 - h)); g.closePath(); g.fill(); g.stroke();
+  return P;
+}
+function czDome(g, x, yb, r, col, ink) { // cúpula sobre tambor
+  const gr = g.createRadialGradient(x - r * 0.4, yb - r * 0.7, r * 0.1, x, yb - r * 0.3, r * 1.1); gr.addColorStop(0, czHex(col, 1.6)); gr.addColorStop(0.5, czHex(col, 1)); gr.addColorStop(1, czHex(col, 0.55));
+  g.fillStyle = gr; g.strokeStyle = ink; g.lineWidth = 0.1; g.beginPath(); g.moveTo(x - r, yb); g.bezierCurveTo(x - r, yb - r * 1.35, x + r, yb - r * 1.35, x + r, yb); g.ellipse(x, yb, r, r * CY * 0.6, 0, 0, Math.PI); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = czHex(col, 1.4); g.beginPath(); g.arc(x, yb - r * 1.02, r * 0.16, 0, 7); g.fill();
+  g.strokeStyle = ink; g.beginPath(); g.moveTo(x, yb - r * 1.02); g.lineTo(x, yb - r * 1.4); g.stroke();
+}
+function czSmoke(g, x, y, s, rng, col) { for (let k = 0; k < 4; k++) { g.fillStyle = col || `rgba(110,100,96,${0.45 - k * 0.08})`; g.beginPath(); g.arc(x + k * s * 0.5 + (rng() - 0.5) * s * 0.3, y - k * s * 1.1, s * (0.5 + k * 0.28), 0, 7); g.fill(); } }
+// monumentos: grandes para las capitales, sencillos y al azar para las demás
+function czLandmark(g, race, cap, S, st, ST, rng, own, ink, items) {
+  const add = (y, f) => items.push({ y, f });
+  if (cap && race === 'marcas') { // catedral con cúpula (Valcorona); cada capital con su color de cúpula y tejado
+    const s = S, dome = ['#d9a63a', '#6aa596', '#c8742a'][Math.floor(rng() * 3)], nave = [[70, 96, 150], [92, 100, 112], [150, 70, 56]][Math.floor(rng() * 3)], mir = rng() < 0.5 ? 1 : -1;
+    add(-s * 0.6, () => czBox(g, 0, -s * 0.15, s * 0.7, s * 1.5, s * 0.55, s * 0.4, nave, ST.plaster, false, ink));
+    add(0, () => czBox(g, 0, 0.05 * s, s * 1.6, s * 0.6, s * 0.5, s * 0.38, nave, ST.plaster, true, ink));
+    add(s * 0.02, () => { czTower(g, 0, s * 0.05, s * 0.3, s * 0.85, ['#efe6d2', '#c9bea6', '#8a7f6a'], null, ink); czDome(g, 0, s * 0.03 * CY - s * 0.85, s * 0.34, dome, ink); });
+    for (const sx of [-1, 1]) add(s * 0.62, () => czTower(g, sx * s * 0.28, s * 0.62, s * 0.13, s * 0.9, ['#efe6d2', '#c9bea6', '#8a7f6a'], '#3f5f98', ink, own, 3.4));
+    for (const [x, y] of [[-0.75 * mir, -0.55], [0.75 * mir, 0.35]]) add(y * s, () => czTower(g, x * s, y * s, s * 0.1, s * 0.55, ['#efe6d2', '#c9bea6', '#8a7f6a'], '#3f5f98', ink, null, 2.6));
+  } else if (cap && race === 'thalyr') { // gran árbol madre con agujas blancas
+    const s = S * 1.05;
+    for (let i = 0; i < 5; i++) { const a = rng() * 6.283, r = s * (0.75 + rng() * 0.25), x = Math.cos(a) * r, y = Math.sin(a) * r * 0.8; add(y, () => czTower(g, x, y, s * 0.09, s * (0.35 + rng() * 0.2), ['#ffffff', '#e2e2da', '#a8aaa2'], '#7fae8a', ink, null, 4)); }
+    add(s * 0.1, () => {
+      const yb = 0, tw = s * 0.22; g.fillStyle = 'rgba(30,24,14,0.35)'; g.beginPath(); g.ellipse(s * 0.25, s * 0.1, s * 0.9, s * 0.9 * CY, 0, 0, 7); g.fill();
+      // raíces y tronco
+      g.fillStyle = '#6a4a2c'; g.strokeStyle = ink; g.lineWidth = 0.12; g.beginPath(); g.moveTo(-tw * 2.2, yb); g.quadraticCurveTo(-tw, yb - s * 0.2, -tw * 0.7, yb - s * 0.95); g.lineTo(tw * 0.7, yb - s * 0.95); g.quadraticCurveTo(tw, yb - s * 0.2, tw * 2.2, yb); g.closePath(); g.fill(); g.stroke();
+      g.strokeStyle = '#4a321c'; g.lineWidth = 0.08; for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(k * tw * 0.35, yb - 0.1); g.quadraticCurveTo(k * tw * 0.5, yb - s * 0.4, k * tw * 0.25, yb - s * 0.85); g.stroke(); }
+      const cols = rng() < 0.5 ? [['#b4d47a', '#6f9a48', '#3a5e2a'], ['#a6ca6e', '#628c40', '#335426'], ['#c2dc88', '#7aa452', '#41672f']] : [['#d8d27a', '#9aa448', '#55602a'], ['#c6dc8a', '#7c9c4c', '#3f5a2a'], ['#e6c870', '#b08a3c', '#6a5226']];
+      for (let i = 0; i < 16; i++) { const a = rng() * 6.283, r = Math.sqrt(rng()) * s * 0.75, cx = Math.cos(a) * r, cy = yb - s * 1.12 + Math.sin(a) * r * 0.5, rr = s * (0.3 + rng() * 0.2), c = cols[i % 3];
+        const gr = g.createRadialGradient(cx - rr * 0.35, cy - rr * 0.45, rr * 0.1, cx, cy, rr); gr.addColorStop(0, c[0]); gr.addColorStop(0.6, c[1]); gr.addColorStop(1, c[2]); g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, rr, 0, 7); g.fill(); }
+      for (let i = 0; i < 18; i++) { const a = rng() * 6.283, r = rng() * s * 0.8; g.fillStyle = 'rgba(255,240,170,0.9)'; g.beginPath(); g.arc(Math.cos(a) * r, yb - s * 1.2 + Math.sin(a) * r * 0.5, 0.12, 0, 7); g.fill(); }
+      czFlag(g, 0, yb - s * 1.6, s * 0.12, own, ink);
+    });
+  } else if (cap && race === 'durn') { // forja-fortaleza escalonada
+    const s = S;
+    add(0, () => {
+      const rot = rng() * 0.5, ns = rng() < 0.5 ? 6 : 8, tiers = rng() < 0.5 ? 3 : 4, th = s * 1.1 / tiers; for (let t = 0; t < tiers; t++) czPrism(g, 0, 0, s * (0.95 - t * 0.55 / (tiers - 1)), ns, t * th, th, st, ink, rot);
+      const yt = -s * 1.1; const q = g.createRadialGradient(0, yt, 0.1, 0, yt, s * 0.4); q.addColorStop(0, '#fff2a0'); q.addColorStop(0.45, '#ff8a2a'); q.addColorStop(1, 'rgba(200,60,20,0)'); g.fillStyle = q; g.beginPath(); g.ellipse(0, yt, s * 0.42, s * 0.3, 0, 0, 7); g.fill();
+      // puerta de la forja encendida
+      const gy = s * 0.95 * CY; g.fillStyle = '#ffb04a'; g.beginPath(); g.moveTo(-s * 0.13, gy); g.lineTo(-s * 0.13, gy - s * 0.2); g.arc(0, gy - s * 0.2, s * 0.13, Math.PI, 0); g.lineTo(s * 0.13, gy); g.fill();
+      czSmoke(g, s * 0.1, yt - s * 0.3, s * 0.22, rng); czFlag(g, -s * 0.3, yt + s * 0.05, s * 0.12, own, ink);
+    });
+  } else if (cap && race === 'myrr') { // palacio de cúpulas
+    const s = S, dc = ['#2f9a88', '#d2a03c', '#3a6fa8'][Math.floor(rng() * 3)], ms = rng() < 0.5 ? 1 : -1;
+    add(0, () => {
+      czFlatBox(g, 0, 0, s * 1.5, s * 1.1, s * 0.35, '#f1e6cc', ST.plaster, ink);
+      czFlatBox(g, 0, -s * 0.05, s * 0.8, s * 0.6, s * 0.65, '#efe2c4', ST.plaster, ink);
+      czDome(g, 0, -s * 0.05 * CY - s * 0.65, s * 0.34, dc, ink);
+      for (const [x, y] of [[-0.7, -0.5], [0.7, -0.5], [-0.7, 0.5], [0.7, 0.5]]) { czTower(g, x * s, y * s, s * 0.1, s * 0.55, ['#fbf4e2', '#e2d4b4', '#a8987a'], null, ink); czDome(g, x * s, y * s * CY - s * 0.55, s * 0.12, dc, ink); }
+      czTower(g, s * 0.95 * ms, s * 0.1, s * 0.07, s * 1.1, ['#fbf4e2', '#e2d4b4', '#a8987a'], dc, ink, own, 2.5);
+    });
+  } else if (cap && race === 'umbral') { // volcán con ciudadela de obsidiana
+    const s = S * 1.1;
+    add(0, () => {
+      const q = g.createRadialGradient(0, -s * 0.3, 0.5, 0, -s * 0.3, s * 1.4); q.addColorStop(0, 'rgba(240,90,30,0.4)'); q.addColorStop(1, 'rgba(240,90,30,0)'); g.fillStyle = q; g.beginPath(); g.arc(0, -s * 0.3, s * 1.4, 0, 7); g.fill();
+      const cg = g.createLinearGradient(-s, 0, s, 0); cg.addColorStop(0, '#5a4c4c'); cg.addColorStop(0.5, '#2e2628'); cg.addColorStop(1, '#141012');
+      g.fillStyle = cg; g.strokeStyle = '#000'; g.lineWidth = 0.12; g.beginPath(); g.moveTo(-s, 0); g.quadraticCurveTo(-s * 0.4, -s * 0.5, -s * 0.22, -s * 1.15); g.lineTo(s * 0.22, -s * 1.15); g.quadraticCurveTo(s * 0.4, -s * 0.5, s, 0); g.ellipse(0, 0, s, s * CY * 0.5, 0, 0, Math.PI); g.closePath(); g.fill(); g.stroke();
+      g.strokeStyle = '#ff6a2a'; g.shadowColor = '#ff4a1a'; g.shadowBlur = 3; g.lineWidth = 0.14;
+      for (let i = 0; i < 7; i++) { let x = (rng() - 0.5) * s * 0.3, y = -s * 1.1; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (rng() - 0.5) * s * 0.35 + (x > 0 ? 0.1 : -0.1) * s; y += s * 0.27; g.lineTo(x, y); } g.stroke(); }
+      g.shadowBlur = 0; g.fillStyle = '#ffcf6a'; g.beginPath(); g.ellipse(0, -s * 1.15, s * 0.22, s * 0.08, 0, 0, 7); g.fill();
+      czSmoke(g, 0, -s * 1.4, s * 0.25, rng, 'rgba(60,50,50,0.45)');
+    });
+    for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + rng() * 0.3, x = Math.cos(a) * s * 1.25, y = Math.sin(a) * s * 0.95; add(y, () => czTower(g, x, y, s * 0.11, s * 0.5, ['#4a4250', '#2a2430', '#0e0a10'], '#1a121c', '#000', i === 0 ? own : null, 3.6)); }
+  } else { // ciudades comunes: torre, templo o plaza, según el pueblo y la suerte
+    const s = S, pick = rng();
+    if (race === 'thalyr') add(0, () => { czTree(g, 0, 0, s * 0.55, rng, ['#b4d47a', '#6f9a48', '#3a5e2a']); if (pick < 0.6) czTower(g, s * 0.5, s * 0.2, s * 0.09, s * 0.7, ['#ffffff', '#e2e2da', '#a8aaa2'], '#f4f4ee', ink, own, 4.5); });
+    else if (race === 'durn') add(0, () => { czPrism(g, 0, 0, s * 0.5, 6, 0, s * 0.45, st, ink, rng()); czPrism(g, 0, 0, s * 0.3, 6, s * 0.45, s * 0.3, st, ink, rng()); const yt = -s * 0.75; g.fillStyle = 'rgba(255,140,40,0.75)'; g.beginPath(); g.ellipse(0, yt, s * 0.14, s * 0.07, 0, 0, 7); g.fill(); czSmoke(g, 0, yt - s * 0.2, s * 0.16, rng); czFlag(g, s * 0.2, yt, s * 0.1, own, ink); });
+    else if (race === 'myrr') add(0, () => { czFlatBox(g, 0, 0, s * 0.8, s * 0.7, s * 0.4, '#f1e6cc', ST.plaster, ink); czDome(g, 0, -s * 0.4, s * 0.26, pick < 0.5 ? '#2f9a88' : '#c58a3a', ink); if (pick > 0.3) czTower(g, s * 0.5, s * 0.25, s * 0.06, s * 0.8, ['#fbf4e2', '#e2d4b4', '#a8987a'], ST.cone, ink, own, 2.4); });
+    else if (race === 'umbral') add(0, () => { czTower(g, 0, 0, s * 0.22, s * 0.8, st, '#1a121c', '#000', own, 3.8); g.fillStyle = 'rgba(255,100,40,0.8)'; g.fillRect(-s * 0.04, -s * 0.5, s * 0.08, s * 0.12); });
+    else if (pick < 0.4) { // torre del homenaje
+      add(0, () => { czBox(g, 0, 0, s * 0.8, s * 0.7, s * 0.75, 0, [0, 0, 0], st[0], true, ink); czPrism(g, 0, 0, 0.001, 4, 0, 0, st, ink, 0); czTower(g, 0, 0, s * 0.24, s * 1.05, st, ST.cone, ink, own, 2.2); });
+    } else if (pick < 0.75) { // iglesia con campanario
+      add(0, () => { czBox(g, -s * 0.15, 0, s * 0.5, s * 1.1, s * 0.45, s * 0.3, ST.roofs[0], ST.plaster, false, ink); czTower(g, s * 0.25, s * 0.35, s * 0.15, s * 0.95, st, ST.cone, ink, own, 3); });
+    } else { // plaza con fuente y puestos
+      add(0, () => {
+        g.fillStyle = 'rgba(214,200,170,0.95)'; g.strokeStyle = ink; g.lineWidth = 0.08; g.beginPath(); g.ellipse(0, 0, s * 0.85, s * 0.85 * CY, 0, 0, 7); g.fill(); g.stroke();
+        g.fillStyle = '#a89c86'; g.beginPath(); g.ellipse(0, 0, s * 0.22, s * 0.22 * CY, 0, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#6aa8c0'; g.beginPath(); g.ellipse(0, -0.05, s * 0.15, s * 0.15 * CY, 0, 0, 7); g.fill();
+        for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + 0.4, x = Math.cos(a) * s * 0.55, y = Math.sin(a) * s * 0.55; const col = [[200, 80, 60], [230, 200, 120], [90, 120, 170], [200, 160, 80]][i % 4]; czBox(g, x, y, 0.8, 0.6, 0.3, 0.3, col, '#8a6a4a', true, ink); }
+        czFlag(g, 0, -0.3, s * 0.12, own, ink);
+      });
+    }
+  }
+}
+// ---- la ciudad completa ----
+const CITY_SCALE = 1.32; // las ciudades nuevas se ven un poco más grandes que la vieja maqueta
+let cityBudget = 99; // cuántas ciudades nuevas se pueden pintar por cuadro (render lo reinicia)
 function citySprite(p) {
-  const lv = cityLevel(p), key = p.id + '|' + Math.round(lv * 2) + '|' + p.b.muro + '|' + p.owner + '|' + (p.b.supermuro ? 1 : 0) + '|' + (p.capital ? 1 : 0);
+  const lv = cityLevel(p), key = p.id + '|' + Math.round(lv * 2) + '|' + p.b.muro + '|' + p.owner + '|' + (p.b.supermuro ? 1 : 0) + '|' + (p.capital ? 1 : 0) + '|' + (p.breach ? 1 : 0);
   let c = CITY_CACHE.get(key); if (c) return c;
+  if (cityBudget <= 0) { for (const [k, v] of CITY_CACHE) if (k.startsWith(p.id + '|')) return v; return null; } // se pinta en un cuadro siguiente
+  cityBudget--;
   for (const k of CITY_CACHE.keys()) if (k.startsWith(p.id + '|')) CITY_CACHE.delete(k);
-  const R = cityR(p), M = R * 1.35 + 4 + (p.b.supermuro ? 9 : 0), S = Math.ceil(M * 2 * CPX), rng = mulberry32(p.id * 977 + 13 + WSEED);
-  c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
-  g.setTransform(CPX, 0, 0, CPX, S / 2, S / 2); // origen en el centro, unidades de mapa
-  const neutral = p.owner === 'neutral';
-  // calles principales: salen del centro hacia 3-5 direcciones
-  const nRoads = 3 + Math.floor(rng() * 3), roads = Array.from({ length: nRoads }, (_, i) => (i / nRoads) * 6.283 + rng() * 0.8);
-  const ph1 = rng() * 6.3, ph2 = rng() * 6.3, edgeR = a => R * (0.86 + 0.1 * Math.sin(a * 2 + ph1) + 0.06 * Math.sin(a * 5 + ph2) + 0.16 * Math.max(...roads.map(r => Math.pow(Math.max(0, Math.cos(a - r)), 8))));
-  // suelo: tierra apisonada bajo la ciudad
-  g.beginPath(); for (let i = 0; i <= 48; i++) { const a = i / 48 * 6.283, r = edgeR(a) * 1.04; i ? g.lineTo(Math.cos(a) * r, Math.sin(a) * r * 0.9) : g.moveTo(Math.cos(a) * r, Math.sin(a) * r * 0.9); }
-  g.closePath(); g.fillStyle = 'rgba(150,128,96,0.35)'; g.fill();
-  // casas
-  const houses = [], tries = Math.round(R * R * 2.6);
-  const nearRoad = (x, y) => roads.some(r => { const ux = Math.cos(r), uy = Math.sin(r), t = x * ux + y * uy; return t > 0 && Math.abs(-x * uy + y * ux) < 0.9; });
+  const R = cityR(p) * CITY_SCALE, rng = mulberry32(p.id * 977 + 13 + WSEED), race = cityRace(p), neutral = p.owner === 'neutral';
+  const ST = CITY_STYLE[race] || CITY_STYLE.marcas, st = ST.stone, ink = race === 'umbral' ? '#0c0808' : 'rgba(46,32,20,0.85)';
+  const own = neutral ? '#d8ccb0' : `rgb(${F[p.owner].rgb})`;
+  const W_ = p.b.muro || 0, sup = !!p.b.supermuro, breach = !!p.breach;
+  // tamaño del lienzo (en unidades de mapa): ancho por el radio, alto extra arriba para torres y monumentos
+  const RR = R * (sup ? 1.3 : 1) + 3, Mx = RR * 1.12 + 3, top = RR * CY + R * 0.85 + 4, bot = RR * CY + 5;
+  c = document.createElement('canvas'); c.width = Math.ceil(Mx * 2 * CPX); c.height = Math.ceil((top + bot) * CPX);
+  const g = c.getContext('2d'); g.setTransform(CPX, 0, 0, CPX, Mx * CPX, top * CPX);
+  // contorno de la muralla: estilo del pueblo; las ciudades libres son irregulares
+  const kind = neutral && rng() < 0.5 ? 'irr' : ST.wall, outline = czOutline(kind, R * 0.92, rng), n = outline.length;
+  // puerto: si el mar está cerca, una dársena abierta hacia el agua
+  let port = null;
+  if (p.coast) { const h = harborPos(p), d = Math.hypot(h.x - p.x, h.y - p.y); if (d < R * 1.7) port = { x: Math.cos(h.a) * R * 0.74, y: Math.sin(h.a) * R * 0.74, r: R * (race === 'myrr' ? 0.4 : 0.32), a: h.a, d }; }
+  const inPort = (x, y, m) => port && Math.hypot(x - port.x, (y - port.y) * 1.1) < port.r + (m || 0);
+  // puertas: 2 a 4, la de abajo siempre se ve
+  const nG = 2 + Math.floor(rng() * 3), gates = new Set();
+  let low = 0; for (let i = 0; i < n; i++) { const A = outline[i], B = outline[(i + 1) % n], my = (A[1] + B[1]) / 2; if (my > (outline[low][1] + outline[(low + 1) % n][1]) / 2) low = i; }
+  gates.add(low); while (gates.size < Math.min(nG, n - 1)) gates.add(Math.floor(rng() * n));
+  const gatePts = [...gates].map(i => { const A = outline[i], B = outline[(i + 1) % n]; return [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]; });
+  const onStreet = (x, y) => gatePts.some(([gx, gy]) => czSegDist(x, y, 0, 0, gx * 1.2, gy * 1.2) < 0.75);
+  // suelo de la ciudad
+  const gr0 = ST.ground;
+  g.fillStyle = `rgba(${gr0},0.85)`; g.beginPath(); outline.forEach(([x, y], i) => { const k = 1.05; i ? g.lineTo(x * k, y * k * CY) : g.moveTo(x * k, y * k * CY); }); g.closePath(); g.fill();
+  { const q = g.createRadialGradient(0, 0, R * 0.6, 0, 0, R * 1.25); q.addColorStop(0, `rgba(${gr0},0.45)`); q.addColorStop(1, `rgba(${gr0},0)`); g.save(); g.scale(1, CY); g.fillStyle = q; g.beginPath(); g.arc(0, 0, R * 1.25, 0, 7); g.fill(); g.restore(); }
+  // calles empedradas
+  g.strokeStyle = `rgba(${gr0.map(v => v * 0.82)},0.9)`; g.lineCap = 'round'; g.lineWidth = 1.1;
+  for (const [gx, gy] of gatePts) { g.beginPath(); g.moveTo(0, 0); g.lineTo(gx * 1.35, gy * 1.35 * CY); g.stroke(); }
+  // dársena del puerto
+  if (port) {
+    g.save(); g.scale(1, CY);
+    g.fillStyle = '#5e8ea0'; g.beginPath(); g.ellipse(port.x, port.y, port.r * 1.04, port.r * 0.95, 0, 0, 7); g.fill();
+    const wq = g.createRadialGradient(port.x - port.r * 0.3, port.y - port.r * 0.3, 0, port.x, port.y, port.r); wq.addColorStop(0, '#8fbccb'); wq.addColorStop(1, '#4e7f93'); g.fillStyle = wq; g.beginPath(); g.ellipse(port.x, port.y, port.r * 0.92, port.r * 0.84, 0, 0, 7); g.fill();
+    g.lineWidth = 0.5; g.strokeStyle = st[1]; g.beginPath(); g.ellipse(port.x, port.y, port.r * 0.97, port.r * 0.89, 0, 0, 7); g.stroke();
+    // canal hacia el mar
+    g.fillStyle = '#6a9aab'; g.save(); g.translate(port.x, port.y); g.rotate(port.a); g.fillRect(port.r * 0.6, -port.r * 0.28, Math.max(port.r * 1.2, port.d - R * 0.74 + 2), port.r * 0.56); g.restore();
+    g.restore();
+    // muelles
+    g.strokeStyle = '#7a5434'; g.lineWidth = 0.4; g.lineCap = 'butt';
+    for (let i = 0; i < 4; i++) { const a = port.a + Math.PI + (i - 1.5) * 0.55, x0 = port.x + Math.cos(a) * port.r * 0.9, y0 = port.y + Math.sin(a) * port.r * 0.82, x1 = port.x + Math.cos(a) * port.r * 0.45, y1 = port.y + Math.sin(a) * port.r * 0.4; g.beginPath(); g.moveTo(x0, y0 * CY); g.lineTo(x1, y1 * CY); g.stroke(); }
+  }
+  // casas: llenan el recinto, se agrupan en manzanas y dejan libres las calles
+  const items = [], add = (y, f) => items.push({ y, f }), occ = new Set(), cell = 0.55;
+  const occKey = (x, y) => Math.round(x / cell) + ',' + Math.round(y / cell);
+  const free = (x, y, w, d) => { for (let u = x - w / 2; u <= x + w / 2; u += cell) for (let v = y - d / 2; v <= y + d / 2; v += cell) if (occ.has(occKey(u, v))) return false; return true; };
+  const take = (x, y, w, d) => { for (let u = x - w / 2; u <= x + w / 2; u += cell) for (let v = y - d / 2; v <= y + d / 2; v += cell) occ.add(occKey(u, v)); };
+  const LM = R * (p.capital ? 0.42 : 0.2) + 1.2; // espacio del monumento
+  take(0, 0, LM * 2.1, LM * 1.9);
+  const flat = race === 'myrr' || race === 'umbral', palette = ST.roofs, hue = 0.9 + rng() * 0.2;
+  const inner = outline.map(([x, y]) => [x * 0.9, y * 0.9]);
+  const tries = Math.round(R * R * 6), HS = 1.45;
   for (let i = 0; i < tries; i++) {
-    const a = rng() * 6.283, rr = Math.sqrt(rng()), r = rr * edgeR(a), x = Math.cos(a) * r, y = Math.sin(a) * r * 0.9;
-    if (nearRoad(x, y) || Math.hypot(x, y) < 2.4) continue;
-    // las casas se alinean con la calle más cercana
-    let best = roads[0], bd = 9; for (const rd of roads) { const d = Math.abs(Math.atan2(Math.sin(a - rd), Math.cos(a - rd))); if (d < bd) { bd = d; best = rd; } }
-    const ang = best + (rng() < 0.5 ? 0 : Math.PI / 2) + (rng() - 0.5) * 0.25;
-    const w = 1.1 + rng() * 1.3 * (1 - rr * 0.4), h = 0.8 + rng() * 0.7;
-    if (houses.some(o => Math.hypot(o.x - x, o.y - y) < (o.w + w) * 0.42)) continue;
-    houses.push({ x, y, w, h, ang });
+    const x = (rng() * 2 - 1) * R, y = (rng() * 2 - 1) * R; if (!czInPoly(x, y, inner) || onStreet(x, y) || inPort(x, y, 0.8)) continue;
+    const ctr = 1 - Math.hypot(x, y) / R, big = ctr > 0.45 && rng() < 0.5;
+    const alongX = rng() < 0.6, w = (alongX ? 1.3 + rng() * 1.1 : 0.9 + rng() * 0.6) * (big ? 1.25 : 1) * HS, d = (alongX ? 0.8 + rng() * 0.5 : 1.2 + rng() * 0.8) * HS;
+    if (!free(x, y, w + 0.05, d + 0.05)) continue; take(x, y, w, d);
+    const col = palette[Math.floor(rng() * palette.length)].map(v => Math.min(255, v * hue * (0.92 + rng() * 0.16)));
+    const h = ((big ? 0.95 : 0.55) + rng() * 0.35) * HS, rh = (0.45 + rng() * 0.35) * HS, wall = czHex(ST.plaster, 0.85 + rng() * 0.2);
+    if (flat && rng() < (race === 'myrr' ? 0.65 : 0.8)) add(y, () => czFlatBox(g, x, y, w * 0.9, d, h, czMix(col, 1.05), wall, ink));
+    else add(y, () => czBox(g, x, y, w, d, h, rh, col, wall, alongX, ink));
   }
-  // patios con árboles
-  const yards = []; for (let i = 0; i < R * 0.5; i++) { const a = rng() * 6.283, r = Math.sqrt(rng()) * R * 0.8; yards.push([Math.cos(a) * r, Math.sin(a) * r * 0.9, 0.7 + rng() * 0.6]); }
-  const palette = neutral ? [[176, 150, 128], [164, 140, 120], [186, 162, 140]] : [[198, 132, 108], [186, 120, 98], [206, 146, 120], [178, 128, 112], [196, 156, 128]];
-  const rect = (x, y, w, h, a) => { const c1 = Math.cos(a), s1 = Math.sin(a); g.beginPath(); [[-w, -h], [w, -h], [w, h], [-w, h]].forEach(([u, v], i) => { const px = x + u / 2 * c1 - v / 2 * s1, py = y + u / 2 * s1 + v / 2 * c1; i ? g.lineTo(px, py) : g.moveTo(px, py); }); g.closePath(); };
-  // sombras primero (luz desde arriba a la izquierda)
-  g.fillStyle = 'rgba(38,28,18,0.38)';
-  for (const o of houses) { rect(o.x + 0.38, o.y + 0.45, o.w, o.h, o.ang); g.fill(); }
-  for (const [x, y, r] of yards) { g.beginPath(); g.arc(x + 0.3, y + 0.35, r, 0, 7); g.fill(); }
-  // tejados a dos aguas: una mitad clara y otra en sombra
-  for (const o of houses) {
-    const col = palette[Math.floor(rng() * palette.length)], c1 = Math.cos(o.ang), s1 = Math.sin(o.ang);
-    rect(o.x, o.y, o.w, o.h, o.ang); g.fillStyle = `rgb(${col[0] * 0.74},${col[1] * 0.72},${col[2] * 0.72})`; g.fill();
-    rect(o.x - (o.h / 4) * -s1, o.y - (o.h / 4) * c1, o.w, o.h / 2, o.ang); g.fillStyle = `rgb(${col})`; g.fill();
-    g.strokeStyle = 'rgba(60,40,28,0.35)'; g.lineWidth = 0.08; rect(o.x, o.y, o.w, o.h, o.ang); g.stroke();
+  // casas fuera de los muros en las ciudades grandes (arrabales)
+  if (lv >= 3) for (let i = 0; i < R * 6; i++) {
+    const gp = gatePts[Math.floor(rng() * gatePts.length)], gl = Math.hypot(gp[0], gp[1]) || 1, t = 1.05 + rng() * 0.3, side = (rng() < 0.5 ? -1 : 1) * (1.2 + rng() * 1.6), x = gp[0] * t - gp[1] / gl * side, y = gp[1] * t + gp[0] / gl * side, a = Math.atan2(y, x);
+    if (czInPoly(x, y, outline) || inPort(x, y, 1.5) || (port && Math.cos(a - port.a) > 0.6)) continue;
+    const w = (1 + rng() * 0.6) * 1.3, d = (0.8 + rng() * 0.4) * 1.3; if (!free(x, y, w + 0.2, d + 0.2)) continue; take(x, y, w, d);
+    const col = palette[Math.floor(rng() * palette.length)];
+    add(y, () => czBox(g, x, y, w, d, 0.65, 0.55, col, czHex(ST.plaster, 0.85), true, ink));
   }
-  for (const [x, y, r] of yards) { const gr = g.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r); gr.addColorStop(0, '#9fb07a'); gr.addColorStop(1, '#5e7448'); g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = gr; g.fill(); }
-  // edificio central: torre del homenaje o templo; la capital tiene su monumento propio
-  if (p.capital) { g.save(); g.scale(2.05, 2.05); capLandmark(g, p, capRace(p), rng); g.restore(); }
-  const kr = p.capital ? 0 : 1.8;
-  if (kr) {
-  g.fillStyle = 'rgba(38,28,18,0.45)'; rect(0.6, 0.7, kr * 2, kr * 1.6, roads[0]); g.fill();
-  rect(0, 0, kr * 2, kr * 1.6, roads[0]); g.fillStyle = '#b9ad98'; g.fill(); g.strokeStyle = '#6d6252'; g.lineWidth = 0.15; g.stroke();
-  rect(0, 0, kr * 1.1, kr * 0.9, roads[0]); g.fillStyle = p.capital ? '#8e6a52' : '#9c8e78'; g.fill();
+  // jardines y árboles (los Thalyr tienen muchos más)
+  const nT = Math.round(R * (race === 'thalyr' ? 0.9 : race === 'umbral' ? 0 : 0.25));
+  for (let i = 0; i < nT; i++) { const x = (rng() * 2 - 1) * R, y = (rng() * 2 - 1) * R; if (!czInPoly(x, y, inner) || inPort(x, y, 0.5) || !free(x, y, 0.8, 0.8)) continue; take(x, y, 0.8, 0.8); const r = 0.55 + rng() * 0.4; add(y, () => czTree(g, x, y, r, rng)); }
+  // monumento
+  czLandmark(g, race, !!p.capital, p.capital ? R * 0.36 : R * 0.2 + 1.4, st, ST, rng, own, ink, items);
+  // barcos en la dársena
+  if (port) for (let i = 0; i < 2 + (race === 'myrr' ? 1 : 0); i++) { const a = rng() * 6.283, r = rng() * port.r * 0.5, x = port.x + Math.cos(a) * r, y = port.y + Math.sin(a) * r * 0.9; add(y, () => { const s = 0.9; g.fillStyle = '#5a3b22'; g.strokeStyle = ink; g.lineWidth = 0.07; g.beginPath(); g.ellipse(x, y * CY, 1.1 * s, 0.38 * s, 0, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.moveTo(x, y * CY); g.lineTo(x, y * CY - 1.6 * s); g.stroke(); g.fillStyle = '#f2ead6'; g.beginPath(); g.moveTo(x + 0.05, y * CY - 1.5 * s); g.quadraticCurveTo(x + 0.9 * s, y * CY - 0.9 * s, x + 0.05, y * CY - 0.3 * s); g.fill(); g.stroke(); }); }
+  // murallas: tramos y torres en cada vértice (más torres con más nivel)
+  const ring = (pts, h, t, pal, towers, sq, gateSet) => {
+    const m = pts.length;
+    for (let i = 0; i < m; i++) {
+      const A = pts[i], B = pts[(i + 1) % m], my = (A[1] + B[1]) / 2, mx = (A[0] + B[0]) / 2;
+      if (inPort(mx, my, 0.4)) continue; // abierta al puerto
+      const broken = breach && i % 3 === 1;
+      add(my, () => {
+        if (broken) { g.fillStyle = czHex(st[2], 1); for (let k = 0; k < 6; k++) { const u = rng(); g.beginPath(); g.arc(A[0] + (B[0] - A[0]) * u, (A[1] + (B[1] - A[1]) * u) * CY - rng() * 0.3, 0.25 + rng() * 0.3, 0, 7); g.fill(); } return; }
+        czWall(g, A, B, h, t, st, ink, 0, 0, pal); if (gateSet && gateSet.has(i)) czGate(g, A, B, h, st, ink);
+      });
+      // torres intermedias en tramos largos
+      const L = Math.hypot(B[0] - A[0], B[1] - A[1]), extra = towers > 1 ? Math.floor(L / (14 - towers * 1.6)) : 0;
+      for (let k = 1; k <= extra; k++) { const u = k / (extra + 1), x = A[0] + (B[0] - A[0]) * u, y = A[1] + (B[1] - A[1]) * u; if (gateSet && gateSet.has(i) && Math.abs(u - 0.5) < 0.2) continue; add(y + 0.01, () => czTower(g, x, y, h * 0.42, h * 1.35, st, pal || sq ? null : ST.cone, ink, null)); }
+    }
+    for (let i = 0; i < m; i++) { const [x, y] = pts[i]; if (inPort(x, y, -0.6)) continue; const big = race === 'umbral' && i % 2 === 1; if (race === 'umbral' && !big && !sq) continue;
+      const portEnd = port && inPort(x, y, 2.5);
+      add(y + 0.02, () => pal ? czTower(g, x, y, h * 0.45, h * 1.6, st, ST.cone, ink, i % 5 === 0 ? own : null, 1.6)
+        : sq ? czPrism(g, x, y, h * 0.62, 4, 0, h * 1.25, st, ink, 0.785)
+        : czTower(g, x, y, h * (big ? 0.5 : 0.48), h * (big ? 1.9 : 1.45), st, race === 'durn' ? null : ST.cone, ink, (i % 3 === 0 || portEnd) ? own : null, race === 'umbral' ? 3.6 : 2.3)); }
+  };
+  if (W_ > 0) ring(outline, 1.3 + W_ * 0.32, 0.8 + W_ * 0.1, race === 'thalyr' && W_ < 3, W_, false, gates);
+  if (sup) { // supermuralla: segundo cinturón más alto con torres cuadradas y foso
+    const out2 = outline.map(([x, y]) => [x * 1.24, y * 1.24]);
+    g.save(); g.lineJoin = 'round'; g.strokeStyle = 'rgba(70,104,118,0.85)'; g.lineWidth = 1.6; g.beginPath(); out2.forEach(([x, y], i) => { const k = 1.07; i ? g.lineTo(x * k, y * k * CY) : g.moveTo(x * k, y * k * CY); }); g.closePath(); g.stroke(); g.strokeStyle = 'rgba(140,180,190,0.6)'; g.lineWidth = 0.5; g.stroke(); g.restore();
+    ring(out2, 2.4, 1.1, false, 5, true, gates);
   }
-  // murallas de piedra con torres redondas
-  const W_ = p.b.muro || 0;
-  if (W_ > 0) {
-    const n = 40, pts = []; for (let i = 0; i < n; i++) { const a = i / n * 6.283, r = Math.min(edgeR(a), R * 1.02) * 1.08 + 0.6; pts.push([Math.cos(a) * r, Math.sin(a) * r * 0.9, a]); }
-    const gate = a => roads.some(r => Math.abs(Math.atan2(Math.sin(a - r), Math.cos(a - r))) < 0.09);
-    const lw = 0.5 + W_ * 0.22;
-    const seg = (off, col, w) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; for (let i = 0; i < n; i++) { const A = pts[i], B = pts[(i + 1) % n]; if (gate(A[2]) || gate(B[2])) continue; g.beginPath(); g.moveTo(A[0] + off, A[1] + off); g.lineTo(B[0] + off, B[1] + off); g.stroke(); } };
-    seg(0.45, 'rgba(38,28,18,0.45)', lw); seg(0, '#a39883', lw); seg(-0.12, '#d2c8b4', lw * 0.45);
-    const nt = 4 + W_ * 2, tr = 0.55 + W_ * 0.16;
-    for (let i = 0; i < nt; i++) { const P0 = pts[Math.floor(i / nt * n)]; if (gate(P0[2])) continue; g.beginPath(); g.arc(P0[0] + 0.4, P0[1] + 0.45, tr, 0, 7); g.fillStyle = 'rgba(38,28,18,0.45)'; g.fill(); g.beginPath(); g.arc(P0[0], P0[1], tr, 0, 7); g.fillStyle = '#c4b9a4'; g.fill(); g.strokeStyle = '#6d6252'; g.lineWidth = 0.12; g.stroke(); g.beginPath(); g.arc(P0[0] - tr * 0.2, P0[1] - tr * 0.2, tr * 0.45, 0, 7); g.fillStyle = '#ddd4c2'; g.fill(); }
-  }
-  if (p.b.supermuro) superWall(g, R * 1.38 + 4, roads);
-  c.M = M; CITY_CACHE.set(key, c); return c;
-}
-// Supermuralla: foso, doble lienzo de sillería con almenas, torres cuadradas y grandes puertas con barbacana
-function superWall(g, RR, roads) {
-  const n = 64, el = 0.9, P_ = a => [Math.cos(a) * RR, Math.sin(a) * RR * el];
-  const gate = a => roads.some(r => Math.abs(Math.atan2(Math.sin(a - r), Math.cos(a - r))) < 0.12);
-  const ring = (r, w, col) => { g.beginPath(); for (let i = 0; i <= n; i++) { const a = i / n * 6.283; const x = Math.cos(a) * r, y = Math.sin(a) * r * el; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.strokeStyle = col; g.lineWidth = w; g.stroke(); };
-  // foso con agua
-  ring(RR + 3.2, 2.6, 'rgba(60,90,104,0.85)'); ring(RR + 3.2, 1.2, 'rgba(120,160,170,0.6)');
-  // terraplén
-  ring(RR + 1.2, 3.4, 'rgba(120,104,80,0.55)');
-  // sombra del lienzo
-  g.save(); g.translate(0.7, 0.9); ring(RR, 3.2, 'rgba(30,22,14,0.5)'); g.restore();
-  // lienzo: piedra con hiladas
-  const seg = (r, w, col, dash) => { g.lineWidth = w; g.strokeStyle = col; g.setLineDash(dash || []); for (let i = 0; i < n; i++) { const a0 = i / n * 6.283, a1 = (i + 1) / n * 6.283; if (gate(a0) || gate(a1)) continue; g.beginPath(); g.moveTo(Math.cos(a0) * r, Math.sin(a0) * r * el); g.lineTo(Math.cos(a1) * r, Math.sin(a1) * r * el); g.stroke(); } g.setLineDash([]); };
-  seg(RR, 3.2, '#9c9079'); seg(RR - 0.6, 1.2, '#cfc5ae'); seg(RR + 1.1, 0.9, '#7a6f5c', [0.9, 0.7]); // almenas exteriores
-  seg(RR - 1.3, 0.5, '#e8dfc9', [0.6, 0.6]);
-  // torres cuadradas
-  const nt = 16;
-  for (let i = 0; i < nt; i++) {
-    const a = i / nt * 6.283 + 0.1; if (gate(a)) continue; const [x, y] = P_(a), s = 2.3;
-    g.save(); g.translate(x, y); g.rotate(a);
-    g.fillStyle = 'rgba(30,22,14,0.5)'; g.fillRect(-s + 0.6, -s + 0.8, s * 2, s * 2);
-    g.fillStyle = '#a89c84'; g.fillRect(-s, -s, s * 2, s * 2); g.fillStyle = '#d8ceb8'; g.fillRect(-s, -s, s * 2, s * 0.6);
-    g.strokeStyle = '#5e5444'; g.lineWidth = 0.25; g.strokeRect(-s, -s, s * 2, s * 2);
-    g.fillStyle = '#6a604e'; for (const [mx, my] of [[-s, -s], [s - 0.7, -s], [-s, s - 0.7], [s - 0.7, s - 0.7]]) g.fillRect(mx, my, 0.7, 0.7);
-    g.restore();
-  }
-  // puertas: barbacana con dos torres redondas y estandarte
-  for (const r of roads) {
-    const [x, y] = P_(r);
-    for (const sgn of [-1, 1]) { const a = r + sgn * 0.12, [tx, ty] = P_(a);
-      g.beginPath(); g.arc(tx + 0.6, ty + 0.8, 2.4, 0, 7); g.fillStyle = 'rgba(30,22,14,0.5)'; g.fill();
-      const gr = g.createRadialGradient(tx - 0.8, ty - 0.9, 0.3, tx, ty, 2.5); gr.addColorStop(0, '#e6dcc6'); gr.addColorStop(1, '#8e8270');
-      g.beginPath(); g.arc(tx, ty, 2.4, 0, 7); g.fillStyle = gr; g.fill(); g.lineWidth = 0.25; g.strokeStyle = '#5e5444'; g.stroke();
-      g.beginPath(); g.arc(tx, ty, 1.2, 0, 7); g.fillStyle = '#7a3a2a'; g.fill(); }
-    g.save(); g.translate(x, y); g.rotate(r);
-    g.fillStyle = '#5a3f22'; g.fillRect(-0.9, -1.6, 1.8, 3.2);           // puente levadizo
-    g.strokeStyle = '#3a2814'; g.lineWidth = 0.2; for (let i = -1; i <= 1; i++) { g.beginPath(); g.moveTo(-0.9, i); g.lineTo(0.9, i); g.stroke(); }
-    g.restore();
-  }
+  // pintar de atrás hacia adelante
+  items.sort((a, b) => a.y - b.y);
+  for (const it of items) it.f();
+  c.ox = Mx; c.oy = top; c.cw = Mx * 2; c.ch = top + bot; c.M = Mx;
+  CITY_CACHE.set(key, c); return c;
 }
 // aldeas: grupitos de tejados con sombra
 let HAMLETS = [];
@@ -4519,7 +4682,7 @@ function shipyardMini(c, p, k) {
   // estandarte del dueño sobre la explanada
   if (p.owner !== 'neutral') { const fx = h.x - Math.cos(h.a) * 2 * s, fy = h.y - Math.sin(h.a) * 2 * s; c.strokeStyle = '#3a2a1a'; c.lineWidth = 0.5 * s; c.beginPath(); c.moveTo(fx, fy); c.lineTo(fx, fy - 7 * s); c.stroke(); c.fillStyle = fcol(p.owner); c.fillRect(fx, fy - 7 * s, 3.6 * s, 2.4 * s); }
 }
-function cityMini(c, p, x, y) { const spr = citySprite(p); c.drawImage(spr, x - spr.M, y - spr.M, spr.M * 2, spr.M * 2); }
+function cityMini(c, p, x, y) { const spr = citySprite(p); if (!spr) { needFrame = true; town(c, x, y, Math.pow(cam.z, 0.4) / cam.z * 1.45, p.owner === 'neutral' ? '#d8c7a0' : '#efe3c6', p.id); return; } c.drawImage(spr, x - spr.ox, y - spr.oy, spr.cw, spr.ch); }
 function tower(c, x, y, s, h, lv) {
   const w = (1.6 + lv * 0.25) * s;
   c.fillStyle = '#e6d7b2'; c.strokeStyle = INK; c.lineWidth = Math.max(0.3, s * 0.1);
@@ -4675,6 +4838,7 @@ function capRibbon(c, p, x, y, fz) {
   label(c, p.name, x, y + fz * 0.04, fz, '$px "IM Fell English SC", Georgia, serif', 0, '', '#f6e8c4');
 }
 function render() {
+  cityBudget = 3; // pintar pocas ciudades nuevas por cuadro para no trabar el zoom
   needFrame = false;
   if (tintDirty) { paintTint(); tintDirty = false; }
   const k = cam.z;
@@ -4740,7 +4904,7 @@ function render() {
     if (!p.capital && !(showAll || (showCity && p.city))) continue;
     // vista previa: 4 niveles de texto (mares en el decorado; capital en cinta; ciudades y provincias con recursos; menores más chicas y apagadas)
     const tier = !NEWART ? 0 : p.capital ? 1 : (p.city || DEPOSITS[p.id] || p.owner === state.player) ? 2 : 3;
-    const fz = tier === 1 ? fsz * 1.3 : tier === 3 ? fsz * 0.85 : p.capital ? fsz * 1.18 : p.city ? fsz * 1.06 : fsz, ly = mini ? p.y - 2 - cityR(p) * 0.95 - 8 * Math.pow(k, 0.4) / k : p.y - (p.capital ? 22 : p.city ? 17 : 14) * Math.pow(k, 0.4) / k * 1.0;
+    const fz = tier === 1 ? fsz * 1.3 : tier === 3 ? fsz * 0.85 : p.capital ? fsz * 1.18 : p.city ? fsz * 1.06 : fsz, ly = mini ? p.y - 2 - cityR(p) * CITY_SCALE * (p.capital ? 0.8 : 0.7) - 8 * Math.pow(k, 0.4) / k : p.y - (p.capital ? 22 : p.city ? 17 : 14) * Math.pow(k, 0.4) / k * 1.0;
     ctx.font = `${fz}px "IM Fell English SC", Georgia, serif`;
     if (tier === 1) capRibbon(ctx, p, p.x, ly, fz);
     else if (tier === 2) label(ctx, p.name, p.x, ly, fz, '$px "IM Fell English SC", Georgia, serif', 0.34, 'rgba(250,242,222,0.96)', '#1e140a');
