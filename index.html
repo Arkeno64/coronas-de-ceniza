@@ -4419,6 +4419,28 @@ function czWall(g, A, B, h, t, st, ink, cx, cy, pal) {
   g.fillStyle = czHex(st[1], lit * 1.05); const n = Math.max(2, Math.round(L / 0.55));
   for (let i = 0; i < n; i++) { const u = (i + 0.25) / n, u2 = (i + 0.65) / n; g.beginPath(); g.moveTo(ax + (bx - ax) * u, ay + (by - ay) * u - h); g.lineTo(ax + (bx - ax) * u2, ay + (by - ay) * u2 - h); g.lineTo(ax + (bx - ax) * u2, ay + (by - ay) * u2 - h - 0.32); g.lineTo(ax + (bx - ax) * u, ay + (by - ay) * u - h - 0.32); g.closePath(); g.fill(); }
 }
+// adornos de la supermuralla: matacanes bajo el adarve, franja de piedra clara, estandartes del reino colgando
+function czOrn(g, A, B, h, st, ink, col, gold) {
+  const ax = A[0], ay = A[1] * CY, bx = B[0], by = B[1] * CY, L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 0.5) return;
+  const P = (u, z) => [ax + (bx - ax) * u, ay + (by - ay) * u - z];
+  // franja clara a media altura y cordón bajo el adarve
+  g.strokeStyle = czHex(st[0], 1.08); g.lineWidth = 0.22; g.beginPath(); g.moveTo(...P(0, h * 0.38)); g.lineTo(...P(1, h * 0.38)); g.stroke();
+  g.strokeStyle = czHex(st[2], 0.9); g.lineWidth = 0.14; g.beginPath(); g.moveTo(...P(0, h * 0.86)); g.lineTo(...P(1, h * 0.86)); g.stroke();
+  // matacanes: ménsulas oscuras bajo el borde superior
+  const n = Math.max(3, Math.round(L / 0.5)); g.fillStyle = 'rgba(40,30,22,0.55)';
+  for (let i = 0; i < n; i++) { const [x, y] = P((i + 0.5) / n, h * 0.93); g.fillRect(x - 0.09, y, 0.18, h * 0.07); }
+  // estandartes cada ~3,2 unidades
+  const nb = Math.max(1, Math.floor(L / 3.2));
+  for (let i = 0; i < nb; i++) { const [x, y] = P((i + 0.5) / nb, h * 0.84), w = 0.55, hh = h * 0.42;
+    g.fillStyle = col; g.beginPath(); g.moveTo(x - w / 2, y); g.lineTo(x + w / 2, y); g.lineTo(x + w / 2, y + hh); g.lineTo(x, y + hh * 0.82); g.lineTo(x - w / 2, y + hh); g.closePath(); g.fill();
+    g.strokeStyle = gold; g.lineWidth = 0.06; g.stroke(); g.fillStyle = gold; g.beginPath(); g.arc(x, y + hh * 0.38, 0.1, 0, 7); g.fill(); g.fillRect(x - w / 2 - 0.05, y - 0.05, w + 0.1, 0.08); }
+}
+function czPyr(g, x, y, r, ztop, hr, col, ink) { // tejado piramidal sobre torre cuadrada
+  const P = []; for (let i = 0; i < 4; i++) { const a = 0.785 + i / 4 * 6.283; P.push([x + Math.cos(a) * r * 1.12, (y + Math.sin(a) * r * 1.12) * CY - ztop]); }
+  const tip = [x, y * CY - ztop - hr]; g.lineWidth = 0.08; g.strokeStyle = ink;
+  for (let i = 0; i < 4; i++) { const A = P[i], B = P[(i + 1) % 4]; if ((A[1] + B[1]) / 2 < y * CY - ztop - 0.01) continue; g.fillStyle = czHex(col, A[0] < x || B[0] < x ? 1.25 : 0.8); g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.lineTo(tip[0], tip[1]); g.closePath(); g.fill(); g.stroke(); }
+  return tip;
+}
 function czGate(g, A, B, h, st, ink, flag) { // puerta: arco oscuro en el tramo
   const x = (A[0] + B[0]) / 2, y = (A[1] + B[1]) / 2 * CY, w = Math.min(1.4, Math.hypot(B[0] - A[0], B[1] - A[1]) * 0.35);
   g.fillStyle = '#2a1e14'; g.beginPath(); g.moveTo(x - w / 2, y); g.lineTo(x - w / 2, y - h * 0.55); g.arc(x, y - h * 0.55, w / 2, Math.PI, 0); g.lineTo(x + w / 2, y); g.closePath(); g.fill();
@@ -4567,7 +4589,7 @@ function citySprite(p) {
   czWT = wtLeft === 0 && typeof WALLTEX !== 'undefined' ? (() => { const hi = W_ >= 3 || sup, T = { marcas: hi ? 'sillar' : 'mamposteria', thalyr: 'piedra_lajas', durn: hi ? 'muro_gris' : 'canto_rodado', myrr: hi ? 'sillar' : 'ladrillo', umbral: W_ >= 4 || sup ? 'pizarra' : 'sillar_oscuro' };
     return { wall: T[race] || 'sillar', rock: race === 'durn' || race === 'umbral' ? 'granito' : 'roca', rockCol: race === 'umbral' ? '#3a3236' : race === 'myrr' ? '#a8977a' : '#857a6a', s: 6.5 / 128 }; })() : null;
   // tamaño del lienzo (en unidades de mapa): ancho por el radio, alto extra arriba para torres y monumentos
-  const RR = R * (sup ? 1.3 : 1) + 3; let Mx = RR * 1.12 + 3, top = RR * CY + R * 0.85 + 4, bot = RR * CY + 5;
+  const RR = R * (sup ? 1.42 : 1) + 3; let Mx = RR * 1.12 + 3, top = RR * CY + R * 0.85 + 4, bot = RR * CY + 5;
   // contorno de la muralla: estilo del pueblo; las ciudades libres son irregulares
   const mwS = W_ > 0 && mwLeft === 0 && typeof MWIMG !== 'undefined' ? czStyle(p, race, mulberry32(p.id * 31 + 7)) : null, mwL = sup ? 's' : String(Math.min(5, Math.max(1, W_)));
   const MT = 6.6, MRY = 0.265; // ancho en el mapa de una pieza de la lámina
@@ -4671,7 +4693,7 @@ function citySprite(p) {
       const broken = breach && i % 3 === 1;
       add(my, () => {
         if (broken) { g.fillStyle = czHex(st[2], 1); for (let k = 0; k < 6; k++) { const u = rng(); g.beginPath(); g.arc(A[0] + (B[0] - A[0]) * u, (A[1] + (B[1] - A[1]) * u) * CY - rng() * 0.3, 0.25 + rng() * 0.3, 0, 7); g.fill(); } return; }
-        czWall(g, A, B, h, t, st, ink, 0, 0, pal); if (gateSet && gateSet.has(i)) czGate(g, A, B, h, st, ink);
+        czWall(g, A, B, h, t, st, ink, 0, 0, pal); if (sq) czOrn(g, A, B, h, st, ink, own, '#d8b45a'); if (gateSet && gateSet.has(i)) czGate(g, A, B, h, st, ink);
       });
       // torres intermedias en tramos largos
       const L = Math.hypot(B[0] - A[0], B[1] - A[1]), extra = towers > 1 ? Math.floor(L / (14 - towers * 1.6)) : 0;
@@ -4680,7 +4702,7 @@ function citySprite(p) {
     for (let i = 0; i < m; i++) { const [x, y] = pts[i]; if (inPort(x, y, -0.6)) continue; const big = race === 'umbral' && i % 2 === 1; if (race === 'umbral' && !big && !sq) continue;
       const portEnd = port && inPort(x, y, 2.5);
       add(y + 0.02, () => pal ? czTower(g, x, y, h * 0.45, h * 1.6, st, ST.cone, ink, i % 5 === 0 ? own : null, 1.6)
-        : sq ? czPrism(g, x, y, h * 0.62, 4, 0, h * 1.25, st, ink, 0.785)
+        : sq ? (czPrism(g, x, y, h * 0.62, 4, 0, h * 1.25, st, ink, 0.785), (() => { const tp = czPyr(g, x, y, h * 0.62, h * 1.25, h * 0.95, ST.cone || '#3f5f98', ink); if (i % 2 === 0) czFlag(g, tp[0], tp[1], h * 0.28, own, ink); })())
         : czTower(g, x, y, h * (big ? 0.5 : 0.48), h * (big ? 1.9 : 1.45), st, race === 'durn' ? null : ST.cone, ink, (i % 3 === 0 || portEnd) ? own : null, race === 'umbral' ? 3.6 : 2.3)); }
   };
   // murallas con las láminas de Emiliano: nivel 1 estacada, 2 muro básico, 3 reforzado, 4 gran muralla, 5 baluarte; esquinas y puertas dibujadas
@@ -4734,9 +4756,9 @@ function citySprite(p) {
 
   else if (W_ > 0) ring(outline, 1.3 + W_ * 0.32, 0.8 + W_ * 0.1, race === 'thalyr' && W_ < 3, W_, false, gates);
   if (sup) { // supermuralla: segundo cinturón más alto con torres cuadradas y foso
-    const out2 = outline.map(([x, y]) => [x * 1.24, y * 1.24]);
-    g.save(); g.lineJoin = 'round'; g.strokeStyle = 'rgba(70,104,118,0.85)'; g.lineWidth = 1.6; g.beginPath(); out2.forEach(([x, y], i) => { const k = 1.07; i ? g.lineTo(x * k, y * k * CY) : g.moveTo(x * k, y * k * CY); }); g.closePath(); g.stroke(); g.strokeStyle = 'rgba(140,180,190,0.6)'; g.lineWidth = 0.5; g.stroke(); g.restore();
-    if (mwS) ringF(out2, 's', gates, true); else ring(out2, 2.4, 1.1, false, 5, true, gates);
+    const out2 = outline.map(([x, y]) => [x * 1.3, y * 1.3]); // supermuralla: más alta y más gruesa (Emiliano 2026-12-08)
+    g.save(); g.lineJoin = 'round'; g.strokeStyle = 'rgba(70,104,118,0.85)'; g.lineWidth = 2.6; g.beginPath(); out2.forEach(([x, y], i) => { const k = 1.07; i ? g.lineTo(x * k, y * k * CY) : g.moveTo(x * k, y * k * CY); }); g.closePath(); g.stroke(); g.strokeStyle = 'rgba(140,180,190,0.6)'; g.lineWidth = 0.5; g.stroke(); g.restore();
+    if (mwS) ringF(out2, 's', gates, true); else ring(out2, 3.7, 2.3, false, 5, true, gates);
   }
   // pintar de atrás hacia adelante
   items.sort((a, b) => a.y - b.y);
