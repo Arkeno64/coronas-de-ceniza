@@ -4574,6 +4574,27 @@ function czWallDeco(g, A, B, h, bs, lvl, rng) { // musgo, tejado de arcos, griet
 // ---- la ciudad completa ----
 const CITY_SCALE = 1.32; // las ciudades nuevas se ven un poco más grandes que la vieja maqueta
 let cityBudget = 99; // cuántas ciudades nuevas se pueden pintar por cuadro (render lo reinicia)
+// colores de la ilustración del edificio central: piedra (tonos poco saturados) y techos (el tono saturado más abundante)
+const ART_PAL = new Map();
+function artPal(im) {
+  if (ART_PAL.has(im.src)) return ART_PAL.get(im.src);
+  let out = null;
+  try {
+    const S = 64, c = document.createElement('canvas'); c.width = S; c.height = Math.max(1, Math.round(S * im.height / im.width)); const g = c.getContext('2d'); g.drawImage(im, 0, 0, c.width, c.height);
+    const d = g.getImageData(0, 0, c.width, c.height).data, stone = [], bins = Array.from({ length: 12 }, () => [0, 0, 0, 0]);
+    let up = 0; const H0 = c.height;
+    for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 200) continue; const top = (i / 4 / c.width) < H0 * 0.55; if (top) up++; const r = d[i], gg = d[i + 1], b = d[i + 2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), l = (mx + mn) / 510, sat = mx === mn ? 0 : (mx - mn) / (255 - Math.abs(mx + mn - 255));
+      if (sat < 0.3 && l > 0.2 && l < 0.95) stone.push([l, r, gg, b]);
+      else if (top && sat > 0.3 && l > 0.15 && l < 0.7) { let h = 0; if (mx === r) h = ((gg - b) / (mx - mn) + 6) % 6; else if (mx === gg) h = (b - r) / (mx - mn) + 2; else h = (r - gg) / (mx - mn) + 4; const deg = h * 60;
+        if ((deg > 18 && deg < 62 && l > 0.42) || (deg > 70 && deg < 160)) continue; // oro, fuego, lava y follaje no son techos
+        const k = Math.floor(deg / 30) % 12, B = bins[k]; B[0] += r; B[1] += gg; B[2] += b; B[3]++; } }
+    if (stone.length > 30) { stone.sort((a, b) => a[0] - b[0]); const avg = (a, z) => { const q = stone.slice(Math.floor(stone.length * a), Math.floor(stone.length * z)), m = [0, 0, 0]; for (const p of q) { m[0] += p[1]; m[1] += p[2]; m[2] += p[3]; } return m.map(v => v / q.length); };
+      const hx = (m, f) => '#' + m.map(v => Math.max(0, Math.min(255, Math.round(v * f))).toString(16).padStart(2, '0')).join('');
+      const hi = avg(0.7, 0.97), mid = avg(0.45, 0.8), best = bins.reduce((a, b) => b[3] > a[3] ? b : a);
+      out = { st: [hx(hi, 1.02), hx(mid, 0.95), hx(mid, 0.62)], cone: best[3] > Math.max(12, up * 0.04) ? hx(best.slice(0, 3).map(v => v / best[3]), 1) : hx(mid, 0.5) }; }
+  } catch (e) { out = null; }
+  ART_PAL.set(im.src, out); return out;
+}
 function citySprite(p) {
   const lv = cityLevel(p), key = p.id + '|' + Math.round(lv * 2) + '|' + p.b.muro + '|' + p.owner + '|' + (p.b.supermuro ? 1 : 0) + '|' + (p.capital ? 1 : 0) + '|' + (p.breach ? 1 : 0);
   let c = CITY_CACHE.get(key); if (c) return c;
@@ -4583,7 +4604,8 @@ function citySprite(p) {
   for (const k of CITY_CACHE.keys()) if (k.startsWith(p.id + '|')) CITY_CACHE.delete(k);
   const R = cityR(p) * CITY_SCALE, rng = mulberry32(p.id * 977 + 13 + WSEED), race = cityRace(p), neutral = p.owner === 'neutral';
   const art = capArt(p, race, lv); if (art === false) { cityBudget++; return null; } // la ilustración todavía está cargando
-  const ST = CITY_STYLE[race] || CITY_STYLE.marcas, st = ST.stone, ink = race === 'umbral' ? '#0c0808' : 'rgba(46,32,20,0.85)';
+  let ST = CITY_STYLE[race] || CITY_STYLE.marcas, st = ST.stone; const ink = race === 'umbral' ? '#0c0808' : 'rgba(46,32,20,0.85)';
+  if (art) { const pal = artPal(art); if (pal) { const k0 = (SEEDS[p.id] && SEEDS[p.id][4]) || p.owner, CONE = { varn: '#a8402e', thalyr: '#3f6f8a', eldwen: '#6a5636', khardun: '#4e4038', saltmar: '#2f7f86' }; ST = Object.assign({}, ST, { stone: pal.st, cone: CONE[k0] || ST.cone }); st = ST.stone; } } // murallas con la piedra y los techos del edificio central
   const own = neutral ? '#d8ccb0' : `rgb(${F[p.owner].rgb})`;
   const W_ = p.b.muro || 0, sup = !!p.b.supermuro, breach = !!p.breach;
   czWT = wtLeft === 0 && typeof WALLTEX !== 'undefined' ? (() => { const hi = W_ >= 3 || sup, T = { marcas: hi ? 'sillar' : 'mamposteria', thalyr: 'piedra_lajas', durn: hi ? 'muro_gris' : 'canto_rodado', myrr: hi ? 'sillar' : 'ladrillo', umbral: W_ >= 4 || sup ? 'pizarra' : 'sillar_oscuro' };
