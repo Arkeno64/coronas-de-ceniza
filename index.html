@@ -517,6 +517,8 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .invite{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0 8px}.invite input{flex:1;min-width:180px;padding:6px 8px;background:#120d08;border:1px solid var(--gold-dim);border-radius:4px;color:var(--parch);font-size:13px}
 .mmgames{margin-top:12px;border-top:1px solid rgba(201,160,88,.35);padding-top:8px}.mmgames h4{margin:0 0 6px;font-family:var(--f-title);color:var(--gold);font-size:14px;letter-spacing:.04em}.mmgrow{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
 .mmgame{flex:0 0 auto;display:flex;align-items:center;gap:8px;max-width:230px;padding:5px 10px 5px 6px;border-radius:6px;border:1px solid var(--gold-dim);background:linear-gradient(#2e251a,#17110b);color:var(--parch);text-align:left;cursor:pointer}.mmgame:hover{border-color:var(--gold)}.mmgame .shield{width:20px;height:24px;flex:0 0 auto}.mmgame b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mmgame small{display:block;font-size:11px;color:var(--parch-dim);white-space:nowrap}.mmgame.turn{border-color:#f1c75b;box-shadow:0 0 8px rgba(241,199,91,.45)}.mmgame.turn small{color:#f1c75b}
+.mmgame.cloud{border-color:#7fa6c9}.mmgame.cloud>span:nth-child(2){min-width:0}.mmgame.cloud small{overflow:hidden;text-overflow:ellipsis}.mmgame.cloud small{color:#a9c4dc}.mmgame .mmdrop{flex:0 0 auto;margin-left:4px;padding:0 5px;border-radius:4px;font-size:13px;line-height:18px;color:var(--parch-dim)}.mmgame .mmdrop:hover{color:#fff;background:rgba(160,40,30,.7)}
+.syncask .btns{flex-wrap:wrap}
 .mygames{display:flex;flex-direction:column;gap:6px}.mygame{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:6px;border:1px solid var(--gold-dim);background:linear-gradient(#2e251a,#17110b);color:var(--parch);text-align:left;cursor:pointer}.mygame .shield{width:24px;height:29px;flex:0 0 auto}.mygame .mgi{flex:1;min-width:0}.mygame b{display:block}.mygame small{display:block;font-size:12px;color:var(--parch-dim)}.mygame .mgtag{font-family:var(--f-title);font-size:13px;color:var(--gold)}.mygame.turn{border-color:#f1c75b;box-shadow:0 0 8px rgba(241,199,91,.4)}.mygame.turn .mgtag{color:#24190b;background:linear-gradient(#f0cf7c,#b98a3a);padding:3px 8px;border-radius:4px}
 img.bimg{border-radius:50%;object-fit:cover;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}.tile.bt img.bimg{width:46px;height:46px}
 .tile{height:104px}
@@ -2878,6 +2880,12 @@ const ONLINE = (() => {
   if (!window.supabase || !cfg.url || !cfg.key) return null;
   const sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'pkce' } });
   let rankCache = null, rankView = null, rankAt = 0, user = null, profile = null, stats = null, lastCloud = 0, cloudMeta = null, sentResult = false, ready = false;
+  // partidas en la nube (Emiliano 2026-12-08): una fila por partida (gid), para seguir en el celular o en la compu
+  let cloudGames = [], cloudBusy = false, cloudAgain = null, conflictGid = null;
+  const DEV = (() => { try { let d = localStorage.getItem('coronas-dev'); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem('coronas-dev', d); } return d; } catch (e) { return 'x' + Math.random().toString(36).slice(2, 8); } })();
+  const devName = () => /iPad|Tablet/i.test(navigator.userAgent) ? 'tableta' : /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'celular' : 'compu';
+  const MAX_CLOUD = 8, META = 'gid, updated_at, faction, game_time, device, device_name, sp';
+  const tms = x => Date.parse(x) || 0;
   const $ = s => document.querySelector(s);
   const escH = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // 10 avatares (símbolos SVG del juego) y 10 colores de fondo
@@ -2899,10 +2907,10 @@ const ONLINE = (() => {
     if (user) {
       const [pr, sv, st] = await Promise.all([
         sb.from('profiles').select('name, avatar, avatar_bg').eq('id', user.id).maybeSingle(),
-        sb.from('saves').select('updated_at, faction, game_time').eq('user_id', user.id).maybeSingle(),
+        sb.from('saves').select(META).eq('user_id', user.id).order('updated_at', { ascending: false }).limit(20),
         sb.from('leaderboard').select('wins, games, score, best_prestige').eq('user_id', user.id).maybeSingle(),
       ]);
-      profile = pr.data || null; cloudMeta = sv.data || null; stats = st.data || { wins: 0, games: 0, score: 0, best_prestige: null };
+      profile = pr.data || null; cloudGames = sv.data || []; cloudMeta = cloudGames[0] || null; stats = st.data || { wins: 0, games: 0, score: 0, best_prestige: null };
       // primera vez: crear el perfil con el nombre de la cuenta de Google
       if (!profile) { profile = { name: cleanNick(guestNick() || nick()), avatar: 'yelmo', avatar_bg: AVA_BG[0] }; await sb.from('profiles').upsert({ id: user.id, ...profile }); profile.fresh = true; }
     }
@@ -2953,14 +2961,12 @@ const ONLINE = (() => {
       <div class="pinfo"><b>${escH(nick())} <button class="ghost small nickedit" id="nkEdit" title="Cambiar apodo">✎ Cambiar apodo</button></b><span class="pmail">${escH(user.email || '')}</span>
         <div class="pstats"><span><b>${s.games || 0}</b> partidas</span><span><b>${s.wins || 0}</b> victorias</span><span><b>${s.score || 0}</b> puntos</span>${s.best_prestige ? `<span><b>${s.best_prestige}</b> mejor ★</span>` : ''}</div></div>
       <div class="pbtns"><button class="ghost small" id="editProf">Editar perfil</button><button class="ghost small" id="acctOut">Salir</button></div>
-      ${cloudMeta ? `<p class="hint pcloud">Partida en la nube: ${escH(F[cloudMeta.faction] ? F[cloudMeta.faction].name : cloudMeta.faction)}, ${clockStr(cloudMeta.game_time || 0)} <button class="ghost small" id="cloudBtn">Continuar desde la nube</button></p>` : ''}
       <p id="acctMsg" class="hint"></p></div>`;
   }
   // ficha compacta arriba a la derecha del menú de inicio
   function chipHtml() {
     const s = stats || {};
     return `<div class="acct chip">${avaHtml(profile.avatar, profile.avatar_bg, '')}<div class="pinfo"><b>${escH(nick())}</b><span class="pstats"><span><b>${s.score || 0}</b> puntos</span><span><b>${s.wins || 0}</b> victorias</span></span></div>
-      ${cloudMeta ? `<button class="ghost small chipbtn" id="cloudBtn" title="Continuar desde la nube: ${escH(F[cloudMeta.faction] ? F[cloudMeta.faction].name : cloudMeta.faction)}, ${clockStr(cloudMeta.game_time || 0)}"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M19 18H6a4 4 0 01-.6-8A6 6 0 0117 8a5 5 0 012 10zm-7-8l-4 4h3v3h2v-3h3z"/></svg></button>` : ''}
       <button class="ghost small chipbtn" id="editProf" title="Editar perfil">✎</button><button class="ghost small chipbtn" id="acctOut" title="Salir de la cuenta">⏻</button><p id="acctMsg" class="hint"></p></div>`;
   }
   let editFrom = 'start';
@@ -2980,7 +2986,6 @@ const ONLINE = (() => {
       if (error) { $('#nkMsg').textContent = 'No se pudo guardar: ' + error.message; return; }
       profile = { name: v, avatar: profile.avatar, avatar_bg: profile.avatar_bg }; rankAt = 0; paintProfile(el);
     });
-    const cb = $('#cloudBtn'); if (cb) cb.addEventListener('click', loadCloud);
   }
   function showEditor(focusName) {
     const ov = document.getElementById('overlay'); let av = profile.avatar || 'yelmo', bg = profile.avatar_bg || AVA_BG[0];
@@ -3006,20 +3011,75 @@ const ONLINE = (() => {
       profile = { name, avatar: av, avatar_bg: bg }; rankAt = 0; back();
     });
   }
-  async function loadCloud() {
-    const { data, error } = await sb.from('saves').select('data').eq('user_id', user.id).maybeSingle();
-    if (error || !data) { $('#acctMsg').textContent = 'No se pudo cargar la partida.'; return; }
+  async function listCloud() {
+    if (!user) return [];
+    const { data, error } = await sb.from('saves').select(META).eq('user_id', user.id).order('updated_at', { ascending: false }).limit(20);
+    if (!error && data) { cloudGames = data; cloudMeta = data[0] || null; }
+    return cloudGames;
+  }
+  // carga una partida de la nube; si no se pasa gid, la más reciente
+  async function loadCloud(gid) {
+    if (typeof gid !== 'string') gid = cloudMeta && cloudMeta.gid; if (!user || !gid) return false;
+    const { data, error } = await sb.from('saves').select('data, updated_at').eq('user_id', user.id).eq('gid', gid).maybeSingle();
+    if (error || !data) { toast('No se pudo cargar la partida de la nube.', 'bad'); return false; }
     const s = data.data; for (const a of s.armies || []) fixU(a.u);
     for (const f in s.factions || {}) if (s.factions[f].res && s.factions[f].res.piedra == null) s.factions[f].res.piedra = 80;
+    if (!s.opt) s.opt = { fog: false, hidden: false }; if (!s.seen) s.seen = {};
+    s.gid = gid; s.cloudAt = tms(data.updated_at); s.speed = 0; if (conflictGid === gid) conflictGid = null;
     const ov = document.getElementById('overlay');
-    const go = () => { state = s; playing = true; selArmy = -1; tintDirty = true; lastLogLen = -1; ov.hidden = true; renderAll(); toast('Partida cargada desde la nube.', 'me'); };
+    const go = () => { state = s; playing = true; selArmy = -1; tintDirty = true; lastLogLen = -1; ov.hidden = true; renderAll(); save(); toast('Partida cargada desde la nube. Está en pausa: elige la velocidad para seguir.', 'me'); };
     if (s.seed !== WSEED) rebuildWorld(s.seed, go); else go();
+    return true;
+  }
+  // otro dispositivo guardó esta misma partida después: se pausa y se pregunta (la más nueva gana por defecto)
+  function askConflict(st, cur) {
+    if (conflictGid === st.gid) return; conflictGid = st.gid;
+    const ov = document.getElementById('overlay'); if (state === st) state.speed = 0;
+    const where = cur.device_name ? `tu ${escH(cur.device_name)}` : 'otro dispositivo';
+    ov.classList.remove('ovmenu');
+    ov.innerHTML = `<div class="card syncask"><h1>Partida más nueva en la nube</h1>
+      <p class="lede">Seguiste esta partida en ${where}: va por el ${escH(clockStr(cur.game_time || 0))}. Aquí estás en el ${escH(clockStr(st.time || 0))}.</p>
+      <div class="btns"><button class="btn" id="syNew">Cargar la más nueva</button><button class="ghost" id="syKeep">Seguir con esta y reemplazar la otra</button></div></div>`;
+    ov.hidden = false;
+    ov.querySelector('#syNew').addEventListener('click', () => loadCloud(st.gid));
+    ov.querySelector('#syKeep').addEventListener('click', () => { conflictGid = null; st.cloudAt = tms(cur.updated_at); ov.hidden = true; renderAll(); saveCloud(st, true); });
+  }
+  const cloudable = st => user && st && st.gid && !NET && !(st.opt && st.opt.mode && st.opt.mode !== 'single');
+  // mira si otro dispositivo avanzó esta partida (al volver a la pestaña y antes de cada guardado)
+  async function remoteNewer(st) {
+    const { data: cur, error } = await sb.from('saves').select('updated_at, device, device_name, game_time').eq('user_id', user.id).eq('gid', st.gid).maybeSingle();
+    if (error) return null;
+    return cur && cur.device && cur.device !== DEV && tms(cur.updated_at) > (st.cloudAt || 0) + 1000 ? cur : null;
   }
   async function saveCloud(st, force) {
-    if (!user || !st || !playing || NET || (st.opt && st.opt.mode && st.opt.mode !== 'single')) return;
-    const now = Date.now(); if (!force && now - lastCloud < 60000) return; lastCloud = now;
-    await sb.from('saves').upsert({ user_id: user.id, data: st, faction: st.player, game_time: Math.round(st.time), updated_at: new Date().toISOString() });
+    if (!cloudable(st) || !playing || st.over || conflictGid === st.gid) return;
+    if (cloudBusy) { if (force) cloudAgain = st; return; } // se repite al terminar el guardado en curso
+    const now = Date.now(); if (!force && now - lastCloud < 30000) return; lastCloud = now; cloudBusy = true;
+    try {
+      const cur = await remoteNewer(st); if (cur) { askConflict(st, cur); return; }
+      const at = new Date().toISOString();
+      const row = { user_id: user.id, gid: st.gid, faction: st.player, game_time: Math.round(st.time), updated_at: at, device: DEV, device_name: devName(), sp: (st.opt && st.opt.sp) || 'real' };
+      st.cloudAt = tms(at);
+      const { error } = await sb.from('saves').upsert({ ...row, data: st });
+      if (error) return;
+      cloudGames = [row, ...cloudGames.filter(g => g.gid !== st.gid)]; cloudMeta = cloudGames[0];
+      // se guardan las últimas MAX_CLOUD partidas
+      const old = cloudGames.slice(MAX_CLOUD).map(g => g.gid);
+      if (old.length) { cloudGames = cloudGames.slice(0, MAX_CLOUD); await sb.from('saves').delete().eq('user_id', user.id).in('gid', old); }
+    } catch (e) { } finally { cloudBusy = false; if (cloudAgain) { const n = cloudAgain; cloudAgain = null; saveCloud(n, true); } }
   }
+  async function dropCloud(gid) {
+    if (!user || !gid) return; cloudGames = cloudGames.filter(g => g.gid !== gid); cloudMeta = cloudGames[0] || null;
+    await sb.from('saves').delete().eq('user_id', user.id).eq('gid', gid);
+  }
+  // al esconder la pestaña (cambiar de app, cerrar) se guarda ya; al volver se mira si hay una versión más nueva
+  document.addEventListener('visibilitychange', async () => {
+    if (!user || typeof state === 'undefined' || !playing || !cloudable(state) || state.over) return;
+    if (document.visibilityState === 'hidden') { try { save(); } catch (e) { } saveCloud(state, true); return; }
+    if (cloudBusy || conflictGid === state.gid) return; const st = state;
+    const cur = await remoteNewer(st); if (cur && st === state && playing) askConflict(st, cur);
+  });
+  window.addEventListener('pagehide', () => { if (user && typeof state !== 'undefined' && playing && cloudable(state) && !state.over) saveCloud(state, true); });
   async function sendResult(st) {
     if (!user || sentResult || !st.over) return; sentResult = true;
     const me = st.player, r = ranking();
@@ -3043,8 +3103,12 @@ const ONLINE = (() => {
     },
     login(ov) { setGuest(false); showLogin(ov); },
     onSave(st) { saveCloud(st, false); },
+    saveNow(st) { return saveCloud(st, true); },
+    cloudList: listCloud, loadCloud, dropCloud,
+    isNewer(row, local) { return !!row && (!local || local.gid !== row.gid || (row.device !== DEV && tms(row.updated_at) > (local.cloudAt || 0) + 1000 && tms(row.updated_at) > (local.savedAt || 0))); },
+    get dev() { return DEV; },
     async onEnd(st, ov) {
-      sentResult = false; await saveCloud(st, true); await sendResult(st); rankAt = 0;
+      sentResult = false; await sendResult(st); rankAt = 0; if (cloudable(st)) dropCloud(st.gid); // partida terminada: sale de la nube
       const c = ov.querySelector('.card'); if (!c) return;
       const d = document.createElement('div');
       d.innerHTML = (user && stats ? `<p class="hint">Tu perfil: ${stats.games} partidas, ${stats.wins} victorias, <b>${stats.score} puntos</b>.</p>` : '<p class="hint">Entra con tu cuenta para que tus partidas sumen puntos.</p>') + (st.opt && st.opt.mode && st.opt.mode !== 'single' ? '<h3>Ranking multijugador</h3>' + await globalRankHtml('mp_leaderboard') : '<h3>Ranking global</h3>' + await globalRankHtml());
@@ -6179,8 +6243,9 @@ document.getElementById('drawerClose').addEventListener('click', () => { tab = '
 document.getElementById('speed').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b && playing) setSpeed(+b.dataset.s); });
 document.getElementById('menuBtn').addEventListener('click', () => showStart());
 
-function save() { if (NET) return; try { localStorage.setItem(SAVE, JSON.stringify(state)); } catch (e) { } if (window.ONLINE) window.ONLINE.onSave(state); }
-function load() { try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && !s.opt) s.opt = { fog: false, hidden: false }; if (s && !s.seen) s.seen = {}; if (s && s.armies) for (const a of s.armies) fixU(a.u);
+const newGid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7); // id de partida para la nube
+function save() { if (NET) return; if (state && !state.gid) state.gid = newGid(); if (state) state.savedAt = Date.now(); try { localStorage.setItem(SAVE, JSON.stringify(state)); } catch (e) { } if (window.ONLINE) window.ONLINE.onSave(state); }
+function load() { try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && !s.opt) s.opt = { fog: false, hidden: false }; if (s && !s.seen) s.seen = {}; if (s && !s.gid) s.gid = 'main'; if (s && s.armies) for (const a of s.armies) fixU(a.u);
     if (s && s.factions) for (const f in s.factions) if (s.factions[f].res && s.factions[f].res.piedra == null) s.factions[f].res.piedra = 80; return s && s.v === 5 && s.provs && s.seed ? s : null; } catch (e) { return null; } }
 // genera otro mundo (costas, lagos, terreno y rasgos nuevos) y rehace el arte del mapa
 // pantalla de carga al generar un mundo (Emiliano 2026-12-07): igual a la de inicio, con frases al azar cada 10 s
@@ -6213,6 +6278,7 @@ window.addEventListener('load', () => setTimeout(bootDone, 2500));
 function showStart() {
   bootDone();
   const ov = document.getElementById('overlay'), inMP = !!NET && playing, saved = inMP ? null : playing && state && !state.over ? state : load();
+  if (saved && saved === state && window.ONLINE && window.ONLINE.saveNow) { save(); window.ONLINE.saveNow(state); } // al abrir el menú se sube la partida
   const items = [
     inMP && ['mpBackBtn', 'Volver a la partida', 'Tu partida multijugador sigue en curso'],
     saved && ['contBtn', 'Continuar', `${F[saved.player].name} · ${clockStr(saved.time)}`],
@@ -6242,20 +6308,37 @@ function showStart() {
     const chip = (cls, f, title, sub, attrs) => `<button class="mmgame${cls}" ${attrs}><span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span><span><b>${esc(title)}</b><small>${esc(sub)}</small></span></button>`;
     let html = saved && !inMP ? chip('', saved.player, F[saved.player].name, 'Un jugador' + (saved.opt && saved.opt.sp === 'turns' ? ' por turnos' : '') + ' · ' + clockStr(saved.time), 'data-g="single"') : '';
     let list = []; try { if (window.MP && window.MP.myGames) list = await window.MP.myGames(); } catch (e) { }
+    // partidas guardadas en tu cuenta (Emiliano 2026-12-08): sigue en el celular lo que empezaste en la compu y al revés
+    let cloud = []; try { if (window.ONLINE && window.ONLINE.cloudList && await window.ONLINE.ready()) cloud = await window.ONLINE.cloudList(); } catch (e) { }
     if (!document.body.contains(box)) return;
+    cloud = cloud.filter(g => F[g.faction] && window.ONLINE.isNewer(g, saved));
+    const same = saved && cloud.find(g => g.gid === saved.gid);
+    if (same) { // la misma partida avanzó en otro dispositivo: «Continuar» carga la de la nube
+      html = ''; const c = ov.querySelector('#contBtn'); if (c) { c.dataset.cloud = same.gid; const sm = c.querySelector('small'); if (sm) sm.textContent = `· ${F[same.faction].name} · ${clockStr(same.game_time || 0)} · desde tu ${same.device_name || 'otro dispositivo'}`; }
+    } else if (!saved && cloud.length && !inMP) { // sin partida en este dispositivo: «Continuar» con la más reciente de la nube
+      const g = cloud[0], nav = ov.querySelector('.mmlist'), b = document.createElement('button');
+      b.className = 'mmbtn prime'; b.id = 'contBtn'; b.dataset.cloud = g.gid; b.innerHTML = `<b>Continuar</b><small>· ${esc(F[g.faction].name)} · ${esc(clockStr(g.game_time || 0))}</small>`;
+      nav.querySelectorAll('.mmbtn.prime').forEach(x => x.classList.remove('prime')); nav.prepend(b);
+      b.addEventListener('mouseenter', () => b.focus({ preventScroll: true })); b.addEventListener('click', () => { SND.play('click'); window.ONLINE.loadCloud(g.gid); });
+      if (!ov.querySelector('#acctBox input:focus')) b.focus({ preventScroll: true });
+    }
+    const ago = t => { const m = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 60000)); return m < 1 ? 'recién' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`; };
+    html += cloud.slice(0, 5).map(g => chip(' cloud', g.faction, F[g.faction].name + (g.sp === 'turns' ? ' (turnos)' : ''), `Nube${g.device_name ? ' · ' + g.device_name : ''} · día ${Math.floor((g.game_time || 0) / 24) + 1} · ${ago(g.updated_at)}`, `data-cg="${esc(g.gid)}"`).replace('</button>', `<span class="mmdrop" role="button" tabindex="0" title="Borrar esta partida de tu cuenta" data-drop="${esc(g.gid)}">×</span></button>`)).join('');
     html += list.map(({ g, fac, myTurn }) => chip(myTurn ? ' turn' : '', fac, F[fac].name, `Sala ${g.code} · turno ${g.turn + 1} · ${myTurn ? 'te toca' : 'esperando'}`, `data-g="${esc(g.id)}"`)).join('');
     if (!html) return;
     box.innerHTML = `<h4>Tus partidas</h4><div class="mmgrow">${html}</div>`; box.hidden = false;
-    box.querySelectorAll('.mmgame').forEach(b => b.addEventListener('click', () => { SND.play('click'); if (b.dataset.g === 'single') { const c = ov.querySelector('#contBtn'); if (c) c.click(); } else window.MP.resumeTurns(b.dataset.g); }));
+    box.querySelectorAll('.mmdrop').forEach(x => x.addEventListener('click', ev => { ev.stopPropagation(); const b = x.closest('.mmgame'); if (!b.dataset.sure) { b.dataset.sure = '1'; x.textContent = '¿Borrar?'; setTimeout(() => { if (document.body.contains(x)) { delete b.dataset.sure; x.textContent = '×'; } }, 3000); return; } window.ONLINE.dropCloud(x.dataset.drop); b.remove(); }));
+    box.querySelectorAll('.mmgame').forEach(b => b.addEventListener('click', () => { SND.play('click'); if (b.dataset.cg) { window.ONLINE.loadCloud(b.dataset.cg); return; } if (b.dataset.g === 'single') { const c = ov.querySelector('#contBtn'); if (c) c.click(); } else window.MP.resumeTurns(b.dataset.g); }));
   })();
   const on = (id, fn) => { const b = ov.querySelector('#' + id); if (b) b.addEventListener('click', () => { SND.play('click'); fn(); }); };
   on('mpBackBtn', () => { ov.hidden = true; renderAll(); });
   on('contBtn', () => {
+    const cb = ov.querySelector('#contBtn'); if (cb && cb.dataset.cloud && window.ONLINE) { window.ONLINE.loadCloud(cb.dataset.cloud); return; }
     const go = () => { state = saved; playing = true; selArmy = -1; tintDirty = true; lastLogLen = -1; ov.hidden = true; renderAll(); };
     if (saved.seed !== WSEED) rebuildWorld(saved.seed, go); else go();
   });
   // cada partida nueva arranca en un mapa nuevo (si este mapa ya se usó, se genera otro)
-  on('startBtn', () => { if (playing && !NET && state && !state.over) { state.speed = 0; save(); } showNewGame(); }); // el mapa se genera recién al empezar (Emiliano 2026-12-06)
+  on('startBtn', () => { if (playing && !NET && state && !state.over) { state.speed = 0; save(); if (window.ONLINE && window.ONLINE.saveNow) window.ONLINE.saveNow(state); } showNewGame(); }); // el mapa se genera recién al empezar (Emiliano 2026-12-06)
   on('mpBtn', () => window.MP.showMenu());
   on('cfgBtn', showConfig);
   on('loreBtn', showLore);
@@ -6345,7 +6428,7 @@ function showNewGame() {
     if (NET && window.MP) window.MP.leave();
     const tm = (ov.querySelector('input[name=spMode]:checked') || {}).value === 'turns', opt = { fog: ov.querySelector('#optFog').checked, hidden: ov.querySelector('#optHidden').checked, mode: 'single', sp: tm ? 'turns' : 'real', turnH: +ov.querySelector('#spTurnH').value || 6, pace: (ov.querySelector('input[name=pace]:checked') || {}).value || 'estandar' }; lastPace = opt.pace; try { localStorage.setItem('coronas-pace', lastPace); } catch (e) { }
     const real = pick === 'random' || pick === 'umbral' ? PLAYABLE()[Math.floor(Math.random() * PLAYABLE().length)] : pick;
-    const go = () => { seedUsed = true; newGame(real, opt); if (tm) state.turnNo = 1; state.speed = 0; VIS = null; visKey = ''; showCapPick(real); if (pick === 'random') toast(`El destino te da ${F[real].name}`); };
+    const go = () => { seedUsed = true; newGame(real, opt); state.gid = newGid(); if (tm) state.turnNo = 1; state.speed = 0; VIS = null; visKey = ''; showCapPick(real); if (pick === 'random') toast(`El destino te da ${F[real].name}`); };
     // si eligió otro tamaño de mapa, primero se genera un mundo de ese tamaño
     rebuildWorld(newSeed(), go); // mapa nuevo con el tipo y tamaño elegidos
   });
