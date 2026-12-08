@@ -111,6 +111,17 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .mres{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border:1px solid var(--gold-dim);border-radius:6px;background:linear-gradient(#332a20,#1a150f);color:var(--c)}
 .mres b{color:#fff3d6;font-size:14px}.mres span{font-size:11px;color:var(--parch-dim)}
 .mres.on{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold),0 0 10px rgba(232,192,106,.35)}
+.mslide{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--gold-dim);border-radius:6px;background:rgba(0,0,0,.18)}
+.mslide .mrow{display:flex;align-items:center;gap:8px}.mslide .mq .gbtn{flex:1;padding:8px 4px}
+.mslide .mstep{flex:0 0 40px;height:40px;padding:0;font-size:22px;line-height:1}
+.mslide .mgo{padding:10px;font-size:14px}.mslide .mgo b{font-size:15px}
+#mAmt{flex:1;min-width:0;height:40px;margin:0;background:transparent;-webkit-appearance:none;appearance:none;touch-action:none;--p:50%}
+#mAmt::-webkit-slider-runnable-track{height:8px;border-radius:4px;border:1px solid var(--gold-dim);background:linear-gradient(90deg,#c99a46 var(--p),#2a2219 var(--p))}
+#mAmt::-moz-range-track{height:8px;border-radius:4px;border:1px solid var(--gold-dim);background:#2a2219}
+#mAmt::-moz-range-progress{height:8px;border-radius:4px;background:#c99a46}
+#mAmt::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-11px;border-radius:50%;border:2px solid #f6dc98;background:radial-gradient(circle at 40% 35%,#f8e2a6,#b98a3a);box-shadow:0 1px 4px rgba(0,0,0,.6)}
+#mAmt::-moz-range-thumb{width:26px;height:26px;border-radius:50%;border:2px solid #f6dc98;background:radial-gradient(circle at 40% 35%,#f8e2a6,#b98a3a);box-shadow:0 1px 4px rgba(0,0,0,.6)}
+.mslide.off{opacity:.55}
 .chron{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px}
 .chron li{color:var(--parch-dim)}.chron li.me{color:var(--parch)}.chron li.good{color:var(--moss)}.chron li.bad{color:#e2735c}
 .chron time{color:var(--gold-dim);font-size:11px;margin-right:6px;font-variant-numeric:tabular-nums}
@@ -1542,7 +1553,7 @@ function cancelQueue(p, i) {
 }
 const TRADE = 3;
 function trade(f, from, to, give) {
-  const r = state.factions[f].res; give = Math.min(give, Math.floor(r[from])); give -= give % TRADE;
+  const r = state.factions[f].res; give = Math.min(give, Math.floor(r[from]));
   if (from === to || give <= 0) return 0;
   const rate = has(f, 'u_banc') ? 1 : has(f, 'banca') ? 2 : TRADE; give -= give % rate; if (give <= 0) return 0; r[from] -= give; r[to] += give / rate; return give / rate;
 }
@@ -6022,14 +6033,27 @@ function realmsHtml() {
   }).join('');
   return h + `<p class="hint">La opinión sube con el tiempo en paz y baja si declaras guerras. Si Umbral es fuerte, los reinos aceptan alianzas con más facilidad. Cada reino de la IA tiene un carácter que cambia en cada partida: pasa el cursor sobre él para ver cómo juega.</p>`;
 }
-let mFrom = 'oro', mTo = 'grano';
+let mFrom = 'oro', mTo = 'grano', mAmt = 0;
+const mRate = () => has(state.player, 'u_banc') ? 1 : has(state.player, 'banca') ? 2 : TRADE;
+function mktMax() { const r = state.factions[state.player].res, k = mRate(); return mFrom === mTo ? 0 : Math.floor(Math.floor(r[mFrom]) / k) * k; }
+function mktLbl(n) { const k = mRate(); return `Dar <b>${n}</b> ${RES_N[mFrom].toLowerCase()} → recibir <b>${n / k}</b> ${RES_N[mTo].toLowerCase()}`; }
 function marketHtml() {
-  const r = state.factions[state.player].res;
+  const r = state.factions[state.player].res, k = mRate(), max = mktMax();
   const pick = (name, cur) => `<div class="mpick">${RES.map(k => `<button class="mres ${k === cur ? 'on' : ''}" data-act="mpick" data-w="${name}" data-k="${k}" style="--c:${RES_C[k]}">${ico(k)}<b>${Math.floor(r[k])}</b><span>${RES_N[k]}</span></button>`).join('')}</div>`;
-  return `<p class="hint">Los mercaderes cambian ${TRADE} de un recurso por 1 de otro.</p>
+  mAmt = Math.max(0, Math.min(max, mAmt - mAmt % k)); if (!mAmt && max) mAmt = Math.min(max, k * 10);
+  const off = max < k;
+  return `<p class="hint">Los mercaderes cambian ${k} de un recurso por 1 de otro.</p>
   <h4>Entregas</h4>${pick('from', mFrom)}<h4>Recibes</h4>${pick('to', mTo)}
-  <div class="btns col">${[15, 30, 60].map(n => `<button class="gbtn gold" data-act="trade" data-n="${n}" ${mFrom === mTo || r[mFrom] < n ? 'disabled' : ''}>Dar ${n} ${RES_N[mFrom].toLowerCase()} → recibir ${n / TRADE} ${RES_N[mTo].toLowerCase()}</button>`).join('')}</div>`;
+  <div class="btns col">${[15, 30, 60].map(n => `<button class="gbtn gold" data-act="trade" data-n="${n}" ${mFrom === mTo || r[mFrom] < n ? 'disabled' : ''}>Dar ${n} ${RES_N[mFrom].toLowerCase()} → recibir ${Math.floor(n / k)} ${RES_N[mTo].toLowerCase()}</button>`).join('')}</div>
+  <h4>Otra cantidad</h4><div class="mslide${off ? ' off' : ''}">
+  <div class="mrow"><button class="gbtn mstep" data-act="mstep" data-d="-1" ${off ? 'disabled' : ''} aria-label="Menos">−</button>
+  <input type="range" id="mAmt" min="${k}" max="${Math.max(k, max)}" step="${k}" value="${Math.max(k, mAmt)}" style="--p:${max > k ? (mAmt - k) / (max - k) * 100 : 100}%" ${off ? 'disabled' : ''} aria-label="Cantidad a entregar">
+  <button class="gbtn mstep" data-act="mstep" data-d="1" ${off ? 'disabled' : ''} aria-label="Más">+</button></div>
+  <div class="mrow mq">${[25, 50, 100].map(p => `<button class="gbtn" data-act="mpct" data-p="${p}" ${off ? 'disabled' : ''}>${p === 100 ? 'Todo' : p + ' %'}</button>`).join('')}</div>
+  <button class="gbtn gold mgo" data-act="trade" data-n="${mAmt}" id="mGo" ${off ? 'disabled' : ''}>${off ? `No tienes suficiente ${RES_N[mFrom].toLowerCase()}` : mktLbl(mAmt)}</button></div>`;
 }
+function mktSet(n) { const k = mRate(), max = mktMax(); mAmt = Math.max(Math.min(k, max), Math.min(max, Math.round(n / k) * k)); const sl = document.getElementById('mAmt'), go = document.getElementById('mGo'); if (sl) { sl.value = mAmt; sl.style.setProperty('--p', (max > k ? (mAmt - k) / (max - k) * 100 : 100) + '%'); } if (go && mAmt >= k) { go.dataset.n = mAmt; go.innerHTML = mktLbl(mAmt); } }
+document.addEventListener('input', ev => { if (ev.target.id === 'mAmt') mktSet(+ev.target.value); });
 function helpHtml() {
   return `<div class="prose">
   <h4>Experiencia de las tropas</h4><p>Cada ejército suma las bajas que causa en batalla y sube de nivel, hasta el 9. Del nivel 1 al 2 hacen falta 5 bajas, y cada nivel siguiente pide el doble que el anterior: 10, 20, 40, 80… Cada nivel da +${VET_BONUS * 100} % de ataque y defensa (nivel 9: +${VET_BONUS * 800} %), y desde el nivel 5 la moral baja más despacio lejos de casa. El nivel se ve en la insignia junto al número de tropas. Si juntas ejércitos, la experiencia se promedia según las tropas: los reclutas nuevos la diluyen; al dividir, las dos mitades conservan el nivel.</p>
@@ -6120,6 +6144,8 @@ document.addEventListener('click', ev => {
   if (act === 'prop') cmd({ k: 'prop', t: b.dataset.f, kind: b.dataset.k });
   if (act === 'ans') { cmd({ k: 'ans', from: b.dataset.f, kind: b.dataset.k, y: b.dataset.y === '1' }); tintDirty = true; }
   if (act === 'mpick') { if (b.dataset.w === 'from') mFrom = b.dataset.k; else mTo = b.dataset.k; }
+  if (act === 'mstep') { mktSet(mAmt + (+b.dataset.d) * mRate() * (mktMax() >= mRate() * 200 ? 10 : mktMax() >= mRate() * 40 ? 5 : 1)); return; }
+  if (act === 'mpct') { mktSet(mktMax() * (+b.dataset.p) / 100); return; }
   if (act === 'tech') { if (cmd({ k: 'tech', t: b.dataset.k })) toast(`Tus eruditos empiezan a estudiar ${TECH[b.dataset.k].n}.`, 'me'); }
   if (act === 'trade') { const got = cmd({ k: 'trade', from: mFrom, to: mTo, n: +b.dataset.n }); if (got) toast(`Cambias ${+b.dataset.n} de ${RES_N[mFrom].toLowerCase()} por ${got} de ${RES_N[mTo].toLowerCase()} en el mercado.`, 'me'); }
   renderPanel(); renderBar(); renderLog();
