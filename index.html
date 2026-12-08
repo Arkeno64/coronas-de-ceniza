@@ -1302,7 +1302,10 @@ function armyName(a) { if (!a.name) a.name = autoArmyName(a.f); return a.name; }
 const ARMY_BASE = 5, ARMY_PER_CITY = 2, ARMY_SIZE = 75, ARMY_SIZE_T = 100; // Emiliano 2026-12-06
 const armyCap = f => f === 'neutral' ? 1e9 : f === 'umbral' ? 12 : ARMY_BASE + ARMY_PER_CITY * cityCount(f);
 // tope de tropas de TODO el reino (Emiliano 2026-12-06): 75, o 100 con Estado mayor; un ejército nunca supera ese total
-const troopCap = f => f === 'neutral' ? 1e9 : f === 'umbral' ? 220 : has(f, 'mando') ? ARMY_SIZE_T : ARMY_SIZE;
+// +10 tropas por cada capital que tengas además de la tuya (Emiliano 2026-12-08)
+const capsHeld = f => { let n = 0; for (const p of state.provs) if (p.capital && p.owner === f) n++; return n; };
+const capBonus = f => 10 * Math.max(0, capsHeld(f) - 1);
+const troopCap = f => f === 'neutral' ? 1e9 : f === 'umbral' ? 220 : (has(f, 'mando') ? ARMY_SIZE_T : ARMY_SIZE) + capBonus(f);
 const armySize = troopCap;
 const troopsOf = f => { let n = 0; for (const a of state.armies) if (a.f === f) n += count(a.u); return n; };
 const troopsQueued = f => { let n = 0; for (const p of state.provs) if (p.owner === f) for (const q of p.queue) if (q.kind === 'unit') n += q.n; return n; };
@@ -5680,7 +5683,7 @@ function renderBar() {
   const troops = Math.round(state.armies.filter(a => a.f === me).reduce((s, a) => s + count(a.u), 0));
   const tile = (art, lbl, val, inc, tip, c) => `<div class="rt" title="${tip}" style="--c:${c}">${RESIMG[art] ? `<span class="art med"><img src="${RESIMG[art]}" alt=""></span>` : `<span class="art med svg"><svg><use href="#a-${art}"/></svg></span>`}<span class="lbl">${lbl}</span><span class="val">${val}${typeof inc === 'string' ? `<i>${inc}</i>` : inc === null ? '' : `<i class="${inc < 0 ? 'neg' : ''}">${inc >= 0 ? '+' : ''}${Math.round(inc * 4)}/día</i>`}</span></div>`;
   const RORD = ['oro', 'grano', 'madera', 'hierro', 'piedra'];
-  const resHtml = RORD.map(k => tile(k, RES_N[k], Math.floor(fs.res[k]), inc[k], `${RES_N[k]}: ${inc[k] >= 0 ? '+' : ''}${Math.round(inc[k] * 4)} por día`, RES_C[k])).join('') + tile('tropas', 'Tropas', `${troops}/${troopCap(me)}`, `${armiesOf(me)}/${armyCap(me)} ejérc.`, `Tropas de todo el reino: ${troops} de ${troopCap(me)}${has(me, 'mando') ? '' : ' (100 con Estado mayor)'}. Ejércitos: ${armiesOf(me)} de ${armyCap(me)} (5 + 2 por ciudad).`, '#b0453a');
+  const resHtml = RORD.map(k => tile(k, RES_N[k], Math.floor(fs.res[k]), inc[k], `${RES_N[k]}: ${inc[k] >= 0 ? '+' : ''}${Math.round(inc[k] * 4)} por día`, RES_C[k])).join('') + tile('tropas', 'Tropas', `${troops}/${troopCap(me)}`, `${armiesOf(me)}/${armyCap(me)} ejérc.`, `Tropas de todo el reino: ${troops} de ${troopCap(me)}${has(me, 'mando') ? '' : ' (+25 con Estado mayor)'}; +10 por cada capital conquistada${capBonus(me) ? ` (ahora +${capBonus(me)})` : ''}. Ejércitos: ${armiesOf(me)} de ${armyCap(me)} (5 + 2 por ciudad).`, '#b0453a');
   const resEl = document.getElementById('res'); if (resEl.__h !== resHtml) { resEl.__h = resHtml; resEl.innerHTML = resHtml; }
   const d = Math.floor(state.time / 24) + 1, h = Math.floor(state.time % 24);
   document.getElementById('clock').innerHTML = `<b>Día ${d}</b><span>${String(h).padStart(2, '0')}:00 · ${h >= 6 && h < 20 ? 'día' : 'noche'}</span>`;
