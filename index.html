@@ -1888,7 +1888,7 @@ function depart(a) {
   if (!P(a.at).sea && !nx.sea && shipN(a.u) > 0.01 && landN(a.u) > 0.01) {
     const s = zero(); for (const k of SHIPU) { s[k] = a.u[k]; a.u[k] = 0; } newArmy(a.f, a.at, s).xp = a.xp || 0;
   }
-  a.from = a.at; a.to = a.path.shift(); a.at = null; a.prog = 0;
+  a.lastFrom = a.at; a.from = a.at; a.to = a.path.shift(); a.at = null; a.prog = 0;
 }
 function splitArmy(a, fr) {
   if (!armyRoom(a.f)) return null;
@@ -1921,7 +1921,7 @@ function findMeets() {
   for (const l of E.values()) {
     if (l.length < 2) continue;
     for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
-      const a = l[i], b = l[j]; if (!hostile(a.f, b.f) || a.meet || b.meet) continue;
+      const a = l[i], b = l[j]; if (!hostile(a.f, b.f) || a.meet || b.meet || a.noMeet > state.time || b.noMeet > state.time) continue;
       if (seaLeg(a) !== seaLeg(b)) continue; // barcos y tropas no chocan entre sí
       const pa = a.from < a.to ? a.prog : 1 - a.prog, pb = b.from < b.to ? b.prog : 1 - b.prog;
       if (Math.abs(pa - pb) < 0.06) { a.meet = b.id; b.meet = a.id; }
@@ -1929,6 +1929,22 @@ function findMeets() {
   }
 }
 const seaLeg = a => a.from >= NL || a.to >= NL;
+// Retirada (Emiliano 2026-12-08): salir de una batalla, un asedio o un choque en el camino. La retaguardia paga un 10 % de bajas y la moral cae.
+const inCombat = a => !!a && (!!a.meet || (a.at !== null && (armiesAt(a.at).some(b => hostile(a.f, b.f)) || (a.f !== P(a.at).owner && canAttack(a.f, P(a.at))))));
+function retreatTarget(a) {
+  const from = a.at, opts = GEO.adj[from].filter(n => n < NL && canEnter(a.f, a.u, P(n)) && !armiesAt(n).some(b => hostile(a.f, b.f)));
+  const sc = n => (P(n).owner === a.f ? 0 : passable(a.f, P(n)) && !canAttack(a.f, P(n)) ? 1 : 3) + (n === a.lastFrom ? -0.5 : 0);
+  opts.sort((x, y) => sc(x) - sc(y)); return opts.length && sc(opts[0]) < 3 ? opts[0] : (opts[0] ?? -1);
+}
+function retreat(a) {
+  if (!inCombat(a)) return false;
+  const hot = !!a.meet || armiesAt(a.at ?? -1).some(b => hostile(a.f, b.f));
+  if (a.meet) { const b = state.armies.find(x => x.id === a.meet); if (b) b.meet = null; a.meet = null; [a.from, a.to] = [a.to, a.from]; a.prog = 1 - a.prog; a.path = []; }
+  else { const t = retreatTarget(a); if (t < 0) return false; a.path = [t]; a.emb = null; depart(a); }
+  a.ord = []; a.noMeet = state.time + 3;
+  if (hot) { for (const k of UT) a.u[k] *= 0.9; a.mor = Math.max(0.3, (a.mor ?? 1) - 0.2); }
+  return true;
+}
 function stepMove(dt) {
   findMeets();
   for (const a of state.armies) {
@@ -2699,6 +2715,7 @@ function runCmd(f, c) {
   const Pm = id => { const p = state.provs[id]; return p && p.owner === f ? p : null; };
   switch (c.k) {
     case 'move': { const a = A(c.a); if (!a) return false; if (c.chain && (a.at === null || a.path.length || (a.ord && a.ord.length))) { a.ord = a.ord || []; if (a.ord.length >= 8) return false; a.ord.push(c.dest); return true; } a.ord = []; return orderMove(a, c.dest); }
+    case 'retreat': { const a = A(c.a); return !!a && retreat(a); }
     case 'stop': { const a = A(c.a); if (!a) return false; a.path = []; a.ord = []; return true; }
     case 'rename': { const a = A(c.a), n = String(c.n || '').replace(/[<>]/g, '').trim().slice(0, 32); if (!a) return false; a.name = n || autoArmyName(f); return true; }
     case 'clearord': { const a = A(c.a); if (!a) return false; a.ord = []; return true; }
@@ -5625,7 +5642,7 @@ function renderSel() {
       ${vetHtml(a)}
       ${shipN(a.u) >= 0.5 ? `<p class="hint">Flota: lleva ${Math.floor(capOf(a.u))} tropas${landN(a.u) > capOf(a.u) + 0.01 ? ` · <b class="warn">sobran ${Math.ceil(landN(a.u) - capOf(a.u))}</b>${has(me, 'embarque') ? ' (irán embarcadas, más lento)' : ''}` : ''}.</p>` : ''}
       ${pendingWar ? `<div class="warbox">En ${rel(me, pendingWar.f).st === 'alianza' ? 'alianza' : 'paz'} con ${esc(F[pendingWar.f].name)}. ¿Declarar la guerra para entrar en ${esc(P(pendingWar.dest).name)}? <button class="gbtn red" data-act="warmove">Declarar y marchar</button><button class="gbtn" data-act="nowar">Cancelar</button></div>` : `<p class="hint">Clic o clic derecho en el mapa para enviarlo.</p>`}`;
-    cmds = cmdTile('ainfo', 'help', 'Ficha', 'Información completa del ejército: tropas, general, fuerza, batallas') + cmdTile('split', 'split', 'Dividir', `Separa la mitad de las tropas${armyRoom(me) ? '' : ' · llegaste al límite de ' + armyCap(me) + ' ejércitos'}`, a.at === null || !armyRoom(me)) + (() => { const mates = a.at === null ? [] : state.armies.filter(x => x.f === me && x.id !== a.id && x.at === a.at && !x.path.length); const room = armySize(me) - count(a.u), ok = mates.some(x => count(x.u) <= room + 0.01); return cmdTile('mergehere', 'split', mates.length ? `Unir (${mates.length + 1})` : 'Unir', !mates.length ? 'No hay otro ejército tuyo detenido en esta provincia' : ok ? `Suma a este ejército los otros ${mates.length} que están en ${esc(P(a.at).name)}, hasta ${armySize(me)} tropas` : `Juntos superan el máximo de ${armySize(me)} tropas`, !mates.length || !ok || !!a.path.length); })() + cmdTile('chain', 'chain', chainMode ? 'Encadenar ✓' : 'Encadenar', 'Suma destinos en orden: marcha, toma la provincia y sigue con la siguiente. En la compu también con Mayús + clic', false, chainMode) + cmdTile('stop', 'stop', 'Detener', 'Cancela la marcha y las órdenes encadenadas', !(a.path.length || a.at === null || (a.ord && a.ord.length))) + cmdTile('eng', 'cat', 'Asedio', `Construir una máquina de asedio (${Object.entries(ENG_COST).map(([k, v]) => v + ' ' + RES_N[k].toLowerCase()).join(', ')}, ${ENG_TIME} h). Acortan los asedios a ciudades amuralladas y pegan más fuerte contra murallas, pero el ejército marcha un 20 % más lento.${engBlock(a) ? ' · ' + engBlock(a) : ''}`, !!engBlock(a)) + cmdTile('center', 'target', 'Centrar', 'Centra la cámara en el ejército') + cmdTile('nextarmy', 'next', 'Siguiente', 'Selecciona otro de tus ejércitos') + cmdTile('desel', 'close', 'Soltar', 'Deja de seleccionar (Esc)');
+    cmds = cmdTile('ainfo', 'help', 'Ficha', 'Información completa del ejército: tropas, general, fuerza, batallas') + cmdTile('split', 'split', 'Dividir', `Separa la mitad de las tropas${armyRoom(me) ? '' : ' · llegaste al límite de ' + armyCap(me) + ' ejércitos'}`, a.at === null || !armyRoom(me)) + (() => { const mates = a.at === null ? [] : state.armies.filter(x => x.f === me && x.id !== a.id && x.at === a.at && !x.path.length); const room = armySize(me) - count(a.u), ok = mates.some(x => count(x.u) <= room + 0.01); return cmdTile('mergehere', 'split', mates.length ? `Unir (${mates.length + 1})` : 'Unir', !mates.length ? 'No hay otro ejército tuyo detenido en esta provincia' : ok ? `Suma a este ejército los otros ${mates.length} que están en ${esc(P(a.at).name)}, hasta ${armySize(me)} tropas` : `Juntos superan el máximo de ${armySize(me)} tropas`, !mates.length || !ok || !!a.path.length); })() + cmdTile('chain', 'chain', chainMode ? 'Encadenar ✓' : 'Encadenar', 'Suma destinos en orden: marcha, toma la provincia y sigue con la siguiente. En la compu también con Mayús + clic', false, chainMode) + (inCombat(a) ? cmdTile('retreat', 'next', 'Retirada', `Sale del combate hacia ${a.meet ? 'atrás por el camino' : (() => { const t = retreatTarget(a); return t >= 0 ? esc(P(t).name) : 'ningún lado: no hay salida libre'; })()}. Si hay enemigos, la retaguardia pierde el 10 % y baja la moral`, !a.meet && retreatTarget(a) < 0) : '') + cmdTile('stop', 'stop', 'Detener', 'Cancela la marcha y las órdenes encadenadas', !(a.path.length || a.at === null || (a.ord && a.ord.length))) + cmdTile('eng', 'cat', 'Asedio', `Construir una máquina de asedio (${Object.entries(ENG_COST).map(([k, v]) => v + ' ' + RES_N[k].toLowerCase()).join(', ')}, ${ENG_TIME} h). Acortan los asedios a ciudades amuralladas y pegan más fuerte contra murallas, pero el ejército marcha un 20 % más lento.${engBlock(a) ? ' · ' + engBlock(a) : ''}`, !!engBlock(a)) + cmdTile('center', 'target', 'Centrar', 'Centra la cámara en el ejército') + cmdTile('nextarmy', 'next', 'Siguiente', 'Selecciona otro de tus ejércitos') + cmdTile('desel', 'close', 'Soltar', 'Deja de seleccionar (Esc)');
   } else if (selProv >= 0) {
     const p = P(selProv), mine = p.owner === me, pr = provProd(p), dep = DEPOSITS[p.id];
     if (!known(p.id)) { selEl.innerHTML = `<div class="portrait" style="--fc:#3a3026">${ico('help', 'big')}<span class="plabel">?</span></div><div class="sinfo"><div class="ttl"><h2>Tierra sin explorar</h2><p>Nadie de tu reino ha llegado hasta aquí. Envía un ejército cerca o construye una atalaya para descubrirla.</p></div></div><div class="cmds"></div>`; selEl.dataset.k = 'u' + p.id; return; }
@@ -5916,6 +5933,7 @@ document.addEventListener('click', ev => {
   if (act === 'nextarmy') { const mine = state.armies.filter(x => x.f === me); if (mine.length) { const i = mine.findIndex(x => x.id === selArmy); const n = mine[(i + 1) % mine.length]; selArmy = n.id; const [px, py] = dpos(n); centerOn(px, py); } }
   if (act === 'eng' && a) { const why = cmd({ k: 'eng', a: a.id }); toast(why || `Los carpinteros empiezan una máquina de asedio: lista en ${ENG_TIME} h si el ejército no se mueve.`, why ? 'bad' : 'me'); }
   if (act === 'split' && a) { if (a.at !== null) { const n = cmd({ k: 'split', a: a.id }); if (n && n.id) selArmy = n.id; } }
+  if (act === 'retreat' && a) { const ok = cmd({ k: 'retreat', a: a.id }); toast(ok ? `${esc(a.name || 'El ejército')} se retira` : 'No hay por dónde retirarse', ok ? 'me' : 'bad'); if (ok) SND.play('march'); }
   if (act === 'stop' && a) { for (const x of selGroup.length ? groupArmies() : [a]) cmd({ k: 'stop', a: x.id }); }
   if (act === 'mergehere' && a && a.at !== null) { const ids = [a.id].concat(state.armies.filter(x => x.f === state.player && x.id !== a.id && x.at === a.at && !x.path.length).sort((x, y) => count(y.u) - count(x.u)).map(x => x.id)); const n = cmd({ k: 'merge', ids }); toast(n ? `Ejércitos unidos: ${Math.round(count(a.u))} tropas` : 'No se pudieron unir: superan el máximo de tropas', 'me'); SND.play('select'); }
   if (act === 'merge' && selGroup.length) { const n = cmd({ k: 'merge', ids: groupArmies().map(x => x.id) }); selGroup = selGroup.filter(id => state.armies.some(x => x.id === id)); if (selGroup.length < 2) { selArmy = selGroup[0] ?? selArmy; selGroup = []; } toast(n ? 'Ejércitos unidos.' : 'Solo se unen los ejércitos detenidos en la misma provincia.', n ? 'me' : 'bad'); }
