@@ -3592,15 +3592,27 @@ let ROADS = { sig: '', list: [] }, ROADIM = null;
 function buildRoads() {
   const edges = roadEdges(), sig = ROADE.sig;
   if (sig === ROADS.sig) return ROADS.list;
-  const list = [];
+  const list = [], TC = { montana: 4, colina: 1.8, bosque: 1.3, pantano: 1.6, ceniza: 1.4 };
+  const cost = (x, y) => { const id = provAt(x, y); return id < 0 ? 40 : (TC[SEEDS[id][3]] || 1); };
   for (const [key, [ia, ib]] of edges) {
-    const rng = mulberry32((ia * 7919 + ib * 104729) ^ WSEED), A = P(ia), B = P(ib), ax = A.x, ay = A.y, bx = B.x, by = B.y, L = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / L, ny = (bx - ax) / L, w1 = (rng() - 0.5) * L * 0.22, w2 = (rng() - 0.5) * L * 0.22;
-    const c1 = [ax + (bx - ax) * 0.33 + nx * w1, ay + (by - ay) * 0.33 + ny * w1], c2 = [ax + (bx - ax) * 0.66 + nx * w2, ay + (by - ay) * 0.66 + ny * w2];
-    const p2 = new Path2D(); p2.moveTo(ax, ay); p2.bezierCurveTo(c1[0], c1[1], c2[0], c2[1], bx, by);
-    list.push({ bz: [ax, ay, c1[0], c1[1], c2[0], c2[1], bx, by], len: L, seed: rng(), path: p2, ids: [ia, ib], x0: Math.min(ax, bx, c1[0], c2[0]), y0: Math.min(ay, by, c1[1], c2[1]), x1: Math.max(ax, bx, c1[0], c2[0]), y1: Math.max(ay, by, c1[1], c2[1]) });
+    const rng = mulberry32((ia * 7919 + ib * 104729) ^ WSEED), A = P(ia), B = P(ib), ax = A.x, ay = A.y, bx = B.x, by = B.y, L = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / L, ny = (bx - ax) / L;
+    // camino sinuoso: curvas suaves + esquiva agua, montañas y bosques buscando el paso más llano
+    const n = Math.max(6, Math.round(L / 7)), amp = Math.min(L * 0.08, 26), f1 = 1 + rng() * 1.5, f2 = 3 + rng() * 3, p1 = rng() * 6.3, p2 = rng() * 6.3, off = new Float32Array(n + 1);
+    let prev = 0;
+    for (let i = 1; i < n; i++) { const t = i / n, env = Math.sin(Math.PI * t), wob = (Math.sin(t * f1 * 6.283 + p1) * amp + Math.sin(t * f2 * 6.283 + p2) * amp * 0.35) * env, cx = ax + (bx - ax) * t, cy = ay + (by - ay) * t;
+      let best = 1e9, bo = 0; const lim = 30 * env;
+      for (let o = -lim; o <= lim + 0.01; o += 5) { const v = cost(cx + nx * (wob + o), cy + ny * (wob + o)) * 10 + Math.abs(o - prev) * 0.5 + Math.abs(o) * 0.08; if (v < best) { best = v; bo = o; } }
+      prev = bo; off[i] = wob + bo; }
+    for (let it = 0; it < 3; it++) for (let i = 1; i < n; i++) off[i] = (off[i - 1] + off[i] * 2 + off[i + 1]) / 4;
+    const pts = []; for (let i = 0; i <= n; i++) { const t = i / n; pts.push([ax + (bx - ax) * t + nx * off[i], ay + (by - ay) * t + ny * off[i]]); }
+    const pth = new Path2D(); pth.moveTo(ax, ay); for (let i = 1; i < n; i++) { const [x, y] = pts[i], [x2, y2] = pts[i + 1]; pth.quadraticCurveTo(x, y, (x + x2) / 2, (y + y2) / 2); } pth.lineTo(bx, by);
+    const cum = [0]; for (let i = 1; i <= n; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    list.push({ pts, cum, len: cum[n], seed: rng(), path: pth, ids: [ia, ib], x0, y0, x1, y1 });
   }
   ROADS = { sig, list }; return list;
 }
+const roadPt = (r, t) => { const d = t * r.len, c = r.cum; let i = 1; while (i < c.length - 1 && c[i] < d) i++; const u = (d - c[i - 1]) / ((c[i] - c[i - 1]) || 1), a = r.pts[i - 1], b = r.pts[i]; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, b[0] - a[0]]; };
 function drawRoads(k, vx0, vy0, vx1, vy1) {
   if (k < 0.7 || typeof ROADTEX === 'undefined') return;
   if (!ROADIM) { ROADIM = new Image(); ROADIM.src = ROADTEX; }
@@ -3615,17 +3627,16 @@ function drawRoads(k, vx0, vy0, vx1, vy1) {
 }
 // viajeros en los caminos (provisorios hasta tener los sprites de Emiliano): pocos, cada tanto
 function roadFolk(c, vis, k) {
-  const now = performance.now() / 1000, s = 0.9 / Math.sqrt(k);
+  const now = performance.now() / 1000, s = 2.6 / Math.sqrt(k);
   for (const r of vis) {
-    if (r.seed > 0.35) continue; // solo algunos caminos tienen tránsito
-    const per = r.len / 3 + 40, ph = ((now + r.seed * 997) / per) % 1; if (ph > 0.45) continue; // pasa uno y después un rato vacío
-    let t = ph / 0.45; const back = r.seed < 0.17; if (back) t = 1 - t;
-    const [x0, y0, x1, y1, x2, y2, x3, y3] = r.bz, u = 1 - t, bx = (a, b2, c2, d) => u * u * u * a + 3 * u * u * t * b2 + 3 * u * t * t * c2 + t * t * t * d;
-    const x = bx(x0, x1, x2, x3), y = bx(y0, y1, y2, y3), face = (back ? -1 : 1) * (x3 >= x0 ? 1 : -1), fade = Math.min(1, t * 8, (1 - t) * 8);
-    c.save(); c.globalAlpha = 0.9 * fade; c.translate(x, y); c.scale(face, 1);
-    if (r.seed < 0.12) { // carreta con buey
+    if (r.seed > 0.5) continue; // solo algunos caminos tienen tránsito
+    const per = r.len / 3 + 40, ph = ((now + r.seed * 997) / per) % 1; if (ph > 0.6) continue; // pasa uno y después un rato vacío
+    let t = ph / 0.6; const back = r.seed < 0.25; if (back) t = 1 - t;
+    const [x, y, dx] = roadPt(r, t), face = (back ? -1 : 1) * (dx >= 0 ? 1 : -1), fade = Math.min(1, t * 8, (1 - t) * 8);
+    c.save(); c.globalAlpha = fade; c.translate(x, y); c.scale(face, 1);
+    if (r.seed < 0.3) { // carreta con buey
       c.fillStyle = 'rgba(30,20,10,0.25)'; c.beginPath(); c.ellipse(0, s * 0.9, s * 2.2, s * 0.45, 0, 0, 7); c.fill();
-      c.fillStyle = '#6b4a2a'; c.fillRect(-s * 1.8, -s * 0.6, s * 2.2, s * 1.1); c.fillStyle = '#d8c79e'; c.beginPath(); c.ellipse(-s * 0.7, -s * 0.7, s * 1.1, s * 0.7, 0, Math.PI, 0); c.fill();
+      c.strokeStyle = '#24170c'; c.lineWidth = s * 0.3; c.strokeRect(-s * 1.8, -s * 0.6, s * 2.2, s * 1.1); c.fillStyle = '#6b4a2a'; c.fillRect(-s * 1.8, -s * 0.6, s * 2.2, s * 1.1); c.fillStyle = '#d8c79e'; c.beginPath(); c.ellipse(-s * 0.7, -s * 0.7, s * 1.1, s * 0.7, 0, Math.PI, 0); c.fill();
       c.fillStyle = '#3a2614'; c.beginPath(); c.arc(-s * 1.2, s * 0.6, s * 0.45, 0, 7); c.arc(s * 0.1, s * 0.6, s * 0.45, 0, 7); c.fill();
       const st = Math.sin(now * 6 + r.seed * 50) * s * 0.15; c.fillStyle = '#5a3d22'; c.fillRect(s * 0.6, -s * 0.4, s * 1.3, s * 0.8); c.fillRect(s * 0.7, s * 0.3 + st, s * 0.2, s * 0.5); c.fillRect(s * 1.5, s * 0.3 - st, s * 0.2, s * 0.5); c.fillRect(s * 1.7, -s * 0.6, s * 0.5, s * 0.5);
     } else { // dos caminantes
