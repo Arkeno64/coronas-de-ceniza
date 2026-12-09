@@ -4173,7 +4173,7 @@ function roadFolk(c, vis, k) {
     c.restore();
   }
 }
-// v111 (Emiliano 2026-12-09): fronteras entre reinos con las mismas murallas de las ciudades (czWall + czTower,
+// v116 (Emiliano 2026-12-09): bordes de provincias amuralladas con las mismas murallas de las ciudades (czWall + czTower,
 // piedra y conos del edificio central de la capital, texturas de muro). Cada reino levanta su propio muro, un poco hacia adentro.
 const FRONT_WALLS = true, FW_MINK = 0.75, FW_H = 3.2, FW_T = 1.5, FW_TOWER = 16;
 let FW_MODE = 'una'; // 'una': un solo muro sobre la frontera (del reino del jugador, si no del reino más chico); 'doble': cada reino el suyo
@@ -4196,10 +4196,11 @@ function realmWallStyle(f) {
 function realmWalls(c, edges, k) {
   const own = id => id < NL ? P(id).owner : 'neutral', items = [], tex = k >= 1.6; // de lejos sin textura: repintar el fondo al hacer zoom sale mucho más barato
   for (const e of edges) {
-    const fa = own(e.a), fb = own(e.b), pick = fa === 'neutral' ? 1 : fb === 'neutral' ? 0 : fa === state.player ? 0 : fb === state.player ? 1 : owned(fa).length <= owned(fb).length ? 0 : 1;
+    const fa = own(e.a), fb = own(e.b), wl = id => id < NL && own(id) !== 'neutral' && P(id).b.muro > 0, wa = wl(e.a), wb = wl(e.b);
+    const pick = wa && !wb ? 0 : wb && !wa ? 1 : fa === state.player ? 0 : fb === state.player ? 1 : owned(fa).length <= owned(fb).length ? 0 : 1;
     const FW_OFF = FW_MODE === 'doble' ? 1.7 : 0;
     for (const side of [0, 1]) {
-      if (FW_MODE !== 'doble' && side !== pick) continue;
+      if (FW_MODE !== 'doble' ? side !== pick : !(side ? wb : wa)) continue;
       const me = side ? e.b : e.a, other = side ? e.a : e.b, f = own(me); if (f === 'neutral' || !known(me)) continue;
       const S = realmWallStyle(f); if (!S) continue;
       const Q = P(me), pts = e.pts, n = pts.length; if (n < 2) continue;
@@ -4230,13 +4231,15 @@ function realmWalls(c, edges, k) {
 }
 function drawBorders(k, vx0, vy0, vx1, vy1) {
   const c = ctx, own = state.provs.map(p => p.owner), inner = [], realm = [], sel = [];
+  const wallE = FRONT_WALLS ? sharedWallPts().filter(o => !o.broken && !(o.x1 < vx0 || o.x0 > vx1 || o.y1 < vy0 || o.y0 > vy1) && (known(o.e.a) || known(o.e.b))).map(o => o.e) : [];
   for (const e of BORD) { if (e.x1 < vx0 || e.x0 > vx1 || e.y1 < vy0 || e.y0 > vy1) continue; if (!known(e.a) && !known(e.b)) continue;
     if (e.a === selProv || e.b === selProv) sel.push(e); if (SHARED_SET.has(e)) continue; if (own[e.a] !== own[e.b]) realm.push(e); else inner.push(e); }
   c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
   c.setLineDash([3.2 / Math.sqrt(k), 2.6 / Math.sqrt(k)]); c.lineWidth = Math.max(0.5, 1.15 / Math.sqrt(k)); c.strokeStyle = 'rgba(58,40,22,0.55)'; for (const e of inner) c.stroke(e.path); c.setLineDash([]);
-  if (FRONT_WALLS && FW_ZOOM && k >= FW_MINK && realm.length) { clearTimeout(FW_T0); FW_T0 = setTimeout(() => { BASE.dirty = true; needFrame = true; }, 160); }
-  const fw = FRONT_WALLS && !FW_ZOOM && k >= FW_MINK && realmWalls(c, realm, k);
-  if (!fw) { c.lineWidth = Math.max(0.9, 3.2 / Math.sqrt(k)); c.strokeStyle = 'rgba(244,234,208,0.5)'; for (const e of realm) c.stroke(e.path);
+  if (FRONT_WALLS && FW_ZOOM && k >= FW_MINK && wallE.length) { clearTimeout(FW_T0); FW_T0 = setTimeout(() => { BASE.dirty = true; needFrame = true; }, 160); }
+  // murallas por provincia (Emiliano 2026-12-09: «por provincia, como antes»): solo en los bordes de provincias amuralladas, con el muro de las ciudades
+  if (FRONT_WALLS && !FW_ZOOM && k >= FW_MINK) realmWalls(c, wallE, k); else if (FRONT_WALLS && FW_ZOOM && k >= FW_MINK) realm.push(...wallE.filter(e => own[e.a] !== own[e.b]));
+  { c.lineWidth = Math.max(0.9, 3.2 / Math.sqrt(k)); c.strokeStyle = 'rgba(244,234,208,0.5)'; for (const e of realm) c.stroke(e.path);
   c.lineWidth = Math.max(0.6, 1.9 / Math.sqrt(k)); c.strokeStyle = 'rgba(46,30,16,0.9)'; for (const e of realm) c.stroke(e.path); }
   if (sel.length) { c.lineWidth = Math.max(1, 3 / Math.sqrt(k)); c.strokeStyle = '#f1c75b'; for (const e of sel) c.stroke(e.path); }
   c.restore();
@@ -5725,7 +5728,7 @@ function sharedWallPts() {
   SHARED_KEY = key; SHARED_WALLS = []; SHARED_SET = new Set();
   const walled = state.provs.map(p => p.owner !== 'neutral' && p.b.muro > 0);
   for (const e of BORD) { if (e.a >= NL || e.b >= NL) continue; const A = P(e.a), B = P(e.b), same = A.owner === B.owner;
-    if (same ? !(walled[e.a] && walled[e.b]) : (FRONT_WALLS || !(walled[e.a] || walled[e.b]))) continue; // prueba: entre reinos va la muralla de frontera
+    if (same ? !(walled[e.a] && walled[e.b]) : !(walled[e.a] || walled[e.b])) continue;
     const broken = [A, B].filter(q => walled[q.id]).every(q => q.breach);
     // remuestreo cada 2 unidades: puntos con normal para almenas y torres
     const R = []; let carry = 0;
@@ -5761,7 +5764,7 @@ function drawSharedWalls(k, vx0, vy0, vx1, vy1) {
   const towerEvery = Math.max(12, Math.round(22 / Math.sqrt(k)));
   const ok = walls.filter(o => !o.broken), brk = walls.filter(o => o.broken);
   if (brk.length) wallRuins(c, brk, w, towerEvery);
-  walls = ok; if (!walls.length) { c.restore(); return; }
+  walls = FRONT_WALLS && k >= FW_MINK ? [] : ok; // de cerca las enteras van con el muro de las ciudades en el fondo if (!walls.length) { c.restore(); return; }
   if (WALLSTYLE === 1) { // A: muralla almenada vista desde arriba, con torres redondas
     c.translate(w * 0.3, w * 0.45); c.lineWidth = w * 1.5; c.strokeStyle = 'rgba(30,22,14,0.45)'; for (const o of walls) c.stroke(o.e.path); c.setTransform(c.getTransform().translate(-w * 0.3, -w * 0.45));
     c.lineWidth = w * 1.25; c.strokeStyle = '#4a3f30'; for (const o of walls) c.stroke(o.e.path);
