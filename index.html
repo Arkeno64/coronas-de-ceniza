@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Valdmora</title><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Coronas"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Valdmora</title><script>var VALD_VER="v117";</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Coronas"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
 window.PWA = (() => {
   let prompt = null;
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -671,7 +671,7 @@ body.tfull #drawerBody{gap:10px}
 .yfirma .ylogo::after{content:'';width:.3em;height:.3em;border-radius:50%;background:#c8ff3c;margin:0 0 0 .06em;align-self:flex-end;transform:translateY(-.08em);order:1}
 .yfirma .ylogo em{order:2;font-style:normal;font-weight:500;font-size:.62em;letter-spacing:.04em;margin-left:.35em;color:rgba(244,243,238,.7)}
 a.ylogo:hover{color:#fff}a.ylogo:hover::after{background:#d8ff70}
-.ovmenu .yfirma{position:fixed}#boot .yfirma,#genload .yfirma{position:fixed}
+.ovmenu .yfirma{position:fixed} /* versión del juego (Emiliano 2026-12-09): letra muy chica abajo a la izquierda del menú */ .vver{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));z-index:4;font:500 10px/1 ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;letter-spacing:.04em;color:rgba(244,243,238,.42);pointer-events:none;user-select:none;text-shadow:0 1px 3px rgba(0,0,0,.8)} #boot .yfirma,#genload .yfirma{position:fixed}
 @media (max-width:760px){.ovmenu .yfirma{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 74px);gap:8px;font-size:10.5px}.ovmenu .yfirma .ylogo{font-size:15px}}
 
 [data-act=mergehere] svg,[data-act=merge] svg{transform:rotate(180deg)}
@@ -7320,7 +7320,7 @@ function showStart() {
     <nav class="mmlist">${items.map((it, i) => `<button class="mmbtn${i === 0 ? ' prime' : ''}" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b>${it[0] === 'contBtn' || it[0] === 'mpBackBtn' ? `<small>· ${esc(it[2])}</small>` : ''}${it[3] ? '<span class="mmchev">›</span>' : ''}</button>`).join('')}</nav>
     <div id="mmGames" class="mmgames" hidden></div>
     <p class="mmfoot">Flechas para moverte · Enter para elegir</p></div>
-  <div class="mmshields">${FIDS.filter(f => f !== 'umbral').map(f => `<button class="mmsh" data-f="${f}" title="${esc(F[f].name)}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}</div><div class="yfirma"><small class="ycopy">© 2026 Yumio Games</small><s class="ysep" aria-hidden="true"></s><a class="ylogo" href="https://yumiodesign.com" target="_blank" rel="noopener" aria-label="Yumio Games">yumio<em>games</em></a></div>`;
+  <div class="mmshields">${FIDS.filter(f => f !== 'umbral').map(f => `<button class="mmsh" data-f="${f}" title="${esc(F[f].name)}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}</div><div class="yfirma"><small class="ycopy">© 2026 Yumio Games</small><s class="ysep" aria-hidden="true"></s><a class="ylogo" href="https://yumiodesign.com" target="_blank" rel="noopener" aria-label="Yumio Games">yumio<em>games</em></a></div><small class="vver" aria-label="Versión">${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
   ov.querySelectorAll('.mmsh').forEach(b => b.addEventListener('click', () => { SND.play('click'); showLore(b.dataset.f); }));
   // partidas "minimizadas" abajo: la partida guardada y las partidas por turnos en curso
