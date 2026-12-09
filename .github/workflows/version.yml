@@ -1,0 +1,26 @@
+# Versión visible en el menú: al fusionar en main, toma el "vNNN" del título del commit
+# (por ejemplo "v117: versión en el menú (#30)") y lo escribe en VALD_VER de index.html.
+name: Versión del menú
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Actualizar VALD_VER
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          VER=$(printf '%s' "$MSG" | head -n1 | grep -oE '^v[0-9]+' || true)
+          if [ -z "$VER" ]; then echo "El commit no empieza con vNNN, no se cambia la versión"; exit 0; fi
+          CUR=$(grep -oE 'var VALD_VER="v[0-9]+"' index.html | head -n1 | grep -oE 'v[0-9]+' || true)
+          if [ "$CUR" = "$VER" ]; then echo "Ya está en $VER"; exit 0; fi
+          sed -i "0,/var VALD_VER=\"v[0-9]*\"/s//var VALD_VER=\"$VER\"/" index.html
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Versión del menú: $VER [skip ci]"
+          git push
