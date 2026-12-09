@@ -847,6 +847,8 @@ const PACES = {
 const paceOf = () => PACES[(state && state.opt && state.opt.pace) || 'estandar'] || PACES.estandar;
 const endHour = () => paceOf().end * 24;
 const PRESTIGE_LEAD = 1.25;  // y la más difícil: hay que superar al segundo por un 25 %
+// pasado el día final, la ventaja que se pide baja hasta 0 en un 10 % más de días (300 → día 330), así la partida siempre termina
+const prestigeLead = () => 1 + (PRESTIGE_LEAD - 1) * Math.max(0, 1 - (state.time - endHour()) / (endHour() * 0.1));
 
 const F = {
   aldric:  { name: 'Casa Aldric', race: 'marcas', people: 'Hombres de las Marcas', rgb: [42, 78, 140], adv: '+25 % grano y caballería un 30 % más barata.', diff: 'Dificultad: media. Corazón de Valdmora, rodeado de vecinos.' },
@@ -1557,7 +1559,12 @@ function worthStars(p) {
 }
 const wonderAt = p => WONDERS.find(k => p.b[k] || queuedBuild(p, k));
 const wonderCount = f => state.provs.reduce((n, p) => n + (p.owner === f ? WONDERS.filter(k => p.b[k] || queuedBuild(p, k)).length : 0), 0);
-const hasWonder = (f, k) => state.provs.some(p => p.owner === f && p.b[k]);
+// quién tiene cada maravilla: se calcula una vez por paso (provProd la consulta en cada provincia y antes recorría todo el mapa cada vez)
+let WOWN = { t: -1, st: null, m: null };
+const hasWonder = (f, k) => {
+  if (WOWN.t !== state.time || WOWN.st !== state) { const m = new Set(); for (const p of state.provs) if (p.owner !== 'neutral') for (const w of WONDERS) if (p.b[w]) m.add(p.owner + '|' + w); WOWN = { t: state.time, st: state, m }; }
+  return WOWN.m.has(f + '|' + k);
+};
 function wonderBlock(p, k) {
   if (!isCity(p)) return 'Solo en ciudades';
   if ((p.pop || 0) < WONDER_POP) return `Necesita ${WONDER_POP} mil habitantes (tiene ${(p.pop || 0).toFixed(1)})`;
@@ -2251,10 +2258,19 @@ function mergeIdle() {
   }
   if (state.armies.some(a => a.merged)) { state.armies = state.armies.filter(a => !a.merged || count(a.u) > 0); state.mergedFlag = true; }
 }
+// ingresos de todos los reinos en una sola pasada por las provincias (antes una pasada por reino en cada paso)
+function incomeAll() {
+  const out = {}, pi = paceOf().inc;
+  for (const f of FIDS) out[f] = { grano: 0, madera: 0, hierro: 0, oro: 0, piedra: 0 };
+  for (const p of state.provs) { const o = out[p.owner]; if (!o) continue; const pr = provProd(p); for (const k of RES) o[k] += pr[k] * pi; }
+  for (const f of FIDS) { const o = out[f]; o.grano -= upkeepOf(f); if (f !== 'umbral') o.oro += roadGold(f) * pi; }
+  return out;
+}
 function stepEconomy(dt) {
+  const INC = incomeAll();
   for (const f of FIDS) {
     const fs = state.factions[f]; if (!fs.alive) continue;
-    const inc = income(f);
+    const inc = INC[f];
     for (const k of RES) fs.res[k] += inc[k] * dt / 6;
     if (fs.res.grano < 0) {
       fs.res.grano = 0;
@@ -2324,7 +2340,7 @@ function closeBattles() {
     try { rec.story = battleStory(b, rec, p); } catch (e) { rec.story = ''; }
     (state.battles || (state.battles = [])).push(rec); if (state.battles.length > 80) state.battles.shift();
     addLog(`${nm}: ${fname(win)} vence a ${lose.map(fname).join(' y ')}. Caen ${rec.dead} hombres.`, 'me', fs);
-    for (const h of humanList()) if (fs.includes(h)) sagaBattle(h, rec);
+    if (lose.length) for (const h of humanList()) if (fs.includes(h)) sagaBattle(h, rec); // batalla de un solo bando: sin capítulo (antes tiraba error)
   }
 }
 // generales que murieron en la batalla: su ejército desapareció mientras peleaba (saga con arco, 2026-12-09)
@@ -3050,7 +3066,7 @@ function checkEnd() {
   }
   if (state.time >= endHour()) {
     const r = ranking(), best = r[0].f;
-    if (r[1] && r[0].pts < r[1].pts * PRESTIGE_LEAD) return null; // sin ventaja clara, la guerra sigue
+    if (r[1] && r[0].pts < r[1].pts * prestigeLead()) return null; // sin ventaja clara, la guerra sigue
     return state.over = { win: best === pl, path: 'prestigio', why: best === pl ? `Pasado el día ${paceOf().end} eres el reino de más prestigio (${r[0].pts} puntos). Victoria por prestigio.` : `Pasado el día ${paceOf().end}, ${F[best].name} supera a todos en prestigio (${r[0].pts} contra tus ${prestige(pl)}).` };
   }
   return null;
@@ -3149,7 +3165,7 @@ function checkEndMP() {
   if (state.time >= endHour()) {
     const sc = {}; for (const t in teams) sc[t] = teams[t].reduce((s, f) => s + prestige(f), 0);
     const ord = Object.keys(sc).sort((a, b) => sc[b] - sc[a]), best = ord[0];
-    if (ord[1] && sc[best] < sc[ord[1]] * PRESTIGE_LEAD) return null;
+    if (ord[1] && sc[best] < sc[ord[1]] * prestigeLead()) return null;
     return endMP(FIDS.filter(f => teamOf(f) === best), `Pasado el día ${paceOf().end}, ${tname(best, teams[best])} ${mpMode() === 'coop' && best === 'H' ? 'acumulan' : 'acumula'} más prestigio (${sc[best]} puntos). Victoria por prestigio.`, 'prestigio');
   }
   return null;
