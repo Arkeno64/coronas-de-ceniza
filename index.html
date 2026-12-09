@@ -589,6 +589,7 @@ img.bimg{border-radius:50%;object-fit:cover;filter:drop-shadow(0 2px 3px rgba(0,
 .saga .sg-h{display:flex;gap:10px;align-items:center;border-bottom:1px solid rgba(90,60,30,.35);padding-bottom:8px;margin-bottom:10px}.saga h3{margin:0;font:700 18px 'IM Fell English SC',Georgia,serif;color:#3a2412}.saga .sg-h p{margin:2px 0 0;font-size:13px;font-style:italic;color:#5a3d20}
 .saga .sg-p{margin:0 0 10px;font-size:15px;line-height:1.45;text-align:justify}.saga .sg-p:first-of-type::first-letter{float:left;font:700 40px/0.9 'IM Fell English SC',Georgia,serif;color:#7a2a18;margin:4px 6px 0 0}
 .saga .sg-p.win{color:#2c2410}.saga .sg-p.loss{color:#5a1e14}.saga .sg-p.reign{font-style:italic}.drawer .saga h4,.saga h4{margin:12px 0 4px!important;color:#3a2412!important;font:700 14px 'IM Fell English SC',Georgia,serif;color:#3a2412}
+.saga .sg-ch{margin:16px 0 8px!important;padding-top:8px;border-top:1px solid rgba(90,60,30,.3);font:700 15px 'IM Fell English SC',Georgia,serif!important;color:#7a2a18!important;text-align:center;letter-spacing:.04em}.saga .sg-ch+.sg-p::first-letter{float:left;font:700 40px/0.9 'IM Fell English SC',Georgia,serif;color:#7a2a18;margin:4px 6px 0 0}.saga .sg-d{font:italic 11px Georgia,serif;color:#8a6a44;white-space:nowrap}.saga .sg-p.arc{font-style:italic;border-left:2px solid rgba(122,42,24,.4);padding-left:10px}.saga .sg-p.war{color:#3a1a0e}.saga .sg-p.calm{color:#4a3a28;font-size:14px}.sg-cast{display:grid;gap:3px;margin:0 0 12px;padding:8px 10px;background:rgba(255,248,225,.35);border:1px solid rgba(90,60,30,.25);border-radius:4px;font-size:13px;line-height:1.35}.sg-c{display:grid;grid-template-columns:118px 1fr;gap:8px}.sg-c b{font:700 12px 'IM Fell English SC',Georgia,serif;color:#5a3d20}.sg-c i{color:#7a5a34;font-size:12px}@media(max-width:560px){.sg-c{grid-template-columns:1fr;gap:0}}
 .sg-b{margin:0;padding-left:18px;font-size:13px}.sg-st{margin:3px 0 8px;font:italic 13px/1.45 'IM Fell English',Georgia,serif;color:#4a3420}.sg-b li{margin:2px 0}.sg-b li.win::marker{color:#4a7a2a}.sg-b li.loss::marker{color:#a33}.saga .linkbtn{color:#7a2a18;font-weight:700}
 .adt{width:100%}.adt th{font-size:11px;text-align:left;opacity:.7;font-weight:600}.adt td{padding:3px 4px}.portrait.aport{cursor:pointer}
 .gopts.pace,.card .gopts.pace{display:grid;grid-template-columns:repeat(3,1fr)}.gopts .wins{margin-top:6px;line-height:1.45;opacity:.85}@media (max-width:760px){.gopts.pace,.card .gopts.pace{grid-template-columns:1fr}}
@@ -2160,7 +2161,7 @@ function stepCombat(dt) {
   }
   // limpiar ejércitos destruidos
   const before = state.armies.length;
-  state.armies = state.armies.filter(a => { for (const k of UT) if (a.u[k] < 0.02) a.u[k] = 0; return count(a.u) >= 0.15; });
+  state.armies = state.armies.filter(a => { for (const k of UT) if (a.u[k] < 0.02) a.u[k] = 0; const ok = count(a.u) >= 0.15; if (!ok && a.gen) { const D = state.deadA || (state.deadA = []); D.push({ id: a.id, gen: a.gen, f: a.f, t: state.time }); if (D.length > 60) D.shift(); } return ok; });
   if (state.armies.length !== before) state.dirty = true;
 }
 // Incursiones neutrales: bandidos y señores libres atacan provincias vecinas mal defendidas
@@ -2268,24 +2269,36 @@ function battleTick(key, p, fa, fb, dead, size, x, y, road, armies) {
   const B = state.btl || (state.btl = {}); let b = B[key];
   if (!b) b = B[key] = { p: p.id, t0: state.time, f: {}, dead: 0, max: 0, x, y, road, gens: {} };
   b.t1 = state.time; b.dead += dead; b.max = Math.max(b.max, size); b.x = x; b.y = y;
-  for (const a of armies) { const g = b.f[a.f] || (b.f[a.f] = { n: 0, start: 0 }); const c = count(a.u); g.n = c; if (!g.start) { g.start = c; g.u = Object.keys(a.u).filter(k => a.u[k] >= 0.5).sort((x, y) => a.u[y] - a.u[x])[0]; } if (a.gen && a.f !== 'neutral') b.gens[a.f] = a.gen; }
+  for (const a of armies) { const g = b.f[a.f] || (b.f[a.f] = { n: 0, start: 0 }); const c = count(a.u); g.n = c; if (!g.start) { g.start = c; g.u = Object.keys(a.u).filter(k => a.u[k] >= 0.5).sort((x, y) => a.u[y] - a.u[x])[0]; } if (a.gen && a.f !== 'neutral') { b.gens[a.f] = a.gen; (b.aid || (b.aid = {}))[a.id] = a.f; } }
 }
 function closeBattles() {
   const B = state.btl; if (!B) return;
   for (const k in B) {
     const b = B[k]; if (state.time - b.t1 < 1.5) continue;
-    delete B[k]; (state.btlDead || (state.btlDead = [])).push(Math.round(b.dead)); if (b.dead < BIG_BATTLE) continue;
+    delete B[k]; (state.btlDead || (state.btlDead = [])).push(Math.round(b.dead));
+    const fell = battleFell(b); if (b.dead < BIG_BATTLE) { smallFell(b, fell); continue; }
     const p = P(b.p), fs = Object.keys(b.f);
     // ganador: quien conserva más de su fuerza inicial
     const left = f => b.f[f].n / Math.max(1, b.f[f].start);
     const win = fs.slice().sort((x, y) => left(y) - left(x))[0], lose = fs.filter(f => f !== win);
     const nm = battleName(p, b.road);
-    const rec = { id: (state.btlN = (state.btlN || 0) + 1), name: nm, p: p.id, x: b.x, y: b.y, t: b.t0, dead: Math.round(b.dead), win, lose, gens: b.gens, size: Math.round(b.max) };
+    const rec = { id: (state.btlN = (state.btlN || 0) + 1), name: nm, p: p.id, x: b.x, y: b.y, t: b.t0, dead: Math.round(b.dead), win, lose, gens: b.gens, fell, size: Math.round(b.max) };
     try { rec.story = battleStory(b, rec, p); } catch (e) { rec.story = ''; }
     (state.battles || (state.battles = [])).push(rec); if (state.battles.length > 80) state.battles.shift();
     addLog(`${nm}: ${fname(win)} vence a ${lose.map(fname).join(' y ')}. Caen ${rec.dead} hombres.`, 'me', fs);
     for (const h of humanList()) if (fs.includes(h)) sagaBattle(h, rec);
   }
+}
+// generales que murieron en la batalla: su ejército desapareció mientras peleaba (saga con arco, 2026-12-09)
+function battleFell(b) {
+  const out = {}, D = state.deadA || [];
+  for (const id in b.aid || {}) { const d = D.find(x => x.id === +id && x.t >= b.t0 - 1); if (d && d.f !== 'neutral') out[d.f] = d.gen; }
+  return out;
+}
+function smallFell(b, fell) {
+  for (const f of humanList()) { const g = fell[f], c = chars(f), r = g && c.gens[g]; if (!r || !r.w || r.fell) continue;
+    r.fell = state.time; const foe = Object.keys(b.f).find(x => x !== f) || 'neutral', A = arcOf(f, foe); if (A) A.fallen.push(genS(g)); grudge(f, foe, `la muerte de ${g}`);
+    saga(f, `${sagaWhen(f)}, ${genS(g)}${r.epi ? ` «${r.epi}»` : ''} cayó en una escaramuza cerca de ${P(b.p).name}. Ni las canciones ni sus ${r.w} ${r.w === 1 ? 'victoria' : 'victorias'} lo salvaron.`.replace(' lo salvaron', isW(g) ? ' la salvaron' : ' lo salvaron'), 'loss'); }
 }
 // mini historia de cada batalla recordada, armada con lo que pasó de verdad (Emiliano 2026-12-06)
 function battleStory(b, rec, p) {
@@ -2322,58 +2335,231 @@ const NAMES = {
   thalyr: { m: ['Aelar', 'Caelith', 'Erevan', 'Faelan', 'Ilthar', 'Lorien', 'Saelor', 'Thalion', 'Vaeril'], w: ['Aerith', 'Elanor', 'Ilyra', 'Lirael', 'Naeris', 'Sylwen', 'Thessia'], s: ['Hoja de Niebla', 'del Sauce', 'Arco Silente', 'la Antigua', 'Voz del Bosque', 'Luz Tenue'] },
   durn: { m: ['Bardin', 'Durgan', 'Grimnar', 'Harrek', 'Korvin', 'Thrain', 'Ulfgar', 'Varrak'], w: ['Brunna', 'Dagna', 'Hilda', 'Kara', 'Sigrun'], s: ['Barba de Piedra', 'Martillo Hondo', 'el Forjador', 'Puño de Roca', 'Yunque Viejo'] },
   myrr: { m: ['Corvo', 'Dario', 'Ezio', 'Lucan', 'Marco', 'Renzo', 'Silvio', 'Teodor'], w: ['Alba', 'Livia', 'Marina', 'Nerea', 'Serena', 'Valeria'], s: ['Ojo de Sal', 'el Corsario', 'de las Mareas', 'Vela Negra', 'el Mercader'] },
-  umbral: { m: ['Gharrak', 'Morgul', 'Skarn', 'Vrask', 'Zhul'], w: ['Ashka', 'Vreth'], s: ['el Ceniciento', 'Sin Rostro', 'de la Brasa'] },
+  umbral: { m: ['Gharrak', 'Morgul', 'Skarn', 'Vrask', 'Zhul', 'Draven', 'Krull', 'Ozrak', 'Thrask'], w: ['Ashka', 'Vreth', 'Nyx', 'Sorrha', 'Zekka'], s: ['el Ceniciento', 'Sin Rostro', 'de la Brasa', 'Ojo de Ascua', 'el Hambriento', 'Garra Negra'] },
 };
 const pick = l => l[Math.floor(Math.random() * l.length)];
-const FEM_S = { 'el Firme': 'la Firme', 'el Joven': 'la Joven', 'el Justo': 'la Justa', 'el Viejo': 'la Vieja', 'el Forjador': 'la Forjadora', 'el Corsario': 'la Corsaria', 'el Mercader': 'la Mercader', 'el Ceniciento': 'la Cenicienta' };
+const FEM_S = { 'el Hambriento': 'la Hambrienta', 'el Firme': 'la Firme', 'el Joven': 'la Joven', 'el Justo': 'la Justa', 'el Viejo': 'la Vieja', 'el Forjador': 'la Forjadora', 'el Corsario': 'la Corsaria', 'el Mercader': 'la Mercader', 'el Ceniciento': 'la Cenicienta' };
 function personName(f, woman) { const N = NAMES[RACE(f)] || NAMES.marcas; let sn = pick(N.s); if (woman) sn = FEM_S[sn] || sn; const n = pick(woman ? N.w : N.m) + ' ' + sn; if (woman) (state.fem || (state.fem = {}))[n] = 1; return n; }
 const genT = n => state.fem && state.fem[n] ? 'la generala' : 'el general';
 const RULER_T = { marcas: ['rey', 'reina'], thalyr: ['señor', 'señora'], durn: ['gran jefe', 'gran jefa'], myrr: ['dux', 'dogaresa'], umbral: ['caudillo', 'caudilla'] };
 function chars(f) {
   const C = state.chars || (state.chars = {}); let c = C[f];
   if (!c) { const w = Math.random() < 0.35; c = C[f] = { ruler: { name: personName(f, w), w, since: 0, n: 1 }, dead: [] }; }
+  if (!c.heir) c.heir = newHeir(f);
+  if (!c.gens) { c.gens = {}; c.riv = {}; c.grudge = {}; c.lost = {}; c.arcs = {}; c.ch = 0; }
   return c;
 }
 const rulerT = f => { const c = chars(f), T = RULER_T[RACE(f)] || RULER_T.marcas; return T[c.ruler.w ? 1 : 0]; };
 const rulerS = f => `${chars(f).ruler.w ? 'la' : 'el'} ${rulerT(f)} ${chars(f).ruler.name}`;
 
 // cada ejército de un reino tiene un general con nombre
-function genOf(a) { if (!a.gen && a.f !== 'neutral') a.gen = personName(a.f, Math.random() < 0.2); return a.gen; }
+function genOf(a) { if (!a.gen && a.f !== 'neutral') a.gen = freshName(a.f, Math.random() < 0.2); return a.gen; }
 const dayS = t => `día ${Math.floor(t / 24) + 1}`;
-function saga(f, text, kind = '') { const S = state.saga || (state.saga = {}); const l = S[f] || (S[f] = []); l.push({ t: state.time, text, kind }); if (l.length > 200) l.shift(); }
-function sagaBattle(f, b) {
-  const won = b.win === f, foe = won ? b.lose[0] : b.win, g = b.gens[f], fg = b.gens[foe];
-  const foeN = foe === 'neutral' ? 'los señores libres' : fname(foe);
-  const opener = pick([`En el ${dayS(b.t)}`, `Al ${dayS(b.t)} de la guerra`, `Corría el ${dayS(b.t)} cuando`]);
-  if (won) saga(f, `${opener}${opener.endsWith('cuando') ? '' : ','} ${g ? `${genT(g)} ${g}` : 'nuestras huestes'} ${pick(['aplastó', 'quebró', 'puso en fuga a'])} ${pick(['las líneas', 'la vanguardia', 'el ejército'])} de ${foeN}${fg ? `, que mandaba ${fg},` : ''} en la ${b.name.charAt(0).toLowerCase() + b.name.slice(1)}. ${b.dead} hombres quedaron en el campo. ${pick(['Los bardos ya cantan su nombre.', 'Esa noche se encendieron hogueras en todo el reino.', 'La victoria se grabó en las piedras del salón real.'])}`, 'win');
-  else saga(f, `${opener}${opener.endsWith('cuando') ? '' : ','} ${pick(['la desgracia', 'el desastre', 'la sombra'])} cayó sobre nosotros en la ${b.name.charAt(0).toLowerCase() + b.name.slice(1)}. ${fg ? `${fg}, al frente de ${foeN}` : foeN.charAt(0).toUpperCase() + foeN.slice(1)}, ${pick(['deshizo', 'arrasó', 'venció'])} a ${g ? `las tropas de ${g}` : 'nuestras tropas'}. ${b.dead} almas no volvieron a casa.`, 'loss');
+
+// ---------- La saga con arco narrativo (Emiliano 2026-12-09): personajes que vuelven, causas y consecuencias ----------
+// cada reino humano tiene un elenco: monarca, heredero, generales con historial, rivales enemigos, agravios pendientes
+// y una guerra abierta es un arco (capítulo) que empieza con una causa y termina con un epílogo que cuenta lo que dejó.
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX'];
+const SEAS = [['primavera', 1], ['verano', 0], ['otoño', 0], ['invierno', 0]]; // [nombre, femenino]
+const seasOf = t => SEAS[Math.floor(t / 24 / 30) % 4];
+const shortF = f => F[f].name.replace(/^(Casa |Clanes de |Clan |Liga de |Hermandad de |Hueste de |Thalyr de )/, '');
+const first = n => (n || '').split(' ')[0];
+const isW = n => !!(state.fem && state.fem[n]);
+const genS = n => `${genT(n)} ${n}`;
+const fRuler = f => { if (f === 'neutral') return 'los señores libres'; const R = chars(f).ruler; return `${R.w ? 'la' : 'el'} ${rulerT(f)} de ${F[f].name}, ${R.name}`; };
+const rulerN = f => `${chars(f).ruler.w ? 'la' : 'el'} ${rulerT(f)} ${first(chars(f).ruler.name)}`; // corto, para no repetir el nombre entero
+const foeS = f => f === 'neutral' ? 'los señores libres' : fname(f);
+// nombres que no se repiten dentro de la misma historia
+function freshName(f, w) {
+  const C = state.chars || {}, used = new Set();
+  for (const k in C) { const c = C[k]; if (c.ruler) used.add(c.ruler.name); if (c.heir) used.add(c.heir.name); (c.dead || []).forEach(x => used.add(x.name)); for (const g in c.gens || {}) used.add(g); }
+  for (const a of state.armies) if (a.gen) used.add(a.gen);
+  let n = personName(f, w); for (let i = 0; i < 12 && used.has(n); i++) n = personName(f, w); return n;
 }
-// eventos que la saga narra solos: sucesiones, y el arranque del reinado
+function newHeir(f) {
+  const w = Math.random() < 0.45, name = freshName(f, w);
+  return { name, w, rel: w ? pick(['hija', 'hija mayor', 'sobrina', 'hermana menor']) : pick(['hijo', 'hijo mayor', 'sobrino', 'hermano menor']) };
+}
+const heirS = f => { const h = chars(f).heir; return `su ${h.rel} ${h.name}`; };
+// el texto abre enlazado con lo anterior, no con una fecha seca
+function sagaWhen(f) {
+  const L = state.saga && state.saga[f], t = state.time, last = L && L.length ? L[L.length - 1].t : null, [sn, fm] = seasOf(t);
+  if (last == null) return fm ? `En la ${sn} del ${dayS(t)}` : `En el ${sn} del ${dayS(t)}`;
+  const d = t - last;
+  if (d < 8) return pick(['Ese mismo día', 'Apenas unas horas después', 'Sin tiempo para respirar']);
+  if (d < 36) return pick(['Al día siguiente', 'Con el nuevo sol', 'Al otro día']);
+  if (seasOf(last)[0] !== sn) return fm ? pick([`Al llegar la ${sn}`, `Aquella ${sn}`]) : pick([`Al llegar el ${sn}`, `Aquel ${sn}`]);
+  if (d < 24 * 7) return pick(['Pocos días después', 'Esa misma semana', 'Días más tarde']);
+  return pick(['Semanas más tarde', 'Tiempo después', 'Pasadas unas semanas']);
+}
+const lc1 = s => s.charAt(0).toLowerCase() + s.slice(1);
+function saga(f, text, kind = '') { text = text.replace(/(^|\s)de el /g, '$1del ').replace(/(^|\s)a el /g, '$1al ').replace(/,,/g, ','); const S = state.saga || (state.saga = {}); const l = S[f] || (S[f] = []); l.push({ t: state.time, text, kind }); if (l.length > 240) l.shift(); }
+function chapter(f, title) { const c = chars(f); c.ch = (c.ch || 0) + 1; saga(f, `Capítulo ${ROMAN[c.ch - 1] || c.ch} · ${title}`, 'chap'); }
+function grudge(f, foe, why) { if (foe === 'neutral' || !foe) return; const g = chars(f).grudge; (g[foe] || (g[foe] = [])).push({ why, t: state.time }); if (g[foe].length > 6) g[foe].shift(); }
+const lastGrudge = (f, foe) => { const g = chars(f).grudge[foe]; return g && g.length ? g[g.length - 1] : null; };
+function arcOf(f, foe) { const A = chars(f).arcs; return A[foe] || null; }
+function arcStart(f, foe, cause, title) {
+  const c = chars(f); if (c.arcs[foe]) return c.arcs[foe];
+  chapter(f, title); return (c.arcs[foe] = { t0: state.time, cause, w: 0, l: 0, streak: 0, taken: [], lost: [], fallen: [], heroes: {}, foeFell: [] });
+}
+function genRec(f, n) { const G = chars(f).gens; return G[n] || (G[n] = { w: 0, l: 0, at: [], t0: state.time }); }
+const EPI = { m: ['el Martillo de {F}', 'el Azote de {F}', 'el León de {P}', 'el Vencedor de {P}', 'Rompefilas', 'el Invicto'], w: ['el Martillo de {F}', 'el Azote de {F}', 'la Leona de {P}', 'la Vencedora de {P}', 'Rompefilas', 'la Invicta'] };
+function arcEpilogue(f, foe, why) {
+  const c = chars(f), A = c.arcs[foe]; if (!A) return; delete c.arcs[foe];
+  const dur = Math.max(1, Math.round((state.time - A.t0) / 24)), hero = Object.keys(A.heroes).sort((x, y) => A.heroes[y] - A.heroes[x])[0];
+  const list = l => l.length === 1 ? l[0] : `${l.slice(0, -1).join(', ')} y ${l[l.length - 1]}`;
+  let s = `${why} Así terminó la guerra contra ${foeS(foe)}, que había empezado ${A.cause}. Duró ${dur} ${dur === 1 ? 'día' : 'días'}`;
+  s += A.w + A.l ? ` y se ${A.w + A.l === 1 ? 'libró una batalla grande' : `libraron ${A.w + A.l} batallas grandes`}: ${A.w} ${A.w === 1 ? 'victoria' : 'victorias'} y ${A.l} ${A.l === 1 ? 'derrota' : 'derrotas'}.` : ', sin una sola batalla digna de los bardos.';
+  if (A.taken.length) s += ` El reino ganó ${list(A.taken)}.`;
+  if (A.lost.length) s += ` ${A.taken.length ? 'Pero perdió' : 'Perdió'} ${list(A.lost)}.`;
+  if (hero && A.heroes[hero] >= 2) s += ` El gran nombre de la guerra fue ${genS(hero)}.`;
+  if (A.fallen.length) s += ` ${cap1(list(A.fallen))} no ${A.fallen.length === 1 ? 'volvió' : 'volvieron'}.`;
+  const net = A.taken.length - A.lost.length + (A.w - A.l) * 0.5;
+  if (net >= 2 && !c.ruler.apodo) { c.ruler.apodo = c.ruler.w ? pick(['la Conquistadora', 'la Victoriosa', 'la Grande']) : pick(['el Conquistador', 'el Victorioso', 'el Grande']); s += ` Desde entonces el pueblo llama a ${c.ruler.name} «${c.ruler.apodo}».`; }
+  else if (net <= -2 && !c.ruler.apodo) { c.ruler.apodo = c.ruler.w ? pick(['la Desdichada', 'la Breve', 'la Vencida']) : pick(['el Desdichado', 'el Breve', 'el Vencido']); s += ` A sus espaldas, el pueblo empezó a llamar a ${c.ruler.name} «${c.ruler.apodo}».`; }
+  if (A.lost.length) s += ` Muchos juraron que algún día recuperarían ${A.lost[0]}.`;
+  else if (A.retaken) s += ` ${A.retaken} volvía a ser nuestra.`;
+  saga(f, s, 'arc');
+}
+// el prólogo: presenta al monarca, al heredero, al primer general y al vecino que será el rival
+function sagaPrologue(f) {
+  const c = chars(f); chapter(f, `El reinado de ${first(c.ruler.name)}`);
+  const g = (state.armies.find(a => a.f === f && a.gen) || {}).gen; if (g) genRec(f, g);
+  const nb = FIDS.filter(o => o !== f && o !== 'neutral' && state.factions[o] && state.factions[o].alive && borders(f, o)).sort((x, y) => strength(y) - strength(x))[0]
+    || FIDS.filter(o => o !== f && o !== 'neutral' && state.factions[o] && state.factions[o].alive).sort((x, y) => strength(y) - strength(x))[0];
+  if (nb) c.rival = nb;
+  saga(f, `Así empieza la crónica de ${F[f].name}. En el trono se sienta ${rulerS(f)}, ${pick(['que heredó un reino pequeño y una corona demasiado pesada', 'que juró ante los suyos devolver a la casa su antigua gloria', 'de quien se dice que no duerme más de cuatro horas'])}; a su lado crece ${heirS(f)}, ${pick(['que un día deberá ceñir la corona', 'a quien el pueblo ya mira con cariño', 'de carácter tan terco como el de sus mayores'])}.${g ? ` Las huestes del reino las manda ${genS(g)}, ${pick(['un veterano de cien escaramuzas', 'joven y ambicioso', 'leal hasta los huesos', 'más temido por los suyos que por el enemigo'])}.` : ''}${nb ? ` Y en la frontera, ${fRuler(nb)}, ${pick(['mira nuestras tierras con codicia', 'cuenta sus lanzas y espera', 'ya ha olvidado los viejos tratados'])}.` : ''} ${pick(['Nadie sabe aún cuánto durará la paz.', 'Los ancianos dicen que se acerca una era de hierro.', 'La ceniza vuelve a caer en el este.'])}`, 'start');
+}
+function sagaBattle(f, b) {
+  const c = chars(f), won = b.win === f, foe = won ? b.lose[0] : b.win, g = b.gens[f], fg = b.gens[foe], fell = b.fell || {};
+  const A = arcOf(f, foe), bn = lc1(b.name), foeN = foeS(foe), W = sagaWhen(f);
+  const gr = g ? genRec(f, g) : null, rv = fg ? (c.riv[fg] || (c.riv[fg] = { f: foe, w: 0, l: 0, killed: [] })) : null;
+  const out = [];
+  if (won) {
+    const revenge = rv && rv.w > 0 && !rv.l, again = rv && rv.l > 0, lo = fg && isW(fg) ? 'la' : 'lo';
+    out.push(revenge ? `${W}, ${g ? genS(g) : 'nuestras huestes'} volvió a encontrarse con ${fg}, ${pick(['el mismo que nos había humillado en', 'que nos había vencido en', 'a quien el reino no perdonaba desde'])} ${rv.at || 'otros tiempos'}, y esta vez ${lo} ${pick(['deshizo', 'puso en fuga', 'venció'])} en la ${bn}.`
+      : again ? `${W}, ${g ? genS(g) : 'nuestras huestes'} volvió a vencer a ${fg}, esta vez en la ${bn}. ${pick(['Ya no ' + lo + ' temía nadie.', 'Su estrella se apagaba.', 'Los soldados se burlaban de su nombre.'])}`
+      : `${W}, ${g ? genS(g) : 'nuestras huestes'} ${pick(['aplastó', 'quebró', 'puso en fuga a'])} ${pick(['las líneas', 'la vanguardia', 'el ejército'])} de ${foeN}${fg ? `, que mandaba ${fg},` : ''} en la ${bn}.`);
+    if (gr) { gr.w++; gr.at.push(b.name); if (A) A.heroes[g] = (A.heroes[g] || 0) + 1;
+      if (gr.w === 1 && gr.l === 0) out.push(`Era su primera gran victoria.`);
+      else if (gr.w === 3 && !gr.epi) { gr.epi = pick(EPI[isW(g) ? 'w' : 'm']).replace('{F}', foe === 'neutral' ? 'los Libres' : shortF(foe)).replace('{P}', P(b.p).name); out.push(`Tres victorias en su haber: desde ese día los soldados llaman a ${first(g)} «${gr.epi}».`); }
+      else if (gr.w > 3) out.push(`${pick(['Una más para', 'Otra victoria para', 'Y la leyenda crecía:'])} ${first(g)} «${gr.epi}» ${pick(['no conocía la derrota', 'ya tenía canciones propias', 'ya era más famoso que el propio trono'])}.`.replace('no conocía la derrota', gr.l ? 'ya tenía canciones propias' : 'no conocía la derrota')); }
+    if (rv) rv.l++;
+    if (fg && fell[foe] === fg) { rv.fell = 1; out.push(`${fg} ${pick(['cayó en el campo', 'murió atravesado por una lanza', 'no salió vivo de la batalla'])}.${rv.killed.length ? ` Así quedó vengada la muerte de ${rv.killed.join(' y ')}.` : ''}`); if (rv.killed.length && c.grudge[foe]) c.grudge[foe] = c.grudge[foe].filter(x => !rv.killed.some(k => x.why === `la muerte de ${k}`)); if (A) A.foeFell.push(fg); }
+    out.push(`${b.dead} hombres quedaron en el campo.`);
+    if (A) { A.w++; A.streak = A.streak > 0 ? A.streak + 1 : 1; if (A.streak === 3) out.push(`Tres victorias seguidas: en ${F[f].name} ya se hablaba de una guerra ganada.`); }
+    if (gr && g && fell[f] === g) { c.gens[g].fell = state.time; if (A) A.fallen.push(genS(g)); out.push(`Pero ${genS(g)} murió en la victoria; ${pick(['el reino lo lloró como a un hijo', 'su estandarte volvió envuelto en luto', 'nadie celebró esa noche'])}.`.replace('lo lloró como a un hijo', isW(g) ? 'la lloró como a una hija' : 'lo lloró como a un hijo')); }
+  } else {
+    const again = rv && rv.w > 0;
+    if (rv) { rv.w++; rv.at = rv.at || `la ${bn}`; }
+    out.push(again ? `${W}, otra vez ${fg}. Al frente de ${foeN}, ${pick(['deshizo', 'arrasó', 'venció'])} a ${g ? `las tropas de ${g}` : 'nuestras tropas'} en la ${bn}; ${rv.w >= 3 ? `era ya la ${['', '', '', 'tercera', 'cuarta', 'quinta'][rv.w] || 'enésima'} vez, y su nombre se pronunciaba en voz baja en nuestras aldeas` : 'el reino empezaba a temer ese nombre'}.`
+      : `${W}, ${pick(['la desgracia', 'el desastre', 'la sombra'])} cayó sobre nosotros en la ${bn}. ${fg ? `${fg}, al frente de ${foeN},` : cap1(foeN)} ${pick(['deshizo', 'arrasó', 'venció'])} a ${g ? `las tropas de ${g}` : 'nuestras tropas'}.`);
+    if (gr) gr.l++;
+    if (g && fell[f] === g) { gr.fell = state.time; if (rv) rv.killed.push(g); if (A) A.fallen.push(genS(g)); grudge(f, foe, `la muerte de ${g}`);
+      out.push(`${cap1(genS(g))} ${pick(['cayó defendiendo el estandarte', 'murió con la espada en la mano', 'no volvió'])}${gr.w ? `, después de ${gr.w} ${gr.w === 1 ? 'victoria' : 'victorias'}${gr.epi ? ` y un nombre, «${gr.epi}», que nadie olvidaría` : ''}` : ''}. ${cap1(rulerN(f))} juró ${pick(['que su muerte no quedaría sin respuesta', `que ${fg || foeN} pagaría por ello`, 'vengarlo'])}.`.replace('vengarlo', isW(g) ? 'vengarla' : 'vengarlo')); }
+    out.push(`${b.dead} almas no volvieron a casa.`);
+    if (A) { A.l++; A.streak = A.streak < 0 ? A.streak - 1 : -1; if (A.streak === -2) out.push(`En la corte ya se murmuraba contra ${rulerN(f)}.`); if (A.streak === -4) out.push(`Hubo quien habló en voz alta de pedir la paz.`); }
+  }
+  saga(f, out.join(' '), won ? 'win' : 'loss');
+}
+// eventos que la saga narra solos: el prólogo, las campañas menores, las sucesiones, y lo que hacen el rival y los vecinos
+const careAbout = (f, o) => o !== f && o !== 'neutral' && (chars(f).rival === o || !!chars(f).arcs[o] || (state.rel && rel(f, o).st === 'alianza'));
+function foreignTick() {
+  for (const o of FIDS) {
+    if (o === 'neutral' || isHuman(o) || !state.factions[o] || !state.factions[o].alive) continue;
+    const c = chars(o); if (state.time - c.ruler.since < 24 * 40 || Math.random() >= 1 / (24 * 130)) continue;
+    const old = c.ruler, h = c.heir; c.dead.push(old); c.ruler = { name: h.name, w: h.w, since: state.time, n: old.n + 1 }; c.heir = newHeir(o);
+    for (const f of humanList()) if (careAbout(f, o)) {
+      const T = RULER_T[RACE(o)] || RULER_T.marcas, A = chars(f).arcs[o];
+      saga(f, `${sagaWhen(f)} llegó la noticia: en ${F[o].name} había muerto ${old.w ? 'la' : 'el'} ${T[old.w ? 1 : 0]} ${old.name}. Le sucedía ${h.name}, ${h.rel} ${old.w ? 'de la difunta' : 'del difunto'}, ${A ? pick(['que juró terminar la guerra que había heredado', 'de quien se decía que odiaba a nuestro reino más que su predecesor', 'que en su primer discurso ya habló de paz']) : chars(f).rival === o ? pick(['tan ambicios' + (h.w ? 'a' : 'o') + ' como su linaje', 'joven y con mucho que demostrar']) : pick(['fiel a la alianza, según juraban sus embajadores', 'a quien nadie en nuestra corte conocía'])}.`, 'reign');
+    }
+  }
+}
 function sagaTick() {
+  foreignTick();
   for (const f of humanList()) {
     const c = chars(f);
-    if (!state.saga || !state.saga[f] || !state.saga[f].length) saga(f, `Así empieza la crónica de ${F[f].name}. Bajo el estandarte de la casa reina ${rulerS(f)}, y la ceniza vuelve a caer en el este. ${pick(['Nadie sabe aún cuánto durará la paz.', 'Los ancianos dicen que se acerca una era de hierro.', 'El pueblo mira al trono con esperanza.'])}`, 'start');
-    // las conquistas de aldeas se cuentan juntas, cada tres días
-    if (c.minor && state.time - (c.minorT || 0) >= 72) { const l = c.minorN; saga(f, l.length === 1 ? `Por esos días nuestras banderas llegaron a ${l[0]}.` : `Entre el ${dayS(c.minorT || 0)} y el ${dayS(state.time)} el reino sumó ${l.length} tierras: ${l.slice(0, -1).join(', ')} y ${l[l.length - 1]}.`, 'win'); c.minor = 0; c.minorN = []; c.minorT = state.time; }
+    if (!state.saga || !state.saga[f] || !state.saga[f].length) sagaPrologue(f);
+    // las conquistas de aldeas se cuentan juntas, cada cinco días
+    if (c.minor && state.time - (c.minorT || 0) >= 120) { const l = c.minorN; saga(f, l.length === 1 ? `${sagaWhen(f)}, nuestras banderas llegaron a ${l[0]}.` : pick([`${sagaWhen(f)}, la campaña siguió tierra adentro: ${l.slice(0, -1).join(', ')} y ${l[l.length - 1]} juraron lealtad a ${rulerN(f)}.`, `${sagaWhen(f)}, las columnas del reino avanzaron sin encontrar resistencia digna: cayeron ${l.slice(0, -1).join(', ')} y ${l[l.length - 1]}.`, `${sagaWhen(f)}, ${l.length} aldeas más cambiaron de bandera: ${l.slice(0, -1).join(', ')} y ${l[l.length - 1]}.`]), 'win'); c.minor = 0; c.minorN = []; c.minorT = state.time; }
     if (!c.minor && !c.minorT) c.minorT = state.time;
-    // muerte natural o en el trono: una vez cada ~60 días de reinado, en promedio
-    if (state.time - c.ruler.since > 24 * 20 && Math.random() < 1 / (24 * 60)) {
-      const old = c.ruler, heirW = Math.random() < 0.35, heir = { name: personName(f, heirW), w: heirW, since: state.time, n: old.n + 1 };
-      c.dead.push(old); c.ruler = heir;
-      saga(f, `En el ${dayS(state.time)} murió ${old.w ? 'la' : 'el'} ${RULER_T[RACE(f)] ? RULER_T[RACE(f)][old.w ? 1 : 0] : 'monarca'} ${old.name}${pick([', en su lecho, rodeado de los suyos', ' tras una larga fiebre', ' de un mal que ningún sanador supo curar', ' en una cacería, cuando su caballo cayó'])}. Le sucede ${rulerS(f)}, ${pick(['joven pero decidido', 'de mirada fría', 'a quien el pueblo aclama', 'de quien muchos desconfían'])}.`, 'reign');
+    // días tranquilos: un interludio con el elenco, para que la historia no se quede muda
+    const L = state.saga[f], lt = L.length ? L[L.length - 1].t : 0;
+    if (state.time - lt > 24 * 18 && Math.random() < 1 / 24) {
+      const gs = state.armies.filter(a => a.f === f && a.gen).map(a => a.gen), g = gs.length ? pick(gs) : null, gr = g && c.gens[g], rv = c.rival && state.factions[c.rival] && state.factions[c.rival].alive ? c.rival : null, R = rulerN(f), cap = owned(f).find(p => p.capital) || owned(f)[0];
+      const war = Object.keys(c.arcs).filter(o => state.factions[o] && state.factions[o].alive);
+      const opts = war.length ? [] : [`Fueron días tranquilos en ${F[f].name}. ${cap1(R)} recorrió las aldeas del reino${cap ? ` y volvió a ${cap.name} con la cosecha asegurada` : ''}.`,
+        `La paz trajo graneros llenos y mercados ruidosos${cap ? ` en ${cap.name}` : ''}. ${cap1(R)} ${pick(['mandó reparar las murallas viejas', 'celebró un torneo que duró una semana', 'recibió embajadas de reinos lejanos'])}.`,
+        `En el consejo de ${R} se discutía ${pick(['hacia dónde crecer', 'si la paz era una oportunidad o una trampa', 'cómo llenar las arcas vacías'])}, y ${pick(['nadie se ponía de acuerdo', 'la voz de ' + c.heir.name + ' empezaba a pesar', 'las discusiones duraban hasta el alba'])}.`,
+        `Mientras el reino descansaba, ${c.heir.name}, ${c.heir.rel} de ${R}, ${pick(['aprendía el oficio de las armas', 'pasaba más tiempo en las tabernas que en el consejo', 'estudiaba los viejos mapas de la frontera', 'empezaba a tener partidarios propios en la corte'])}.`];
+      if (war.length) { const o = pick(war), A = c.arcs[o], d = Math.round((state.time - A.t0) / 24);
+        opts.push(`La guerra contra ${foeS(o)} ya llevaba ${d} días${A.w + A.l ? '' : ' sin una batalla de verdad'}. ${cap1(R)} ${pick(['pasaba las noches en vela sobre los mapas', 'mandó fundir las campanas para hacer espadas', 'no recibía a nadie que hablara de paz'])}.`,
+          `En las aldeas faltaban brazos para la cosecha: los hombres estaban en el frente contra ${foeS(o)}. ${pick(['Las mujeres levantaron solas el trigo.', 'El pan empezó a escasear.', 'Nadie se quejaba en voz alta.'])}`);
+        if (g) opts.push(`${cap1(genS(g))}${gr && gr.epi ? ` «${gr.epi}»` : ''} escribió a ${R}: «${pick(['Dadme hombres y os daré tierras', 'El enemigo espera, nosotros también', 'Esta guerra se gana con paciencia'])}».`); }
+      else if (g) opts.push(`En aquella calma, ${genS(g)}${gr && gr.epi ? ` «${gr.epi}»` : ''} ${pick(['entrenaba a sus hombres de sol a sol', 'pedía más hombres y más hierro', 'repetía que la paz no duraría', 'visitaba a las viudas de sus soldados'])}.`);
+      if (rv && !war.length) opts.push(`Pero no todo era calma: llegaban rumores de que ${fRuler(rv)}, ${pick(['reunía tropas en la frontera', 'había comprado espadas en Puerto Salén', 'hablaba mal de nuestro reino en cada banquete'])}.`);
+      const prev = L.filter(e => e.kind === 'calm').slice(-3).map(e => e.text.slice(0, 24)), fresh = opts.filter(o => !prev.includes(o.slice(0, 24)));
+      saga(f, pick(fresh.length ? fresh : opts), 'calm');
+    }
+    // muerte del monarca: una vez cada ~60 días de reinado, en promedio; hereda el heredero que la saga ya presentó
+    if (state.time - c.ruler.since > 24 * 40 && Math.random() < 1 / (24 * 110)) {
+      const old = c.ruler, h = c.heir, T = RULER_T[RACE(f)] || RULER_T.marcas, yrs = Math.round((state.time - old.since) / 24);
+      const sad = Object.values(c.arcs).some(A => A.streak <= -2) || Object.values(c.lost).some(x => state.time - x.t < 24 * 10);
+      c.dead.push(old); c.ruler = { name: h.name, w: h.w, since: state.time, n: old.n + 1, spouse: h.spouse }; c.heir = newHeir(f);
+      const cause = sad ? pick([', según dicen de pena por las derrotas', ', consumido por la guerra que no supo ganar']) : pick([`, en su lecho, rodead${old.w ? 'a' : 'o'} de los suyos`, ' tras una larga fiebre', ' de un mal que ningún sanador supo curar', ' en una cacería, cuando su caballo cayó']);
+      saga(f, `${sagaWhen(f)} murió ${old.w ? 'la' : 'el'} ${T[old.w ? 1 : 0]} ${old.name}${cause}. Había reinado ${yrs} días${old.apodo ? `, y la historia ${old.w ? 'la' : 'lo'} recordaría como «${old.apodo}»` : ''}.`, 'reign');
+      chapter(f, `El reinado de ${first(h.name)}`);
+      const open = Object.keys(c.arcs).filter(o => state.factions[o] && state.factions[o].alive);
+      saga(f, `La corona pasó a ${h.name}, ${h.rel} ${old.w ? 'de la difunta' : 'del difunto'}${h.spouse ? `, casad${h.w ? 'a' : 'o'} con ${h.spouse.name} de ${F[h.spouse.f] ? F[h.spouse.f].name : 'tierras lejanas'}` : ''}. ${open.length ? `Heredaba también la guerra contra ${open.map(foeS).join(' y ')}.` : pick(['Heredaba un reino en paz, al menos por ahora.', 'Las fronteras estaban quietas, pero nadie se fiaba.'])} ${pick(['Era joven pero decidid', 'Tenía la mirada fría de su linaje', 'El pueblo lo aclamó en las calles', 'Muchos en la corte desconfiaban de su juicio'])}. Como heredero se nombró a ${heirS(f)}.`.replace('Era joven pero decidid', h.w ? 'Era joven pero decidida' : 'Era joven pero decidido').replace('El pueblo lo aclamó', h.w ? 'El pueblo la aclamó' : 'El pueblo lo aclamó').replace('Como heredero', c.heir.w ? 'Como heredera' : 'Como heredero'), 'reign');
       addLog(`Muere ${old.name}. Ahora reina ${rulerS(f)}.`, 'me', f);
     }
   }
 }
 function sagaEvent(kind, a, b, p) {
   for (const f of humanList()) {
-    if (kind === 'war' && (a === f || b === f)) saga(f, a === f ? `En el ${dayS(state.time)}, ${rulerS(f)} declaró la guerra a ${fname(b)}. ${pick(['Los tambores sonaron en cada aldea.', 'Hubo quien vio en ello locura, y quien vio grandeza.', 'Las fraguas no se apagaron en semanas.'])}` : `En el ${dayS(state.time)}, ${fname(a)} nos declaró la guerra. ${cap1(rulerS(f))} juró que no cedería ni una piedra.`, 'war');
-    if (kind === 'peace' && (a === f || b === f)) { const o = a === f ? b : a; saga(f, `En el ${dayS(state.time)} se firmó la paz con ${fname(o)}. ${pick(['Los campos volvieron a sembrarse.', 'Pocos creyeron que duraría.', 'Las viudas no celebraron.'])}`, 'peace'); }
-    if (kind === 'ally' && (a === f || b === f)) { const o = a === f ? b : a; saga(f, `En el ${dayS(state.time)}, ${rulerS(f)} selló una alianza con ${fname(o)}, ${pick(['con un banquete que duró tres días', 'y se cambiaron rehenes de sangre noble', 'jurada sobre la piedra del Pacto'])}.`, 'peace'); }
-    if (kind === 'take' && a === f && !p.city && !p.capital) { const c = chars(f); c.minor = (c.minor || 0) + 1; (c.minorN = c.minorN || []).push(p.name); continue; }
-    if (kind === 'take' && a === f) saga(f, p.capital ? `En el ${dayS(state.time)} cayó ${p.name}, capital de ${fname(b)}. ${pick(['Su estandarte ardió en la plaza.', 'Nuestros soldados entraron cantando.', 'Fue el día más grande del reinado.'])}` : `En el ${dayS(state.time)} tomamos ${p.name}${b !== 'neutral' ? ` de manos de ${fname(b)}` : ''}${p.city ? ', y la ciudad abrió sus puertas' : ''}.`, 'win');
-    if (kind === 'take' && b === f && (p.city || p.capital)) saga(f, `En el ${dayS(state.time)} perdimos ${p.name} ante ${fname(a)}. ${pick(['Sus campanas callaron.', 'Juramos recuperarla.', 'El reino entero guardó luto.'])}`, 'loss');
-    if (kind === 'wonder' && a === f) saga(f, `En el ${dayS(state.time)} se terminó ${p}. Generaciones la recordarán como obra de ${rulerS(f)}.`, 'win');
+    const c = chars(f), W = () => sagaWhen(f);
+    if (kind === 'war' && (a === f || b === f)) {
+      const o = a === f ? b : a, betray = p === true, gg = lastGrudge(f, o), married = c.heir.spouse && c.heir.spouse.f === o;
+      if (a === f) {
+        const cause = gg ? `para vengar ${gg.why}` : betray ? `rompiendo la alianza jurada con ${foeS(o)}` : o === c.rival ? `porque la rivalidad con ${foeS(o)} venía de lejos` : pick([`por la codicia de sus tierras`, `tras años de provocaciones en la frontera`, `por una disputa de linajes`]);
+        const tl = gg ? `La venganza de ${first(c.ruler.name)}` : betray ? `La traición de ${first(c.ruler.name)}` : `La guerra contra ${foeS(o)}`;
+        arcStart(f, o, cause, tl);
+        saga(f, `${W()}, ${rulerN(f)} declaró la guerra a ${fRuler(o)}, ${cause}.${married ? ` Poco importó que ${c.heir.name} estuviera casad${c.heir.w ? 'a' : 'o'} con ${c.heir.spouse.name}, de esa misma casa.` : ''} ${pick(['Los tambores sonaron en cada aldea.', 'Hubo quien vio en ello locura, y quien vio grandeza.', 'Las fraguas no se apagaron en semanas.'])}`, 'war');
+      } else {
+        const cause = betray ? `con la traición de ${fRuler(o)}, que rompió la alianza` : `cuando ${fRuler(o)}, nos declaró la guerra`;
+        if (betray) grudge(f, o, `la traición de ${chars(o).ruler.name}`);
+        arcStart(f, o, cause, betray ? `La traición de ${F[o].name}` : `La invasión de ${F[o].name}`);
+        saga(f, `${W()}, ${fRuler(o)}, nos declaró la guerra${betray ? ', traicionando la alianza que había jurado' : ''}. ${cap1(rulerN(f))} juró que no cedería ni una piedra.${married ? ` En palacio, ${c.heir.name} no volvió a pronunciar el nombre de su esposo${c.heir.spouse && isW(c.heir.spouse.name) ? 'a' : ''}.` : ''}`, 'war');
+      }
+    }
+    if (kind === 'peace' && (a === f || b === f)) { const o = a === f ? b : a; if (arcOf(f, o)) arcEpilogue(f, o, `${W()}, ${rulerN(f)} y ${fRuler(o)}, firmaron la paz.`); else saga(f, `${W()} se firmó la paz con ${fRuler(o)}. ${pick(['Los campos volvieron a sembrarse.', 'Pocos creyeron que duraría.'])}`, 'peace'); }
+    if (kind === 'ally' && (a === f || b === f)) {
+      const o = a === f ? b : a, oh = chars(o).heir, wed = !c.heir.spouse && Math.random() < 0.7;
+      if (wed) c.heir.spouse = { name: oh.name, f: o };
+      saga(f, `${W()}, ${rulerN(f)} selló una alianza con ${fRuler(o)}${wed ? `. Para atarla con sangre, ${heirS(f)} se casó con ${oh.name}, ${oh.rel} de ${chars(o).ruler.name}, en una boda que duró tres días` : `, ${pick(['con un banquete que duró tres días', 'y se cambiaron rehenes de sangre noble', 'jurada sobre la piedra del Pacto'])}`}.`, 'peace');
+    }
+    if (kind === 'take' && a === f) {
+      const lostT = c.lost[p.id], A = arcOf(f, b); if (A && !lostT) A.taken.push(p.name);
+      if (lostT) { if (A) { const i = A.lost.indexOf(p.name); if (i >= 0) A.lost.splice(i, 1); A.retaken = p.name; } delete c.lost[p.id]; const gl = c.grudge[b]; if (gl) c.grudge[b] = gl.filter(x => x.why !== `la pérdida de ${p.name}`);
+        saga(f, `${W()} recuperamos ${p.name}, perdida en el ${dayS(lostT.t)} a manos de ${foeS(lostT.by)}. ${pick(['Las campanas volvieron a sonar.', `Se cumplía el juramento de ${lostT.ruler === c.ruler.name ? rulerS(f) : `${lostT.ruler}, que no vivió para verlo`}.`, 'Las madres salieron a las calles a buscar a sus hijos entre los soldados.'])}`, 'win'); continue; }
+      if (!p.city && !p.capital) { c.minor = (c.minor || 0) + 1; (c.minorN = c.minorN || []).push(p.name); continue; }
+      if (p.capital && b !== 'neutral') saga(f, `${W()} cayó ${p.name}, capital de ${F[b].name}. ${pick([`${cap1(fRuler(b))}, huyó por una puerta trasera.`, 'Su estandarte ardió en la plaza.', 'Nuestros soldados entraron cantando.'])} ${pick(['Fue el día más grande del reinado.', `Nadie en ${F[f].name} olvidaría ese día.`])}`, 'win');
+      else saga(f, `${W()} tomamos ${p.name}${b !== 'neutral' ? ` de manos de ${foeS(b)}` : ''}${p.city ? ', y la ciudad abrió sus puertas' : ''}.`, 'win');
+    }
+    if (kind === 'take' && a !== f && b !== f && a === c.rival && (p.city || p.capital) && state.time - (c.rivT || -999) > 24 * 6) { c.rivT = state.time; saga(f, `${W()}, ${fRuler(a)}, tomó ${p.name}${b !== 'neutral' ? ` de ${F[b].name}` : ''}. ${pick(['Su sombra crecía en la frontera.', 'En nuestra corte nadie celebró la noticia.', 'Cada victoria suya era una amenaza para nosotros.'])}`, 'war'); }
+    if (kind === 'take' && b === f && c.minorN) { const i = c.minorN.indexOf(p.name); if (i >= 0) { c.minorN.splice(i, 1); c.minor = c.minorN.length; } }
+    if (kind === 'take' && b === f && (p.city || p.capital)) {
+      const A = arcOf(f, a); if (A) A.lost.push(p.name);
+      c.lost[p.id] = { t: state.time, by: a, ruler: c.ruler.name }; if (c.minorN) { const i = c.minorN.indexOf(p.name); if (i >= 0) { c.minorN.splice(i, 1); c.minor = c.minorN.length; } } grudge(f, a, `la pérdida de ${p.name}`);
+      saga(f, `${W()} perdimos ${p.name} ante ${foeS(a)}${p.capital ? ', la capital del reino' : ''}. ${pick(['Sus campanas callaron.', `${cap1(rulerN(f))} juró recuperarla.`, 'El reino entero guardó luto.'])}`, 'loss');
+    }
+    if (kind === 'wonder' && a === f) saga(f, `${W()} se terminó ${p}. Se recordaría por siempre como obra de ${rulerN(f)}${c.ruler.apodo ? ` «${c.ruler.apodo}»` : ''}.`, 'win');
+    if (kind === 'fall' && a !== f) {
+      const A = arcOf(f, a), r = chars(a).ruler;
+      if (A) arcEpilogue(f, a, `${W()} cayó la última tierra de ${F[a].name}, y ${r.w ? 'la' : 'el'} ${(RULER_T[RACE(a)] || RULER_T.marcas)[r.w ? 1 : 0]} ${r.name} ${pick(['desapareció en el exilio', 'murió entre las ruinas de su palacio', 'fue visto por última vez cruzando el mar'])}.`);
+      else if (c.rival === a || borders(f, a) || (c.grudge[a] || []).length) saga(f, `${W()} llegaron noticias: ${F[a].name} había dejado de existir.${c.rival === a ? ' El viejo rival del reino ya no era más que un recuerdo.' : ''}`, 'arc');
+      if (c.rival === a) c.rival = null;
+    }
   }
 }
 
@@ -2386,7 +2572,7 @@ function declareWar(a, b) {
   const r = rel(a, b); const wasAlly = r.st === 'alianza';
   ROADV++; r.st = 'guerra'; r.since = state.time; r.op -= wasAlly ? 60 : 40;
   for (const f of FIDS) if (f !== a && f !== b && f !== 'umbral') rel(a, f).op -= wasAlly ? 20 : 8;
-  addLog(`${F[a].name} declara la guerra a ${F[b].name}${wasAlly ? ', traicionando su alianza' : ''}.`, 'bad', [a, b]); sagaEvent('war', a, b);
+  addLog(`${F[a].name} declara la guerra a ${F[b].name}${wasAlly ? ', traicionando su alianza' : ''}.`, 'bad', [a, b]); sagaEvent('war', a, b, wasAlly);
   return true;
 }
 function makePeace(a, b) {
@@ -2812,7 +2998,7 @@ function checkEnd() {
   const pl = state.player;
   for (const f of FIDS) {
     const fs = state.factions[f];
-    if (fs.alive && !owned(f).length) { fs.alive = false; state.armies = state.armies.filter(a => a.f !== f); addLog(`${F[f].name} ha caído. Su linaje se apaga.`, f === pl ? 'bad' : 'me'); }
+    if (fs.alive && !owned(f).length) { fs.alive = false; state.armies = state.armies.filter(a => a.f !== f); addLog(`${F[f].name} ha caído. Su linaje se apaga.`, f === pl ? 'bad' : 'me'); sagaEvent('fall', f); }
   }
   if (!state.factions[pl].alive) return state.over = { win: false, why: 'Tu reino ha caído. Otros escribirán la crónica de Valdmora.' };
   const why = { conquista: 'Todas las capitales del mundo ondean tu estandarte. Victoria por conquista.', corona: `Te coronan en Valcorona. Gobiernas ${owned(pl).length} de ${NL} provincias. Victoria por la corona.`, ceniza: 'La ceniza cubre Valdmora. Nadie recuerda ya el Pacto.' };
@@ -2907,7 +3093,7 @@ function endMP(winners, why, path) {
 function checkEndMP() {
   for (const f of FIDS) {
     const fs = state.factions[f];
-    if (fs.alive && !owned(f).length) { fs.alive = false; state.armies = state.armies.filter(a => a.f !== f); addLog(`${F[f].name} ha caído. Su linaje se apaga.`, 'me', { [f]: 'bad' }); }
+    if (fs.alive && !owned(f).length) { fs.alive = false; state.armies = state.armies.filter(a => a.f !== f); addLog(`${F[f].name} ha caído. Su linaje se apaga.`, 'me', { [f]: 'bad' }); sagaEvent('fall', f); }
   }
   const hs = humanList();
   if (!hs.some(f => state.factions[f].alive)) return endMP([], 'Todos los reinos de los jugadores han caído. La IA escribe la crónica de Valdmora.', 'derrota');
@@ -6214,7 +6400,7 @@ function showArmyDetail0(id) {
   const tot = count(a.u), lim = armySize(a.f);
   el.innerHTML = `<div class="frame pdcard armysheet" role="dialog" aria-label="Ficha de ${esc(armyName(a))}">
     <button class="pdx" data-x aria-label="Cerrar">✕</button>
-    <div class="pd-h"><span class="shield big" style="background:${rgb(a.f)}">${embSvg(a.f)}</span><div><h2>${esc(armyName(a))}</h2><p>${esc(F[a.f].name)}${a.gen ? ` · al mando de <b>${esc(a.gen)}</b>` : ''}</p></div></div>
+    <div class="pd-h"><span class="shield big" style="background:${rgb(a.f)}">${embSvg(a.f)}</span><div><h2>${esc(armyName(a))}</h2><p>${esc(F[a.f].name)}${a.gen ? ` · al mando de <b>${esc(a.gen)}</b>${(() => { const r = state.chars && state.chars[a.f] && state.chars[a.f].gens && state.chars[a.f].gens[a.gen]; return r ? `${r.epi ? ` «${esc(r.epi)}»` : ''} · ${r.w} victorias, ${r.l} derrotas` : ''; })()}` : ''}</p></div></div>
     <div class="pd-grid">
       <section><h3>Tropas</h3><table class="adt"><tr><th></th><th>Cant.</th><th>Ataque</th><th>Defensa</th><th>Veloc.</th></tr>${ks.map(k => `<tr><td>${ico(k)} ${U[k].n}</td><td><b>${Math.ceil(a.u[k] - 0.001)}</b></td><td>${statOf(k, 'atk', a.f)}</td><td>${statOf(k, 'def', a.f)}</td><td>${U[k].spd != null ? '×' + U[k].spd : '—'}</td></tr>`).join('')}</table>
         <p class="hint">Tu reino: ${Math.round(troopsOf(a.f))} de ${lim} tropas${has(a.f, 'mando') ? '' : ' (100 con Estado mayor)'} y ${armiesOf(a.f)} de ${armyCap(a.f)} ejércitos.</p></section>
@@ -6750,11 +6936,32 @@ function provsHtml() {
   return h || '<p class="hint">No tienes provincias.</p>';
 }
 let chronView = 'saga';
+// elenco de la saga: quién es quién en la historia del reino (Emiliano 2026-12-09)
+function sagaCast(f, c) {
+  if (!c || !c.gens) return '';
+  const R = c.ruler, T = rulerT(f), alive = new Set(state.armies.filter(a => a.f === f && a.gen).map(a => a.gen));
+  const gl = Object.keys(c.gens).filter(n => alive.has(n) && !c.gens[n].fell).sort((x, y) => c.gens[y].w - c.gens[x].w).slice(0, 6);
+  const dead = Object.keys(c.gens).filter(n => c.gens[n].fell).slice(-4);
+  const rv = Object.keys(c.riv || {}).filter(n => c.riv[n].w > 0).sort((x, y) => c.riv[y].w - c.riv[x].w).slice(0, 4);
+  const war = Object.keys(c.arcs || {}).filter(o => state.factions[o] && state.factions[o].alive);
+  const row = (k, v) => `<div class="sg-c"><b>${k}</b><span>${v}</span></div>`;
+  let h = row(cap1(T), `${esc(R.name)}${R.apodo ? ` «${esc(R.apodo)}»` : ''} · desde el ${dayS(R.since)}`);
+  if (c.heir) h += row(c.heir.w ? 'Heredera' : 'Heredero', `${esc(c.heir.name)}, ${esc(c.heir.rel)}${c.heir.spouse ? ` · casad${c.heir.w ? 'a' : 'o'} con ${esc(c.heir.spouse.name)}` : ''}`);
+  if (gl.length) h += row('Generales', gl.map(n => `${esc(n)}${c.gens[n].epi ? ` «${esc(c.gens[n].epi)}»` : ''} <i>${c.gens[n].w}–${c.gens[n].l}</i>`).join(' · '));
+  if (dead.length) h += row('Caídos', dead.map(n => `† ${esc(n)}`).join(' · '));
+  if (war.length) h += row('En guerra con', war.map(o => esc(fRuler(o))).join(' · '));
+  if (rv.length) h += row('Rivales', rv.map(n => `${c.riv[n].fell ? '† ' : ''}${esc(n)} (${esc(foeS(c.riv[n].f))}) <i>nos venció ${c.riv[n].w} ${c.riv[n].w === 1 ? 'vez' : 'veces'}</i>`).join(' · '));
+  const gg = Object.keys(c.grudge || {}).filter(o => c.grudge[o].length && state.factions[o] && state.factions[o].alive);
+  if (gg.length) h += row('Cuentas pendientes', gg.map(o => `${esc(F[o].name)}: ${c.grudge[o].slice(-2).map(x => esc(x.why)).join(', ')}`).join(' · '));
+  if (c.dead.length) h += row('Antes reinaron', c.dead.map(x => `${esc(x.name)}${x.apodo ? ` «${esc(x.apodo)}»` : ''}`).join(' · '));
+  return `<div class="sg-cast">${h}</div>`;
+}
 function sagaHtml() {
   const f = state.player, L = (state.saga && state.saga[f]) || [], c = state.chars && state.chars[f];
   const bat = (state.battles || []).filter(b => b.win === f || b.lose.includes(f)).slice().reverse();
-  return `<div class="saga"><div class="sg-h"><span class="shield big" style="background:${rgb(f)}">${embSvg(f)}</span><div><h3>Crónica de ${esc(F[f].name)}</h3><p>${c ? `Reina ${esc(rulerS(f))}${c.dead.length ? ` · antes reinaron ${c.dead.map(x => esc(x.name)).join(', ')}` : ''}` : ''}</p></div></div>
-    ${L.length ? L.map(e => `<p class="sg-p ${e.kind}">${esc(e.text)}</p>`).join('') : '<p class="sg-p">La historia de tu reino todavía no se escribió.</p>'}
+  return `<div class="saga"><div class="sg-h"><span class="shield big" style="background:${rgb(f)}">${embSvg(f)}</span><div><h3>Crónica de ${esc(F[f].name)}</h3><p>${c ? `Reina ${esc(rulerS(f))}${c.ruler.apodo ? ` «${esc(c.ruler.apodo)}»` : ''}` : ''}</p></div></div>
+    ${sagaCast(f, c)}
+    ${L.length ? L.map(e => e.kind === 'chap' ? `<h4 class="sg-ch">${esc(e.text)}</h4>` : `<p class="sg-p ${e.kind}">${esc(e.text)} <span class="sg-d">${dayS(e.t)}</span></p>`).join('') : '<p class="sg-p">La historia de tu reino todavía no se escribió.</p>'}
     ${bat.length ? `<h4>Batallas recordadas</h4><ul class="sg-b">${bat.map(b => `<li class="${b.win === f ? 'win' : 'loss'}"><button class="linkbtn" data-act="gobattle" data-id="${b.id}">${esc(b.name)}</button> · ${dayS(b.t)} · ${b.win === f ? 'victoria' : 'derrota'} · ${b.dead} muertos${b.story ? `<p class="sg-st">${esc(b.story)}</p>` : ''}</li>`).join('')}</ul>` : ''}</div>`;
 }
 function chronicleHtml() { return `<div class="chtabs"><button class="${chronView === 'saga' ? 'on' : ''}" data-act="chron" data-v="saga">Saga del reino</button><button class="${chronView === 'news' ? 'on' : ''}" data-act="chron" data-v="news">Noticias</button></div>` + (chronView === 'saga' ? sagaHtml() : newsHtml()); }
