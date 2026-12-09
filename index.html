@@ -6701,7 +6701,11 @@ const rgb = f => fcol(f);
 const BLD_ICO = { hospital: 'cle', atalaya: 'tower', supermuro: 'w-bastion', supercuartel: 'gua', superastillero: 'lev', prod: 'prod', mercado: 'scales', muro: 'muro', cuartel: 'cuartel', establo: 'cab', ciudad: 'castle', puerto: 'anchor', biblio: 'w-biblio', santua: 'w-santua', coloso: 'w-coloso', bastion: 'w-bastion' };
 const FAC_STY = { aldric: 'aldric', varn: 'varn', thalyr: 'eldwen', eldwen: 'eldwen', khardun: 'khardun', durnhal: 'khardun', myrr: 'myrr', saltmar: 'myrr', umbral: 'umbral' };
 const bIco = (k, l) => { const mx = BLD[k] ? BLD[k].max : 5; let lv = l ? Math.max(1, Math.min(l, mx)) : 1; if (mx > 1 && mx < 5) lv = Math.round(1 + (lv - 1) * 4 / (mx - 1)); if (BLDIMG[k + '-' + lv]) k = k + '-' + lv; return BLDIMG[k] ? `<img class="ic bimg" src="${BLDIMG[k]}" alt="">` : ico(BLD_ICO[k.replace(/-\d$/, '')]); };
-const fmtH = h => h < 1 ? Math.max(1, Math.round(h * 60)) + ' min' : h >= 48 ? (Math.round(h / 12) / 2).toString().replace('.5', ',5') + ' días' : (h < 10 ? h.toFixed(1).replace('.0', '') : Math.round(h)) + ' h';
+const TURN_HOURS = 12; // horas de juego por turno (un solo valor, sin elegir)
+const turnLen = () => (typeof state === 'undefined' || !state || !state.opt) ? 0 : (typeof NET !== 'undefined' && NET) ? (NET.role === 'turns' ? (NET.turnH || 6) : 0) : state.opt.sp === 'turns' ? (state.opt.turnH || 6) : 0;
+const fmtTurns = h => { const n = Math.max(1, Math.ceil(h / turnLen() - 1e-6)); return n + (n === 1 ? ' turno' : ' turnos'); };
+const fmtH = h => turnLen() ? fmtTurns(h) : fmtHrs(h);
+const fmtHrs = h => h < 1 ? Math.max(1, Math.round(h * 60)) + ' min' : h >= 48 ? (Math.round(h / 12) / 2).toString().replace('.5', ',5') + ' días' : (h < 10 ? h.toFixed(1).replace('.0', '') : Math.round(h)) + ' h';
 const ico = (id, cls = '') => `<svg class="ic ${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 const popHtml = (p, t, n) => `<span class="cst ${popOk(p, t, n) ? '' : 'no'}" title="Población que consume">${ico('pop')}${+popNeed(t, n).toFixed(1)}</span>`;
 function costHtml(c, res) { return Object.keys(c).map(k => `<span class="cst ${res[k] < c[k] ? 'no' : ''}">${ico(k)}${Math.round(c[k])}</span>`).join(''); }
@@ -6763,7 +6767,7 @@ function spBar() {
   b.hidden = false; const busy = state.turnEnd != null;
   const t = busy ? `Pasando el tiempo… ${Math.max(0, Math.ceil(state.turnEnd - state.time))} h` : `Terminar turno ${state.turnNo || 1}`;
   if (b.textContent !== t) b.textContent = t; b.disabled = busy || !!state.over;
-  b.title = busy ? 'El turno se está resolviendo' : `Pasan ${state.opt.turnH || 6} horas y el reloj se vuelve a pausar (Enter)`;
+  b.title = busy ? 'El turno se está resolviendo' : `Pasan ${state.opt.turnH || 6} horas (1 turno) y el reloj se vuelve a pausar (Enter)`;
 }
 function setSpeed(s) { if (spTurns()) { toast('Partida por turnos: el reloj avanza al pulsar «Terminar turno».', 'bad'); return; } if (NET && NET.speedOk && !NET.speedOk()) { toast(NET.role === 'turns' ? 'En las partidas por turnos el reloj avanza al cerrar cada turno.' : 'Solo el anfitrión controla la velocidad.', 'bad'); return; } if (NET && state.capWait && state.capWait.length) { toast('Esperando a que todos elijan su capital.', 'bad'); return; } if (s) state.lastSpeed = s; state.speed = s; renderBar(); }
 function renderPanel() { renderSel(); renderDrawer(); }
@@ -6901,7 +6905,7 @@ function renderSel() {
       ${vetHtml(a)}
       ${shipN(a.u) >= 0.5 ? `<p class="hint">Flota: lleva ${Math.floor(capOf(a.u))} tropas${landN(a.u) > capOf(a.u) + 0.01 ? ` · <b class="warn">sobran ${Math.ceil(landN(a.u) - capOf(a.u))}</b>${has(me, 'embarque') ? ' (irán embarcadas, más lento)' : ''}` : ''}.${landN(a.u) >= 0.5 && a.at !== null && !P(a.at).sea && !hasYard(me, P(a.at)) ? ' Embarcan en un astillero.' : ''}</p>` : ''}
       ${pendingWar ? `<div class="warbox">En ${rel(me, pendingWar.f).st === 'alianza' ? 'alianza' : 'paz'} con ${esc(F[pendingWar.f].name)}. ¿Declarar la guerra para entrar en ${esc(P(pendingWar.dest).name)}? <button class="gbtn red" data-act="warmove">Declarar y marchar</button><button class="gbtn" data-act="nowar">Cancelar</button></div>` : `<p class="hint">Clic o clic derecho en el mapa para enviarlo.</p>`}`;
-    cmds = cmdTile('ainfo', 'help', 'Ficha', 'Información completa del ejército: tropas, general, fuerza, batallas') + cmdTile('split', 'split', 'Dividir', `Separa la mitad de las tropas${armyRoom(me) ? '' : ' · llegaste al límite de ' + armyCap(me) + ' ejércitos'}`, a.at === null || !armyRoom(me)) + (() => { const mates = a.at === null ? [] : state.armies.filter(x => x.f === me && x.id !== a.id && x.at === a.at && !x.path.length); const room = armySize(me) - count(a.u), ok = mates.some(x => count(x.u) <= room + 0.01); return cmdTile('mergehere', 'split', mates.length ? `Unir (${mates.length + 1})` : 'Unir', !mates.length ? 'No hay otro ejército tuyo detenido en esta provincia' : ok ? `Suma a este ejército los otros ${mates.length} que están en ${esc(P(a.at).name)}, hasta ${armySize(me)} tropas` : `Juntos superan el máximo de ${armySize(me)} tropas`, !mates.length || !ok || !!a.path.length); })() + cmdTile('chain', 'chain', chainMode ? 'Encadenar ✓' : 'Encadenar', 'Suma destinos en orden: marcha, toma la provincia y sigue con la siguiente. En la compu también con Mayús + clic', false, chainMode) + (inCombat(a) ? cmdTile('retreat', 'next', 'Retirada', `Sale del combate hacia ${a.meet ? 'atrás por el camino' : (() => { const t = retreatTarget(a); return t >= 0 ? esc(P(t).name) : 'ningún lado: no hay salida libre'; })()}. Si hay enemigos, la retaguardia pierde el 10 % y baja la moral`, !a.meet && retreatTarget(a) < 0) : '') + cmdTile('stop', 'stop', 'Detener', 'Cancela la marcha y las órdenes encadenadas', !(a.path.length || a.at === null || (a.ord && a.ord.length))) + cmdTile('eng', 'cat', 'Asedio', `Construir una máquina de asedio (${Object.entries(ENG_COST).map(([k, v]) => v + ' ' + RES_N[k].toLowerCase()).join(', ')}, ${ENG_TIME} h). Acortan los asedios a ciudades amuralladas y pegan más fuerte contra murallas, pero el ejército marcha un 20 % más lento.${engBlock(a) ? ' · ' + engBlock(a) : ''}`, !!engBlock(a)) + cmdTile('center', 'target', 'Centrar', 'Centra la cámara en el ejército') + cmdTile('nextarmy', 'next', 'Siguiente', 'Selecciona otro de tus ejércitos') + cmdTile('desel', 'close', 'Soltar', 'Deja de seleccionar (Esc)');
+    cmds = cmdTile('ainfo', 'help', 'Ficha', 'Información completa del ejército: tropas, general, fuerza, batallas') + cmdTile('split', 'split', 'Dividir', `Separa la mitad de las tropas${armyRoom(me) ? '' : ' · llegaste al límite de ' + armyCap(me) + ' ejércitos'}`, a.at === null || !armyRoom(me)) + (() => { const mates = a.at === null ? [] : state.armies.filter(x => x.f === me && x.id !== a.id && x.at === a.at && !x.path.length); const room = armySize(me) - count(a.u), ok = mates.some(x => count(x.u) <= room + 0.01); return cmdTile('mergehere', 'split', mates.length ? `Unir (${mates.length + 1})` : 'Unir', !mates.length ? 'No hay otro ejército tuyo detenido en esta provincia' : ok ? `Suma a este ejército los otros ${mates.length} que están en ${esc(P(a.at).name)}, hasta ${armySize(me)} tropas` : `Juntos superan el máximo de ${armySize(me)} tropas`, !mates.length || !ok || !!a.path.length); })() + cmdTile('chain', 'chain', chainMode ? 'Encadenar ✓' : 'Encadenar', 'Suma destinos en orden: marcha, toma la provincia y sigue con la siguiente. En la compu también con Mayús + clic', false, chainMode) + (inCombat(a) ? cmdTile('retreat', 'next', 'Retirada', `Sale del combate hacia ${a.meet ? 'atrás por el camino' : (() => { const t = retreatTarget(a); return t >= 0 ? esc(P(t).name) : 'ningún lado: no hay salida libre'; })()}. Si hay enemigos, la retaguardia pierde el 10 % y baja la moral`, !a.meet && retreatTarget(a) < 0) : '') + cmdTile('stop', 'stop', 'Detener', 'Cancela la marcha y las órdenes encadenadas', !(a.path.length || a.at === null || (a.ord && a.ord.length))) + cmdTile('eng', 'cat', 'Asedio', `Construir una máquina de asedio (${Object.entries(ENG_COST).map(([k, v]) => v + ' ' + RES_N[k].toLowerCase()).join(', ')}, ${fmtH(ENG_TIME)}). Acortan los asedios a ciudades amuralladas y pegan más fuerte contra murallas, pero el ejército marcha un 20 % más lento.${engBlock(a) ? ' · ' + engBlock(a) : ''}`, !!engBlock(a)) + cmdTile('center', 'target', 'Centrar', 'Centra la cámara en el ejército') + cmdTile('nextarmy', 'next', 'Siguiente', 'Selecciona otro de tus ejércitos') + cmdTile('desel', 'close', 'Soltar', 'Deja de seleccionar (Esc)');
   } else if (selProv >= 0) {
     const p = P(selProv), mine = p.owner === me, pr = provProd(p), dep = DEPOSITS[p.id];
     if (!known(p.id)) { selEl.innerHTML = `<div class="portrait" style="--fc:#3a3026">${ico('help', 'big')}<span class="plabel">?</span></div><div class="sinfo"><div class="ttl"><h2>Tierra sin explorar</h2><p>Nadie de tu reino ha llegado hasta aquí. Envía un ejército cerca o construye una atalaya para descubrirla.</p></div></div><div class="cmds"></div>`; selEl.dataset.k = 'u' + p.id; return; }
@@ -6962,7 +6966,7 @@ function techHtml() {
   const done = Object.keys(fs.tech || {}).filter(k => TECH[k]).sort((a, b) => (tt[a] ?? -1) - (tt[b] ?? -1));
   let tl = done.map(k => `<div class="tl done" data-tk="${k}"><small>${tt[k] != null ? 'Día ' + dayOf(tt[k]) : 'Al inicio'}</small><b>${esc(TECH[k].n)}</b></div>`).join('');
   tl += `<div class="tl now"><small>Hoy</small><b>Día ${dayOf(state.time)}</b></div>`;
-  tl += sts.map(x => `<div class="tl cur" data-tk="${x.k}"><small>Termina el día ${dayOf(state.time + x.left / spd)}</small><b>${esc(TECH[x.k].n)}</b><span class="pbar"><i style="width:${Math.round((1 - x.left / x.total) * 100)}%"></i></span></div>`).join('');
+  tl += sts.map(x => `<div class="tl cur" data-tk="${x.k}"><small>${turnLen() ? 'Termina en ' + fmtH(x.left / spd) : 'Termina el día ' + dayOf(state.time + x.left / spd)}</small><b>${esc(TECH[x.k].n)}</b><span class="pbar"><i style="width:${Math.round((1 - x.left / x.total) * 100)}%"></i></span></div>`).join('');
   if (canStudy(fs)) tl += `<div class="tl free"><small>${R2 && sts.length ? 'Otra categoría' : 'Libre'}</small><b>Elige una investigación</b></div>`;
   let h = `<div class="tline"><h4>Línea de tiempo</h4><div class="tlrow">${tl}</div></div>`;
   if (adv) { const ac = techCost(me, adv.k), aok = canStudy(fs) && !busyCat(fs, adv.k) && afford(fs.res, ac);
@@ -6979,7 +6983,7 @@ function techHtml() {
       for (const k of ks.filter(k => TECH[k].tier === t)) {
         const T = TECH[k], s = techState(me, k), c = techCost(me, k), ok = s === 'libre' && canStudy(fs) && !busyCat(fs, k) && afford(fs.res, c);
         const cur = sts.find(x => x.k === k);
-        g += `<div class="tnode ${s}${adv && adv.k === k ? ' sug' : ''}" data-tk="${k}" data-req="${(T.req || []).join(' ')}"><div class="tn1"><b>${esc(T.n)}</b>${adv && adv.k === k ? '<em class="sugtag">Sugerida</em>' : ''}</div><p>${esc(T.d)}</p>${T.reqN && s === 'bloq' ? `<p class="req">Requiere ${T.reqN} investigaciones (tienes ${techN(me)})</p>` : ''}${s === 'hecho' ? `<span class="done">Investigado${tt[k] != null ? ' el día ' + dayOf(tt[k]) : ''}</span>` : cur ? `<span class="done">En curso · termina el día ${dayOf(state.time + cur.left / spd)}</span>` : `<button class="gbtn${ok ? ' gold' : ''}" data-act="tech" data-k="${k}" ${ok ? '' : 'disabled'}>${costHtml(c, fs.res)}<span class="cst">${fmtH(techTime(me, k))}</span></button>`}</div>`;
+        g += `<div class="tnode ${s}${adv && adv.k === k ? ' sug' : ''}" data-tk="${k}" data-req="${(T.req || []).join(' ')}"><div class="tn1"><b>${esc(T.n)}</b>${adv && adv.k === k ? '<em class="sugtag">Sugerida</em>' : ''}</div><p>${esc(T.d)}</p>${T.reqN && s === 'bloq' ? `<p class="req">Requiere ${T.reqN} investigaciones (tienes ${techN(me)})</p>` : ''}${s === 'hecho' ? `<span class="done">Investigado${tt[k] != null ? ' el día ' + dayOf(tt[k]) : ''}</span>` : cur ? `<span class="done">En curso · ${turnLen() ? 'termina en ' + fmtH(cur.left / spd) : 'termina el día ' + dayOf(state.time + cur.left / spd)}</span>` : `<button class="gbtn${ok ? ' gold' : ''}" data-act="tech" data-k="${k}" ${ok ? '' : 'disabled'}>${costHtml(c, fs.res)}<span class="cst">${fmtH(techTime(me, k))}</span></button>`}</div>`;
       }
       g += '</div>';
     }
@@ -7228,7 +7232,7 @@ document.addEventListener('click', ev => {
   if (act === 'selarmy') { selGroup = []; selArmy = +b.dataset.id; pendingWar = null; const x = state.armies.find(y => y.id === selArmy); if (x) { const [px, py] = dpos(x); centerOn(px, py); } if (innerWidth < 700) tab = ''; }
   if (act === 'center' && a) { const [px, py] = dpos(a); centerOn(px, py); }
   if (act === 'nextarmy') { const mine = state.armies.filter(x => x.f === me); if (mine.length) { const i = mine.findIndex(x => x.id === selArmy); const n = mine[(i + 1) % mine.length]; selArmy = n.id; const [px, py] = dpos(n); centerOn(px, py); } }
-  if (act === 'eng' && a) { const why = cmd({ k: 'eng', a: a.id }); toast(why || `Los carpinteros empiezan una máquina de asedio: lista en ${ENG_TIME} h si el ejército no se mueve.`, why ? 'bad' : 'me'); }
+  if (act === 'eng' && a) { const why = cmd({ k: 'eng', a: a.id }); toast(why || `Los carpinteros empiezan una máquina de asedio: lista en ${fmtH(ENG_TIME)} si el ejército no se mueve.`, why ? 'bad' : 'me'); }
   if (act === 'split' && a) { if (a.at !== null) { const n = cmd({ k: 'split', a: a.id }); if (n && n.id) selArmy = n.id; } }
   if (act === 'retreat' && a) { const ok = cmd({ k: 'retreat', a: a.id }); toast(ok ? `${esc(a.name || 'El ejército')} se retira` : 'No hay por dónde retirarse', ok ? 'me' : 'bad'); if (ok) SND.play('march'); }
   if (act === 'stop' && a) { for (const x of selGroup.length ? groupArmies() : [a]) cmd({ k: 'stop', a: x.id }); }
@@ -7473,26 +7477,25 @@ function showNewGame() {
   <div class="kwrap"><div class="kplate">Elige tu reino</div><div class="kgrid">${FIDS.filter(f => f !== 'umbral').map(f => `<button class="fac kcard ${f === pick ? 'on' : ''}" data-f="${f}">${PORTRAIT[f] ? `<img src="${PORTRAIT[f]}" alt="" draggable="false">` : ''}<span class="kemb shield" style="background:${rgb(f)}">${embSvg(f)}</span><span class="kname">${esc(F[f].name)}</span></button>`).join('')}<button class="fac kcard krand ${pick === 'random' ? 'on' : ''}" data-f="random"><span class="krq">?</span><span class="kname">Reino al azar</span></button></div>
   <div class="kdetail" id="kDetail">${facDetail(pick)}</div></div></div><div class="ngr">
   <div><h3>Opciones de la partida</h3><div class="gopts">
-    <label><input type="checkbox" id="optFog" checked><span><b>Niebla de guerra</b><small>Solo ves a los otros reinos cerca de tus provincias y ejércitos, o con atalayas.</small></span></label>
-    <label><input type="checkbox" id="optHidden" checked><span><b>Mapa oculto</b><small>El mapa empieza a oscuras y se descubre a medida que exploras.</small></span></label>
-    <label><input type="checkbox" id="optTut" checked><span><b>Tutorial</b><small>Cinco misiones cortas para aprender lo básico. Mientras duran, los otros reinos no reclutan tropas.</small></span></label></div></div>
-  <div><h3>Ritmo de la partida</h3><div class="gopts pace">${Object.entries(PACES).map(([k, v]) => `<label><input type="radio" name="pace" value="${k}"${k === lastPace ? ' checked' : ''}><span><b>${v.n}</b><small>${v.d}</small><small class="wins">Prestigio desde el día ${v.end}.</small></span></label>`).join('')}</div><p class="wins"><b>Se gana por:</b> conquista (todas las capitales), corona (Valcorona y el 40 % de las provincias) o prestigio (primero del ranking desde el día que marca el ritmo, con 25 % de ventaja sobre el segundo). Si Umbral llega al 35 % del mapa, pierden todos.</p></div>
+    <label><input type="checkbox" id="optFog" checked><span><b>Niebla de guerra</b></span></label>
+    <label><input type="checkbox" id="optHidden" checked><span><b>Mapa oculto</b></span></label>
+    <label><input type="checkbox" id="optTut" checked><span><b>Tutorial</b></span></label></div></div>
+  <div><h3>Ritmo de la partida</h3><div class="gopts pace">${Object.entries(PACES).map(([k, v]) => `<label><input type="radio" name="pace" value="${k}"${k === lastPace ? ' checked' : ''}><span><b>${v.n}</b></span></label>`).join('')}</div></div>
   <div><h3>Modo de juego</h3><div class="gopts">
-    <label><input type="radio" name="spMode" value="real" checked><span><b>Tiempo real</b><small>El reloj corre solo y puedes pausarlo o acelerarlo cuando quieras.</small></span></label>
-    <label><input type="radio" name="spMode" value="turns"><span><b>Por turnos</b><small>El reloj está quieto mientras das órdenes. Al terminar el turno pasan <select id="spTurnH"><option value="6" selected>6 horas</option><option value="12">12 horas</option><option value="24">1 día</option></select> y se vuelve a pausar.</small></span></label></div></div>
+    <label><input type="radio" name="spMode" value="real" checked><span><b>Tiempo real</b></span></label>
+    <label><input type="radio" name="spMode" value="turns"><span><b>Por turnos</b></span></label></div></div>
   <div><h3>Mapa</h3><label class="mtype"><span>Tipo de mundo</span><select id="mapType"><option value="random"${mapType === 'random' ? ' selected' : ''}>Aleatorio</option>${WORLD_TYPES.map(t => `<option value="${t}"${mapType === t ? ' selected' : ''}>${WORLD_N[t]}</option>`).join('')}</select></label><div class="gopts">
-    <label><input type="radio" name="mapSize" value="std" ${mapHuge ? '' : 'checked'}><span><b>Estándar</b><small>Unas ${isHugeSeed(WSEED) ? Math.round(NL / 3) : NL} provincias. Partidas más rápidas.</small></span></label>
-    <label><input type="radio" name="mapSize" value="huge" ${mapHuge ? 'checked' : ''}><span><b>Enorme</b><small>Tres veces más grande: unas ${isHugeSeed(WSEED) ? NL : NL * 3} provincias, reinos más separados y más mar. Tarda unos segundos en generarse.</small></span></label></div></div>
-  <p class="hint" id="mapHint">${mapHint()}</p>
+    <label><input type="radio" name="mapSize" value="std" ${mapHuge ? '' : 'checked'}><span><b>Estándar</b></span></label>
+    <label><input type="radio" name="mapSize" value="huge" ${mapHuge ? 'checked' : ''}><span><b>Enorme</b></span></label></div></div>
   <div class="btns"><button class="btn" id="goBtn">Empezar la partida</button><button class="ghost" id="backBtn">Volver al menú</button></div></div></div></div>`;
   ov.hidden = false;
   ov.querySelectorAll('.fac').forEach(b => b.addEventListener('click', () => { pick = lastPick = b.dataset.f; ov.querySelectorAll('.fac').forEach(x => x.classList.toggle('on', x === b)); ov.querySelector('#kDetail').innerHTML = facDetail(pick); SND.play('select'); }));
   ov.querySelectorAll('input[name=mapSize]').forEach(r => r.addEventListener('change', () => setMapHuge(r.value === 'huge' && r.checked)));
-  ov.querySelector('#mapType').addEventListener('change', e => { setMapType(e.target.value); ov.querySelector('#mapHint').innerHTML = mapHint(); });
+  ov.querySelector('#mapType').addEventListener('change', e => { setMapType(e.target.value); });
     ov.querySelector('#backBtn').addEventListener('click', () => showStart());
   ov.querySelector('#goBtn').addEventListener('click', () => {
     if (NET && window.MP) window.MP.leave();
-    const tm = (ov.querySelector('input[name=spMode]:checked') || {}).value === 'turns', opt = { fog: ov.querySelector('#optFog').checked, hidden: ov.querySelector('#optHidden').checked, tut: ov.querySelector('#optTut').checked, mode: 'single', sp: tm ? 'turns' : 'real', turnH: +ov.querySelector('#spTurnH').value || 6, pace: (ov.querySelector('input[name=pace]:checked') || {}).value || 'estandar' }; lastPace = opt.pace; try { localStorage.setItem('coronas-pace', lastPace); } catch (e) { }
+    const tm = (ov.querySelector('input[name=spMode]:checked') || {}).value === 'turns', opt = { fog: ov.querySelector('#optFog').checked, hidden: ov.querySelector('#optHidden').checked, tut: ov.querySelector('#optTut').checked, mode: 'single', sp: tm ? 'turns' : 'real', turnH: TURN_HOURS, pace: (ov.querySelector('input[name=pace]:checked') || {}).value || 'estandar' }; lastPace = opt.pace; try { localStorage.setItem('coronas-pace', lastPace); } catch (e) { }
     const real = pick === 'random' || pick === 'umbral' ? PLAYABLE()[Math.floor(Math.random() * PLAYABLE().length)] : pick;
     const go = () => { seedUsed = true; newGame(real, opt); if (opt.tut) state.tut = { i: 0, did: {} }; state.gid = newGid(); if (tm) state.turnNo = 1; state.speed = 0; VIS = null; visKey = ''; showCapPick(real); if (pick === 'random') toast(`El destino te da ${F[real].name}`); };
     // si eligió otro tamaño de mapa, primero se genera un mundo de ese tamaño
@@ -7615,11 +7618,11 @@ Object.assign(UNITIMG,{"aldric-amo": "data:image/webp;base64,UklGRlCDAABXRUJQVlA
 // ================= Multijugador (solo versión web) =================
 // En vivo: salas con código por Supabase Realtime. La compu del anfitrión simula el mundo y manda el estado;
 // los demás mandan sus órdenes. Por turnos (estilo Dominating 12): la partida vive en la base de datos;
-// cada turno son 6 horas de juego. Consecutivo: juega uno por vez. Simultáneo: todos dan órdenes y el turno se resuelve junto.
+// cada turno son 12 horas de juego (las partidas creadas antes siguen con 6). Consecutivo: juega uno por vez. Simultáneo: todos dan órdenes y el turno se resuelve junto.
 const MP = (() => {
   if (!window.ONLINE) return null;
   const O = window.ONLINE, $ = s => document.querySelector(s), E = s => O.escH(s);
-  const TURN_H = 6;                        // horas de juego por turno
+  const turnH = () => (game && game.row && game.row.opt && game.row.opt.turns && game.row.opt.turns.h) || 6; // horas de juego por turno
   const TURN_LEN = { m3: 180, m5: 300, h24: 86400, h36: 129600 };
   const TURN_LBL = { m3: '3 minutos', m5: '5 minutos', h24: '24 horas', h36: '36 horas' };
   const MODES = { pvp: 'Todos contra todos', coop: 'Cooperativo contra la IA', teams: 'Equipos contra equipos' };
@@ -7646,14 +7649,14 @@ const MP = (() => {
           <div id="mpTurnOpts" hidden>
             <label class="mprow"><span>Orden de turnos</span><select id="mpOrder"><option value="cons">Consecutivo: uno por vez</option><option value="same">Simultáneo: todos a la vez</option></select></label>
             <label class="mprow"><span>Tiempo por turno</span><select id="mpLen"><option value="h24">24 horas</option><option value="h36">36 horas</option><option value="m5">5 minutos</option><option value="m3">3 minutos</option></select></label>
-            <p class="hint">Cada turno avanza 6 horas del mundo. El turno termina cuando todos lo cierran o se acaba el tiempo.${logged ? '' : ' <b>Para jugar por turnos tienes que entrar con tu cuenta.</b>'}</p>
+            ${logged ? '' : '<p class="hint"><b>Para jugar por turnos tienes que entrar con tu cuenta.</b></p>'}
           </div>
           <label class="mprow"><span>Modo</span><select id="mpMode"><option value="pvp">${MODES.pvp}</option><option value="coop">${MODES.coop}</option><option value="teams">${MODES.teams}</option></select></label>
           <label class="mprow"><span>Mapa</span><select id="mpSize"><option value="std"${mapHuge ? '' : ' selected'}>Estándar</option><option value="huge"${mapHuge ? ' selected' : ''}>Enorme (3 veces más grande)</option></select></label>
           <label class="mprow"><span>Ritmo</span><select id="mpPace">${Object.entries(PACES).map(([k, v]) => `<option value="${k}"${k === 'estandar' ? ' selected' : ''}>${v.n}</option>`).join('')}</select></label>
           <label class="mprow"><span>Tipo de mundo</span><select id="mpWorld"><option value="random"${mapType === 'random' ? ' selected' : ''}>Aleatorio</option>${WORLD_TYPES.map(t => `<option value="${t}"${mapType === t ? ' selected' : ''}>${WORLD_N[t]}</option>`).join('')}</select></label>
           <label class="mprow"><span>Jugadores</span><select id="mpMax">${FIDS.slice(2).map((_, i) => `<option value="${i + 2}"${i + 2 === 4 ? ' selected' : ''}>${i + 2} jugadores</option>`).join('')}</select></label>
-          <div class="gopts"><label><input type="checkbox" id="mpFog" checked><span><b>Niebla de guerra</b></span></label><label><input type="checkbox" id="mpHidden" checked><span><b>Mapa oculto</b></span></label><label><input type="checkbox" id="mpPub" checked><span><b>Sala pública</b><small>Aparece en el buscador de salas. Si la desmarcas, solo entra quien tenga el código.</small></span></label></div>
+          <div class="gopts"><label><input type="checkbox" id="mpFog" checked><span><b>Niebla de guerra</b></span></label><label><input type="checkbox" id="mpHidden" checked><span><b>Mapa oculto</b></span></label><label><input type="checkbox" id="mpPub" checked><span><b>Sala pública</b></span></label></div>
           <div class="btns"><button class="btn" id="mpCreate">Crear sala</button></div>
         </div>
         <div class="mpbox"><h3>Unirse</h3>
@@ -7674,7 +7677,7 @@ const MP = (() => {
       const type = $('#mpType').value;
       if (type === 'turns' && !O.user) { showMenu('Para crear una partida por turnos tienes que entrar con tu cuenta (el juego tiene que saber quién eres cuando vuelvas).'); return; }
       const opt = { mode: $('#mpMode').value, max: +$('#mpMax').value, pub: $('#mpPub').checked, fog: $('#mpFog').checked, hidden: $('#mpHidden').checked, pace: $('#mpPace').value };
-      if (type === 'turns') opt.turns = { order: $('#mpOrder').value, len: $('#mpLen').value };
+      if (type === 'turns') opt.turns = { order: $('#mpOrder').value, len: $('#mpLen').value, h: TURN_HOURS };
       setMapHuge($('#mpSize').value === 'huge'); setMapType($('#mpWorld').value);
       openRoom(newCode(), true, { opt, type, seed: newSeed() }); // cada sala, un mapa nuevo del tamaño elegido
     });
@@ -7970,7 +7973,7 @@ const MP = (() => {
     loadFull(row.state, myFac);
     playing = true; state.speed = 0; selArmy = -1; selGroup = []; VIS = null; visKey = '';
     NET = {
-      role: 'turns', noSim: true,
+      role: 'turns', noSim: true, get turnH() { return turnH(); },
       blocked: c => { const r = game.row; if (r.status !== 'playing') return 'La partida terminó.'; if (r.opt.turns.order === 'cons' && r.active !== game.myFac) return `Es el turno de ${F[r.active].name}. Espera a que termine.`; if (game.done && r.opt.turns.order === 'same') return 'Ya cerraste tu turno. Espera a los demás.'; return null; },
       onCmd: (c, r) => { if (r === false) return; game.cmds.push(c); saveOrdersSoon(); },
       speedOk: () => false, tick, leave: () => leave(false), onEnd: () => { },
@@ -8030,7 +8033,7 @@ const MP = (() => {
   const aliveOrder = r => Object.keys(r.players).filter(f => !g_left(r, f) && r.state.factions[f] && r.state.factions[f].alive);
   function loadSim(o) { o.player = game.myFac; state = o; }
   function autoCaps(only) { for (const f of (state.capWait || []).slice()) if (!only || f === only) { const o = capOptions(f)[0]; runCmd(f, { k: 'cap', p: o.p.id, tag: o.tag }); } }
-  function simulate() { const n = Math.round(TURN_H / STEP); for (let i = 0; i < n && !state.over; i++) { stepSim(false, true); } }
+  function simulate() { const n = Math.round(turnH() / STEP); for (let i = 0; i < n && !state.over; i++) { stepSim(false, true); } }
   // simultáneo: cuando todos cerraron o se acabó el tiempo, cualquiera resuelve el turno (gana el primero que guarda)
   async function tryResolve(force) {
     const g = game, r = g.row; if (r.status !== 'playing' || r.opt.turns.order !== 'same') return;
