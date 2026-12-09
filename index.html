@@ -6368,7 +6368,9 @@ function clampCam() {
   cam.x = aw >= W + 80 ? (W - aw) / 2 - PADS.l / z : Math.max(minX, Math.min(maxX, cam.x));
   cam.y = ah >= H + 80 ? (H - ah) / 2 - PADS.t / z : Math.max(minY, Math.min(maxY, cam.y));
 }
-function zoomAt(sx, sy, f) { const wx = cam.x + sx / cam.z, wy = cam.y + sy / cam.z; cam.z = Math.max(zMin, Math.min(Math.max(4.5, zMin * 10), cam.z * f)); cam.x = wx - sx / cam.z; cam.y = wy - sy / cam.z; clampCam(); }
+// zoom máximo: hasta donde los dibujos (astilleros, edificios) siguen nítidos en esta pantalla (Emiliano 2026-12-09: que no se pixelen)
+const zMax = () => Math.max(zMin, Math.min(Math.max(4.5, zMin * 10), 10 / DPR));
+function zoomAt(sx, sy, f) { const wx = cam.x + sx / cam.z, wy = cam.y + sy / cam.z; cam.z = Math.max(zMin, Math.min(zMax(), cam.z * f)); cam.x = wx - sx / cam.z; cam.y = wy - sy / cam.z; clampCam(); }
 // Zoom de inicio (Emiliano 2026-12-09): cercano/medio y centrado en tu capital, al empezar o cargar una partida
 function camHome() { const me = state && state.player, o = me ? owned(me) : [], c = o.find(p => p.capital) || o[0]; cam.z = Math.max(zMin, viewW < 700 ? 1 : 1.4); if (c) centerOn(c.x, c.y); else centerOn(W / 2, H / 2); }
 function centerOn(x, y) { cam.x = x - (PADS.l + (viewW - PADS.l - PADS.r) / 2) / cam.z; cam.y = y - (PADS.t + (viewH - PADS.t - PADS.b) / 2) / cam.z; clampCam(); }
