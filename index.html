@@ -3962,7 +3962,7 @@ const MODE_N = { single: 'Un jugador', pvp: 'Todos contra todos', coop: 'Coopera
 function fillProfile() {
   const el = document.getElementById('profBox'); if (!el) return;
   if (window.ONLINE && window.ONLINE.profileInto) window.ONLINE.profileInto(el);
-  else el.innerHTML = '<p class="hint">El perfil está disponible en la versión web: corone.emilianomaza.com.</p>';
+  else el.innerHTML = '<p class="hint">El perfil está disponible en la versión web: valdmora.com.</p>';
 }
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-mstyle]'); if (!b) return;
@@ -7309,7 +7309,7 @@ function showStart() {
     saved && !inMP && ['quitBtn', 'Abandonar partida', 'Termina esta partida y la borra de tus partidas guardadas'],
     inMP && window.MP && window.MP.canQuit && window.MP.canQuit() && ['mpQuitBtn', 'Abandonar partida', 'Dejas la partida: una IA toma tu reino y desaparece de tus partidas'],
     window.PWA && window.PWA.can() && ['instBtn', 'Instalar el juego', 'Como app en tu celular o tu compu, con su icono y para jugar sin conexión'],
-    !(window.ONLINE && window.ONLINE.user) && ['loginBtn', 'Iniciar sesión', window.ONLINE ? 'Con Google o con tu correo: guarda partidas y suma al ranking' : 'Las cuentas funcionan en corone.emilianomaza.com'],
+    !(window.ONLINE && window.ONLINE.user) && ['loginBtn', 'Iniciar sesión', window.ONLINE ? 'Con Google o con tu correo: guarda partidas y suma al ranking' : 'Las cuentas funcionan en valdmora.com'],
   ].filter(Boolean);
   // menú de inicio (Emiliano 2026-12-04): pantalla completa con fondo y caballero, menú a la izquierda
   const MI = typeof MENUIMG !== 'undefined' ? MENUIMG : {};
@@ -7375,7 +7375,7 @@ function showStart() {
   on('loreBtn', showLore);
   on('helpBtn', showHelpScreen);
   on('instBtn', () => window.PWA.install(t => subScreen('Instalar el juego', t)));
-  on('loginBtn', () => { if (window.ONLINE) window.ONLINE.login(ov); else subScreen('Iniciar sesión', '<p>Las cuentas, el ranking y el guardado en la nube funcionan en la versión web del juego.</p><p><a href="https://corone.emilianomaza.com" target="_blank" rel="noopener">Abrir corone.emilianomaza.com</a></p>'); });
+  on('loginBtn', () => { if (window.ONLINE) window.ONLINE.login(ov); else subScreen('Iniciar sesión', '<p>Las cuentas, el ranking y el guardado en la nube funcionan en la versión web del juego.</p><p><a href="https://valdmora.com" target="_blank" rel="noopener">Abrir valdmora.com</a></p>'); });
   const btns = [...ov.querySelectorAll('.mmbtn')];
   btns.forEach(b => b.addEventListener('mouseenter', () => b.focus({ preventScroll: true })));
   setTimeout(() => { if (ov.querySelector('#mainMenu') && !ov.querySelector('#acctBox input:focus')) btns[0].focus({ preventScroll: true }); }, 30);
