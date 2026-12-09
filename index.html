@@ -297,6 +297,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .kcard.on .kname{color:var(--gold);border-color:var(--gold)}
 .kdetail{display:flex;gap:14px;align-items:flex-start;padding:12px 14px;background:rgba(0,0,0,.3);border:1px solid rgba(160,122,60,.35);border-radius:8px;min-height:120px}
 .kdetail h3{margin:0 0 2px;font-family:var(--f-display);font-weight:400;color:var(--gold);font-size:22px}.kdetail p{margin:3px 0;font-size:14px}.kpeople{opacity:.75;font-size:13px!important}.kadv b{color:var(--gold)}
+.kspec{margin:6px 0 4px;padding:6px 8px;border-left:2px solid rgba(201,162,74,.55);background:rgba(201,162,74,.06);border-radius:0 6px 6px 0}.kspec .ksu{display:flex;gap:6px;align-items:flex-start;font-size:13px!important;line-height:1.3;margin:3px 0!important}.kspec .ksu .ic{width:16px;height:16px;flex:none;margin-top:1px}.kspec b{color:var(--gold)}.kspec i{opacity:.7;font-style:normal}
 .kemb.big{position:static;width:40px;height:49px;flex:none}
 .lorepic{width:96px;height:72px;object-fit:cover;border-radius:4px;border:1px solid var(--gold-dim);flex:none}
 @media (max-width:520px){.kname{font-size:12px;padding:3px 8px}}
@@ -407,6 +408,8 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .factions.caps{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
 .capopt .capic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#2a1d10;color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold);flex:none}.capopt .capic .ic{width:20px;height:20px}
 .captag{align-self:flex-start;font-size:11.5px;background:var(--gold);color:#2a1d10;border-radius:3px;padding:1px 6px;letter-spacing:.03em}
+.capimg.medal{align-self:stretch;width:calc(100% + 24px);flex:none;background:radial-gradient(ellipse at 50% 60%,#4a3820,#1c140b 75%)}.capimg.medal img{object-fit:contain;padding:8px 0}
+.capben{margin:2px 0!important;font-size:12.5px!important;line-height:1.3}.capben b{color:var(--gold)}.capben.perm{color:#cfe3b0}
 .capfacts{display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center}.capfacts .ic{width:13px;height:13px;vertical-align:-2px}
 .acct{border-top:1px solid rgba(160,122,60,.35);padding-top:12px;display:flex;flex-direction:column;gap:8px}.acct h3{margin:0;font-family:var(--f-title);font-weight:400;color:var(--gold)}
 .acctform{display:flex;flex-wrap:wrap;gap:6px}.acctform input{flex:1 1 200px;min-width:0;padding:9px 10px;border-radius:6px;border:1px solid var(--gold-dim);background:#120e0a;color:var(--parch);font:inherit}
@@ -640,9 +643,9 @@ body.tfull #drawerBody{gap:10px}
  .ngl{min-height:0;display:flex}.ngl .kwrap{flex:1;padding:10px;gap:9px;min-height:0}
  .ngl .kplate{font-size:16px;padding:4px 16px}
  .ngl .kgrid{gap:9px}
- .ngl .kcard{aspect-ratio:auto;height:clamp(78px,calc((96vh - 330px) / 3),150px)}
+ .ngl .kcard{aspect-ratio:auto;height:clamp(70px,calc((96vh - 470px) / 3),150px)}
  .ngl .kname{font-size:13px;padding:3px 10px;bottom:6px}
- .ngl .kdetail{min-height:0;padding:9px 12px;gap:12px}.ngl .kdetail h3{font-size:20px}.ngl .kdetail p{font-size:13px;margin:2px 0}
+ .ngl .kdetail{min-height:0;padding:9px 12px;gap:12px;overflow-y:auto}.ngl .kdetail h3{font-size:20px}.ngl .kdetail p{font-size:13px;margin:2px 0}
  .ngr{min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding-right:6px}
  .ngr h3{margin:0 0 6px;font-family:var(--f-title);font-size:16px;letter-spacing:.06em;text-transform:uppercase;color:var(--gold);border-bottom:1px solid rgba(160,122,60,.3);padding-bottom:4px}
  .ngr .gopts{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin:0}.ngr .gopts.pace{grid-template-columns:repeat(3,1fr)}
@@ -1370,42 +1373,62 @@ function newGame(player, opt) {
 }
 // ---------- Elegir capital al empezar: 4 opciones con un enfoque distinto ----------
 const CAP_TAGS = {
-  puerto:    { n: 'Puerto', d: 'Capital marítima: empieza con astillero y 2 transportes. Abre el superastillero.', ico: 'anchor' },
-  fortaleza: { n: 'Fortaleza', d: 'Capital fortificada: +1 nivel de murallas y 60 de piedra. Difícil de asediar.', ico: 'muro' },
-  granero:   { n: 'Granero', d: 'Capital granero: +1 granjas y talleres y 4 mil habitantes más. Crece y recluta rápido.', ico: 'grano' },
-  corazon:   { n: 'Corazón del reino', d: 'Capital comercial: mercado gratis y 60 de oro. Si tiene más provincias alrededor, llega antes a las súper obras.', ico: 'scales' },
+  puerto:    { n: 'Puerto', ico: 'anchor', start: 'Astillero de nivel 2, 2 transportes y 1 galera.', perm: 'Barcos un 25 % más baratos y rápidos de construir en todo el reino.', d: 'Capital marítima: domina el mar desde el primer día.' },
+  fortaleza: { n: 'Fortaleza', ico: 'muro', start: '+1 nivel de murallas y 60 de piedra.', perm: 'La capital defiende un 30 % más y las murallas cuestan un 30 % menos en todo el reino.', d: 'Capital fortificada: casi imposible de tomar.' },
+  granero:   { n: 'Granero', ico: 'grano', start: '+4 mil habitantes en la capital.', perm: '+25 % de grano en todo el reino y la capital aguanta 4 mil habitantes más.', d: 'Capital granero: crece y recluta más que ninguna.' },
+  corazon:   { n: 'Corazón del reino', ico: 'scales', start: 'Mercado gratis y 60 de oro.', perm: '+10 % de oro en todo el reino y las súper obras piden 3 provincias alrededor en vez de 4.', d: 'Capital comercial: llega antes a las súper obras.' },
+  cuartel:   { n: 'Ciudadela', ico: 'cuartel', start: 'Cuartel y establos de nivel 2.', perm: 'Las tropas de tierra se entrenan un 20 % más rápido en todo el reino.', d: 'Capital de armas: el ejército más rápido de levantar.' },
 };
+// enfoque de capital de un reino (efecto permanente). Partidas viejas: solo el jugador lo guardaba en state.capTag
+const capTagOf = f => { const fs = state && state.factions && state.factions[f]; return fs ? fs.capTag || (f === state.player ? state.capTag || '' : '') : ''; };
 function capOptions(f) {
   const mine = owned(f).slice(0, 4);
   const sc = p => ({
-    puerto: p.coast ? 3 + (p.trait === 'puerto' ? 1 : 0) : -9,
+    puerto: p.coast ? 3 + (p.trait === 'puerto' ? 1 : 0) : -99,
     fortaleza: (p.terrain === 'montana' ? 3 : p.terrain === 'colina' ? 2.4 : p.terrain === 'bosque' ? 1 : 0.5) + (p.trait === 'paso' ? 1 : 0),
     granero: 0.4 + (p.terrain === 'llanura' ? 2.2 : 0) + (p.trait === 'fertil' ? 2 : 0) + (DEPOSITS[p.id] === 'grano' ? 1 : 0),
     corazon: GEO.adj[p.id].filter(n => n < NL && P(n).owner === f).length + (p.capital ? 0.5 : 0),
+    cuartel: 1 + (p.terrain === 'colina' ? 0.8 : 0) + (p.trait === 'caballos' ? 1.5 : 0) + (p.terrain === 'llanura' ? 0.4 : 0),
   });
-  const S = mine.map(sc), used = new Set(), out = new Array(mine.length);
-  // asignación voraz: cada opción recibe un enfoque distinto
-  const pairs = []; mine.forEach((p, i) => { for (const t in CAP_TAGS) pairs.push([S[i][t], i, t]); });
-  pairs.sort((a, b) => b[0] - a[0]);
-  for (const [v, i, t] of pairs) if (v > 0 && !out[i] && !used.has(t)) { out[i] = t; used.add(t); }
-  mine.forEach((p, i) => { if (!out[i]) out[i] = Object.keys(CAP_TAGS).filter(t => S[i][t] > 0).sort((a, b) => S[i][b] - S[i][a])[0] || 'corazon'; });
+  const S = mine.map(sc), tags = Object.keys(CAP_TAGS);
+  // siempre 4 enfoques distintos: se prueba cada reparto y se queda el que mejor encaja (la Ciudadela reemplaza al Puerto tierra adentro)
+  let best = null, bestV = -Infinity;
+  const go = (i, used, cur, v) => {
+    if (i === mine.length) { if (v > bestV) { bestV = v; best = cur.slice(); } return; }
+    for (const t of tags) if (!used.has(t) && S[i][t] > -50) { used.add(t); cur.push(t); go(i + 1, used, cur, v + S[i][t]); cur.pop(); used.delete(t); }
+  };
+  go(0, new Set(), [], 0);
+  const out = best || mine.map(() => 'corazon');
   return mine.map((p, i) => ({ p, tag: out[i], ring: GEO.adj[p.id].filter(n => n < NL && P(n).owner === f).length }));
 }
+const CAP_B = () => ({ prod: 1, muro: 2, cuartel: 1, mercado: 0, establo: 1, puerto: 0 });
 function setCapital(f, id, tag) {
   const old = state.provs.find(p => p.capital && p.owner === f), nw = P(id);
   if (old && old.id !== id) {
     old.capital = false; old.city = false; old.b = { prod: 0, muro: 0, cuartel: 0, mercado: 0, establo: 0, puerto: 0 }; old.pop = popInit(old);
-    nw.capital = true; nw.city = false; nw.b = { prod: 1, muro: 2, cuartel: 1, mercado: 0, establo: 1, puerto: 0 }; nw.pop = popInit(nw);
+    nw.capital = true; nw.city = false; nw.b = CAP_B(); if (nw.coast && RACE(f) === 'myrr') nw.b.puerto = 1; nw.pop = popInit(nw);
     // la guarnición grande se muda con la corte
     const A = state.armies.find(a => a.f === f && a.at === old.id), B = state.armies.find(a => a.f === f && a.at === id);
     if (A && B) { const t = A.u; A.u = B.u; B.u = t; }
   }
-  const fs = state.factions[f];
-  if (tag === 'puerto' && nw.coast) { nw.b.puerto = 1; const a = state.armies.find(x => x.f === f && x.at === id); if (a) a.u.tra += 2; }
+  const fs = state.factions[f], gar = state.armies.find(x => x.f === f && x.at === id);
+  if (tag === 'puerto' && !nw.coast) tag = 'cuartel';
+  if (tag === 'puerto') { nw.b.puerto = Math.max(nw.b.puerto || 0, 2); if (gar) { gar.u.tra += 2; gar.u.gal += 1; } }
   if (tag === 'fortaleza') { nw.b.muro += 1; fs.res.piedra += 60; }
-  if (tag === 'granero') { nw.b.prod += 1; nw.pop += 4; }
-  if (tag === 'corazon') { nw.b.mercado = 1; fs.res.oro += 60; }
-  state.capTag = tag; state.dirty = true;
+  if (tag === 'granero') { nw.pop += 4; }
+  if (tag === 'corazon') { nw.b.mercado = Math.max(nw.b.mercado || 0, 1); fs.res.oro += 60; }
+  if (tag === 'cuartel') { nw.b.cuartel = Math.max(nw.b.cuartel || 0, 2); nw.b.establo = Math.max(nw.b.establo || 0, 2); }
+  fs.capTag = tag; if (f === state.player) state.capTag = tag; state.dirty = true;
+}
+// lo que produciría la provincia por día si fuera la capital con ese enfoque (para comparar las 4 en igualdad)
+function capPreview(f, o) {
+  const p = o.p, fs = state.factions[f], keep = { capital: p.capital, city: p.city, b: p.b, pop: p.pop }, kt = fs.capTag;
+  p.capital = true; p.city = false; p.b = CAP_B();
+  if (o.tag === 'puerto') p.b.puerto = 2; if (o.tag === 'corazon') p.b.mercado = 1; if (o.tag === 'fortaleza') p.b.muro = 3; if (o.tag === 'cuartel') { p.b.cuartel = 2; p.b.establo = 2; }
+  fs.capTag = o.tag;
+  const pr = provProd(p), pop = 10 + (o.tag === 'granero' ? 4 : 0), cap = popCap(p), def = defMult(p);
+  Object.assign(p, keep); fs.capTag = kt;
+  return { pr, pop, cap, def };
 }
 function clockStr(t) { const d = Math.floor(t / 24) + 1, h = Math.floor(t % 24); return `Día ${d}, ${String(h).padStart(2, '0')}:00`; }
 // to: facción (aviso privado), lista de facciones (solo para ellas lleva color) o mapa {facción: clase}
@@ -1435,6 +1458,7 @@ function provProd(p) {
   if (rc === 'myrr') out.oro *= 1.5;
   if (rc === 'thalyr') out.madera *= 1.25;
   if (f !== 'neutral') {
+    const ct = capTagOf(f); if (ct === 'granero') out.grano *= 1.25; else if (ct === 'corazon') out.oro *= 1.1;
     out.grano *= 1 + (has(f, 'arado') ? 0.15 : 0) + (has(f, 'rotacion') ? 0.2 : 0);
     out.oro *= 1 + (has(f, 'gremios') ? 0.2 : 0) + (has(f, 'banca') ? 0.25 : 0);
     if (has(f, 'aserr')) out.madera *= 1.2;
@@ -1464,7 +1488,7 @@ function income(f) {
 const POP_COST = { lan: 1, arq: 1, cab: 1, gua: 2, tra: 0.5, gal: 1, nav: 2, lev: 3 };
 const popInit = p => p.capital ? 10 : p.city ? 6 : p.ruin ? 1 : 2 + (p.trait === 'fertil' ? 1 : 0);
 function popCap(p) {
-  let c = p.capital ? 20 : p.city ? 14 : 5;
+  let c = p.capital ? 20 + (capTagOf(p.owner) === 'granero' ? 4 : 0) : p.city ? 14 : 5;
   c += 2 * (p.b.prod || 0) + (p.b.mercado || 0);
   if (p.owner && p.owner !== 'neutral' && state && state.factions[p.owner]) { if (has(p.owner, 'u_vega') && p.terrain === 'llanura') c += 3; if (has(p.owner, 'u_sauc')) c += 2; }
   if (p.trait === 'fertil') c += 3; if (p.trait === 'santuario') c += 2; if (p.trait === 'arido') c -= 2; if (p.trait === 'pantano') c -= 1;
@@ -1480,10 +1504,11 @@ function unitCost(f, t, n = 1) {
   if (RACE(f) === 'marcas' && t === 'cab') for (const k in c) c[k] = Math.round(c[k] * 0.7);
   if (f === 'umbral' && c.grano) c.grano = Math.round(c.grano * 0.75);
   if (isShip(t) && f && state && state.factions[f] && has(f, 'u_cors')) for (const k in c) c[k] = Math.round(c[k] * 0.7);
+  if (isShip(t) && f && state && state.factions && capTagOf(f) === 'puerto') for (const k in c) c[k] = Math.round(c[k] * 0.75);
   for (const k in c) c[k] *= n;
   return c;
 }
-const unitTime = (t, n, f, p) => paceOf().t * U[t].time * UNIT_TIME_X * (1 + 0.7 * (n - 1)) * (p && !isShip(t) && p.b && p.b.cuartel > 1 ? 1 - 0.1 * (Math.min(p.b.cuartel, 5) - 1) : 1) * (p && t === 'cab' && p.b && p.b.establo > 1 ? 1 - 0.1 * (Math.min(p.b.establo, 5) - 1) : 1) * (p && isShip(t) && p.b && p.b.puerto > 2 ? 1 - 0.1 * (Math.min(p.b.puerto, 5) - 2) : 1) * (p && t === 'cle' && p.b && p.b.hospital > 1 ? 1 - 0.1 * (Math.min(p.b.hospital, 5) - 1) : 1) * (f && has(f, 'levas') ? 0.7 : 1) * (f && (t === 'lan' || t === 'cab') && has(f, 'u_hues') ? 0.5 : 1) * (p && p.trait === 'caballos' && t === 'cab' ? 0.6 : 1) * (p && p.trait === 'puerto' && isShip(t) ? 0.7 : 1);
+const unitTime = (t, n, f, p) => paceOf().t * U[t].time * UNIT_TIME_X * (1 + 0.7 * (n - 1)) * (p && !isShip(t) && p.b && p.b.cuartel > 1 ? 1 - 0.1 * (Math.min(p.b.cuartel, 5) - 1) : 1) * (p && t === 'cab' && p.b && p.b.establo > 1 ? 1 - 0.1 * (Math.min(p.b.establo, 5) - 1) : 1) * (p && isShip(t) && p.b && p.b.puerto > 2 ? 1 - 0.1 * (Math.min(p.b.puerto, 5) - 2) : 1) * (p && t === 'cle' && p.b && p.b.hospital > 1 ? 1 - 0.1 * (Math.min(p.b.hospital, 5) - 1) : 1) * (f && has(f, 'levas') ? 0.7 : 1) * (f && (t === 'lan' || t === 'cab') && has(f, 'u_hues') ? 0.5 : 1) * (p && p.trait === 'caballos' && t === 'cab' ? 0.6 : 1) * (p && p.trait === 'puerto' && isShip(t) ? 0.7 : 1) * (f && state && state.factions ? (isShip(t) ? (capTagOf(f) === 'puerto' ? 0.75 : 1) : (capTagOf(f) === 'cuartel' ? 0.8 : 1)) : 1);
 const BLD = {
   prod:    { n: 'Granjas y talleres', max: 5, d: '+40 % de producción por nivel', cost: l => ({ madera: 20 + 15 * l, oro: 12 + 12 * l }), time: l => 10 + 8 * l },
   mercado: { n: 'Mercado', max: 5, city: true, d: '+3 de oro cada 6 h por nivel', cost: l => ({ madera: 25 + 15 * l, oro: 20 + 20 * l }), time: l => 14 + 8 * l },
@@ -1537,7 +1562,7 @@ const isCity = p => p.city || p.capital;
 const capRing = p => GEO.adj[p.id].filter(n => n < NL && P(n).owner === p.owner).length;
 function superBlock(p, k) {
   if (!p.capital) return 'Solo en tu capital';
-  const r = capRing(p); if (r < 4) return `Necesitas 4 provincias tuyas alrededor de la capital (tienes ${r})`;
+  const r = capRing(p), rn = capTagOf(p.owner) === 'corazon' ? 3 : 4; if (r < rn) return `Necesitas ${rn} provincias tuyas alrededor de la capital (tienes ${r})`;
   if (k === 'superastillero' && !p.coast) return 'La capital no está en la costa';
   if ((k === 'supercuartel' || k === 'superastillero') && (p.pop || 0) < WONDER_POP) return `Necesita ${WONDER_POP} mil habitantes en la capital (tiene ${(p.pop || 0).toFixed(1)})`;
   if (k === 'supercuartel' && (p.b.cuartel || 0) < BLD.cuartel.max) return `Necesita el cuartel al nivel ${BLD.cuartel.max} (tienes nivel ${p.b.cuartel || 0})`;
@@ -1564,6 +1589,7 @@ function buildCost(p, k) {
   const c = b.cost(l); if (has(p.owner, 'mamp')) for (const r in c) c[r] = Math.round(c[r] * 0.75);
   if (has(p.owner, 'u_yunq')) for (const r in c) c[r] = Math.round(c[r] * 0.6);
   if (k === 'puerto' && p.trait === 'puerto') for (const r in c) c[r] = Math.round(c[r] * 0.5);
+  if (k === 'muro' && capTagOf(p.owner) === 'fortaleza') for (const r in c) c[r] = Math.round(c[r] * 0.7);
   return c;
 }
 const buildTime = (p, k) => paceOf().t * BLD[k].time(bLvl(p, k)) * (has(p.owner, 'mamp') ? 0.75 : 1) * (has(p.owner, 'u_yunq') ? 0.6 : 1);
@@ -1760,7 +1786,7 @@ function defMult(q, f = q.owner) {
   m *= 1 + (RACE(q.owner) === 'durn' ? 0.27 : 0.18) * q.b.muro * (q.b.muro && hasWonder(q.owner, 'bastion') ? 1.25 : 1) * (has(q.owner, 'u_runa') ? 1.5 : 1);
   if (has(q.owner, 'u_velo')) m *= 1.35;
   if (q.b.muro) m *= 1 + 0.1 * wallLinks(q);
-  if (q.capital) m *= 1.15;
+  if (q.capital) m *= 1.15 * (capTagOf(q.owner) === 'fortaleza' ? 1.3 : 1);
   if (q.b.supermuro) m *= 1.6;
   if (q.trait === 'santuario') m *= 1.15;
   return m;
@@ -7325,9 +7351,24 @@ function showLore(focus) {
 new MutationObserver(() => { const ov = document.getElementById('overlay'); if (ov && !ov.querySelector('#mainMenu')) ov.classList.remove('ovmenu'); }).observe(document.getElementById('overlay'), { childList: true });
 let lastPick = 'aldric';
 const PLAYABLE = () => FIDS.filter(f => f !== 'umbral'); // la Hueste de Umbral nunca es jugable
+// tropas propias de cada pueblo y elite (pantalla de elegir reino)
+const RACE_TROOP = {
+  marcas: { u: 'cab', n: 'Caballería de las Marcas', d: 'Cuesta un 30 % menos que la de los demás reinos.' },
+  thalyr: { u: 'arq', n: 'Arqueros de la niebla', d: 'Ataque 5 en vez de 4, y +25 % de defensa en bosques propios.' },
+  durn:   { u: 'lan', n: 'Lanceros de piedra', d: 'Defensa 6 en vez de 5, y cada nivel de muralla protege +27 % en vez de +18 %.' },
+  myrr:   { u: 'gal', n: 'Flota corsaria', d: 'Su capital costera empieza con astillero: puede botar barcos desde el primer día.' },
+};
+const ELITE_TXT = f => f === 'saltmar' ? 'Guardia del Pacto (supercuartel) o Leviatán. Con Flota Leviatán, Saltmar construye Leviatanes en cualquier astillero de nivel 2.' : 'Guardia del Pacto (supercuartel) o Leviatán (superastillero), en la capital. Todos los reinos pueden tener una de las dos.';
+function facSpecial(f) {
+  const rt = RACE_TROOP[RACE(f)], un = Object.entries(TECH).filter(([k, t]) => t.only === f);
+  return `<div class="kspec">
+    ${rt ? `<p class="ksu">${ico(rt.u)}<span><b>Tropa propia: ${esc(rt.n)}.</b> ${esc(rt.d)}</span></p>` : ''}
+    ${un.map(([k, t]) => `<p class="ksu">${ico('flask')}<span><b>${esc(t.n)}</b> <i>${t.tier === 1 ? 'investigación única temprana' : 'investigación única tardía, pide 5 investigaciones'}</i>: ${esc(t.d)}.</span></p>`).join('')}
+    <p class="ksu">${ico('gua')}<span><b>Élite:</b> ${esc(ELITE_TXT(f))}</span></p></div>`;
+}
 function facDetail(f) {
   if (f === 'random') return `<span class="kemb big shield krandemb">?</span><div><h3>Reino al azar</h3><p class="kpeople">El destino elige por ti</p><p>Al empezar se sortea uno de los ocho reinos. Lo descubres al elegir tu capital.</p><p class="kadv"><b>Para quién:</b> quien quiere una partida distinta cada vez.</p></div>`;
-  return `<span class="kemb big shield" style="background:${rgb(f)}">${embSvg(f)}</span><div><h3>${esc(F[f].name)}</h3><p class="kpeople">${esc(F[f].people)} · capital ${esc(CAP_NAMES[f])}</p><p>${esc(LORE[f] || '')}</p><p class="kadv"><b>Ventaja:</b> ${esc(F[f].adv)}</p><p class="diff">${esc(F[f].diff)}</p></div>`;
+  return `<span class="kemb big shield" style="background:${rgb(f)}">${embSvg(f)}</span><div><h3>${esc(F[f].name)}</h3><p class="kpeople">${esc(F[f].people)} · capital ${esc(CAP_NAMES[f])}</p><p>${esc(LORE[f] || '')}</p><p class="kadv"><b>Ventaja:</b> ${esc(F[f].adv)}</p>${facSpecial(f)}<p class="diff">${esc(F[f].diff)}</p></div>`;
 }
 const mapHint = () => mapType === 'random' ? 'Tipo de mundo al azar.' : `<b>${WORLD_N[mapType]}</b>: ${WORLD_D[mapType]}`;
 function showNewGame() {
@@ -7366,14 +7407,17 @@ function showNewGame() {
 let lastPace = (() => { try { return localStorage.getItem('coronas-pace') || 'estandar'; } catch (e) { return 'estandar'; } })();
 function showCapPick(pick, onChoose) {
   const ov = document.getElementById('overlay'), opts = capOptions(pick);
-  const card = o => { const p = o.p, T = CAP_TAGS[o.tag], pr = provProd(p), dep = DEPOSITS[p.id];
+  const card = o => { const p = o.p, T = CAP_TAGS[o.tag], pv = capPreview(pick, o), pr = pv.pr, dep = DEPOSITS[p.id], img = CAPIMG[o.tag] || (o.tag === 'cuartel' ? BLDIMG.supercuartel : '');
     return `<button class="fac capopt" data-id="${p.id}" data-tag="${o.tag}">
-      ${CAPIMG[o.tag] ? `<span class="capimg"><img src="${CAPIMG[o.tag]}" alt="" draggable="false"></span>` : ''}
+      ${img ? `<span class="capimg${CAPIMG[o.tag] ? '' : ' medal'}"><img src="${img}" alt="" draggable="false"></span>` : ''}
       <span class="top"><span class="capic">${ico(T.ico)}</span><strong>${esc(p.name)}</strong></span>
       <span class="captag">${esc(T.n)}</span>
       <p>${esc(T.d)}</p>
-      <p class="capfacts">${TER[p.terrain].n} · defensa ×${TER[p.terrain].def.toFixed(2)}${p.coast ? ' · costa' : ' · interior'}${dep ? ' · ' + DEP_N[dep] : ''}${p.trait ? ` · <b style="color:${TRAITS[p.trait].good ? '#8fc36a' : '#e0715a'}">${esc(TRAITS[p.trait].n)}</b>` : ''}</p>
-      <p class="capfacts">${o.ring} de tus provincias alrededor (las súper obras piden 4) · hoy produce ${RES.filter(k => pr[k] >= 1).map(k => `${ico(k)}${Math.round(pr[k] * 4)}`).join(' ')} por día</p>
+      <p class="capben"><b>Al empezar:</b> ${esc(T.start)}</p>
+      <p class="capben perm"><b>Toda la partida:</b> ${esc(T.perm)}</p>
+      <p class="capfacts">${TER[p.terrain].n} · defensa ×${pv.def.toFixed(2)}${p.coast ? ' · costa' : ' · interior'}${dep ? ' · ' + DEP_N[dep] : ''}${p.trait ? ` · <b style="color:${TRAITS[p.trait].good ? '#8fc36a' : '#e0715a'}">${esc(TRAITS[p.trait].n)}</b>` : ''}</p>
+      <p class="capfacts">Como capital produce ${RES.filter(k => pr[k] >= 0.25).map(k => `${ico(k)}${Math.round(pr[k] * 4)}`).join(' ')} por día · ${ico('pop')}${pv.pop}/${pv.cap} mil</p>
+      <p class="capfacts">${o.ring} de tus provincias alrededor (las súper obras piden ${o.tag === 'corazon' ? 3 : 4})</p>
     </button>`; };
   ov.innerHTML = `<div class="card"><div><h1>${esc(F[pick].name)}</h1></div>
     <p class="lede">¿Dónde levantas tu corte? Cada provincia de tu reino ofrece un camino distinto.</p>
