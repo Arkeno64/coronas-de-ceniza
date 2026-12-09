@@ -1,0 +1,8 @@
+# Valdmora: un solo dominio canónico, https://valdmora.com
+# www.valdmora.com, valdmora.online (con o sin www) y la dirección vieja
+# corone.emilianomaza.com redirigen allí (301, conservando la ruta).
+RewriteEngine On
+RewriteCond %{HTTP_HOST} ^www\.valdmora\.com$ [NC,OR]
+RewriteCond %{HTTP_HOST} ^(www\.)?valdmora\.online$ [NC,OR]
+RewriteCond %{HTTP_HOST} ^corone\.emilianomaza\.com$ [NC]
+RewriteRule ^ https://valdmora.com%{REQUEST_URI} [R=301,L]
