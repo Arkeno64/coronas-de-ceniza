@@ -3929,14 +3929,71 @@ function roadFolk(c, vis, k) {
     c.restore();
   }
 }
+// v111 (Emiliano 2026-12-09): fronteras entre reinos con las mismas murallas de las ciudades (czWall + czTower,
+// piedra y conos del edificio central de la capital, texturas de muro). Cada reino levanta su propio muro, un poco hacia adentro.
+const FRONT_WALLS = true, FW_MINK = 0.75, FW_H = 3.2, FW_T = 1.5, FW_TOWER = 16;
+let FW_MODE = 'una'; // 'una': un solo muro sobre la frontera (del reino del jugador, si no del reino más chico); 'doble': cada reino el suyo
+const FW_STY = new Map();
+let FW_ZOOM = false, FW_T0 = 0; // mientras se hace zoom van las líneas de siempre; al soltar se levantan los muros
+function realmWallStyle(f) {
+  if (FW_STY.has(f)) return FW_STY.get(f);
+  const cap = state.provs.find(p => p.capital && ((SEEDS[p.id] && SEEDS[p.id][4]) === f)) || state.provs.find(p => p.owner === f && (p.capital || p.city)) || state.provs.find(p => p.owner === f);
+  if (!cap) return null;
+  const race = cityRace(cap); let ST = CITY_STYLE[race] || CITY_STYLE.marcas, st = ST.stone, cone = race === 'durn' ? null : ST.cone, ok = true;
+  const art = capArt(cap, race, 9);
+  if (art === false) ok = false;
+  else if (art) { const pal = artPal(art); if (pal) { const CONE = { varn: '#a8402e', thalyr: '#3f6f8a', eldwen: '#6a5636', khardun: '#4e4038', saltmar: '#2f7f86' }; st = pal.st; cone = CONE[f] || ST.cone; } }
+  const T = { marcas: 'sillar', thalyr: 'piedra_lajas', durn: 'muro_gris', myrr: 'sillar', umbral: 'sillar_oscuro' };
+  const wt = wtLeft === 0 && typeof WALLTEX !== 'undefined' ? { wall: T[race] || 'sillar', rock: race === 'durn' || race === 'umbral' ? 'granito' : 'roca', rockCol: race === 'umbral' ? '#3a3236' : race === 'myrr' ? '#a8977a' : '#857a6a', s: 6.5 / 128 } : null;
+  const o = { st, cone, race, ink: race === 'umbral' ? '#0c0808' : 'rgba(46,32,20,0.85)', wt, col: `rgb(${F[f].rgb})`, coneK: race === 'umbral' ? 3.6 : 2.3 };
+  if (ok && (wt || typeof WALLTEX === 'undefined')) FW_STY.set(f, o); else needFrame = true;
+  return o;
+}
+function realmWalls(c, edges, k) {
+  const own = id => id < NL ? P(id).owner : 'neutral', items = [], tex = k >= 1.6; // de lejos sin textura: repintar el fondo al hacer zoom sale mucho más barato
+  for (const e of edges) {
+    const fa = own(e.a), fb = own(e.b), pick = fa === 'neutral' ? 1 : fb === 'neutral' ? 0 : fa === state.player ? 0 : fb === state.player ? 1 : owned(fa).length <= owned(fb).length ? 0 : 1;
+    const FW_OFF = FW_MODE === 'doble' ? 1.7 : 0;
+    for (const side of [0, 1]) {
+      if (FW_MODE !== 'doble' && side !== pick) continue;
+      const me = side ? e.b : e.a, other = side ? e.a : e.b, f = own(me); if (f === 'neutral' || !known(me)) continue;
+      const S = realmWallStyle(f); if (!S) continue;
+      const Q = P(me), pts = e.pts, n = pts.length; if (n < 2) continue;
+      // de qué lado del trazo queda la provincia propia: se mira el punto medio del tramo más largo contra el centro de la provincia
+      let bi = 1, bl = -1; for (let i = 1; i < n; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (l > bl) { bl = l; bi = i; } }
+      const [ax, ay] = pts[bi - 1], [bx, by] = pts[bi], L0 = bl || 1; let sg = (-(by - ay) / L0) * (Q.x - (ax + bx) / 2) + ((bx - ax) / L0) * (Q.y - (ay + by) / 2) >= 0 ? 1 : -1;
+      if (provAt((ax + bx) / 2 + (-(by - ay) / L0) * sg * 3, (ay + by) / 2 + ((bx - ax) / L0) * sg * 3) === other) sg = -sg;
+      // trazo corrido hacia adentro (normal promedio en cada vértice)
+      const O = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [p[0] - dy / l * sg * FW_OFF, p[1] + dx / l * sg * FW_OFF]; });
+      // tramos de ~3 unidades para que el muro siga la curva
+      const R = [O[0]]; for (let i = 1; i < n; i++) { const [x0, y0] = O[i - 1], [x1, y1] = O[i], L = Math.hypot(x1 - x0, y1 - y0), m = Math.max(1, Math.round(L / 3)); for (let j = 1; j <= m; j++) R.push([x0 + (x1 - x0) * j / m, y0 + (y1 - y0) * j / m]); }
+      let acc = 0, seed = e.a * 31 + e.b * 17 + side;
+      for (let i = 1; i < R.length; i++) {
+        const A = R[i - 1], B = R[i], mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2, nx = -(B[1] - A[1]), ny = B[0] - A[0];
+        const cx = mx + nx * sg, cy = my + ny * sg; // hacia adentro del reino (para el adarve)
+        items.push({ y: my, f: () => { czWT = tex ? S.wt : null; czWall(c, [A[0], A[1] / CY], [B[0], B[1] / CY], FW_H, FW_T, S.st, S.ink, cx, cy / CY, false); } });
+        acc += Math.hypot(B[0] - A[0], B[1] - A[1]);
+        const corner = i < R.length - 1 && (() => { const C = R[i + 1], u1 = Math.atan2(B[1] - A[1], B[0] - A[0]), u2 = Math.atan2(C[1] - B[1], C[0] - B[0]); let d = Math.abs(u2 - u1); if (d > Math.PI) d = 2 * Math.PI - d; return d > 0.75; })();
+        if (acc >= FW_TOWER || corner || i === R.length - 1 || i === 1) { acc = 0; seed++; const [x, y] = i === 1 ? A : B, flag = seed % 3 === 0 ? S.col : null;
+          items.push({ y: y + 0.02, f: () => { czWT = tex ? S.wt : null; czTower(c, x, y / CY, FW_H * 0.48, FW_H * 1.5, S.st, S.cone, S.ink, flag, S.coneK); } }); }
+      }
+    }
+  }
+  if (!items.length) return false;
+  items.sort((a, b) => a.y - b.y);
+  const keep = czWT; c.save(); c.lineCap = 'butt'; c.lineJoin = 'miter'; for (const it of items) it.f(); c.restore(); czWT = keep;
+  return true;
+}
 function drawBorders(k, vx0, vy0, vx1, vy1) {
   const c = ctx, own = state.provs.map(p => p.owner), inner = [], realm = [], sel = [];
   for (const e of BORD) { if (e.x1 < vx0 || e.x0 > vx1 || e.y1 < vy0 || e.y0 > vy1) continue; if (!known(e.a) && !known(e.b)) continue;
     if (e.a === selProv || e.b === selProv) sel.push(e); if (SHARED_SET.has(e)) continue; if (own[e.a] !== own[e.b]) realm.push(e); else inner.push(e); }
   c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
   c.setLineDash([3.2 / Math.sqrt(k), 2.6 / Math.sqrt(k)]); c.lineWidth = Math.max(0.5, 1.15 / Math.sqrt(k)); c.strokeStyle = 'rgba(58,40,22,0.55)'; for (const e of inner) c.stroke(e.path); c.setLineDash([]);
-  c.lineWidth = Math.max(0.9, 3.2 / Math.sqrt(k)); c.strokeStyle = 'rgba(244,234,208,0.5)'; for (const e of realm) c.stroke(e.path);
-  c.lineWidth = Math.max(0.6, 1.9 / Math.sqrt(k)); c.strokeStyle = 'rgba(46,30,16,0.9)'; for (const e of realm) c.stroke(e.path);
+  if (FRONT_WALLS && FW_ZOOM && k >= FW_MINK && realm.length) { clearTimeout(FW_T0); FW_T0 = setTimeout(() => { BASE.dirty = true; needFrame = true; }, 160); }
+  const fw = FRONT_WALLS && !FW_ZOOM && k >= FW_MINK && realmWalls(c, realm, k);
+  if (!fw) { c.lineWidth = Math.max(0.9, 3.2 / Math.sqrt(k)); c.strokeStyle = 'rgba(244,234,208,0.5)'; for (const e of realm) c.stroke(e.path);
+  c.lineWidth = Math.max(0.6, 1.9 / Math.sqrt(k)); c.strokeStyle = 'rgba(46,30,16,0.9)'; for (const e of realm) c.stroke(e.path); }
   if (sel.length) { c.lineWidth = Math.max(1, 3 / Math.sqrt(k)); c.strokeStyle = '#f1c75b'; for (const e of sel) c.stroke(e.path); }
   c.restore();
 }
@@ -5258,11 +5315,12 @@ const BASE = { cv: null, g: null, key: '', k: 0, x0: 0, y0: 0, t: 0, dirty: true
 let tintVer = 0;
 function baseLayer(k, s, lw, lod, isc, pol) {
   const now = performance.now(), cw = cv.width, ch = cv.height;
-  const key = [k, VIEW.style, selProv, tintVer, BORD.length, ROADS.sig, visKey, cw, ch, GROUND.key, SHARED_KEY, czLeft, wtLeft].join('|');
+  const key = [k, VIEW.style, typeof FW_MODE === 'undefined' ? '' : FW_MODE, selProv, tintVer, BORD.length, ROADS.sig, visKey, cw, ch, GROUND.key, SHARED_KEY, czLeft, wtLeft].join('|');
   const B = BASE, fits = B.cv && B.k === k && cam.x >= B.x0 && cam.y >= B.y0 && (cam.x - B.x0) * s + cw <= B.cv.width + 0.5 && (cam.y - B.y0) * s + ch <= B.cv.height + 0.5;
   if (fits && !B.dirty && B.key === key && now - B.t < 10000) return;
   // con el zoom quieto se pinta un margen alrededor para que arrastrar el mapa no obligue a repintar en cada cuadro; mientras se hace zoom, solo lo visible
   const M = B.k === k || !B.cv ? Math.round(Math.min(cw, ch) * 0.3) : 0, bw = cw + 2 * M, bh = ch + 2 * M;
+  FW_ZOOM = M === 0;
   if (!B.cv || B.cv.width < bw || B.cv.height < bh || B.cv.width > bw * 1.6 || B.cv.height > bh * 1.6) { B.cv = document.createElement('canvas'); B.cv.width = bw; B.cv.height = bh; B.g = B.cv.getContext('2d'); }
   const x0 = cam.x - M / s, y0 = cam.y - M / s, W2 = B.cv.width, H2 = B.cv.height;
   B.k = k; B.x0 = x0; B.y0 = y0; B.t = now; B.key = key;
@@ -5423,7 +5481,7 @@ function sharedWallPts() {
   SHARED_KEY = key; SHARED_WALLS = []; SHARED_SET = new Set();
   const walled = state.provs.map(p => p.owner !== 'neutral' && p.b.muro > 0);
   for (const e of BORD) { if (e.a >= NL || e.b >= NL) continue; const A = P(e.a), B = P(e.b), same = A.owner === B.owner;
-    if (same ? !(walled[e.a] && walled[e.b]) : !(walled[e.a] || walled[e.b])) continue;
+    if (same ? !(walled[e.a] && walled[e.b]) : (FRONT_WALLS || !(walled[e.a] || walled[e.b]))) continue; // prueba: entre reinos va la muralla de frontera
     const broken = [A, B].filter(q => walled[q.id]).every(q => q.breach);
     // remuestreo cada 2 unidades: puntos con normal para almenas y torres
     const R = []; let carry = 0;
