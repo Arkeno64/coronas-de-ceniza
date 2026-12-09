@@ -3630,7 +3630,7 @@ function cmd(c) {
 }
 
 // ================= Interfaz =================
-const cv = document.getElementById('map'), ctx = cv.getContext('2d');
+const cv = document.getElementById('map'), CTX0 = cv.getContext('2d'); let ctx = CTX0;
 const tip = document.getElementById('tip');
 // en pantallas grandes con retina se limita la resolución del mapa a unos 6 millones de píxeles
 const DPR = Math.max(1, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(6e6 / Math.max(1, (screen.width || 1440) * (screen.height || 900)))));
@@ -3911,6 +3911,7 @@ let ownDist = null;
 let lastTintSig = '';
 const tintSig = () => { let s = ''; for (const p of state.provs) s += FIDS.indexOf(p.owner) + (p.b.muro > 0 ? 'm' : '') + ','; return s; };
 function paintTint() {
+  tintVer++;
   const ids = GEO.ids, b = baseImg.data, d = tintImg.data, N = SEEDS.length;
   const owners = state.provs.map(p => p.owner);
   const col = owners.map(o => o === 'neutral' ? null : F[o].rgb);
@@ -4136,8 +4137,8 @@ function groundReady() { if (GROUND.ok === undefined) { GROUND.ok = NEWART && ty
 function groundLayer(k, vx0, vy0, vx1, vy1) {
   // dos resoluciones fijas que no dependen del zoom exacto: al acercar o alejar no se borra nada; si falta una baldosa se usa la de la otra resolución
   if (GROUND.key !== WSEED) { GROUND.L = [new Map(), new Map()]; GROUND.key = WSEED; }
-  const lv = DPR * k > 2.6 ? 1 : 0, ZB = [1.5, 4], ids = GEO.ids, t0 = performance.now(), PX = 512;
-  const tileAt = (L, tx, ty, make) => { const Mp = GROUND.L[L], id = tx + ',' + ty; let t = Mp.get(id); if (t) { Mp.delete(id); Mp.set(id, t); return t; } if (!make || performance.now() - t0 > 8) return null; t = buildGround(ZB[L], tx, ty); if (Mp.size > 70) Mp.delete(Mp.keys().next().value); Mp.set(id, t); return t; };
+  const lv = DPR * k > 2.6 ? 1 : 0, ZB = [1.5, 4], ids = GEO.ids, t0 = performance.now(), PX = 512; let nb = 0; // al menos una baldosa nueva por cuadro: si dibujar las ya hechas tarda más que el presupuesto, el suelo quedaba incompleto y el mapa pedía 60 cuadros por segundo para siempre
+  const tileAt = (L, tx, ty, make) => { const Mp = GROUND.L[L], id = tx + ',' + ty; let t = Mp.get(id); if (t) { Mp.delete(id); Mp.set(id, t); return t; } if (!make || (nb > 0 && performance.now() - t0 > 8)) return null; nb++; t = buildGround(ZB[L], tx, ty); if (Mp.size > 70) Mp.delete(Mp.keys().next().value); Mp.set(id, t); return t; };
   const zb = ZB[lv], TS = PX / zb, oz = ZB[1 - lv], OTS = PX / oz;
   const tx0 = Math.floor(vx0 / TS), tx1 = Math.floor(vx1 / TS), ty0 = Math.floor(vy0 / TS), ty1 = Math.floor(vy1 / TS);
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
@@ -4190,16 +4191,16 @@ function terrLayer(k, vx0, vy0, vx1, vy1, lod, tl, isc, lw) {
     ICONS.forEach((o, i) => add({ i, ic: o }, o.x - 40, o.y - 40, o.x + 40, o.y + 40));
     TERR.forEach((o, i) => add({ i: 1e7 + i, te: o }, o.x - o.w / 2, o.y - o.h, o.x + o.w / 2, o.y));
   }
-  const t0 = performance.now(); let budget = true;
+  const t0 = performance.now(); let budget = true, nb = 0;
   const PX = zb >= 2.4 ? 256 : 512, TS = PX / zb, kk = zb / DPR, lw2 = Math.max(0.35, 1.05 / kk), isc2 = kk > 1.4 ? Math.pow(1.4 / kk, 0.35) : 1;
   const tx0 = Math.floor(vx0 / TS), tx1 = Math.floor(vx1 / TS), ty0 = Math.floor(vy0 / TS), ty1 = Math.floor(vy1 / TS);
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     if (tx < 0 || ty < 0 || tx * TS > W || ty * TS > H) continue;
     const id = tx + ',' + ty; let t = TT.get(id);
-    if (!t && budget && performance.now() - t0 > 10) budget = false; // como mucho ~10 ms de baldosas nuevas por cuadro
+    if (!t && budget && nb > 0 && performance.now() - t0 > 10) budget = false; // como mucho ~10 ms de baldosas nuevas por cuadro
     if (!t && !budget) { needFrame = true; continue; }
     if (!t) {
-      t = document.createElement('canvas'); t.width = t.height = PX; const g = t.getContext('2d');
+      nb++; t = document.createElement('canvas'); t.width = t.height = PX; const g = t.getContext('2d');
       const x0 = tx * TS, y0 = ty * TS, x1 = x0 + TS, y1 = y0 + TS;
       g.setTransform(zb, 0, 0, zb, -x0 * zb, -y0 * zb); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
       const seen = new Set(), L = [];
@@ -5093,34 +5094,59 @@ function capRibbon(c, p, x, y, fz) {
   c.lineWidth = fz * 0.1; c.strokeStyle = p.owner === state.player ? '#f1c75b' : '#c9a24e'; c.stroke();
   label(c, p.name, x, y + fz * 0.04, fz, '$px "IM Fell English SC", Georgia, serif', 0, '', '#f6e8c4');
 }
+// ---------- fondo estático en caché ----------
+const BASE = { cv: null, g: null, key: '', k: 0, x0: 0, y0: 0, t: 0, dirty: true };
+let tintVer = 0;
+function baseLayer(k, s, lw, lod, isc, pol) {
+  const now = performance.now(), cw = cv.width, ch = cv.height;
+  const key = [k, VIEW.style, selProv, tintVer, BORD.length, ROADS.sig, visKey, cw, ch, GROUND.key, SHARED_KEY, czLeft, wtLeft].join('|');
+  const B = BASE, fits = B.cv && B.k === k && cam.x >= B.x0 && cam.y >= B.y0 && (cam.x - B.x0) * s + cw <= B.cv.width + 0.5 && (cam.y - B.y0) * s + ch <= B.cv.height + 0.5;
+  if (fits && !B.dirty && B.key === key && now - B.t < 10000) return;
+  // con el zoom quieto se pinta un margen alrededor para que arrastrar el mapa no obligue a repintar en cada cuadro; mientras se hace zoom, solo lo visible
+  const M = B.k === k || !B.cv ? Math.round(Math.min(cw, ch) * 0.3) : 0, bw = cw + 2 * M, bh = ch + 2 * M;
+  if (!B.cv || B.cv.width < bw || B.cv.height < bh || B.cv.width > bw * 1.6 || B.cv.height > bh * 1.6) { B.cv = document.createElement('canvas'); B.cv.width = bw; B.cv.height = bh; B.g = B.cv.getContext('2d'); }
+  const x0 = cam.x - M / s, y0 = cam.y - M / s, W2 = B.cv.width, H2 = B.cv.height;
+  B.k = k; B.x0 = x0; B.y0 = y0; B.t = now; B.key = key;
+  const nf = needFrame; needFrame = false;
+  ctx = B.g;
+  try {
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#a3b8ad'; ctx.fillRect(0, 0, W2, H2);
+    ctx.setTransform(s, 0, 0, s, -x0 * s, -y0 * s);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(tintCv, 0, 0, W, H);
+    const vx0 = x0 - 20, vy0 = y0 - 20, vx1 = x0 + W2 / s + 20, vy1 = y0 + H2 / s + 20;
+    if (NEWART && groundReady() && k >= 1.3 && !pol) { ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = Math.min(1, (k - 1.2) / 0.9) * 0.85; groundLayer(k, vx0, vy0, vx1, vy1); ctx.restore(); }
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    // ríos: tramos de 24 puntos con su caja, solo se trazan los visibles, todos en un solo camino
+    if (RIV_CH.src !== RIVERS) { RIV_CH = { src: RIVERS, ch: [] }; for (const rv of RIVERS) for (let i = 0; i < rv.length - 1; i += 23) { const pts = rv.slice(i, i + 24); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } RIV_CH.ch.push({ pts, x0, y0, x1, y1 }); } }
+    ctx.beginPath(); let anyR = false;
+    for (const c of RIV_CH.ch) { if (c.x1 < vx0 || c.x0 > vx1 || c.y1 < vy0 || c.y0 > vy1) continue; anyR = true; c.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); }
+    if (anyR) {
+      ctx.strokeStyle = 'rgba(58,40,22,0.55)'; ctx.lineWidth = Math.max(1.6, 3.4 / Math.sqrt(k)); ctx.stroke();
+      ctx.strokeStyle = '#6f98a8'; ctx.lineWidth = Math.max(1.0, 2.2 / Math.sqrt(k)); ctx.stroke();
+    }
+    if (pol) { ctx.save(); ctx.globalAlpha = 0.22; }
+    if (NEWART && !pol) drawRoads(k, vx0, vy0, vx1, vy1);
+    if (k >= 1.1) terrLayer(k, vx0, vy0, vx1, vy1, lod, k > 2.2 ? 2 : 1, isc, lw);
+    if (pol) ctx.restore();
+    if (NEWART && !pol && BORD.length) drawBorders(k, vx0, vy0, vx1, vy1);
+  } finally { ctx = CTX0; }
+  B.dirty = needFrame; needFrame = needFrame || nf;
+}
 function render() {
   cityBudget = 3; // pintar pocas ciudades nuevas por cuadro para no trabar el zoom
   needFrame = false;
   if (tintDirty) { paintTint(); tintDirty = false; }
-  const k = cam.z;
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#a3b8ad'; ctx.fillRect(0, 0, cv.width, cv.height);
-  const s = DPR * k; ctx.setTransform(s, 0, 0, s, -cam.x * s, -cam.y * s);
-  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(tintCv, 0, 0, W, H);
+  const k = cam.z, s = DPR * k;
   const vx0 = cam.x - 20, vy0 = cam.y - 20, vx1 = cam.x + viewW / k + 20, vy1 = cam.y + viewH / k + 20;
-  if (NEWART && groundReady() && k >= 1.3 && !(polView() || valView())) { ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = Math.min(1, (k - 1.2) / 0.9) * 0.85; groundLayer(k, vx0, vy0, vx1, vy1); ctx.restore(); }
   const lw = Math.max(0.35, 1.05 / k);
-  // ríos
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  // ríos: tramos de 24 puntos con su caja, solo se trazan los visibles, todos en un solo camino
-  if (RIV_CH.src !== RIVERS) { RIV_CH = { src: RIVERS, ch: [] }; for (const rv of RIVERS) for (let i = 0; i < rv.length - 1; i += 23) { const pts = rv.slice(i, i + 24); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } RIV_CH.ch.push({ pts, x0, y0, x1, y1 }); } }
-  ctx.beginPath(); let anyR = false;
-  for (const c of RIV_CH.ch) { if (c.x1 < vx0 || c.x0 > vx1 || c.y1 < vy0 || c.y0 > vy1) continue; anyR = true; c.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); }
-  if (anyR) {
-    ctx.strokeStyle = 'rgba(58,40,22,0.55)'; ctx.lineWidth = Math.max(1.6, 3.4 / Math.sqrt(k)); ctx.stroke();
-    ctx.strokeStyle = '#6f98a8'; ctx.lineWidth = Math.max(1.0, 2.2 / Math.sqrt(k)); ctx.stroke();
-  }
-  // detalles del terreno según el zoom
   const lod = k > 2.4 ? 2 : k > 1.4 ? 1 : 0, isc = k > 1.4 ? Math.pow(1.4 / k, 0.35) : 1;
-  const pol = polView() || valView(); if (pol) { ctx.save(); ctx.globalAlpha = 0.22; }
-  if (NEWART && !pol) drawRoads(k, vx0, vy0, vx1, vy1);
-  if (k >= 1.1) terrLayer(k, vx0, vy0, vx1, vy1, lod, k > 2.2 ? 2 : 1, isc, lw);
-  if (pol) ctx.restore();
-  if (NEWART && !pol && BORD.length) drawBorders(k, vx0, vy0, vx1, vy1);
+  const pol = polView() || valView();
+  // fondo estático (color, suelo con texturas, ríos, caminos, relieve y fronteras) en un lienzo aparte: solo se repinta
+  // cuando cambia el zoom, el dueño de algo, la niebla o la selección, o la cámara sale del margen ya pintado (calienta mucho menos el celular)
+  baseLayer(k, s, lw, lod, isc, pol);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(BASE.cv, Math.round((BASE.x0 - cam.x) * s), Math.round((BASE.y0 - cam.y) * s));
+  ctx.imageSmoothingEnabled = true; ctx.setTransform(s, 0, 0, s, -cam.x * s, -cam.y * s);
   if (NEWART && !pol && ROADS.vis) roadFolk(ctx, ROADS.vis, k);
   if (!pol) { drawAmbientSea(k, performance.now() / 1000, vx0, vy0, vx1, vy1); decor(k); }
   drawSharedWalls(k, vx0, vy0, vx1, vy1);
