@@ -222,6 +222,9 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .card h1{font-family:var(--f-display)}
 .fac strong{font-family:var(--f-title)}
 .overlay .btn{font-family:'Cinzel Decorative',serif;font-size:15px;padding:11px 22px;border-radius:6px;border:1px solid #f3d27a;background:linear-gradient(#e9c062,#a8792a);color:#2a1a06;cursor:pointer;box-shadow:0 2px 0 #5a3d10,0 0 18px rgba(233,192,98,.35)}
+.overlay .btn.danger{border-color:#e08a74;background:linear-gradient(#c4513c,#7e2418);color:#fbe9d8;box-shadow:0 2px 0 #3e100a,0 0 18px rgba(196,81,60,.35)}.overlay .btn.danger:disabled{opacity:.6;cursor:wait}
+.ovmenu .mmbtn#quitBtn b,.ovmenu .mmbtn#mpQuitBtn b{color:#e3a08f}.ovmenu .mmbtn#quitBtn:focus b,.ovmenu .mmbtn#mpQuitBtn:focus b{color:#ffc2b2}
+.card.sub.quitconf{max-width:520px}
 .overlay .btn:hover{filter:brightness(1.1)}
 .overlay .ghost{font-family:'Alegreya Sans',sans-serif;font-size:14px;padding:11px 18px;border-radius:6px;border:1px solid rgba(233,192,98,.6);background:rgba(20,16,10,.6);color:#f0dfb6;cursor:pointer}
 .overlay .ghost:hover{background:rgba(60,44,20,.8)}
@@ -2969,7 +2972,6 @@ function runCmd(f, c) {
   return false;
 }
 /*LOGIC-END*/
-
 var NEW_ART = true;
 /* ===== Unidades nuevas (publicadas 2026-12-06) =====
    build.py --preview lo inserta después de logic.js. Agrega 6 tipos de unidad usando los ganchos genéricos
@@ -3031,6 +3033,10 @@ const ONLINE = (() => {
   let rankCache = null, rankView = null, rankAt = 0, user = null, profile = null, stats = null, lastCloud = 0, cloudMeta = null, sentResult = false, ready = false;
   // partidas en la nube (Emiliano 2026-12-08): una fila por partida (gid), para seguir en el celular o en la compu
   let cloudGames = [], cloudBusy = false, cloudAgain = null, conflictGid = null;
+  // partidas abandonadas (Emiliano 2026-12-09): no se vuelven a subir aunque quede un guardado en curso
+  const DROPK = 'coronas-drop'; let dropped = []; try { dropped = JSON.parse(localStorage.getItem(DROPK)) || []; } catch (e) { }
+  const isDropped = gid => dropped.includes(gid);
+  const markDropped = gid => { if (!gid || isDropped(gid)) return; dropped = [...dropped, gid].slice(-40); try { localStorage.setItem(DROPK, JSON.stringify(dropped)); } catch (e) { } };
   const DEV = (() => { try { let d = localStorage.getItem('coronas-dev'); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem('coronas-dev', d); } return d; } catch (e) { return 'x' + Math.random().toString(36).slice(2, 8); } })();
   const devName = () => /iPad|Tablet/i.test(navigator.userAgent) ? 'tableta' : /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'celular' : 'compu';
   const MAX_CLOUD = 8, META = 'gid, updated_at, faction, game_time, device, device_name, sp';
@@ -3163,7 +3169,7 @@ const ONLINE = (() => {
   async function listCloud() {
     if (!user) return [];
     const { data, error } = await sb.from('saves').select(META).eq('user_id', user.id).order('updated_at', { ascending: false }).limit(20);
-    if (!error && data) { cloudGames = data; cloudMeta = data[0] || null; }
+    if (!error && data) { cloudGames = data.filter(g => !isDropped(g.gid)); cloudMeta = cloudGames[0] || null; }
     return cloudGames;
   }
   // carga una partida de la nube; si no se pasa gid, la más reciente
@@ -3198,19 +3204,21 @@ const ONLINE = (() => {
   async function remoteNewer(st) {
     const { data: cur, error } = await sb.from('saves').select('updated_at, device, device_name, game_time').eq('user_id', user.id).eq('gid', st.gid).maybeSingle();
     if (error) return null;
+    if (!cur && st.cloudAt) return { gone: true }; // la abandonaron en otro dispositivo: no se vuelve a crear
     return cur && cur.device && cur.device !== DEV && tms(cur.updated_at) > (st.cloudAt || 0) + 1000 ? cur : null;
   }
   async function saveCloud(st, force) {
-    if (!cloudable(st) || !playing || st.over || conflictGid === st.gid) return;
+    if (!cloudable(st) || !playing || st.over || conflictGid === st.gid || isDropped(st.gid)) return;
     if (cloudBusy) { if (force) cloudAgain = st; return; } // se repite al terminar el guardado en curso
     const now = Date.now(); if (!force && now - lastCloud < 30000) return; lastCloud = now; cloudBusy = true;
     try {
-      const cur = await remoteNewer(st); if (cur) { askConflict(st, cur); return; }
+      const cur = await remoteNewer(st); if (cur) { if (cur.gone) { markDropped(st.gid); return; } askConflict(st, cur); return; }
       const at = new Date().toISOString();
       const row = { user_id: user.id, gid: st.gid, faction: st.player, game_time: Math.round(st.time), updated_at: at, device: DEV, device_name: devName(), sp: (st.opt && st.opt.sp) || 'real' };
-      st.cloudAt = tms(at);
       const { error } = await sb.from('saves').upsert({ ...row, data: st });
       if (error) return;
+      st.cloudAt = tms(at);
+      if (isDropped(st.gid)) { await sb.from('saves').delete().eq('user_id', user.id).eq('gid', st.gid); return; } // se abandonó mientras se subía
       cloudGames = [row, ...cloudGames.filter(g => g.gid !== st.gid)]; cloudMeta = cloudGames[0];
       // se guardan las últimas MAX_CLOUD partidas
       const old = cloudGames.slice(MAX_CLOUD).map(g => g.gid);
@@ -3218,7 +3226,7 @@ const ONLINE = (() => {
     } catch (e) { } finally { cloudBusy = false; if (cloudAgain) { const n = cloudAgain; cloudAgain = null; saveCloud(n, true); } }
   }
   async function dropCloud(gid) {
-    if (!user || !gid) return; cloudGames = cloudGames.filter(g => g.gid !== gid); cloudMeta = cloudGames[0] || null;
+    markDropped(gid); if (!user || !gid) return; cloudGames = cloudGames.filter(g => g.gid !== gid); cloudMeta = cloudGames[0] || null;
     await sb.from('saves').delete().eq('user_id', user.id).eq('gid', gid);
   }
   // al esconder la pestaña (cambiar de app, cerrar) se guarda ya; al volver se mira si hay una versión más nueva
@@ -3226,7 +3234,7 @@ const ONLINE = (() => {
     if (!user || typeof state === 'undefined' || !playing || !cloudable(state) || state.over) return;
     if (document.visibilityState === 'hidden') { try { save(); } catch (e) { } saveCloud(state, true); return; }
     if (cloudBusy || conflictGid === state.gid) return; const st = state;
-    const cur = await remoteNewer(st); if (cur && st === state && playing) askConflict(st, cur);
+    const cur = await remoteNewer(st); if (cur && cur.gone) { markDropped(st.gid); return; } if (cur && st === state && playing) askConflict(st, cur);
   });
   window.addEventListener('pagehide', () => { if (user && typeof state !== 'undefined' && playing && cloudable(state) && !state.over) saveCloud(state, true); });
   async function sendResult(st) {
@@ -3253,7 +3261,7 @@ const ONLINE = (() => {
     login(ov) { setGuest(false); showLogin(ov); },
     onSave(st) { saveCloud(st, false); },
     saveNow(st) { return saveCloud(st, true); },
-    cloudList: listCloud, loadCloud, dropCloud,
+    cloudList: listCloud, loadCloud, dropCloud, isDropped,
     isNewer(row, local) { return !!row && (!local || local.gid !== row.gid || (row.device !== DEV && tms(row.updated_at) > (local.cloudAt || 0) + 1000 && tms(row.updated_at) > (local.savedAt || 0))); },
     get dev() { return DEV; },
     async onEnd(st, ov) {
@@ -6853,7 +6861,7 @@ document.getElementById('speed').addEventListener('click', ev => { const b = ev.
 document.getElementById('menuBtn').addEventListener('click', () => showStart());
 
 const newGid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7); // id de partida para la nube
-function save() { if (NET) return; if (state && !state.gid) state.gid = newGid(); if (state) state.savedAt = Date.now(); try { localStorage.setItem(SAVE, JSON.stringify(state)); } catch (e) { } if (window.ONLINE) window.ONLINE.onSave(state); }
+function save() { if (NET || (state && state.abandoned)) return; if (state && !state.gid) state.gid = newGid(); if (state) state.savedAt = Date.now(); try { localStorage.setItem(SAVE, JSON.stringify(state)); } catch (e) { } if (window.ONLINE) window.ONLINE.onSave(state); }
 function load() { try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && !s.opt) s.opt = { fog: false, hidden: false }; if (s && !s.seen) s.seen = {}; if (s && !s.gid) s.gid = 'main'; if (s && s.armies) for (const a of s.armies) fixU(a.u);
     if (s && s.factions) for (const f in s.factions) if (s.factions[f].res && s.factions[f].res.piedra == null) s.factions[f].res.piedra = 80; return s && s.v === 5 && s.provs && s.seed ? s : null; } catch (e) { return null; } }
 // genera otro mundo (costas, lagos, terreno y rasgos nuevos) y rehace el arte del mapa
@@ -6896,6 +6904,8 @@ function showStart() {
     ['cfgBtn', 'Configuración', 'Sonido, vista del mapa y perfil'],
     ['loreBtn', 'Historia', 'Valdmora, el Trono de Sal y las casas en guerra', 1],
     ['helpBtn', 'Ayuda', 'Cómo se juega'],
+    saved && !inMP && ['quitBtn', 'Abandonar partida', 'Termina esta partida y la borra de tus partidas guardadas'],
+    inMP && window.MP && window.MP.canQuit && window.MP.canQuit() && ['mpQuitBtn', 'Abandonar partida', 'Dejas la partida: una IA toma tu reino y desaparece de tus partidas'],
     window.PWA && window.PWA.can() && ['instBtn', 'Instalar el juego', 'Como app en tu celular o tu compu, con su icono y para jugar sin conexión'],
     !(window.ONLINE && window.ONLINE.user) && ['loginBtn', 'Iniciar sesión', window.ONLINE ? 'Con Google o con tu correo: guarda partidas y suma al ranking' : 'Las cuentas funcionan en corone.emilianomaza.com'],
   ].filter(Boolean);
@@ -6915,12 +6925,13 @@ function showStart() {
   (async () => {
     const box = ov.querySelector('#mmGames'); if (!box) return;
     const chip = (cls, f, title, sub, attrs) => `<button class="mmgame${cls}" ${attrs}><span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span><span><b>${esc(title)}</b><small>${esc(sub)}</small></span></button>`;
-    let html = saved && !inMP ? chip('', saved.player, F[saved.player].name, 'Un jugador' + (saved.opt && saved.opt.sp === 'turns' ? ' por turnos' : '') + ' · ' + clockStr(saved.time), 'data-g="single"') : '';
+    const xDrop = (k, v) => `<span class="mmdrop" role="button" tabindex="0" title="Abandonar y borrar esta partida" data-${k}="${esc(v)}">×</span></button>`;
+    let html = saved && !inMP ? chip('', saved.player, F[saved.player].name, 'Un jugador' + (saved.opt && saved.opt.sp === 'turns' ? ' por turnos' : '') + ' · ' + clockStr(saved.time), 'data-g="single"').replace('</button>', xDrop('drop-local', saved.gid || 'main')) : '';
     let list = []; try { if (window.MP && window.MP.myGames) list = await window.MP.myGames(); } catch (e) { }
     // partidas guardadas en tu cuenta (Emiliano 2026-12-08): sigue en el celular lo que empezaste en la compu y al revés
     let cloud = []; try { if (window.ONLINE && window.ONLINE.cloudList && await window.ONLINE.ready()) cloud = await window.ONLINE.cloudList(); } catch (e) { }
     if (!document.body.contains(box)) return;
-    cloud = cloud.filter(g => F[g.faction] && window.ONLINE.isNewer(g, saved));
+    cloud = cloud.filter(g => F[g.faction] && window.ONLINE.isNewer(g, saved) && !(window.ONLINE.isDropped && window.ONLINE.isDropped(g.gid)));
     const same = saved && cloud.find(g => g.gid === saved.gid);
     if (same) { // la misma partida avanzó en otro dispositivo: «Continuar» carga la de la nube
       html = ''; const c = ov.querySelector('#contBtn'); if (c) { c.dataset.cloud = same.gid; const sm = c.querySelector('small'); if (sm) sm.textContent = `· ${F[same.faction].name} · ${clockStr(same.game_time || 0)} · desde tu ${same.device_name || 'otro dispositivo'}`; }
@@ -6933,14 +6944,23 @@ function showStart() {
     }
     const ago = t => { const m = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 60000)); return m < 1 ? 'recién' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`; };
     html += cloud.slice(0, 5).map(g => chip(' cloud', g.faction, F[g.faction].name + (g.sp === 'turns' ? ' (turnos)' : ''), `Nube${g.device_name ? ' · ' + g.device_name : ''} · día ${Math.floor((g.game_time || 0) / 24) + 1} · ${ago(g.updated_at)}`, `data-cg="${esc(g.gid)}"`).replace('</button>', `<span class="mmdrop" role="button" tabindex="0" title="Borrar esta partida de tu cuenta" data-drop="${esc(g.gid)}">×</span></button>`)).join('');
-    html += list.map(({ g, fac, myTurn }) => chip(myTurn ? ' turn' : '', fac, F[fac].name, `Sala ${g.code} · turno ${g.turn + 1} · ${myTurn ? 'te toca' : 'esperando'}`, `data-g="${esc(g.id)}"`)).join('');
+    html += list.map(({ g, fac, myTurn }) => chip(myTurn ? ' turn' : '', fac, F[fac].name, `Sala ${g.code} · turno ${g.turn + 1} · ${myTurn ? 'te toca' : 'esperando'}`, `data-g="${esc(g.id)}"`).replace('</button>', window.MP.abandon ? xDrop('drop-mp', g.id) : '</button>')).join('');
     if (!html) return;
     box.innerHTML = `<h4>Tus partidas</h4><div class="mmgrow">${html}</div>`; box.hidden = false;
-    box.querySelectorAll('.mmdrop').forEach(x => x.addEventListener('click', ev => { ev.stopPropagation(); const b = x.closest('.mmgame'); if (!b.dataset.sure) { b.dataset.sure = '1'; x.textContent = '¿Borrar?'; setTimeout(() => { if (document.body.contains(x)) { delete b.dataset.sure; x.textContent = '×'; } }, 3000); return; } window.ONLINE.dropCloud(x.dataset.drop); b.remove(); }));
+    // × en cada partida (Emiliano 2026-12-09): primer toque pregunta, el segundo la abandona y la borra
+    box.querySelectorAll('.mmdrop').forEach(x => x.addEventListener('click', ev => { ev.stopPropagation(); const b = x.closest('.mmgame'); if (!b.dataset.sure) { b.dataset.sure = '1'; x.textContent = x.dataset.dropMp ? '¿Abandonar?' : '¿Borrar?'; setTimeout(() => { if (document.body.contains(x)) { delete b.dataset.sure; x.textContent = '×'; } }, 3000); return; }
+      SND.play('click');
+      if (x.dataset.dropMp) { window.MP.abandon(x.dataset.dropMp).then(ok => toast(ok ? 'Abandonaste la partida: una IA sigue con tu reino.' : 'No se pudo abandonar la partida. Prueba de nuevo.', ok ? 'me' : 'bad')); }
+      else { const gid = x.dataset.dropLocal || x.dataset.drop; abandonGame(saved && (saved.gid || 'main') === gid ? saved : { gid }); }
+      b.remove(); if (!box.querySelector('.mmgame')) box.hidden = true;
+      if (x.dataset.dropLocal || (saved && saved.gid === x.dataset.drop)) showStart(); // ya no hay «Continuar» para esa partida
+    }));
     box.querySelectorAll('.mmgame').forEach(b => b.addEventListener('click', () => { SND.play('click'); if (b.dataset.cg) { window.ONLINE.loadCloud(b.dataset.cg); return; } if (b.dataset.g === 'single') { const c = ov.querySelector('#contBtn'); if (c) c.click(); } else window.MP.resumeTurns(b.dataset.g); }));
   })();
   const on = (id, fn) => { const b = ov.querySelector('#' + id); if (b) b.addEventListener('click', () => { SND.play('click'); fn(); }); };
   on('mpBackBtn', () => { ov.hidden = true; renderAll(); });
+  on('quitBtn', () => confirmAbandon(saved, false));
+  on('mpQuitBtn', () => confirmAbandon(state, true));
   on('contBtn', () => {
     const cb = ov.querySelector('#contBtn'); if (cb && cb.dataset.cloud && window.ONLINE) { window.ONLINE.loadCloud(cb.dataset.cloud); return; }
     const go = () => { state = saved; playing = true; selArmy = -1; tintDirty = true; lastLogLen = -1; ov.hidden = true; renderAll(); };
@@ -6966,6 +6986,32 @@ document.addEventListener('keydown', e => {
   const btns = [...m.querySelectorAll('.mmbtn')], i = btns.indexOf(document.activeElement);
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = i < 0 ? 0 : (i + (e.key === 'ArrowDown' ? 1 : -1) + btns.length) % btns.length; btns[n].focus(); SND.play('click'); }
 });
+// abandonar una partida (Emiliano 2026-12-09): se borra del dispositivo y de la nube y no vuelve a guardarse
+function abandonGame(st) {
+  const gid = st && st.gid;
+  try { const cur = JSON.parse(localStorage.getItem(SAVE)); if (!cur || !gid || (cur.gid || 'main') === gid) localStorage.removeItem(SAVE); } catch (e) { try { localStorage.removeItem(SAVE); } catch (e2) { } }
+  if (gid && window.ONLINE && window.ONLINE.dropCloud) window.ONLINE.dropCloud(gid);
+  if (st && st === state) { state.abandoned = true; state.speed = 0; playing = false; selArmy = -1; }
+}
+function confirmAbandon(st, mp) {
+  if (!st) return;
+  const fname = F[st.player] ? F[st.player].name : 'tu reino';
+  const body = mp && window.MP.isHost
+    ? `<p class="lede">Eres el anfitrión de esta partida en vivo con <b>${esc(fname)}</b>.</p><p>Si la abandonas, el mundo se detiene para todos los jugadores.</p>`
+    : mp
+    ? `<p class="lede">Vas a dejar la partida multijugador con <b>${esc(fname)}</b>.</p><p>Una IA seguirá gobernando tu reino para que los demás puedan terminar la partida, y ya no aparecerá en «Tus partidas». No podrás volver a entrar.</p>`
+    : `<p class="lede">Vas a abandonar tu partida con <b>${esc(fname)}</b> (${esc(clockStr(st.time))}).</p><p>Se borra de este dispositivo y de tu cuenta, así que no podrás continuarla desde ningún lado. Esto no se puede deshacer.</p>`;
+  const ov = subScreen('Abandonar partida', `${body}<div class="btns"><button class="btn danger" id="quitYes">Sí, abandonar</button></div>`, 'quitconf');
+  const b2 = ov.querySelector('#backBtn2'); if (b2) b2.textContent = 'No, volver';
+  ov.querySelector('#quitYes').addEventListener('click', async ev => {
+    SND.play('click'); ev.target.disabled = true;
+    if (mp) { const ok = await window.MP.abandon(); if (!ok) { ev.target.disabled = false; toast('No se pudo abandonar la partida. Prueba de nuevo.', 'bad'); return; } }
+    else abandonGame(st);
+    toast(mp ? 'Abandonaste la partida: una IA sigue con tu reino.' : 'Partida abandonada y borrada de tus partidas.', 'me');
+    showStart();
+  });
+  setTimeout(() => { const n = ov.querySelector('#backBtn2'); if (n) n.focus({ preventScroll: true }); }, 30);
+}
 function subScreen(title, body, cls) {
   const ov = document.getElementById('overlay');
   ov.innerHTML = `<div class="card sub ${cls || ''}"><div class="subhead"><h1>${esc(title)}</h1><button class="ghost" id="backBtn">Volver al menú</button></div>${body}<div class="btns"><button class="btn" id="backBtn2">Volver al menú</button></div></div>`;
@@ -7259,7 +7305,7 @@ const MP = (() => {
     if (O && O.ready) await O.ready();
     if (!O || !O.user) return [];
     const { data } = await sb().from('mp_games').select('id, code, opt, turn, status, active, deadline, updated_at, players').eq('status', 'playing').order('updated_at', { ascending: false }).limit(30);
-    const mine = (data || []).map(g => ({ g, fac: Object.keys(g.players || {}).find(f => g.players[f].uid === O.user.id) })).filter(x => x.fac);
+    const mine = (data || []).map(g => ({ g, fac: Object.keys(g.players || {}).find(f => g.players[f].uid === O.user.id) })).filter(x => x.fac && !g_left(x.g, x.fac));
     const simIds = mine.filter(x => !x.g.active).map(x => x.g.id);
     let sent = {};
     if (simIds.length) { const { data: od } = await sb().from('mp_orders').select('game_id, turn, faction, done').in('game_id', simIds); (od || []).forEach(o => { const x = mine.find(m => m.g.id === o.game_id); if (x && o.turn === x.g.turn && o.faction === x.fac && o.done) sent[o.game_id] = true; }); }
@@ -7267,6 +7313,7 @@ const MP = (() => {
     mine.sort((a, b) => (b.myTurn - a.myTurn) || (Date.parse(a.g.deadline || 0) - Date.parse(b.g.deadline || 0)));
     return mine;
   }
+  const g_left = (g, f) => !!(g.players && g.players[f] && g.players[f].left); // abandonó: la IA juega su reino
   const leftStr = d => { const ms = Date.parse(d) - Date.now(); if (!(ms > 0)) return 'tiempo vencido'; const h = Math.floor(ms / 36e5), m = Math.floor(ms % 36e5 / 6e4); return h ? `quedan ${h} h ${m} min` : `quedan ${m} min`; };
   async function listMine() {
     const el = $('#mpMine'); if (!el) return;
@@ -7291,6 +7338,7 @@ const MP = (() => {
     ch.on('broadcast', { event: 'snap' }, ({ payload }) => { if (game && game.live && !game.host) applySnap(payload); });
     ch.on('broadcast', { event: 'cmd' }, ({ payload }) => { if (game && game.live && game.host) hostCmd(payload); });
     ch.on('broadcast', { event: 'turn' }, () => { if (game && game.turns) pollAcc = 99; });
+    ch.on('broadcast', { event: 'quit' }, ({ payload }) => { if (game && game.live && game.host) hostQuit(payload); });
     ch.on('broadcast', { event: 'bye' }, ({ payload }) => { if (game && game.live && !game.host && payload.host) hostGone(); });
     ch.subscribe(async st => {
       if (st !== 'SUBSCRIBED') return;
@@ -7401,6 +7449,45 @@ const MP = (() => {
     capPickMP();
     paintBar();
   }
+  // un invitado abandona la partida en vivo: su reino pasa a la IA (Emiliano 2026-12-09)
+  function hostQuit({ f }) {
+    if (!state.humans || !state.humans[f]) return;
+    const n = state.humans[f].name || 'Un jugador'; delete state.humans[f];
+    addLog(`${n} abandonó la partida: la IA toma ${F[f].name}.`, '');
+  }
+  // abandonar (Emiliano 2026-12-09): en vivo, el invitado deja su reino a la IA; por turnos, se marca left y la IA lo juega
+  const canQuit = () => !!game && (game.turns || game.live);
+  async function abandon(id) {
+    if (!id && game && game.live) {
+      if (!game.host && ch) ch.send({ type: 'broadcast', event: 'quit', payload: { f: state.player } });
+      leave(false); return true;
+    }
+    id = id || (game && game.turns && game.id); if (!id || !O.user) return false;
+    for (let tries = 0; tries < 3; tries++) {
+      let row; try { row = await fetchGame(id); } catch (e) { return false; }
+      const myFac = Object.keys(row.players || {}).find(f => row.players[f].uid === O.user.id);
+      if (!myFac) return false;
+      if (g_left(row, myFac) || row.status !== 'playing') { if (game && game.id === id) leave(false); return true; }
+      const players = { ...row.players, [myFac]: { ...row.players[myFac], left: true } };
+      const st = JSON.parse(JSON.stringify(row.state)); if (st.humans) delete st.humans[myFac];
+      const name = row.players[myFac].name || 'Un jugador';
+      if (Array.isArray(st.log)) { st.logN = (st.logN || 0) + 1; st.log.push({ t: st.time, text: `${name} abandonó la partida: la IA toma ${F[myFac].name}.`, cls: '', n: st.logN }); }
+      const nr = { ...row, players, state: st }, alive = aliveOrder(nr);
+      const upd = { players, state: st, updated_at: new Date().toISOString() };
+      if (row.opt.turns.order === 'cons' && row.active === myFac) { const all = Object.keys(row.players), i = all.indexOf(myFac); upd.active = all.slice(i + 1).concat(all.slice(0, i)).find(f => alive.includes(f)) || null; upd.deadline = new Date(Date.now() + TURN_LEN[row.opt.turns.len] * 1000).toISOString(); }
+      if (!alive.length) upd.status = 'over'; // no queda ningún humano
+      let q = sb().from('mp_games').update(upd).eq('id', id).eq('turn', row.turn); if (row.active) q = q.eq('active', row.active);
+      const { data, error } = await q.select('id');
+      if (error) return false;
+      if (data && data.length) {
+        if (ch && room && room.code === row.code) ch.send({ type: 'broadcast', event: 'turn', payload: {} });
+        if (game && game.id === id) leave(false);
+        return true;
+      }
+      // el turno cambió mientras tanto: se vuelve a intentar con la fila nueva
+    }
+    return false;
+  }
   function hostCmd({ f, c }) {
     if (!state.humans || !state.humans[f]) return;
     runCmd(f, c);
@@ -7462,6 +7549,7 @@ const MP = (() => {
     let row; try { row = await fetchGame(id); } catch (e) { showMenu('No se pudo abrir la partida: ' + e.message); return; }
     const myFac = Object.keys(row.players).find(f => row.players[f].uid === (O.user && O.user.id));
     if (!myFac) { showMenu('No eres parte de esa partida.'); return; }
+    if (g_left(row, myFac)) { showMenu('Abandonaste esa partida: una IA juega tu reino.'); return; }
     if (row.state.seed !== WSEED) await new Promise(r => rebuildWorld(row.state.seed, r));
     if (!ch || !room || room.code !== row.code) openRoomQuiet(row.code);
     game = { turns: true, id, row, myFac, cmds: [], done: false, orders: {} };
@@ -7525,7 +7613,7 @@ const MP = (() => {
     else if (data && data.length) ch && ch.send({ type: 'broadcast', event: 'turn', payload: {} });
     await refresh(true);
   }
-  const aliveOrder = r => Object.keys(r.players).filter(f => r.state.factions[f] && r.state.factions[f].alive);
+  const aliveOrder = r => Object.keys(r.players).filter(f => !g_left(r, f) && r.state.factions[f] && r.state.factions[f].alive);
   function loadSim(o) { o.player = game.myFac; state = o; }
   function autoCaps(only) { for (const f of (state.capWait || []).slice()) if (!only || f === only) { const o = capOptions(f)[0]; runCmd(f, { k: 'cap', p: o.p.id, tag: o.tag }); } }
   function simulate() { const n = Math.round(TURN_H / STEP); for (let i = 0; i < n && !state.over; i++) { stepSim(false, true); } }
@@ -7600,7 +7688,7 @@ const MP = (() => {
     if (!quiet) { playing = false; }
   }
   window.addEventListener('beforeunload', () => { unadvertise(); if (game && game.live && game.host && ch) ch.send({ type: 'broadcast', event: 'bye', payload: { host: true } }); });
-  return { showMenu, joinCode, myGames, resumeTurns: id => resumeTurns(id), leave, get active() { return !!game; }, get game() { return game; }, endTurn, _pack: packSnap, _unpack: unpackInto };
+  return { showMenu, joinCode, myGames, resumeTurns: id => resumeTurns(id), leave, canQuit, abandon, get isHost() { return !!(game && game.live && game.host); }, get active() { return !!game; }, get game() { return game; }, endTurn, _pack: packSnap, _unpack: unpackInto };
 })();
 window.MP = MP;
 
