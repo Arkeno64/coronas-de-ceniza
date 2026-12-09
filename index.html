@@ -546,6 +546,13 @@ img.bimg{border-radius:50%;object-fit:cover;filter:drop-shadow(0 2px 3px rgba(0,
 .cwtab.on{background:linear-gradient(#6a5030,#3a2a18);border-color:var(--gold);color:#fff3d6;box-shadow:0 0 10px rgba(232,192,106,.25)}
 .cwtab:disabled{opacity:.4;cursor:not-allowed}
 .cwauto{margin-left:auto;font-weight:600;font-size:12px}.cwauto.on{border-color:var(--gold);color:var(--gold)}
+.cwautobar{display:flex;flex-direction:column;gap:5px;margin:6px 0 8px;padding:7px 8px;border:1px solid var(--gold-dim);border-radius:7px;background:rgba(232,192,106,.06)}
+.afrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px}.afrow>span{font-size:11.5px;color:var(--parch-dim);min-width:52px}
+.pall .afrow{flex:1 1 100%}
+.afb{height:24px;padding:0 9px;border-radius:5px;border:1px solid var(--gold-dim);background:#241c14;color:var(--parch);font:600 11.5px/1 inherit;cursor:pointer}.afb.on{border-color:var(--gold);color:#1d1610;background:var(--gold)}.afb.sm{height:20px;padding:0 6px;font-size:10.5px}
+.afwhy{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--parch);font-style:italic}.afwhy .ic{width:13px;height:13px;flex:none;opacity:.8}
+@media (max-width:700px){.afb{padding:0 7px;font-size:11px}.afrow>span{min-width:46px}}
+.pautorow{display:flex;flex-wrap:wrap;align-items:center;gap:3px;margin:3px 0 2px}.pautorow .afwhy{flex:1 1 100%;font-size:11px;color:var(--parch-dim)}
 .cwq{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;min-height:38px;align-items:stretch}
 .cwq.empty{font-size:12px;color:#a8946f;align-items:center;font-style:italic;min-height:24px}
 .cwqi{display:flex;align-items:center;gap:6px;flex:none;padding:3px 4px 3px 4px;border-radius:6px;border:1px solid var(--gold-dim);background:rgba(0,0,0,.35);max-width:210px}
@@ -2546,15 +2553,132 @@ function pickBuild(f, fs, opts, keep) {
   }
   return null;
 }
-// construcción automática del jugador: en las provincias marcadas elige la mejor obra cuando la cola está libre
+// ===== Gestión automática del jugador (v107) =====
+// p.auto: provincia en automático · p.autoF: enfoque (equ, eco, def, mil) · fs.autoRes: reserva (baja, media, alta)
+// p.autoWhy: estado que se muestra en el panel (qué hace o por qué espera)
+const AUTO_F = { equ: 'Equilibrado', eco: 'Economía', def: 'Defensa', mil: 'Militar' };
+const AUTO_RES = { baja: 10, media: 40, alta: 120 };
+const AUTO_FX = {
+  eco: { prod: 1.6, mercado: 1.6, ciudad: 1.5, wonder: 1.5, muro: 0.5, cuartel: 0.5, establo: 0.4, atalaya: 0.5, supermuro: 0.5, supercuartel: 0.5, superastillero: 0.6, hospital: 0.5 },
+  def: { muro: 1.9, supermuro: 1.8, atalaya: 1.8, cuartel: 1.3, hospital: 1.4, prod: 0.85, mercado: 0.8, wonder: 0.8 },
+  mil: { cuartel: 1.9, establo: 1.8, puerto: 1.3, supercuartel: 1.8, superastillero: 1.8, hospital: 1.5, muro: 1.1, prod: 0.8, mercado: 0.7, wonder: 0.6 },
+};
+const autoKeep = f => AUTO_RES[(state.factions[f] && state.factions[f].autoRes) || 'media'] ?? 40;
+const frontier = (p, f) => GEO.adj[p.id].some(n => n < NL && !P(n).sea && P(n).owner !== f);
+// obras posibles en una provincia en automático, con puntaje (más alto = más urgente)
+function autoOptions(f, p, mine) {
+  const d = day(), th = threatOn(p, f), city = isCity(p), dep = DEPOSITS[p.id] ? 1 : 0, fr = frontier(p, f), fx = AUTO_FX[p.autoF] || {}, opts = [];
+  const add = (k, sc) => { if (!BLD[k] || sc <= 0) return; const c = buildCost(p, k); if (!c) return; const m = (BLD[k].wonder ? fx.wonder : fx[k]) || 1; opts.push({ p, k, c, sc: sc * m }); };
+  const l = k => bLvl(p, k);
+  add('prod', (city ? 3 : 2) + dep * 0.8 - l('prod') * 0.3);
+  add('mercado', 2.4 - l('mercado') * 0.4);
+  add('ciudad', 2.6 + dep * 0.6);
+  add('muro', th >= 5 ? (city ? 2.6 : 1.8) - l('muro') * 0.3 : fr ? 1.1 - l('muro') * 0.2 : p.capital ? 1 - l('muro') * 0.2 : 0);
+  add('cuartel', !l('cuartel') ? (th >= 3 ? 2.2 : 1.5) : (th >= 3 ? 1.2 : 0.8) - l('cuartel') * 0.15);
+  add('establo', !l('establo') ? (d > 2 ? 1.1 : 0.4) : 0.65 - l('establo') * 0.1);
+  add('atalaya', fr ? 1 : 0);
+  add('hospital', (th >= 3 ? 0.9 : 0.5) - l('hospital') * 0.12);
+  if (p.coast) { const yards = mine.filter(q => q.b.puerto).length; add('puerto', (!l('puerto') ? (yards ? 0.3 : 1.8) : 0.6 - l('puerto') * 0.1) + (p.trait === 'puerto' ? 0.8 : 0) + (RACE(f) === 'myrr' ? 0.4 : 0)); }
+  for (const w of WONDERS) add(w, d > 6 ? 1.5 : 0);
+  add('supermuro', d > 5 ? 1.4 : 0); add('supercuartel', d > 5 ? 1.3 : 0); add('superastillero', d > 5 && p.coast ? 1.3 : 0);
+  return opts;
+}
+const AUTO_CUT = 0.25;
+const autoShort = (res, c, keep) => { let worst = null; for (const k in c) { const miss = c[k] + keep - res[k]; if (miss > 0 && (!worst || miss > worst[1])) worst = [k, Math.ceil(miss)]; } return worst; };
+// construcción: junta las opciones de todas las provincias en automático y las paga por prioridad en todo el reino
 function autoBuild(f) {
-  const fs = state.factions[f], mine = owned(f);
+  const fs = state.factions[f], mine = owned(f), keep = autoKeep(f), all = [], best = new Map();
   for (const p of mine) {
-    if (!p.auto || p.queue.some(q => q.kind === 'build')) continue;
-    const o = pickBuild(f, fs, buildOptions(f, p, mine), 40);
-    if (o && isHuman(f)) addLog(`Obra automática en ${p.name}: ${BLD[o.k].n.toLowerCase()}.`, '', f);
+    if (!p.auto) continue;
+    const qb = p.queue.find(q => q.kind === 'build');
+    if (qb) { p.autoWhy = `Construyendo ${BLD[qb.k].n.toLowerCase()}`; continue; }
+    if (p.queue.length >= 2) { p.autoWhy = 'Cola llena'; continue; }
+    const o = autoOptions(f, p, mine).filter(o => o.sc > AUTO_CUT).sort((a, b) => b.sc - a.sc);
+    if (!o.length) { p.autoWhy = 'Nada útil que construir por ahora'; continue; }
+    best.set(p.id, o[0].sc); for (const x of o) all.push(x);
+  }
+  all.sort((a, b) => b.sc - a.sc);
+  const done = new Set(), want = new Map();
+  for (const o of all) {
+    if (done.has(o.p.id)) continue;
+    if (o.sc < best.get(o.p.id) * 0.5) { done.add(o.p.id); continue; } // no cambia una obra importante por una menor: ahorra para la mejor
+    if (!want.has(o.p.id)) want.set(o.p.id, o);
+    if (Object.keys(o.c).every(k => fs.res[k] - o.c[k] >= keep) && queueBuild(f, o.p, o.k)) {
+      done.add(o.p.id); o.p.autoWhy = `Construyendo ${BLD[o.k].n.toLowerCase()}`;
+      if (isHuman(f)) addLog(`Obra automática en ${o.p.name}: ${BLD[o.k].n.toLowerCase()}${BLD[o.k].max > 1 ? ' nivel ' + (bLvl(o.p, o.k) + 1) : ''}.`, '', f);
+    }
+  }
+  // comercio de excedentes: compra en el mercado lo que falta para la obra más urgente, pagando solo con lo que sobra mucho
+  if (fs.autoTrade !== false) for (const [, o] of [...want].sort((a, b) => b[1].sc - a[1].sc)) {
+    if (o.p.queue.some(q => q.kind === 'build')) continue;
+    if (autoBuyFor(f, o.c, keep) && Object.keys(o.c).every(k => fs.res[k] - o.c[k] >= keep) && queueBuild(f, o.p, o.k)) {
+      o.p.autoWhy = `Construyendo ${BLD[o.k].n.toLowerCase()}`;
+      if (isHuman(f)) addLog(`Obra automática en ${o.p.name}: ${BLD[o.k].n.toLowerCase()} (compró en el mercado lo que faltaba).`, '', f);
+    }
+    break;
+  }
+  for (const [, o] of want) {
+    if (o.p.queue.some(q => q.kind === 'build')) continue;
+    const s = autoShort(fs.res, o.c, keep);
+    o.p.autoWhy = s ? `Ahorrando para ${BLD[o.k].n.toLowerCase()}: faltan ${s[1]} de ${RES_N[s[0]].toLowerCase()}` : `Esperando para ${BLD[o.k].n.toLowerCase()}`;
   }
 }
+const AUTO_SURPLUS = 300;
+function autoBuyFor(f, c, keep) {
+  const r = state.factions[f].res, rate = has(f, 'u_banc') ? 1 : has(f, 'banca') ? 2 : TRADE;
+  const miss = {}; for (const k in c) { const m = c[k] + keep - r[k]; if (m > 0) miss[k] = Math.ceil(m); }
+  const plan = [], left = { ...r };
+  for (const k in miss) {
+    const src = RES.filter(x => !(x in c) && !(x in miss)).sort((a, b) => left[b] - left[a])[0];
+    const give = miss[k] * rate;
+    if (!src || left[src] - give < AUTO_SURPLUS) return false;
+    left[src] -= give; plan.push([src, k, give]);
+  }
+  for (const [s, k, g] of plan) trade(f, s, k, g);
+  return plan.length > 0;
+}
+// guarnición deseada en tropas según el enfoque y la amenaza
+function autoGarrison(f, p) {
+  const th = threatOn(p, f), fr = frontier(p, f), F_ = p.autoF || 'equ';
+  let t = 0;
+  if (F_ === 'def') t = fr ? 6 + th : 3;
+  else if (F_ === 'mil') t = 10 + 2 * (p.b.cuartel || 0) + (fr ? th * 0.5 : 0);
+  else if (F_ === 'equ') t = th >= 5 ? 4 + th * 0.5 : 0;
+  return Math.min(Math.round(t), armySize(f), 40);
+}
+const LAND_MIX = { def: { lan: 0.5, arq: 0.5, cab: 0 }, mil: { lan: 0.35, arq: 0.3, cab: 0.35 }, equ: { lan: 0.45, arq: 0.4, cab: 0.15 } };
+// reclutamiento: mantiene la guarnición en las provincias en automático que pueden reclutar
+function autoRecruit(f) {
+  const fs = state.factions[f], keep = autoKeep(f), inc = income(f).grano;
+  for (const p of owned(f)) {
+    if (!p.auto || !canRecruit(p, 'lan')) continue;
+    const goal = autoGarrison(f, p); if (!goal) continue;
+    const here = state.armies.filter(a => a.f === f && a.at === p.id && !a.path.length), have = here.reduce((s, a) => s + landN(a.u) + (a.u.gua || 0), 0);
+    const queued = p.queue.reduce((s, q) => s + (q.kind === 'unit' && !isShip(q.t) ? q.n : 0), 0);
+    const tag = ` · guarnición ${Math.floor(have)}/${goal}`;
+    if (p.autoWhy) p.autoWhy = p.autoWhy.replace(/ · guarnición.*$/, '') + tag; else p.autoWhy = tag.slice(3);
+    if (have + queued >= goal || p.queue.some(q => q.kind === 'unit') || p.queue.length >= 2) continue;
+    if (inc < 0 && fs.res.grano < -inc * 8) { p.autoWhy += ' (sin grano para más)'; continue; }
+    let n = Math.min(5, goal - Math.floor(have) - queued, troopRoom(f), Math.floor((p.pop ?? popInit(p)) - 1));
+    if (n < 1) { p.autoWhy += troopRoom(f) < 1 ? ' (tope de tropas)' : ' (faltan habitantes)'; continue; }
+    if (!armyRoom(f) && !here.some(a => count(a.u) + n <= armySize(f))) { p.autoWhy += ' (límite de ejércitos)'; continue; }
+    const mix = LAND_MIX[p.autoF] || LAND_MIX.equ, cur = { lan: 0, arq: 0, cab: 0 };
+    for (const a of here) for (const k in cur) cur[k] += a.u[k] || 0;
+    for (const q of p.queue) if (q.kind === 'unit' && q.t in cur) cur[q.t] += q.n;
+    const tot = cur.lan + cur.arq + cur.cab + n;
+    const types = Object.keys(mix).filter(k => mix[k] > 0 && canRecruit(p, k)).sort((a, b) => (cur[a] - mix[a] * tot) - (cur[b] - mix[b] * tot));
+    let ok = false;
+    for (const t of types) {
+      for (let m = n; m >= 1 && !ok; m = m > 2 ? Math.ceil(m / 2) : m - 1) {
+        const c = unitCost(f, t, m);
+        if (Object.keys(c).every(k => fs.res[k] - c[k] >= keep) && popOk(p, t, m) && queueUnit(f, p, t, m)) { ok = true; if (isHuman(f)) addLog(`Reclutamiento automático en ${p.name}: ${m} ${U[t].n.toLowerCase()}.`, '', f); }
+      }
+      if (ok) break;
+    }
+    if (!ok) p.autoWhy += ' (ahorrando para reclutas)';
+  }
+}
+function autoManage(f) { autoBuild(f); autoRecruit(f); }
 const landFront = (f, mine = owned(f)) => mine.some(p => GEO.adj[p.id].some(n => n < NL && P(n).owner !== f));
 function aiThink(f) {
   const fs = state.factions[f]; const mine = owned(f); if (!mine.length) return;
@@ -2738,7 +2862,7 @@ function stepSim(playerAI = false, move = true) {
   }
   T.dip -= dt; if (T.dip <= 0) { T.dip += 6; diplomacyTick(); }
   T.spawn -= dt; if (T.spawn <= 0) { T.spawn += 8; umbralSpawn(); }
-  T.auto = (T.auto ?? 1) - dt; if (T.auto <= 0) { T.auto += 1; for (const h of humanList()) autoBuild(h); }
+  T.auto = (T.auto ?? 1) - dt; if (T.auto <= 0) { T.auto += 1; for (const h of humanList()) autoManage(h); }
   if (mpMode() === 'teams' && !state.teamWar && state.time >= 24) teamWar();
   T.raid = (T.raid ?? 12) - dt; if (T.raid <= 0) { T.raid += 12; neutralRaids(); }
   T.check -= dt; if (T.check <= 0) { T.check += 1; calcHops(); mergeIdle(); aiEngines(); closeBattles(); sagaTick(); checkEnd(); }
@@ -2830,6 +2954,9 @@ function runCmd(f, c) {
     case 'unq': { const p = Pm(c.p); if (!p) return false; cancelQueue(p, c.i); return true; }
     case 'auto': { const p = Pm(c.p); if (!p) return false; p.auto = !!c.on; return true; }
     case 'autoall': { for (const p of owned(f)) p.auto = !!c.on; return true; }
+    case 'autof': { const p = Pm(c.p); if (!p || !AUTO_F[c.v]) return false; p.autoF = c.v; p.auto = true; return true; }
+    case 'autotrade': { state.factions[f].autoTrade = !!c.on; return true; }
+    case 'autores': { if (!(c.v in AUTO_RES)) return false; state.factions[f].autoRes = c.v; return true; }
     case 'war': return !!F[c.t] && c.t !== f && rel(f, c.t).st !== 'guerra' && declareWar(f, c.t);
     case 'prop': return !!F[c.t] && c.t !== f && playerPropose(c.t, c.kind, f);
     case 'ans': { const i = state.proposals.findIndex(p => p.from === c.from && (p.to || state.player) === f && p.kind === c.kind); if (i < 0) return false; answerProposal(i, !!c.y, f); return true; }
@@ -2845,6 +2972,7 @@ function runCmd(f, c) {
   return false;
 }
 /*LOGIC-END*/
+
 var NEW_ART = true;
 /* ===== Unidades nuevas (publicadas 2026-12-06) =====
    build.py --preview lo inserta después de logic.js. Agrega 6 tipos de unidad usando los ganchos genéricos
@@ -5220,6 +5348,7 @@ function render() {
     else if (tier === 3) label(ctx, p.name, p.x, ly, fz, '$px "IM Fell English SC", Georgia, serif', 0.3, 'shadow:rgba(42,33,24,0.55)', '#3b2e20');
     else label(ctx, p.name, p.x, ly, fz, '$px "IM Fell English SC", Georgia, serif', 0.3, 'rgba(238,226,198,0.92)', '#2a1d10');
     { const wk = WONDERS.find(k => p.b[k]); if (wk) wonderMark(ctx, p.x + ctx.measureText(p.name).width / 2 + fz * 0.9, ly - fz * 0.05, fz * 0.7); }
+    if (p.auto && p.owner === state.player) autoMark(ctx, p.x + ctx.measureText(p.name).width / 2 + fz * (WONDERS.some(k => p.b[k]) ? 2.2 : 0.95), ly - fz * 0.05, fz * 0.62); // provincia en gestión automática
     if (p.capital && p.owner !== 'neutral') capStar(ctx, p.x - ctx.measureText(p.name).width / 2 - fz * (tier === 1 ? 1.55 : 0.85), ly - fz * 0.05, fz * (tier === 1 ? 0.9 : 0.75), fcol(p.owner), p.owner === state.player);
     if (p.ruin) { label(ctx, 'ruinas del Pacto', p.x, ly + fz * 0.95, fz * 0.78, 'italic $px "IM Fell English", Georgia, serif', 0.32, 'rgba(238,226,198,0.92)', '#2a1d10'); }
     if (p.owner === state.player && p.queue.length) { const q = p.queue[0]; const w = 24 / Math.pow(k, 0.6), bx = p.x - w / 2, by = ly - fz * 0.95; ctx.fillStyle = 'rgba(42,29,16,0.8)'; ctx.fillRect(bx, by, w, 3.2 / Math.pow(k, 0.6)); ctx.fillStyle = '#f1c75b'; ctx.fillRect(bx, by, w * (1 - q.left / q.total), 3.2 / Math.pow(k, 0.6)); }
@@ -5404,6 +5533,10 @@ function traitIcon(c, k, x, y, s) {
   c.restore();
 }
 // estrella de capital: dorada, con el color de la casa en el centro
+function autoMark(c, x, y, r) {
+  c.save(); c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = 'rgba(30,22,14,0.85)'; c.fill(); c.lineWidth = r * 0.16; c.strokeStyle = '#e8c06a'; c.stroke();
+  c.fillStyle = '#e8c06a'; c.font = `${r * 1.45}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('⚙', x, y + r * 0.06); c.restore();
+}
 function capStar(c, x, y, r, col, mine) {
   c.save(); c.translate(x, y);
   const pts = () => { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; i ? c.lineTo(Math.cos(a) * q, Math.sin(a) * q) : c.moveTo(Math.cos(a) * q, Math.sin(a) * q); } c.closePath(); };
@@ -6313,6 +6446,14 @@ function wcard(o) { // o: {act, data, img, name, sub, cost, time, info, lock, on
     <span class="wtx"><span class="wn">${o.name}${o.sub ? ` <small>${o.sub}</small>` : ''}</span>
     ${o.lock ? `<span class="wl">${esc(o.lock)}</span>` : `<span class="wc">${o.cost}</span><span class="wt">${ico('clock')}${o.time}</span>`}</span></button>`;
 }
+// barra de la gestión automática: enfoque, reserva y qué está haciendo
+const AUTO_TIP = { equ: 'Equilibrado: economía primero, murallas y tropas solo ante amenazas', eco: 'Economía: granjas, mercados, ciudades y maravillas', def: 'Defensa: murallas, atalayas y guarnición de lanceros y arqueros en la frontera', mil: 'Militar: cuarteles y establos, y mantiene un ejército listo en la provincia' };
+const RES_TIP = { baja: 'Reserva baja: gasta casi todo (deja 10 de cada recurso)', media: 'Reserva media: deja 40 de cada recurso', alta: 'Reserva alta: deja 120 de cada recurso para tus propias órdenes' };
+function autoFocusBtns(p, cls = '') { const v = p.autoF || 'equ'; return Object.keys(AUTO_F).map(k => `<button class="afb${cls}${v === k ? ' on' : ''}" data-act="autof" data-p="${p.id}" data-v="${k}" title="${AUTO_TIP[k]}">${AUTO_F[k]}</button>`).join(''); }
+function autoResBtns() { const fs = state.factions[state.player], v = fs.autoRes || 'media', tr = fs.autoTrade !== false; return Object.keys(AUTO_RES).map(k => `<button class="afb${v === k ? ' on' : ''}" data-act="autores" data-v="${k}" title="${RES_TIP[k]}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('') + `<button class="afb${tr ? ' on' : ''}" data-act="autotrade" data-on="${tr ? 0 : 1}" title="Si a una obra le falta un recurso, lo compra en el mercado con lo que te sobra mucho (más de ${AUTO_SURPLUS})">Comerciar excedentes${tr ? ' ✓' : ''}</button>`; }
+function autoBar(p) {
+  return `<div class="cwautobar"><div class="afrow"><span>Enfoque</span>${autoFocusBtns(p)}</div><div class="afrow"><span>Reserva</span>${autoResBtns()}</div><div class="afwhy">${ico('gear')}${esc(p.autoWhy || 'Revisando qué hacer…')}</div></div>`;
+}
 function cityWork(p) {
   const me = state.player, fs = state.factions[me], ps = popSpeed(p);
   const recAll = LANDU.concat(p.b.puerto || p.b.superastillero ? SHIPU : []);
@@ -6349,7 +6490,7 @@ function cityWork(p) {
   const queue = p.queue.length ? `<div class="cwq">${p.queue.map((q, i) => { const nm = q.kind === 'unit' ? `${U[q.t].n} ×${q.n}` : `${BLD[q.k].n}${BLD[q.k].max > 1 ? ' ' + (bLvl(p, q.k) + 1) : ''}`; const pc = i === 0 ? Math.round((1 - q.left / q.total) * 100) : 0;
     return `<div class="cwqi${i ? ' wait' : ''}"><span class="cwqic">${q.kind === 'unit' ? ico(q.t) : bIco(q.k, bLvl(p, q.k) + 1)}</span><span class="cwqt"><b>${nm}</b><small>${i === 0 ? fmtH(q.left) : 'en espera'}</small><i style="width:${pc}%"></i></span><button class="cwx" data-act="unq" data-i="${i}" title="Cancelar y recuperar los recursos">✕</button></div>`; }).join('')}</div>` : `<div class="cwq empty">Cola vacía: elige una obra o una tropa.</div>`;
   const tabs = `<div class="cwtabs"><button class="cwtab${cityTab === 'build' ? ' on' : ''}" data-act="ctab" data-t="build">${ico('hammer')}Construir <small>${avail.filter(a => a.ok).length}</small></button><button class="cwtab${cityTab === 'rec' ? ' on' : ''}" data-act="ctab" data-t="rec" ${canAnyRec ? '' : 'disabled title="Esta provincia no tiene cuartel ni astillero"'}>${ico('lan')}Reclutar</button>
-    <button class="cwauto${p.auto ? ' on' : ''}" data-act="toggleauto" title="Construcción automática: cuando la cola está libre elige y paga la mejor obra para esta provincia">${ico('gear')}Auto${p.auto ? ' ✓' : ''}</button></div>`;
+    <button class="cwauto${p.auto ? ' on' : ''}" data-act="toggleauto" title="Gestión automática: construye y recluta solo según el enfoque que elijas">${ico('gear')}Auto${p.auto ? ' ✓' : ''}</button></div>${p.auto ? autoBar(p) : ''}`;
   let body;
   if (cityTab === 'rec') body = `<div class="cwqty">Cantidad ${[1, 5, 10].map(n => `<button class="${recQty === n ? 'on' : ''}" data-act="rqty" data-n="${n}">${n}</button>`).join('')}<button class="${recQty === 'max' ? 'on' : ''}" data-act="rqty" data-n="max">Máx</button></div><div class="cwgrid">${recs.join('')}</div>`;
   else body = `<div class="cwgrid">${avail.map(a => a.h).join('')}${locked.join('')}</div>${!canAnyRec ? `<p class="hint">${isCity(p) ? 'Construye un cuartel para reclutar aquí' : `Solo las ciudades tienen cuartel (1 ciudad cada ${PROV_PER_CITY} provincias)`}${p.coast && !p.b.puerto ? ', o un astillero para botar barcos' : ''}.</p>` : ''}`;
@@ -6527,7 +6668,7 @@ function provsHtml() {
   if (provFilter === 'ciudades') list = list.filter(isCity); else if (provFilter === 'libres') list = list.filter(p => !p.queue.length);
   const fb = (k, l) => `<button class="ghost small${provFilter === k ? ' on' : ''}" data-act="pfilter" data-k="${k}">${l}</button>`;
   let h = `<div class="pfilters">${fb('todas', `Todas ${total}`)}${fb('ciudades', `Ciudades ${cities}/${cityCap(me)}`)}${fb('libres', `Sin cola ${idle}`)}</div>
-  <div class="pall"><span>Construcción automática en ${autos} de ${total}</span><button class="ghost small" data-act="autoall" data-on="1">Activar en todas</button><button class="ghost small" data-act="autoall" data-on="0">Apagar todas</button></div>`;
+  <div class="pall"><span>Gestión automática en ${autos} de ${total}</span><button class="ghost small" data-act="autoall" data-on="1">Activar en todas</button><button class="ghost small" data-act="autoall" data-on="0">Apagar todas</button><span class="afrow"><span>Reserva</span>${autoResBtns()}</span></div>`;
   for (const p of list) {
     const q = p.queue[0];
     const recK = (canRecruit(p, 'lan') ? LANDU : []).concat(p.b.puerto ? SHIPU : []).concat(p.b.superastillero && !p.b.puerto ? ['lev'] : []).filter(k => canRecruit(p, k));
@@ -6535,7 +6676,8 @@ function provsHtml() {
     h += `<div class="prow${p.id === selProv ? ' sel' : ''}">
       <div class="ph"><button class="pname" data-act="goprov" data-p="${p.id}">${p.capital ? '★ ' : ''}${esc(p.name)}</button><span class="ptag">${p.capital ? 'capital' : isCity(p) ? 'ciudad' : 'aldea'}</span>
         <span class="ppop" title="Población · velocidad de obras ×${popSpeed(p).toFixed(2)}">${ico('pop')}${p.pop.toFixed(1)}/${popCap(p)}</span>
-        <label class="pauto" title="Construcción automática: elige y paga la mejor obra cuando la cola está libre"><input type="checkbox" data-act="autoprov" data-p="${p.id}" ${p.auto ? 'checked' : ''}>Auto</label></div>
+        <label class="pauto" title="Gestión automática: construye y recluta solo según el enfoque"><input type="checkbox" data-act="autoprov" data-p="${p.id}" ${p.auto ? 'checked' : ''}>Auto</label></div>
+      ${p.auto ? `<div class="pautorow">${autoFocusBtns(p, ' sm')}<span class="afwhy">${esc(p.autoWhy || 'Revisando qué hacer…')}</span></div>` : ''}
       <div class="pq">${q ? p.queue.map((x, i) => `<button class="qslot sm" data-act="unq" data-p="${p.id}" data-i="${i}" title="${x.kind === 'unit' ? x.n + ' ' + U[x.t].n.toLowerCase() : BLD[x.k].n} · clic para cancelar" style="--p:${i === 0 ? (1 - x.left / x.total) * 360 : 0}deg">${(x.kind === 'unit' ? ico(x.t) : bIco(x.k, bLvl(p, x.k) + 1))}${x.kind === 'unit' ? `<b>${x.n}</b>` : ''}</button>`).join('') + `<span class="qtime">${fmtH(q.left / popSpeed(p))}</span>` : '<span class="hint">Cola libre</span>'}</div>
       <div class="pacts">${recK.map(k => { const c = unitCost(me, k), ok = afford(fs.res, c) && popOk(p, k, 1); return `<button class="pa" data-act="rec" data-p="${p.id}" data-t="${k}" data-n="1" ${ok ? '' : 'disabled'} title="Entrenar 1 ${U[k].n.toLowerCase()}: ${Object.keys(c).map(r => Math.round(c[r]) + ' ' + RES_N[r].toLowerCase()).join(', ')}, ${popNeed(k, 1)} de población">${ico(k)}</button>`; }).join('')}${recK.length && blds.length ? '<span class="psep"></span>' : ''}${blds.map(([k, c]) => { const ok = afford(fs.res, c) && !queuedBuild(p, k); return `<button class="pa b" data-act="build" data-p="${p.id}" data-k="${k}" ${ok ? '' : 'disabled'} title="${BLD[k].n}${BLD[k].max > 1 ? ' ' + (bLvl(p, k) + 1) : ''}: ${Object.keys(c).map(r => Math.round(c[r]) + ' ' + RES_N[r].toLowerCase()).join(', ')} · ${fmtH(buildTime(p, k) / popSpeed(p))}">${bIco(k)}${BLD[k].max > 1 ? `<small>${bLvl(p, k) + 1}</small>` : ''}</button>`; }).join('')}</div>
     </div>`;
@@ -6687,6 +6829,9 @@ document.addEventListener('click', ev => {
   if (act === 'autoall') cmd({ k: 'autoall', on: b.dataset.on === '1' });
   if (act === 'goprov') { selProv = bp.id; selArmy = -1; centerOn(bp.x, bp.y); tintDirty = true; if (innerWidth < 700) { tab = ''; } }
   if (act === 'toggleauto') cmd({ k: 'auto', p: bp.id, on: !bp.auto });
+  if (act === 'autof') cmd({ k: 'autof', p: bp.id, v: b.dataset.v });
+  if (act === 'autores') cmd({ k: 'autores', v: b.dataset.v });
+  if (act === 'autotrade') cmd({ k: 'autotrade', on: b.dataset.on === '1' });
   if (act === 'selarmy') { selGroup = []; selArmy = +b.dataset.id; pendingWar = null; const x = state.armies.find(y => y.id === selArmy); if (x) { const [px, py] = dpos(x); centerOn(px, py); } if (innerWidth < 700) tab = ''; }
   if (act === 'center' && a) { const [px, py] = dpos(a); centerOn(px, py); }
   if (act === 'nextarmy') { const mine = state.armies.filter(x => x.f === me); if (mine.length) { const i = mine.findIndex(x => x.id === selArmy); const n = mine[(i + 1) % mine.length]; selArmy = n.id; const [px, py] = dpos(n); centerOn(px, py); } }
