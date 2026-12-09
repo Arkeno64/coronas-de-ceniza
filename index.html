@@ -5012,7 +5012,7 @@ function shipyardArt(c, p, k, h, lv, sup) {
   const flip = view === 'lado' ? dx > 0 : view === 'atras' ? p.id % 2 === 1 : false;
   // tamaño de un edificio más de la ciudad (Emiliano 2026-12-08: "mucho más chico"); de lejos no se dibuja
   if (k < 0.9) return true;
-  const z = 1, w = (sup ? 15 : 10 + lv * 0.5) * (view === 'frente' ? 1 : 0.86), hh = w * im.naturalHeight / im.naturalWidth;
+  const z = 1, w = (sup ? 9 : 6.2 + lv * 0.3) * (view === 'frente' ? 1 : 0.86), hh = w * im.naturalHeight / im.naturalWidth;
   // sin el agua, la pieza se apoya en la orilla: se corre hacia tierra lo justo para que el borde cortado toque el mar
   // siempre sobre el agua (Emiliano 2026-12-08): desde la orilla se corre hacia el mar hasta pisar agua
   let cx = h.x + dx * w * 0.3, cy = h.y + dy * w * 0.25;
@@ -5039,9 +5039,10 @@ function ruralPlan(p) {
   // posiciones: arriba y a los costados del punto (abajo va la ficha del ejército), dentro de la provincia y en tierra
   for (const name of want) {
     for (let tr = 0; tr < 40; tr++) {
-      const a = -Math.PI * 1.15 + rng() * Math.PI * 1.3 - (rng() < 0.5 ? 0 : 0), r = 16 + rng() * 18, x = p.x + Math.cos(a) * r * 1.3, y = p.y - 4 + Math.sin(a) * r * 0.8;
-      if (provAt(x, y) !== p.id || landVal(x, y) <= 0.02 || items.some(o => Math.hypot(o.x - x, (o.y - y) * 1.3) < 12)) continue;
-      items.push({ x, y, name, w: name === 'torre' ? 7.5 : name === 'fortin' ? 11 : /^(casa|choza|quinta)/.test(name) ? 6.2 + rng() * 1 : 9 + rng() * 1.2 }); break;
+      const a = -Math.PI * 1.15 + rng() * Math.PI * 1.3 - (rng() < 0.5 ? 0 : 0), r = 11 + rng() * 15, x = p.x + Math.cos(a) * r * 1.3, y = p.y - 4 + Math.sin(a) * r * 0.8;
+      if (provAt(x, y) !== p.id || landVal(x, y) <= 0.02 || items.some(o => Math.hypot(o.x - x, (o.y - y) * 1.3) < 7.5)) continue;
+      // mismo tamaño que los edificios dentro de las ciudades (Emiliano 2026-12-09: "del mismo tamaño que la ciudad")
+      items.push({ x, y, name, w: name === 'torre' ? 4.6 : name === 'fortin' ? 6.6 : /^(casa|choza|quinta)/.test(name) ? 3.7 + rng() * 0.6 : 5.2 + rng() * 0.8 }); break;
     }
   }
   items.sort((u, v) => u.y - v.y);
