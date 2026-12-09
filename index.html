@@ -5046,11 +5046,18 @@ function ruralPlan(p) {
     }
   }
   items.sort((u, v) => u.y - v.y);
-  const plan = { key, items, st }; RURAL.set(p.id, plan); return plan;
+  // senderos de tierra muy finos que unen los edificios (Emiliano 2026-12-09): árbol mínimo desde el punto de la provincia
+  const path = new Path2D(), r2 = mulberry32(p.id * 389 + 71), nodes = [{ x: p.x, y: p.y - 2 }].concat(items.map(o => ({ x: o.x, y: o.y + 0.4 }))), done = [nodes[0]], left = nodes.slice(1);
+  while (left.length) { let bi = 0, bj = null, bd = 1e9;
+    for (let i = 0; i < left.length; i++) for (const d of done) { const dd = Math.hypot(left[i].x - d.x, (left[i].y - d.y) * 1.3); if (dd < bd) { bd = dd; bi = i; bj = d; } }
+    const a = left.splice(bi, 1)[0], dx = a.x - bj.x, dy = a.y - bj.y, len = Math.hypot(dx, dy) || 1, bend = (r2() - 0.5) * len * 0.35;
+    path.moveTo(bj.x, bj.y); path.quadraticCurveTo((a.x + bj.x) / 2 - dy / len * bend, (a.y + bj.y) / 2 + dx / len * bend, a.x, a.y); done.push(a); }
+  const plan = { key, items, st, path }; RURAL.set(p.id, plan); return plan;
 }
 function ruralBuildings(c, p) {
   if (typeof CZIMG === 'undefined' || czLeft) return;
   const plan = ruralPlan(p);
+  if (plan.items.length) { c.save(); c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = 1.05; c.strokeStyle = 'rgba(84,66,44,0.22)'; c.stroke(plan.path); c.lineWidth = 0.6; c.strokeStyle = 'rgba(178,154,114,0.8)'; c.stroke(plan.path); c.restore(); }
   for (const o of plan.items) { const s = CZI[plan.st + '-' + o.name] || CZI['aldric-' + o.name]; if (!s || !s.im.naturalWidth) continue; const H = o.w * s.height / s.width;
     c.drawImage(s.im, s.x, s.y, s.width, s.height, o.x - o.w / 2, o.y - H * 0.85, o.w, H); }
 }
