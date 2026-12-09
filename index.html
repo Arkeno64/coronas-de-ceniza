@@ -3426,7 +3426,7 @@ const ONLINE = (() => {
     if (!s.opt) s.opt = { fog: false, hidden: false }; if (!s.seen) s.seen = {};
     s.gid = gid; s.cloudAt = tms(data.updated_at); s.speed = 0; if (conflictGid === gid) conflictGid = null;
     const ov = document.getElementById('overlay');
-    const go = () => { state = s; playing = true; selArmy = -1; tintDirty = true; lastLogLen = -1; ov.hidden = true; renderAll(); save(); toast('Partida cargada desde la nube. Está en pausa: elige la velocidad para seguir.', 'me'); };
+    const go = () => { state = s; playing = true; selArmy = -1; tintDirty = true; lastLogLen = -1; ov.hidden = true; if (window.camHome) camHome(); renderAll(); save(); toast('Partida cargada desde la nube. Está en pausa: elige la velocidad para seguir.', 'me'); };
     if (s.seed !== WSEED) rebuildWorld(s.seed, go); else go();
     return true;
   }
@@ -6369,6 +6369,8 @@ function clampCam() {
   cam.y = ah >= H + 80 ? (H - ah) / 2 - PADS.t / z : Math.max(minY, Math.min(maxY, cam.y));
 }
 function zoomAt(sx, sy, f) { const wx = cam.x + sx / cam.z, wy = cam.y + sy / cam.z; cam.z = Math.max(zMin, Math.min(Math.max(4.5, zMin * 10), cam.z * f)); cam.x = wx - sx / cam.z; cam.y = wy - sy / cam.z; clampCam(); }
+// Zoom de inicio (Emiliano 2026-12-09): cercano/medio y centrado en tu capital, al empezar o cargar una partida
+function camHome() { const me = state && state.player, o = me ? owned(me) : [], c = o.find(p => p.capital) || o[0]; cam.z = Math.max(zMin, viewW < 700 ? 1 : 1.4); if (c) centerOn(c.x, c.y); else centerOn(W / 2, H / 2); }
 function centerOn(x, y) { cam.x = x - (PADS.l + (viewW - PADS.l - PADS.r) / 2) / cam.z; cam.y = y - (PADS.t + (viewH - PADS.t - PADS.b) / 2) / cam.z; clampCam(); }
 const toWorld = (sx, sy) => [cam.x + sx / cam.z, cam.y + sy / cam.z];
 function depAt(sx, sy) {
@@ -7375,7 +7377,7 @@ function showStart() {
   on('mpQuitBtn', () => confirmAbandon(state, true));
   on('contBtn', () => {
     const cb = ov.querySelector('#contBtn'); if (cb && cb.dataset.cloud && window.ONLINE) { window.ONLINE.loadCloud(cb.dataset.cloud); return; }
-    const go = () => { state = saved; playing = true; selArmy = -1; tintDirty = true; lastLogLen = -1; ov.hidden = true; renderAll(); };
+    const go = () => { state = saved; playing = true; selArmy = -1; tintDirty = true; lastLogLen = -1; ov.hidden = true; camHome(); renderAll(); };
     if (saved.seed !== WSEED) rebuildWorld(saved.seed, go); else go();
   });
   // cada partida nueva arranca en un mapa nuevo (si este mapa ya se usó, se genera otro)
@@ -7542,7 +7544,7 @@ function showCapPick(pick, onChoose) {
     setCapital(pick, +b.dataset.id, b.dataset.tag); addLog(`Tu corte se instala en ${P(+b.dataset.id).name} (${CAP_TAGS[b.dataset.tag].n}).`, 'me');
     state.speed = spTurns() ? 0 : 1; playing = true; const cap = owned(pick).find(p => p.capital);
     selProv = cap.id; selArmy = -1; tab = ''; tintDirty = true; lastLogLen = -1; ov.hidden = true; updateFog(true);
-    cam.z = Math.max(zMin, Math.min(zMin * 8, 1.7)); centerOn(cap.x, cap.y);
+    camHome();
     renderAll();
   }));
 }
@@ -7610,7 +7612,7 @@ function start(data) {
       buildArt(); resize(); loading.hidden = true;
       window.addEventListener('resize', () => { resize(); });
       const restored = hotSt && hotSt.provs.length === SEEDS.length ? hotSt : null;
-      if (restored) { state = restored; playing = true; renderAll(); }
+      if (restored) { state = restored; playing = true; camHome(); renderAll(); }
       else { newGame('aldric'); state.speed = 0; renderAll(); showStart(); }
       requestAnimationFrame(frame);
     });
@@ -7926,7 +7928,7 @@ const MP = (() => {
     if (!state.capWait || !state.capWait.includes(state.player)) { document.getElementById('overlay').hidden = true; renderAll(); return; }
     showCapPick(state.player, (id, tag) => {
       cmd({ k: 'cap', p: id, tag });
-      const cap = owned(state.player).find(p => p.capital); if (cap) { selProv = cap.id; cam.z = Math.max(zMin, Math.min(zMin * 8, 1.7)); centerOn(cap.x, cap.y); }
+      const cap = owned(state.player).find(p => p.capital); if (cap) { selProv = cap.id; camHome(); }
       document.getElementById('overlay').hidden = true; tintDirty = true; updateFog(true); renderAll();
     });
   }
@@ -7984,7 +7986,7 @@ const MP = (() => {
     if (!ch || !room || room.code !== row.code) openRoomQuiet(row.code);
     game = { turns: true, id, row, myFac, cmds: [], done: false, orders: {} };
     loadFull(row.state, myFac);
-    playing = true; state.speed = 0; selArmy = -1; selGroup = []; VIS = null; visKey = '';
+    playing = true; state.speed = 0; if (window.camHome) camHome(); selArmy = -1; selGroup = []; VIS = null; visKey = '';
     NET = {
       role: 'turns', noSim: true, get turnH() { return turnH(); },
       blocked: c => { const r = game.row; if (r.status !== 'playing') return 'La partida terminó.'; if (r.opt.turns.order === 'cons' && r.active !== game.myFac) return `Es el turno de ${F[r.active].name}. Espera a que termine.`; if (game.done && r.opt.turns.order === 'same') return 'Ya cerraste tu turno. Espera a los demás.'; return null; },
