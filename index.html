@@ -3929,7 +3929,7 @@ function roadFolk(c, vis, k) {
     c.restore();
   }
 }
-// PRUEBA (Emiliano 2026-12-09): fronteras entre reinos con las mismas murallas de las ciudades (czWall + czTower,
+// v111 (Emiliano 2026-12-09): fronteras entre reinos con las mismas murallas de las ciudades (czWall + czTower,
 // piedra y conos del edificio central de la capital, texturas de muro). Cada reino levanta su propio muro, un poco hacia adentro.
 const FRONT_WALLS = true, FW_MINK = 0.75, FW_H = 3.2, FW_T = 1.5, FW_TOWER = 16;
 let FW_MODE = 'una'; // 'una': un solo muro sobre la frontera (del reino del jugador, si no del reino más chico); 'doble': cada reino el suyo
@@ -7762,10 +7762,4 @@ window.MP = MP;
 </script>
 
 <script src="snd.js" async></script>
-<div id="fwTest" style="position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:9999;display:flex;gap:6px;font:600 13px Georgia,serif">
-<span style="background:rgba(30,22,14,.85);color:#f1e2bd;padding:6px 10px;border-radius:6px">Prueba murallas en fronteras:</span>
-<button data-m="una" style="padding:6px 10px;border-radius:6px;border:1px solid #c9a24f;background:#f1c75b;color:#2b1d0e;cursor:pointer">Un muro</button>
-<button data-m="doble" style="padding:6px 10px;border-radius:6px;border:1px solid #c9a24f;background:#3b2c1a;color:#f1e2bd;cursor:pointer">Doble (cada reino el suyo)</button>
-</div>
-<script>document.querySelectorAll('#fwTest button').forEach(b=>b.onclick=()=>{FW_MODE=b.dataset.m;document.querySelectorAll('#fwTest button').forEach(x=>{const on=x.dataset.m===FW_MODE;x.style.background=on?'#f1c75b':'#3b2c1a';x.style.color=on?'#2b1d0e':'#f1e2bd'});needFrame=true;});</script>
 </body></html>
