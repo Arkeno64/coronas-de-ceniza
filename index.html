@@ -1491,7 +1491,7 @@ const BLD = {
   establo: { n: 'Establos', max: 5, city: true, need: 'cuartel', d: 'Permite reclutar caballería. Cada nivel extra entrena la caballería un 10 % más rápido', cost: l => l ? ({ madera: 30 + 15 * l, piedra: 15 * l, oro: 30 + 15 * l, grano: 20 + 10 * l }) : ({ madera: 35, oro: 30, grano: 20 }), time: l => 16 + 8 * l },
   atalaya: { n: 'Atalaya', max: 1, fog: true, d: 'Torre de vigía: con niebla de guerra ves a 3 provincias de distancia', cost: () => ({ madera: 40, piedra: 25, oro: 15 }), time: () => 10 },
   puerto:  { n: 'Astillero', max: 5, coast: true, d: 'Construye barcos: transportes y galeras. Nivel 2: carracas. Desde el nivel 3, cada nivel bota los barcos un 10 % más rápido', cost: l => ({ madera: 40 + 30 * l, oro: 25 + 20 * l }), time: l => 18 + 10 * l },
-  ciudad:  { n: 'Fundar ciudad', max: 1, village: true, d: 'La aldea crece a ciudad: más oro y grano, permite mercado y establos. Necesita 4 mil habitantes', cost: () => ({ madera: 70, oro: 60, grano: 50, piedra: 30 }), time: () => 36 },
+  ciudad:  { n: 'Fundar ciudad', max: 1, village: true, d: 'La aldea crece a ciudad: más oro y grano, permite mercado y establos. Necesita 10 mil habitantes', cost: () => ({ madera: 175, oro: 150, grano: 125, piedra: 75 }), time: () => 36 },
   supermuro:      { n: 'Supermuralla', max: 1, capSuper: true, d: 'Segunda muralla colosal alrededor de la capital: +60 % de defensa y asedios el doble de largos, además de las murallas normales', cost: () => ({ piedra: 300, hierro: 80, oro: 160, madera: 60 }), time: () => 90 },
   supercuartel:   { n: 'Supercuartel', max: 1, capSuper: true, d: 'Entrena la Guardia del Pacto, infantería de élite. Requiere cuartel al nivel 5 y 15 mil habitantes. Excluye al superastillero', cost: () => ({ piedra: 160, hierro: 140, oro: 180, madera: 80 }), time: () => 70 },
   superastillero: { n: 'Superastillero', max: 1, capSuper: true, coast: true, d: 'Bota leviatanes, buques colosales que llevan 4 tropas. Requiere astillero al nivel 5 y 15 mil habitantes. Excluye al supercuartel', cost: () => ({ piedra: 120, madera: 220, hierro: 100, oro: 180 }), time: () => 80 },
@@ -1547,7 +1547,7 @@ function superBlock(p, k) {
 }
 // límite de ciudades: 1 por cada 3 provincias (las obras de fundar ciudad en curso cuentan)
 const PROV_PER_CITY = 3;
-const CITY_POP = 4; // mil habitantes que necesita una aldea para fundar ciudad
+const CITY_POP = 10; // mil habitantes que necesita una aldea para fundar ciudad (Emiliano 2026-12-09: requisitos ×2.5, antes 4)
 const cityCap = f => Math.floor(owned(f).length / PROV_PER_CITY);
 const cityCount = f => state.provs.filter(p => p.owner === f && (isCity(p) || queuedBuild(p, 'ciudad'))).length;
 const cityRoom = f => cityCount(f) < cityCap(f);
@@ -2241,7 +2241,7 @@ function stepEconomy(dt) {
         if (isHuman(p.owner)) addLog(`${q.n} ${U[q.t].n.toLowerCase()} ${isShip(q.t) ? 'botados' : 'listos'} en ${p.name}.`, 'good', p.owner);
       } else {
         p.queue.shift();
-        if (q.k === 'ciudad') { p.city = true; p.pop = Math.max(p.pop, 4); p.b.muro = Math.max(1, p.b.muro); } else if (BLD[q.k].max === 1) p.b[q.k] = 1; else p.b[q.k] = (p.b[q.k] || 0) + 1;
+        if (q.k === 'ciudad') { p.city = true; p.pop = Math.max(p.pop, CITY_POP); p.b.muro = Math.max(1, p.b.muro); } else if (BLD[q.k].max === 1) p.b[q.k] = 1; else p.b[q.k] = (p.b[q.k] || 0) + 1;
         if (BLD[q.k] && BLD[q.k].capSuper && isHuman(p.owner)) addLog(`¡${BLD[q.k].n} terminado en ${p.name}!`, 'good', p.owner);
         else if (BLD[q.k] && BLD[q.k].wonder) { addLog(`¡${F[p.owner].name} termina una maravilla en ${p.name}: ${BLD[q.k].n}!`, 'me', { [p.owner]: 'good' }); sagaEvent('wonder', p.owner, null, `${BLD[q.k].n} en ${p.name}`); }
         else if (isHuman(p.owner)) addLog(q.k === 'ciudad' ? `${p.name} ya es una ciudad.` : `Obra terminada en ${p.name}: ${BLD[q.k].n.toLowerCase()}${BLD[q.k].max > 1 ? ' nivel ' + p.b[q.k] : ''}.`, 'good', p.owner);
