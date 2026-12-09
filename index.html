@@ -1964,6 +1964,7 @@ function armyPos(a) {
     return [p.x + Math.cos(ang) * r, p.y + 15 + Math.sin(ang) * r * 0.75];
   }
   const A = P(a.from), B = P(a.to);
+  if (typeof roadPos === 'function') { const q = roadPos(a.from, a.to, a.prog); if (q) return q; } // por camino se marcha sobre su trazado (Emiliano 2026-12-09)
   return [A.x + (B.x - A.x) * a.prog, A.y + 15 + (B.y - A.y) * a.prog];
 }
 
@@ -2000,21 +2001,22 @@ function retreat(a) {
   return true;
 }
 // red de caminos (Emiliano 2026-12-08): cada ciudad se une con las 2 más cercanas por tierra (hasta 5 provincias); por camino se marcha un 50 % más rápido
-let ROADE = { sig: '', m: new Map(), pairs: [] };
+let ROADE = { sig: '', m: new Map(), pairs: [] }, ROADV = 0; // ROADV sube cuando cambia un dueño o una relación: así no se recalcula la firma en cada consulta
 // los caminos unen ciudades propias o de aliados; una ciudad conquistada tarda 2 días en hacer los suyos (p.roadAt)
 const hasRoad = p => isCity(p) && p.owner !== 'neutral' && !(p.roadAt > state.time);
 const roadLink = (a, b) => a === b || rel(a, b).st === 'alianza';
 function roadEdges() {
+  if (ROADE.t === state.time && ROADE.st === state && ROADE.v === ROADV) return ROADE.m;
   const cs = state.provs.filter(p => !p.sea && p.id < NL && hasRoad(p)), own = [...new Set(cs.map(p => p.owner))].sort();
   const sig = cs.map(p => p.id + p.owner).join(',') + '|' + WSEED + '|' + own.flatMap((a, i) => own.slice(i + 1).map(b => roadLink(a, b) ? 1 : 0)).join('');
-  if (sig === ROADE.sig) return ROADE.m;
+  if (sig === ROADE.sig) { ROADE.t = state.time; ROADE.st = state; ROADE.v = ROADV; return ROADE.m; }
   const hop = s => { const d = new Map([[s, -1]]), q = [s]; for (let i = 0; i < q.length; i++) { const u = q[i]; if (q.length > 400) break; for (const n of GEO.adj[u]) if (n < NL && !P(n).sea && !d.has(n)) { d.set(n, u); q.push(n); } } return d; };
   const pairs = new Map();
   for (const c of cs) { const par = hop(c.id), got = []; for (const [n] of par) { const q = P(n); if (n !== c.id && hasRoad(q) && roadLink(c.owner, q.owner)) { let L = 0, u = n; while (u !== c.id) { u = par.get(u); L++; } if (L <= 5) got.push([L, n, par]); } } got.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     for (const [L, n, par] of got.slice(0, 2)) { const key = Math.min(c.id, n) + '-' + Math.max(c.id, n); if (pairs.has(key)) continue; const path = [n]; let u = n; while (u !== c.id) { u = par.get(u); path.push(u); } pairs.set(key, path); } }
   const m = new Map(), pl = [];
   for (const path of pairs.values()) { pl.push([P(path[0]).owner, P(path[path.length - 1]).owner]); for (let i = 0; i < path.length - 1; i++) { const a = Math.min(path[i], path[i + 1]), b = Math.max(path[i], path[i + 1]); m.set(a + '-' + b, [a, b]); } }
-  ROADE = { sig, m, pairs: pl }; return m;
+  ROADE = { sig, m, pairs: pl, t: state.time, st: state, v: ROADV }; return m;
 }
 const ROAD_GOLD = 0.4; // oro cada 6 h por cada tramo entre dos ciudades (para cada reino de los extremos)
 const roadGold = f => { roadEdges(); let n = 0; for (const [a, b] of ROADE.pairs) { if (a === f) n++; if (b === f && b !== a) n++; } return n * ROAD_GOLD; };
@@ -2184,7 +2186,7 @@ function capture(p, f) {
     }
     return;
   }
-  const old = p.owner; p.owner = f; p.siege = null; p.queue = []; p.pop = Math.max(1, (p.pop ?? popInit(p)) * 0.75); p.b.muro = Math.max(0, p.b.muro - 1); p.wallDmg = wallMax(p); p.breach = p.b.muro > 0; p.b.prod = Math.max(0, p.b.prod - 1); state.dirty = true;
+  const old = p.owner; p.owner = f; ROADV++; p.siege = null; p.queue = []; p.pop = Math.max(1, (p.pop ?? popInit(p)) * 0.75); p.b.muro = Math.max(0, p.b.muro - 1); p.wallDmg = wallMax(p); p.breach = p.b.muro > 0; p.b.prod = Math.max(0, p.b.prod - 1); state.dirty = true;
   if (isCity(p) && old !== 'neutral') { p.roadAt = state.time + 48; if (isHuman(f)) addLog(`Construyendo los caminos de ${p.name}: 2 días antes de cualquier otra obra.`, '', f); }
   addLog(`${F[f].name} toma ${p.name}${old === 'neutral' ? '' : ' de ' + F[old].name}.`, '', { [f]: 'good', [old]: 'bad' }); sagaEvent('take', f, old, p);
   if (p.capital && old !== 'neutral') addLog(`¡Cae la capital ${p.name}! El estandarte de ${F[old].name} arde.`, 'me', { [f]: 'good', [old]: 'bad' });
@@ -2372,13 +2374,13 @@ function borders(a, b) { return state.provs.some(p => p.owner === a && GEO.adj[p
 function declareWar(a, b) {
   if (locked(a, b)) return false;
   const r = rel(a, b); const wasAlly = r.st === 'alianza';
-  r.st = 'guerra'; r.since = state.time; r.op -= wasAlly ? 60 : 40;
+  ROADV++; r.st = 'guerra'; r.since = state.time; r.op -= wasAlly ? 60 : 40;
   for (const f of FIDS) if (f !== a && f !== b && f !== 'umbral') rel(a, f).op -= wasAlly ? 20 : 8;
   addLog(`${F[a].name} declara la guerra a ${F[b].name}${wasAlly ? ', traicionando su alianza' : ''}.`, 'bad', [a, b]); sagaEvent('war', a, b);
   return true;
 }
 function makePeace(a, b) {
-  const r = rel(a, b); r.st = 'paz'; r.since = state.time; r.op += 10;
+  const r = rel(a, b); ROADV++; r.st = 'paz'; r.since = state.time; r.op += 10;
   addLog(`${F[a].name} y ${F[b].name} firman la paz.`, 'good', [a, b]); sagaEvent('peace', a, b);
   // los ejércitos en tierra del otro vuelven a casa
   for (const x of state.armies) {
@@ -2393,7 +2395,7 @@ function bfsHome(f, start) {
   while (q.length) { const id = q.shift(); if (id < NL && P(id).owner === f) { const path = []; let c = id; while (c !== start) { path.unshift(c); c = prev.get(c); } return path; } for (const n of GEO.adj[id]) if (!prev.has(n)) { prev.set(n, id); q.push(n); } }
   return null;
 }
-function makeAlliance(a, b) { const r = rel(a, b); r.st = 'alianza'; r.since = state.time; r.op += 15; addLog(`${F[a].name} y ${F[b].name} sellan una alianza.`, 'good', [a, b]); sagaEvent('ally', a, b); }
+function makeAlliance(a, b) { const r = rel(a, b); ROADV++; r.st = 'alianza'; r.since = state.time; r.op += 15; addLog(`${F[a].name} y ${F[b].name} sellan una alianza.`, 'good', [a, b]); sagaEvent('ally', a, b); }
 function umbralThreat(f) { return state.factions.umbral.alive && strength('umbral') > strength(f) * 0.9; }
 function evalPeace(ai, other) {
   const r = rel(ai, other); const ratio = strength(other) / Math.max(1, strength(ai));
@@ -2750,7 +2752,7 @@ function newGameMP(humans, opt, me) {
   state.capWait = fs.slice();
   for (let i = 0; i < FIDS.length; i++) for (let j = i + 1; j < FIDS.length; j++) {
     const a = FIDS[i], b = FIDS[j]; if (!locked(a, b)) continue;
-    const r = rel(a, b); r.st = 'alianza'; r.op = 100; r.since = 0;
+    const r = rel(a, b); ROADV++; r.st = 'alianza'; r.op = 100; r.since = 0;
   }
   const mn = { pvp: 'Todos contra todos', coop: 'Cooperativo contra la IA', teams: 'Equipos contra equipos' }[state.opt.mode] || '';
   addLog(`Comienza una partida multijugador (${mn}): ${fs.map(f => `${humans[f].name || 'Jugador'} con ${F[f].name}`).join(', ')}.`, 'me');
@@ -2759,7 +2761,7 @@ function newGameMP(humans, opt, me) {
 function teamWar() {
   state.teamWar = true;
   const hs = humanList();
-  for (const a of hs) for (const b of hs) if (a < b && teamOf(a) !== teamOf(b) && rel(a, b).st !== 'guerra') { const r = rel(a, b); r.st = 'guerra'; r.since = state.time; r.op = -50; }
+  for (const a of hs) for (const b of hs) if (a < b && teamOf(a) !== teamOf(b) && rel(a, b).st !== 'guerra') { const r = rel(a, b); ROADV++; r.st = 'guerra'; r.since = state.time; r.op = -50; }
   addLog('¡Termina la tregua! Los equipos están en guerra.', 'bad', hs);
 }
 function teamVictory(t, members) {
@@ -3738,7 +3740,20 @@ function buildRoads() {
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
     list.push({ pts, cum, len: cum[n], seed: rng(), path: pth, ids: [ia, ib], x0, y0, x1, y1 });
   }
-  ROADS = { sig, list }; return list;
+  ROADS = { sig, list, by: new Map(list.map(r => [r.ids[0] + '-' + r.ids[1], r])) }; return list;
+}
+// ejércitos sobre el camino (Emiliano 2026-12-09): si el tramo tiene camino, la marcha sigue su trazado; al salir y al llegar se pasa del punto de reunión (15 px abajo de la ciudad) al camino
+function roadPos(from, to, prog) {
+  if (!NEWART || from >= NL || to >= NL || !onRoad(from, to)) return null;
+  buildRoads(); const r = ROADS.by.get(Math.min(from, to) + '-' + Math.max(from, to)); if (!r) return null;
+  const fw = r.ids[0] === from, t = fw ? prog : 1 - prog, [x, y] = roadPt(r, t), [x2, y2] = roadPt(r, Math.min(1, t + 0.02)), [x1, y1] = roadPt(r, Math.max(0, t - 0.02)), e = Math.min(prog, 1 - prog);
+  let hx = (x2 - x1) * (fw ? 1 : -1), hy = (y2 - y1) * (fw ? 1 : -1); const L = Math.hypot(hx, hy) || 1;
+  return [x, y + 15 * Math.max(0, 1 - e / 0.12), hx / L, hy / L];
+}
+// línea de ruta de un tramo from→to desde la fracción p0: por camino sigue su trazado
+function legLine(c, from, to, p0) {
+  if (from != null && roadPos(from, to, 0.5)) { for (let i = 1; i <= 16; i++) { const q = roadPos(from, to, p0 + (1 - p0) * i / 16); c.lineTo(q[0], q[1]); } return; }
+  c.lineTo(P(to).x, P(to).y + 15);
 }
 const roadPt = (r, t) => { const d = t * r.len, c = r.cum; let i = 1; while (i < c.length - 1 && c[i] < d) i++; const u = (d - c[i - 1]) / ((c[i] - c[i - 1]) || 1), a = r.pts[i - 1], b = r.pts[i]; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, b[0] - a[0]]; };
 function drawRoads(k, vx0, vy0, vx1, vy1) {
@@ -5158,7 +5173,7 @@ function render() {
       const mine = a.f === state.player; if (!mine && a.at !== null) continue;
       const [x, y] = dpos(a); ctx.beginPath(); ctx.moveTo(x, y);
       const stops = (a.at === null ? [a.to] : []).concat(mine ? a.path : []);
-      for (const id of stops) ctx.lineTo(P(id).x, P(id).y + 15);
+      let prv = a.at === null ? a.from : a.at; stops.forEach((id, i) => { legLine(ctx, prv, id, i === 0 && a.at === null ? a.prog : 0); prv = id; });
       ctx.setLineDash(mine ? [6 / k, 4 / k] : [2 / k, 3 / k]); ctx.lineWidth = (mine ? 2.6 : 1.4) / k; ctx.strokeStyle = mine ? '#f1c75b' : fcol(a.f, 0.7); ctx.stroke(); ctx.setLineDash([]);
       if (mine && stops.length) { const d = P(stops[stops.length - 1]); ctx.beginPath(); ctx.arc(d.x, d.y + 15, 5 / k, 0, 7); ctx.strokeStyle = '#f1c75b'; ctx.lineWidth = 2 / k; ctx.stroke(); }
     }
@@ -5166,8 +5181,8 @@ function render() {
   const ms = state.armies.find(x => x.id === selArmy && x.f === state.player);
   if (ms && previewPath && previewPath.length && previewDest >= 0) {
     const [x, y] = dpos(ms); ctx.beginPath(); ctx.moveTo(x, y);
-    if (ms.at === null) ctx.lineTo(P(ms.to).x, P(ms.to).y + 15);
-    for (const id of previewPath) ctx.lineTo(P(id).x, P(id).y + 15);
+    let prv = ms.at === null ? ms.to : ms.at; if (ms.at === null) legLine(ctx, ms.from, ms.to, ms.prog);
+    for (const id of previewPath) { legLine(ctx, prv, id, 0); prv = id; }
     ctx.setLineDash([2 / k, 5 / k]); ctx.lineWidth = 2.4 / k; ctx.strokeStyle = 'rgba(255,240,200,0.9)'; ctx.stroke(); ctx.setLineDash([]);
   }
   // etiquetas, castillos, asedios
@@ -5801,7 +5816,7 @@ function updateDisp(dt) {
   const vx0 = cam.x - 40, vy0 = cam.y - 40, vx1 = cam.x + viewW / cam.z + 40, vy1 = cam.y + viewH / cam.z + 40;
   for (const a of state.armies) {
     alive.add(a.id);
-    let [tx, ty] = armyPos(a); ty += off;
+    let [tx, ty, rhx, rhy] = armyPos(a); ty += off;
     // ejércitos que marchan por el mismo camino se separan un poco para que se vean todos
     if (a.at === null && !a.meet) { const A = P(a.from), B = P(a.to), L = Math.hypot(B.x - A.x, B.y - A.y) || 1, o = ((a.id % 3) - 1) * 9 * Math.pow(cam.z, 0.3) / cam.z; tx += -(B.y - A.y) / L * o; ty += (B.x - A.x) / L * o; }
     if (a.at !== null) { const p = P(a.at); tx = p.x + (tx - p.x) * spread; ty = p.y + 15 + (ty - p.y - 15) * spread; }
@@ -5815,7 +5830,7 @@ function updateDisp(dt) {
     const dist = Math.hypot(dx, dy);
     if (moving) {
       const A = P(a.from), B = P(a.to), L = Math.hypot(B.x - A.x, B.y - A.y) || 1;
-      const hx = (B.x - A.x) / L, hy = (B.y - A.y) / L;
+      const hx = rhx ?? (B.x - A.x) / L, hy = rhy ?? (B.y - A.y) / L; // por camino mira hacia donde dobla el camino
       d.hx += (hx - d.hx) * Math.min(1, dt * 6); d.hy += (hy - d.hy) * Math.min(1, dt * 6);
       if (Math.abs(hx) > 0.15) d.face = hx >= 0 ? 1 : -1;
     }
