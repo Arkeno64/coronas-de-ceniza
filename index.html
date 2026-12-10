@@ -439,7 +439,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .credimg{width:1.55em;height:1.55em;vertical-align:middle;margin:-.2em 0;object-fit:contain}
 .ava{position:relative}.ava.framed{box-shadow:none}.ava .avafr{position:absolute;left:-26%;top:-26%;width:152%;height:152%;pointer-events:none;max-width:none}
 .ava.pic .avapic{width:100%;height:100%;border-radius:50%;object-fit:cover;transform:scale(1.14)}.ava.pic{overflow:visible;box-shadow:none}
-.shopit .ava.framed{margin:10px}.shopit .galas{display:flex;align-items:flex-end;gap:2px;height:80px}.shopit .galas img{height:70px;width:auto}.shopit .bnr{height:96px;width:auto;object-fit:contain}
+.shopit .ava.framed{margin:10px}.avapick.prem .ava{overflow:visible}.avapick.locked .ava{filter:grayscale(.75) brightness(.6)}.avapick .avalk,.avapick .avabuy{display:inline-flex;align-items:center;gap:3px;font-size:11px;color:#cfeaff}.avapick .avalk .ic{width:11px;height:11px}.avapick.ask{border-color:#9fd8ff;box-shadow:0 0 0 1px #9fd8ff}.avapick.ask .ava{filter:none}.premh{margin-top:12px}.premh{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.premh small{font-weight:400;color:var(--parch-dim);display:inline-flex;align-items:center;gap:4px}.avapick .avabuy{flex-direction:column;gap:1px;font-weight:700}.shopit .galas{display:flex;align-items:flex-end;gap:2px;height:80px}.shopit .galas img{height:70px;width:auto}.shopit .bnr{height:96px;width:auto;object-fit:contain}
 .ava.fr-bronce{box-shadow:inset 0 0 0 2px #e0a46a,0 0 0 2px #8a5228,0 1px 3px rgba(0,0,0,.5)}
 .ava.fr-plata{box-shadow:inset 0 0 0 2px #f2f5f8,0 0 0 2px #9aa4b0,0 0 6px rgba(220,230,240,.5)}
 .ava.fr-oro{box-shadow:inset 0 0 0 2px #fff0b8,0 0 0 2.5px #d4a23c,0 0 9px rgba(240,200,90,.7)}
@@ -3449,27 +3449,55 @@ const ONLINE = (() => {
       profile = { name: v, avatar: profile.avatar, avatar_bg: profile.avatar_bg }; rankAt = 0; paintProfile(el);
     });
   }
+  // avatares ilustrados de la tienda (Emiliano 2026-12-10): en el perfil aparecen todos; los que no tienes, con candado y desbloqueo directo
+  const PREM_AVA = { dragon: 'Dragón', lobo: 'Lobo', cuervo: 'Cuervo', ciervo: 'Ciervo', kraken: 'Kraken', golem: 'Gólem' };
+  const hasItem = id => !!(wallet && (wallet.admin || (wallet.unlocks || []).includes(id)));
   function showEditor(focusName) {
-    const ov = document.getElementById('overlay'); let av = profile.avatar || 'yelmo', bg = profile.avatar_bg || AVA_BG[0];
+    const ov = document.getElementById('overlay'); let av = profile.avatar || 'yelmo', bg = profile.avatar_bg || AVA_BG[0], pav = /^avatar:/.test(myEq().avatar || '') ? myEq().avatar : null, ask = null;
+    const eqPrev = () => ({ ...myEq(), avatar: pav });
+    const cost = id => (typeof shopCost === 'function' ? shopCost(id) : 60);
+    const premHtml = () => Object.keys(PREM_AVA).map(k => { const id = 'avatar:' + k, own = hasItem(id), c = cost(id);
+      return `<button class="avapick prem${own ? '' : ' locked'}${pav === id ? ' on' : ''}${ask === id ? ' ask' : ''}" data-p="${id}" title="${PREM_AVA[k]}">${avaHtml(k, bg, '', { avatar: id })}${own ? `<span>${PREM_AVA[k]}</span>` : ask === id ? `<span class="avabuy">Desbloquear ${credHtml(c)}</span>` : `<span class="avalk"><svg class="ic"><use href="#i-lock"/></svg>${credHtml(c)}</span>`}</button>`; }).join('');
     ov.innerHTML = `<div class="card"><div><h1>Tu perfil</h1></div>
-      <div class="edtop"><span id="edPrev">${avaHtml(av, bg, 'huge', myEq())}</span><label class="edname">Apodo<input id="edName" maxlength="24" value="${escH(nick())}"></label></div>
-      <div><h3>Avatar</h3><div class="avagrid">${Object.keys(AVATARS).map(k => `<button class="avapick ${k === av ? 'on' : ''}" data-a="${k}" title="${AVATARS[k]}">${avaHtml(k, bg)}<span>${AVATARS[k]}</span></button>`).join('')}</div></div>
+      <div class="edtop"><span id="edPrev">${avaHtml(av, bg, 'huge', eqPrev())}</span><label class="edname">Apodo<input id="edName" maxlength="24" value="${escH(nick())}"></label></div>
+      <div><h3>Avatar</h3><div class="avagrid">${Object.keys(AVATARS).map(k => `<button class="avapick ${k === av && !pav ? 'on' : ''}" data-a="${k}" title="${AVATARS[k]}">${avaHtml(k, bg)}<span>${AVATARS[k]}</span></button>`).join('')}</div>
+        <h3 class="premh">Avatares de la tienda${wallet ? ` <small>· tienes ${credHtml(wallet.credits)}</small>` : ''}</h3><div class="avagrid" id="premGrid">${premHtml()}</div></div>
       <div><h3>Color de fondo</h3><div class="bggrid">${AVA_BG.map(c => `<button class="bgpick ${c === bg ? 'on' : ''}" data-c="${c}" style="background:${c}" aria-label="Color ${c}"></button>`).join('')}</div></div>
       <p id="edMsg" class="hint"></p>
       <div class="btns"><button class="btn" id="edSave">Guardar</button><button class="ghost" id="edBack">Volver</button></div></div>`;
     ov.hidden = false;
     if (focusName) { const i = $('#edName'); i.focus(); i.select(); }
-    const repaint = () => { $('#edPrev').innerHTML = avaHtml(av, bg, 'huge', myEq()); ov.querySelectorAll('.avapick').forEach(b => { b.classList.toggle('on', b.dataset.a === av); b.querySelector('.ava').style.background = bg; }); ov.querySelectorAll('.bgpick').forEach(b => b.classList.toggle('on', b.dataset.c === bg)); };
-    ov.querySelectorAll('.avapick').forEach(b => b.addEventListener('click', () => { av = b.dataset.a; repaint(); }));
+    const msg = t => { $('#edMsg').textContent = t; };
+    const bindPrem = () => ov.querySelectorAll('.avapick.prem').forEach(b => b.addEventListener('click', async () => {
+      const id = b.dataset.p;
+      if (hasItem(id)) { pav = id; ask = null; repaint(); return; }
+      const c = cost(id);
+      if (!wallet || wallet.credits < c) { ask = null; msg(`Necesitas ${c} créditos: tienes ${wallet ? wallet.credits : 0}.`); return; }
+      if (ask !== id) { ask = id; msg(''); repaint(); return; } // primer toque: muestra «Desbloquear»; el segundo compra
+      b.disabled = true; msg('Desbloqueando…');
+      const { data, error } = await sb.rpc('unlock_item', { p_item: id });
+      if (error) { msg(/sin_creditos/.test(error.message) ? 'No te alcanzan los créditos.' : 'No se pudo desbloquear: ' + error.message); b.disabled = false; return; }
+      wallet = data; pav = id; ask = null; msg(`${PREM_AVA[id.slice(7)]} desbloqueado. Pulsa Guardar para usarlo.`); repaint();
+    }));
+    const repaint = () => {
+      $('#edPrev').innerHTML = avaHtml(av, bg, 'huge', eqPrev());
+      ov.querySelectorAll('.avapick[data-a]').forEach(b => { b.classList.toggle('on', b.dataset.a === av && !pav); b.querySelector('.ava').style.background = bg; });
+      $('#premGrid').innerHTML = premHtml(); bindPrem();
+      const h = ov.querySelector('.premh small'); if (h && wallet) h.innerHTML = `· tienes ${credHtml(wallet.credits)}`;
+      ov.querySelectorAll('.bgpick').forEach(b => b.classList.toggle('on', b.dataset.c === bg));
+    };
+    bindPrem();
+    ov.querySelectorAll('.avapick[data-a]').forEach(b => b.addEventListener('click', () => { av = b.dataset.a; pav = null; ask = null; repaint(); }));
     ov.querySelectorAll('.bgpick').forEach(b => b.addEventListener('click', () => { bg = b.dataset.c; repaint(); }));
     const back = () => { if (editFrom === 'game' && playing) { ov.hidden = true; renderPanel(); } else showStart(); };
     $('#edBack').addEventListener('click', back);
     $('#edSave').addEventListener('click', async () => {
       const name = cleanNick($('#edName').value);
-      if (name.length < 2) { $('#edMsg').textContent = 'El apodo necesita al menos 2 letras.'; return; }
-      $('#edMsg').textContent = 'Guardando…';
+      if (name.length < 2) { msg('El apodo necesita al menos 2 letras.'); return; }
+      msg('Guardando…');
       const { error } = await sb.from('profiles').upsert({ id: user.id, name, avatar: av, avatar_bg: bg });
-      if (error) { $('#edMsg').textContent = 'No se pudo guardar: ' + error.message; return; }
+      if (error) { msg('No se pudo guardar: ' + error.message); return; }
+      if ((myEq().avatar || null) !== pav) { const r = await sb.rpc('equip_item', { p_slot: 'avatar', p_item: pav }); if (r.error) { msg('No se pudo cambiar el avatar: ' + r.error.message); return; } wallet = r.data; }
       profile = { name, avatar: av, avatar_bg: bg }; rankAt = 0; back();
     });
   }
