@@ -427,6 +427,20 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .gbtn-google{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 18px;border-radius:6px;border:1px solid #dadce0;background:#fff;color:#1f1f1f;font:600 15px/1 'Alegreya Sans',sans-serif;cursor:pointer}.gbtn-google:hover{background:#f3f3f3}
 .orline{display:flex;align-items:center;gap:10px;color:var(--parch-dim);font-size:12.5px}.orline::before,.orline::after{content:"";flex:1;height:1px;background:rgba(160,122,60,.4)}
 .edtop{display:flex;align-items:center;gap:18px;flex-wrap:wrap}.edname{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--parch-dim);flex:1 1 220px}.edname input{padding:9px 10px;border-radius:6px;border:1px solid var(--gold-dim);background:#120e0a;color:var(--parch);font:inherit;font-size:16px}
+/* créditos, desbloqueos y cosméticos (Emiliano 2026-12-10) */
+.ic.cred,.cred .ic{color:#9fd8ff;filter:drop-shadow(0 0 2px rgba(120,200,255,.6))}
+.credn{display:inline-flex;align-items:center;gap:4px;font-weight:700;color:#cfeaff}.credn .ic{width:1.05em;height:1.05em}
+.kcard.kwide{grid-column:1/-1;aspect-ratio:auto;height:74px}.kcard.kwide img{object-position:50% 30%}.ngl .kcard.kwide{height:clamp(44px,calc((96vh - 470px) / 6),80px)}
+.kcard.locked img{filter:grayscale(.85) brightness(.55)}.kcard .klk{position:absolute;top:6px;right:6px;display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:10px;background:rgba(10,8,12,.8);color:#cfeaff;font-size:11px;font-weight:700;z-index:2}.kcard .klk .ic{width:12px;height:12px}
+.klock{margin-top:10px;padding:10px 12px;border:1px solid rgba(159,216,255,.45);border-radius:8px;background:rgba(20,30,44,.55);display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.klock .ic.lk{width:18px;height:18px;color:#cfeaff}
+.shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.shopit{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border:1px solid var(--iron-3);border-radius:10px;background:var(--iron);text-align:center}.shopit.own{border-color:rgba(232,192,106,.6)}.shopit.on{box-shadow:0 0 0 2px var(--gold)}.shopit .ava{width:54px;height:54px}.shopit small{color:var(--parch-dim)}.shopit .shopimg{width:100%;height:84px;object-fit:cover;object-position:50% 25%;border-radius:6px}.shopit .btn:disabled{opacity:.45;filter:grayscale(.6);cursor:not-allowed}
+.shoptop{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}.shoptop .credn{font-size:20px}
+.godgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}.godgrid .btn{white-space:normal}
+.ava.fr-bronce{box-shadow:inset 0 0 0 2px #e0a46a,0 0 0 2px #8a5228,0 1px 3px rgba(0,0,0,.5)}
+.ava.fr-plata{box-shadow:inset 0 0 0 2px #f2f5f8,0 0 0 2px #9aa4b0,0 0 6px rgba(220,230,240,.5)}
+.ava.fr-oro{box-shadow:inset 0 0 0 2px #fff0b8,0 0 0 2.5px #d4a23c,0 0 9px rgba(240,200,90,.7)}
+.ava.fr-ceniza{box-shadow:inset 0 0 0 2px #ffb070,0 0 0 2.5px #2a1a1a,0 0 10px rgba(255,110,40,.8);animation:frEmber 2.2s ease-in-out infinite}
+@keyframes frEmber{50%{box-shadow:inset 0 0 0 2px #ffd29a,0 0 0 2.5px #3a1a10,0 0 16px rgba(255,90,20,.95)}}
 .avagrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}.avapick{display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 4px;border-radius:8px;border:1px solid var(--iron-3);background:var(--iron);color:var(--parch-dim);font-size:12px}.avapick .ava{width:46px;height:46px}.avapick.on,.avapick:hover{border-color:var(--gold);color:var(--gold)}
 .bggrid{display:flex;flex-wrap:wrap;gap:8px}.bgpick{width:34px;height:34px;border-radius:50%;border:2px solid rgba(0,0,0,.6);box-shadow:inset 0 0 0 1px rgba(255,230,170,.4)}.bgpick.on{outline:3px solid var(--gold);outline-offset:2px}
 .rkname{display:flex;align-items:center}
@@ -707,7 +721,7 @@ a.ylogo:hover{color:#fff}a.ylogo:hover::after{background:#d8ff70}
 <symbol id="i-target" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6"/></g><circle cx="12" cy="12" r="2" fill="currentColor"/></symbol>
 <symbol id="i-next" viewBox="0 0 24 24"><path fill="currentColor" d="M4 4l8 8-8 8zM12 4l8 8-8 8z"/></symbol>
 <symbol id="i-close" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M5 5l14 14M19 5L5 19"/></symbol>
-<symbol id="i-crown" viewBox="0 0 24 24"><path fill="currentColor" d="M2 7l5 4 5-7 5 7 5-4-2 12H4zM4 20h16v2H4z"/></symbol>
+<symbol id="i-crown" viewBox="0 0 24 24"><path fill="currentColor" d="M2 7l5 4 5-7 5 7 5-4-2 12H4zM4 20h16v2H4z"/></symbol><symbol id="i-cred" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2l8 6.5-8 13.5-8-13.5z"/><path fill="none" stroke="rgba(0,0,0,.35)" stroke-width="1.2" d="M4 8.5h16M12 2l-3.2 6.5L12 22l3.2-13.5z"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><path fill="currentColor" d="M7 10V7a5 5 0 0110 0v3h1.5v12h-13V10zm2.5 0h5V7a2.5 2.5 0 00-5 0z"/></symbol>
 <symbol id="i-scales" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v18M5 6h14M8 21h8"/><path d="M5 6l-3 7a3 3 0 006 0zM19 6l-3 7a3 3 0 006 0z"/></g></symbol>
 <symbol id="i-scroll" viewBox="0 0 24 24"><path fill="currentColor" d="M6 3h12a3 3 0 010 6h-1v10a3 3 0 01-3 3H5a3 3 0 010-6h1zm2 6v2h7V9zm0 4v2h7v-2z"/></symbol>
 <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M11 16h2v2h-2zm1-11a4 4 0 012 7.5c-.8.5-1 .9-1 1.5h-2c0-1.4.6-2.3 1.8-3A2 2 0 1010 9H8a4 4 0 014-4z"/></symbol>
@@ -2252,6 +2266,7 @@ function mergeIdle() {
   if (state.armies.some(a => a.merged)) { state.armies = state.armies.filter(a => !a.merged || count(a.u) > 0); state.mergedFlag = true; }
 }
 function stepEconomy(dt) {
+  if (state.god && state.god.fast && !NET && typeof godCan === 'function' && godCan()) godFast();
   for (const f of FIDS) {
     const fs = state.factions[f]; if (!fs.alive) continue;
     const inc = income(f);
@@ -3274,7 +3289,7 @@ const ONLINE = (() => {
   const cfg = window.CORONAS_CFG || {};
   if (!window.supabase || !cfg.url || !cfg.key) return null;
   const sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'pkce' } });
-  let rankCache = null, rankView = null, rankAt = 0, user = null, profile = null, stats = null, lastCloud = 0, cloudMeta = null, sentResult = false, ready = false;
+  let rankCache = null, rankView = null, rankAt = 0, user = null, profile = null, stats = null, lastCloud = 0, cloudMeta = null, sentResult = false, ready = false, wallet = null, lastGain = 0;
   // partidas en la nube (Emiliano 2026-12-08): una fila por partida (gid), para seguir en el celular o en la compu
   let cloudGames = [], cloudBusy = false, cloudAgain = null, conflictGid = null;
   // partidas abandonadas (Emiliano 2026-12-09): no se vuelven a subir aunque quede un guardado en curso
@@ -3290,7 +3305,12 @@ const ONLINE = (() => {
   // 10 avatares (símbolos SVG del juego) y 10 colores de fondo
   const AVATARS = { yelmo: 'Yelmo', crown: 'Corona', atk: 'Espada', gua: 'Guardia', cab: 'Caballero', arq: 'Arquera', castle: 'Torre', anchor: 'Corsario', dragon: 'Dragón', lobo: 'Lobo' };
   const AVA_BG = ['#2a4e8c', '#922c2c', '#2e7040', '#22767a', '#9c5422', '#a88424', '#763884', '#b84e76', '#1e1822', '#5a5a5a'];
-  const avaHtml = (a, bg, cls = '') => `<span class="ava ${cls}" style="background:${escH(AVA_BG.includes(bg) ? bg : AVA_BG[0])}"><svg class="ic"><use href="#i-${AVATARS[a] ? a : 'yelmo'}"/></svg></span>`;
+  // cosméticos (Emiliano 2026-12-10): fondos y marcos de avatar que se desbloquean con créditos
+  const FONDOS = { 'fondo:alba': 'linear-gradient(135deg,#f3a35c,#c4466e)', 'fondo:sal': 'linear-gradient(135deg,#e8f2f0,#4e9ea4)', 'fondo:brasa': 'radial-gradient(circle at 50% 70%,#ffb347,#c2311a 55%,#3a0e08)', 'fondo:noche': 'radial-gradient(circle at 30% 25%,#5a6cc8,#141a3c 60%,#05060f)' };
+  const eqOk = eq => eq && typeof eq === 'object' ? eq : {};
+  const avaHtml = (a, bg, cls = '', eq) => { const e = eqOk(eq), fo = FONDOS[e.fondo], fr = /^marco:(bronce|plata|oro|ceniza)$/.test(e.marco || '') ? ' fr-' + e.marco.slice(6) : '';
+    return `<span class="ava ${cls}${fr}" style="background:${fo || escH(AVA_BG.includes(bg) ? bg : AVA_BG[0])}"><svg class="ic"><use href="#i-${AVATARS[a] ? a : 'yelmo'}"/></svg></span>`; };
+  const myEq = () => (wallet && wallet.equipped) || {};
   let salaPend = null; try { salaPend = new URLSearchParams(location.search).get('sala'); } catch (e) { }
   let guestMem = false;
   const isGuest = () => { if (guestMem) return true; try { return sessionStorage.getItem('coronas-guest') === '1'; } catch (e) { return false; } };
@@ -3302,8 +3322,9 @@ const ONLINE = (() => {
   const nick = () => (profile && profile.name) || (user && user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) || (user ? user.email.split('@')[0] : '');
 
   async function refreshUser() {
-    const { data } = await sb.auth.getUser(); user = data.user || null; profile = null; cloudMeta = null; stats = null;
+    const { data } = await sb.auth.getUser(); user = data.user || null; profile = null; cloudMeta = null; stats = null; wallet = null;
     if (user) {
+      loadWallet().then(() => { const b = $('#acctBox'); if (b && ready && profile && !b.querySelector('input:focus')) paintProfile(); if (window.onWallet) window.onWallet(); });
       const [pr, sv, st] = await Promise.all([
         sb.from('profiles').select('name, avatar, avatar_bg').eq('id', user.id).maybeSingle(),
         sb.from('saves').select(META).eq('user_id', user.id).order('updated_at', { ascending: false }).limit(20),
@@ -3315,6 +3336,13 @@ const ONLINE = (() => {
     }
     ready = true;
   }
+  // billetera de créditos (función my_wallet en Supabase; el navegador no puede escribirla)
+  async function loadWallet() {
+    if (!user) { wallet = null; return null; }
+    try { const { data, error } = await sb.rpc('my_wallet'); wallet = error ? null : data; } catch (e) { wallet = null; }
+    return wallet;
+  }
+  const credHtml = n => `<span class="credn"><svg class="ic cred"><use href="#i-cred"/></svg>${n}</span>`;
   // el callback no debe llamar a Supabase directamente: supabase-js mantiene un candado mientras avisa y se bloquearía
   // (al volver de Google la sesión nueva se avisaba dentro de ese candado y la pantalla quedaba sin usuario)
   sb.auth.onAuthStateChange((ev, session) => {
@@ -3356,16 +3384,16 @@ const ONLINE = (() => {
     if (!user) return `<div class="acct guest"><label class="nickrow"><span>Tu apodo</span><input id="gNick" maxlength="24" placeholder="Elige un apodo" value="${escH(guestNick())}"></label><p class="hint">Juegas sin cuenta: tu progreso no suma al ranking. <button class="ghost small" id="toLogin">Entrar</button></p></div>`;
     const s = stats || {};
     const ask = profile.fresh ? `<div class="nickask"><b>Elige tu apodo</b><span class="hint">Es el nombre que verán los demás en el ranking y en las partidas.</span><label class="nickrow"><input id="nkIn" maxlength="24" value="${escH(nick())}"><button class="btn small" id="nkOk">Usar este apodo</button></label><span id="nkMsg" class="hint"></span></div>` : '';
-    return `<div class="acct prof">${ask}${avaHtml(profile.avatar, profile.avatar_bg, 'big')}
+    return `<div class="acct prof">${ask}${avaHtml(profile.avatar, profile.avatar_bg, 'big', myEq())}
       <div class="pinfo"><b>${escH(nick())} <button class="ghost small nickedit" id="nkEdit" title="Cambiar apodo">✎ Cambiar apodo</button></b><span class="pmail">${escH(user.email || '')}</span>
-        <div class="pstats"><span><b>${s.games || 0}</b> partidas</span><span><b>${s.wins || 0}</b> victorias</span><span><b>${s.score || 0}</b> puntos</span>${s.best_prestige ? `<span><b>${s.best_prestige}</b> mejor ★</span>` : ''}</div></div>
+        <div class="pstats"><span><b>${s.games || 0}</b> partidas</span><span><b>${s.wins || 0}</b> victorias</span><span><b>${s.score || 0}</b> puntos</span>${s.best_prestige ? `<span><b>${s.best_prestige}</b> mejor ★</span>` : ''}${wallet ? `<span>${credHtml(wallet.credits)} créditos</span>` : ''}</div></div>
       <div class="pbtns"><button class="ghost small" id="editProf">Editar perfil</button><button class="ghost small" id="acctOut">Salir</button></div>
       <p id="acctMsg" class="hint"></p></div>`;
   }
   // ficha compacta arriba a la derecha del menú de inicio
   function chipHtml() {
     const s = stats || {};
-    return `<div class="acct chip">${avaHtml(profile.avatar, profile.avatar_bg, '')}<div class="pinfo"><b>${escH(nick())}</b><span class="pstats"><span><b>${s.score || 0}</b> puntos</span><span><b>${s.wins || 0}</b> victorias</span></span></div>
+    return `<div class="acct chip">${avaHtml(profile.avatar, profile.avatar_bg, '', myEq())}<div class="pinfo"><b>${escH(nick())}</b><span class="pstats"><span><b>${s.score || 0}</b> puntos</span><span><b>${s.wins || 0}</b> victorias</span>${wallet ? `<span title="Créditos">${credHtml(wallet.credits)}</span>` : ''}</span></div>
       <button class="ghost small chipbtn" id="editProf" title="Editar perfil">✎</button><button class="ghost small chipbtn" id="acctOut" title="Salir de la cuenta">⏻</button><p id="acctMsg" class="hint"></p></div>`;
   }
   let editFrom = 'start';
@@ -3389,14 +3417,14 @@ const ONLINE = (() => {
   function showEditor(focusName) {
     const ov = document.getElementById('overlay'); let av = profile.avatar || 'yelmo', bg = profile.avatar_bg || AVA_BG[0];
     ov.innerHTML = `<div class="card"><div><h1>Tu perfil</h1></div>
-      <div class="edtop"><span id="edPrev">${avaHtml(av, bg, 'huge')}</span><label class="edname">Apodo<input id="edName" maxlength="24" value="${escH(nick())}"></label></div>
+      <div class="edtop"><span id="edPrev">${avaHtml(av, bg, 'huge', myEq())}</span><label class="edname">Apodo<input id="edName" maxlength="24" value="${escH(nick())}"></label></div>
       <div><h3>Avatar</h3><div class="avagrid">${Object.keys(AVATARS).map(k => `<button class="avapick ${k === av ? 'on' : ''}" data-a="${k}" title="${AVATARS[k]}">${avaHtml(k, bg)}<span>${AVATARS[k]}</span></button>`).join('')}</div></div>
       <div><h3>Color de fondo</h3><div class="bggrid">${AVA_BG.map(c => `<button class="bgpick ${c === bg ? 'on' : ''}" data-c="${c}" style="background:${c}" aria-label="Color ${c}"></button>`).join('')}</div></div>
       <p id="edMsg" class="hint"></p>
       <div class="btns"><button class="btn" id="edSave">Guardar</button><button class="ghost" id="edBack">Volver</button></div></div>`;
     ov.hidden = false;
     if (focusName) { const i = $('#edName'); i.focus(); i.select(); }
-    const repaint = () => { $('#edPrev').innerHTML = avaHtml(av, bg, 'huge'); ov.querySelectorAll('.avapick').forEach(b => { b.classList.toggle('on', b.dataset.a === av); b.querySelector('.ava').style.background = bg; }); ov.querySelectorAll('.bgpick').forEach(b => b.classList.toggle('on', b.dataset.c === bg)); };
+    const repaint = () => { $('#edPrev').innerHTML = avaHtml(av, bg, 'huge', myEq()); ov.querySelectorAll('.avapick').forEach(b => { b.classList.toggle('on', b.dataset.a === av); b.querySelector('.ava').style.background = bg; }); ov.querySelectorAll('.bgpick').forEach(b => b.classList.toggle('on', b.dataset.c === bg)); };
     ov.querySelectorAll('.avapick').forEach(b => b.addEventListener('click', () => { av = b.dataset.a; repaint(); }));
     ov.querySelectorAll('.bgpick').forEach(b => b.addEventListener('click', () => { bg = b.dataset.c; repaint(); }));
     const back = () => { if (editFrom === 'game' && playing) { ov.hidden = true; renderPanel(); } else showStart(); };
@@ -3486,12 +3514,14 @@ const ONLINE = (() => {
     const me = st.player, r = ranking();
     await sb.from('results').insert({ user_id: user.id, faction: me, win: !!st.over.win, path: st.over.path || null, day: Math.floor(st.time / 24) + 1, prestige: prestige(me), provinces: owned(me).length, rank: r.findIndex(x => x.f === me) + 1, mode: (st.opt && st.opt.mode) || 'single' });
     const { data } = await sb.from('leaderboard').select('wins, games, score, best_prestige').eq('user_id', user.id).maybeSingle(); if (data) stats = data;
+    const before = wallet ? wallet.credits : null; await loadWallet(); lastGain = wallet && before != null ? Math.max(0, wallet.credits - before) : 0;
   }
   async function globalRankHtml(view) {
     const { data, error } = await sb.from(view || 'leaderboard').select('*').limit(15);
     if (error) return '<p class="hint">No se pudo cargar el ranking global.</p>';
     if (!data.length) return '<p class="hint">Todavía no hay partidas terminadas. ¡Sé el primero!</p>';
-    return `<table class="rank"><thead><tr><th>#</th><th>Jugador</th><th title="Puntos">Pts.</th><th title="Victorias">Vic.</th><th title="Partidas">Part.</th></tr></thead><tbody>${data.map((x, i) => `<tr class="${user && x.user_id === user.id ? 'me' : ''}"><td>${i + 1}.º</td><td class="rkname">${avaHtml(x.avatar, x.avatar_bg, 'sm')}${escH(x.name || 'Anónimo')}</td><td><b>${x.score ?? 0}</b></td><td>${x.wins}</td><td>${x.games}</td></tr>`).join('')}</tbody></table>`;
+    const cos = {}; try { const r = await sb.rpc('cosmetics_of', { p_ids: data.map(x => x.user_id).filter(Boolean) }); for (const c of r.data || []) cos[c.user_id] = c.equipped; } catch (e) { }
+    return `<table class="rank"><thead><tr><th>#</th><th>Jugador</th><th title="Puntos">Pts.</th><th title="Victorias">Vic.</th><th title="Partidas">Part.</th></tr></thead><tbody>${data.map((x, i) => `<tr class="${user && x.user_id === user.id ? 'me' : ''}"><td>${i + 1}.º</td><td class="rkname">${avaHtml(x.avatar, x.avatar_bg, 'sm', cos[x.user_id])}${escH(x.name || 'Anónimo')}</td><td><b>${x.score ?? 0}</b></td><td>${x.wins}</td><td>${x.games}</td></tr>`).join('')}</tbody></table>`;
   }
   return {
     async onStart(ov) {
@@ -3512,7 +3542,7 @@ const ONLINE = (() => {
       sentResult = false; await sendResult(st); rankAt = 0; if (cloudable(st)) dropCloud(st.gid); // partida terminada: sale de la nube
       const c = ov.querySelector('.card'); if (!c) return;
       const d = document.createElement('div');
-      d.innerHTML = (user && stats ? `<p class="hint">Tu perfil: ${stats.games} partidas, ${stats.wins} victorias, <b>${stats.score} puntos</b>.</p>` : '<p class="hint">Entra con tu cuenta para que tus partidas sumen puntos.</p>') + (st.opt && st.opt.mode && st.opt.mode !== 'single' ? '<h3>Ranking multijugador</h3>' + await globalRankHtml('mp_leaderboard') : '<h3>Ranking global</h3>' + await globalRankHtml());
+      d.innerHTML = (user && stats ? `<p class="hint">Tu perfil: ${stats.games} partidas, ${stats.wins} victorias, <b>${stats.score} puntos</b>.${wallet ? ` Créditos: +${lastGain} · tienes ${credHtml(wallet.credits)}.` : ''}</p>` : '<p class="hint">Entra con tu cuenta para que tus partidas sumen puntos.</p>') + (st.opt && st.opt.mode && st.opt.mode !== 'single' ? '<h3>Ranking multijugador</h3>' + await globalRankHtml('mp_leaderboard') : '<h3>Ranking global</h3>' + await globalRankHtml());
       c.appendChild(d);
     },
     async fillRank() {
@@ -3523,6 +3553,23 @@ const ONLINE = (() => {
     async profileInto(el) { if (!ready) await refreshUser(); if (document.body.contains(el)) paintProfile(el); },
     async ready() { if (!ready) await refreshUser(); return user; },
     get user() { return user; },
+    get wallet() { return wallet; },
+    get admin() { return !!(wallet && wallet.admin); },
+    has(id) { return !!(wallet && (wallet.admin || (wallet.unlocks || []).includes(id))); },
+    loadWallet, credHtml, FONDOS,
+    get eq() { return myEq(); },
+    async unlock(id) {
+      if (!user) return { error: 'Entra con tu cuenta para usar créditos.' };
+      const { data, error } = await sb.rpc('unlock_item', { p_item: id });
+      if (error) return { error: /sin_creditos/.test(error.message) ? 'No te alcanzan los créditos.' : 'No se pudo desbloquear: ' + error.message };
+      wallet = data; return { ok: true };
+    },
+    async equip(slot, id) {
+      const { data, error } = await sb.rpc('equip_item', { p_slot: slot, p_item: id || null });
+      if (error) return { error: 'No se pudo equipar: ' + error.message };
+      wallet = data; return { ok: true };
+    },
+    async shopPrices() { try { const { data } = await sb.from('shop_items').select('id, cost').eq('active', true); const o = {}; for (const x of data || []) o[x.id] = x.cost; return o; } catch (e) { return {}; } },
     get sb() { return sb; },
     get profile() { return profile; },
     nick, avaHtml, escH, guestNick,
@@ -7317,6 +7364,8 @@ function showStart() {
     saved && ['contBtn', 'Continuar', `${F[saved.player].name} · ${clockStr(saved.time)}`],
     ['startBtn', 'Nueva partida', 'Elige tu reino y las reglas del mundo', 1],
     window.MP && ['mpBtn', 'Multijugador', 'En vivo o por turnos, con amigos'],
+    window.ONLINE && ['shopBtn', 'Tienda', 'Desbloqueos con créditos', 1],
+    godCan() && ['godBtn', 'Superpoderes', 'Recursos, obras al instante, todo el mapa', 1],
     ['cfgBtn', 'Configuración', 'Sonido, vista del mapa y perfil'],
     ['loreBtn', 'Historia', 'Valdmora, el Trono de Sal y las casas en guerra', 1],
     ['helpBtn', 'Ayuda', 'Cómo se juega'],
@@ -7386,6 +7435,8 @@ function showStart() {
   on('startBtn', () => { if (playing && !NET && state && !state.over) { state.speed = 0; save(); if (window.ONLINE && window.ONLINE.saveNow) window.ONLINE.saveNow(state); } showNewGame(); }); // el mapa se genera recién al empezar (Emiliano 2026-12-06)
   on('mpBtn', () => window.MP.showMenu());
   on('cfgBtn', showConfig);
+  on('shopBtn', showShop);
+  on('godBtn', showGod);
   on('loreBtn', showLore);
   on('helpBtn', showHelpScreen);
   on('instBtn', () => window.PWA.install(t => subScreen('Instalar el juego', t)));
@@ -7428,6 +7479,59 @@ function confirmAbandon(st, mp) {
   });
   setTimeout(() => { const n = ov.querySelector('#backBtn2'); if (n) n.focus({ preventScroll: true }); }, 30);
 }
+// ---------- Tienda (Emiliano 2026-12-10) ----------
+async function showShop() {
+  const O = window.ONLINE;
+  const paint = () => {
+    const w = O && O.wallet, eq = (O && O.eq) || {}, kinds = [['reino', 'Reinos'], ['marco', 'Marcos de avatar'], ['fondo', 'Fondos de avatar']];
+    const prev = it => it.kind === 'reino' ? (PORTRAIT[it.id.slice(6)] ? `<img class="shopimg" src="${PORTRAIT[it.id.slice(6)]}" alt="" draggable="false">` : '') : O.avaHtml((O.profile && O.profile.avatar) || 'yelmo', O.profile && O.profile.avatar_bg, '', it.kind === 'marco' ? { ...eq, marco: it.id } : { ...eq, fondo: it.id });
+    const btn = it => { const own = O.has(it.id), c = shopCost(it.id);
+      if (!own) return `<button class="btn small" data-buy="${it.id}" ${!w || w.credits < c ? 'disabled' : ''}>${credTxt(c)}</button>`;
+      if (it.kind === 'reino') return '<small>Desbloqueado</small>';
+      return eq[it.kind] === it.id ? `<button class="ghost small" data-eq="${it.kind}" data-id="">Quitar</button>` : `<button class="btn small" data-eq="${it.kind}" data-id="${it.id}">Usar</button>`; };
+    const body = !O || !O.user ? `<p class="lede">Los créditos se guardan en tu cuenta.</p><div class="btns"><button class="btn" id="shLogin">Iniciar sesión</button></div>`
+      : `<div class="shoptop"><span>Tus créditos: ${credTxt(w ? w.credits : '…')}${w && w.admin ? ' · admin: todo desbloqueado' : ''}</span></div>
+        <p class="hint">Partida terminada de 10 días o más: +10 créditos · victoria: +30 más · máximo 150 por día${w ? ` (hoy ${w.today || 0})` : ''}.</p>
+        ${kinds.map(([k, t]) => `<h3>${t}</h3><div class="shopgrid">${SHOP.filter(it => it.kind === k).map(it => `<div class="shopit${O.has(it.id) ? ' own' : ''}${eq[it.kind] === it.id ? ' on' : ''}">${prev(it)}<b>${esc(it.n)}</b>${it.d ? `<small>${esc(it.d)}</small>` : ''}${btn(it)}</div>`).join('')}</div>`).join('')}
+        <p id="shMsg" class="hint"></p>`;
+    const ov = subScreen('Tienda', body, 'shop');
+    const l = ov.querySelector('#shLogin'); if (l) l.addEventListener('click', () => O.login(ov));
+    ov.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; const r = await O.unlock(b.dataset.buy); if (r.error) { ov.querySelector('#shMsg').textContent = r.error; b.disabled = false; return; } SND.play('select'); paint(); }));
+    ov.querySelectorAll('[data-eq]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; const r = await O.equip(b.dataset.eq, b.dataset.id); if (r.error) { ov.querySelector('#shMsg').textContent = r.error; b.disabled = false; return; } SND.play('click'); paint(); }));
+  };
+  paint();
+  if (O && O.user) { const [pr] = await Promise.all([O.shopPrices(), O.loadWallet()]); Object.assign(SHOP_PRICE, pr); if (document.querySelector('#overlay .card.shop')) paint(); }
+}
+// ---------- Superpoderes: solo cuentas admin (tabla admins en Supabase), solo en partidas de un jugador ----------
+function godCan() { return !!(window.ONLINE && window.ONLINE.admin && playing && !NET && state && !state.over && !(state.opt && state.opt.mode && state.opt.mode !== 'single')); }
+function godFast() { // obras, reclutas e investigación al instante
+  const me = state.player, fs = state.factions[me];
+  for (const p of state.provs) if (p.owner === me) { if (p.queue[0]) p.queue[0].left = Math.min(p.queue[0].left, 0); if (p.roadAt > state.time) p.roadAt = state.time; }
+  for (const sl of ['study', 'study2']) if (fs[sl]) fs[sl].left = Math.min(fs[sl].left, 0);
+}
+function showGod() {
+  if (!godCan()) { showStart(); return; }
+  const fast = !!(state.god && state.god.fast), fog = !!(state.opt && (state.opt.fog || state.opt.hidden));
+  const ov = subScreen('Superpoderes', `<p class="hint">${esc(F[state.player].name)} · ${esc(clockStr(state.time))}</p><div class="godgrid">
+    <button class="btn" data-g="res">+5000 de cada recurso</button>
+    <button class="btn" data-g="fast">Obras, reclutas e investigación al instante: ${fast ? 'sí' : 'no'}</button>
+    <button class="btn" data-g="tech">Todas las investigaciones</button>
+    <button class="btn" data-g="army">Ejército de 100 lanceros, 100 arqueros y 100 jinetes en tu capital</button>
+    <button class="btn" data-g="pop">Población al máximo en tus provincias</button>
+    <button class="btn" data-g="fog"${fog ? '' : ' disabled'}>Ver todo el mapa</button>
+  </div><p id="godMsg" class="hint"></p>`, 'god');
+  const me = state.player, fs = state.factions[me], msg = t => { ov.querySelector('#godMsg').textContent = t; SND.play('select'); };
+  ov.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', () => {
+    const g = b.dataset.g;
+    if (g === 'res') { for (const k of RES) fs.res[k] += 5000; msg('+5000 de cada recurso.'); }
+    if (g === 'fast') { state.god = { ...(state.god || {}), fast: !fast }; showGod(); return; }
+    if (g === 'tech') { let n = 0; for (const k in TECH) if (techFor(me, k) && !fs.tech[k]) { fs.tech[k] = true; n++; } fs.study = fs.study2 = null; msg(`${n} investigaciones completas.`); }
+    if (g === 'army') { const c = owned(me).find(p => p.capital) || owned(me)[0]; if (!c) return; newArmy(me, c.id, { lan: 100, arq: 100, cab: 100 }); msg(`Ejército nuevo en ${c.name}.`); }
+    if (g === 'pop') { for (const p of owned(me)) p.pop = Math.max(p.pop || 0, popCap(p)); msg('Población al máximo.'); }
+    if (g === 'fog') { state.opt.fog = false; state.opt.hidden = false; VIS = null; visKey = ''; tintDirty = true; b.disabled = true; msg('Todo el mapa a la vista.'); }
+    state.dirty = true; try { save(); } catch (e) { }
+  }));
+}
 function subScreen(title, body, cls) {
   const ov = document.getElementById('overlay');
   ov.innerHTML = `<div class="card sub ${cls || ''}"><div class="subhead"><h1>${esc(title)}</h1><button class="ghost" id="backBtn">Volver al menú</button></div>${body}<div class="btns"><button class="btn" id="backBtn2">Volver al menú</button></div></div>`;
@@ -7466,7 +7570,36 @@ function showLore(focus) {
 // el fondo del menú solo se ve mientras está el menú principal
 new MutationObserver(() => { const ov = document.getElementById('overlay'); if (ov && !ov.querySelector('#mainMenu')) ov.classList.remove('ovmenu'); }).observe(document.getElementById('overlay'), { childList: true });
 let lastPick = 'aldric';
-const PLAYABLE = () => FIDS.filter(f => f !== 'umbral'); // la Hueste de Umbral nunca es jugable
+const PLAYABLE = () => FIDS.filter(f => f !== 'umbral'); // reino al azar: nunca toca Umbral
+// tienda de desbloqueos (Emiliano 2026-12-10): Umbral y cosméticos se compran con créditos; los precios reales vienen del servidor
+const SHOP = [
+  { id: 'reino:umbral', kind: 'reino', n: 'Hueste de Umbral', d: 'Reino jugable en un jugador y multijugador', cost: 300 },
+  { id: 'marco:bronce', kind: 'marco', n: 'Marco de bronce', cost: 40 },
+  { id: 'marco:plata', kind: 'marco', n: 'Marco de plata', cost: 80 },
+  { id: 'marco:oro', kind: 'marco', n: 'Marco de oro', cost: 150 },
+  { id: 'marco:ceniza', kind: 'marco', n: 'Marco de ceniza', cost: 200 },
+  { id: 'fondo:alba', kind: 'fondo', n: 'Fondo Alba', cost: 30 },
+  { id: 'fondo:sal', kind: 'fondo', n: 'Fondo Sal', cost: 30 },
+  { id: 'fondo:brasa', kind: 'fondo', n: 'Fondo Brasa', cost: 30 },
+  { id: 'fondo:noche', kind: 'fondo', n: 'Fondo Noche', cost: 30 },
+];
+const SHOP_PRICE = {};
+const shopCost = id => SHOP_PRICE[id] ?? (SHOP.find(x => x.id === id) || {}).cost ?? 0;
+const facOk = f => f !== 'umbral' || !!(window.ONLINE && window.ONLINE.has('reino:umbral'));
+const myCredits = () => window.ONLINE && window.ONLINE.wallet ? window.ONLINE.wallet.credits : null;
+const credTxt = n => `<span class="credn">${ico('cred')}${n}</span>`;
+function lockBox(f) {
+  if (facOk(f)) return '';
+  const O = window.ONLINE, c = shopCost('reino:' + f), have = myCredits();
+  if (!O || !O.user) return `<div class="klock">${ico('lock', 'lk')}<span>Se desbloquea con ${credTxt(c)} créditos. Necesitas una cuenta.</span><button class="btn small" id="kLogin">Iniciar sesión</button></div>`;
+  return `<div class="klock">${ico('lock', 'lk')}<span>Se desbloquea con ${credTxt(c)} créditos · tienes ${credTxt(have ?? 0)}</span>${(have ?? 0) >= c ? `<button class="btn small" id="kUnlock">Desbloquear</button>` : `<button class="ghost small" id="kShop">Tienda</button>`}</div>`;
+}
+function bindLock(ov, f, again) {
+  const u = ov.querySelector('#kUnlock'), l = ov.querySelector('#kLogin'), sh = ov.querySelector('#kShop');
+  if (l) l.addEventListener('click', () => window.ONLINE.login(ov));
+  if (sh) sh.addEventListener('click', () => showShop());
+  if (u) u.addEventListener('click', async () => { u.disabled = true; const r = await window.ONLINE.unlock('reino:' + f); if (r.error) { toast(r.error, 'bad'); u.disabled = false; return; } SND.play('select'); toast(`${F[f].name} desbloqueado.`, 'me'); again(); });
+}
 // tropas propias de cada pueblo y elite (pantalla de elegir reino)
 const RACE_TROOP = {
   marcas: { u: 'cab', n: 'Caballería de las Marcas', d: 'Cuesta un 30 % menos que la de los demás reinos.' },
@@ -7484,14 +7617,14 @@ function facSpecial(f) {
 }
 function facDetail(f) {
   if (f === 'random') return `<span class="kemb big shield krandemb">?</span><div><h3>Reino al azar</h3><p class="kpeople">El destino elige por ti</p><p>Al empezar se sortea uno de los ocho reinos. Lo descubres al elegir tu capital.</p><p class="kadv"><b>Para quién:</b> quien quiere una partida distinta cada vez.</p></div>`;
-  return `<span class="kemb big shield" style="background:${rgb(f)}">${embSvg(f)}</span><div><h3>${esc(F[f].name)}</h3><p class="kpeople">${esc(F[f].people)} · capital ${esc(CAP_NAMES[f])}</p><p>${esc(LORE[f] || '')}</p><p class="kadv"><b>Ventaja:</b> ${esc(F[f].adv)}</p>${facSpecial(f)}<p class="diff">${esc(F[f].diff)}</p></div>`;
+  return `<span class="kemb big shield" style="background:${rgb(f)}">${embSvg(f)}</span><div><h3>${esc(F[f].name)}</h3>${lockBox(f)}<p class="kpeople">${esc(F[f].people)} · capital ${esc(CAP_NAMES[f])}</p><p>${esc(LORE[f] || '')}</p><p class="kadv"><b>Ventaja:</b> ${esc(F[f].adv)}</p>${f === 'umbral' ? '<p class="kadv"><b>Victoria:</b> dominar el 35 % del mapa.</p>' : ''}${facSpecial(f)}<p class="diff">${esc(F[f].diff)}</p></div>`;
 }
 const mapHint = () => mapType === 'random' ? 'Tipo de mundo al azar.' : `<b>${WORLD_N[mapType]}</b>: ${WORLD_D[mapType]}`;
 function showNewGame() {
   const ov = document.getElementById('overlay');
   let pick = lastPick;
   ov.innerHTML = `<div class="card ngcard"><div class="nghead"><h1>Nueva partida</h1></div><div class="ngbody"><div class="ngl">
-  <div class="kwrap"><div class="kplate">Elige tu reino</div><div class="kgrid">${FIDS.filter(f => f !== 'umbral').map(f => `<button class="fac kcard ${f === pick ? 'on' : ''}" data-f="${f}">${PORTRAIT[f] ? `<img src="${PORTRAIT[f]}" alt="" draggable="false">` : ''}<span class="kemb shield" style="background:${rgb(f)}">${embSvg(f)}</span><span class="kname">${esc(F[f].name)}</span></button>`).join('')}<button class="fac kcard krand ${pick === 'random' ? 'on' : ''}" data-f="random"><span class="krq">?</span><span class="kname">Reino al azar</span></button></div>
+  <div class="kwrap"><div class="kplate">Elige tu reino</div><div class="kgrid">${PLAYABLE().map(f => `<button class="fac kcard ${f === pick ? 'on' : ''}" data-f="${f}">${PORTRAIT[f] ? `<img src="${PORTRAIT[f]}" alt="" draggable="false">` : ''}<span class="kemb shield" style="background:${rgb(f)}">${embSvg(f)}</span><span class="kname">${esc(F[f].name)}</span></button>`).join('')}<button class="fac kcard krand ${pick === 'random' ? 'on' : ''}" data-f="random"><span class="krq">?</span><span class="kname">Reino al azar</span></button>${['umbral'].map(f => `<button class="fac kcard kwide ${f === pick ? 'on' : ''} ${facOk(f) ? '' : 'locked'}" data-f="${f}">${PORTRAIT[f] ? `<img src="${PORTRAIT[f]}" alt="" draggable="false">` : ''}<span class="kemb shield" style="background:${rgb(f)}">${embSvg(f)}</span><span class="kname">${esc(F[f].name)}</span>${facOk(f) ? '' : `<span class="klk">${ico('lock')}${shopCost('reino:' + f)}</span>`}</button>`).join('')}</div>
   <div class="kdetail" id="kDetail">${facDetail(pick)}</div></div></div><div class="ngr">
   <div><h3>Opciones de la partida</h3><div class="gopts">
     <label><input type="checkbox" id="optFog" checked><span><b>Niebla de guerra</b></span></label>
@@ -7506,14 +7639,18 @@ function showNewGame() {
     <label><input type="radio" name="mapSize" value="huge" ${mapHuge ? 'checked' : ''}><span><b>Enorme</b></span></label></div></div>
   <div class="btns"><button class="btn" id="goBtn">Empezar la partida</button><button class="ghost" id="backBtn">Volver al menú</button></div></div></div></div>`;
   ov.hidden = false;
-  ov.querySelectorAll('.fac').forEach(b => b.addEventListener('click', () => { pick = lastPick = b.dataset.f; ov.querySelectorAll('.fac').forEach(x => x.classList.toggle('on', x === b)); ov.querySelector('#kDetail').innerHTML = facDetail(pick); SND.play('select'); }));
+  const detail = () => { ov.querySelector('#kDetail').innerHTML = facDetail(pick); bindLock(ov, pick, () => { const sv = lastPick; showNewGame(); lastPick = sv; }); const go = ov.querySelector('#goBtn'); if (go) go.disabled = pick !== 'random' && !facOk(pick); };
+  ov.querySelectorAll('.fac').forEach(b => b.addEventListener('click', () => { pick = lastPick = b.dataset.f; ov.querySelectorAll('.fac').forEach(x => x.classList.toggle('on', x === b)); detail(); SND.play('select'); }));
+  window.onWallet = () => { if (document.body.contains(ov.querySelector('#kDetail')) && ov.querySelector('.ngcard')) showNewGame(); };
+  detail();
   ov.querySelectorAll('input[name=mapSize]').forEach(r => r.addEventListener('change', () => setMapHuge(r.value === 'huge' && r.checked)));
   ov.querySelector('#mapType').addEventListener('change', e => { setMapType(e.target.value); });
     ov.querySelector('#backBtn').addEventListener('click', () => showStart());
   ov.querySelector('#goBtn').addEventListener('click', () => {
     if (NET && window.MP) window.MP.leave();
     const tm = (ov.querySelector('input[name=spMode]:checked') || {}).value === 'turns', opt = { fog: ov.querySelector('#optFog').checked, hidden: ov.querySelector('#optHidden').checked, tut: ov.querySelector('#optTut').checked, mode: 'single', sp: tm ? 'turns' : 'real', turnH: TURN_HOURS, pace: (ov.querySelector('input[name=pace]:checked') || {}).value || 'estandar' }; lastPace = opt.pace; try { localStorage.setItem('coronas-pace', lastPace); } catch (e) { }
-    const real = pick === 'random' || pick === 'umbral' ? PLAYABLE()[Math.floor(Math.random() * PLAYABLE().length)] : pick;
+    if (pick !== 'random' && !facOk(pick)) { toast('Ese reino todavía está bloqueado.', 'bad'); return; }
+    const real = pick === 'random' || !F[pick] ? PLAYABLE()[Math.floor(Math.random() * PLAYABLE().length)] : pick;
     const go = () => { seedUsed = true; newGame(real, opt); if (opt.tut) state.tut = { i: 0, did: {} }; state.gid = newGid(); if (tm) state.turnNo = 1; state.speed = 0; VIS = null; visKey = ''; showCapPick(real); if (pick === 'random') toast(`El destino te da ${F[real].name}`); };
     // si eligió otro tamaño de mapa, primero se genera un mundo de ese tamaño
     rebuildWorld(newSeed(), go); // mapa nuevo con el tipo y tamaño elegidos
@@ -7645,7 +7782,8 @@ const MP = (() => {
   const MODES = { pvp: 'Todos contra todos', coop: 'Cooperativo contra la IA', teams: 'Equipos contra equipos' };
   let barAcc = 0, myId = null, ch = null, room = null, lobby = null, game = null, snapAcc = 0, pollAcc = 0, lastSnapAt = 0;
   const sb = () => O.sb;
-  const me = () => ({ id: myId, name: (O.user ? O.nick() : guestName()) || 'Jugador', uid: O.user ? O.user.id : null, ava: O.profile ? O.profile.avatar : 'yelmo', bg: O.profile ? O.profile.avatar_bg : null });
+  const me = () => ({ id: myId, name: (O.user ? O.nick() : guestName()) || 'Jugador', uid: O.user ? O.user.id : null, ava: O.profile ? O.profile.avatar : 'yelmo', bg: O.profile ? O.profile.avatar_bg : null, um: !!(O.has && O.has('reino:umbral')), eq: O.eq || null });
+  const canUmbral = id => id === myId ? facOk('umbral') : !!(room && room.people[id] && room.people[id].um);
   let gname = null; const guestName = () => (O.guestNick && O.guestNick()) || gname || (gname = 'Invitado ' + Math.floor(100 + Math.random() * 900));
   const newCode = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; let s = ''; for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)]; return s; };
   const fmtLeft = ms => { if (ms <= 0) return 'ya'; const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h} h ${m} min` : m ? `${m} min ${s % 60} s` : `${s} s`; };
@@ -7801,11 +7939,11 @@ const MP = (() => {
   }
   function setPick(id, fac, team) {
     if (!room.picks[id]) return;
-    if (fac && F[fac] && fac !== 'umbral' && !Object.keys(room.picks).some(k => k !== id && room.picks[k].fac === fac)) room.picks[id].fac = fac;
+    if (fac && F[fac] && (fac !== 'umbral' || canUmbral(id)) && !Object.keys(room.picks).some(k => k !== id && room.picks[k].fac === fac)) room.picks[id].fac = fac;
     if (team === 'A' || team === 'B') room.picks[id].team = team;
     pushLobby(); paintRoom();
   }
-  function roomMax() { const m = room && room.setup && room.setup.opt.max; return Math.max(2, Math.min(FIDS.length - 1, m || FIDS.length - 1)); } // la Hueste de Umbral nunca es jugable
+  function roomMax() { const m = room && room.setup && room.setup.opt.max; return Math.max(2, Math.min(FIDS.length - 1, m || FIDS.length - 1)); } // 8 jugadores como máximo
   function pushLobby() { advertise(); if (ch && room && room.host) ch.send({ type: 'broadcast', event: 'lobby', payload: { setup: room.setup, picks: room.picks, hostId: myId } }); }
   function paintRoom() {
     if (!room || game) return;
@@ -7818,8 +7956,8 @@ const MP = (() => {
       <h3>Jugadores ${ppl.length} / ${roomMax()}</h3>
       <p class="hint">Comparte este código con tus amigos: <b class="code">${E(room.code)}</b>. Los reinos que nadie elija los maneja la IA.</p>
       <div class="invite"><input id="mpLink" readonly value="${E(inviteLink(room.code))}" aria-label="Enlace de invitación"><button class="btn small" id="mpInvite">Invitar: copiar enlace</button>${navigator.share ? '<button class="ghost small" id="mpShare">Compartir…</button>' : ''}</div>
-      <div class="mpplayers">${ppl.map(x => `<div class="mpp${x.id === myId ? ' me' : ''}">${O.avaHtml(x.p.ava, x.p.bg, 'sm')}<b>${E(x.p.name)}</b>${x.id === room.hostId ? '<span class="tag">anfitrión</span>' : ''}<span class="shield" style="background:${rgb(x.fac)};width:16px;height:20px">${embSvg(x.fac)}</span><span>${E(F[x.fac].name)}</span>${teams ? `<span class="tag t${x.team}">Equipo ${x.team}</span>` : ''}</div>`).join('')}</div>
-      ${!room.picks[myId] ? '' : `<div><h3>Tu reino</h3><div class="factions small">${FIDS.filter(f => f !== 'umbral').map(f => { const by = Object.keys(room.picks).find(k => room.picks[k].fac === f); return `<button class="fac ${my.fac === f ? 'on' : ''}" data-f="${f}" ${by && by !== myId ? 'disabled' : ''}><span class="top"><span class="shield" style="background:${rgb(f)};width:18px;height:22px">${embSvg(f)}</span><strong>${E(F[f].name)}</strong></span>${by && by !== myId ? `<p>Elegido por ${E((room.people[by] || {}).name || 'otro jugador')}</p>` : `<p>${E(F[f].adv)}</p>`}</button>`; }).join('')}</div></div>`}
+      <div class="mpplayers">${ppl.map(x => `<div class="mpp${x.id === myId ? ' me' : ''}">${O.avaHtml(x.p.ava, x.p.bg, 'sm', x.p.eq)}<b>${E(x.p.name)}</b>${x.id === room.hostId ? '<span class="tag">anfitrión</span>' : ''}<span class="shield" style="background:${rgb(x.fac)};width:16px;height:20px">${embSvg(x.fac)}</span><span>${E(F[x.fac].name)}</span>${teams ? `<span class="tag t${x.team}">Equipo ${x.team}</span>` : ''}</div>`).join('')}</div>
+      ${!room.picks[myId] ? '' : `<div><h3>Tu reino</h3><div class="factions small">${FIDS.map(f => { const by = Object.keys(room.picks).find(k => room.picks[k].fac === f), lk = !facOk(f); return `<button class="fac ${my.fac === f ? 'on' : ''}" data-f="${f}" ${(by && by !== myId) || lk ? 'disabled' : ''}><span class="top"><span class="shield" style="background:${rgb(f)};width:18px;height:22px">${embSvg(f)}</span><strong>${E(F[f].name)}</strong></span>${by && by !== myId ? `<p>Elegido por ${E((room.people[by] || {}).name || 'otro jugador')}</p>` : lk ? `<p>${ico('lock')} Se desbloquea con ${shopCost('reino:' + f)} créditos</p>` : `<p>${E(F[f].adv)}</p>`}</button>`; }).join('')}</div></div>`}
       ${teams && room.picks[myId] ? `<div class="segbtn"><button class="ghost small${my.team === 'A' ? ' on' : ''}" data-team="A">Equipo A</button><button class="ghost small${my.team === 'B' ? ' on' : ''}" data-team="B">Equipo B</button></div>` : ''}`}
       <p id="mpMsg" class="hint"></p>
       <div class="btns">${room.host && S ? `<button class="btn" id="mpGo" ${ppl.length < 2 ? 'disabled' : ''}>Empezar la partida</button>` : ''}<button class="ghost" id="mpLeave">Salir de la sala</button></div>
