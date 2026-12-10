@@ -41,6 +41,9 @@ insert into public.shop_items (id, kind, cost) values
   ('reino:troll', 'reino', 250),
   ('reino:gnomo', 'reino', 250),
   ('reino:hada', 'reino', 250),
+  ('reino:centauro', 'reino', 250),
+  ('reino:triton', 'reino', 250),
+  ('reino:gigante', 'reino', 250),
   ('marco:bronce', 'marco', 40),
   ('marco:plata', 'marco', 80),
   ('marco:oro', 'marco', 150),
@@ -141,7 +144,7 @@ begin
   -- hazañas (partida de 10 días o más): desbloquean gratis el pueblo de cada una
   if coalesce(new.day, 0) >= 10 and new.feats is not null then
     foreach ft in array new.feats loop
-      if ft in ('troll', 'gnomo', 'hada') and exists (select 1 from public.shop_items where id = 'reino:' || ft and active) then
+      if ft in ('troll', 'gnomo', 'hada', 'centauro', 'triton', 'gigante') and exists (select 1 from public.shop_items where id = 'reino:' || ft and active) then
         insert into public.wallets (user_id) values (new.user_id) on conflict do nothing;
         update public.wallets set unlocks = array_append(unlocks, 'reino:' || ft), updated_at = now()
           where user_id = new.user_id and not ('reino:' || ft = any (unlocks));

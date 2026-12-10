@@ -432,9 +432,13 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .credn{display:inline-flex;align-items:center;gap:4px;font-weight:700;color:#cfeaff}.credn .ic{width:1.05em;height:1.05em}
 .kcard.kwide{grid-column:1/-1;aspect-ratio:auto;height:74px}.kcard.kwide img{object-position:50% 30%}.ngl .kcard.kwide{height:clamp(44px,calc((96vh - 470px) / 6),80px)}
 .kcard.locked img{filter:grayscale(.85) brightness(.55)}.kcard .klk{position:absolute;top:6px;right:6px;display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:10px;background:rgba(10,8,12,.8);color:#cfeaff;font-size:11px;font-weight:700;z-index:2}.kcard .klk .ic{width:12px;height:12px}
-.kcard.kpb{aspect-ratio:auto;height:clamp(44px,calc((96vh - 470px) / 6),80px);background:radial-gradient(circle at 30% 30%,rgba(var(--pc),.55),#14100b 75%)}
+.kpbrow{grid-column:1/-1;display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+@media (max-width:760px){.kpbrow{grid-template-columns:repeat(3,1fr)}}
+.kgrid .kcard.kpb{aspect-ratio:auto;height:clamp(52px,calc((96vh - 470px) / 5),84px);background:radial-gradient(circle at 30% 30%,rgba(var(--pc),.55),#14100b 75%)}
 .kcard.kpb.locked{filter:grayscale(.6) brightness(.75)}
-.kcard.kpb .kname{font-size:12px}
+.kcard.kpb .kname{font-size:11px}
+.kcard.kpb .kemb{width:18px;height:22px;top:5px;left:5px}
+.kcard.kpb .klk{top:4px;right:4px;font-size:10px}
 .preg{margin-top:10px}
 .shoppb{display:block;margin:6px auto;width:52px;height:64px}
 .klock{margin-top:10px;padding:10px 12px;border:1px solid rgba(159,216,255,.45);border-radius:8px;background:rgba(20,30,44,.55);display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.klock .ic.lk{width:18px;height:18px;color:#cfeaff}
@@ -892,6 +896,9 @@ const PUEBLOS = {
   troll: { name: 'Clanes de Grumvald', race: 'troll', people: 'Trolls de la Ciénaga', rgb: [118, 130, 40], adv: '+25 % madera y recuperan el 25 % de sus bajas un día después de cada batalla. −20 % oro e investigación un 20 % más lenta.', diff: 'Ocupan la tierra del reino que elijas.', artF: 'umbral', artR: 'umbral' },
   gnomo: { name: 'Gremio de Tinkelhorn', race: 'gnomo', people: 'Gnomos del Engranaje', rgb: [64, 160, 200], adv: 'Investigación un 25 % más rápida y obras un 15 % más baratas. Tropas de tierra −1 de defensa.', diff: 'Ocupan la tierra del reino que elijas.', artF: 'durnhal', artR: 'durn' },
   hada: { name: 'Corte de Brumalia', race: 'hada', people: 'Hadas del Rocío', rgb: [170, 128, 220], adv: 'Ejércitos un 20 % más rápidos; con niebla de guerra solo se los ve desde provincias vecinas. Tropas −20 % de defensa y murallas −30 %.', diff: 'Ocupan la tierra del reino que elijas.', artF: 'eldwen', artR: 'thalyr' },
+  centauro: { name: 'Tribus de Kethar', race: 'centauro', people: 'Centauros de la Estepa', rgb: [210, 140, 70], adv: 'Arqueros a caballo al precio de arqueros y ejércitos un 30 % más rápidos en llanuras. Murallas y obras de piedra un 30 % más caras.', diff: 'Ocupan la tierra del reino que elijas.', artF: 'varn', artR: 'marcas' },
+  triton: { name: 'Reino de Nerath', race: 'triton', people: 'Tritones de Nerath', rgb: [220, 100, 90], adv: 'Cruzan el mar sin barcos desde cualquier costa y +25 % de oro en provincias costeras. −20 % de ataque tierra adentro y −30 % de hierro.', diff: 'Ocupan la tierra del reino que elijas.', artF: 'saltmar', artR: 'myrr' },
+  gigante: { name: 'Jarls de Hrimgard', race: 'gigante', people: 'Gigantes de Escarcha', rgb: [120, 170, 210], adv: 'Tropas +50 % de ataque y defensa. Tope de tropas al 60 %, reclutan un 30 % más lento y marchan un 20 % más lento.', diff: 'Ocupan la tierra del reino que elijas.', artF: 'khardun', artR: 'durn' },
 };
 const PIDS = Object.keys(PUEBLOS);
 const F_BASE = {}; for (const f in F) F_BASE[f] = { ...F[f] };
@@ -1398,7 +1405,7 @@ const armyCap = f => f === 'neutral' ? 1e9 : f === 'umbral' ? 12 : ARMY_BASE + A
 // +10 tropas por cada capital ajena que tengas; si te conquistan la tuya, -10 (Emiliano 2026-12-08). Cada reino tiene una sola capital.
 const capsHeld = f => { let n = 0; for (const p of state.provs) if (p.capital && p.owner === f) n++; return n; };
 const capBonus = f => 10 * (capsHeld(f) - 1);
-const troopCap = f => f === 'neutral' ? 1e9 : f === 'umbral' ? 220 : (has(f, 'mando') ? ARMY_SIZE_T : ARMY_SIZE) + capBonus(f);
+const troopCap = f => f === 'neutral' ? 1e9 : f === 'umbral' ? 220 : Math.round(((has(f, 'mando') ? ARMY_SIZE_T : ARMY_SIZE) + capBonus(f)) * (RACE(f) === 'gigante' ? 0.6 : 1));
 const armySize = troopCap;
 const troopsOf = f => { let n = 0; for (const a of state.armies) if (a.f === f) n += count(a.u); return n; };
 const troopsQueued = f => { let n = 0; for (const p of state.provs) if (p.owner === f) for (const q of p.queue) if (q.kind === 'unit') n += q.n; return n; };
@@ -1516,6 +1523,7 @@ function provProd(p) {
   if (rc === 'myrr') out.oro *= 1.5;
   if (rc === 'thalyr') out.madera *= 1.25;
   if (rc === 'troll') { out.madera *= 1.25; out.oro *= 0.8; }
+  if (rc === 'triton') { if (p.coast) out.oro *= 1.25; out.hierro *= 0.7; }
   if (f !== 'neutral') {
     const ct = capTagOf(f); if (ct === 'granero') out.grano *= 1.25; else if (ct === 'corazon') out.oro *= 1.1;
     out.grano *= 1 + (has(f, 'arado') ? 0.15 : 0) + (has(f, 'rotacion') ? 0.2 : 0);
@@ -1526,6 +1534,9 @@ function provProd(p) {
     if (has(f, 'u_forj')) { out.hierro *= 1.4; out.piedra *= 1.6; }
     if (has(f, 'u_banc')) out.oro *= 1.4;
     if (p.terrain === 'bosque' && has(f, 'u_hapo')) { out.grano *= 1.3; out.oro *= 1.3; }
+    if (has(f, 'u_ceru')) { out.oro *= 1.2; if (p.terrain === 'llanura') out.grano *= 1.2; }
+    if (p.coast && has(f, 'u_tipe')) out.oro += 0.5;
+    if (p.terrain === 'montana' && has(f, 'u_gisa')) { out.piedra *= 1.5; out.hierro *= 1.5; }
   }
   if (p.siege) for (const k in out) out[k] *= 0.5;
   return out;
@@ -1533,7 +1544,7 @@ function provProd(p) {
 function upkeepOf(f) {
   let g = 0;
   for (const a of state.armies) if (a.f === f) g += a.u.lan + a.u.arq + a.u.cab * 2 + (a.u.gua || 0) * 2.5 + a.u.tra * 0.5 + a.u.gal + a.u.nav * 1.5 + (a.u.lev || 0) * 3 + (EXTRA_U.length ? xsum(a.u, T => T.upk || 1) : 0);
-  return g * (f === 'umbral' ? 0.4 : 0.5) * (has(f, 'intend') ? 0.75 : 1) * (has(f, 'u_hues') ? 0.5 : 1);
+  return g * (f === 'umbral' ? 0.4 : 0.5) * (has(f, 'intend') ? 0.75 : 1) * (has(f, 'u_hues') ? 0.5 : 1) * (RACE(f) === 'gigante' ? 1.6 : 1);
 }
 // por 6 horas
 function income(f) {
@@ -1564,12 +1575,13 @@ function unitCost(f, t, n = 1) {
   if (RACE(f) === 'marcas' && t === 'cab') for (const k in c) c[k] = Math.round(c[k] * 0.7);
   if (f === 'umbral' && c.grano) c.grano = Math.round(c.grano * 0.75);
   if (t === 'lan' && RACE(f) === 'troll') for (const k in c) c[k] = Math.round(c[k] * 1.2);
+  if (t === 'amo' && RACE(f) === 'centauro' && U.arq) { for (const k in c) delete c[k]; for (const k in U.arq.cost) c[k] = Math.round(U.arq.cost[k] * UNIT_COST_X); }
   if (isShip(t) && f && state && state.factions[f] && has(f, 'u_cors')) for (const k in c) c[k] = Math.round(c[k] * 0.7);
   if (isShip(t) && f && state && state.factions && capTagOf(f) === 'puerto') for (const k in c) c[k] = Math.round(c[k] * 0.75);
   for (const k in c) c[k] *= n;
   return c;
 }
-const unitTime = (t, n, f, p) => paceOf().t * U[t].time * UNIT_TIME_X * (1 + 0.7 * (n - 1)) * (p && !isShip(t) && p.b && p.b.cuartel > 1 ? 1 - 0.1 * (Math.min(p.b.cuartel, 5) - 1) : 1) * (p && t === 'cab' && p.b && p.b.establo > 1 ? 1 - 0.1 * (Math.min(p.b.establo, 5) - 1) : 1) * (p && isShip(t) && p.b && p.b.puerto > 2 ? 1 - 0.1 * (Math.min(p.b.puerto, 5) - 2) : 1) * (p && t === 'cle' && p.b && p.b.hospital > 1 ? 1 - 0.1 * (Math.min(p.b.hospital, 5) - 1) : 1) * (f && has(f, 'levas') ? 0.7 : 1) * (f && (t === 'lan' || t === 'cab') && has(f, 'u_hues') ? 0.5 : 1) * (p && p.trait === 'caballos' && t === 'cab' ? 0.6 : 1) * (p && p.trait === 'puerto' && isShip(t) ? 0.7 : 1) * (f && state && state.factions ? (isShip(t) ? (capTagOf(f) === 'puerto' ? 0.75 : 1) : (capTagOf(f) === 'cuartel' ? 0.8 : 1)) : 1);
+const unitTime = (t, n, f, p) => (RACE(f) === 'gigante' ? 1.3 : 1) * paceOf().t * U[t].time * UNIT_TIME_X * (1 + 0.7 * (n - 1)) * (p && !isShip(t) && p.b && p.b.cuartel > 1 ? 1 - 0.1 * (Math.min(p.b.cuartel, 5) - 1) : 1) * (p && t === 'cab' && p.b && p.b.establo > 1 ? 1 - 0.1 * (Math.min(p.b.establo, 5) - 1) : 1) * (p && isShip(t) && p.b && p.b.puerto > 2 ? 1 - 0.1 * (Math.min(p.b.puerto, 5) - 2) : 1) * (p && t === 'cle' && p.b && p.b.hospital > 1 ? 1 - 0.1 * (Math.min(p.b.hospital, 5) - 1) : 1) * (f && has(f, 'levas') ? 0.7 : 1) * (f && (t === 'lan' || t === 'cab') && has(f, 'u_hues') ? 0.5 : 1) * (p && p.trait === 'caballos' && t === 'cab' ? 0.6 : 1) * (p && p.trait === 'puerto' && isShip(t) ? 0.7 : 1) * (f && state && state.factions ? (isShip(t) ? (capTagOf(f) === 'puerto' ? 0.75 : 1) : (capTagOf(f) === 'cuartel' ? 0.8 : 1)) : 1);
 const BLD = {
   prod:    { n: 'Granjas y talleres', max: 5, d: '+40 % de producción por nivel', cost: l => ({ madera: 20 + 15 * l, oro: 12 + 12 * l }), time: l => 10 + 8 * l },
   mercado: { n: 'Mercado', max: 5, city: true, d: '+3 de oro cada 6 h por nivel', cost: l => ({ madera: 25 + 15 * l, oro: 20 + 20 * l }), time: l => 14 + 8 * l },
@@ -1650,6 +1662,7 @@ function buildCost(p, k) {
   const c = b.cost(l); if (has(p.owner, 'mamp')) for (const r in c) c[r] = Math.round(c[r] * 0.75);
   if (has(p.owner, 'u_yunq')) for (const r in c) c[r] = Math.round(c[r] * 0.6);
   if (RACE(p.owner) === 'gnomo') for (const r in c) c[r] = Math.round(c[r] * 0.85);
+  if (RACE(p.owner) === 'centauro') for (const r in c) if (k === 'muro' || k === 'supermuro' || r === 'piedra') c[r] = Math.round(c[r] * 1.3);
   if (k === 'puerto' && p.trait === 'puerto') for (const r in c) c[r] = Math.round(c[r] * 0.5);
   if (k === 'muro' && capTagOf(p.owner) === 'fortaleza') for (const r in c) c[r] = Math.round(c[r] * 0.7);
   return c;
@@ -1733,6 +1746,12 @@ const TECH = {
   u_gnin:   { n: 'Gran Invento', br: 'uni', pb: 'gnomo', tier: 3, reqN: 5, cost: { oro: 190, hierro: 80 }, t: 48, d: 'Tres investigaciones a la vez, una de cada categoría' },
   u_hapo:   { n: 'Polvo de Hadas', br: 'uni', pb: 'hada', tier: 1, cost: { oro: 50, grano: 40 }, t: 20, d: '+30 % de grano y oro en tus provincias de bosque' },
   u_haen:   { n: 'Encantamiento', br: 'uni', pb: 'hada', tier: 3, reqN: 5, cost: { oro: 180, madera: 80 }, t: 48, d: 'Al empezar cada batalla, los ejércitos enemigos pierden 25 puntos de moral' },
+  u_ceru:   { n: 'Rutas de la Estepa', br: 'uni', pb: 'centauro', tier: 1, cost: { oro: 50, grano: 40 }, t: 20, d: '+20 % de oro, y +20 % de grano en llanuras' },
+  u_ceest:  { n: 'Estampida', br: 'uni', pb: 'centauro', tier: 3, reqN: 5, cost: { oro: 180, hierro: 80 }, t: 48, d: 'Caballería, arqueros a caballo y caballeros +3 de ataque' },
+  u_tipe:   { n: 'Perlas de Nerath', br: 'uni', pb: 'triton', tier: 1, cost: { oro: 40, madera: 40 }, t: 20, d: '+2 de oro por día en cada provincia costera tuya' },
+  u_timar:  { n: 'Marea Alta', br: 'uni', pb: 'triton', tier: 3, reqN: 5, cost: { oro: 180, piedra: 80 }, t: 48, d: 'Tus provincias costeras defienden un 40 % más' },
+  u_gisa:   { n: 'Sangre Helada', br: 'uni', pb: 'gigante', tier: 1, cost: { oro: 50, hierro: 30 }, t: 20, d: '+50 % de piedra y hierro en tus montañas' },
+  u_giav:   { n: 'Avalancha', br: 'uni', pb: 'gigante', tier: 3, reqN: 5, cost: { oro: 170, piedra: 100 }, t: 48, d: 'Asedios el doble de rápidos y tus ejércitos dejan de marchar más lento' },
   u_ecli:   { n: 'Eclipse', br: 'uni', only: 'umbral', tier: 3, reqN: 5, cost: { oro: 160, hierro: 80 }, t: 48, d: 'Todas tus tropas +20 % de ataque y defensa' },
   mando:    { n: 'Estado mayor', br: 'log', tier: 3, req: ['intend'], cost: { oro: 120, grano: 60 }, t: 40, d: 'Tu reino puede tener hasta 100 tropas en total (en vez de 75)' },
   levas:    { n: 'Levas reales', br: 'log', tier: 3, req: ['intend', 'naves'], cost: { oro: 130, grano: 80 }, t: 40, d: 'Reclutamiento un 30 % más rápido' },
@@ -1750,7 +1769,7 @@ const BRANCH = { eco: 'Economía'
 let R2 = false;
 const CAT = { mil: 'Militar', ges: 'Gestión', pro: 'Prosperidad' };
 const CAT_D = { mil: 'Tropas, armas y flotas', ges: 'Obras, caminos y administración del reino', pro: 'Cosechas, oro y materias primas' };
-const CAT_K = { aserr: 'pro', minas: 'pro', naves: 'mil', embarque: 'mil', u_coro: 'ges', u_yunq: 'ges', u_vega: 'pro', u_sauc: 'pro', u_forj: 'pro', u_banc: 'pro', u_gnta: 'ges', u_gnin: 'ges', u_hapo: 'pro' };
+const CAT_K = { aserr: 'pro', minas: 'pro', naves: 'mil', embarque: 'mil', u_coro: 'ges', u_yunq: 'ges', u_vega: 'pro', u_sauc: 'pro', u_forj: 'pro', u_banc: 'pro', u_gnta: 'ges', u_gnin: 'ges', u_hapo: 'pro', u_ceru: 'pro', u_tipe: 'pro', u_gisa: 'pro', u_timar: 'ges' };
 const catOf = k => TECH[k].cat || CAT_K[k] || ({ eco: 'pro', ind: 'ges', log: 'ges' })[TECH[k].br] || 'mil';
 const studies = fs => [fs.study, fs.study2, fs.study3].filter(Boolean);
 const busyCat = (fs, k) => R2 && studies(fs).some(s => catOf(s.k) === catOf(k));
@@ -1823,6 +1842,8 @@ function statOf(t, stat, f) {
   if (RACE(f) === 'troll' && t === 'lan' && stat === 'atk') v = 5;
   if (RACE(f) === 'gnomo') { if (t === 'bal' && stat === 'atk') v += 1; if (stat === 'def' && !isShip(t)) v = Math.max(1, v - 1); }
   if (RACE(f) === 'hada' && stat === 'def') v *= 0.8;
+  if (RACE(f) === 'centauro' && t === 'amo' && stat === 'atk') v += 1;
+  if (RACE(f) === 'triton' && t === 'lan' && stat === 'def') v = 6;
   if (f && state && state.factions[f]) {
     if (t === 'lan' && stat === 'def' && has(f, 'picas')) v += 1;
     if (t === 'arq' && stat === 'atk' && has(f, 'arco')) v += 1;
@@ -1834,6 +1855,8 @@ function statOf(t, stat, f) {
     if (t === 'gal' && stat === 'atk' && has(f, 'u_cors')) v += 2;
     if (has(f, 'veter')) v *= 1.15;
     if (has(f, 'u_ecli')) v *= 1.2;
+    if (stat === 'atk' && (t === 'cab' || t === 'amo' || t === 'cpe') && has(f, 'u_ceest')) v += 3;
+    if (RACE(f) === 'gigante') v *= 1.5;
   }
   return v;
 }
@@ -1858,6 +1881,7 @@ function defMult(q, f = q.owner) {
   if (RACE(q.owner) === 'thalyr' && q.terrain === 'bosque') m *= 1.25;
   m *= 1 + (RACE(q.owner) === 'durn' ? 0.27 : RACE(q.owner) === 'hada' ? 0.126 : 0.18) * q.b.muro * (q.b.muro && hasWonder(q.owner, 'bastion') ? 1.25 : 1) * (has(q.owner, 'u_runa') ? 1.5 : 1);
   if (has(q.owner, 'u_velo')) m *= 1.35;
+  if (q.coast && has(q.owner, 'u_timar')) m *= 1.4;
   if (q.b.muro) m *= 1 + 0.1 * wallLinks(q);
   if (q.capital) m *= 1.15 * (capTagOf(q.owner) === 'fortaleza' ? 1.3 : 1);
   if (q.b.supermuro) m *= 1.6;
@@ -1886,7 +1910,7 @@ function engAt(pid, f) { let n = 0; for (const a of state.armies) if (a.at === p
 // velocidad del asedio: las máquinas abren brecha, el grano y el suministro la sostienen
 function siegeRate(p, f) {
   const eng = engAt(p.id, f), walled = p.b.muro > 0 || !!p.b.supermuro;
-  let r = walled ? 1 + 0.6 * eng : 1 + 0.15 * eng, sup = 'ok';
+  let r = (walled ? 1 + 0.6 * eng : 1 + 0.15 * eng) * (RACE(f) === 'gigante' ? (has(f, 'u_giav') ? 2 : 1.5) : 1), sup = 'ok';
   if (f !== 'neutral' && f !== 'umbral') {
     const H = OWN_HOPS[f]; if (H && (H[p.id] ?? 99) > 2) { r *= 0.6; sup = 'lejos'; }
     if (state.factions[f].res.grano <= 0.5) { r *= 0.35; sup = 'hambre'; }
@@ -1952,15 +1976,15 @@ function applyDamage(list, lost, sea = false) {
   }
   return tot * fr; // bajas causadas
 }
-const armySpeed = a => { const ks = LANDU.filter(k => a.u[k] > 0.01); return (ks.length ? Math.min(...ks.map(k => U[k].spd), 1.7) : 1) * (a.eng ? 0.8 : 1) * (RACE(a.f) === 'hada' ? 1.2 : 1); };
+const armySpeed = a => { const ks = LANDU.filter(k => a.u[k] > 0.01); return (ks.length ? Math.min(...ks.map(k => U[k].spd), 1.7) : 1) * (a.eng ? 0.8 : 1) * (RACE(a.f) === 'hada' ? 1.2 : RACE(a.f) === 'gigante' && !has(a.f, 'u_giav') ? 0.8 : 1); };
 // exploradoras aladas de las hadas: si marchan solas, bosques y montañas no las frenan
-const terSpd = (a, B) => { const s = TER[B.terrain].spd; return s < 1 && RACE(a.f) === 'hada' && a.u.exp > 0.01 && LANDU.every(k => k === 'exp' || !(a.u[k] > 0.01)) ? 1 : s; };
+const terSpd = (a, B) => { const s = TER[B.terrain].spd; if (B.terrain === 'llanura' && RACE(a.f) === 'centauro') return s * 1.3; return s < 1 && RACE(a.f) === 'hada' && a.u.exp > 0.01 && LANDU.every(k => k === 'exp' || !(a.u[k] > 0.01)) ? 1 : s; };
 function seaSpeed(a) {
   const ks = SHIPU.filter(k => a.u[k] > 0.01), v = ks.length ? Math.min(...ks.map(k => U[k].spd)) : EMB_SPD;
-  return (landN(a.u) > capOf(a.u) + 0.01 ? Math.min(v, EMB_SPD) : v) * (has(a.f, 'naves') ? 1.2 : 1) * (has(a.f, 'u_mare') ? 1.4 : 1);
+  return (landN(a.u) > capOf(a.u) + 0.01 ? Math.min(v, EMB_SPD) * (RACE(a.f) === 'triton' ? 2.2 : 1) : v) * (has(a.f, 'naves') ? 1.2 : 1) * (has(a.f, 'u_mare') ? 1.4 : 1);
 }
 // ¿puede este ejército hacerse a la mar? con transportes suficientes, o con la investigación Embarque
-function canSail(f, u) { const L = landN(u), S = shipN(u); if (S >= 0.5 && L <= capOf(u) + 0.01) return true; return L >= 0.5 && has(f, 'embarque'); }
+function canSail(f, u) { const L = landN(u), S = shipN(u); if (S >= 0.5 && L <= capOf(u) + 0.01) return true; return L >= 0.5 && (has(f, 'embarque') || RACE(f) === 'triton'); }
 function canEnter(f, u, q) {
   if (q.sea) return canSail(f, u);
   if (!passable(f, q)) return false;
@@ -2112,7 +2136,7 @@ function retreat(a) {
   if (a.meet) { const b = state.armies.find(x => x.id === a.meet); if (b) b.meet = null; a.meet = null; [a.from, a.to] = [a.to, a.from]; a.prog = 1 - a.prog; a.path = []; }
   else { const t = retreatTarget(a); if (t < 0) return false; a.path = [t]; a.emb = null; depart(a); }
   a.ord = []; a.noMeet = state.time + 3;
-  if (hot) { if (!has(a.f, 'u_trfu')) for (const k of UT) a.u[k] *= 0.9; a.mor = Math.max(0.3, (a.mor ?? 1) - 0.2); }
+  if (hot) { if (!has(a.f, 'u_trfu')) for (const k of UT) a.u[k] *= RACE(a.f) === 'centauro' ? 0.95 : 0.9; a.mor = Math.max(0.3, (a.mor ?? 1) - 0.2); }
   return true;
 }
 // red de caminos (Emiliano 2026-12-08): cada ciudad se une con las 2 más cercanas por tierra (hasta 5 provincias); por camino se marcha un 50 % más rápido
@@ -2212,8 +2236,8 @@ function stepCombat(dt) {
       // quien es dueño de la provincia defiende con su bonus
       const sea = !!p.sea;
       if (!p.battle || state.time - p.battle > 6) { if (has(fa, 'u_haen')) for (const a of B) a.mor = Math.max(0.3, (a.mor ?? 1) - 0.25); if (has(fb, 'u_haen')) for (const a of A) a.mor = Math.max(0.3, (a.mor ?? 1) - 0.25); }
-      const sA = (fa === p.owner ? power(uA, uB, 'def', fa) * defMult(p) : power(uA, uB, 'atk', fa, sea) * (fb === p.owner ? 1 : defMult(p, fa) * 0.5 + 0.5)) * vetOf(A);
-      const sB = (fb === p.owner ? power(uB, uA, 'def', fb) * defMult(p) : power(uB, uA, 'atk', fb, sea) * (fa === p.owner ? 1 : defMult(p, fb) * 0.5 + 0.5)) * vetOf(B);
+      const sA = (fa === p.owner ? power(uA, uB, 'def', fa) * defMult(p) : power(uA, uB, 'atk', fa, sea) * (fb === p.owner ? 1 : defMult(p, fa) * 0.5 + 0.5)) * vetOf(A) * (RACE(fa) === 'triton' && !p.coast && !sea ? 0.8 : 1);
+      const sB = (fb === p.owner ? power(uB, uA, 'def', fb) * defMult(p) : power(uB, uA, 'atk', fb, sea) * (fa === p.owner ? 1 : defMult(p, fb) * 0.5 + 0.5)) * vetOf(B) * (RACE(fb) === 'triton' && !p.coast && !sea ? 0.8 : 1);
       const K = 0.065 * dt * rnd(0.85, 1.15), mA = 0.4 + 0.6 * moraleOf(A), mB = 0.4 + 0.6 * moraleOf(B);
       const eA = fa !== p.owner && p.b.muro ? 1 + 0.1 * engAt(pid, fa) * (has(fa, 'u_mart') ? 2 : 1) : 1, eB = fb !== p.owner && p.b.muro ? 1 + 0.1 * engAt(pid, fb) * (has(fb, 'u_mart') ? 2 : 1) : 1;
       const kB = applyDamage(B, sA * mA * eA * K, sea), kA = applyDamage(A, sB * mB * eB * K, sea); giveXp(A, kB); giveXp(B, kA);
@@ -2238,6 +2262,7 @@ function stepCombat(dt) {
       if (!p.battle || state.time - p.battle > 6) addLog(`La milicia de ${p.name} resiste a ${fname(att)}.`, 'me', [att, p.owner]);
       p.battle = state.time; continue;
     }
+    if ((!p.siege || p.siege.f !== att) && p.capital && isHuman(p.owner)) { const X = state.fx2 || (state.fx2 = {}); X[p.owner] = (X[p.owner] || 0) + 1; } // hazaña de los gigantes
     if (!p.siege || p.siege.f !== att) { const sl = siegeBase(p, att); p.siege = { f: att, left: sl, total: sl }; }
     const sr = siegeRate(p, att); p.siege.sup = sr.sup; p.siege.eng = sr.eng; p.siege.r = sr.r;
     p.siege.left -= dt * sr.r;
@@ -2448,13 +2473,16 @@ const NAMES = {
   troll: { m: ['Grum', 'Brokk', 'Ugg', 'Morrag', 'Thokk', 'Skarr', 'Hrolg', 'Drub'], w: ['Murga', 'Brakka', 'Ulda', 'Grisha', 'Torva'], s: ['Musgo Viejo', 'Garrote', 'de la Ciénaga', 'Piel de Piedra', 'el Que No Cae'] },
   gnomo: { m: ['Fizzwick', 'Tobbin', 'Nim', 'Pelloc', 'Gimble', 'Wendle', 'Bix', 'Orrin'], w: ['Tilly', 'Nessa', 'Pipa', 'Brindle', 'Mirri'], s: ['Engranaje', 'del Cobre', 'Llave Fina', 'el Inventor', 'Vapor Alto'] },
   hada: { m: ['Aerin', 'Lysan', 'Oberin', 'Pell', 'Sorrel', 'Thistle'], w: ['Brisa', 'Titania', 'Lirien', 'Mab', 'Nimue', 'Rocío', 'Selene'], s: ['del Rocío', 'Ala de Lirio', 'Luz de Luna', 'la Brumosa', 'Polen de Oro'] },
+  centauro: { m: ['Kethar', 'Arvash', 'Doran', 'Hesk', 'Toruk', 'Varik', 'Zhan'], w: ['Ayla', 'Senna', 'Tamsa', 'Iska', 'Neva'], s: ['Casco de Trueno', 'de la Estepa', 'Crin Roja', 'Arco Largo', 'el Veloz'] },
+  triton: { m: ['Nerath', 'Coral', 'Thalass', 'Oceanos', 'Pelagio', 'Mareo'], w: ['Nerea', 'Ondina', 'Perla', 'Salacia', 'Thetis'], s: ['de las Profundidades', 'Escama Azul', 'Voz del Abismo', 'Marea Viva', 'Tridente'] },
+  gigante: { m: ['Hrimgar', 'Ymir', 'Thrym', 'Bergel', 'Skadi', 'Jotun', 'Hrung'], w: ['Skadi', 'Gerd', 'Hela', 'Jarnsa', 'Rima'], s: ['Barba de Escarcha', 'el Inmenso', 'Rompehielos', 'del Glaciar', 'Puño de Nieve'] },
   umbral: { m: ['Gharrak', 'Morgul', 'Skarn', 'Vrask', 'Zhul', 'Draven', 'Krull', 'Ozrak', 'Thrask'], w: ['Ashka', 'Vreth', 'Nyx', 'Sorrha', 'Zekka'], s: ['el Ceniciento', 'Sin Rostro', 'de la Brasa', 'Ojo de Ascua', 'el Hambriento', 'Garra Negra'] },
 };
 const pick = l => l[Math.floor(Math.random() * l.length)];
-const FEM_S = { 'el Hambriento': 'la Hambrienta', 'el Firme': 'la Firme', 'el Joven': 'la Joven', 'el Justo': 'la Justa', 'el Viejo': 'la Vieja', 'el Forjador': 'la Forjadora', 'el Corsario': 'la Corsaria', 'el Mercader': 'la Mercader', 'el Ceniciento': 'la Cenicienta', 'el Inventor': 'la Inventora' };
+const FEM_S = { 'el Hambriento': 'la Hambrienta', 'el Firme': 'la Firme', 'el Joven': 'la Joven', 'el Justo': 'la Justa', 'el Viejo': 'la Vieja', 'el Forjador': 'la Forjadora', 'el Corsario': 'la Corsaria', 'el Mercader': 'la Mercader', 'el Ceniciento': 'la Cenicienta', 'el Inventor': 'la Inventora', 'el Veloz': 'la Veloz', 'el Inmenso': 'la Inmensa' };
 function personName(f, woman) { const N = NAMES[RACE(f)] || NAMES.marcas; let sn = pick(N.s); if (woman) sn = FEM_S[sn] || sn; const n = pick(woman ? N.w : N.m) + ' ' + sn; if (woman) (state.fem || (state.fem = {}))[n] = 1; return n; }
 const genT = n => state.fem && state.fem[n] ? 'la generala' : 'el general';
-const RULER_T = { marcas: ['rey', 'reina'], thalyr: ['señor', 'señora'], durn: ['gran jefe', 'gran jefa'], myrr: ['dux', 'dogaresa'], umbral: ['caudillo', 'caudilla'], troll: ['jefe de clanes', 'jefa de clanes'], gnomo: ['gran maestre', 'gran maestra'], hada: ['rey hada', 'reina hada'] };
+const RULER_T = { marcas: ['rey', 'reina'], thalyr: ['señor', 'señora'], durn: ['gran jefe', 'gran jefa'], myrr: ['dux', 'dogaresa'], umbral: ['caudillo', 'caudilla'], troll: ['jefe de clanes', 'jefa de clanes'], gnomo: ['gran maestre', 'gran maestra'], hada: ['rey hada', 'reina hada'], centauro: ['gran kan', 'gran kana'], triton: ['rey de las mareas', 'reina de las mareas'], gigante: ['jarl', 'jarla'] };
 function chars(f) {
   const C = state.chars || (state.chars = {}); let c = C[f];
   if (!c) { const w = Math.random() < 0.35; c = C[f] = { ruler: { name: personName(f, w), w, since: 0, n: 1 }, dead: [] }; }
@@ -3350,6 +3378,7 @@ var NEW_ART = true;
   const city = p => p.capital || (!!p.b.cuartel && isCity(p));
   if (U.bal && U.bal.req) { const r0 = U.bal.req; U.bal.req = p => r0(p) || (RACE(p.owner) === 'gnomo' && city(p) && (p.b.cuartel || 0) >= 1); }
   if (U.exp && U.exp.req) { const r0 = U.exp.req; U.exp.req = p => r0(p) || (RACE(p.owner) === 'hada' && city(p)); }
+  if (U.amo && U.amo.req) { const r0 = U.amo.req; U.amo.req = p => r0(p) || (RACE(p.owner) === 'centauro' && city(p)); }
 })();
 
 // ---------- Online (Supabase): login con Google o correo, perfil con avatar, guardado en la nube y ranking global ----------
@@ -3588,6 +3617,8 @@ const ONLINE = (() => {
     const row = { user_id: user.id, faction: me, win: !!st.over.win, path: st.over.path || null, day: Math.floor(st.time / 24) + 1, prestige: prestige(me), provinces: owned(me).length, rank: r.findIndex(x => x.f === me) + 1, mode: (st.opt && st.opt.mode) || 'single' };
     // hazañas que desbloquean pueblos gratis (las valida el servidor: partida de 10 días o más)
     const feats = []; if (st.fx && st.fx[me]) feats.push('troll'); if (techN(me) >= 15) feats.push('gnomo'); if (st.over.win && st.opt && st.opt.fog) feats.push('hada');
+    if (capsHeld(me) >= 4) feats.push('centauro'); if (st.over.win && layoutOf(st.seed) === 'archi') feats.push('triton');
+    if (st.fx2 && st.fx2[me] >= 3 && st.provs.some(p => p.capital && p.owner === me)) feats.push('gigante');
     const { error } = await sb.from('results').insert({ ...row, feats, pueblo: (F[me] && F[me].pid) || null });
     if (error) await sb.from('results').insert(row); // base de datos sin las columnas nuevas
     const { data } = await sb.from('leaderboard').select('wins, games, score, best_prestige').eq('user_id', user.id).maybeSingle(); if (data) stats = data;
@@ -4906,12 +4937,18 @@ const EMB_P = {};
 const P_EMB = {
   troll: 'M3.2 19.6l1.6 1.6 7.3-7.3-1.6-1.6zM10.6 11.2c-.9-3.4 1.6-7.6 5.4-8.6 2.7-.5 5 1.6 4.7 4.4-.7 3.9-5.3 6.6-8.6 5.7zm4.6-5.8a1 1 0 100 2 1 1 0 000-2zm2.4 2.6a.9.9 0 100 1.8.9.9 0 000-1.8z',
   gnomo: 'M10.5 2h3l.5 2.6 2 .9 2.2-1.5 2.1 2.1-1.5 2.2.9 2 2.6.5v3l-2.6.5-.9 2 1.5 2.2-2.1 2.1-2.2-1.5-2 .9-.5 2.6h-3l-.5-2.6-2-.9-2.2 1.5-2.1-2.1 1.5-2.2-.9-2L2 13.5v-3l2.6-.5.9-2L4 5.8l2.1-2.1 2.2 1.5 2-.9zM12 8.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7z',
+  centauro: 'M6.5 1.5c6.8 3.2 9.8 9.6 6.6 20.2l1.6.5C18.2 11 15 4 7.4.2zM2.5 12.6h16l-2.3-2.3 1.1-1.1 4.2 4.1-4.2 4.1-1.1-1.1 2.3-2.3h-16z',
+  triton: 'M11 7h2v15.5h-2zM4.5 2h2v6c0 2.2 2.4 3.4 5.5 3.4s5.5-1.2 5.5-3.4V2h2v6c0 3.6-3.3 5.4-7.5 5.4S4.5 11.6 4.5 8zM10.2 1h3.6L12 5z',
+  gigante: 'M11 1h2v22h-2zM1 11h22v2H1zM3.5 4.9l1.4-1.4 15.6 15.6-1.4 1.4zM19.1 3.5l1.4 1.4L4.9 20.5l-1.4-1.4z',
   hada: 'M11.3 7.5C10 4 5.8 2 3.6 3.4 1.5 4.9 2.6 9.6 7 11.2c-3.5 1-4.6 4.8-2.7 6.8 2 2 5.6.2 7-3.6zM12.7 7.5C14 4 18.2 2 20.4 3.4c2.1 1.5 1 6.2-3.4 7.8 3.5 1 4.6 4.8 2.7 6.8-2 2-5.6.2-7-3.6zM11.6 6.5h.8v13.5h-.8z',
 };
 const P_LORE = {
   troll: 'Clanes de las ciénagas de Grumvald. Lentos para pensar y más lentos para morir: lo que pierden en batalla vuelve a crecer.',
   gnomo: 'Inventores del Gremio de Tinkelhorn. No ganan las guerras con el brazo, sino con el engranaje correcto.',
   hada: 'La Corte de Brumalia vive entre la niebla y el rocío. Nadie las ve llegar; casi nadie las ve irse.',
+  centauro: 'Las Tribus de Kethar no levantan murallas: su frontera es hasta donde llega el galope.',
+  triton: 'El Reino de Nerath sube de las profundidades. Para ellos el mar no separa: une.',
+  gigante: 'Los Jarls de Hrimgard bajaron del glaciar. Son pocos, lentos y enormes.',
 };
 const EMB_BASE = { ...EMB };
 onPueblos = () => {
@@ -7705,6 +7742,9 @@ const SHOP = [
   { id: 'reino:troll', kind: 'reino', n: 'Trolls de la Ciénaga', d: 'Pueblo jugable: ocupa la tierra del reino que elijas', cost: 250 },
   { id: 'reino:gnomo', kind: 'reino', n: 'Gnomos del Engranaje', d: 'Pueblo jugable: ocupa la tierra del reino que elijas', cost: 250 },
   { id: 'reino:hada', kind: 'reino', n: 'Hadas del Rocío', d: 'Pueblo jugable: ocupa la tierra del reino que elijas', cost: 250 },
+  { id: 'reino:centauro', kind: 'reino', n: 'Centauros de la Estepa', d: 'Pueblo jugable: ocupa la tierra del reino que elijas', cost: 250 },
+  { id: 'reino:triton', kind: 'reino', n: 'Tritones de Nerath', d: 'Pueblo jugable: ocupa la tierra del reino que elijas', cost: 250 },
+  { id: 'reino:gigante', kind: 'reino', n: 'Gigantes de Escarcha', d: 'Pueblo jugable: ocupa la tierra del reino que elijas', cost: 250 },
   { id: 'marco:bronce', kind: 'marco', n: 'Marco de bronce', cost: 40 },
   { id: 'marco:plata', kind: 'marco', n: 'Marco de plata', cost: 80 },
   { id: 'marco:oro', kind: 'marco', n: 'Marco de oro', cost: 150 },
@@ -7735,7 +7775,7 @@ const pickName = f => isP(f) ? PUEBLOS[f.slice(2)].name : F[f].name;
 const owns = id => !!(window.ONLINE && window.ONLINE.has && window.ONLINE.has(id));
 const facOk = f => isP(f) ? owns(shopIdOf(f)) : f !== 'umbral' || owns('reino:umbral');
 const myPueblos = () => PIDS.filter(p => owns('reino:' + p));
-const P_FEAT = { troll: 'reunir un ejército de 100 tropas', gnomo: 'terminar 15 investigaciones', hada: 'ganar con niebla de guerra' };
+const P_FEAT = { troll: 'reunir un ejército de 100 tropas', gnomo: 'terminar 15 investigaciones', hada: 'ganar con niebla de guerra', centauro: 'terminar con 4 capitales', triton: 'ganar en un mundo Archipiélago', gigante: 'resistir 3 asedios a tu capital sin perderla' };
 const myCredits = () => window.ONLINE && window.ONLINE.wallet ? window.ONLINE.wallet.credits : null;
 const credTxt = n => `<span class="credn">${credIco()}${n}</span>`;
 function lockBox(f) {
@@ -7762,6 +7802,9 @@ const RACE_TROOP = {
   myrr:   { u: 'gal', n: 'Flota corsaria', d: 'Su capital costera empieza con astillero: puede botar barcos desde el primer día.' },
   troll:  { u: 'lan', n: 'Garroteros trol', d: 'Ataque 5 en vez de 3. Cuestan un 20 % más.' },
   gnomo:  { u: 'bal', n: 'Ballestas de repetición', d: 'Ballesteros sin investigar Ballestas de torno, en ciudades con cuartel. Ataque +1.' },
+  centauro: { u: 'amo', n: 'Jinetes de Kethar', d: 'Arqueros a caballo sin investigar ni establos, al precio de arqueros. Ataque +1. Retirarse les cuesta el 5 % en vez del 10 %.' },
+  triton: { u: 'lan', n: 'Guardia de Coral', d: 'Defensa 6 en vez de 5. Embarcados sin barcos viajan el doble de rápido.' },
+  gigante: { u: 'lan', n: 'Rompemuros', d: 'Sus asedios son un 50 % más rápidos.' },
   hada:   { u: 'exp', n: 'Exploradoras aladas', d: 'Exploradores sin investigar Batidores. Ven 4 provincias alrededor y, si marchan solas, bosques y montañas no las frenan.' },
 };
 const ELITE_TXT = f => f === 'saltmar' ? 'Guardia del Pacto (supercuartel) o Leviatán. Con Flota Leviatán, Saltmar construye Leviatanes en cualquier astillero de nivel 2.' : 'Guardia del Pacto (supercuartel) o Leviatán (superastillero), en la capital. Todos los reinos pueden tener una de las dos.';
@@ -7787,7 +7830,7 @@ function showNewGame0() {
   const ov = document.getElementById('overlay');
   let pick = lastPick;
   ov.innerHTML = `<div class="card ngcard"><div class="nghead"><h1>Nueva partida</h1></div><div class="ngbody"><div class="ngl">
-  <div class="kwrap"><div class="kplate">Elige tu reino</div><div class="kgrid">${PLAYABLE().map(f => `<button class="fac kcard ${f === pick ? 'on' : ''}" data-f="${f}">${PORTRAIT[f] ? `<img src="${PORTRAIT[f]}" alt="" draggable="false">` : ''}<span class="kemb shield" style="background:${rgb(f)}">${embSvg(f)}</span><span class="kname">${esc(F[f].name)}</span></button>`).join('')}<button class="fac kcard krand ${pick === 'random' ? 'on' : ''}" data-f="random"><span class="krq">?</span><span class="kname">Reino al azar</span></button>${['umbral'].map(f => `<button class="fac kcard kwide ${f === pick ? 'on' : ''} ${facOk(f) ? '' : 'locked'}" data-f="${f}">${PORTRAIT[f] ? `<img src="${PORTRAIT[f]}" alt="" draggable="false">` : ''}<span class="kemb shield" style="background:${rgb(f)}">${embSvg(f)}</span><span class="kname">${esc(F[f].name)}</span>${facOk(f) ? '' : `<span class="klk">${ico('lock')}${shopCost('reino:' + f)}</span>`}</button>`).join('')}${PIDS.map(p => 'p:' + p).map(f => `<button class="fac kcard kpb ${f === pick ? 'on' : ''} ${facOk(f) ? '' : 'locked'}" data-f="${f}" style="--pc:${PUEBLOS[f.slice(2)].rgb.join(',')}"><span class="kemb shield" style="background:rgb(${PUEBLOS[f.slice(2)].rgb})"><svg class="emb" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" fill="#fff3d6" d="${P_EMB[f.slice(2)]}"/></svg></span><span class="kname">${esc(PUEBLOS[f.slice(2)].people)}</span>${facOk(f) ? '' : `<span class="klk">${ico('lock')}${shopCost(shopIdOf(f))}</span>`}</button>`).join('')}</div>
+  <div class="kwrap"><div class="kplate">Elige tu reino</div><div class="kgrid">${PLAYABLE().map(f => `<button class="fac kcard ${f === pick ? 'on' : ''}" data-f="${f}">${PORTRAIT[f] ? `<img src="${PORTRAIT[f]}" alt="" draggable="false">` : ''}<span class="kemb shield" style="background:${rgb(f)}">${embSvg(f)}</span><span class="kname">${esc(F[f].name)}</span></button>`).join('')}<button class="fac kcard krand ${pick === 'random' ? 'on' : ''}" data-f="random"><span class="krq">?</span><span class="kname">Reino al azar</span></button>${['umbral'].map(f => `<button class="fac kcard kwide ${f === pick ? 'on' : ''} ${facOk(f) ? '' : 'locked'}" data-f="${f}">${PORTRAIT[f] ? `<img src="${PORTRAIT[f]}" alt="" draggable="false">` : ''}<span class="kemb shield" style="background:${rgb(f)}">${embSvg(f)}</span><span class="kname">${esc(F[f].name)}</span>${facOk(f) ? '' : `<span class="klk">${ico('lock')}${shopCost('reino:' + f)}</span>`}</button>`).join('')}<div class="kpbrow">${PIDS.map(p => 'p:' + p).map(f => `<button class="fac kcard kpb ${f === pick ? 'on' : ''} ${facOk(f) ? '' : 'locked'}" data-f="${f}" style="--pc:${PUEBLOS[f.slice(2)].rgb.join(',')}"><span class="kemb shield" style="background:rgb(${PUEBLOS[f.slice(2)].rgb})"><svg class="emb" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" fill="#fff3d6" d="${P_EMB[f.slice(2)]}"/></svg></span><span class="kname">${esc(PUEBLOS[f.slice(2)].people.split(' ')[0])}</span>${facOk(f) ? '' : `<span class="klk">${ico('lock')}${shopCost(shopIdOf(f))}</span>`}</button>`).join('')}</div></div>
   <div class="kdetail" id="kDetail">${facDetail(pick)}</div></div></div><div class="ngr">
   <div><h3>Opciones de la partida</h3><div class="gopts">
     <label><input type="checkbox" id="optFog" checked><span><b>Niebla de guerra</b></span></label>
