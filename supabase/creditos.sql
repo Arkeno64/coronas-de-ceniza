@@ -45,7 +45,18 @@ insert into public.shop_items (id, kind, cost) values
   ('fondo:alba', 'fondo', 30),
   ('fondo:sal', 'fondo', 30),
   ('fondo:brasa', 'fondo', 30),
-  ('fondo:noche', 'fondo', 30)
+  ('fondo:noche', 'fondo', 30),
+  ('avatar:dragon', 'avatar', 60),
+  ('avatar:lobo', 'avatar', 60),
+  ('avatar:cuervo', 'avatar', 60),
+  ('avatar:ciervo', 'avatar', 60),
+  ('avatar:kraken', 'avatar', 60),
+  ('avatar:golem', 'avatar', 60),
+  ('estandarte:leon', 'estandarte', 80),
+  ('estandarte:torre', 'estandarte', 80),
+  ('estandarte:espadas', 'estandarte', 80),
+  ('estandarte:estrella', 'estandarte', 80),
+  ('estandarte:calavera', 'estandarte', 80)
 on conflict (id) do update set kind = excluded.kind, cost = excluded.cost;
 
 -- admins: sin políticas, nadie la lee ni la escribe desde el navegador
