@@ -434,9 +434,9 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .kcard.locked img{filter:grayscale(.85) brightness(.55)}.kcard .klk{position:absolute;top:6px;right:6px;display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:10px;background:rgba(10,8,12,.8);color:#cfeaff;font-size:11px;font-weight:700;z-index:2}.kcard .klk .ic{width:12px;height:12px}
 .klock{margin-top:10px;padding:10px 12px;border:1px solid rgba(159,216,255,.45);border-radius:8px;background:rgba(20,30,44,.55);display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.klock .ic.lk{width:18px;height:18px;color:#cfeaff}
 .shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.shopit{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border:1px solid var(--iron-3);border-radius:10px;background:var(--iron);text-align:center}.shopit.own{border-color:rgba(232,192,106,.6)}.shopit.on{box-shadow:0 0 0 2px var(--gold)}.shopit .ava{width:54px;height:54px}.shopit small{color:var(--parch-dim)}.shopit .shopimg{width:100%;height:84px;object-fit:cover;object-position:50% 25%;border-radius:6px}.shopit .btn:disabled{opacity:.45;filter:grayscale(.6);cursor:not-allowed}
-.shoptop{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}.shoptop .credn{font-size:20px}
+.shoptop{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}.shoptop>span{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.shoptop .credn{font-size:20px;line-height:1}
 .godgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}.godgrid .btn{white-space:normal}
-.credimg{width:1.55em;height:1.55em;vertical-align:-.4em;object-fit:contain}
+.credimg{width:1.55em;height:1.55em;vertical-align:middle;margin:-.2em 0;object-fit:contain}
 .ava{position:relative}.ava.framed{box-shadow:none}.ava .avafr{position:absolute;left:-26%;top:-26%;width:152%;height:152%;pointer-events:none;max-width:none}
 .ava.pic .avapic{width:100%;height:100%;border-radius:50%;object-fit:cover;transform:scale(1.14)}.ava.pic{overflow:visible;box-shadow:none}
 .shopit .ava.framed{margin:10px}.shopit .galas{display:flex;align-items:flex-end;gap:2px;height:80px}.shopit .galas img{height:70px;width:auto}.shopit .bnr{height:96px;width:auto;object-fit:contain}
@@ -7502,7 +7502,6 @@ async function showShop() {
       return eq[it.kind] === it.id ? `<button class="ghost small" data-eq="${it.kind}" data-id="">Quitar</button>` : `<button class="btn small" data-eq="${it.kind}" data-id="${it.id}">Usar</button>`; };
     const body = !O || !O.user ? `<p class="lede">Los créditos se guardan en tu cuenta.</p><div class="btns"><button class="btn" id="shLogin">Iniciar sesión</button></div>`
       : `<div class="shoptop"><span>Tus créditos: ${credTxt(w ? w.credits : '…')}${w && w.admin ? ' · admin: todo desbloqueado' : ''}</span></div>
-        <p class="hint">Partida terminada de 10 días o más: +10 créditos · victoria: +30 más · máximo 150 por día${w ? ` (hoy ${w.today || 0})` : ''}.</p>
         ${kinds.map(([k, t]) => `<h3>${t}</h3><div class="shopgrid">${SHOP.filter(it => it.kind === k).map(it => `<div class="shopit${O.has(it.id) ? ' own' : ''}${eq[it.kind] === it.id ? ' on' : ''}">${prev(it)}<b>${esc(it.n)}</b>${it.d ? `<small>${esc(it.d)}</small>` : ''}${btn(it)}</div>`).join('')}</div>`).join('')}
         <p id="shMsg" class="hint"></p>`;
     const ov = subScreen('Tienda', body, 'shop');
