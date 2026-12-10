@@ -56,7 +56,8 @@ insert into public.shop_items (id, kind, cost) values
   ('estandarte:torre', 'estandarte', 80),
   ('estandarte:espadas', 'estandarte', 80),
   ('estandarte:estrella', 'estandarte', 80),
-  ('estandarte:calavera', 'estandarte', 80)
+  ('estandarte:calavera', 'estandarte', 80),
+  ('ejercito:gala', 'ejercito', 120)
 on conflict (id) do update set kind = excluded.kind, cost = excluded.cost;
 
 -- admins: sin políticas, nadie la lee ni la escribe desde el navegador
