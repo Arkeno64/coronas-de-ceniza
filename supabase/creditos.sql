@@ -65,6 +65,8 @@ insert into public.shop_items (id, kind, cost) values
   ('estandarte:calavera', 'estandarte', 80),
   ('ejercito:gala', 'ejercito', 120)
 on conflict (id) do update set kind = excluded.kind, cost = excluded.cost;
+-- pueblos nuevos: por ahora solo los trolls están a la venta; los demás se activan cuando tengan su arte
+update public.shop_items set active = (id = 'reino:troll') where id in ('reino:troll', 'reino:gnomo', 'reino:hada', 'reino:centauro', 'reino:triton', 'reino:gigante');
 
 -- admins: sin políticas, nadie la lee ni la escribe desde el navegador
 create table if not exists public.admins (user_id uuid primary key references auth.users on delete cascade);
