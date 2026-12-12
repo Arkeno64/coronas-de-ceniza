@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Valdmora</title><script>var VALD_VER="v129";</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Coronas"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Valdmora</title><script>var VALD_VER="v134";</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Coronas"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
 window.PWA = (() => {
   let prompt = null;
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -439,6 +439,15 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .kcard.kpb .kname{font-size:11px}
 .kcard.kpb .kemb{width:18px;height:22px;top:5px;left:5px}
 .kcard.kpb .klk{top:4px;right:4px;font-size:10px}
+/* pueblos comprados: mismo tamaño que los reinos, marco propio (Emiliano 2026-12-12) */
+.kgrid .kpbrow{display:contents}
+.kcard.kpueblo{border:2px solid rgba(var(--pc),.95);box-shadow:inset 0 0 0 3px rgba(14,10,6,.85),inset 0 0 0 5px rgba(var(--pc),.6),0 4px 14px rgba(0,0,0,.55);background:radial-gradient(circle at 30% 30%,rgba(var(--pc),.55),#14100b 75%)}
+.kcard.kpueblo.on{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),inset 0 0 0 3px rgba(14,10,6,.85),inset 0 0 0 5px rgba(var(--pc),.6),0 0 22px rgba(232,192,106,.45)}
+.kcard.kpueblo .kname{border-color:rgba(var(--pc),.95)}
+.kcard.kpueblo.on .kname{border-color:var(--gold)}
+.kcard.kpueblo.locked img{filter:grayscale(.85) brightness(.55)}
+.kcard .kptag{position:absolute;top:8px;right:8px;z-index:2;padding:1px 7px;border-radius:9px;background:rgba(var(--pc),.92);color:#fff8e6;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.kcard.kpueblo.locked .kptag{display:none}
 .preg{margin-top:10px}
 .shoppb{display:block;margin:6px auto;width:52px;height:64px}
 .klock{margin-top:10px;padding:10px 12px;border:1px solid rgba(159,216,255,.45);border-radius:8px;background:rgba(20,30,44,.55);display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.klock .ic.lk{width:18px;height:18px;color:#cfeaff}
@@ -882,6 +891,15 @@ const PACES = {
   eterna:   { n: 'Eterna', t: 1.7, inc: 0.8, end: 600, d: 'Obras, reclutas e investigación ×1,7 más lentas. Ingresos −20 %.' },
 };
 const paceOf = () => PACES[(state && state.opt && state.opt.pace) || 'estandar'] || PACES.estandar;
+// Dificultad (Emiliano 2026-12-12): Medio es el equilibrio de siempre; solo afecta a las IA de una partida de un jugador
+// inc: producción de la IA · cap: tope de tropas de la IA · agr/calma/ejer/warTh: carácter de la IA · pl: ganas de atacarte a ti · umb: refuerzos de Umbral · start: recursos iniciales tuyos
+const DIFS = {
+  facil:   { n: 'Fácil',   inc: 0.8,  cap: 0.85, agr: 0.7, calma: 1.6, ejer: 0.85, warTh: 1.2,  pl: 0.5, umb: 0.7,  start: 1.5 },
+  medio:   { n: 'Medio',   inc: 1,    cap: 1,    agr: 1,   calma: 1,   ejer: 1,    warTh: 1,    pl: 1,   umb: 1,    start: 1 },
+  dificil: { n: 'Difícil', inc: 1.25, cap: 1.15, agr: 1.3, calma: 0.6, ejer: 1.15, warTh: 0.9,  pl: 1.6, umb: 1.25, start: 1 },
+};
+const difOf = () => (state && state.opt && (!state.opt.mode || state.opt.mode === 'single') && DIFS[state.opt.dif]) || DIFS.medio;
+const difAI = f => f !== 'neutral' && !isHuman(f) ? difOf() : DIFS.medio;
 const endHour = () => paceOf().end * 24;
 const PRESTIGE_LEAD = 1.25;  // y la más difícil: hay que superar al segundo por un 25 %
 // pasado el día final, la ventaja que se pide baja hasta 0 en un 10 % más de días (300 → día 330), así la partida siempre termina
@@ -1423,7 +1441,7 @@ const capBonus = f => 10 * (capsHeld(f) - 1);
 const TROOPS_PER_CITY = 5;
 const citiesBuilt = f => { let n = 0; for (const p of state.provs) if (p.owner === f && isCity(p)) n++; return n; };
 const cityTroops = f => TROOPS_PER_CITY * Math.max(0, citiesBuilt(f) - 1);
-const troopCap = f => f === 'neutral' ? 1e9 : f === 'umbral' ? 220 : Math.round(((has(f, 'mando') ? ARMY_SIZE_T : ARMY_SIZE) + capBonus(f) + cityTroops(f)) * (RACE(f) === 'gigante' ? 0.6 : 1));
+const troopCap = f => f === 'neutral' ? 1e9 : Math.round((f === 'umbral' ? 220 : ((has(f, 'mando') ? ARMY_SIZE_T : ARMY_SIZE) + capBonus(f) + cityTroops(f)) * (RACE(f) === 'gigante' ? 0.6 : 1)) * difAI(f).cap);
 const armySize = troopCap;
 const troopsOf = f => { let n = 0; for (const a of state.armies) if (a.f === f) n += count(a.u); return n; };
 const troopsQueued = f => { let n = 0; for (const p of state.provs) if (p.owner === f) for (const q of p.queue) if (q.kind === 'unit') n += q.n; return n; };
@@ -1452,6 +1470,7 @@ function newGame(player, opt) {
     const a = FIDS[i], b = FIDS[j], um = a === 'umbral' || b === 'umbral';
     state.rel[relKey(a, b)] = { st: um ? 'guerra' : 'paz', since: 0, op: um ? -100 : kin(a, b) ? 40 : 10 };
   }
+  { const st = difOf().start; if (st !== 1 && state.factions[player]) for (const k in state.factions[player].res) state.factions[player].res[k] = Math.round(state.factions[player].res[k] * st); }
   addLog(`Gobiernas ${F[player].name}. ${player === 'umbral' ? 'Cubre Valdmora de ceniza.' : 'La ceniza cae otra vez en el este.'}`, 'me');
 }
 // ---------- Elegir capital al empezar: 4 opciones con un enfoque distinto ----------
@@ -1567,7 +1586,7 @@ function upkeepOf(f) {
 // por 6 horas
 function income(f) {
   const out = { grano: 0, madera: 0, hierro: 0, oro: 0, piedra: 0 };
-  const pi = paceOf().inc; for (const p of state.provs) if (p.owner === f) { const pr = provProd(p); for (const k of RES) out[k] += pr[k] * pi; }
+  const pi = paceOf().inc * difAI(f).inc; for (const p of state.provs) if (p.owner === f) { const pr = provProd(p); for (const k of RES) out[k] += pr[k] * pi; }
   out.grano -= upkeepOf(f);
   if (f !== 'neutral' && f !== 'umbral') out.oro += roadGold(f) * pi;
   return out;
@@ -2430,7 +2449,7 @@ function umbralSpawn() {
   const d = day(); const u = { lan: Math.min(6, 2 + Math.floor(d / 4)), arq: Math.min(4, 1 + Math.floor(d / 6)), cab: Math.min(2, Math.floor(d / 10)) };
   let a = state.armies.find(x => x.at === cap.id && x.f === 'umbral' && !x.path.length && count(x.u) < armySize('umbral')) || (armyRoom('umbral') ? newArmy('umbral', cap.id, zero()) : null);
   if (!a || troopsOf('umbral') >= troopCap('umbral')) return;
-  for (const k in u) a.u[k] += u[k] * 0.75 * (has('umbral', 'u_ceni') ? 1.5 : 1);
+  for (const k in u) a.u[k] += u[k] * 0.75 * (has('umbral', 'u_ceni') ? 1.5 : 1) * difAI('umbral').umb;
   if (Math.floor(state.time / 8) % 9 === 0) addLog('Presagio: la ceniza oscurece el cielo del este. Umbral reúne más grauls.', 'bad', { umbral: 'me' });
 }
 
@@ -2805,7 +2824,7 @@ function diplomacyTick() {
         else if (Math.random() < (PA0.peace + persOf(b).peace) / 4) makePeace(a, b);
       } else if (r.st === 'paz' && day() >= (b === pl ? 6 : 4) + persOf(a).calma && dur >= 120 + 48 * persOf(a).calma && borders(a, b)) {
         const PA = persOf(a), late = freeLeft < 12, busyB = FIDS.some(g => g !== a && g !== b && g !== 'umbral' && state.factions[g].alive && rel(b, g).st === 'guerra');
-        let thr = PA.warTh * (late ? 0.8 : 1), pr = 0.035 * PA.agr * (late ? 3 : 1) * (kin(a, b) ? 0.3 : 1) * (b === pl ? 1 : 0.5);
+        let thr = PA.warTh * (late ? 0.8 : 1), pr = 0.035 * PA.agr * (late ? 3 : 1) * (kin(a, b) ? 0.3 : 1) * (b === pl ? difOf().pl : 0.5);
         if (PA.vulture && busyB) { thr *= 0.75; pr *= 3; }
         if (PA.valc && P(VALCORONA).owner === b) { thr *= 0.85; pr *= 2; }
         const allyAtWar = FIDS.some(g => g !== a && g !== b && state.factions[g].alive && rel(a, g).st === 'alianza' && rel(g, b).st === 'guerra');
@@ -2875,7 +2894,11 @@ function assignPers() {
   return out;
 }
 const persKey = f => f === 'umbral' ? null : ((state.pers || (state.pers = assignPers()))[f] || null);
-function persOf(f) { const k = persKey(f), b = { ...PERS_DEF, ...AI_PERS[f] }; return k ? { ...b, ...ARCH[k], key: k } : b; }
+function persOf(f) {
+  const k = persKey(f), b = { ...PERS_DEF, ...AI_PERS[f] }, o = k ? { ...b, ...ARCH[k], key: k } : b, D = difAI(f);
+  if (D !== DIFS.medio) { o.agr *= D.agr; o.calma *= D.calma; o.ejer *= D.ejer; o.warTh *= D.warTh; }
+  return o;
+}
 const day = () => state.time / 24;
 function aiBuild(f, fs, mine) {
   const P_ = persOf(f), d = day();
@@ -8121,8 +8144,8 @@ function facSpecial(f) {
     <p class="ksu">${ico('gua')}<span><b>Élite:</b> ${esc(ELITE_TXT(f))}</span></p></div>`;
 }
 function puebloDetail(f) {
-  const pid = f.slice(2), Q = PUEBLOS[pid], reg = F[lastRegion] && lastRegion !== 'umbral' ? lastRegion : 'varn';
-  return `<span class="kemb big shield" style="background:rgb(${Q.rgb})"><svg class="emb" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" fill="#fff3d6" d="${P_EMB[pid]}"/></svg></span><div><h3>${esc(Q.name)}</h3>${lockBox(f)}<p class="kpeople">${esc(Q.people)}</p><p>${esc(P_LORE[pid])}</p><p class="kadv"><b>Ventaja:</b> ${esc(Q.adv)}</p>${facSpecial(f)}<label class="mtype preg"><span>Tierra de inicio</span><select id="pRegion">${PLAYABLE().map(g => `<option value="${g}"${g === reg ? ' selected' : ''}>${esc(F[g].name)} (${esc(CAP_NAMES[g])})</option>`).join('')}</select></label><p class="diff">Ese reino no juega esta partida.</p></div>`;
+  const pid = f.slice(2), Q = PUEBLOS[pid];
+  return `<span class="kemb big shield" style="background:rgb(${Q.rgb})"><svg class="emb" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" fill="#fff3d6" d="${P_EMB[pid]}"/></svg></span><div><h3>${esc(Q.name)}</h3>${lockBox(f)}<p class="kpeople">${esc(Q.people)}</p><p>${esc(P_LORE[pid])}</p><p class="kadv"><b>Ventaja:</b> ${esc(Q.adv)}</p>${facSpecial(f)}<p class="diff">Ocupan la tierra de un reino al azar, que no juega esa partida. Lo descubres al elegir tu capital.</p></div>`;
 }
 function facDetail(f) {
   if (isP(f)) return puebloDetail(f);
@@ -8135,12 +8158,13 @@ function showNewGame0() {
   const ov = document.getElementById('overlay');
   let pick = lastPick;
   ov.innerHTML = `<div class="card ngcard"><div class="nghead"><h1>Nueva partida</h1></div><div class="ngbody"><div class="ngl">
-  <div class="kwrap"><div class="kplate">Elige tu reino</div><div class="kgrid">${PLAYABLE().map(f => `<button class="fac kcard ${f === pick ? 'on' : ''}" data-f="${f}">${PORTRAIT[f] ? `<img src="${PORTRAIT[f]}" alt="" draggable="false">` : ''}<span class="kemb shield" style="background:${rgb(f)}">${embSvg(f)}</span><span class="kname">${esc(F[f].name)}</span></button>`).join('')}<button class="fac kcard krand ${pick === 'random' ? 'on' : ''}" data-f="random"><span class="krq">?</span><span class="kname">Reino al azar</span></button>${['umbral'].map(f => `<button class="fac kcard kwide ${f === pick ? 'on' : ''} ${facOk(f) ? '' : 'locked'}" data-f="${f}">${PORTRAIT[f] ? `<img src="${PORTRAIT[f]}" alt="" draggable="false">` : ''}<span class="kemb shield" style="background:${rgb(f)}">${embSvg(f)}</span><span class="kname">${esc(F[f].name)}</span>${facOk(f) ? '' : `<span class="klk">${ico('lock')}${shopCost('reino:' + f)}</span>`}</button>`).join('')}<div class="kpbrow">${PIDS.map(p => 'p:' + p).map(f => `<button class="fac kcard kpb ${f === pick ? 'on' : ''} ${facOk(f) ? '' : 'locked'}" data-f="${f}" style="--pc:${PUEBLOS[f.slice(2)].rgb.join(',')}">${PORTRAIT[f.slice(2)] ? `<img src="${PORTRAIT[f.slice(2)]}" alt="" draggable="false">` : ''}<span class="kemb shield" style="background:rgb(${PUEBLOS[f.slice(2)].rgb})"><svg class="emb" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" fill="#fff3d6" d="${P_EMB[f.slice(2)]}"/></svg></span><span class="kname">${esc(PUEBLOS[f.slice(2)].people.split(' ')[0])}</span>${facOk(f) ? '' : `<span class="klk">${ico('lock')}${shopCost(shopIdOf(f))}</span>`}</button>`).join('')}</div></div>
+  <div class="kwrap"><div class="kplate">Elige tu reino</div><div class="kgrid">${PLAYABLE().map(f => `<button class="fac kcard ${f === pick ? 'on' : ''}" data-f="${f}">${PORTRAIT[f] ? `<img src="${PORTRAIT[f]}" alt="" draggable="false">` : ''}<span class="kemb shield" style="background:${rgb(f)}">${embSvg(f)}</span><span class="kname">${esc(F[f].name)}</span></button>`).join('')}<button class="fac kcard krand ${pick === 'random' ? 'on' : ''}" data-f="random"><span class="krq">?</span><span class="kname">Reino al azar</span></button>${['umbral'].map(f => `<button class="fac kcard kwide ${f === pick ? 'on' : ''} ${facOk(f) ? '' : 'locked'}" data-f="${f}">${PORTRAIT[f] ? `<img src="${PORTRAIT[f]}" alt="" draggable="false">` : ''}<span class="kemb shield" style="background:${rgb(f)}">${embSvg(f)}</span><span class="kname">${esc(F[f].name)}</span>${facOk(f) ? '' : `<span class="klk">${ico('lock')}${shopCost('reino:' + f)}</span>`}</button>`).join('')}<div class="kpbrow">${PIDS.map(p => 'p:' + p).map(f => `<button class="fac kcard kpueblo ${f === pick ? 'on' : ''} ${facOk(f) ? '' : 'locked'}" data-f="${f}" style="--pc:${PUEBLOS[f.slice(2)].rgb.join(',')}">${PORTRAIT[f.slice(2)] ? `<img src="${PORTRAIT[f.slice(2)]}" alt="" draggable="false">` : ''}<span class="kemb shield" style="background:rgb(${PUEBLOS[f.slice(2)].rgb})"><svg class="emb" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" fill="#fff3d6" d="${P_EMB[f.slice(2)]}"/></svg></span><span class="kname">${esc(PUEBLOS[f.slice(2)].people)}</span><span class="kptag">Pueblo</span>${facOk(f) ? '' : `<span class="klk">${ico('lock')}${shopCost(shopIdOf(f))}</span>`}</button>`).join('')}</div></div>
   <div class="kdetail" id="kDetail">${facDetail(pick)}</div></div></div><div class="ngr">
   <div><h3>Opciones de la partida</h3><div class="gopts">
     <label><input type="checkbox" id="optFog" checked><span><b>Niebla de guerra</b></span></label>
     <label><input type="checkbox" id="optHidden" checked><span><b>Mapa oculto</b></span></label>
     <label><input type="checkbox" id="optTut" checked><span><b>Tutorial</b></span></label></div></div>
+  <div><h3>Dificultad</h3><div class="gopts pace">${Object.entries(DIFS).map(([k, v]) => `<label><input type="radio" name="dif" value="${k}"${k === lastDif ? ' checked' : ''}><span><b>${v.n}</b></span></label>`).join('')}</div></div>
   <div><h3>Ritmo de la partida</h3><div class="gopts pace">${Object.entries(PACES).map(([k, v]) => `<label><input type="radio" name="pace" value="${k}"${k === lastPace ? ' checked' : ''}><span><b>${v.n}</b></span></label>`).join('')}</div></div>
   <div><h3>Modo de juego</h3><div class="gopts">
     <label><input type="radio" name="spMode" value="real" checked><span><b>Tiempo real</b></span></label>
@@ -8159,15 +8183,16 @@ function showNewGame0() {
     ov.querySelector('#backBtn').addEventListener('click', () => showStart());
   ov.querySelector('#goBtn').addEventListener('click', () => {
     if (NET && window.MP) window.MP.leave();
-    const tm = (ov.querySelector('input[name=spMode]:checked') || {}).value === 'turns', opt = { fog: ov.querySelector('#optFog').checked, hidden: ov.querySelector('#optHidden').checked, tut: ov.querySelector('#optTut').checked, mode: 'single', sp: tm ? 'turns' : 'real', turnH: TURN_HOURS, pace: (ov.querySelector('input[name=pace]:checked') || {}).value || 'estandar' }; lastPace = opt.pace; try { localStorage.setItem('coronas-pace', lastPace); } catch (e) { }
+    const tm = (ov.querySelector('input[name=spMode]:checked') || {}).value === 'turns', opt = { fog: ov.querySelector('#optFog').checked, hidden: ov.querySelector('#optHidden').checked, tut: ov.querySelector('#optTut').checked, mode: 'single', sp: tm ? 'turns' : 'real', turnH: TURN_HOURS, pace: (ov.querySelector('input[name=pace]:checked') || {}).value || 'estandar', dif: (ov.querySelector('input[name=dif]:checked') || {}).value || 'medio' }; lastPace = opt.pace; lastDif = opt.dif; try { localStorage.setItem('coronas-pace', lastPace); localStorage.setItem('valdmora-dif', lastDif); } catch (e) { }
     if (pick !== 'random' && !facOk(pick)) { toast('Ese reino todavía está bloqueado.', 'bad'); return; }
-    const real = isP(pick) ? (F[lastRegion] && lastRegion !== 'umbral' ? lastRegion : 'varn') : pick === 'random' || !F[pick] ? PLAYABLE()[Math.floor(Math.random() * PLAYABLE().length)] : pick;
-    const go = () => { seedUsed = true; newGame(real, opt); if (isP(pick)) { state.pueblos = { [real]: pick.slice(2) }; syncPueblos(); } if (opt.tut) state.tut = { i: 0, did: {} }; state.gid = newGid(); if (tm) state.turnNo = 1; state.speed = 0; VIS = null; visKey = ''; showCapPick(real); if (pick === 'random') toast(`El destino te da ${F[real].name}`); };
+    const real = isP(pick) ? PLAYABLE()[Math.floor(Math.random() * PLAYABLE().length)] : pick === 'random' || !F[pick] ? PLAYABLE()[Math.floor(Math.random() * PLAYABLE().length)] : pick;
+    const go = () => { seedUsed = true; newGame(real, opt); if (isP(pick)) { state.pueblos = { [real]: pick.slice(2) }; syncPueblos(); } if (opt.tut) state.tut = { i: 0, did: {} }; state.gid = newGid(); if (tm) state.turnNo = 1; state.speed = 0; VIS = null; visKey = ''; showCapPick(real); if (pick === 'random') toast(`El destino te da ${F[real].name}`); else if (isP(pick)) toast(`${PUEBLOS[pick.slice(2)].people} ocupan la tierra de ${F_BASE[real].name}`); };
     // si eligió otro tamaño de mapa, primero se genera un mundo de ese tamaño
     rebuildWorld(newSeed(), go); // mapa nuevo con el tipo y tamaño elegidos
   });
 }
 // segundo paso: elegir cuál de tus 4 provincias es la capital
+let lastDif = (() => { try { const v = localStorage.getItem('valdmora-dif'); return DIFS[v] ? v : 'medio'; } catch (e) { return 'medio'; } })();
 let lastPace = (() => { try { return localStorage.getItem('coronas-pace') || 'estandar'; } catch (e) { return 'estandar'; } })();
 function showCapPick(pick, onChoose) {
   const ov = document.getElementById('overlay'), opts = capOptions(pick);
