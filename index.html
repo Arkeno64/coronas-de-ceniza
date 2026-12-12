@@ -4148,6 +4148,8 @@ const SAVE = 'coronas-ceniza-v5';
 
 // ---------- Arte del mapa ----------
 const NEWART = typeof NEW_ART !== 'undefined' && NEW_ART; // arte 2D nuevo del mapa (publicado 2026-12-06)
+// mapa ilustrado estilo pergamino (prueba 2026-12-12, referencia de Emiliano): montañas y bosques dibujados, mar verde azulado, fronteras punteadas
+const ILU = NEWART && (() => { try { return localStorage.getItem('valdmora-ilu') !== '0'; } catch (e) { return true; } })();
 // un solo filter por elemento: Safari de iPhone no pinta una imagen con filter dentro de un botón con filter
 if (NEWART) { const st = document.createElement('style'); st.textContent = '#rail{background:rgba(18,13,8,.82);border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.45)}#rail button.picbtn img.pic{filter:saturate(.7) brightness(.88) drop-shadow(0 2px 3px rgba(0,0,0,.7))}#rail button.picbtn:hover img.pic,#rail button.picbtn.on img.pic{filter:drop-shadow(0 2px 3px rgba(0,0,0,.7))}'; document.head.appendChild(st); }
 // relieve sombreado estilo mapa topográfico (sin íconos de montaña)
@@ -4174,15 +4176,15 @@ function relief(b, ids) {
       hv += mm * (0.06 + r1 * 0.38 + r2 * (0.2 + 0.25 * r1) + ridged(qx / 17, qy / 17 + 3) * (0.08 + 0.12 * r2) + ridged(wx / 9 + 1, wy / 9) * 0.02); }
     hgt[i] = hv;
   }
-  const S = 7.5 / RS * (NEWART ? 0.78 : 1); // vista previa: relieve más suave, el terreno queda de fondo
+  const S = 7.5 / RS * (ILU ? 0.4 : NEWART ? 0.78 : 1); // vista previa: relieve más suave, el terreno queda de fondo
   if (NEWART) boxBlur(hgt, GW, GH, 1); // sin grano de un píxel en las montañas
   const lo = hgt.slice(); { const r = Math.max(3, Math.round(10 * RS)); boxBlur(lo, GW, GH, r); }   // relieve medio: los valles quedan en sombra suave
   for (let y = 1; y < GH - 1; y++) for (let x = 1; x < GW - 1; x++) {
     const i = y * GW + x; if (ids[i] < 0) continue;
     const hx = hgt[i + 1] - hgt[i - 1], hy = hgt[i + GW] - hgt[i - GW];
     const sh = Math.max(-0.5, Math.min(0.28, (-hx * 0.8 - hy * 0.6) * S)), sh2 = Math.max(-0.2, Math.min(0.12, (-hx * 0.2 - hy * 0.9) * S * 0.5));
-    const mm = Math.max(0, m[i]), mix = Math.min(0.5, mm * 0.6), j = i * 4;
-    const ash = SEEDS[ids[i]][3] === 'ceniza', st = ash ? [128, 116, 108] : [184, 170, 142];
+    const mm = Math.max(0, m[i]), mix = Math.min(ILU ? 0.3 : 0.5, mm * 0.6), j = i * 4;
+    const ash = SEEDS[ids[i]][3] === 'ceniza', st = ash ? [128, 116, 108] : ILU ? [176, 150, 108] : [184, 170, 142];
     const lift = hgt[i] * (ash ? 6 : 14), cav = Math.max(-0.14, Math.min(0.08, (hgt[i] - lo[i]) * 2.2)), s = sh + sh2 + cav;
     // lado iluminado cálido, sombra fría (como acuarela)
     const warm = s > 0 ? [62, 48, 18] : [0, 0, 0], cool = s < 0 ? [1, 0.97, 0.88] : [1, 1, 1];
@@ -4361,11 +4363,13 @@ function drawBorders(k, vx0, vy0, vx1, vy1) {
   for (const e of BORD) { if (e.x1 < vx0 || e.x0 > vx1 || e.y1 < vy0 || e.y0 > vy1) continue; if (!known(e.a) && !known(e.b)) continue;
     if (e.a === selProv || e.b === selProv) sel.push(e); if (SHARED_SET.has(e)) continue; if (own[e.a] !== own[e.b]) realm.push(e); else inner.push(e); }
   c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
-  c.setLineDash([3.2 / Math.sqrt(k), 2.6 / Math.sqrt(k)]); c.lineWidth = Math.max(0.5, 1.15 / Math.sqrt(k)); c.strokeStyle = 'rgba(58,40,22,0.55)'; for (const e of inner) c.stroke(e.path); c.setLineDash([]);
+  if (ILU) { c.setLineDash([0.01, 3.6 / Math.sqrt(k)]); c.lineWidth = Math.max(0.8, 1.6 / Math.sqrt(k)); c.strokeStyle = 'rgba(246,238,220,0.85)'; for (const e of inner) c.stroke(e.path); c.setLineDash([]); }
+  else { c.setLineDash([3.2 / Math.sqrt(k), 2.6 / Math.sqrt(k)]); c.lineWidth = Math.max(0.5, 1.15 / Math.sqrt(k)); c.strokeStyle = 'rgba(58,40,22,0.55)'; for (const e of inner) c.stroke(e.path); c.setLineDash([]); }
   if (FRONT_WALLS && FW_ZOOM && k >= FW_MINK && wallE.length) { clearTimeout(FW_T0); FW_T0 = setTimeout(() => { BASE.dirty = true; needFrame = true; }, 160); }
   // murallas por provincia (Emiliano 2026-12-09: «por provincia, como antes»): solo en los bordes de provincias amuralladas, con el muro de las ciudades
   if (FRONT_WALLS && !FW_ZOOM && k >= FW_MINK) realmWalls(c, wallE, k); else if (FRONT_WALLS && FW_ZOOM && k >= FW_MINK) realm.push(...wallE.filter(e => own[e.a] !== own[e.b]));
-  { c.lineWidth = Math.max(0.9, 3.2 / Math.sqrt(k)); c.strokeStyle = 'rgba(244,234,208,0.5)'; for (const e of realm) c.stroke(e.path);
+  if (ILU) { c.setLineDash([0.01, 5 / Math.sqrt(k)]); c.lineWidth = Math.max(1.4, 3.4 / Math.sqrt(k)); c.strokeStyle = 'rgba(32,20,10,0.9)'; for (const e of realm) c.stroke(e.path); c.setLineDash([]); }
+  else { c.lineWidth = Math.max(0.9, 3.2 / Math.sqrt(k)); c.strokeStyle = 'rgba(244,234,208,0.5)'; for (const e of realm) c.stroke(e.path);
   c.lineWidth = Math.max(0.6, 1.9 / Math.sqrt(k)); c.strokeStyle = 'rgba(46,30,16,0.9)'; for (const e of realm) c.stroke(e.path); }
   if (sel.length) { c.lineWidth = Math.max(1, 3 / Math.sqrt(k)); c.strokeStyle = '#f1c75b'; for (const e of sel) c.stroke(e.path); }
   c.restore();
@@ -4387,7 +4391,7 @@ function buildArt() {
   for (let y = GH - 1; y >= 0; y--) for (let x = GW - 1; x >= 0; x--) { const i = y * GW + x; if (!dist[i]) continue; let d = dist[i]; if (x < GW - 1) d = Math.min(d, dist[i + 1] + 1); if (y < GH - 1) { d = Math.min(d, dist[i + GW] + 1); if (x < GW - 1) d = Math.min(d, dist[i + GW + 1] + 1.414); if (x > 0) d = Math.min(d, dist[i + GW - 1] + 1.414); } dist[i] = d; }
   const rng = mulberry32(11);
   // tintes del terreno mezclados suavemente entre provincias (a media resolución)
-  const PAINT = { llanura: [224, 205, 146], bosque: [192, 202, 146], montana: [204, 192, 170], colina: [216, 192, 144], costa: [230, 213, 172], ceniza: [146, 132, 122] };
+  const PAINT = ILU ? { llanura: [208, 182, 122], bosque: [150, 148, 92], montana: [150, 122, 84], colina: [190, 160, 104], costa: [214, 192, 140], ceniza: [118, 100, 90] } : { llanura: [224, 205, 146], bosque: [192, 202, 146], montana: [204, 192, 170], colina: [216, 192, 144], costa: [230, 213, 172], ceniza: [146, 132, 122] };
   const hw = NEWART ? GW >> 1 : 1, hh = NEWART ? GH >> 1 : 1, TR = new Float32Array(hw * hh), TG = new Float32Array(hw * hh), TB = new Float32Array(hw * hh), TW = new Float32Array(hw * hh);
   for (let y = 0; y < hh; y++) for (let x = 0; x < hw; x++) { const id = ids[(y * 2) * GW + x * 2], k = y * hw + x; if (id < 0) continue; const t = PAINT[SEEDS[id][3]] || TER[SEEDS[id][3]].tint; TR[k] = t[0]; TG[k] = t[1]; TB[k] = t[2]; TW[k] = 1; }
   if (NEWART) { const r = Math.max(2, Math.round(7 * RS)); for (const A of [TR, TG, TB, TW]) { boxBlur(A, hw, hh, r); boxBlur(A, hw, hh, r); } }
@@ -4397,25 +4401,27 @@ function buildArt() {
   for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
     const i = y * GW + x, j = i * 4, id = ids[i], wx = x / RS, wy = y / RS;
     const n = (vnoise(wx / 50, wy / 50) - 0.5) * 18 + (vnoise(wx / 9, wy / 9) - 0.5) * 7 + (rng() - 0.5) * (NEWART ? 2 : 8);
-    const ex = Math.min(wx, W - wx, wy, H - wy), vig = ex < 50 ? (50 - ex) * 0.6 : 0;
+    const ex = Math.min(wx, W - wx, wy, H - wy), vig = ILU ? (ex < 90 ? (90 - ex) * 0.5 : 0) : ex < 50 ? (50 - ex) * 0.6 : 0;
     let r, g, bl;
     if (id < 0) {
       const d = dist[i] / RS;
       r = 160; g = 184; bl = 176;
-      if (d < 26) { const k = (26 - d) / 26; r += 22 * k; g += 18 * k; bl += 8 * k; }
-      if ((d > 3.2 && d < 4.0) || (d > 8.6 && d < 9.3) || (d > 15.5 && d < 16.1)) { r -= 34; g -= 34; bl -= 26; }
+      if (ILU) { r = 70; g = 128; bl = 130; if (d < 40) { const k = ((40 - d) / 40) ** 1.5; r += 40 * k; g += 34 * k; bl += 18 * k; } if (d < 2.6) { const k = Math.min(1, (2.6 - d) / 1.2); r += (196 - r) * k; g += (186 - g) * k; bl += (160 - bl) * k; } else if (d < 3.6) { r -= 18; g -= 14; bl -= 10; } }
+      else if (d < 26) { const k = (26 - d) / 26; r += 22 * k; g += 18 * k; bl += 8 * k; }
+      if (!ILU && ((d > 3.2 && d < 4.0) || (d > 8.6 && d < 9.3) || (d > 15.5 && d < 16.1))) { r -= 34; g -= 34; bl -= 26; }
       const sk = GEO.sids[i];
       if (sk >= 0 && GEO.sea[sk].lake) { r -= 8; g += 2; bl -= 4; }
       // límites de las zonas de mar: línea punteada tenue
       if (sk >= 0 && d > 6 && ((x < GW - 1 && GEO.sids[i + 1] >= 0 && GEO.sids[i + 1] !== sk) || (y < GH - 1 && GEO.sids[i + GW] >= 0 && GEO.sids[i + GW] !== sk)) && ((x + y) >> 3) % 2 === 0) { r -= 26; g -= 22; bl -= 16; }
       const dk = Math.min(1, d / 240), mo = (vnoise(wx / 160 + 5, wy / 160) - 0.5) * 10;  // mar profundo más oscuro, con manchas suaves
-      if (NEWART) { r -= 30 * dk - mo; g -= 22 * dk - mo; bl -= 8 * dk - mo * 0.6; }
+      if (ILU) { r -= 26 * dk - mo; g -= 30 * dk - mo; bl -= 22 * dk - mo * 0.6; const pp = (vnoise(wx / 3, wy / 3) - 0.5) * 9; r += pp; g += pp; bl += pp; } else if (NEWART) { r -= 30 * dk - mo; g -= 22 * dk - mo; bl -= 8 * dk - mo * 0.6; }
     } else {
       const t = TER[SEEDS[id][3]].tint, tr = tintAt(x, y, TR);
       if (tr < 0 || !NEWART) { r = t[0]; g = t[1]; bl = t[2]; } else { r = tr; g = tintAt(x, y, TG); bl = tintAt(x, y, TB); }
       // aguadas de acuarela: el color se enfría o se calienta en manchas grandes
       const w1 = vnoise(wx / 140 + 13, wy / 140 + 2) - 0.5, w2 = vnoise(wx / 70 + 31, wy / 70 + 7) - 0.5;
       if (NEWART) { r += w1 * 16 + w2 * 6; g += w1 * 6 + w2 * 10; bl -= w1 * 6 - w2 * 4; }
+      if (ILU) { const pp = (vnoise(wx / 2.6, wy / 2.6) - 0.5) * 12 + (vnoise(wx / 11 + 5, wy / 11) - 0.5) * 10; r += pp; g += pp * 0.95; bl += pp * 0.8; }
     }
     if (NEWART) { const st = vnoise(wx / 320 + 70, wy / 320 + 40); if (st > 0.58) { const k = (st - 0.58) * 32; r -= k; g -= k * 1.05; bl -= k * 1.3; } } // manchas de pergamino viejo
     b[j] = r + n - vig; b[j + 1] = g + n - vig; b[j + 2] = bl + n * 0.8 - vig; b[j + 3] = 255;
@@ -4616,6 +4622,42 @@ function buildSprites() {
     g.strokeStyle = ash ? 'rgba(30,22,18,0.6)' : 'rgba(90,71,50,0.55)'; g.lineWidth = 1.1; g.beginPath(); ridge.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke();
   };
   S.peak = []; for (let v = 0; v < 8; v++) S.peak.push(mkSprite(96, 84, (g, w, h) => peak(g, w, h, v < 5, false)));
+  // estilo pergamino ilustrado: picos marrones con cara iluminada ocre, cara en sombra con estrías y contorno de tinta
+  const peakIlu = (g, w, h, ash, multi) => {
+    const by = h - 3, tops = multi ? 2 + Math.floor(R() * 2) : 1, cols = ash ? { lit: ['#a69688', '#6a5a52'], sh: ['#4a3e3a', '#221a18'], ink: '#1a1210' } : { lit: ['#d9b57a', '#8c6538'], sh: ['#6e4a2a', '#2e1d10'], ink: '#24160a' };
+    const pk = [[w * 0.5, 0, (0.8 + R() * 0.12) * (by - 4)]]; if (multi) { pk.push([w * (R() < 0.5 ? 0.27 : 0.73), 0, (0.4 + R() * 0.15) * (by - 4)]); if (tops > 2) pk.push([w * (pk[1][0] < w / 2 ? 0.74 : 0.26), 0, (0.32 + R() * 0.12) * (by - 4)]); } pk.forEach(q => q[1] = by - q[2]);
+    pk.sort((a, b) => b[2] - a[2]); // los bajos se dibujan después (delante)
+    pk.reverse();
+    const order = pk.slice().sort((a, b) => a[2] - b[2]).reverse(); // primero el más alto (atrás)
+    for (let [sx, sy, hh] of order) {
+      const ra = 0.8 + R() * 0.22, room = Math.min(sx - 3, w - sx - 3); if (hh * ra > room) { hh = room / ra; sy = by - hh; }
+      const half = hh * ra, x0 = sx - half, x1 = sx + half;
+      const side = (ax, ay, bx, byy, n, j) => { const out = []; for (let i = 1; i < n; i++) { const t = i / n; out.push([ax + (bx - ax) * t + (R() - 0.5) * w * 0.035, ay + (byy - ay) * t + (R() - 0.5) * h * j]); } return out; };
+      const left = side(x0, by, sx, sy, 11, 0.075), right = side(sx, sy, x1, by, 11, 0.075);
+      const sil = [[x0, by], ...left, [sx, sy], ...right, [x1, by]];
+      const rx = sx + half * (0.05 + R() * 0.25), ridge = [[sx, sy]]; for (let i = 1; i <= 5; i++) { const t = i / 5; ridge.push([sx + (rx - sx) * t + (R() - 0.5) * w * 0.05, sy + (by - sy) * t]); }
+      const silP = () => { g.beginPath(); sil.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); };
+      const shP = () => { g.beginPath(); g.moveTo(sx, sy); right.forEach(p => g.lineTo(p[0], p[1])); g.lineTo(x1, by); for (let i = ridge.length - 1; i >= 0; i--) g.lineTo(ridge[i][0], ridge[i][1]); g.closePath(); };
+      let gr = g.createLinearGradient(0, sy, 0, by); gr.addColorStop(0, cols.lit[0]); gr.addColorStop(1, cols.lit[1]); silP(); g.fillStyle = gr; g.fill();
+      gr = g.createLinearGradient(sx, sy, x1, by); gr.addColorStop(0, cols.sh[0]); gr.addColorStop(1, cols.sh[1]); shP(); g.fillStyle = gr; g.fill();
+      // estrías: en la sombra oscuras, en la luz finas y cálidas
+      g.save(); silP(); g.clip(); g.lineWidth = 1.1;
+      for (let i = 0; i < 14; i++) { const lt = R() < 0.45, t = R(), px = lt ? x0 + (sx - x0) * (0.25 + t * 0.75) : sx + (x1 - sx) * t * 0.9, py = sy + (by - sy) * (0.12 + R() * 0.5);
+        g.strokeStyle = lt ? 'rgba(120,84,44,0.45)' : 'rgba(20,12,6,0.5)'; g.beginPath(); g.moveTo(px, py); g.quadraticCurveTo(px + (lt ? -2 : 2), py + (by - py) * 0.5, px + (lt ? -3 : 4) + R() * 3, by); g.stroke(); }
+      g.fillStyle = 'rgba(250,232,190,0.35)'; g.beginPath(); g.moveTo(sx, sy); left.slice(-3).reverse().forEach(p => g.lineTo(p[0] + 3, p[1] + 2)); g.lineTo(sx + 1, sy + (by - sy) * 0.35); g.closePath(); g.fill();
+      g.restore();
+      g.strokeStyle = cols.ink; g.lineWidth = 1.8; silP(); g.stroke();
+      g.lineWidth = 1.1; g.strokeStyle = 'rgba(30,18,8,0.7)'; g.beginPath(); ridge.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke();
+    }
+    // el pie se funde con el suelo (sin línea recta abajo)
+    { g.globalCompositeOperation = 'destination-out'; const fg = g.createLinearGradient(0, by - h * 0.2, 0, by); fg.addColorStop(0, 'rgba(0,0,0,0)'); fg.addColorStop(1, 'rgba(0,0,0,0.85)'); g.fillStyle = fg; g.fillRect(0, by - h * 0.2, w, h * 0.2 + 3); }
+    // pie de la montaña: sombra suave
+    g.globalCompositeOperation = 'destination-over'; g.beginPath(); g.ellipse(w * 0.52, by, w * 0.48, h * 0.06, 0, 0, 7); g.fillStyle = 'rgba(50,34,18,0.28)'; g.fill(); g.globalCompositeOperation = 'source-over';
+  };
+  if (ILU) {
+    S.peak = []; for (let v = 0; v < 10; v++) S.peak.push(mkSprite(300, 192, (g) => { g.scale(2, 2); peakIlu(g, 150, 96, false, v >= 4); }));
+    S.ash = []; for (let v = 0; v < 4; v++) S.ash.push(mkSprite(300, 180, (g) => { g.scale(2, 2); peakIlu(g, 150, 90, true, v >= 2); }));
+  }
   S.ash = []; for (let v = 0; v < 4; v++) S.ash.push(mkSprite(96, 80, (g, w, h) => peak(g, w, h, false, true)));
   S.volc = []; for (let v = 0; v < 2; v++) S.volc.push(mkSprite(96, 90, (g, w, h) => {
     peak(g, w, h, false, true);
@@ -4631,11 +4673,18 @@ function buildSprites() {
     g.strokeStyle = 'rgba(100,78,48,0.35)'; g.lineWidth = 1; for (let x = mx + 6; x < 74; x += 5) { g.beginPath(); g.moveTo(x, h - 3); g.lineTo(x - 4, top + 8 + (x - mx) * 0.2); g.stroke(); } g.restore();
     g.strokeStyle = 'rgba(90,70,44,0.75)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(4, h - 3); g.bezierCurveTo(18, top + 4, mx - 10, top, mx, top); g.bezierCurveTo(mx + 14, top, 66, top + 8, 76, h - 3); g.stroke();
   }));
+  if (ILU) S.hill = Array.from({ length: 4 }, () => mkSprite(80, 40, (g, w, h) => {
+    const top = 10 + R() * 8, mx = 30 + R() * 20, path = () => { g.beginPath(); g.moveTo(4, h - 3); g.bezierCurveTo(16, top + 6, mx - 12, top, mx, top); g.bezierCurveTo(mx + 14, top, 64, top + 10, 76, h - 3); g.closePath(); };
+    let gr = g.createLinearGradient(0, top, 0, h); gr.addColorStop(0, 'rgba(206,172,116,0.85)'); gr.addColorStop(1, 'rgba(160,124,76,0)'); path(); g.fillStyle = gr; g.fill();
+    g.save(); path(); g.clip(); g.fillStyle = 'rgba(70,46,24,0.5)'; g.beginPath(); g.moveTo(mx, top); g.bezierCurveTo(mx + 14, top, 64, top + 10, 76, h - 3); g.lineTo(mx + 2, h); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(40,24,10,0.45)'; g.lineWidth = 1; for (let x = mx + 4; x < 74; x += 4) { g.beginPath(); g.moveTo(x, h - 3); g.lineTo(x - 3, top + 6 + (x - mx) * 0.25); g.stroke(); } g.restore();
+    g.strokeStyle = 'rgba(44,28,14,0.7)'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(10, h - 8); g.bezierCurveTo(16, top + 6, mx - 12, top, mx, top); g.bezierCurveTo(mx + 14, top, 64, top + 10, 76, h - 3); g.stroke();
+  }));
   S.reed = [mkSprite(24, 20, (g) => { g.strokeStyle = 'rgba(46,34,20,0.7)'; g.lineWidth = 1.4; for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(12 + i * 2, 19); g.quadraticCurveTo(12 + i * 3, 10, 12 + i * 4.5, 3); g.stroke(); } })];
   // vista previa: árboles y rocas renderizados de los modelos 3D (Stylized Nature MegaKit, CC0)
   if (NEWART && typeof TREEIMG !== 'undefined') { const by = {}; for (const [k, w, h, src] of TREEIMG) { // terreno en segundo plano: menos saturación y contraste; 3 tonos de verde (amarillento, normal, azulado)
       const tones = k === 'oak' || k === 'pine' || k === 'bush' ? [-24, -12, 2] : [0], cs = tones.map(() => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }), im = new Image();
-      im.onload = () => { cs.forEach((c, i) => { const g = c.getContext('2d'); g.filter = `saturate(${k === 'rock' ? 0.75 : 0.55}) contrast(0.74) brightness(1.13) hue-rotate(${tones[i]}deg)`; g.drawImage(im, 0, 0); g.filter = 'none'; }); TT.clear(); TT_KEY = ''; }; im.src = src; (by[k] || (by[k] = [])).push(...cs); }
+      im.onload = () => { cs.forEach((c, i) => { const g = c.getContext('2d'); g.filter = ILU ? `saturate(${k === 'rock' ? 0.7 : 0.62}) contrast(1.08) brightness(0.8) sepia(0.18) hue-rotate(${tones[i]}deg)` : `saturate(${k === 'rock' ? 0.75 : 0.55}) contrast(0.74) brightness(1.13) hue-rotate(${tones[i]}deg)`; g.drawImage(im, 0, 0); g.filter = 'none'; }); TT.clear(); TT_KEY = ''; }; im.src = src; (by[k] || (by[k] = [])).push(...cs); }
     if (by.oak) S.oak = by.oak; if (by.pine) S.pine = by.pine; if (by.dead) S.dead = by.dead; if (by.rock) S.rock = by.rock; if (by.bush) S.bush = by.bush; Object.assign(SPR_H, { oak: 12, pine: 12.5, dead: 11, rock: 5, bush: 4.5 }); }
   SPR = S;
 }
@@ -4646,7 +4695,7 @@ function buildTerrain() {
   const rng = mulberry32(17), ter = id => id >= 0 && id < NL ? SEEDS[id][3] : null;
   const onLand = (x, y) => provAt(x, y) >= 0;
   const clearOf = (x, y) => { const id = provAt(x, y); if (id < 0) return false; const s = SEEDS[id]; const r = s[5] ? 40 : s[9] ? 30 : 15; return Math.hypot(x - s[1], (y - s[2]) * 1.2) > r; };
-  const put = (kind, x, y, sc, lod) => { if (kind === 'peak' || kind === 'hill' || kind === 'ash') return; const arr = SPR[kind], spr = arr[Math.floor(rng() * arr.length)]; const h = SPR_H[kind] * sc, w = h * spr.width / spr.height; TERR.push({ spr, x, y, w, h, lod, flip: rng() < 0.5 }); };
+  const put = (kind, x, y, sc, lod) => { if (!ILU && (kind === 'peak' || kind === 'hill' || kind === 'ash')) return; const arr = SPR[kind], spr = arr[Math.floor(rng() * arr.length)]; const h = SPR_H[kind] * sc, w = h * spr.width / spr.height; TERR.push({ spr, x, y, w, h, lod, flip: rng() < 0.5 }); };
   // bosques: masas densas en provincias de bosque, sotos en el resto
   const grid = new Map(), cell = 5;
   const free = (x, y, d) => { const gx = Math.floor(x / cell), gy = Math.floor(y / cell); for (let yy = gy - 2; yy <= gy + 2; yy++) for (let xx = gx - 2; xx <= gx + 2; xx++) { const L = grid.get(xx + yy * 4096); if (L) for (const [px, py] of L) if ((px - x) ** 2 + ((py - y) * 1.4) ** 2 < d * d) return false; } return true; };
@@ -4686,18 +4735,18 @@ function buildTerrain() {
   const pkFree = (x, y, d) => placedPk.every(([px, py]) => Math.abs(px - x) > d || Math.abs(py - y) > d * 0.55);
   for (const r of ridges) {
     const A = Array.isArray(r[0]) ? r[0] : [SEEDS[r[0]][1], SEEDS[r[0]][2]], B = Array.isArray(r[1]) ? r[1] : [SEEDS[r[1]][1], SEEDS[r[1]][2]];
-    const L = Math.hypot(B[0] - A[0], B[1] - A[1]), nx = -(B[1] - A[1]) / L, ny = (B[0] - A[0]) / L, steps = Math.ceil(L / 7);
+    const L = Math.hypot(B[0] - A[0], B[1] - A[1]), nx = -(B[1] - A[1]) / L, ny = (B[0] - A[0]) / L, steps = Math.ceil(L / (ILU ? 10 : 7));
     for (let i = 0; i <= steps; i++) {
       const t = i / steps, wob = (fbm(A[0] / 40 + t * 3, A[1] / 40) - 0.5) * 30;
       const mid = Math.sin(t * Math.PI);
       for (const side of [0, 1, -1]) {
-        if (side && rng() < 0.45) continue;
-        const off = side * (9 + rng() * 6);
+        if (side && rng() < (ILU ? 0.6 : 0.45)) continue;
+        const off = side * (ILU ? 13 + rng() * 9 : 9 + rng() * 6);
         const x = A[0] + (B[0] - A[0]) * t + nx * (wob + off), y = A[1] + (B[1] - A[1]) * t + ny * (wob + off) * 0.7;
         const id = provAt(x, y); if (id < 0 || !clearOf(x, y)) continue;
         const T = ter(id); if (T !== 'montana' && T !== 'colina') continue;
-        const sc = (T === 'colina' ? 0.55 : 0.75 + mid * 0.45) * (side ? 0.72 : 1) * (0.85 + rng() * 0.3);
-        if (!pkFree(x, y, 12 * sc)) continue;
+        const sc = (T === 'colina' ? 0.55 : 0.75 + mid * 0.45) * (side ? 0.72 : 1) * (0.85 + rng() * 0.3) * (ILU && T !== 'colina' ? 1.45 : 1);
+        if (!pkFree(x, y, (ILU ? 12 : 12) * sc)) continue;
         placedPk.push([x, y]); put(T === 'colina' ? 'hill' : 'peak', x, y + 4, T === 'colina' ? sc * 1.6 : sc, side ? 1 : 0);
       }
     }
@@ -4706,8 +4755,8 @@ function buildTerrain() {
   for (let t = 0; t < 60000 * MS * MS; t++) {
     const x = rng() * W, y = rng() * H, id = provAt(x, y); if (id < 0 || !clearOf(x, y)) continue;
     const T = ter(id);
-    if (T === 'montana' && pkFree(x, y, 13) && rng() < 0.5) { placedPk.push([x, y]); put('peak', x, y + 4, 0.55 + rng() * 0.3, 1); }
-    else if (T === 'colina' && pkFree(x, y, 15) && free(x, y, 7)) { placedPk.push([x, y]); put('hill', x, y + 3, 0.9 + rng() * 0.5, 0); }
+    if (T === 'montana' && pkFree(x, y, ILU ? 30 : 13) && rng() < (ILU ? 0.1 : 0.5)) { placedPk.push([x, y]); put(ILU && rng() < 0.6 ? 'hill' : 'peak', x, y + 4, ILU ? 0.9 + rng() * 0.4 : 0.55 + rng() * 0.3, 1); }
+    else if (T === 'colina' && pkFree(x, y, ILU ? 30 : 15) && free(x, y, 7)) { placedPk.push([x, y]); put('hill', x, y + 3, 0.9 + rng() * 0.5, 0); }
     else if (T === 'ceniza' && pkFree(x, y, 16)) { placedPk.push([x, y]); const r = rng(); put(r < 0.08 ? 'volc' : r < 0.55 ? 'ash' : 'dead', x, y + 3, r < 0.55 ? 0.55 + rng() * 0.35 : 1, r < 0.2 ? 0 : 1); }
   }
   TERR.sort((a, b) => a.y - b.y);
@@ -5705,7 +5754,7 @@ function baseLayer(k, s, lw, lod, isc, pol) {
   const nf = needFrame; needFrame = false;
   ctx = B.g;
   try {
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#a3b8ad'; ctx.fillRect(0, 0, W2, H2);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = ILU ? '#3e6d70' : '#a3b8ad'; ctx.fillRect(0, 0, W2, H2);
     ctx.setTransform(s, 0, 0, s, -x0 * s, -y0 * s);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(tintCv, 0, 0, W, H);
     const vx0 = x0 - 20, vy0 = y0 - 20, vx1 = x0 + W2 / s + 20, vy1 = y0 + H2 / s + 20;
@@ -5788,6 +5837,8 @@ function render() {
     const fz = tier === 1 ? fsz * 1.3 : tier === 3 ? fsz * 0.85 : p.capital ? fsz * 1.18 : p.city ? fsz * 1.06 : fsz, ly = mini ? p.y - 2 - cityR(p) * CITY_SCALE * (p.capital ? 0.8 : 0.7) - 8 * Math.pow(k, 0.4) / k : p.y - (p.capital ? 22 : p.city ? 17 : 14) * Math.pow(k, 0.4) / k * 1.0;
     ctx.font = `${fz}px "IM Fell English SC", Georgia, serif`;
     if (tier === 1) capRibbon(ctx, p, p.x, ly, fz);
+    else if (tier === 2 && ILU) label(ctx, p.name, p.x, ly, fz * 1.06, '$px "IM Fell English SC", Georgia, serif', 0.3, 'rgba(28,17,8,0.92)', '#f4e7c6');
+    else if (tier === 3 && ILU) label(ctx, p.name, p.x, ly, fz, '$px "IM Fell English SC", Georgia, serif', 0.28, 'rgba(28,17,8,0.8)', '#e6d6b0');
     else if (tier === 2) label(ctx, p.name, p.x, ly, fz, '$px "IM Fell English SC", Georgia, serif', 0.34, 'rgba(250,242,222,0.96)', '#1e140a');
     else if (tier === 3) label(ctx, p.name, p.x, ly, fz, '$px "IM Fell English SC", Georgia, serif', 0.3, 'shadow:rgba(42,33,24,0.55)', '#3b2e20');
     else label(ctx, p.name, p.x, ly, fz, '$px "IM Fell English SC", Georgia, serif', 0.3, 'rgba(238,226,198,0.92)', '#2a1d10');
@@ -6389,7 +6440,7 @@ function decor(k = 1) {
   for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 - Math.PI / 2, L = k % 2 ? 22 : 36, wd = k % 2 ? 4 : 6; c.beginPath(); c.moveTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L); c.lineTo(cx + Math.cos(a + Math.PI / 2) * wd, cy + Math.sin(a + Math.PI / 2) * wd); c.lineTo(cx + Math.cos(a - Math.PI / 2) * wd, cy + Math.sin(a - Math.PI / 2) * wd); c.closePath(); k % 2 ? c.stroke() : c.fill(); }
   c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = '13px "IM Fell English SC", Georgia, serif'; c.fillText('N', cx, cy - 40);
   c.restore();
-  c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(44,60,62,0.7)';
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = ILU ? 'rgba(222,234,222,0.6)' : 'rgba(44,60,62,0.7)';
   const sea = (t, x, y, sz, rot) => { c.save(); c.translate(x, y); if (rot) c.rotate(rot); c.font = `italic ${sz}px "IM Fell English", Georgia, serif`; if (NEWART) { c.letterSpacing = (sz * 0.18).toFixed(2) + 'px'; c.globalAlpha = 0.75; } c.fillText(t, 0, 0); c.restore(); };
   if (k >= 0.55) { const fz = Math.min(NEWART ? 32 : 26, (NEWART ? 19 : 15) / Math.pow(k, 0.5)); for (const z of SEAZ) if (known(z.id)) sea(z.name, z.x, provAt(z.x, z.y - 14) >= 0 ? z.y : z.y - 14, fz, 0); }
   else { sea('Océano del Ocaso', 50, 1050, 44, -Math.PI / 2); sea('Mar de Sal', 1600, 1760, 40); sea('Mares Grises', 1580, 90, 40); sea('Mar del Alba', 2950, 1300, 32, Math.PI / 2); }
