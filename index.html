@@ -4584,7 +4584,11 @@ function buildTerrain() {
   const rng = mulberry32(17), ter = id => id >= 0 && id < NL ? SEEDS[id][3] : null;
   const onLand = (x, y) => provAt(x, y) >= 0;
   const clearOf = (x, y) => { const id = provAt(x, y); if (id < 0) return false; const s = SEEDS[id]; const r = s[5] ? 40 : s[9] ? 30 : 15; return Math.hypot(x - s[1], (y - s[2]) * 1.2) > r; };
-  const put = (kind, x, y, sc, lod) => { if (!ILU && (kind === 'peak' || kind === 'hill' || kind === 'ash')) return; const arr = SPR[kind], spr = arr[Math.floor(rng() * arr.length)]; const h = SPR_H[kind] * sc, w = h * spr.width / spr.height; TERR.push({ spr, x, y, w, h, lod, flip: rng() < 0.5 }); };
+  const put = (kind, x, y, sc, lod) => { if (!ILU && (kind === 'peak' || kind === 'hill' || kind === 'ash')) return; let arr = SPR[kind], spr = arr[Math.floor(rng() * arr.length)]; let h = SPR_H[kind] * sc, w = h * spr.width / spr.height;
+    // montañas junto al mar (Emiliano 2026-12-12): ninguna pisa el agua; con láminas de acantilado, las de la orilla se vuelven acantilados
+    if (ILU && (kind === 'peak' || kind === 'ash' || kind === 'volc' || kind === 'hill')) { const wet = (dx, dy) => provAt(x + dx, y + dy) < 0;
+      if (wet(-w * 0.42, -1) || wet(w * 0.42, -1) || wet(0, 1.5) || wet(-w * 0.28, -h * 0.3) || wet(w * 0.28, -h * 0.3)) return;
+      if (SPR.cliff && kind !== 'hill' && (wet(0, 8) || wet(-w * 0.6, 0) || wet(w * 0.6, 0))) { arr = SPR.cliff; spr = arr[Math.floor(rng() * arr.length)]; h = SPR_H.cliff * sc; w = h * spr.width / spr.height; } } TERR.push({ spr, x, y, w, h, lod, flip: rng() < 0.5 }); };
   // bosques: masas densas en provincias de bosque, sotos en el resto
   const grid = new Map(), cell = 5;
   const free = (x, y, d) => { const gx = Math.floor(x / cell), gy = Math.floor(y / cell); for (let yy = gy - 2; yy <= gy + 2; yy++) for (let xx = gx - 2; xx <= gx + 2; xx++) { const L = grid.get(xx + yy * 4096); if (L) for (const [px, py] of L) if ((px - x) ** 2 + ((py - y) * 1.4) ** 2 < d * d) return false; } return true; };
