@@ -248,6 +248,10 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #ttip{position:fixed;z-index:40;pointer-events:none;width:230px;background:#120e0a;border:1px solid var(--gold-dim);border-radius:6px;padding:8px 10px;font-size:12.5px;line-height:1.35;color:var(--parch);box-shadow:0 6px 18px rgba(0,0,0,.6)}
 #ttip b{display:block;color:var(--gold);font-family:var(--f-title);font-weight:400;font-size:15px;margin-bottom:3px}
 #ttip .tc{display:flex;flex-wrap:wrap;gap:2px 8px;margin-top:5px}
+#obj{position:absolute;left:max(12px,env(safe-area-inset-left,0px));top:118px;z-index:5;width:min(310px,calc(100% - 90px));padding:7px 12px 9px;color:var(--parch);font-size:13px;line-height:1.38}#obj .tuth{display:flex;align-items:center;gap:8px}#obj .tuth b{font-family:var(--f-title);color:var(--gold);font-size:13px;letter-spacing:.02em;flex:1}#obj .tutmin{background:none;border:0;color:var(--parch-dim);cursor:pointer;font-size:13px;padding:0 3px}#obj .ot{font-weight:700;margin-top:3px}#obj .pbar{display:block;height:5px;margin:5px 0 2px;background:rgba(0,0,0,.45);border-radius:3px;overflow:hidden}#obj .pbar i{display:block;height:100%;background:linear-gradient(90deg,#b98a3a,#f1c75b)}#obj small{color:var(--parch-dim);font-size:11.5px;display:block}#obj .tutf{margin-top:6px}#obj .ghost{padding:3px 10px;font-size:12.5px}#obj.done .pbar i{background:linear-gradient(90deg,#5d8c3c,#8fc36a)}
+.tutpulse{animation:tutPulse 1.1s ease-in-out infinite;position:relative;z-index:2}@keyframes tutPulse{0%,100%{box-shadow:0 0 0 2px rgba(241,199,91,.95),0 0 6px 2px rgba(241,199,91,.55)}50%{box-shadow:0 0 0 3px rgba(255,226,140,1),0 0 18px 6px rgba(241,199,91,.85)}}
+.toast.tip{border-left-color:#7fb3d0;max-width:340px}.toast.tip b{color:var(--gold)}
+.objend{text-align:left;margin:10px 0 4px;max-width:620px;font-size:13px}.objend h3{font-size:14px;margin:0 0 6px;color:var(--gold)}.objend li{margin:3px 0;list-style:none}.objend .shield{display:inline-block;width:12px;height:15px;vertical-align:-2px;margin-right:5px}.objend .ok{color:#8fc36a}
 #tut{position:absolute;left:max(12px,env(safe-area-inset-left,0px));top:118px;z-index:5;width:min(310px,calc(100% - 90px));padding:8px 12px 10px;color:var(--parch);font-size:13px;line-height:1.38}#tut .tuth{display:flex;align-items:center;gap:8px}#tut .tuth b{font-family:var(--f-title);color:var(--gold);font-size:14px;letter-spacing:.02em}.tutdots{display:flex;gap:4px;flex:1}.tutdots i{width:8px;height:8px;border-radius:50%;border:1px solid var(--gold-dim);background:rgba(0,0,0,.35)}.tutdots i.ok{background:#8fc36a;border-color:#8fc36a}.tutdots i.cur{background:var(--gold);border-color:var(--gold);box-shadow:0 0 6px rgba(241,199,91,.7)}#tut .tutmin,#tut .tutx{background:none;border:0;color:var(--parch-dim);cursor:pointer;font-size:13px;padding:0 3px}#tut .tutmin:hover,#tut .tutx:hover{color:var(--gold)}#tut .tutt{font-size:15px;font-weight:700;margin-top:4px}#tut p{margin:4px 0 6px;color:#e9dcbd}#tut p b{color:var(--gold)}.tutf{display:flex;align-items:center;justify-content:space-between;gap:8px}.tutf small{color:var(--parch-dim);font-size:12px}.tutf .ic{width:14px;height:14px;vertical-align:-3px;margin-left:3px}.tutf .btn,.tutf .ghost{padding:4px 12px;font-size:13px}.tutf .btn{background:linear-gradient(#f0cf7c,#b98a3a);color:#24190b;border:1px solid #6a4a1a;font-weight:700;border-radius:4px;cursor:pointer}#tut .tutnote{display:block;margin-top:6px;color:var(--parch-dim);font-size:11.5px}
 #rankBadge{position:absolute;left:max(12px,env(safe-area-inset-left,0px));top:70px;z-index:5;display:flex;align-items:center;gap:6px;padding:4px 12px 4px 8px;border:0;color:var(--parch)}
 #rankBadge .star{color:var(--gold);font-size:18px;line-height:1}#rankBadge b{font-family:var(--f-title);font-weight:400;font-size:17px;color:#fff3d6}#rankBadge small{font-size:12px;color:var(--parch-dim)}
@@ -808,6 +812,7 @@ a.ylogo:hover{color:#fff}a.ylogo:hover::after{background:#d8ff70}
   </header>
   <button id="rankBadge" class="frame" title="Ranking y victoria"></button>
   <div id="tut" class="frame" hidden></div>
+  <div id="obj" class="frame" hidden></div>
   <div id="feed" aria-live="polite"></div>
   <nav id="rail" class="frame" aria-label="Paneles">
     <button data-tab="provincias" title="Tus provincias: construir y entrenar" aria-label="Provincias"><svg class="ic"><use href="#i-castle"/></svg></button>
@@ -2176,7 +2181,7 @@ function stepCombat(dt) {
       const sB = (fb === p.owner ? power(uB, uA, 'def', fb) * defMult(p) : power(uB, uA, 'atk', fb, sea) * (fa === p.owner ? 1 : defMult(p, fb) * 0.5 + 0.5)) * vetOf(B);
       const K = 0.065 * dt * rnd(0.85, 1.15), mA = 0.4 + 0.6 * moraleOf(A), mB = 0.4 + 0.6 * moraleOf(B);
       const eA = fa !== p.owner && p.b.muro ? 1 + 0.1 * engAt(pid, fa) * (has(fa, 'u_mart') ? 2 : 1) : 1, eB = fb !== p.owner && p.b.muro ? 1 + 0.1 * engAt(pid, fb) * (has(fb, 'u_mart') ? 2 : 1) : 1;
-      const kB = applyDamage(B, sA * mA * eA * K, sea), kA = applyDamage(A, sB * mB * eB * K, sea); giveXp(A, kB); giveXp(B, kA);
+      const kB = applyDamage(B, sA * mA * eA * K, sea), kA = applyDamage(A, sB * mB * eB * K, sea); giveXp(A, kB); giveXp(B, kA); if (state.obj) { objKill(fa, fb, kB); objKill(fb, fa, kA); }
       fought = true;
       battleTick('p' + pid, p, fa, fb, (kA || 0) + (kB || 0), count(uA) + count(uB), p.x, p.y, false, A.concat(B));
       if (!p.battle || state.time - p.battle > 6) {
@@ -2193,7 +2198,7 @@ function stepCombat(dt) {
       const A = list.filter(a => a.f === att), uA = sumU(A), K = 0.065 * dt * rnd(0.85, 1.15);
       const sA = power(uA, null, 'atk', att, false) * vetOf(A) * (0.4 + 0.6 * moraleOf(A)) * (p.b.muro ? 1 + 0.1 * engAt(pid, att) : 1);
       const kA = applyDamage(A, garOf(p) * GAR_ATK * defMult(p) * K) || 0, kG = Math.min(p.gar, sA * K / GAR_DEF);
-      p.gar = Math.max(0, garOf(p) - kG); giveXp(A, kG); p.siege = null;
+      p.gar = Math.max(0, garOf(p) - kG); giveXp(A, kG); if (state.obj) objKill(att, p.owner, kG); p.siege = null;
       battleTick('p' + pid, p, att, p.owner, kA + kG, count(uA) + garOf(p), p.x, p.y, false, A);
       if (!p.battle || state.time - p.battle > 6) addLog(`La milicia de ${p.name} resiste a ${fname(att)}.`, 'me', [att, p.owner]);
       p.battle = state.time; continue;
@@ -2214,7 +2219,7 @@ function stepCombat(dt) {
     const b = state.armies.find(x => x.id === a.meet); if (!b) { a.meet = null; continue; }
     done.add(a.id); done.add(b.id);
     const K = 0.065 * dt * rnd(0.85, 1.15), sA = power(a.u, b.u, 'atk', a.f) * vetOf([a]) * (0.4 + 0.6 * (a.mor ?? 1)), sB = power(b.u, a.u, 'atk', b.f) * vetOf([b]) * (0.4 + 0.6 * (b.mor ?? 1));
-    const kB = applyDamage([b], sA * K) || 0, kA = applyDamage([a], sB * K) || 0; giveXp([a], kB); giveXp([b], kA);
+    const kB = applyDamage([b], sA * K) || 0, kA = applyDamage([a], sB * K) || 0; giveXp([a], kB); giveXp([b], kA); if (state.obj) { objKill(a.f, b.f, kB); objKill(b.f, a.f, kA); }
     const A = P(a.from), B = P(a.to), near = (a.from < a.to ? a.prog : 1 - a.prog) < 0.5 ? P(Math.min(a.from, a.to)) : P(Math.max(a.from, a.to));
     const [x, y] = armyPos(a);
     battleTick('m' + Math.min(a.id, b.id) + '-' + Math.max(a.id, b.id), near.sea ? (A.sea ? B : A) : near, a.f, b.f, kA + kB, count(a.u) + count(b.u), x, y, true, [a, b]);
@@ -2267,7 +2272,7 @@ function capture(p, f) {
   }
   const old = p.owner; p.owner = f; ROADV++; p.siege = null; p.queue = []; p.pop = Math.max(1, (p.pop ?? popInit(p)) * 0.75); p.b.muro = Math.max(0, p.b.muro - 1); p.wallDmg = wallMax(p); p.breach = p.b.muro > 0; p.b.prod = Math.max(0, p.b.prod - 1); state.dirty = true;
   if (isCity(p) && old !== 'neutral') { p.roadAt = state.time + 48; if (isHuman(f)) addLog(`Construyendo los caminos de ${p.name}: 2 días antes de cualquier otra obra.`, '', f); }
-  addLog(`${F[f].name} toma ${p.name}${old === 'neutral' ? '' : ' de ' + F[old].name}.`, '', { [f]: 'good', [old]: 'bad' }); sagaEvent('take', f, old, p);
+  addLog(`${F[f].name} toma ${p.name}${old === 'neutral' ? '' : ' de ' + F[old].name}.`, '', { [f]: 'good', [old]: 'bad' }); sagaEvent('take', f, old, p); objTake(f, old);
   if (p.capital && old !== 'neutral') addLog(`¡Cae la capital ${p.name}! El estandarte de ${F[old].name} arde.`, 'me', { [f]: 'good', [old]: 'bad' });
 }
 function mergeIdle() {
@@ -2712,6 +2717,7 @@ function diplomacyTick() {
         let thr = PA.warTh * (late ? 0.8 : 1), pr = 0.035 * PA.agr * (late ? 3 : 1) * (kin(a, b) ? 0.3 : 1) * (b === pl ? 1 : 0.5);
         if (PA.vulture && busyB) { thr *= 0.75; pr *= 3; }
         if (PA.valc && P(VALCORONA).owner === b) { thr *= 0.85; pr *= 2; }
+        if (objFoe(a, b)) { thr *= 0.85; pr *= 2.5; } // persigue su objetivo secreto
         const allyAtWar = FIDS.some(g => g !== a && g !== b && state.factions[g].alive && rel(a, g).st === 'alianza' && rel(g, b).st === 'guerra');
         if (PA.joins) pr *= allyAtWar ? 6 : 0.2;
         if (PA.crusade) pr *= 0.4;
@@ -3025,7 +3031,7 @@ function aiArmies(f) {
           if (canAttack(f, pr)) {
             const D = defenseAt(pr, f) - (claimed.get(n) || 0) * 0.8;
             const need = Math.max(0, D) * care + 3, fr = d === 0 ? frFor(n) : frFor(-1);
-            if (pw * fr > need) { const val = (pr.capital ? V.cap : 1) + (pr.ruin ? 0.5 : 0) + (pr.owner === 'neutral' ? V.neu : 0) + (DEPOSITS[n] ? V.dep : 0) + (n === VALCORONA ? V.valc || 0 : 0) + (pr.owner === 'umbral' ? V.umbral || 0 : 0) + (pr.coast ? V.coast || 0 : 0); const sc = val / (Math.max(0, D) + 5) / (d + 1); if (!best || sc > best.sc) best = { id: n, sc, fr }; }
+            if (pw * fr > need) { const val = (pr.capital ? V.cap : 1) + (pr.ruin ? 0.5 : 0) + (pr.owner === 'neutral' ? V.neu : 0) + (DEPOSITS[n] ? V.dep : 0) + (n === VALCORONA ? V.valc || 0 : 0) + (pr.owner === 'umbral' ? V.umbral || 0 : 0) + (pr.coast ? V.coast || 0 : 0) + objVal(f, pr); const sc = val / (Math.max(0, D) + 5) / (d + 1); if (!best || sc > best.sc) best = { id: n, sc, fr }; }
           } else q.push(n);
         }
       }
@@ -3087,6 +3093,7 @@ function checkEnd() {
   if (!state.factions[pl].alive) return state.over = { win: false, why: 'Tu reino ha caído. Otros escribirán la crónica de Valdmora.' };
   const why = { conquista: 'Todas las capitales del mundo ondean tu estandarte. Victoria por conquista.', corona: `Te coronan en Valcorona. Gobiernas ${owned(pl).length} de ${NL} provincias. Victoria por la corona.`, ceniza: 'La ceniza cubre Valdmora. Nadie recuerda ya el Pacto.' };
   const mine = victoryOf(pl); if (mine) return state.over = { win: true, why: why[mine], path: mine };
+  { const w = objWinner(); if (w) return state.over = w === pl ? { win: true, path: 'objetivo', why: `Cumpliste tu objetivo secreto: ${objTitle(pl)}. Victoria por objetivo.` } : { win: false, path: 'objetivo', why: `${F[w].name} cumplió su objetivo secreto: ${objTitle(w)}. Victoria por objetivo para ellos.` }; }
   for (const f of FIDS) {
     if (f === pl || !state.factions[f].alive) continue;
     const v = victoryOf(f);
@@ -3135,7 +3142,7 @@ function stepSim(playerAI = false, move = true) {
   T.auto = (T.auto ?? 1) - dt; if (T.auto <= 0) { T.auto += 1; for (const h of humanList()) autoManage(h); }
   if (mpMode() === 'teams' && !state.teamWar && state.time >= 24) teamWar();
   T.raid = (T.raid ?? 12) - dt; if (T.raid <= 0) { T.raid += 12; neutralRaids(); }
-  T.check -= dt; if (T.check <= 0) { T.check += 1; calcHops(); mergeIdle(); aiEngines(); closeBattles(); sagaTick(); checkEnd(); }
+  T.check -= dt; if (T.check <= 0) { T.check += 1; calcHops(); mergeIdle(); aiEngines(); closeBattles(); sagaTick(); objTick(); checkEnd(); }
 }
 
 // ---------- Multijugador: partida con varios humanos ----------
@@ -3260,6 +3267,149 @@ function tutTarget(f) {
   }
   return -1;
 }
+// ---------- Objetivos secretos estilo TEG (Emiliano 2026-12-12): cada reino recibe uno al azar; cumplirlo da la victoria desde el día 10 ----------
+const OBJ_DAY = 10, OBJ_COMUN = 0.45;
+// Regiones con nombre (como los continentes del TEG): se reparten las provincias de tierra en 4 a 7 zonas contiguas
+const REG_NAMES = { N: 'las Marcas del Norte', S: 'los Llanos del Sur', E: 'los Confines del Este', O: 'las Costas del Oeste', NE: 'las Cumbres del Nordeste', NO: 'los Bosques del Noroeste', SE: 'las Tierras del Sudeste', SO: 'los Valles del Sudoeste', C: 'el Corazón de Valdmora' };
+function objRegions() {
+  const L = state.provs.filter(p => !p.sea), n = L.length; if (!n) return null;
+  let K = Math.max(4, Math.min(8, Math.round(n / 35)));
+  const d2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+  // k-medias sobre el mapa: semillas repartidas (la más al noroeste y luego la más lejana) y 10 vueltas de ajuste
+  let seeds = [L.reduce((m, p) => p.x + p.y < m.x + m.y ? p : m, L[0])].map(p => ({ x: p.x, y: p.y }));
+  while (seeds.length < K) { let best = null, bd = -1; for (const p of L) { const d = Math.min(...seeds.map(s => d2(p, s))); if (d > bd) { bd = d; best = p; } } seeds.push({ x: best.x, y: best.y }); }
+  const of = new Array(NL).fill(-1);
+  const assign = () => { for (const p of L) { let bk = 0, bd = Infinity; seeds.forEach((s, k) => { const d = d2(p, s); if (d < bd) { bd = d; bk = k; } }); of[p.id] = bk; } };
+  for (let it = 0; it < 10; it++) { assign(); seeds = seeds.map((s, k) => { const m = L.filter(p => of[p.id] === k); return m.length ? { x: m.reduce((a, p) => a + p.x, 0) / m.length, y: m.reduce((a, p) => a + p.y, 0) / m.length } : s; }); }
+  // zonas muy chicas (islas sueltas): se suman a la vecina más cercana
+  for (let pass = 0; pass < K; pass++) { assign(); const sz = seeds.map((s, k) => L.filter(p => of[p.id] === k).length), k = sz.findIndex(v => v < n / K * 0.4); if (k < 0 || seeds.length <= 4) break; seeds.splice(k, 1); K--; }
+  assign();
+  // nombres por rumbo desde el centro del mapa
+  const mx = L.reduce((a, p) => a + p.x, 0) / n, my = L.reduce((a, p) => a + p.y, 0) / n, span = Math.max(...L.map(p => Math.hypot(p.x - mx, p.y - my)));
+  const used = new Set(), names = [];
+  const cen = seeds.map((s, k) => { const m = L.filter(p => of[p.id] === k); return m.length ? { x: m.reduce((a, p) => a + p.x, 0) / m.length, y: m.reduce((a, p) => a + p.y, 0) / m.length } : s; });
+  const order = cen.map((c, k) => k).sort((a, b) => Math.hypot(cen[a].x - mx, cen[a].y - my) - Math.hypot(cen[b].x - mx, cen[b].y - my));
+  for (const k of order) {
+    const c = cen[k], dx = c.x - mx, dy = c.y - my, r = Math.hypot(dx, dy) / span, ang = Math.atan2(-dy, dx) * 180 / Math.PI;
+    const oct = ['E', 'NE', 'N', 'NO', 'O', 'SO', 'S', 'SE'][((Math.round(ang / 45) % 8) + 8) % 8];
+    const four = ['E', 'N', 'O', 'S'][((Math.round(ang / 90) % 4) + 4) % 4];
+    const tries = r < 0.28 ? ['C', oct, four] : [oct, four, 'C', 'N', 'S', 'E', 'O', 'NE', 'NO', 'SE', 'SO'];
+    let nm = tries.find(t => !used.has(t)) || Object.keys(REG_NAMES).find(t => !used.has(t)); used.add(nm); names[k] = REG_NAMES[nm];
+  }
+  return { names, of };
+}
+const regOf = id => state.regs && id < NL ? state.regs.of[id] : -1;
+const regIds = r => state.provs.filter(p => regOf(p.id) === r).map(p => p.id);
+const objName = f => F[f] ? F[f].name : f;
+const foreignCaps = f => state.provs.filter(p => p.capital && p.owner === f && !(state.home[f] || []).includes(p.id)).length;
+const OBJ_KINDS = ['destruir', 'origen', 'capitales', 'region', 'mar', 'fundador', 'constructor', 'umbral', 'valcorona'];
+function objAssign() {
+  const realms = FIDS.filter(f => f !== 'umbral' && state.factions[f].alive && owned(f).length);
+  state.home = {}; for (const f of FIDS) state.home[f] = owned(f).map(p => p.id);
+  state.regs = objRegions(); state.obj = {};
+  const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const coast = state.provs.filter(p => p.coast && !p.sea).length, caps = state.provs.filter(p => p.capital).length;
+  const S = Math.max(0.7, Math.min(1.5, NL / 110)); // números según el tamaño del mapa
+  const near = (f, g) => { const a = P((state.home[f] || [0])[0]), b = P((state.home[g] || [0])[0]); return Math.hypot(a.x - b.x, a.y - b.y); };
+  let deck = shuf(OBJ_KINDS); const taken = new Set();
+  for (const f of shuf(realms)) {
+    const others = realms.filter(g => g !== f);
+    const make = k => {
+      if (k === 'destruir') { const t = shuf(others).find(g => !Object.values(state.obj).some(o => o.k === 'destruir' && o.t === g)); return t && { k, t }; }
+      if (k === 'origen') { const [a, b] = others.slice().sort((x, y) => near(f, x) - near(f, y)).slice(0, 4).sort(() => Math.random() - 0.5); return a && b && { k, a, b, ids: state.home[a].concat(state.home[b]) }; }
+      if (k === 'capitales') return caps >= 5 && { k, n: caps >= 8 ? 3 : 2 };
+      if (k === 'region') { if (!state.regs) return null; const home = regOf(state.home[f][0]), size = r => regIds(r).length;
+        const rs = state.regs.names.map((_, r) => r).filter(r => r !== home && size(r) >= 6 && size(r) <= Math.max(26, NL * 0.3)).sort((x, y) => size(x) - size(y));
+        const r = rs.length ? rs[Math.floor(Math.random() * Math.min(3, rs.length))] : null; return r != null && { k, r, extra: 4 }; }
+      if (k === 'mar') return coast >= 24 && { k, n: Math.max(10, Math.min(30, Math.round(coast * 0.22))), s: 4 };
+      if (k === 'fundador') return { k, n: Math.round(9 * S) };
+      if (k === 'constructor') return { k, w: 2, s: 1 };
+      if (k === 'umbral') return state.factions.umbral && state.factions.umbral.alive && { k, kill: Math.round(60 * S), p: 3 };
+      if (k === 'valcorona') return f !== 'aldric' && P(VALCORONA).owner !== f && { k, al: 2, h: 72 };
+      return null;
+    };
+    let o = null;
+    for (const k of deck.filter(k => !taken.has(k)).concat(deck)) { o = make(k); if (o) break; }
+    if (!o) o = { k: 'comun' };
+    taken.add(o.k); if (taken.size >= deck.length) { taken.clear(); deck = shuf(OBJ_KINDS); }
+    o.c = { kill: 0, tk: 0 }; state.obj[f] = o;
+  }
+}
+// texto del objetivo
+function objTitle(f, o = state.obj && state.obj[f]) {
+  if (!o) return '';
+  switch (o.k) {
+    case 'destruir': return `Destruir a ${objName(o.t)}`;
+    case 'origen': return `Conquistar las tierras de origen de ${objName(o.a)} y ${objName(o.b)}`;
+    case 'capitales': return `Tener ${o.n} capitales ajenas`;
+    case 'region': return `Dominar ${state.regs.names[o.r]} y ${o.extra} provincias más fuera de ella`;
+    case 'mar': return `Señor del mar: ${o.n} provincias costeras y ${o.s} astilleros`;
+    case 'fundador': return `Fundador: tener ${o.n} ciudades`;
+    case 'constructor': return `Constructor: ${o.w} maravillas y ${o.s} súper obra`;
+    case 'umbral': return `Azote de Umbral: matar ${o.kill} soldados de Umbral y quitarle ${o.p} provincias`;
+    case 'valcorona': return `Rey de Valcorona: tener Valcorona 3 días seguidos con ${o.al} aliados`;
+    default: return `Objetivo común: dominar el ${Math.round(OBJ_COMUN * 100)} % del mapa`;
+  }
+}
+// progreso: { v, max, txt, done }
+function objProg(f) {
+  const o = state.obj && state.obj[f]; if (!o) return null;
+  const mine = owned(f), cnt = fn => mine.filter(fn).length, pc = (v, m) => ({ v: Math.min(v, m), max: m });
+  switch (o.k) {
+    case 'destruir': { const n = owned(o.t).length, h = (state.home[o.t] || []).length || 4; return { v: o.ok ? h : Math.max(0, h - Math.min(h, n)), max: h, txt: o.ok ? `${objName(o.t)} cayó por tu mano` : `Le quedan ${n} provincias`, done: !!o.ok }; }
+    case 'origen': { const v = o.ids.filter(id => P(id).owner === f).length; return { ...pc(v, o.ids.length), txt: `${v} de ${o.ids.length} provincias`, done: v >= o.ids.length }; }
+    case 'capitales': { const v = foreignCaps(f); return { ...pc(v, o.n), txt: `${v} de ${o.n} capitales`, done: v >= o.n }; }
+    case 'region': { const ids = regIds(o.r), v = ids.filter(id => P(id).owner === f).length, x = cnt(p => regOf(p.id) !== o.r); return { v: v + Math.min(x, o.extra), max: ids.length + o.extra, txt: `${v} de ${ids.length} en la región · ${Math.min(x, o.extra)} de ${o.extra} afuera`, done: v >= ids.length && x >= o.extra }; }
+    case 'mar': { const v = cnt(p => p.coast), s = cnt(p => (p.b.puerto || 0) > 0); return { v: Math.min(v, o.n) + Math.min(s, o.s), max: o.n + o.s, txt: `${v} de ${o.n} costeras · ${s} de ${o.s} astilleros`, done: v >= o.n && s >= o.s }; }
+    case 'fundador': { const v = cnt(isCity); return { ...pc(v, o.n), txt: `${v} de ${o.n} ciudades`, done: v >= o.n }; }
+    case 'constructor': { const w = mine.reduce((a, p) => a + WONDERS.filter(k => p.b[k]).length, 0), s = cnt(p => p.b.supermuro || p.b.supercuartel || p.b.superastillero); return { v: Math.min(w, o.w) + Math.min(s, o.s), max: o.w + o.s, txt: `${w} de ${o.w} maravillas · ${s} de ${o.s} súper obra`, done: w >= o.w && s >= o.s }; }
+    case 'umbral': { const k = Math.floor(o.c.kill), t = o.c.tk; return { v: Math.min(k, o.kill) / o.kill * 10 + Math.min(t, o.p) / o.p * 10, max: 20, txt: `${k} de ${o.kill} soldados · ${t} de ${o.p} provincias`, done: k >= o.kill && t >= o.p }; }
+    case 'valcorona': { const al = FIDS.filter(g => g !== f && state.factions[g].alive && rel(f, g).st === 'alianza').length, held = P(VALCORONA).owner === f && al >= o.al ? state.time - (o.since ?? state.time) : 0;
+      return { v: (P(VALCORONA).owner === f ? 1 : 0) + Math.min(al, o.al) + Math.min(held, o.h) / o.h * 3, max: 1 + o.al + 3, txt: `Valcorona ${P(VALCORONA).owner === f ? '✓' : '✗'} · ${al} de ${o.al} aliados · ${Math.floor(held / 24)} de 3 días`, done: held >= o.h }; }
+    default: { const n = Math.ceil(NL * OBJ_COMUN), v = mine.length; return { ...pc(v, n), txt: `${v} de ${n} provincias`, done: v >= n }; }
+  }
+}
+// cada hora: cuenta Valcorona, cambia al objetivo común si el suyo ya no se puede cumplir y avisa cuando alguien está cerca
+function objTick() {
+  if (!state.obj) return;
+  for (const f in state.obj) {
+    const o = state.obj[f]; if (!state.factions[f] || !state.factions[f].alive) continue;
+    if (o.k === 'valcorona') { const al = FIDS.filter(g => g !== f && state.factions[g].alive && rel(f, g).st === 'alianza').length; if (P(VALCORONA).owner === f && al >= o.al) { if (o.since == null) o.since = state.time; } else o.since = null; }
+    const lost = (o.k === 'destruir' && !o.ok && !state.factions[o.t].alive) || (o.k === 'umbral' && !state.factions.umbral.alive && !objProg(f).done);
+    if (lost) { const was = objTitle(f, o); state.obj[f] = { k: 'comun', was, c: o.c }; if (isHuman(f)) { addLog(`Tu objetivo secreto ya no se puede cumplir (${was}). Pasas al objetivo común: ${objTitle(f)}.`, 'bad', f); if (typeof toast === 'function' && f === state.player) toast('Tu objetivo secreto cambió al objetivo común.', 'bad'); } continue; }
+    if (!isHuman(f) && !o.warn && state.time >= (OBJ_DAY - 2) * 24) { const g = objProg(f); if (g && (g.v / g.max >= 0.75 || g.max - g.v <= 1)) { o.warn = 1; addLog(`Los espías avisan: ${objName(f)} está cerca de cumplir su objetivo secreto.`, 'bad'); } }
+  }
+}
+// ganchos del combate y de las capturas
+function objKill(f, victim, n) { const o = state.obj && state.obj[f]; if (o && victim === 'umbral' && n > 0) o.c.kill += n; }
+function objTake(f, old) {
+  if (!state.obj) return; const o = state.obj[f];
+  if (o && old === 'umbral') o.c.tk++;
+  if (old !== 'neutral' && old !== f && !owned(old).length) for (const g in state.obj) { const q = state.obj[g]; if (q.k === 'destruir' && q.t === old && g === f) q.ok = 1; }
+}
+const objOpen = () => !!state.obj && state.time >= (OBJ_DAY - 1) * 24;
+function objWinner() { // primero el jugador, después los demás
+  if (!objOpen()) return null;
+  const fs = Object.keys(state.obj).filter(f => state.factions[f] && state.factions[f].alive).sort((a, b) => isHuman(b) - isHuman(a));
+  for (const f of fs) { const g = objProg(f); if (g && g.done) return f; }
+  return null;
+}
+// la IA persigue su objetivo: más valor a las provincias que le sirven
+function objVal(f, pr) {
+  const o = state.obj && state.obj[f]; if (!o) return 0;
+  switch (o.k) {
+    case 'destruir': return pr.owner === o.t ? 1.2 : 0;
+    case 'origen': return o.ids.includes(pr.id) ? 1.2 : 0;
+    case 'capitales': return pr.capital && pr.owner !== 'neutral' ? 1 : 0;
+    case 'region': return regOf(pr.id) === o.r ? 1 : 0;
+    case 'mar': return pr.coast ? 0.6 : 0;
+    case 'umbral': return pr.owner === 'umbral' ? 1.2 : 0;
+    case 'valcorona': return pr.id === VALCORONA ? 2 : 0;
+    case 'comun': return 0.2;
+    default: return 0;
+  }
+}
+const objFoe = (f, g) => { const o = state.obj && state.obj[f]; return !!o && ((o.k === 'destruir' && o.t === g) || (o.k === 'origen' && (o.a === g || o.b === g)) || (o.k === 'valcorona' && P(VALCORONA).owner === g)); };
 /*LOGIC-END*/
 
 var NEW_ART = true;
@@ -5717,6 +5867,14 @@ function baseLayer(k, s, lw, lod, isc, pol) {
   } finally { ctx = CTX0; }
   B.dirty = needFrame; needFrame = needFrame || nf;
 }
+// contorno del objetivo secreto (Ver en el mapa): encima de la niebla, para que se vea la región entera
+function drawObjHl(k, vx0, vy0, vx1, vy1) {
+  if (!OBJ_HL || !BORD.length) return; const c = ctx, hl = [];
+  for (const e of BORD) { if (e.x1 < vx0 || e.x0 > vx1 || e.y1 < vy0 || e.y0 > vy1) continue; if (OBJ_HL.has(e.a) !== OBJ_HL.has(e.b)) hl.push(e); }
+  c.save(); c.lineCap = 'round'; c.lineJoin = 'round'; c.setLineDash([7 / Math.sqrt(k), 4 / Math.sqrt(k)]);
+  c.lineWidth = Math.max(1.6, 5 / Math.sqrt(k)); c.strokeStyle = 'rgba(30,18,6,0.85)'; for (const e of hl) c.stroke(e.path);
+  c.lineWidth = Math.max(1, 3 / Math.sqrt(k)); c.strokeStyle = '#ffd86b'; for (const e of hl) c.stroke(e.path); c.restore();
+}
 function render() {
   cityBudget = 3; // pintar pocas ciudades nuevas por cuadro para no trabar el zoom
   needFrame = false;
@@ -5736,6 +5894,7 @@ function render() {
   if (!pol) { drawAmbientSea(k, performance.now() / 1000, vx0, vy0, vx1, vy1); decor(k); }
   drawSharedWalls(k, vx0, vy0, vx1, vy1);
   drawFog(ctx, W, H);
+  drawObjHl(k, vx0, vy0, vx1, vy1);
   const ARM = visArmies();
   // caminos de los ejércitos
   for (const a of ARM) {
@@ -6753,12 +6912,12 @@ cv.addEventListener('contextmenu', e => {
   if (dest >= 0) { if (selGroup.length) sendGroup(dest, e.shiftKey || chainMode); else sendTo(mineSel, dest, e.shiftKey || chainMode); }
 });
 let previewDest = -2, previewPath = null;
-function toast(text, cls = '', snd = true) {
+function toast(text, cls = '', snd = true, ms = 6000) {
   const box = document.getElementById('feed'); const el = document.createElement('div');
   el.className = 'toast ' + cls; el.textContent = text; box.appendChild(el);
   if (snd && cls === 'bad') SND.play('error');
   while (box.children.length > 3) box.firstChild.remove();
-  setTimeout(() => el.remove(), 6000);
+  setTimeout(() => el.remove(), ms);
 }
 window.addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input,textarea')) return;
@@ -6776,6 +6935,7 @@ const TUT = [
   { k: 'build', t: () => (tutCap() || {}).b?.mercado ? 'Mejora tu mercado' : 'Construye un mercado', h: () => 'En tu capital pulsa Construir y elige Mercado: +3 de oro cada 6 h por nivel. Los mercados solo van en ciudades.', rw: { oro: 150, madera: 100 } },
   { k: 'tech', t: () => 'Empieza una investigación', h: () => { const a = techAdvice(state.player); return `Abre Investigación (la probeta, a la derecha).${a ? ` El erudito recomienda <b>${esc(TECH[a.k].n)}</b>: ${esc(a.why)}.` : ''}`; }, rw: { grano: 60, hierro: 60 } },
   { k: 'conq', t: () => state.tut.target >= 0 ? `Conquista ${P(state.tut.target).name}` : 'Conquista una aldea', h: () => 'Pulsa Mostrar: se elige el ejército más cercano que puede ganar. Haz clic en la aldea para marchar, vence a su guarnición y espera a que termine el asedio.', rw: { oro: 100, madera: 60, piedra: 40 } },
+  { k: 'obj', t: () => state.obj && state.obj[state.player] ? 'Conoce tu objetivo secreto' : 'Conoce cómo se gana', h: () => state.obj && state.obj[state.player] ? `Pulsa Mostrar: el ranking muestra los caminos a la victoria y tu objetivo secreto. Si lo cumples, ganas desde el día ${OBJ_DAY}. Cada reino tiene el suyo y no sabes cuál es.` : 'Pulsa Mostrar: el ranking muestra los caminos a la victoria y cuánto te falta para cada uno.', rw: { oro: 80, grano: 60 } },
 ];
 const rwTxt = rw => Object.keys(rw).map(k => `+${rw[k]} ${RES_N[k].toLowerCase()}`).join(', ');
 function tutCmd(c) {
@@ -6804,6 +6964,7 @@ function tutGo() {
   if (st.k === 'rec' || st.k === 'build') { selProv = cap.id; selArmy = -1; cityTab = st.k; centerOn(cap.x, cap.y); }
   else if (st.k === 'split') { const a = state.armies.filter(x => x.f === me && x.at !== null).sort((x, y) => (y.at === cap.id) - (x.at === cap.id) || count(y.u) - count(x.u))[0]; if (a) { selArmy = a.id; selProv = -1; centerOn(P(a.at).x, P(a.at).y); } }
   else if (st.k === 'tech') { tab = 'investigacion'; }
+  else if (st.k === 'obj') { tab = 'ranking'; T.did.obj = 1; tutCheck(); }
   else if (st.k === 'conq' && T.target >= 0) { const t = P(T.target), d = x => Math.hypot(P(x.at).x - t.x, P(x.at).y - t.y); const gar = defInfo(t, me).gar, ap = x => power(x.u, null, 'atk', me, false) * (0.4 + 0.6 * (x.mor ?? 1)), all = state.armies.filter(x => x.f === me && x.at !== null && count(x.u) >= 1); const a = all.filter(x => ap(x) >= gar * 1.1).sort((x, y) => d(x) - d(y))[0] || all.sort((x, y) => ap(y) - ap(x))[0]; /* el más cercano que pueda ganar */ if (a) { selArmy = a.id; selProv = -1; } centerOn(t.x, t.y); }
   SND.play('click'); renderPanel();
 }
@@ -6816,6 +6977,97 @@ function tutRender() {
     <div class="tutt">${esc(st.t())}</div>${T.min ? '' : T.ask ? `<p>¿Saltar el tutorial? Los otros reinos empiezan a reclutar ya.</p><div class="tutf"><button class="btn" data-tut="skip">Saltar</button><button class="ghost" data-tut="stay">Seguir</button></div>`
     : `<p>${st.h()}</p><div class="tutf"><small>Premio: ${Object.keys(st.rw).map(k => `${ico(k)}${st.rw[k]}`).join(' ')}</small><button class="btn" data-tut="go">Mostrar</button></div>${tutHold() ? `<small class="tutnote">Los otros reinos no reclutan hasta que termines (o hasta el día ${TUT_DAYS}).</small>` : ''}`}`;
   if (el.__h !== html) { el.__h = html; el.innerHTML = html; }
+}
+// ---------- Objetivo secreto: tarjeta, ranking y revelación al final ----------
+let OBJ_HL = null;
+function objHlSet(f) {
+  const o = state.obj && state.obj[f]; if (!o) return null;
+  if (o.k === 'region') return new Set(regIds(o.r));
+  if (o.k === 'origen') return new Set(o.ids);
+  if (o.k === 'destruir') return new Set(owned(o.t).map(p => p.id));
+  if (o.k === 'valcorona') return new Set([VALCORONA]);
+  return null;
+}
+function objRender() {
+  const el = document.getElementById('obj'); if (!el) return;
+  const me = state && state.player, o = state && state.obj && state.obj[me];
+  const on = !!(playing && o && !NET && !state.over && !(state.tut && !state.tut.done) && !(state.capWait && state.capWait.length));
+  el.hidden = !on;
+  if (!on) { if (OBJ_HL) { OBJ_HL = null; BASE.dirty = true; needFrame = true; } return; }
+  const g = objProg(me), open = objOpen(), min = o.min ?? (innerWidth < 700), hl = !!objHlSet(me);
+  const note = g.done ? (open ? '¡Cumplido!' : `Cumplido. Ganas al llegar el día ${OBJ_DAY} si lo mantienes.`) : open ? 'Si lo cumples, ganas la partida.' : `Si lo cumples, ganas desde el día ${OBJ_DAY}.`;
+  const html = `<div class="tuth"><b>Objetivo secreto</b><button class="tutmin" data-obj="min" title="${min ? 'Desplegar' : 'Plegar'}">${min ? '▸' : '▾'}</button></div><div class="ot">${esc(objTitle(me))}</div><span class="pbar"><i style="width:${Math.round(Math.min(1, g.v / g.max) * 100)}%"></i></span>${min ? '' : `<small>${esc(g.txt)}</small><small>${note} Cada reino tiene el suyo, en secreto.</small>${hl ? `<div class="tutf"><button class="ghost" data-obj="hl">${OBJ_HL ? 'Ocultar en el mapa' : 'Ver en el mapa'}</button></div>` : ''}`}`;
+  el.classList.toggle('done', !!g.done);
+  if (el.__h !== html) { el.__h = html; el.innerHTML = html; }
+}
+document.getElementById('obj').addEventListener('click', e => {
+  const b = e.target.closest('[data-obj]'), o = state.obj && state.obj[state.player]; if (!b || !o) return;
+  if (b.dataset.obj === 'min') o.min = !(o.min ?? (innerWidth < 700));
+  else if (b.dataset.obj === 'hl') {
+    OBJ_HL = OBJ_HL ? null : objHlSet(state.player);
+    if (OBJ_HL && OBJ_HL.size) { const ps = [...OBJ_HL].map(P); centerOn(ps.reduce((a, p) => a + p.x, 0) / ps.length, ps.reduce((a, p) => a + p.y, 0) / ps.length); }
+    BASE.dirty = true; needFrame = true;
+  }
+  SND.play('click'); objRender(); renderBar();
+});
+function objRankHtml() {
+  const me = state.player, o = state.obj && state.obj[me]; if (!o) return '';
+  const g = objProg(me);
+  return `<h4>Tu objetivo secreto</h4><div class="vic"><div class="vt"><span>${esc(objTitle(me))}${g.done ? ' ✓' : ''}</span></div><span class="pbar"><i style="width:${Math.round(Math.min(1, g.v / g.max) * 100)}%"></i></span><small class="hint">${esc(g.txt)}</small></div>
+  <p class="hint">Cumplirlo da la victoria desde el día ${OBJ_DAY}. Cada reino tiene su propio objetivo y no sabes cuál es. Si el tuyo ya no se puede cumplir, pasas al objetivo común: dominar el ${Math.round(OBJ_COMUN * 100)} % del mapa.</p>`;
+}
+function objEndHtml() {
+  if (!state.obj) return '';
+  const fs = Object.keys(state.obj).sort((a, b) => (b === state.player) - (a === state.player));
+  return `<div class="objend"><h3>Los objetivos secretos</h3><ul>${fs.map(f => { const g = objProg(f), dead = !state.factions[f].alive; return `<li><span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span><b>${esc(F[f].name)}${f === state.player ? ' (tú)' : ''}</b>: ${esc(objTitle(f))} · ${g.done ? '<span class="ok">✓ cumplido</span>' : dead ? 'cayó' : esc(g.txt)}</li>`; }).join('')}</ul></div>`;
+}
+// ---------- Tutorial: el botón que hay que tocar titila ----------
+let TUT_PEL = null;
+function tutPulse() {
+  const T = state && state.tut, st = T && !T.done && TUT[T.i];
+  let el = null;
+  if (playing && st && !T.min && !T.ask && !NET && !(state.capWait && state.capWait.length)) {
+    const q = s => document.querySelector(s);
+    if (st.k === 'rec') el = q('#sel [data-act="rec"]:not([disabled])') || q('[data-act="rec"]:not([disabled])') || q('[data-act="ctab"][data-t="rec"]:not([disabled])');
+    else if (st.k === 'build') el = q('[data-act="build"][data-k="mercado"]:not([disabled])') || q('[data-act="ctab"][data-t="build"]');
+    else if (st.k === 'split') el = q('button[data-act="split"]:not([disabled])');
+    else if (st.k === 'tech') el = tab === 'investigacion' ? q('.sugbtn:not([disabled])') || q('[data-act="tech"]:not([disabled])') : q('#rail button[data-tab="investigacion"]');
+    else if (st.k === 'obj') el = q('#rankBadge');
+    if (!el && st.k !== 'conq') el = q('#tut [data-tut="go"]');
+  }
+  if (el === TUT_PEL && (!el || el.classList.contains('tutpulse'))) return;
+  if (TUT_PEL) TUT_PEL.classList.remove('tutpulse');
+  TUT_PEL = el; if (el) el.classList.add('tutpulse');
+}
+// ---------- Consejos de primera vez (una sola vez por dispositivo, solo con el tutorial activado) ----------
+const TIPS = {
+  batalla: () => 'Primera batalla. Gana quien conserva más fuerza. Puedes mandar refuerzos a la misma provincia o pulsar Retirada (pierdes un 10 %). La moral baja lejos de tu territorio.',
+  asedio: () => 'Tu primer asedio. Vencida la milicia, la provincia cae cuando se completa el asedio. Las máquinas de asedio lo aceleran y el campamento come grano.',
+  asediado: p => `Asedian ${p.name}. Manda un ejército a romper el asedio antes de que termine; las murallas lo hacen más lento.`,
+  muro: () => 'Murallas enemigas. Tu ejército tiene que derribarlas antes de entrar; las máquinas de asedio ayudan mucho.',
+  guerra: g => `Estás en guerra con ${F[g].name}. En Reinos puedes buscar aliados o, más adelante, proponer la paz.`,
+  hambre: () => 'Te queda grano para menos de un día y tus tropas comen cada hora. Sube la producción o compra grano en el mercado.',
+  umbral: () => 'La Hueste de Umbral está en tu frontera. No negocia, y si llega al 35 % del mapa pierden todos los reinos.',
+  lleno: () => 'Tu almacén está lleno y lo que sobra se pierde. Gasta en obras y tropas o construye Almacenes.',
+};
+let TIP_T = -1, TIP_SEEN = null;
+function tipsCheck() {
+  if (!playing || !state || !state.tut || NET || state.over || Math.floor(state.time) === TIP_T) return;
+  TIP_T = Math.floor(state.time);
+  if (!TIP_SEEN) { try { TIP_SEEN = JSON.parse(localStorage.getItem('vm_tips') || '{}'); } catch (e) { TIP_SEEN = {}; } }
+  const me = state.player, fs = state.factions[me], seen = k => TIP_SEEN[k];
+  let k = null, arg;
+  if (!seen('batalla') && Object.values(state.btl || {}).some(b => b.f && b.f[me])) k = 'batalla';
+  else if (!seen('asedio') && state.provs.some(p => p.siege && p.siege.f === me)) k = 'asedio';
+  else if (!seen('asediado') && (arg = state.provs.find(p => p.owner === me && p.siege && p.siege.f !== me && p.siege.f !== 'neutral'))) k = 'asediado';
+  else if (!seen('muro') && state.armies.some(a => a.f === me && a.atWall != null && a.at === null && a.to === a.atWall)) k = 'muro';
+  else if (!seen('guerra') && (arg = FIDS.find(g => g !== me && g !== 'umbral' && state.factions[g].alive && rel(me, g).st === 'guerra'))) k = 'guerra';
+  else if (!seen('umbral') && me !== 'umbral' && state.provs.some(p => p.owner === 'umbral' && GEO.adj[p.id].some(n => n < NL && P(n).owner === me))) k = 'umbral';
+  else if (!seen('hambre')) { const i = income(me).grano; if (i < 0 && fs.res.grano < -i * 24) k = 'hambre'; }
+  if (!k && !seen('lleno') && resFull(me) >= 0.98) k = 'lleno';
+  if (!k) return;
+  TIP_SEEN[k] = 1; try { localStorage.setItem('vm_tips', JSON.stringify(TIP_SEEN)); } catch (e) {}
+  toast('Consejo · ' + TIPS[k](arg), 'tip', false, 15000);
 }
 document.getElementById('tut').addEventListener('click', e => {
   const b = e.target.closest('[data-tut]'), T = state.tut; if (!b || !T) return;
@@ -6868,9 +7120,10 @@ function renderBar() {
   document.querySelectorAll('#speed button').forEach(b => b.classList.toggle('on', +b.dataset.s === state.speed));
   spBar();
   { const r = ranking(), i = r.findIndex(x => x.f === me); const rb = document.getElementById('rankBadge'); if (rb) rb.innerHTML = `<span class="star">★</span><b>${i + 1}.º</b><small>${r[i] ? r[i].pts : 0} prestigio · 1.º ${esc(F[r[0].f].name.split(' ').pop())}</small>`;  // las notificaciones van siempre debajo del ranking
-    tutRender(); const tu = document.getElementById('tut');
+    tutRender(); objRender(); tutPulse(); tipsCheck(); const tu = document.getElementById('tut'), ob = document.getElementById('obj');
     if (tu && !tu.hidden && tu.offsetParent && rb && rb.offsetHeight) { const t = Math.round(rb.getBoundingClientRect().bottom - tu.offsetParent.getBoundingClientRect().top + 8) + 'px'; if (tu.style.top !== t) tu.style.top = t; }
-    const above = tu && !tu.hidden && tu.offsetHeight ? tu : rb;
+    if (ob && !ob.hidden && ob.offsetParent && rb && rb.offsetHeight) { const t = Math.round(rb.getBoundingClientRect().bottom - ob.offsetParent.getBoundingClientRect().top + 8) + 'px'; if (ob.style.top !== t) ob.style.top = t; }
+    const above = tu && !tu.hidden && tu.offsetHeight ? tu : ob && !ob.hidden && ob.offsetHeight ? ob : rb;
     const fd = document.getElementById('feed'); if (above && fd && above.offsetHeight) { const t = Math.round(above.getBoundingClientRect().bottom - fd.offsetParent.getBoundingClientRect().top + 8) + 'px'; if (fd.style.top !== t) fd.style.setProperty('top', t, 'important'); } }
   { const tb = document.querySelector('#rail button[data-tab="investigacion"]'); if (tb) { const idle = canStudy(state.factions[me]); tb.classList.toggle('nudge', idle); tb.title = idle ? 'Investigación · sin estudio en curso, mira la sugerencia' : 'Investigación'; } }
   const np = myProposals().length; const badge = document.getElementById('rbadge'); badge.hidden = !np; badge.textContent = np;
@@ -6903,7 +7156,7 @@ function spBar() {
   b.title = busy ? 'El turno se está resolviendo' : `Pasan ${state.opt.turnH || 6} horas (1 turno) y el reloj se vuelve a pausar (Enter)`;
 }
 function setSpeed(s) { if (spTurns()) { toast('Partida por turnos: el reloj avanza al pulsar «Terminar turno».', 'bad'); return; } if (NET && NET.speedOk && !NET.speedOk()) { toast(NET.role === 'turns' ? 'En las partidas por turnos el reloj avanza al cerrar cada turno.' : 'Solo el anfitrión controla la velocidad.', 'bad'); return; } if (NET && state.capWait && state.capWait.length) { toast('Esperando a que todos elijan su capital.', 'bad'); return; } if (s) state.lastSpeed = s; state.speed = s; renderBar(); }
-function renderPanel() { renderSel(); renderDrawer(); }
+function renderPanel() { renderSel(); renderDrawer(); tutPulse(); }
 
 // panel inferior: retrato + datos + tarjeta de órdenes
 // estrellas de valor sobre el mapa
@@ -7045,7 +7298,7 @@ function renderSel() {
     portrait = `<div class="portrait terr t-${p.terrain}" style="--fc:${rgb(p.owner)}">${ico(p.capital ? 'castle' : 't-' + p.terrain, 'big')}<span class="plabel">${p.owner === 'neutral' ? 'Neutral' : esc(F[p.owner].name.split(' ').pop())}</span></div>`;
     const here = armiesAt(p.id).filter(seeArmy);
     const nav = navList();
-    info = `<div class="ttl"><h2 class="pnav">${nav.length > 1 ? `<button class="navbtn" data-act="pnav" data-d="-1" title="Provincia anterior (←)">‹</button>` : ''}<span>${esc(p.name)}</span>${nav.length > 1 ? `<button class="navbtn" data-act="pnav" data-d="1" title="Provincia siguiente (→)">›</button><small class="navn">${nav.indexOf(p) >= 0 ? nav.indexOf(p) + 1 + ' / ' + nav.length : nav.length + ' tuyas'}</small>` : ''}</h2><p>${TER[p.terrain].n}${p.capital ? ' · capital' : p.city ? ' · ciudad' : ''}${p.roadAt > state.time ? ` · <b style="color:#e8c06a">caminos en ${fmtH(p.roadAt - state.time)}</b>` : ''}${p.ruin ? ' · ruinas del Pacto' : ''}${dep ? ' · ' + DEP_N[dep] : ''}${p.trait ? ` · <b style="color:${TRAIT_COL(p.trait)}" title="${esc(TRAITS[p.trait].d)}">${esc(TRAITS[p.trait].n)}</b> (${esc(TRAITS[p.trait].d)})` : ''}${p.coast ? ' · costa' : ''}${p.siege ? ` · <b class="warn">asediada por ${esc(fname(p.siege.f))}, cae en ${fmtH(p.siege.left / (p.siege.r || 1))}</b>${p.siege.eng ? ` · ${p.siege.eng} máquinas` : ''}${p.siege.sup === 'lejos' ? ' · suministro lejano' : p.siege.sup === 'hambre' ? ' · sin grano' : ''}` : ''}</p></div>
+    info = `<div class="ttl"><h2 class="pnav">${nav.length > 1 ? `<button class="navbtn" data-act="pnav" data-d="-1" title="Provincia anterior (←)">‹</button>` : ''}<span>${esc(p.name)}</span>${nav.length > 1 ? `<button class="navbtn" data-act="pnav" data-d="1" title="Provincia siguiente (→)">›</button><small class="navn">${nav.indexOf(p) >= 0 ? nav.indexOf(p) + 1 + ' / ' + nav.length : nav.length + ' tuyas'}</small>` : ''}</h2><p>${TER[p.terrain].n}${regOf(p.id) >= 0 ? ' · ' + esc(cap1(state.regs.names[regOf(p.id)])) : ''}${p.capital ? ' · capital' : p.city ? ' · ciudad' : ''}${p.roadAt > state.time ? ` · <b style="color:#e8c06a">caminos en ${fmtH(p.roadAt - state.time)}</b>` : ''}${p.ruin ? ' · ruinas del Pacto' : ''}${dep ? ' · ' + DEP_N[dep] : ''}${p.trait ? ` · <b style="color:${TRAIT_COL(p.trait)}" title="${esc(TRAITS[p.trait].d)}">${esc(TRAITS[p.trait].n)}</b> (${esc(TRAITS[p.trait].d)})` : ''}${p.coast ? ' · costa' : ''}${p.siege ? ` · <b class="warn">asediada por ${esc(fname(p.siege.f))}, cae en ${fmtH(p.siege.left / (p.siege.r || 1))}</b>${p.siege.eng ? ` · ${p.siege.eng} máquinas` : ''}${p.siege.sup === 'lejos' ? ' · suministro lejano' : p.siege.sup === 'hambre' ? ' · sin grano' : ''}` : ''}</p></div>
       ${worthHtml(p, mine)}${defHtml(p)}
       <div class="stack"><div class="stk pop" title="Población: ${(p.pop ?? 0).toFixed(1)} mil de un máximo de ${popCap(p)} mil · crece ${(popGrowth(p) * 24).toFixed(1)} mil por día · obras y reclutas a velocidad ×${popSpeed(p).toFixed(2)} · cada unidad consume población">${ico('pop')}<b>${(p.pop ?? 0).toFixed(1)}<small>/${popCap(p)}</small></b></div>${RES.filter(k => pr[k] >= 0.5).map(k => `<div class="stk prod" title="${RES_N[k]} por día">${ico(k)}<b>+${Math.round(pr[k] * 4)}</b></div>`).join('')}
       ${Object.keys(BLD).filter(k => k !== 'ciudad' && bLvl(p, k) > 0).map(k => `<div class="stk bld" title="${BLD[k].n}">${bIco(k, bLvl(p, k))}${BLD[k].max > 1 ? `<b>${p.b[k]}</b>` : ''}</div>`).join('')}</div>
@@ -7245,6 +7498,7 @@ function rankHtml() {
   ${bar(caps.filter(p => p.owner === me).length, caps.length, 'Conquista: toma todas las capitales')}
   ${me === 'umbral' ? bar(owned(me).length, Math.ceil(N * UMBRAL_PCT), 'Ceniza: domina el 35 % del mapa') : bar(owned(me).length, Math.ceil(N * coronaPct(me)), `Corona: Valcorona ${P(VALCORONA).owner === me ? '✓' : '✗'} y el ${Math.round(coronaPct(me) * 100)} % de las provincias`)}
   ${bar(Math.min(paceOf().end, d), paceOf().end, `Prestigio: desde el día ${paceOf().end}, ser el primero con un 25 % más que el segundo (vas ${r.findIndex(x => x.f === me) + 1}.º)`)}
+  ${objRankHtml()}
   ${window.ONLINE ? '<div id="globalRank"><p class="hint">Cargando ranking global…</p></div>' : ''}
   <p class="hint">Si la Hueste de Umbral llega al 35 % del mapa, pierden todos. El prestigio suma provincias, ciudades, capitales, Valcorona, edificios, investigaciones y ejército.</p>`;
   return h;
@@ -7386,7 +7640,7 @@ document.addEventListener('click', ev => {
   if (act === 'trade') { const got = cmd({ k: 'trade', from: mFrom, to: mTo, n: +b.dataset.n }); if (got) toast(`Cambias ${+b.dataset.n} de ${RES_N[mFrom].toLowerCase()} por ${got} de ${RES_N[mTo].toLowerCase()} en el mercado.`, 'me'); }
   renderPanel(); renderBar(); renderLog();
 });
-document.getElementById('rankBadge').addEventListener('click', () => { tab = tab === 'ranking' ? '' : 'ranking'; renderDrawer(); });
+document.getElementById('rankBadge').addEventListener('click', () => { tab = tab === 'ranking' ? '' : 'ranking'; if (tab === 'ranking' && state.tut && !state.tut.done && TUT[state.tut.i] && TUT[state.tut.i].k === 'obj') { state.tut.did.obj = 1; tutCheck(); renderBar(); } renderDrawer(); });
 document.getElementById('rail').addEventListener('click', ev => { const b = ev.target.closest('button[data-tab]'); if (!b) return; tab = tab === b.dataset.tab ? '' : b.dataset.tab; renderDrawer(); });
 document.getElementById('drawerClose').addEventListener('click', () => { tab = ''; renderDrawer(); });
 document.getElementById('speed').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b && playing) setSpeed(+b.dataset.s); });
@@ -7726,7 +7980,8 @@ function showNewGame() {
   <div><h3>Opciones de la partida</h3><div class="gopts">
     <label><input type="checkbox" id="optFog" checked><span><b>Niebla de guerra</b></span></label>
     <label><input type="checkbox" id="optHidden" checked><span><b>Mapa oculto</b></span></label>
-    <label><input type="checkbox" id="optTut" checked><span><b>Tutorial</b></span></label></div></div>
+    <label><input type="checkbox" id="optTut" checked><span><b>Tutorial</b></span></label>
+    <label><input type="checkbox" id="optObj" checked><span><b>Objetivos secretos</b></span></label></div></div>
   <div><h3>Ritmo de la partida</h3><div class="gopts pace">${Object.entries(PACES).map(([k, v]) => `<label><input type="radio" name="pace" value="${k}"${k === lastPace ? ' checked' : ''}><span><b>${v.n}</b></span></label>`).join('')}</div></div>
   <div><h3>Modo de juego</h3><div class="gopts">
     <label><input type="radio" name="spMode" value="real" checked><span><b>Tiempo real</b></span></label>
@@ -7745,10 +8000,10 @@ function showNewGame() {
     ov.querySelector('#backBtn').addEventListener('click', () => showStart());
   ov.querySelector('#goBtn').addEventListener('click', () => {
     if (NET && window.MP) window.MP.leave();
-    const tm = (ov.querySelector('input[name=spMode]:checked') || {}).value === 'turns', opt = { fog: ov.querySelector('#optFog').checked, hidden: ov.querySelector('#optHidden').checked, tut: ov.querySelector('#optTut').checked, mode: 'single', sp: tm ? 'turns' : 'real', turnH: TURN_HOURS, pace: (ov.querySelector('input[name=pace]:checked') || {}).value || 'estandar' }; lastPace = opt.pace; try { localStorage.setItem('coronas-pace', lastPace); } catch (e) { }
+    const tm = (ov.querySelector('input[name=spMode]:checked') || {}).value === 'turns', opt = { fog: ov.querySelector('#optFog').checked, hidden: ov.querySelector('#optHidden').checked, tut: ov.querySelector('#optTut').checked, obj: !!(ov.querySelector('#optObj') || {}).checked, mode: 'single', sp: tm ? 'turns' : 'real', turnH: TURN_HOURS, pace: (ov.querySelector('input[name=pace]:checked') || {}).value || 'estandar' }; lastPace = opt.pace; try { localStorage.setItem('coronas-pace', lastPace); } catch (e) { }
     if (pick !== 'random' && !facOk(pick)) { toast('Ese reino todavía está bloqueado.', 'bad'); return; }
     const real = pick === 'random' || !F[pick] ? PLAYABLE()[Math.floor(Math.random() * PLAYABLE().length)] : pick;
-    const go = () => { seedUsed = true; newGame(real, opt); if (opt.tut) state.tut = { i: 0, did: {} }; state.gid = newGid(); if (tm) state.turnNo = 1; state.speed = 0; VIS = null; visKey = ''; showCapPick(real); if (pick === 'random') toast(`El destino te da ${F[real].name}`); };
+    const go = () => { seedUsed = true; newGame(real, opt); if (opt.tut) state.tut = { i: 0, did: {} }; if (opt.obj && real !== 'umbral') objAssign(); state.gid = newGid(); if (tm) state.turnNo = 1; state.speed = 0; VIS = null; visKey = ''; showCapPick(real); if (pick === 'random') toast(`El destino te da ${F[real].name}`); };
     // si eligió otro tamaño de mapa, primero se genera un mundo de ese tamaño
     rebuildWorld(newSeed(), go); // mapa nuevo con el tipo y tamaño elegidos
   });
@@ -7788,7 +8043,7 @@ function showEnd() {
   const ov = document.getElementById('overlay'), o = state.over;
   if (o.winners) o.win = o.winners.includes(state.player);
   if (NET && NET.onEnd) NET.onEnd();
-  ov.innerHTML = `<div class="card"><h1>${o.win ? 'Victoria' : 'Derrota'}</h1><p class="lede">${esc(o.why)}</p><p class="hint">${clockStr(state.time)} · ${esc(F[state.player].name)}</p><div class="btns"><button class="btn" id="againBtn">Nueva partida</button><button class="ghost" id="lookBtn">Ver el mapa</button></div></div>`;
+  ov.innerHTML = `<div class="card"><h1>${o.win ? 'Victoria' : 'Derrota'}</h1><p class="lede">${esc(o.why)}</p><p class="hint">${clockStr(state.time)} · ${esc(F[state.player].name)}</p>${objEndHtml()}<div class="btns"><button class="btn" id="againBtn">Nueva partida</button><button class="ghost" id="lookBtn">Ver el mapa</button></div></div>`;
   ov.hidden = false; save();
   ov.querySelector('#againBtn').addEventListener('click', () => { playing = false; if (NET && NET.leave) NET.leave(); newGame('aldric'); state.speed = 0; showStart(); });
   ov.querySelector('#lookBtn').addEventListener('click', () => ov.hidden = true);
