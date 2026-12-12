@@ -1004,7 +1004,12 @@ const wmod = x => WRAP ? x - W * Math.floor(x / W) : x;
 const pdist = (A, B) => Math.hypot(wdx(B.x - A.x), B.y - A.y);
 const SEAM = 190; // franja de mar asegurado a cada lado de la costura
 const layoutOf = s => { const l = (s >>> 0) & 0x3fffffff; return l >= 1e9 ? WORLD_TYPES[(l - 1e9) % 8] || 'tres' : 'tres'; };
-const seedWithLayout = (rnd, type) => 1e9 + Math.floor(rnd * 9e6) * 8 + Math.max(0, WORLD_TYPES.indexOf(type));
+// Todos los mundos nuevos son redondos (Emiliano 2026-12-12: "todos los mapas deben de ser así"): sus semillas van por encima de WRAP_L,
+// donde las viejas nunca llegan, así una partida guardada antes conserva su mapa plano. El tipo sigue en (l - 1e9) % 8.
+const WRAP_L = 1e9 + 9e6 * 8;
+const isWrapSeed = s => ((s >>> 0) & 0x3fffffff) >= WRAP_L;
+const seedWithLayout = (rnd, type) => WRAP_L + Math.floor(rnd * 2e5) * 8 + Math.max(0, WORLD_TYPES.indexOf(type));
+const WORLD_PICK = WORLD_TYPES.filter(t => t !== 'globo'); // 'globo' quedó solo para las partidas que se crearon con él
 const HS = { thalyr: 0, eldwen: 0, aldric: 0, varn: 0, khardun: 0, durnhal: 0, myrr: 0, saltmar: 0, umbral: 0 };
 const L_ = (homes, regions, rifts, extra) => ({ homes: { ...HS, ...homes }, regions, rifts, arc: false, blobS: 1, names: [], ...extra });
 const LAYOUTS = {
@@ -1036,7 +1041,7 @@ function genShape() {
   LANDS.length = FAULTS.length = LAKES.length = 0;
   // reinos mezclados (Emiliano 2026-12-03): cada reino ocupa un lugar al azar; la Hueste de Umbral siempre en el este.
   // Solo con MIX_BIT en la semilla, así las partidas guardadas antes conservan su mapa.
-  const LY = WLAY = LAYOUTS[layoutOf(WSEED)] || LAYOUTS.tres, H0 = LY.homes; CONT_NAMES = LY.names; WRAP = !!LY.wrap;
+  const LY = WLAY = LAYOUTS[layoutOf(WSEED)] || LAYOUTS.tres, H0 = LY.homes; CONT_NAMES = LY.names; WRAP = !!LY.wrap || isWrapSeed(WSEED);
   const slots = Object.keys(H0).filter(f => f !== 'umbral'), who = {}; // who[lugar] = reino que lo ocupa
   for (const f of Object.keys(H0)) who[f] = f;
   if (isMixSeed(WSEED)) { const q = mulberry32(WSEED * 13 + 5), pf = slots.slice(); for (let i = pf.length - 1; i > 0; i--) { const j = Math.floor(q() * (i + 1)); [pf[i], pf[j]] = [pf[j], pf[i]]; } slots.forEach((sl, i) => { who[sl] = pf[i]; }); }
@@ -8215,9 +8220,9 @@ function rebuildWorld(seed, then) {
 let mapHuge = (() => { try { return localStorage.getItem('coronas-mapsize') === 'enorme'; } catch (e) { return false; } })();
 const setMapHuge = v => { mapHuge = !!v; try { localStorage.setItem('coronas-mapsize', v ? 'enorme' : 'estandar'); } catch (e) { } };
 // tipo de mundo (Emiliano 2026-12-04): 'random' o una clave de WORLD_TYPES
-let mapType = (() => { try { const v = localStorage.getItem('coronas-maptype'); return v && (v === 'random' || WORLD_TYPES.includes(v)) ? v : 'random'; } catch (e) { return 'random'; } })();
+let mapType = (() => { try { const v = localStorage.getItem('coronas-maptype'); return v && (v === 'random' || WORLD_PICK.includes(v)) ? v : 'random'; } catch (e) { return 'random'; } })();
 const setMapType = v => { mapType = v; try { localStorage.setItem('coronas-maptype', v); } catch (e) { } };
-const pickType = () => mapType === 'random' ? WORLD_TYPES[Math.floor(Math.random() * WORLD_TYPES.length)] : mapType;
+const pickType = () => mapType === 'random' ? WORLD_PICK[Math.floor(Math.random() * WORLD_PICK.length)] : mapType;
 const typeOk = () => mapType === 'random' || layoutOf(WSEED) === mapType;
 const newSeed = () => { const s = seedWithLayout(Math.random(), pickType()) | MIX_BIT; return (mapHuge ? (s | HUGE_BIT) : s) >>> 0; };
 let seedUsed = false;
@@ -8563,7 +8568,7 @@ function showNewGame0() {
   <div><h3>Modo de juego</h3><div class="gopts">
     <label><input type="radio" name="spMode" value="real" checked><span><b>Tiempo real</b></span></label>
     <label><input type="radio" name="spMode" value="turns"><span><b>Por turnos</b></span></label></div></div>
-  <div><h3>Mapa</h3><label class="mtype"><span>Tipo de mundo</span><select id="mapType"><option value="random"${mapType === 'random' ? ' selected' : ''}>Aleatorio</option>${WORLD_TYPES.map(t => `<option value="${t}"${mapType === t ? ' selected' : ''}>${WORLD_N[t]}</option>`).join('')}</select></label><div class="gopts">
+  <div><h3>Mapa</h3><label class="mtype"><span>Tipo de mundo</span><select id="mapType"><option value="random"${mapType === 'random' ? ' selected' : ''}>Aleatorio</option>${WORLD_PICK.map(t => `<option value="${t}"${mapType === t ? ' selected' : ''}>${WORLD_N[t]}</option>`).join('')}</select></label><div class="gopts">
     <label><input type="radio" name="mapSize" value="std" ${mapHuge ? '' : 'checked'}><span><b>Estándar</b></span></label>
     <label><input type="radio" name="mapSize" value="huge" ${mapHuge ? 'checked' : ''}><span><b>Enorme</b></span></label></div></div>
   <div class="btns"><button class="btn" id="goBtn">Empezar la partida</button><button class="ghost" id="backBtn">Volver al menú</button></div></div></div></div>`;
@@ -8740,7 +8745,7 @@ const MP = (() => {
           <label class="mprow"><span>Modo</span><select id="mpMode"><option value="pvp">${MODES.pvp}</option><option value="coop">${MODES.coop}</option><option value="teams">${MODES.teams}</option></select></label>
           <label class="mprow"><span>Mapa</span><select id="mpSize"><option value="std"${mapHuge ? '' : ' selected'}>Estándar</option><option value="huge"${mapHuge ? ' selected' : ''}>Enorme (3 veces más grande)</option></select></label>
           <label class="mprow"><span>Ritmo</span><select id="mpPace">${Object.entries(PACES).map(([k, v]) => `<option value="${k}"${k === 'estandar' ? ' selected' : ''}>${v.n}</option>`).join('')}</select></label>
-          <label class="mprow"><span>Tipo de mundo</span><select id="mpWorld"><option value="random"${mapType === 'random' ? ' selected' : ''}>Aleatorio</option>${WORLD_TYPES.map(t => `<option value="${t}"${mapType === t ? ' selected' : ''}>${WORLD_N[t]}</option>`).join('')}</select></label>
+          <label class="mprow"><span>Tipo de mundo</span><select id="mpWorld"><option value="random"${mapType === 'random' ? ' selected' : ''}>Aleatorio</option>${WORLD_PICK.map(t => `<option value="${t}"${mapType === t ? ' selected' : ''}>${WORLD_N[t]}</option>`).join('')}</select></label>
           <label class="mprow"><span>Jugadores</span><select id="mpMax">${FIDS.slice(2).map((_, i) => `<option value="${i + 2}"${i + 2 === 4 ? ' selected' : ''}>${i + 2} jugadores</option>`).join('')}</select></label>
           <div class="gopts"><label><input type="checkbox" id="mpFog" checked><span><b>Niebla de guerra</b></span></label><label><input type="checkbox" id="mpHidden" checked><span><b>Mapa oculto</b></span></label><label><input type="checkbox" id="mpPub" checked><span><b>Sala pública</b></span></label></div>
           <div class="btns"><button class="btn" id="mpCreate">Crear sala</button></div>
