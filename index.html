@@ -7271,29 +7271,34 @@ function objHlSet(f) {
 function objRender() {
   const el = document.getElementById('obj'); if (!el) return;
   const me = state && state.player, o = state && state.obj && state.obj[me];
-  const on = !!(playing && o && !NET && !state.over && !(state.tut && !state.tut.done) && !(state.capWait && state.capWait.length));
+  const on = !!(playing && o && !o.hide && !NET && !state.over && !(state.tut && !state.tut.done) && !(state.capWait && state.capWait.length));
   el.hidden = !on;
-  if (!on) { if (OBJ_HL) { OBJ_HL = null; BASE.dirty = true; needFrame = true; } return; }
+  if (!on) { if (OBJ_HL && !(playing && o && !state.over)) { OBJ_HL = null; BASE.dirty = true; needFrame = true; } return; }
   const g = objProg(me), open = objOpen(), min = o.min ?? (innerWidth < 700), hl = !!objHlSet(me);
   const note = g.done ? (open ? '¡Cumplido!' : `Cumplido. Ganas al llegar el día ${OBJ_DAY} si lo mantienes.`) : open ? 'Si lo cumples, ganas la partida.' : `Si lo cumples, ganas desde el día ${OBJ_DAY}.`;
-  const html = `<div class="tuth"><b>Objetivo secreto</b><button class="tutmin" data-obj="min" title="${min ? 'Desplegar' : 'Plegar'}">${min ? '▸' : '▾'}</button></div><div class="ot">${esc(objTitle(me))}</div><span class="pbar"><i style="width:${Math.round(Math.min(1, g.v / g.max) * 100)}%"></i></span>${min ? '' : `<small>${esc(g.txt)}</small><small>${note} Cada reino tiene el suyo, en secreto.</small>${hl ? `<div class="tutf"><button class="ghost" data-obj="hl">${OBJ_HL ? 'Ocultar en el mapa' : 'Ver en el mapa'}</button></div>` : ''}`}`;
+  const html = `<div class="tuth"><b>Objetivo secreto</b><button class="tutmin" data-obj="min" title="${min ? 'Desplegar' : 'Plegar'}">${min ? '▸' : '▾'}</button><button class="tutmin" data-obj="hide" title="Cerrar (lo ves en el ranking ★)">✕</button></div><div class="ot">${esc(objTitle(me))}</div><span class="pbar"><i style="width:${Math.round(Math.min(1, g.v / g.max) * 100)}%"></i></span>${min ? '' : `<small>${esc(g.txt)}</small><small>${note} Cada reino tiene el suyo, en secreto.</small>${hl ? `<div class="tutf"><button class="ghost" data-obj="hl">${OBJ_HL ? 'Ocultar en el mapa' : 'Ver en el mapa'}</button></div>` : ''}`}`;
   el.classList.toggle('done', !!g.done);
   if (el.__h !== html) { el.__h = html; el.innerHTML = html; }
 }
-document.getElementById('obj').addEventListener('click', e => {
-  const b = e.target.closest('[data-obj]'), o = state.obj && state.obj[state.player]; if (!b || !o) return;
-  if (b.dataset.obj === 'min') o.min = !(o.min ?? (innerWidth < 700));
-  else if (b.dataset.obj === 'hl') {
+function objAct(a) {
+  const o = state.obj && state.obj[state.player]; if (!o) return;
+  if (a === 'min') o.min = !(o.min ?? (innerWidth < 700));
+  else if (a === 'hide') { o.hide = 1; toast('Tu objetivo secreto sigue en el ranking (★).'); }
+  else if (a === 'show') { o.hide = 0; o.min = false; }
+  else if (a === 'hl') {
     OBJ_HL = OBJ_HL ? null : objHlSet(state.player);
     if (OBJ_HL && OBJ_HL.size) { const ps = [...OBJ_HL].map(P); centerOn(ps.reduce((a, p) => a + p.x, 0) / ps.length, ps.reduce((a, p) => a + p.y, 0) / ps.length); }
     BASE.dirty = true; needFrame = true;
   }
-  SND.play('click'); objRender(); renderBar();
-});
+  SND.play('click'); objRender(); renderBar(); if (tab === 'ranking') renderDrawer();
+}
+document.getElementById('obj').addEventListener('click', e => { const b = e.target.closest('[data-obj]'); if (b) objAct(b.dataset.obj); });
+document.getElementById('drawer').addEventListener('click', e => { const b = e.target.closest('[data-obj]'); if (b) objAct(b.dataset.obj); });
 function objRankHtml() {
   const me = state.player, o = state.obj && state.obj[me]; if (!o) return '';
   const g = objProg(me);
   return `<h4>Tu objetivo secreto</h4><div class="vic"><div class="vt"><span>${esc(objTitle(me))}${g.done ? ' ✓' : ''}</span></div><span class="pbar"><i style="width:${Math.round(Math.min(1, g.v / g.max) * 100)}%"></i></span><small class="hint">${esc(g.txt)}</small></div>
+  <div class="btns">${objHlSet(me) ? `<button class="gbtn" data-obj="hl">${OBJ_HL ? 'Ocultar en el mapa' : 'Ver en el mapa'}</button>` : ''}<button class="gbtn" data-obj="${o.hide ? 'show' : 'hide'}">${o.hide ? 'Mostrar la tarjeta' : 'Ocultar la tarjeta'}</button></div>
   <p class="hint">Cumplirlo da la victoria desde el día ${OBJ_DAY}. Cada reino tiene su propio objetivo y no sabes cuál es. Si el tuyo ya no se puede cumplir, pasas al objetivo común: dominar el ${Math.round(OBJ_COMUN * 100)} % del mapa.</p>`;
 }
 function objEndHtml() {
