@@ -4921,7 +4921,7 @@ function buildTerrain() {
   }
   TERR.sort((a, b) => a.y - b.y);
   // falda de cordillera (Emiliano 2026-12-12: "se nota que están colocadas encima"): mancha de acuarela más oscura bajo cada montaña, dibujada antes que todo el relieve; las que se pisan se suman y la cordillera se lee como una sola masa
-  if (ILU) { const rs = mulberry32(91), SK = {}, blob = (col, seed) => { const r = mulberry32(seed), c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d');
+  if (false) { const rs = mulberry32(91), SK = {}, blob = (col, seed) => { const r = mulberry32(seed), c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d');
       for (let i = 0; i < 16; i++) { const bx = 128 + (r() - 0.5) * 150, by = 64 + (r() - 0.5) * 50, br = 26 + r() * 34, gr = g.createRadialGradient(bx, by, 0, bx, by, br); gr.addColorStop(0, `rgba(${col},0.16)`); gr.addColorStop(0.7, `rgba(${col},0.09)`); gr.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gr; g.beginPath(); g.arc(bx, by, br, 0, 7); g.fill(); }
       const m = g.createRadialGradient(128, 64, 20, 128, 64, 128); m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(0.75, 'rgba(0,0,0,0.6)'); m.addColorStop(1, 'rgba(0,0,0,0)'); g.globalCompositeOperation = 'destination-in'; g.save(); g.scale(1, 0.5); g.fillStyle = m; g.fillRect(0, 0, 256, 256); g.restore();
       g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(0,0,0,${0.15 + r() * 0.35})`; g.fillRect(r() * 256, r() * 128, 1 + r() * 2, 1 + r() * 2); } // grano de acuarela
