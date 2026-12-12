@@ -882,6 +882,15 @@ const PACES = {
   eterna:   { n: 'Eterna', t: 1.7, inc: 0.8, end: 600, d: 'Obras, reclutas e investigación ×1,7 más lentas. Ingresos −20 %.' },
 };
 const paceOf = () => PACES[(state && state.opt && state.opt.pace) || 'estandar'] || PACES.estandar;
+// Dificultad (Emiliano 2026-12-12): Medio es el equilibrio de siempre; solo afecta a las IA de una partida de un jugador
+// inc: producción de la IA · cap: tope de tropas de la IA · agr/calma/ejer/warTh: carácter de la IA · pl: ganas de atacarte a ti · umb: refuerzos de Umbral · start: recursos iniciales tuyos
+const DIFS = {
+  facil:   { n: 'Fácil',   inc: 0.8,  cap: 0.85, agr: 0.7, calma: 1.6, ejer: 0.85, warTh: 1.2,  pl: 0.5, umb: 0.7,  start: 1.5 },
+  medio:   { n: 'Medio',   inc: 1,    cap: 1,    agr: 1,   calma: 1,   ejer: 1,    warTh: 1,    pl: 1,   umb: 1,    start: 1 },
+  dificil: { n: 'Difícil', inc: 1.25, cap: 1.15, agr: 1.3, calma: 0.6, ejer: 1.15, warTh: 0.9,  pl: 1.6, umb: 1.25, start: 1 },
+};
+const difOf = () => (state && state.opt && (!state.opt.mode || state.opt.mode === 'single') && DIFS[state.opt.dif]) || DIFS.medio;
+const difAI = f => f !== 'neutral' && !isHuman(f) ? difOf() : DIFS.medio;
 const endHour = () => paceOf().end * 24;
 const PRESTIGE_LEAD = 1.25;  // y la más difícil: hay que superar al segundo por un 25 %
 // pasado el día final, la ventaja que se pide baja hasta 0 en un 10 % más de días (300 → día 330), así la partida siempre termina
@@ -1423,7 +1432,7 @@ const capBonus = f => 10 * (capsHeld(f) - 1);
 const TROOPS_PER_CITY = 5;
 const citiesBuilt = f => { let n = 0; for (const p of state.provs) if (p.owner === f && isCity(p)) n++; return n; };
 const cityTroops = f => TROOPS_PER_CITY * Math.max(0, citiesBuilt(f) - 1);
-const troopCap = f => f === 'neutral' ? 1e9 : f === 'umbral' ? 220 : Math.round(((has(f, 'mando') ? ARMY_SIZE_T : ARMY_SIZE) + capBonus(f) + cityTroops(f)) * (RACE(f) === 'gigante' ? 0.6 : 1));
+const troopCap = f => f === 'neutral' ? 1e9 : Math.round((f === 'umbral' ? 220 : ((has(f, 'mando') ? ARMY_SIZE_T : ARMY_SIZE) + capBonus(f) + cityTroops(f)) * (RACE(f) === 'gigante' ? 0.6 : 1)) * difAI(f).cap);
 const armySize = troopCap;
 const troopsOf = f => { let n = 0; for (const a of state.armies) if (a.f === f) n += count(a.u); return n; };
 const troopsQueued = f => { let n = 0; for (const p of state.provs) if (p.owner === f) for (const q of p.queue) if (q.kind === 'unit') n += q.n; return n; };
@@ -1452,6 +1461,7 @@ function newGame(player, opt) {
     const a = FIDS[i], b = FIDS[j], um = a === 'umbral' || b === 'umbral';
     state.rel[relKey(a, b)] = { st: um ? 'guerra' : 'paz', since: 0, op: um ? -100 : kin(a, b) ? 40 : 10 };
   }
+  { const st = difOf().start; if (st !== 1 && state.factions[player]) for (const k in state.factions[player].res) state.factions[player].res[k] = Math.round(state.factions[player].res[k] * st); }
   addLog(`Gobiernas ${F[player].name}. ${player === 'umbral' ? 'Cubre Valdmora de ceniza.' : 'La ceniza cae otra vez en el este.'}`, 'me');
 }
 // ---------- Elegir capital al empezar: 4 opciones con un enfoque distinto ----------
@@ -1567,7 +1577,7 @@ function upkeepOf(f) {
 // por 6 horas
 function income(f) {
   const out = { grano: 0, madera: 0, hierro: 0, oro: 0, piedra: 0 };
-  const pi = paceOf().inc; for (const p of state.provs) if (p.owner === f) { const pr = provProd(p); for (const k of RES) out[k] += pr[k] * pi; }
+  const pi = paceOf().inc * difAI(f).inc; for (const p of state.provs) if (p.owner === f) { const pr = provProd(p); for (const k of RES) out[k] += pr[k] * pi; }
   out.grano -= upkeepOf(f);
   if (f !== 'neutral' && f !== 'umbral') out.oro += roadGold(f) * pi;
   return out;
@@ -2430,7 +2440,7 @@ function umbralSpawn() {
   const d = day(); const u = { lan: Math.min(6, 2 + Math.floor(d / 4)), arq: Math.min(4, 1 + Math.floor(d / 6)), cab: Math.min(2, Math.floor(d / 10)) };
   let a = state.armies.find(x => x.at === cap.id && x.f === 'umbral' && !x.path.length && count(x.u) < armySize('umbral')) || (armyRoom('umbral') ? newArmy('umbral', cap.id, zero()) : null);
   if (!a || troopsOf('umbral') >= troopCap('umbral')) return;
-  for (const k in u) a.u[k] += u[k] * 0.75 * (has('umbral', 'u_ceni') ? 1.5 : 1);
+  for (const k in u) a.u[k] += u[k] * 0.75 * (has('umbral', 'u_ceni') ? 1.5 : 1) * difAI('umbral').umb;
   if (Math.floor(state.time / 8) % 9 === 0) addLog('Presagio: la ceniza oscurece el cielo del este. Umbral reúne más grauls.', 'bad', { umbral: 'me' });
 }
 
@@ -2805,7 +2815,7 @@ function diplomacyTick() {
         else if (Math.random() < (PA0.peace + persOf(b).peace) / 4) makePeace(a, b);
       } else if (r.st === 'paz' && day() >= (b === pl ? 6 : 4) + persOf(a).calma && dur >= 120 + 48 * persOf(a).calma && borders(a, b)) {
         const PA = persOf(a), late = freeLeft < 12, busyB = FIDS.some(g => g !== a && g !== b && g !== 'umbral' && state.factions[g].alive && rel(b, g).st === 'guerra');
-        let thr = PA.warTh * (late ? 0.8 : 1), pr = 0.035 * PA.agr * (late ? 3 : 1) * (kin(a, b) ? 0.3 : 1) * (b === pl ? 1 : 0.5);
+        let thr = PA.warTh * (late ? 0.8 : 1), pr = 0.035 * PA.agr * (late ? 3 : 1) * (kin(a, b) ? 0.3 : 1) * (b === pl ? difOf().pl : 0.5);
         if (PA.vulture && busyB) { thr *= 0.75; pr *= 3; }
         if (PA.valc && P(VALCORONA).owner === b) { thr *= 0.85; pr *= 2; }
         const allyAtWar = FIDS.some(g => g !== a && g !== b && state.factions[g].alive && rel(a, g).st === 'alianza' && rel(g, b).st === 'guerra');
@@ -2875,7 +2885,11 @@ function assignPers() {
   return out;
 }
 const persKey = f => f === 'umbral' ? null : ((state.pers || (state.pers = assignPers()))[f] || null);
-function persOf(f) { const k = persKey(f), b = { ...PERS_DEF, ...AI_PERS[f] }; return k ? { ...b, ...ARCH[k], key: k } : b; }
+function persOf(f) {
+  const k = persKey(f), b = { ...PERS_DEF, ...AI_PERS[f] }, o = k ? { ...b, ...ARCH[k], key: k } : b, D = difAI(f);
+  if (D !== DIFS.medio) { o.agr *= D.agr; o.calma *= D.calma; o.ejer *= D.ejer; o.warTh *= D.warTh; }
+  return o;
+}
 const day = () => state.time / 24;
 function aiBuild(f, fs, mine) {
   const P_ = persOf(f), d = day();
@@ -8032,6 +8046,7 @@ function showNewGame0() {
     <label><input type="checkbox" id="optFog" checked><span><b>Niebla de guerra</b></span></label>
     <label><input type="checkbox" id="optHidden" checked><span><b>Mapa oculto</b></span></label>
     <label><input type="checkbox" id="optTut" checked><span><b>Tutorial</b></span></label></div></div>
+  <div><h3>Dificultad</h3><div class="gopts pace">${Object.entries(DIFS).map(([k, v]) => `<label><input type="radio" name="dif" value="${k}"${k === lastDif ? ' checked' : ''}><span><b>${v.n}</b></span></label>`).join('')}</div></div>
   <div><h3>Ritmo de la partida</h3><div class="gopts pace">${Object.entries(PACES).map(([k, v]) => `<label><input type="radio" name="pace" value="${k}"${k === lastPace ? ' checked' : ''}><span><b>${v.n}</b></span></label>`).join('')}</div></div>
   <div><h3>Modo de juego</h3><div class="gopts">
     <label><input type="radio" name="spMode" value="real" checked><span><b>Tiempo real</b></span></label>
@@ -8050,7 +8065,7 @@ function showNewGame0() {
     ov.querySelector('#backBtn').addEventListener('click', () => showStart());
   ov.querySelector('#goBtn').addEventListener('click', () => {
     if (NET && window.MP) window.MP.leave();
-    const tm = (ov.querySelector('input[name=spMode]:checked') || {}).value === 'turns', opt = { fog: ov.querySelector('#optFog').checked, hidden: ov.querySelector('#optHidden').checked, tut: ov.querySelector('#optTut').checked, mode: 'single', sp: tm ? 'turns' : 'real', turnH: TURN_HOURS, pace: (ov.querySelector('input[name=pace]:checked') || {}).value || 'estandar' }; lastPace = opt.pace; try { localStorage.setItem('coronas-pace', lastPace); } catch (e) { }
+    const tm = (ov.querySelector('input[name=spMode]:checked') || {}).value === 'turns', opt = { fog: ov.querySelector('#optFog').checked, hidden: ov.querySelector('#optHidden').checked, tut: ov.querySelector('#optTut').checked, mode: 'single', sp: tm ? 'turns' : 'real', turnH: TURN_HOURS, pace: (ov.querySelector('input[name=pace]:checked') || {}).value || 'estandar', dif: (ov.querySelector('input[name=dif]:checked') || {}).value || 'medio' }; lastPace = opt.pace; lastDif = opt.dif; try { localStorage.setItem('coronas-pace', lastPace); localStorage.setItem('valdmora-dif', lastDif); } catch (e) { }
     if (pick !== 'random' && !facOk(pick)) { toast('Ese reino todavía está bloqueado.', 'bad'); return; }
     const real = isP(pick) ? (F[lastRegion] && lastRegion !== 'umbral' ? lastRegion : 'varn') : pick === 'random' || !F[pick] ? PLAYABLE()[Math.floor(Math.random() * PLAYABLE().length)] : pick;
     const go = () => { seedUsed = true; newGame(real, opt); if (isP(pick)) { state.pueblos = { [real]: pick.slice(2) }; syncPueblos(); } if (opt.tut) state.tut = { i: 0, did: {} }; state.gid = newGid(); if (tm) state.turnNo = 1; state.speed = 0; VIS = null; visKey = ''; showCapPick(real); if (pick === 'random') toast(`El destino te da ${F[real].name}`); };
@@ -8059,6 +8074,7 @@ function showNewGame0() {
   });
 }
 // segundo paso: elegir cuál de tus 4 provincias es la capital
+let lastDif = (() => { try { const v = localStorage.getItem('valdmora-dif'); return DIFS[v] ? v : 'medio'; } catch (e) { return 'medio'; } })();
 let lastPace = (() => { try { return localStorage.getItem('coronas-pace') || 'estandar'; } catch (e) { return 'estandar'; } })();
 function showCapPick(pick, onChoose) {
   const ov = document.getElementById('overlay'), opts = capOptions(pick);
