@@ -4368,6 +4368,34 @@ function buildBorders() {
     pts.forEach(([x, y], i) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); i ? path.lineTo(x, y) : path.moveTo(x, y); });
     BORD.push({ a, b, path, pts, x0, y0, x1, y1 });
   }
+  if (ILU) buildCoast();
+}
+// costa vectorial (Emiliano 2026-12-12: "los límites entre tierra y agua se ven borrosos"): contorno de la grilla con la tierra a la derecha, suavizado; la tierra se recorta con él
+let COAST = null, SEACV = null;
+function buildCoast() {
+  const ids = GEO.ids, V = GW + 1, land = (x, y) => x >= 0 && y >= 0 && x < GW && y < GH && ids[y * GW + x] >= 0;
+  const o1 = new Int32Array(V * (GH + 1)).fill(-1), o2 = new Int32Array(V * (GH + 1)).fill(-1), addE = (a, b) => { if (o1[a] < 0) o1[a] = b; else o2[a] = b; };
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { if (!land(x, y)) continue; const v = y * V + x;
+    if (!land(x, y - 1)) addE(v, v + 1); if (!land(x + 1, y)) addE(v + 1, v + 1 + V); if (!land(x, y + 1)) addE(v + 1 + V, v + V); if (!land(x - 1, y)) addE(v + V, v); }
+  const path = new Path2D(), rings = [], rpaths = [];
+  for (let s0 = 0; s0 < o1.length; s0++) while (o1[s0] >= 0 || o2[s0] >= 0) {
+    const pts = []; let v = s0, px = -1;
+    for (let g = 0; g < 1e6; g++) { let n;
+      if (o1[v] >= 0 && o2[v] >= 0 && px >= 0) { const dx = (v % V) - (px % V), dy = ((v / V) | 0) - ((px / V) | 0), c = t => { const ex = (t % V) - (v % V), ey = ((t / V) | 0) - ((v / V) | 0); return dx * ey - dy * ex; }; n = c(o1[v]) > c(o2[v]) ? o1[v] : o2[v]; } // en los cruces en diagonal, doblar a la derecha
+      else n = o1[v] >= 0 ? o1[v] : o2[v];
+      if (n < 0) break; if (o1[v] === n) { o1[v] = o2[v]; o2[v] = -1; } else o2[v] = -1;
+      pts.push([v % V, (v / V) | 0]); px = v; v = n; if (v === s0 && o1[v] < 0 && o2[v] < 0) break; if (v === s0) { /* sigue: anillo que vuelve a pasar */ } }
+    const n = pts.length; if (n < 3) continue;
+    const Q = pts.map((_, i) => { let sx = 0, sy = 0; for (let j = -3; j <= 3; j++) { const q = pts[(i + j + n) % n]; sx += q[0]; sy += q[1]; } return [sx / 7 / RS, sy / 7 / RS]; });
+    const R = [Q[0]]; for (let i = 1; i < n; i++) { const a = R[R.length - 1], c = Q[i], d = Q[(i + 1) % n], ex = d[0] - a[0], ey = d[1] - a[1], L = Math.hypot(ex, ey) || 1; if (Math.abs((c[0] - a[0]) * ey - (c[1] - a[1]) * ex) / L > 0.08 || Math.hypot(c[0] - a[0], c[1] - a[1]) > 5) R.push(c); }
+    if (R.length < 3) continue; const rp = new Path2D(); let bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9; R.forEach(([x, y], i) => { if (i) { path.lineTo(x, y); rp.lineTo(x, y); } else { path.moveTo(x, y); rp.moveTo(x, y); } if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }); path.closePath(); rp.closePath(); rings.push(R); rpaths.push({ p: rp, x0: bx0, y0: by0, x1: bx1, y1: by1 });
+  }
+  // franjas de 3 celdas a cada lado del borde: la tierra se estira sobre el agua y el agua sobre la tierra, así el recorte vectorial nunca deja ver el escalón
+  const N = GW * GH, near = new Int32Array(N).fill(-1), dist = new Uint8Array(N).fill(255); let fr = [];
+  for (let i = 0; i < N; i++) { const x = i % GW, y = (i / GW) | 0, L0 = ids[i] >= 0; for (const j of [x > 0 ? i - 1 : -1, x < GW - 1 ? i + 1 : -1, y > 0 ? i - GW : -1, y < GH - 1 ? i + GW : -1]) if (j >= 0 && (ids[j] >= 0) !== L0) { near[i] = j; dist[i] = 1; fr.push(i); break; } }
+  for (let d = 2; d <= 3; d++) { const nf = []; for (const i of fr) { const x = i % GW, y = (i / GW) | 0, L0 = ids[i] >= 0; for (const j of [x > 0 ? i - 1 : -1, x < GW - 1 ? i + 1 : -1, y > 0 ? i - GW : -1, y < GH - 1 ? i + GW : -1]) if (j >= 0 && dist[j] === 255 && (ids[j] >= 0) === L0) { dist[j] = d; near[j] = near[i]; nf.push(j); } } fr = nf; }
+  const bandL = [], bandS = []; for (let i = 0; i < N; i++) if (near[i] >= 0) (ids[i] >= 0 ? bandL : bandS).push(i, near[i]);
+  COAST = { path, rings, rpaths, bandL: Int32Array.from(bandL), bandS: Int32Array.from(bandS), key: WSEED }; SEACV = null;
 }
 // caminos de tierra entre ciudades (Emiliano 2026-12-08): red mínima entre ciudades vecinas por tierra, trazada con textura
 let ROADS = { sig: '', list: [] }, ROADIM = null;
@@ -4375,18 +4403,28 @@ function buildRoads() {
   const edges = roadEdges(), sig = ROADE.sig;
   if (sig === ROADS.sig) return ROADS.list;
   const list = [], TC = { montana: 4, colina: 1.8, bosque: 1.3, pantano: 1.6, ceniza: 1.4 };
+  if (ILU && TERR.length) { const CS = 5, GX = Math.ceil(W / CS), GY = Math.ceil(H / CS);
+    if (!ROADS.pk || ROADS.pk.key !== WSEED + ':' + TERR.length) { const m = new Uint8Array(GX * GY); for (const t of TERR) if (t.cliff || t.kind === 'peak' || t.kind === 'hill' || t.kind === 'ash' || t.kind === 'volc') { for (let gy = Math.max(0, Math.floor((t.y - t.h * 0.7) / CS)); gy <= Math.min(GY - 1, Math.floor((t.y + 2) / CS)); gy++) for (let gx = Math.max(0, Math.floor((t.x - t.w * 0.45) / CS)); gx <= Math.min(GX - 1, Math.floor((t.x + t.w * 0.45) / CS)); gx++) m[gy * GX + gx] = 1; } ROADS.pk = { key: WSEED + ':' + TERR.length, m }; }
+    const PM = ROADS.pk.m, cellCost = (gx, gy) => { const x = (gx + 0.5) * CS, y = (gy + 0.5) * CS, id = provAt(x, y); if (id < 0) return 1e9; return (PM[gy * GX + gx] ? 400 : 0) + (TC[SEEDS[id][3]] || 1) + vnoise(x / 45, y / 45) * 1.6; };
+    var astar = (ax, ay, bx, by) => { const sx = Math.floor(ax / CS), sy = Math.floor(ay / CS), tx = Math.floor(bx / CS), ty = Math.floor(by / CS), M0 = 30, gx0 = Math.max(0, Math.min(sx, tx) - M0), gy0 = Math.max(0, Math.min(sy, ty) - M0), gx1 = Math.min(GX - 1, Math.max(sx, tx) + M0), gy1 = Math.min(GY - 1, Math.max(sy, ty) + M0), w = gx1 - gx0 + 1, h = gy1 - gy0 + 1;
+      const G = new Float32Array(w * h).fill(1e18), from = new Int32Array(w * h).fill(-1), done = new Uint8Array(w * h), heap = [], push = (f, i) => { heap.push([f, i]); let c = heap.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } }, pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { const l = 2 * c + 1, r = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
+      const S = (sy - gy0) * w + (sx - gx0), T = (ty - gy0) * w + (tx - gx0); G[S] = 0; push(0, S);
+      while (heap.length) { const [, i] = pop(); if (done[i]) continue; done[i] = 1; if (i === T) break; const cx = i % w, cy = (i / w) | 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue; const j = ny * w + nx; if (done[j]) continue; let c = cellCost(nx + gx0, ny + gy0); if (j === T || j === S) c = Math.min(c, 2); if (c >= 1e9) continue; const g = G[i] + c * (dx && dy ? 1.414 : 1); if (g < G[j]) { G[j] = g; from[j] = i; push(g + Math.hypot(nx - (tx - gx0), ny - (ty - gy0)) * 1.0, j); } } }
+      if (from[T] < 0) return null; const out = []; for (let i = T; i >= 0; i = from[i]) out.push([(i % w + gx0 + 0.5) * CS, (((i / w) | 0) + gy0 + 0.5) * CS]); out.reverse(); out[0] = [ax, ay]; out[out.length - 1] = [bx, by]; return out; }; }
   const cost = (x, y) => { const id = provAt(x, y); return id < 0 ? 40 : (TC[SEEDS[id][3]] || 1); };
   for (const [key, [ia, ib]] of edges) {
     const rng = mulberry32((ia * 7919 + ib * 104729) ^ WSEED), A = P(ia), B = P(ib), ax = A.x, ay = A.y, bx = B.x, by = B.y, L = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / L, ny = (bx - ax) / L;
     // camino sinuoso: curvas suaves + esquiva agua, montañas y bosques buscando el paso más llano
-    const n = Math.max(6, Math.round(L / 7)), amp = Math.min(L * 0.08, 26), f1 = 1 + rng() * 1.5, f2 = 3 + rng() * 3, p1 = rng() * 6.3, p2 = rng() * 6.3, off = new Float32Array(n + 1);
+    let n = Math.max(6, Math.round(L / 7)); const amp = Math.min(L * 0.08, 26), f1 = 1 + rng() * 1.5, f2 = 3 + rng() * 3, p1 = rng() * 6.3, p2 = rng() * 6.3, off = new Float32Array(n + 1);
     let prev = 0;
     for (let i = 1; i < n; i++) { const t = i / n, env = Math.sin(Math.PI * t), wob = (Math.sin(t * f1 * 6.283 + p1) * amp + Math.sin(t * f2 * 6.283 + p2) * amp * 0.35) * env, cx = ax + (bx - ax) * t, cy = ay + (by - ay) * t;
       let best = 1e9, bo = 0; const lim = 30 * env;
       for (let o = -lim; o <= lim + 0.01; o += 5) { const v = cost(cx + nx * (wob + o), cy + ny * (wob + o)) * 10 + Math.abs(o - prev) * 0.5 + Math.abs(o) * 0.08; if (v < best) { best = v; bo = o; } }
       prev = bo; off[i] = wob + bo; }
     for (let it = 0; it < 3; it++) for (let i = 1; i < n; i++) off[i] = (off[i - 1] + off[i] * 2 + off[i + 1]) / 4;
-    const pts = []; for (let i = 0; i <= n; i++) { const t = i / n; pts.push([ax + (bx - ax) * t + nx * off[i], ay + (by - ay) * t + ny * off[i]]); }
+    let pts = []; for (let i = 0; i <= n; i++) { const t = i / n; pts.push([ax + (bx - ax) * t + nx * off[i], ay + (by - ay) * t + ny * off[i]]); }
+    if (typeof astar === 'function') { let q = astar(ax, ay, bx, by); if (q && q.length > 2) { for (let it = 0; it < 3; it++) { const Q = [q[0]]; for (let i = 0; i < q.length - 1; i++) { const a = q[i], b = q[i + 1]; Q.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } Q.push(q[q.length - 1]); q = Q; } pts = q.filter((_, i) => i % 3 === 0 || i === q.length - 1); n = pts.length - 1; } }
     const pth = new Path2D(); pth.moveTo(ax, ay); for (let i = 1; i < n; i++) { const [x, y] = pts[i], [x2, y2] = pts[i + 1]; pth.quadraticCurveTo(x, y, (x + x2) / 2, (y + y2) / 2); } pth.lineTo(bx, by);
     const cum = [0]; for (let i = 1; i <= n; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
@@ -4630,7 +4668,42 @@ function buildIcons() {
   ICONS = ICONS.filter(ic => (ic.kind === 'house' && ic.seed < 0.6) || (ic.kind === 'field' && ic.lod >= 1 && ic.seed < 0.25) || ic.kind === 'rock' || ic.kind === 'crack');
   ICONS.sort((a, b) => a.y - b.y);
 }
+let RIVPOLY = null, RIVGRID = null;
+function buildRiversIlu() {
+  RIVERS = []; RIVPOLY = []; RIVGRID = new Map();
+  const N = GW * GH, ids = GEO.ids, ld = new Float32Array(N), md = new Float32Array(N), cham = A => { for (let y = 1; y < GH; y++) for (let x = 1; x < GW - 1; x++) { const i = y * GW + x; if (!A[i]) continue; A[i] = Math.min(A[i], A[i - 1] + 1, A[i - GW] + 1, A[i - GW - 1] + 1.41, A[i - GW + 1] + 1.41); } for (let y = GH - 2; y >= 0; y--) for (let x = GW - 2; x > 0; x--) { const i = y * GW + x; if (!A[i]) continue; A[i] = Math.min(A[i], A[i + 1] + 1, A[i + GW] + 1, A[i + GW + 1] + 1.41, A[i + GW - 1] + 1.41); } };
+  for (let i = 0; i < N; i++) { const a = ids[i]; ld[i] = a >= 0 ? 1e6 : 0; const t = a >= 0 ? SEEDS[a][3] : ''; md[i] = t === 'montana' || t === 'colina' || t === 'ceniza' ? 0 : 1e6; }
+  cham(ld); cham(md);
+  const L = (x, y) => ld[pix(x, y)] / RS, M = (x, y) => md[pix(x, y)] / RS, rng = mulberry32(WSEED ^ 0x51a7), starts = [];
+  for (let t = 0; t < 60000 && starts.length < 30 * MS * MS; t++) { const x = rng() * W, y = rng() * H, id = provAt(x, y); if (id < 0 || id >= NL) continue; const m = M(x, y), l = L(x, y); if (m < 7 || m > 18 || l < 55) continue; if (starts.every(([a, b]) => Math.hypot(a - x, b - y) > 170)) starts.push([x, y]); }
+  const ST = 3.2;
+  for (const [sx, sy] of starts) {
+    let x = sx, y = sy, ang = 0, ok = false; const pts = [[x, y]], ph = rng() * 50, amp = 0.9 + rng() * 0.5;
+    const down = () => { let b = 1e9, ba = ang; for (let a = 0; a < 24; a++) { const t = a / 24 * 6.283, v = L(x + Math.cos(t) * 14, y + Math.sin(t) * 14); if (v < b) { b = v; ba = t; } } return ba; };
+    ang = down();
+    for (let step = 0; step < 1500; step++) {
+      const want = down() + (vnoise(step * 0.06 + ph, ph) - 0.5) * 2.4 * amp + (vnoise(step * 0.18 + ph, 3 + ph) - 0.5) * 0.9; // meandros
+      let d = want - ang; while (d > Math.PI) d -= 6.283; while (d < -Math.PI) d += 6.283;
+      let na = null; for (const k of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6]) { const t = ang + Math.max(-0.3, Math.min(0.3, d)) + k * 0.16, nx = x + Math.cos(t) * ST, ny = y + Math.sin(t) * ST; if (M(nx, ny) >= 6 || provAt(nx, ny) < 0) { na = t; break; } }
+      if (na === null) break;
+      ang = na; x += Math.cos(ang) * ST; y += Math.sin(ang) * ST; pts.push([x, y]);
+      if (provAt(x, y) < 0) { ok = true; pts.push([x + Math.cos(ang) * 2, y + Math.sin(ang) * 2]); break; }
+    }
+    if (!ok || pts.length < 22) continue;
+    let P = pts; for (let it = 0; it < 2; it++) { const Q = [P[0]]; for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1]; Q.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } Q.push(P[P.length - 1]); P = Q; }
+    const n = P.length, Lf = [], Rt = [], ph2 = rng() * 40; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (let i = 0; i < n; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, t = i / (n - 1);
+      const w = (0.45 + 2.1 * Math.pow(t, 1.1)) * (0.65 + 0.7 * vnoise(i * 0.05 + ph2, ph2)); // nace fino, cambia de ancho y se abre en la boca
+      Lf.push([P[i][0] - dy / l * w, P[i][1] + dx / l * w]); Rt.push([P[i][0] + dy / l * w, P[i][1] - dx / l * w]);
+      x0 = Math.min(x0, P[i][0]); y0 = Math.min(y0, P[i][1]); x1 = Math.max(x1, P[i][0]); y1 = Math.max(y1, P[i][1]);
+      const kk = Math.floor(P[i][0] / 16) + ',' + Math.floor(P[i][1] / 16); let g = RIVGRID.get(kk); if (!g) RIVGRID.set(kk, g = []); g.push(P[i]); }
+    const path = new Path2D(); Lf.forEach(([px, py], i) => i ? path.lineTo(px, py) : path.moveTo(px, py)); for (let i = n - 1; i >= 0; i--) path.lineTo(Rt[i][0], Rt[i][1]); path.closePath();
+    RIVERS.push(P); RIVPOLY.push({ path, x0: x0 - 4, y0: y0 - 4, x1: x1 + 4, y1: y1 + 4 });
+  }
+}
+const rivHit = (x, y, w, h) => { if (!RIVGRID) return false; for (let gy = Math.floor((y - h) / 16); gy <= Math.floor((y + 6) / 16); gy++) for (let gx = Math.floor((x - w / 2) / 16); gx <= Math.floor((x + w / 2) / 16); gx++) for (const [px, py] of RIVGRID.get(gx + ',' + gy) || []) if (Math.abs(px - x) < w * 0.5 + 2 && py > y - h * 0.85 && py < y + 5) return true; return false; };
 function buildRivers() {
+  if (ILU) return buildRiversIlu();
   RIVERS = [];
   const N = GW * GH, ids = GEO.ids, ld = new Float32Array(N);
   for (let i = 0; i < N; i++) ld[i] = ids[i] >= 0 ? 1e6 : 0;
@@ -4717,6 +4790,11 @@ function paintTint() {
     }
     d[j] = r; d[j + 1] = g; d[j + 2] = bl; d[j + 3] = 255;
   }
+  if (ILU && COAST) { // agua limpia debajo del borde (la tierra de la franja toma el color del agua más cercana) y tierra estirada sobre el agua
+    const d = tintImg.data, sea = new ImageData(new Uint8ClampedArray(d), GW, GH), sd = sea.data, bl = COAST.bandL, bs = COAST.bandS;
+    for (let k = 0; k < bl.length; k += 2) { const i = bl[k] * 4, j = bl[k + 1] * 4; sd[i] = d[j]; sd[i + 1] = d[j + 1]; sd[i + 2] = d[j + 2]; }
+    for (let k = 0; k < bs.length; k += 2) { const i = bs[k] * 4, j = bs[k + 1] * 4; d[i] = d[j]; d[i + 1] = d[j + 1]; d[i + 2] = d[j + 2]; }
+    if (!SEACV) { SEACV = document.createElement('canvas'); SEACV.width = GW; SEACV.height = GH; } SEACV.getContext('2d').putImageData(sea, 0, 0); SEACV.ver = tintVer; }
   tintCtx.putImageData(tintImg, 0, 0);
 }
 
@@ -4873,6 +4951,7 @@ function buildTerrain() {
       const v = (cnt.bosque || 0) >= 2 ? 'verde' : kind === 'peak' && y < H * 0.22 ? 'gris' : kind === 'peak' && (cnt.llanura || 0) + (cnt.costa || 0) + (cnt.mar || 0) >= 3 ? 'ocre' : null, VV = kind === 'peak' ? SPR.peakV : SPR.hillV;
       if (v && VV[v]) { arr = VV[v]; spr = arr[Math.floor(rng() * arr.length)]; w = h * spr.width / spr.height; } }
     if (spr.foot) { h *= 1.2; w = h * spr.width / spr.height; } // el lienzo trae la sombra del pie debajo
+    if (ILU && (kind === 'peak' || kind === 'ash' || kind === 'volc' || kind === 'hill') && rivHit(x, y, w, h)) return;
     if (ILU && (kind === 'peak' || kind === 'ash' || kind === 'volc' || kind === 'hill')) { const wet = (dx, dy) => provAt(x + dx, y + dy) < 0;
       let flipC = null; if (SPR.cliff && kind !== 'hill' && kind !== 'volc' && !wet(0, -4) && wet(0, 10)) { let d = 0; while (d < 10 && !wet(0, d + 1)) d++; y += d + 1.5; arr = kind === 'ash' && SPR.cliffAsh ? SPR.cliffAsh : SPR.cliff; spr = arr[Math.floor(rng() * arr.length)]; h = SPR_H.cliff * Math.min(1.15, Math.max(0.8, sc)); w = h * spr.width / spr.height; flipC = wet(-w * 0.55, -2) && !wet(w * 0.55, -2); // el mar queda abajo a la derecha en la lámina: si está a la izquierda se espeja
         TERR.push({ spr, x, y, w, h, lod: 0, flip: flipC, cliff: true }); return; }
@@ -5541,8 +5620,8 @@ function citySprite(p) {
   const bs0 = czLeft === 0 && typeof CZIMG !== 'undefined';
   // suelo de la ciudad
   const gr0 = ST.ground;
-  g.fillStyle = `rgba(${gr0},0.85)`; g.beginPath(); outline.forEach(([x, y], i) => { const k = 1.05; i ? g.lineTo(x * k, y * k * CY) : g.moveTo(x * k, y * k * CY); }); g.closePath(); g.fill();
-  { const q = g.createRadialGradient(0, 0, R * 0.6, 0, 0, R * 1.25); q.addColorStop(0, `rgba(${gr0},0.45)`); q.addColorStop(1, `rgba(${gr0},0)`); g.save(); g.scale(1, CY); g.fillStyle = q; g.beginPath(); g.arc(0, 0, R * 1.25, 0, 7); g.fill(); g.restore(); }
+  g.fillStyle = `rgba(${gr0},${ILU ? 0.5 : 0.85})`; g.beginPath(); outline.forEach(([x, y], i) => { const k = 1.05; i ? g.lineTo(x * k, y * k * CY) : g.moveTo(x * k, y * k * CY); }); g.closePath(); g.fill();
+  { const q = g.createRadialGradient(0, 0, R * 0.6, 0, 0, R * 1.25); q.addColorStop(0, `rgba(${gr0},${ILU ? 0.22 : 0.45})`); q.addColorStop(1, `rgba(${gr0},0)`); g.save(); g.scale(1, CY); g.fillStyle = q; g.beginPath(); g.arc(0, 0, R * 1.25, 0, 7); g.fill(); g.restore(); }
   // calles empedradas
   g.strokeStyle = `rgba(${gr0.map(v => v * 0.82)},0.9)`; g.lineCap = 'round'; g.lineWidth = 1.1;
   for (const [gx, gy] of gatePts) { g.beginPath(); g.moveTo(0, 0); g.lineTo(gx * (bs0 ? 1.08 : 1.35), gy * (bs0 ? 1.08 : 1.35) * CY); g.stroke(); }
@@ -5561,9 +5640,9 @@ function citySprite(p) {
     }
     const blob = (sc) => { g.beginPath(); const P0 = pts.map(([x, y]) => [port.x + (x - port.x) * sc, port.y + (y - port.y) * sc]); let m = [(P0[NP - 1][0] + P0[0][0]) / 2, (P0[NP - 1][1] + P0[0][1]) / 2]; g.moveTo(m[0], m[1]);
       for (let i = 0; i < NP; i++) { const c0 = P0[i], c1 = P0[(i + 1) % NP]; g.quadraticCurveTo(c0[0], c0[1], (c0[0] + c1[0]) / 2, (c0[1] + c1[1]) / 2); } g.closePath(); };
-    g.fillStyle = '#c9bf9e'; blob(1.1); g.fill(); // orilla de arena
-    g.fillStyle = '#93ada5'; blob(1); g.fill();
-    g.fillStyle = 'rgba(160,186,178,0.8)'; blob(0.72); g.fill();
+    g.fillStyle = ILU ? 'rgba(214,196,150,0.55)' : '#c9bf9e'; blob(1.1); g.fill(); // orilla de arena
+    g.fillStyle = ILU ? '#5d8f95' : '#93ada5'; blob(1); g.fill();
+    g.fillStyle = ILU ? 'rgba(104,152,152,0.55)' : 'rgba(160,186,178,0.8)'; blob(0.72); g.fill();
     g.lineWidth = 0.35; g.strokeStyle = 'rgba(90,110,104,0.55)'; blob(1); g.stroke();
     g.restore();
     // muelles
@@ -6014,7 +6093,7 @@ function baseLayer(k, s, lw, lod, isc, pol) {
   try {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = ILU ? '#3e6d70' : '#a3b8ad'; ctx.fillRect(0, 0, W2, H2);
     ctx.setTransform(s, 0, 0, s, -x0 * s, -y0 * s);
-    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(tintCv, 0, 0, W, H);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; if (ILU && COAST && SEACV && SEACV.ver === tintVer) { const cx1 = x0 + W2 / s, cy1 = y0 + H2 / s, cp = new Path2D(); for (const r of COAST.rpaths) if (r.x1 >= x0 && r.x0 <= cx1 && r.y1 >= y0 && r.y0 <= cy1) cp.addPath(r.p); COAST.vis = cp; if (s < 1.1) ctx.drawImage(tintCv, 0, 0, W, H); else { ctx.drawImage(SEACV, 0, 0, W, H); ctx.save(); ctx.clip(cp); ctx.drawImage(tintCv, 0, 0, W, H); ctx.restore(); } ctx.strokeStyle = 'rgba(52,40,26,0.55)'; ctx.lineWidth = 1.1 / s; ctx.stroke(COAST.vis); } else ctx.drawImage(tintCv, 0, 0, W, H);
     const vx0 = x0 - 20, vy0 = y0 - 20, vx1 = x0 + W2 / s + 20, vy1 = y0 + H2 / s + 20;
     if (NEWART && groundReady() && (ILU || k >= 1.3) && !pol) { ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = ILU ? 0.9 : Math.min(1, (k - 1.2) / 0.9) * 0.85; groundLayer(k, vx0, vy0, vx1, vy1); ctx.restore(); }
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -6022,6 +6101,7 @@ function baseLayer(k, s, lw, lod, isc, pol) {
     if (RIV_CH.src !== RIVERS) { RIV_CH = { src: RIVERS, ch: [] }; for (const rv of RIVERS) for (let i = 0; i < rv.length - 1; i += 23) { const pts = rv.slice(i, i + 24); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } RIV_CH.ch.push({ pts, x0, y0, x1, y1 }); } }
     ctx.beginPath(); let anyR = false;
     for (const c of RIV_CH.ch) { if (c.x1 < vx0 || c.x0 > vx1 || c.y1 < vy0 || c.y0 > vy1) continue; anyR = true; c.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); }
+    if (anyR && ILU && RIVPOLY) { ctx.fillStyle = '#5d8f95'; ctx.strokeStyle = 'rgba(52,40,26,0.6)'; ctx.lineWidth = Math.max(0.3, 1.1 / s); for (const r of RIVPOLY) { if (r.x1 < vx0 || r.x0 > vx1 || r.y1 < vy0 || r.y0 > vy1) continue; ctx.fill(r.path); ctx.stroke(r.path); } anyR = false; }
     if (anyR) {
       ctx.strokeStyle = 'rgba(58,40,22,0.55)'; ctx.lineWidth = Math.max(1.6, 3.4 / Math.sqrt(k)); ctx.stroke();
       ctx.strokeStyle = '#6f98a8'; ctx.lineWidth = Math.max(1.0, 2.2 / Math.sqrt(k)); ctx.stroke();
