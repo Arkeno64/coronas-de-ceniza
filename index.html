@@ -7097,16 +7097,16 @@ function globeTex() {
 function globeLut(N, lat) {
   const G = GLOBE, key = N + '|' + lat.toFixed(3) + '|' + G.tH;
   G.luts = G.luts || new Map(); { const l = G.luts.get(key); if (l) return l; }
-  G.pmax = gLat(0); const M = N * N, lo = new Float32Array(M), row = new Int32Array(M).fill(-2), sh = new Float32Array(M), pr = new Float32Array(M), c = Math.cos(lat), s = Math.sin(lat), TH = G.tH;
+  G.pmax = gLat(0); const M = N * N, lo = new Float32Array(M), row = new Int32Array(M).fill(-2), sh = new Float32Array(M), pr = new Float32Array(M), al = new Float32Array(M), cs = new Float32Array(M), sn = new Float32Array(M), c = Math.cos(lat), s = Math.sin(lat), TH = G.tH;
   const Lx = -0.42, Ly = 0.48, Lz = 0.77;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const nx = (i + 0.5) / N * 2 - 1, ny = 1 - (j + 0.5) / N * 2, r2 = nx * nx + ny * ny, q = j * N + i; if (r2 >= 1) continue;
     const z = Math.sqrt(1 - r2), y3 = ny * c + z * s, z3 = -ny * s + z * c, la = Math.asin(Math.max(-1, Math.min(1, y3)));
-    lo[q] = Math.atan2(nx, z3);
-    const yy = gY(la); if (yy < 0 || yy >= H) { row[q] = -1; pr[q] = (Math.PI / 2 - Math.abs(la)) / (Math.PI / 2 - G.pmax); } else row[q] = Math.min(TH - 1, Math.floor(yy / H * TH)) * G.tW; // más allá del mapa: casquete polar
+    lo[q] = Math.atan2(nx, z3); cs[q] = Math.cos(lo[q]); sn[q] = Math.sin(lo[q]);
+    const yy = gY(la); al[q] = la; pr[q] = Math.max(0, (Math.PI / 2 - Math.abs(la)) / (Math.PI / 2 - G.pmax + 0.22)); row[q] = Math.max(0, Math.min(TH - 1, Math.floor(yy / H * TH))) * G.tW; // más allá del mapa: la fila del borde (el casquete se dibuja encima)
     const d = Math.max(0, nx * Lx + ny * Ly + z * Lz); sh[q] = Math.min(1.1, 0.3 + 0.9 * d) * (0.8 + 0.2 * Math.pow(z, 0.5));
   }
-  const l = { key, lo, row, sh, pr }; G.luts.set(key, l); if (G.luts.size > 4) G.luts.delete(G.luts.keys().next().value); return l;
+  const l = { key, lo, row, sh, pr, al, cs, sn }; G.luts.set(key, l); if (G.luts.size > 4) G.luts.delete(G.luts.keys().next().value); return l;
 }
 function globeSky(w, h) {
   const G = GLOBE; if (G.sky && G.sky.width === w && G.sky.height === h) return G.sky;
@@ -7128,13 +7128,23 @@ function drawGlobe() {
   const c = CTX0; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
   c.drawImage(globeSky(cv.width, cv.height), 0, 0);
   if (!G.cv || G.cv.width !== N) { G.cv = document.createElement('canvas'); G.cv.width = G.cv.height = N; G.img = G.cv.getContext('2d').createImageData(N, N); }
-  if (!G.ice) { G.ice = new Int8Array(128 * 128); for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) G.ice[j * 128 + i] = Math.round((vnoise(i / 9, j / 9) - 0.5) * 30 + (vnoise(i / 3 + 7, j / 3) - 0.5) * 12); }
+  if (!G.ice) { G.ice = new Int8Array(128 * 128); for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) G.ice[j * 128 + i] = Math.round((vnoise(i / 14, j / 14) - 0.5) * 26 + (vnoise(i / 6 + 7, j / 6) - 0.5) * 10); }
+  if (!G.pN || G.pK !== WSEED) { G.pK = WSEED; const mk = o0 => { const o = new Float32Array(65536); for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) o[j * 256 + i] = fbm(i / 22 + o0, j / 22 + o0 * 0.7) * 0.75 + vnoise(i / 6 + o0, j / 6) * 0.25; return o; }; G.pN = mk(311); G.pS = mk(577); }
+  if (G.fVer !== G.tVer) { // luz del casquete por longitud según la niebla del borde del mapa (suavizada)
+    G.fVer = G.tVer; const fr = y => { const o = new Float32Array(256); if (!anyFog() || !fogCtx) return o.fill(1); const d = fogCtx.getImageData(0, y, fogCv.width, 1).data, w = fogCv.width; for (let i = 0; i < 256; i++) { let s = 0, n = 0; for (let k = -6; k <= 6; k++) { const x = ((Math.floor((i + k) * w / 256) % w) + w) % w; s += d[x * 4 + 3]; n++; } o[i] = Math.max(0, 1 - (s / n) / 246); } return o; };
+    G.fN = fr(2); G.fS = fr(fogCv ? fogCv.height - 3 : 0); }
+  const cL = Math.cos(G.lon), sL = Math.sin(G.lon), pN = G.pN, pS = G.pS, pmax = (G.pmax = gLat(0)), D0 = 1.5708 - pmax + 0.11, ice0 = 1.5708 - D0 - 0.17, TH1 = (G.tH - 1) * G.tW;
   const ice = G.ice, L = globeLut(N, G.lat), out = new Uint32Array(G.img.data.buffer), tex = G.tex, TW = G.tW, k = TW / (2 * Math.PI), off = G.lon * k;
   for (let q = 0, M = N * N; q < M; q++) {
     const rw = L.row[q]; if (rw === -2) { out[q] = 0; continue; }
     const sh = L.sh[q]; let r, g, b;
-    if (rw < 0) { const t = L.lo[q] + G.lon, p = L.pr[q] * 63, v = ice[((64 + Math.sin(t) * p) | 0) * 128 + ((64 + Math.cos(t) * p) | 0)]; r = 214 + v; g = 226 + v; b = 232 + v * 0.8; } // hielo de los polos
-    else { let u = (L.lo[q] * k + off) % TW; if (u < 0) u += TW; const px = tex[rw + (u | 0)]; r = px & 255; g = (px >> 8) & 255; b = (px >> 16) & 255; }
+    let u = (L.lo[q] * k + off) % TW; if (u < 0) u += TW; u |= 0; const px = tex[rw + u]; r = px & 255; g = (px >> 8) & 255; b = (px >> 16) & 255;
+    const a = L.al[q], aa = a < 0 ? -a : a;
+    if (aa > ice0) { // casquete polar irregular (ruido 2D alrededor del polo); se oscurece igual que el borde del mapa (sin explorar, niebla)
+      const d = 1.5708 - aa, X = d * (L.cs[q] * cL - L.sn[q] * sL), Y = d * (L.sn[q] * cL + L.cs[q] * sL), T = a > 0 ? pN : pS, n = T[(((Y * 170 + 128) | 0) << 8) + ((X * 170 + 128) | 0)], thr = D0 + 0.3 * (n - 0.5);
+      if (d < thr + 0.012) { const f = (a > 0 ? G.fN : G.fS)[(u * 256 / TW) | 0], v = (n - 0.5) * 40, m = d < thr ? 1 : 0.5;
+        r = r * (1 - m) + ((216 + v) * f + 40 * (1 - f)) * m; g = g * (1 - m) + ((228 + v) * f + 33 * (1 - f)) * m; b = b * (1 - m) + ((234 + v * 0.8) * f + 26 * (1 - f)) * m; }
+    }
     r *= sh; g *= sh; b = b * sh * 1.03 + 3;
     out[q] = 0xff000000 | (b > 255 ? 255 : b) << 16 | (g > 255 ? 255 : g) << 8 | (r > 255 ? 255 : r);
   }
