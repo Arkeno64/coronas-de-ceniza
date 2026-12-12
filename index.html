@@ -8012,8 +8012,8 @@ function facSpecial(f) {
     <p class="ksu">${ico('gua')}<span><b>Élite:</b> ${esc(ELITE_TXT(f))}</span></p></div>`;
 }
 function puebloDetail(f) {
-  const pid = f.slice(2), Q = PUEBLOS[pid], reg = F[lastRegion] && lastRegion !== 'umbral' ? lastRegion : 'varn';
-  return `<span class="kemb big shield" style="background:rgb(${Q.rgb})"><svg class="emb" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" fill="#fff3d6" d="${P_EMB[pid]}"/></svg></span><div><h3>${esc(Q.name)}</h3>${lockBox(f)}<p class="kpeople">${esc(Q.people)}</p><p>${esc(P_LORE[pid])}</p><p class="kadv"><b>Ventaja:</b> ${esc(Q.adv)}</p>${facSpecial(f)}<label class="mtype preg"><span>Tierra de inicio</span><select id="pRegion">${PLAYABLE().map(g => `<option value="${g}"${g === reg ? ' selected' : ''}>${esc(F[g].name)} (${esc(CAP_NAMES[g])})</option>`).join('')}</select></label><p class="diff">Ese reino no juega esta partida.</p></div>`;
+  const pid = f.slice(2), Q = PUEBLOS[pid];
+  return `<span class="kemb big shield" style="background:rgb(${Q.rgb})"><svg class="emb" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" fill="#fff3d6" d="${P_EMB[pid]}"/></svg></span><div><h3>${esc(Q.name)}</h3>${lockBox(f)}<p class="kpeople">${esc(Q.people)}</p><p>${esc(P_LORE[pid])}</p><p class="kadv"><b>Ventaja:</b> ${esc(Q.adv)}</p>${facSpecial(f)}<p class="diff">Ocupan la tierra de un reino al azar, que no juega esa partida. Lo descubres al elegir tu capital.</p></div>`;
 }
 function facDetail(f) {
   if (isP(f)) return puebloDetail(f);
@@ -8052,8 +8052,8 @@ function showNewGame0() {
     if (NET && window.MP) window.MP.leave();
     const tm = (ov.querySelector('input[name=spMode]:checked') || {}).value === 'turns', opt = { fog: ov.querySelector('#optFog').checked, hidden: ov.querySelector('#optHidden').checked, tut: ov.querySelector('#optTut').checked, mode: 'single', sp: tm ? 'turns' : 'real', turnH: TURN_HOURS, pace: (ov.querySelector('input[name=pace]:checked') || {}).value || 'estandar' }; lastPace = opt.pace; try { localStorage.setItem('coronas-pace', lastPace); } catch (e) { }
     if (pick !== 'random' && !facOk(pick)) { toast('Ese reino todavía está bloqueado.', 'bad'); return; }
-    const real = isP(pick) ? (F[lastRegion] && lastRegion !== 'umbral' ? lastRegion : 'varn') : pick === 'random' || !F[pick] ? PLAYABLE()[Math.floor(Math.random() * PLAYABLE().length)] : pick;
-    const go = () => { seedUsed = true; newGame(real, opt); if (isP(pick)) { state.pueblos = { [real]: pick.slice(2) }; syncPueblos(); } if (opt.tut) state.tut = { i: 0, did: {} }; state.gid = newGid(); if (tm) state.turnNo = 1; state.speed = 0; VIS = null; visKey = ''; showCapPick(real); if (pick === 'random') toast(`El destino te da ${F[real].name}`); };
+    const real = isP(pick) ? PLAYABLE()[Math.floor(Math.random() * PLAYABLE().length)] : pick === 'random' || !F[pick] ? PLAYABLE()[Math.floor(Math.random() * PLAYABLE().length)] : pick;
+    const go = () => { seedUsed = true; newGame(real, opt); if (isP(pick)) { state.pueblos = { [real]: pick.slice(2) }; syncPueblos(); } if (opt.tut) state.tut = { i: 0, did: {} }; state.gid = newGid(); if (tm) state.turnNo = 1; state.speed = 0; VIS = null; visKey = ''; showCapPick(real); if (pick === 'random') toast(`El destino te da ${F[real].name}`); else if (isP(pick)) toast(`${PUEBLOS[pick.slice(2)].people} ocupan la tierra de ${F_BASE[real].name}`); };
     // si eligió otro tamaño de mapa, primero se genera un mundo de ese tamaño
     rebuildWorld(newSeed(), go); // mapa nuevo con el tipo y tamaño elegidos
   });
