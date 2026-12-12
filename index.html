@@ -4842,7 +4842,7 @@ function buildTerrain() {
       let flipC = null; if (SPR.cliff && kind !== 'hill' && kind !== 'volc' && !wet(0, -4) && wet(0, 10)) { let d = 0; while (d < 10 && !wet(0, d + 1)) d++; y += d + 1.5; arr = kind === 'ash' && SPR.cliffAsh ? SPR.cliffAsh : SPR.cliff; spr = arr[Math.floor(rng() * arr.length)]; h = SPR_H.cliff * Math.min(1.15, Math.max(0.8, sc)); w = h * spr.width / spr.height; flipC = wet(-w * 0.55, -2) && !wet(w * 0.55, -2); // el mar queda abajo a la derecha en la lámina: si está a la izquierda se espeja
         TERR.push({ spr, x, y, w, h, lod: 0, flip: flipC, cliff: true }); return; }
       if (wet(-w * 0.42, -1) || wet(w * 0.42, -1) || wet(0, 1.5) || wet(-w * 0.28, -h * 0.3) || wet(w * 0.28, -h * 0.3)) return; }
-    if (spr.foot) y += h * 0.15; TERR.push({ spr, x, y, w, h, lod, flip: rng() < 0.5 }); };
+    if (spr.foot) y += h * 0.15; TERR.push({ spr, x, y, w, h, lod, flip: rng() < 0.5, kind }); };
   // bosques: masas densas en provincias de bosque, sotos en el resto
   const grid = new Map(), cell = 5;
   const free = (x, y, d) => { const gx = Math.floor(x / cell), gy = Math.floor(y / cell); for (let yy = gy - 2; yy <= gy + 2; yy++) for (let xx = gx - 2; xx <= gx + 2; xx++) { const L = grid.get(xx + yy * 4096); if (L) for (const [px, py] of L) if ((px - x) ** 2 + ((py - y) * 1.4) ** 2 < d * d) return false; } return true; };
@@ -4920,6 +4920,17 @@ function buildTerrain() {
     else if (T === 'ceniza' && pkFree(x, y, 16)) { placedPk.push([x, y]); const r = rng(); put(r < 0.08 ? 'volc' : r < 0.55 ? 'ash' : 'dead', x, y + 3, r < 0.08 && ILU ? 1.15 : r < 0.55 ? (0.55 + rng() * 0.35) * (ILU ? 1.35 : 1) : 1, r < 0.2 ? 0 : 1); }
   }
   TERR.sort((a, b) => a.y - b.y);
+  // falda de cordillera (Emiliano 2026-12-12: "se nota que están colocadas encima"): mancha de acuarela más oscura bajo cada montaña, dibujada antes que todo el relieve; las que se pisan se suman y la cordillera se lee como una sola masa
+  if (ILU) { const rs = mulberry32(91), SK = {}, blob = (col, seed) => { const r = mulberry32(seed), c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d');
+      for (let i = 0; i < 16; i++) { const bx = 128 + (r() - 0.5) * 150, by = 64 + (r() - 0.5) * 50, br = 26 + r() * 34, gr = g.createRadialGradient(bx, by, 0, bx, by, br); gr.addColorStop(0, `rgba(${col},0.16)`); gr.addColorStop(0.7, `rgba(${col},0.09)`); gr.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gr; g.beginPath(); g.arc(bx, by, br, 0, 7); g.fill(); }
+      const m = g.createRadialGradient(128, 64, 20, 128, 64, 128); m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(0.75, 'rgba(0,0,0,0.6)'); m.addColorStop(1, 'rgba(0,0,0,0)'); g.globalCompositeOperation = 'destination-in'; g.save(); g.scale(1, 0.5); g.fillStyle = m; g.fillRect(0, 0, 256, 256); g.restore();
+      g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(0,0,0,${0.15 + r() * 0.35})`; g.fillRect(r() * 256, r() * 128, 1 + r() * 2, 1 + r() * 2); } // grano de acuarela
+      return c; };
+    SK.tierra = [1, 2, 3].map(i => blob('82,58,34', 700 + i)); SK.verde = [1, 2, 3].map(i => blob('58,70,36', 710 + i)); SK.ceniza = [1, 2, 3].map(i => blob('40,32,30', 720 + i));
+    const sk = []; for (const t of TERR) { if (!t.kind || !(t.kind === 'peak' || t.kind === 'hill' || t.kind === 'ash' || t.kind === 'volc')) continue;
+      const id = provAt(t.x, t.y - 2), T = id >= 0 && id < NL ? SEEDS[id][3] : '', L = T === 'ceniza' || t.kind === 'ash' || t.kind === 'volc' ? SK.ceniza : T === 'bosque' ? SK.verde : SK.tierra, big = t.kind === 'peak' || t.kind === 'volc' ? 1 : 0.75;
+      const w = t.w * (1.5 + rs() * 0.4) * big + 10, h = w * 0.42; sk.push({ spr: L[Math.floor(rs() * L.length)], x: t.x + (rs() - 0.5) * 4, y: t.y + h * 0.28, w, h, lod: Math.min(1, t.lod), flip: rs() < 0.5 }); }
+    TERR.unshift(...sk); }
 }
 // suelo con texturas reales al acercarse (vista previa): una textura por tipo de terreno, mezclada en luz suave sobre el mapa pintado
 const GROUND = { layers: [{ t: 'costa', tex: 'arena' }, { t: 'llanura', tex: 'pasto_seco' }, { t: 'llanura', tex: 'pasto_verde', patch: 1 }, { t: 'colina', tex: 'pasto_rocas' }, { t: 'bosque', tex: 'hojas', wu: 110 }, { t: 'bosque', tex: 'musgo', patch: 2 }, { t: 'ceniza', tex: 'suelo_liquen' }, { t: 'montana', tex: 'granito', wu: 190 }], img: {}, T: new Map(), key: '' };
