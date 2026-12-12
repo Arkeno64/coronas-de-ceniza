@@ -38,6 +38,12 @@ drop policy if exists shop_items_read on public.shop_items;
 create policy shop_items_read on public.shop_items for select using (true);
 insert into public.shop_items (id, kind, cost) values
   ('reino:umbral', 'reino', 300),
+  ('reino:troll', 'reino', 250),
+  ('reino:gnomo', 'reino', 250),
+  ('reino:hada', 'reino', 250),
+  ('reino:centauro', 'reino', 250),
+  ('reino:triton', 'reino', 250),
+  ('reino:gigante', 'reino', 250),
   ('marco:bronce', 'marco', 40),
   ('marco:plata', 'marco', 80),
   ('marco:oro', 'marco', 150),
@@ -59,6 +65,8 @@ insert into public.shop_items (id, kind, cost) values
   ('estandarte:calavera', 'estandarte', 80),
   ('ejercito:gala', 'ejercito', 120)
 on conflict (id) do update set kind = excluded.kind, cost = excluded.cost;
+-- pueblos nuevos: por ahora solo los trolls están a la venta; los demás se activan cuando tengan su arte
+update public.shop_items set active = (id = 'reino:troll') where id in ('reino:troll', 'reino:gnomo', 'reino:hada', 'reino:centauro', 'reino:triton', 'reino:gigante');
 
 -- admins: sin políticas, nadie la lee ni la escribe desde el navegador
 create table if not exists public.admins (user_id uuid primary key references auth.users on delete cascade);
@@ -125,12 +133,27 @@ language sql stable security definer set search_path = public as $$
   select user_id, equipped from public.wallets where user_id = any (p_ids) limit 100;
 $$;
 
+-- pueblos nuevos: el resultado guarda con qué pueblo jugaste y qué hazañas lograste
+alter table public.results add column if not exists pueblo text;
+alter table public.results add column if not exists feats text[];
+
 -- créditos por jugar: al guardar el resultado de una partida terminada.
 -- 10 por terminar una partida de 10 días o más, +30 si ganas. Tope 150 por día.
 create or replace function public.award_result_credits() returns trigger
 language plpgsql security definer set search_path = public as $$
-declare base integer := 0; won integer := 0; got integer; room integer;
+declare base integer := 0; won integer := 0; got integer; room integer; ft text;
 begin
+  -- hazañas (partida de 10 días o más): desbloquean gratis el pueblo de cada una
+  if coalesce(new.day, 0) >= 10 and new.feats is not null then
+    foreach ft in array new.feats loop
+      if ft in ('troll', 'gnomo', 'hada', 'centauro', 'triton', 'gigante') and exists (select 1 from public.shop_items where id = 'reino:' || ft and active) then
+        insert into public.wallets (user_id) values (new.user_id) on conflict do nothing;
+        update public.wallets set unlocks = array_append(unlocks, 'reino:' || ft), updated_at = now()
+          where user_id = new.user_id and not ('reino:' || ft = any (unlocks));
+        if found then insert into public.credit_log (user_id, delta, reason, ref) values (new.user_id, 0, 'hazana', 'reino:' || ft); end if;
+      end if;
+    end loop;
+  end if;
   if coalesce(new.day, 0) >= 10 then base := 10; end if;
   if new.win and coalesce(new.day, 0) >= 10 then won := 30; end if;
   if base + won = 0 then return new; end if;
