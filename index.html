@@ -1004,7 +1004,12 @@ const wmod = x => WRAP ? x - W * Math.floor(x / W) : x;
 const pdist = (A, B) => Math.hypot(wdx(B.x - A.x), B.y - A.y);
 const SEAM = 190; // franja de mar asegurado a cada lado de la costura
 const layoutOf = s => { const l = (s >>> 0) & 0x3fffffff; return l >= 1e9 ? WORLD_TYPES[(l - 1e9) % 8] || 'tres' : 'tres'; };
-const seedWithLayout = (rnd, type) => 1e9 + Math.floor(rnd * 9e6) * 8 + Math.max(0, WORLD_TYPES.indexOf(type));
+// Todos los mundos nuevos son redondos (Emiliano 2026-12-12: "todos los mapas deben de ser así"): sus semillas van por encima de WRAP_L,
+// donde las viejas nunca llegan, así una partida guardada antes conserva su mapa plano. El tipo sigue en (l - 1e9) % 8.
+const WRAP_L = 1e9 + 9e6 * 8;
+const isWrapSeed = s => ((s >>> 0) & 0x3fffffff) >= WRAP_L;
+const seedWithLayout = (rnd, type) => WRAP_L + Math.floor(rnd * 2e5) * 8 + Math.max(0, WORLD_TYPES.indexOf(type));
+const WORLD_PICK = WORLD_TYPES.filter(t => t !== 'globo'); // 'globo' quedó solo para las partidas que se crearon con él
 const HS = { thalyr: 0, eldwen: 0, aldric: 0, varn: 0, khardun: 0, durnhal: 0, myrr: 0, saltmar: 0, umbral: 0 };
 const L_ = (homes, regions, rifts, extra) => ({ homes: { ...HS, ...homes }, regions, rifts, arc: false, blobS: 1, names: [], ...extra });
 const LAYOUTS = {
@@ -1036,7 +1041,7 @@ function genShape() {
   LANDS.length = FAULTS.length = LAKES.length = 0;
   // reinos mezclados (Emiliano 2026-12-03): cada reino ocupa un lugar al azar; la Hueste de Umbral siempre en el este.
   // Solo con MIX_BIT en la semilla, así las partidas guardadas antes conservan su mapa.
-  const LY = WLAY = LAYOUTS[layoutOf(WSEED)] || LAYOUTS.tres, H0 = LY.homes; CONT_NAMES = LY.names; WRAP = !!LY.wrap;
+  const LY = WLAY = LAYOUTS[layoutOf(WSEED)] || LAYOUTS.tres, H0 = LY.homes; CONT_NAMES = LY.names; WRAP = !!LY.wrap || isWrapSeed(WSEED);
   const slots = Object.keys(H0).filter(f => f !== 'umbral'), who = {}; // who[lugar] = reino que lo ocupa
   for (const f of Object.keys(H0)) who[f] = f;
   if (isMixSeed(WSEED)) { const q = mulberry32(WSEED * 13 + 5), pf = slots.slice(); for (let i = pf.length - 1; i > 0; i--) { const j = Math.floor(q() * (i + 1)); [pf[i], pf[j]] = [pf[j], pf[i]]; } slots.forEach((sl, i) => { who[sl] = pf[i]; }); }
@@ -7092,16 +7097,16 @@ function globeTex() {
 function globeLut(N, lat) {
   const G = GLOBE, key = N + '|' + lat.toFixed(3) + '|' + G.tH;
   G.luts = G.luts || new Map(); { const l = G.luts.get(key); if (l) return l; }
-  G.pmax = gLat(0); const M = N * N, lo = new Float32Array(M), row = new Int32Array(M).fill(-2), sh = new Float32Array(M), pr = new Float32Array(M), c = Math.cos(lat), s = Math.sin(lat), TH = G.tH;
+  G.pmax = gLat(0); const M = N * N, lo = new Float32Array(M), row = new Int32Array(M).fill(-2), sh = new Float32Array(M), pr = new Float32Array(M), al = new Float32Array(M), cs = new Float32Array(M), sn = new Float32Array(M), c = Math.cos(lat), s = Math.sin(lat), TH = G.tH;
   const Lx = -0.42, Ly = 0.48, Lz = 0.77;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const nx = (i + 0.5) / N * 2 - 1, ny = 1 - (j + 0.5) / N * 2, r2 = nx * nx + ny * ny, q = j * N + i; if (r2 >= 1) continue;
     const z = Math.sqrt(1 - r2), y3 = ny * c + z * s, z3 = -ny * s + z * c, la = Math.asin(Math.max(-1, Math.min(1, y3)));
-    lo[q] = Math.atan2(nx, z3);
-    const yy = gY(la); if (yy < 0 || yy >= H) { row[q] = -1; pr[q] = (Math.PI / 2 - Math.abs(la)) / (Math.PI / 2 - G.pmax); } else row[q] = Math.min(TH - 1, Math.floor(yy / H * TH)) * G.tW; // más allá del mapa: casquete polar
+    lo[q] = Math.atan2(nx, z3); cs[q] = Math.cos(lo[q]); sn[q] = Math.sin(lo[q]);
+    const yy = gY(la); al[q] = la; pr[q] = Math.max(0, (Math.PI / 2 - Math.abs(la)) / (Math.PI / 2 - G.pmax + 0.22)); row[q] = Math.max(0, Math.min(TH - 1, Math.floor(yy / H * TH))) * G.tW; // más allá del mapa: la fila del borde (el casquete se dibuja encima)
     const d = Math.max(0, nx * Lx + ny * Ly + z * Lz); sh[q] = Math.min(1.1, 0.3 + 0.9 * d) * (0.8 + 0.2 * Math.pow(z, 0.5));
   }
-  const l = { key, lo, row, sh, pr }; G.luts.set(key, l); if (G.luts.size > 4) G.luts.delete(G.luts.keys().next().value); return l;
+  const l = { key, lo, row, sh, pr, al, cs, sn }; G.luts.set(key, l); if (G.luts.size > 4) G.luts.delete(G.luts.keys().next().value); return l;
 }
 function globeSky(w, h) {
   const G = GLOBE; if (G.sky && G.sky.width === w && G.sky.height === h) return G.sky;
@@ -7123,13 +7128,23 @@ function drawGlobe() {
   const c = CTX0; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
   c.drawImage(globeSky(cv.width, cv.height), 0, 0);
   if (!G.cv || G.cv.width !== N) { G.cv = document.createElement('canvas'); G.cv.width = G.cv.height = N; G.img = G.cv.getContext('2d').createImageData(N, N); }
-  if (!G.ice) { G.ice = new Int8Array(128 * 128); for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) G.ice[j * 128 + i] = Math.round((vnoise(i / 9, j / 9) - 0.5) * 30 + (vnoise(i / 3 + 7, j / 3) - 0.5) * 12); }
+  if (!G.ice) { G.ice = new Int8Array(128 * 128); for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) G.ice[j * 128 + i] = Math.round((vnoise(i / 14, j / 14) - 0.5) * 26 + (vnoise(i / 6 + 7, j / 6) - 0.5) * 10); }
+  if (!G.pN || G.pK !== WSEED) { G.pK = WSEED; const mk = o0 => { const o = new Float32Array(65536); for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) o[j * 256 + i] = fbm(i / 22 + o0, j / 22 + o0 * 0.7) * 0.75 + vnoise(i / 6 + o0, j / 6) * 0.25; return o; }; G.pN = mk(311); G.pS = mk(577); }
+  if (G.fVer !== G.tVer) { // luz del casquete por longitud según la niebla del borde del mapa (suavizada)
+    G.fVer = G.tVer; const fr = y => { const o = new Float32Array(256); if (!anyFog() || !fogCtx) return o.fill(1); const d = fogCtx.getImageData(0, y, fogCv.width, 1).data, w = fogCv.width; for (let i = 0; i < 256; i++) { let s = 0, n = 0; for (let k = -6; k <= 6; k++) { const x = ((Math.floor((i + k) * w / 256) % w) + w) % w; s += d[x * 4 + 3]; n++; } o[i] = Math.max(0, 1 - (s / n) / 246); } return o; };
+    G.fN = fr(2); G.fS = fr(fogCv ? fogCv.height - 3 : 0); }
+  const cL = Math.cos(G.lon), sL = Math.sin(G.lon), pN = G.pN, pS = G.pS, pmax = (G.pmax = gLat(0)), D0 = 1.5708 - pmax + 0.11, ice0 = 1.5708 - D0 - 0.17, TH1 = (G.tH - 1) * G.tW;
   const ice = G.ice, L = globeLut(N, G.lat), out = new Uint32Array(G.img.data.buffer), tex = G.tex, TW = G.tW, k = TW / (2 * Math.PI), off = G.lon * k;
   for (let q = 0, M = N * N; q < M; q++) {
     const rw = L.row[q]; if (rw === -2) { out[q] = 0; continue; }
     const sh = L.sh[q]; let r, g, b;
-    if (rw < 0) { const t = L.lo[q] + G.lon, p = L.pr[q] * 63, v = ice[((64 + Math.sin(t) * p) | 0) * 128 + ((64 + Math.cos(t) * p) | 0)]; r = 214 + v; g = 226 + v; b = 232 + v * 0.8; } // hielo de los polos
-    else { let u = (L.lo[q] * k + off) % TW; if (u < 0) u += TW; const px = tex[rw + (u | 0)]; r = px & 255; g = (px >> 8) & 255; b = (px >> 16) & 255; }
+    let u = (L.lo[q] * k + off) % TW; if (u < 0) u += TW; u |= 0; const px = tex[rw + u]; r = px & 255; g = (px >> 8) & 255; b = (px >> 16) & 255;
+    const a = L.al[q], aa = a < 0 ? -a : a;
+    if (aa > ice0) { // casquete polar irregular (ruido 2D alrededor del polo); se oscurece igual que el borde del mapa (sin explorar, niebla)
+      const d = 1.5708 - aa, X = d * (L.cs[q] * cL - L.sn[q] * sL), Y = d * (L.sn[q] * cL + L.cs[q] * sL), T = a > 0 ? pN : pS, n = T[(((Y * 170 + 128) | 0) << 8) + ((X * 170 + 128) | 0)], thr = D0 + 0.3 * (n - 0.5);
+      if (d < thr + 0.012) { const f = (a > 0 ? G.fN : G.fS)[(u * 256 / TW) | 0], v = (n - 0.5) * 40, m = d < thr ? 1 : 0.5;
+        r = r * (1 - m) + ((216 + v) * f + 40 * (1 - f)) * m; g = g * (1 - m) + ((228 + v) * f + 33 * (1 - f)) * m; b = b * (1 - m) + ((234 + v * 0.8) * f + 26 * (1 - f)) * m; }
+    }
     r *= sh; g *= sh; b = b * sh * 1.03 + 3;
     out[q] = 0xff000000 | (b > 255 ? 255 : b) << 16 | (g > 255 ? 255 : g) << 8 | (r > 255 ? 255 : r);
   }
@@ -8215,9 +8230,9 @@ function rebuildWorld(seed, then) {
 let mapHuge = (() => { try { return localStorage.getItem('coronas-mapsize') === 'enorme'; } catch (e) { return false; } })();
 const setMapHuge = v => { mapHuge = !!v; try { localStorage.setItem('coronas-mapsize', v ? 'enorme' : 'estandar'); } catch (e) { } };
 // tipo de mundo (Emiliano 2026-12-04): 'random' o una clave de WORLD_TYPES
-let mapType = (() => { try { const v = localStorage.getItem('coronas-maptype'); return v && (v === 'random' || WORLD_TYPES.includes(v)) ? v : 'random'; } catch (e) { return 'random'; } })();
+let mapType = (() => { try { const v = localStorage.getItem('coronas-maptype'); return v && (v === 'random' || WORLD_PICK.includes(v)) ? v : 'random'; } catch (e) { return 'random'; } })();
 const setMapType = v => { mapType = v; try { localStorage.setItem('coronas-maptype', v); } catch (e) { } };
-const pickType = () => mapType === 'random' ? WORLD_TYPES[Math.floor(Math.random() * WORLD_TYPES.length)] : mapType;
+const pickType = () => mapType === 'random' ? WORLD_PICK[Math.floor(Math.random() * WORLD_PICK.length)] : mapType;
 const typeOk = () => mapType === 'random' || layoutOf(WSEED) === mapType;
 const newSeed = () => { const s = seedWithLayout(Math.random(), pickType()) | MIX_BIT; return (mapHuge ? (s | HUGE_BIT) : s) >>> 0; };
 let seedUsed = false;
@@ -8563,7 +8578,7 @@ function showNewGame0() {
   <div><h3>Modo de juego</h3><div class="gopts">
     <label><input type="radio" name="spMode" value="real" checked><span><b>Tiempo real</b></span></label>
     <label><input type="radio" name="spMode" value="turns"><span><b>Por turnos</b></span></label></div></div>
-  <div><h3>Mapa</h3><label class="mtype"><span>Tipo de mundo</span><select id="mapType"><option value="random"${mapType === 'random' ? ' selected' : ''}>Aleatorio</option>${WORLD_TYPES.map(t => `<option value="${t}"${mapType === t ? ' selected' : ''}>${WORLD_N[t]}</option>`).join('')}</select></label><div class="gopts">
+  <div><h3>Mapa</h3><label class="mtype"><span>Tipo de mundo</span><select id="mapType"><option value="random"${mapType === 'random' ? ' selected' : ''}>Aleatorio</option>${WORLD_PICK.map(t => `<option value="${t}"${mapType === t ? ' selected' : ''}>${WORLD_N[t]}</option>`).join('')}</select></label><div class="gopts">
     <label><input type="radio" name="mapSize" value="std" ${mapHuge ? '' : 'checked'}><span><b>Estándar</b></span></label>
     <label><input type="radio" name="mapSize" value="huge" ${mapHuge ? 'checked' : ''}><span><b>Enorme</b></span></label></div></div>
   <div class="btns"><button class="btn" id="goBtn">Empezar la partida</button><button class="ghost" id="backBtn">Volver al menú</button></div></div></div></div>`;
@@ -8740,7 +8755,7 @@ const MP = (() => {
           <label class="mprow"><span>Modo</span><select id="mpMode"><option value="pvp">${MODES.pvp}</option><option value="coop">${MODES.coop}</option><option value="teams">${MODES.teams}</option></select></label>
           <label class="mprow"><span>Mapa</span><select id="mpSize"><option value="std"${mapHuge ? '' : ' selected'}>Estándar</option><option value="huge"${mapHuge ? ' selected' : ''}>Enorme (3 veces más grande)</option></select></label>
           <label class="mprow"><span>Ritmo</span><select id="mpPace">${Object.entries(PACES).map(([k, v]) => `<option value="${k}"${k === 'estandar' ? ' selected' : ''}>${v.n}</option>`).join('')}</select></label>
-          <label class="mprow"><span>Tipo de mundo</span><select id="mpWorld"><option value="random"${mapType === 'random' ? ' selected' : ''}>Aleatorio</option>${WORLD_TYPES.map(t => `<option value="${t}"${mapType === t ? ' selected' : ''}>${WORLD_N[t]}</option>`).join('')}</select></label>
+          <label class="mprow"><span>Tipo de mundo</span><select id="mpWorld"><option value="random"${mapType === 'random' ? ' selected' : ''}>Aleatorio</option>${WORLD_PICK.map(t => `<option value="${t}"${mapType === t ? ' selected' : ''}>${WORLD_N[t]}</option>`).join('')}</select></label>
           <label class="mprow"><span>Jugadores</span><select id="mpMax">${FIDS.slice(2).map((_, i) => `<option value="${i + 2}"${i + 2 === 4 ? ' selected' : ''}>${i + 2} jugadores</option>`).join('')}</select></label>
           <div class="gopts"><label><input type="checkbox" id="mpFog" checked><span><b>Niebla de guerra</b></span></label><label><input type="checkbox" id="mpHidden" checked><span><b>Mapa oculto</b></span></label><label><input type="checkbox" id="mpPub" checked><span><b>Sala pública</b></span></label></div>
           <div class="btns"><button class="btn" id="mpCreate">Crear sala</button></div>
