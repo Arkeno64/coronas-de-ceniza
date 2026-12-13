@@ -3474,7 +3474,15 @@ function objRegions() {
 }
 const regOf = id => state.regs && id < NL ? state.regs.of[id] : -1;
 const regIds = r => state.provs.filter(p => regOf(p.id) === r).map(p => p.id);
-const objName = f => F[f] ? F[f].name : f;
+const objName = f => typeof f === 'string' && F[f] ? F[f].name : 'un reino';
+// tercer reino del objetivo de origen. Las partidas de v144-v146 lo perdieron (se guardaba en o.c, que pisaban los contadores): se recupera de las provincias
+function objThird(o) {
+  if (typeof o.a3 === 'string' && F[o.a3]) return o.a3;
+  if (!state.home || !o.ids) return null;
+  const known = new Set((state.home[o.a] || []).concat(state.home[o.b] || []));
+  const id = o.ids.find(i => !known.has(i)); if (id == null) return null;
+  const g = FIDS.find(x => (state.home[x] || []).includes(id)); if (g) o.a3 = g; return g || null;
+}
 const foreignCaps = f => state.provs.filter(p => p.capital && p.owner === f && !(state.home[f] || []).includes(p.id)).length;
 const OBJ_KINDS = ['destruir', 'origen', 'capitales', 'region', 'mar', 'fundador', 'constructor', 'umbral', 'valcorona'];
 function objAssign() {
@@ -3490,7 +3498,7 @@ function objAssign() {
     const others = realms.filter(g => g !== f);
     const make = k => {
       if (k === 'destruir') { const t = shuf(others).find(g => !Object.values(state.obj).some(o => o.k === 'destruir' && o.t === g)); return t && { k, t, pv: Math.ceil(NL * 0.15) }; }
-      if (k === 'origen') { const [a, b, c] = others.slice().sort((x, y) => near(f, x) - near(f, y)).slice(0, 5).sort(() => Math.random() - 0.5); return a && b && c && { k, a, b, c, ids: state.home[a].concat(state.home[b], state.home[c]) }; }
+      if (k === 'origen') { const [a, b, c] = others.slice().sort((x, y) => near(f, x) - near(f, y)).slice(0, 5).sort(() => Math.random() - 0.5); return a && b && c && { k, a, b, a3: c, ids: state.home[a].concat(state.home[b], state.home[c]) }; } // a3, no 'c': o.c son los contadores
       if (k === 'capitales') return caps >= 6 && { k, n: caps >= 8 ? 4 : 3 };
       if (k === 'region') { if (!state.regs) return null; const home = regOf(state.home[f][0]), size = r => regIds(r).length;
         const rs = state.regs.names.map((_, r) => r).filter(r => r !== home && size(r) >= 6 && size(r) <= Math.max(26, NL * 0.3)).sort((x, y) => size(x) - size(y));
@@ -3511,11 +3519,14 @@ function objAssign() {
 }
 // texto del objetivo
 function objTitle(f, o = state.obj && state.obj[f]) {
+  const t = objTitleRaw(f, o); return /undefined|\[object|\bnull\b|NaN/.test(t) ? 'Objetivo común: dominar el ' + Math.round(OBJ_COMUN * 100) + ' % del mapa' : t;
+}
+function objTitleRaw(f, o) {
   if (!o) return '';
-  if (o.pv) return objTitle(f, { ...o, pv: 0 }) + ` y tener ${o.pv} provincias`;
+  if (o.pv) return objTitleRaw(f, { ...o, pv: 0 }) + ` y tener ${o.pv} provincias`;
   switch (o.k) {
     case 'destruir': return `Destruir a ${objName(o.t)}`;
-    case 'origen': return `Conquistar las tierras de origen de ${o.c ? `${objName(o.a)}, ${objName(o.b)} y ${objName(o.c)}` : `${objName(o.a)} y ${objName(o.b)}`}`;
+    case 'origen': { const t3 = objThird(o); return `Conquistar las tierras de origen de ${t3 ? `${objName(o.a)}, ${objName(o.b)} y ${objName(t3)}` : `${objName(o.a)} y ${objName(o.b)}`}`; }
     case 'capitales': return `Tener ${o.n} capitales ajenas`;
     case 'region': return `Dominar ${state.regs.names[o.r]} y ${o.extra} provincias más fuera de ella`;
     case 'mar': return `Señor del mar: ${o.n} provincias costeras y ${o.s} astilleros`;
@@ -3588,7 +3599,7 @@ function objVal(f, pr) {
     default: return 0;
   }
 }
-const objFoe = (f, g) => { const o = state.obj && state.obj[f]; return !!o && ((o.k === 'destruir' && o.t === g) || (o.k === 'origen' && (o.a === g || o.b === g || o.c === g)) || (o.k === 'valcorona' && P(VALCORONA).owner === g)); };
+const objFoe = (f, g) => { const o = state.obj && state.obj[f]; return !!o && ((o.k === 'destruir' && o.t === g) || (o.k === 'origen' && (o.a === g || o.b === g || objThird(o) === g)) || (o.k === 'valcorona' && P(VALCORONA).owner === g)); };
 /*LOGIC-END*/
 
 var NEW_ART = true;
