@@ -7228,7 +7228,18 @@ const GLOBE = { on: false, lon: 0, lat: 0.3, vlon: 0, vlat: 0, drag: null, tcv: 
 const GRm = () => W / (2 * Math.PI);
 const gLat = y => 2 * Math.atan(Math.exp((H / 2 - y) / GRm())) - Math.PI / 2;
 const gY = lat => H / 2 - GRm() * Math.log(Math.tan(Math.PI / 4 + lat / 2));
-const gGeom = () => { const aw = viewW - PADS.l - PADS.r, ah = viewH - PADS.t - PADS.b, e = Math.min(1, (performance.now() - GLOBE.born) / 320), g = 1 + 0.35 * (1 - e) * (1 - e); return { cx: PADS.l + aw / 2, cy: PADS.t + ah / 2, R: Math.max(60, Math.min(aw, ah) * 0.45) * g }; };
+// espacio libre para el globo: entre la barra de arriba (y las tarjetas de objetivo o tutorial), el menú de la derecha y el panel de abajo (Emiliano 2026-12-13: en el celular quedaba tapado arriba)
+function gBox() {
+  const G = GLOBE, now = performance.now(); if (G.box && now - G.boxT < 400 && G.boxW === viewW && G.boxH === viewH) return G.box;
+  const st = cv.getBoundingClientRect(), vis = el => el && !el.hidden && el.offsetParent !== null && el.getBoundingClientRect().height > 0;
+  let t = 10, b = viewH - 10, r = viewW - 10; const l = 10;
+  for (const sel of ['.topbar', '#rankBadge', '#tut', '#obj']) { const e = document.querySelector(sel); if (!vis(e)) continue; const q = e.getBoundingClientRect(); if (sel[0] === '#' && sel !== '#rankBadge' && q.right - st.left < viewW * 0.35) continue; t = Math.max(t, q.bottom - st.top + 8); }
+  const rl = document.getElementById('rail'); if (vis(rl)) { const q = rl.getBoundingClientRect(); if (q.left - st.left > viewW * 0.5) r = Math.min(r, q.left - st.left - 8); }
+  for (const sel of ['#sel', '.bottom']) { const e = document.querySelector(sel); if (vis(e)) { const q = e.getBoundingClientRect(); if (q.top - st.top > viewH * 0.4) b = Math.min(b, q.top - st.top - 34); } }
+  if (b - t < 160) { t = PADS.t; b = viewH - 30; }
+  G.boxT = now; G.boxW = viewW; G.boxH = viewH; return G.box = { t, b, l, r };
+}
+const gGeom = () => { const B = gBox(), aw = B.r - B.l, ah = B.b - B.t, e = Math.min(1, (performance.now() - GLOBE.born) / 320), g = 1 + 0.35 * (1 - e) * (1 - e); return { cx: B.l + aw / 2, cy: B.t + ah / 2, R: Math.max(60, Math.min(aw, ah) * 0.46) * g }; };
 function globeOn() {
   if (!WRAP || GLOBE.on) return;
   const cx = cam.x + viewW / (2 * cam.z), cy = cam.y + viewH / (2 * cam.z);
