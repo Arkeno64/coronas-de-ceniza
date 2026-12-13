@@ -3415,7 +3415,7 @@ function tutTarget(f) {
   return -1;
 }
 // ---------- Objetivos secretos estilo TEG (Emiliano 2026-12-12): cada reino recibe uno al azar; cumplirlo da la victoria desde el día 10 ----------
-const OBJ_DAY = 10, OBJ_COMUN = 0.45;
+const OBJ_DAY = 10, OBJ_COMUN = 0.5; // 2026-12-13: Emiliano los quiere más difíciles
 // Regiones con nombre (como los continentes del TEG): se reparten las provincias de tierra en 4 a 7 zonas contiguas
 const REG_NAMES = { N: 'las Marcas del Norte', S: 'los Llanos del Sur', E: 'los Confines del Este', O: 'las Costas del Oeste', NE: 'las Cumbres del Nordeste', NO: 'los Bosques del Noroeste', SE: 'las Tierras del Sudeste', SO: 'los Valles del Sudoeste', C: 'el Corazón de Valdmora' };
 function objRegions() {
@@ -3462,17 +3462,17 @@ function objAssign() {
   for (const f of shuf(realms)) {
     const others = realms.filter(g => g !== f);
     const make = k => {
-      if (k === 'destruir') { const t = shuf(others).find(g => !Object.values(state.obj).some(o => o.k === 'destruir' && o.t === g)); return t && { k, t }; }
-      if (k === 'origen') { const [a, b] = others.slice().sort((x, y) => near(f, x) - near(f, y)).slice(0, 4).sort(() => Math.random() - 0.5); return a && b && { k, a, b, ids: state.home[a].concat(state.home[b]) }; }
-      if (k === 'capitales') return caps >= 5 && { k, n: caps >= 8 ? 3 : 2 };
+      if (k === 'destruir') { const t = shuf(others).find(g => !Object.values(state.obj).some(o => o.k === 'destruir' && o.t === g)); return t && { k, t, pv: Math.ceil(NL * 0.15) }; }
+      if (k === 'origen') { const [a, b, c] = others.slice().sort((x, y) => near(f, x) - near(f, y)).slice(0, 5).sort(() => Math.random() - 0.5); return a && b && c && { k, a, b, c, ids: state.home[a].concat(state.home[b], state.home[c]) }; }
+      if (k === 'capitales') return caps >= 6 && { k, n: caps >= 8 ? 4 : 3 };
       if (k === 'region') { if (!state.regs) return null; const home = regOf(state.home[f][0]), size = r => regIds(r).length;
         const rs = state.regs.names.map((_, r) => r).filter(r => r !== home && size(r) >= 6 && size(r) <= Math.max(26, NL * 0.3)).sort((x, y) => size(x) - size(y));
-        const r = rs.length ? rs[Math.floor(Math.random() * Math.min(3, rs.length))] : null; return r != null && { k, r, extra: 4 }; }
-      if (k === 'mar') return coast >= 24 && { k, n: Math.max(10, Math.min(30, Math.round(coast * 0.22))), s: 4 };
-      if (k === 'fundador') return { k, n: Math.round(9 * S) };
-      if (k === 'constructor') return { k, w: 2, s: 1 };
-      if (k === 'umbral') return state.factions.umbral && state.factions.umbral.alive && { k, kill: Math.round(60 * S), p: 3 };
-      if (k === 'valcorona') return f !== 'aldric' && P(VALCORONA).owner !== f && { k, al: 2, h: 72 };
+        const r = rs.length ? rs[Math.floor(Math.random() * Math.min(3, rs.length))] : null; return r != null && { k, r, extra: 8 }; }
+      if (k === 'mar') return coast >= 24 && { k, n: Math.max(14, Math.min(40, Math.round(coast * 0.35))), s: 6 };
+      if (k === 'fundador') return { k, n: Math.round(11 * S) };
+      if (k === 'constructor') return { k, w: 2, s: 1, pv: Math.ceil(NL * 0.2) };
+      if (k === 'umbral') return state.factions.umbral && state.factions.umbral.alive && { k, kill: Math.round(120 * S), p: 6 };
+      if (k === 'valcorona') return f !== 'aldric' && P(VALCORONA).owner !== f && { k, al: 2, h: 120 };
       return null;
     };
     let o = null;
@@ -3485,22 +3485,27 @@ function objAssign() {
 // texto del objetivo
 function objTitle(f, o = state.obj && state.obj[f]) {
   if (!o) return '';
+  if (o.pv) return objTitle(f, { ...o, pv: 0 }) + ` y tener ${o.pv} provincias`;
   switch (o.k) {
     case 'destruir': return `Destruir a ${objName(o.t)}`;
-    case 'origen': return `Conquistar las tierras de origen de ${objName(o.a)} y ${objName(o.b)}`;
+    case 'origen': return `Conquistar las tierras de origen de ${o.c ? `${objName(o.a)}, ${objName(o.b)} y ${objName(o.c)}` : `${objName(o.a)} y ${objName(o.b)}`}`;
     case 'capitales': return `Tener ${o.n} capitales ajenas`;
     case 'region': return `Dominar ${state.regs.names[o.r]} y ${o.extra} provincias más fuera de ella`;
     case 'mar': return `Señor del mar: ${o.n} provincias costeras y ${o.s} astilleros`;
     case 'fundador': return `Fundador: tener ${o.n} ciudades`;
     case 'constructor': return `Constructor: ${o.w} maravillas y ${o.s} súper obra`;
     case 'umbral': return `Azote de Umbral: matar ${o.kill} soldados de Umbral y quitarle ${o.p} provincias`;
-    case 'valcorona': return `Rey de Valcorona: tener Valcorona 3 días seguidos con ${o.al} aliados`;
+    case 'valcorona': return `Rey de Valcorona: tener Valcorona ${Math.round(o.h / 24)} días seguidos con ${o.al} aliados`;
     default: return `Objetivo común: dominar el ${Math.round(OBJ_COMUN * 100)} % del mapa`;
   }
 }
 // progreso: { v, max, txt, done }
 function objProg(f) {
   const o = state.obj && state.obj[f]; if (!o) return null;
+  if (o.pv) { const g = objProgBase(f, o), n = owned(f).length; return { v: g.v + Math.min(n, o.pv) * g.max / o.pv, max: g.max * 2, txt: `${g.txt} · ${n} de ${o.pv} provincias`, done: g.done && n >= o.pv }; }
+  return objProgBase(f, o);
+}
+function objProgBase(f, o) {
   const mine = owned(f), cnt = fn => mine.filter(fn).length, pc = (v, m) => ({ v: Math.min(v, m), max: m });
   switch (o.k) {
     case 'destruir': { const n = owned(o.t).length, h = (state.home[o.t] || []).length || 4; return { v: o.ok ? h : Math.max(0, h - Math.min(h, n)), max: h, txt: o.ok ? `${objName(o.t)} cayó por tu mano` : `Le quedan ${n} provincias`, done: !!o.ok }; }
@@ -3512,7 +3517,7 @@ function objProg(f) {
     case 'constructor': { const w = mine.reduce((a, p) => a + WONDERS.filter(k => p.b[k]).length, 0), s = cnt(p => p.b.supermuro || p.b.supercuartel || p.b.superastillero); return { v: Math.min(w, o.w) + Math.min(s, o.s), max: o.w + o.s, txt: `${w} de ${o.w} maravillas · ${s} de ${o.s} súper obra`, done: w >= o.w && s >= o.s }; }
     case 'umbral': { const k = Math.floor(o.c.kill), t = o.c.tk; return { v: Math.min(k, o.kill) / o.kill * 10 + Math.min(t, o.p) / o.p * 10, max: 20, txt: `${k} de ${o.kill} soldados · ${t} de ${o.p} provincias`, done: k >= o.kill && t >= o.p }; }
     case 'valcorona': { const al = FIDS.filter(g => g !== f && state.factions[g].alive && rel(f, g).st === 'alianza').length, held = P(VALCORONA).owner === f && al >= o.al ? state.time - (o.since ?? state.time) : 0;
-      return { v: (P(VALCORONA).owner === f ? 1 : 0) + Math.min(al, o.al) + Math.min(held, o.h) / o.h * 3, max: 1 + o.al + 3, txt: `Valcorona ${P(VALCORONA).owner === f ? '✓' : '✗'} · ${al} de ${o.al} aliados · ${Math.floor(held / 24)} de 3 días`, done: held >= o.h }; }
+      return { v: (P(VALCORONA).owner === f ? 1 : 0) + Math.min(al, o.al) + Math.min(held, o.h) / o.h * 3, max: 1 + o.al + 3, txt: `Valcorona ${P(VALCORONA).owner === f ? '✓' : '✗'} · ${al} de ${o.al} aliados · ${Math.floor(held / 24)} de ${Math.round(o.h / 24)} días`, done: held >= o.h }; }
     default: { const n = Math.ceil(NL * OBJ_COMUN), v = mine.length; return { ...pc(v, n), txt: `${v} de ${n} provincias`, done: v >= n }; }
   }
 }
@@ -3556,7 +3561,7 @@ function objVal(f, pr) {
     default: return 0;
   }
 }
-const objFoe = (f, g) => { const o = state.obj && state.obj[f]; return !!o && ((o.k === 'destruir' && o.t === g) || (o.k === 'origen' && (o.a === g || o.b === g)) || (o.k === 'valcorona' && P(VALCORONA).owner === g)); };
+const objFoe = (f, g) => { const o = state.obj && state.obj[f]; return !!o && ((o.k === 'destruir' && o.t === g) || (o.k === 'origen' && (o.a === g || o.b === g || o.c === g)) || (o.k === 'valcorona' && P(VALCORONA).owner === g)); };
 /*LOGIC-END*/
 
 var NEW_ART = true;
