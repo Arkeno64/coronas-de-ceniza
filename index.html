@@ -5425,17 +5425,23 @@ function buildTerrain() {
 }
 // ceniza viva: cada pieza de tierra sabe su provincia (pid) y un umbral (r). Con ceniza (nivel > r) se cambia por su versión muerta (alt) o se oculta (alt = 0);
 // las piezas ao (solo ceniza: volcanes, montes de ceniza, árboles muertos, láminas z) aparecen en cualquier provincia que Umbral cubra
+// versión en gris quemado de un sprite (se cachea): sin color, oscura y un poco cálida, como chamuscada
+const BURNT = new WeakMap();
+function burnt(spr) { if (!spr || !spr.width) return null; let c = BURNT.get(spr); if (c) return c;
+  c = document.createElement('canvas'); c.width = spr.width; c.height = spr.height; const g = c.getContext('2d'); g.drawImage(spr, 0, 0);
+  try { const im = g.getImageData(0, 0, c.width, c.height), d = im.data; for (let j = 0; j < d.length; j += 4) { if (!d[j + 3]) continue; const L = (0.3 * d[j] + 0.59 * d[j + 1] + 0.11 * d[j + 2]) * 0.62; d[j] = L * 1.08 + 6; d[j + 1] = L * 0.98 + 2; d[j + 2] = L * 0.9; } g.putImageData(im, 0, 0); } catch (e) { return null; }
+  BURNT.set(spr, c); return c; }
 function ashTerr(rng, clearOf, put, placedPk) {
   const ra = mulberry32(WSEED ^ 0x5a17), pick = a => a && a.length ? a[Math.floor(ra() * a.length)] : null;
   const alt0 = (t, spr, h, w) => { if (!spr || !spr.width) return 0; const hh = h || t.h; return { spr, x: t.x, y: t.y, w: w || hh * spr.width / spr.height, h: hh, flip: t.flip }; };
   for (const t of TERR) { if (t.ao) continue; const id = provAt(t.x, t.y - 1); if (id < 0 || id >= NL) continue; t.pid = id; t.r = ra(); const k = t.kind;
-    if (t.cliff) { if (SPR.cliffAsh) t.alt = alt0(t, pick(SPR.cliffAsh), t.h, t.w); }
+    if (t.cliff) t.alt = SPR.cliffAsh ? alt0(t, pick(SPR.cliffAsh), t.h, t.w) : alt0(t, burnt(t.spr), t.h, t.w);
     else if (k === 'oak' || k === 'pine') t.alt = ra() < 0.45 ? alt0(t, pick(SPR.dead), SPR_H.dead * t.h / SPR_H[k]) : 0;
     else if (k === 'peak') t.alt = alt0(t, pick(SPR.ash), t.h * 0.8);
     else if (k === 'hill') t.alt = alt0(t, pick(SPR.ash), t.h);
     else if (k === 'forest') t.alt = 0;
     else if (k === 'srock' || k === 'sshrub') { const arr = k === 'srock' ? SPR.small.rock : SPR.small.shrub, i = arr.indexOf(t.spr); t.alt = i >= 0 && arr[12 + i % 4] ? alt0(t, arr[12 + i % 4]) : 0; }
-    else if (k === 'deco' && !/^x/.test(t.dn)) t.alt = 0; // las ruinas quedan; charcas, juncos y peces se van
+    else if (k === 'deco') t.alt = alt0(t, burnt(t.spr), t.h, t.w); // decoraciones (ruinas, charcas, juncos, peces): en gris quemado (Emiliano 2026-12-13)
   }
   for (const t of TERR) if (t.ao && t.pid === undefined) { const id = provAt(t.x, t.y - 1); t.pid = id >= 0 && id < NL ? id : -1; t.r = ra(); }
   // relieve de ceniza para todas las provincias (antes solo en el este): grilla para no recorrer la lista entera
