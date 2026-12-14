@@ -1664,10 +1664,10 @@ function provProd(p) {
   if (rc === 'triton') { if (p.coast) out.oro *= 1.25; out.hierro *= 0.7; }
   if (f !== 'neutral') {
     const ct = capTagOf(f); if (ct === 'granero') out.grano *= 1.25; else if (ct === 'corazon') out.oro *= 1.1;
-    out.grano *= 1 + (has(f, 'arado') ? 0.15 : 0) + (has(f, 'rotacion') ? 0.2 : 0);
-    out.oro *= 1 + (has(f, 'gremios') ? 0.2 : 0) + (has(f, 'banca') ? 0.25 : 0);
-    if (has(f, 'aserr')) out.madera *= 1.2;
-    if (has(f, 'minas')) out.hierro *= 1.25;
+    out.grano *= 1 + (has(f, 'arado') ? 0.3 : 0) + (has(f, 'rotacion') ? 0.3 : 0);
+    out.oro *= 1 + (has(f, 'gremios') ? 0.3 : 0) + (has(f, 'banca') ? 0.4 : 0);
+    if (has(f, 'aserr')) out.madera *= 1.4;
+    if (has(f, 'minas')) { out.hierro *= 1.4; out.piedra *= 1.25; }
     if (has(f, 'u_vega')) out.grano *= 1.4;
     if (has(f, 'u_forj')) { out.hierro *= 1.4; out.piedra *= 1.6; }
     if (has(f, 'u_banc')) out.oro *= 1.4;
@@ -1682,7 +1682,7 @@ function provProd(p) {
 function upkeepOf(f) {
   let g = 0;
   for (const a of state.armies) if (a.f === f) g += a.u.lan + a.u.arq + a.u.cab * 2 + (a.u.gua || 0) * 2.5 + a.u.tra * 0.5 + a.u.gal + a.u.nav * 1.5 + (a.u.lev || 0) * 3 + (EXTRA_U.length ? xsum(a.u, T => T.upk || 1) : 0);
-  return g * (f === 'umbral' ? 0.4 : 0.5) * (has(f, 'intend') ? 0.75 : 1) * (has(f, 'u_hues') ? 0.5 : 1) * (RACE(f) === 'gigante' ? 1.6 : 1);
+  return g * (f === 'umbral' ? 0.4 : 0.5) * (has(f, 'intend') ? 0.65 : 1) * (has(f, 'u_hues') ? 0.5 : 1) * (RACE(f) === 'gigante' ? 1.6 : 1);
 }
 // por 6 horas
 function income(f) {
@@ -1703,7 +1703,7 @@ function popCap(p) {
   if (p.trait === 'fertil') c += 3; if (p.trait === 'santuario') c += 2; if (p.trait === 'arido') c -= 2; if (p.trait === 'pantano') c -= 1;
   return Math.max(2, c);
 }
-const popGrowth = p => { const P0 = p.pop ?? popInit(p), cap = popCap(p); if (P0 >= cap) return 0; return (0.03 * P0 * (1 - P0 / cap) + 0.02) * (p.trait === 'fertil' ? 1.5 : 1) * (p.owner !== 'neutral' && hasWonder(p.owner, 'santua') ? 1.6 : 1) * (p.owner !== 'neutral' && has(p.owner, 'u_sauc') ? 1.6 : 1) * (p.siege ? 0 : 1) * (p.owner !== 'neutral' && state.factions[p.owner] && state.factions[p.owner].res.grano <= 0 ? 0 : 1); };
+const popGrowth = p => { const P0 = p.pop ?? popInit(p), cap = popCap(p); if (P0 >= cap) return 0; return (0.03 * P0 * (1 - P0 / cap) + 0.02) * (p.trait === 'fertil' ? 1.5 : 1) * (p.owner !== 'neutral' && hasWonder(p.owner, 'santua') ? 1.6 : 1) * (p.owner !== 'neutral' && has(p.owner, 'u_sauc') ? 1.6 : 1) * (p.owner !== 'neutral' && has(p.owner, 'rotacion') ? 1.25 : 1) * (p.siege ? 0 : 1) * (p.owner !== 'neutral' && state.factions[p.owner] && state.factions[p.owner].res.grano <= 0 ? 0 : 1); };
 const popSpeed = p => Math.max(0.5, Math.min(2.2, 0.4 + (p.pop ?? popInit(p)) / 12));
 const popNeed = (t, n) => POP_COST[t] * n;
 const popOk = (p, t, n) => (p.pop ?? popInit(p)) - popNeed(t, n) >= 1 - 1e-9;
@@ -1719,7 +1719,7 @@ function unitCost(f, t, n = 1) {
   for (const k in c) c[k] *= n;
   return c;
 }
-const unitTime = (t, n, f, p) => (RACE(f) === 'gigante' ? 1.3 : 1) * paceOf().t * U[t].time * UNIT_TIME_X * (1 + 0.7 * (n - 1)) * (p && !isShip(t) && p.b && p.b.cuartel > 1 ? 1 - 0.1 * (Math.min(p.b.cuartel, 5) - 1) : 1) * (p && t === 'cab' && p.b && p.b.establo > 1 ? 1 - 0.1 * (Math.min(p.b.establo, 5) - 1) : 1) * (p && isShip(t) && p.b && p.b.puerto > 2 ? 1 - 0.1 * (Math.min(p.b.puerto, 5) - 2) : 1) * (p && t === 'cle' && p.b && p.b.hospital > 1 ? 1 - 0.1 * (Math.min(p.b.hospital, 5) - 1) : 1) * (f && has(f, 'levas') ? 0.7 : 1) * (f && (t === 'lan' || t === 'cab') && has(f, 'u_hues') ? 0.5 : 1) * (p && p.trait === 'caballos' && t === 'cab' ? 0.6 : 1) * (p && p.trait === 'puerto' && isShip(t) ? 0.7 : 1) * (f && state && state.factions ? (isShip(t) ? (capTagOf(f) === 'puerto' ? 0.75 : 1) : (capTagOf(f) === 'cuartel' ? 0.8 : 1)) : 1);
+const unitTime = (t, n, f, p) => (RACE(f) === 'gigante' ? 1.3 : 1) * paceOf().t * U[t].time * UNIT_TIME_X * (1 + 0.7 * (n - 1)) * (p && !isShip(t) && p.b && p.b.cuartel > 1 ? 1 - 0.1 * (Math.min(p.b.cuartel, 5) - 1) : 1) * (p && t === 'cab' && p.b && p.b.establo > 1 ? 1 - 0.1 * (Math.min(p.b.establo, 5) - 1) : 1) * (p && isShip(t) && p.b && p.b.puerto > 2 ? 1 - 0.1 * (Math.min(p.b.puerto, 5) - 2) : 1) * (p && t === 'cle' && p.b && p.b.hospital > 1 ? 1 - 0.1 * (Math.min(p.b.hospital, 5) - 1) : 1) * (f && has(f, 'levas') ? 0.6 : 1) * (f && (t === 'lan' || t === 'cab') && has(f, 'u_hues') ? 0.5 : 1) * (p && p.trait === 'caballos' && t === 'cab' ? 0.6 : 1) * (p && p.trait === 'puerto' && isShip(t) ? 0.7 : 1) * (f && state && state.factions ? (isShip(t) ? (capTagOf(f) === 'puerto' ? 0.75 : 1) : (capTagOf(f) === 'cuartel' ? 0.8 : 1)) : 1);
 // Costos (Emiliano 2026-12-14: «los edificios, sobre todo de defensa, mucho más caros» para que atacar pronto valga la pena):
 // economía ×1,6, cuartel/establos/astillero ×1,2–1,3, murallas ×2,2–2,7 y más lentas, atalaya ×2,5, supermuralla ×3, Bastión ×1,5
 const BLD = {
@@ -1804,16 +1804,21 @@ const cityCap = f => Math.floor(owned(f).length / PROV_PER_CITY);
 const cityCount = f => state.provs.filter(p => p.owner === f && (isCity(p) || queuedBuild(p, 'ciudad'))).length;
 const cityRoom = f => cityCount(f) < cityCap(f);
 const bLvl = (p, k) => k === 'ciudad' ? (isCity(p) ? 1 : 0) : +(p.b[k] || 0);
+// niveles altos de edificios que pide cada investigación (Emiliano 2026-12-14: «que las investigaciones tengan más relevancia»)
+const LVL_TECH = { prod: { 4: 'arado', 5: 'rotacion', 6: 'ingen' }, mercado: { 3: 'gremios', 4: 'gremios', 5: 'banca' }, muro: { 3: 'mamp', 4: 'mamp', 5: 'ingen' }, cuartel: { 4: 'picas', 5: 'picas' }, establo: { 4: 'herr', 5: 'herr' }, puerto: { 3: 'naves', 4: 'naves', 5: 'naves' }, almacen: { 3: 'aserr', 4: 'aserr', 5: 'aserr' } };
+// investigación que falta para subir k al nivel l (null si no falta ninguna)
+const lvlTech = (f, k, l) => { const t = LVL_TECH[k] && LVL_TECH[k][l]; return t && TECH[t] && !has(f, t) ? t : null; };
 function buildCost(p, k) {
   if (p.dmg && p.dmg[k]) return p.conq ? null : repCost(p, k); // edificio dañado al tomar la ciudad: se repara (después de elegir qué hacer con ella)
   const b = BLD[k], l = bLvl(p, k), mx = b.max + (k === 'prod' && has(p.owner, 'ingen') ? 1 : 0);
+  if (lvlTech(p.owner, k, l + 1)) return null;
   if (!b || l >= mx || (b.city && !isCity(p)) || (b.village && isCity(p)) || (b.need && !p.b[b.need] && !p.capital) || (b.coast && !p.coast) || (b.techReq && !has(p.owner, b.techReq))) return null;
   if (k === 'ciudad' && !queuedBuild(p, 'ciudad') && !cityRoom(p.owner)) return null;
   if (k === 'ciudad' && !queuedBuild(p, 'ciudad') && (p.pop ?? popInit(p)) < CITY_POP) return null;
   if (b.fog && !(state.opt && (state.opt.fog || state.opt.hidden))) return null;
   if (b.wonder && wonderBlock(p, k)) return null;
   if (b.capSuper && superBlock(p, k)) return null;
-  const c = b.cost(l); if (has(p.owner, 'mamp')) for (const r in c) c[r] = Math.round(c[r] * 0.75);
+  const c = b.cost(l); if (has(p.owner, 'mamp')) for (const r in c) c[r] = Math.round(c[r] * 0.7);
   if (has(p.owner, 'u_yunq')) for (const r in c) c[r] = Math.round(c[r] * 0.6);
   if (RACE(p.owner) === 'gnomo') for (const r in c) c[r] = Math.round(c[r] * 0.85);
   if (RACE(p.owner) === 'centauro') for (const r in c) if (k === 'muro' || k === 'supermuro' || r === 'piedra') c[r] = Math.round(c[r] * 1.3);
@@ -1876,7 +1881,7 @@ function aiConq(p, f) {
   const r = Math.random();
   return r < raze ? 'raze' : r < raze + Math.max(0, sack) ? 'sack' : 'cap';
 }
-const buildTime = (p, k) => p.dmg && p.dmg[k] ? repTime(p, k) : paceOf().t * BLD[k].time(bLvl(p, k)) * (has(p.owner, 'mamp') ? 0.75 : 1) * (has(p.owner, 'u_yunq') ? 0.6 : 1) * (has(p.owner, 'u_gnta') ? 0.7 : 1);
+const buildTime = (p, k) => p.dmg && p.dmg[k] ? repTime(p, k) : paceOf().t * BLD[k].time(bLvl(p, k)) * (has(p.owner, 'mamp') ? 0.7 : 1) * (has(p.owner, 'u_yunq') ? 0.6 : 1) * (has(p.owner, 'u_gnta') ? 0.7 : 1);
 const afford = (res, c) => Object.keys(c).every(k => res[k] >= c[k] - 1e-9);
 const pay = (res, c) => { for (const k in c) res[k] -= c[k]; };
 const canRecruit = (p, t) => U[t] && U[t].req ? U[t].req(p) : t === 'gua' ? !!p.b.supercuartel : t === 'lev' ? !!p.b.superastillero || ((p.b.puerto || 0) >= 2 && p.owner !== 'neutral' && has(p.owner, 'u_levi')) : isShip(t) ? (p.b.puerto || 0) >= (t === 'nav' ? 2 : 1) : (p.capital || (!!p.b.cuartel && isCity(p))) && (t !== 'cab' || p.capital || !!p.b.establo);
@@ -1915,21 +1920,21 @@ function aiTrade(f) {
 
 // ---------- Investigación ----------
 const TECH = {
-  arado:    { n: 'Arado de hierro', br: 'eco', tier: 1, cost: { oro: 40, hierro: 20 }, t: 16, d: '+15 % de grano' },
-  rotacion: { n: 'Rotación de cultivos', br: 'eco', tier: 2, req: ['arado'], cost: { oro: 80, madera: 30 }, t: 28, d: '+20 % de grano' },
-  gremios:  { n: 'Gremios', br: 'eco', tier: 2, req: ['arado'], cost: { oro: 70, madera: 40 }, t: 28, d: '+20 % de oro' },
-  banca:    { n: 'Casas de banca', br: 'eco', tier: 3, req: ['gremios', 'rotacion'], cost: { oro: 150 }, t: 40, d: '+25 % de oro y el mercado cambia 2 por 1' },
-  aserr:    { n: 'Aserraderos', br: 'ind', tier: 1, cost: { oro: 35, madera: 20 }, t: 14, d: '+20 % de madera' },
-  minas:    { n: 'Minas profundas', br: 'ind', tier: 2, req: ['aserr'], cost: { oro: 60, madera: 40 }, t: 26, d: '+25 % de hierro' },
-  mamp:     { n: 'Mampostería', br: 'ind', tier: 2, req: ['aserr'], cost: { oro: 50, hierro: 30 }, t: 24, d: 'Obras un 25 % más rápidas y baratas' },
-  ingen:    { n: 'Ingenieros', br: 'ind', tier: 3, req: ['mamp', 'minas'], cost: { oro: 130, hierro: 60 }, t: 40, d: 'Asedios un 35 % más cortos y granjas hasta nivel 6' },
-  picas:    { n: 'Picas largas', br: 'mil', tier: 1, cost: { oro: 40, hierro: 30 }, t: 18, d: '+1 de defensa para lanceros' },
-  arco:     { n: 'Arco largo', br: 'mil', tier: 2, req: ['picas'], cost: { oro: 60, madera: 40 }, t: 26, d: '+1 de ataque para arqueros' },
-  herr:     { n: 'Herraduras templadas', br: 'mil', tier: 2, req: ['picas'], cost: { oro: 60, hierro: 40 }, t: 26, d: '+1 de ataque para caballería' },
-  veter:    { n: 'Veteranía', br: 'mil', tier: 3, req: ['arco', 'herr'], cost: { oro: 150, hierro: 60 }, t: 44, d: '+15 % de ataque y defensa para todas las tropas' },
-  caminos:  { n: 'Caminos reales', br: 'log', tier: 1, cost: { oro: 40, madera: 30 }, t: 18, d: '+15 % de velocidad de marcha' },
-  intend:   { n: 'Intendencia', br: 'log', tier: 2, req: ['caminos'], cost: { oro: 60, grano: 40 }, t: 24, d: '−25 % de mantenimiento de tropas' },
-  naves:    { n: 'Cartas náuticas', br: 'log', tier: 2, req: ['caminos'], cost: { oro: 70, madera: 60 }, t: 30, d: 'Barcos un 20 % más rápidos y galeras +1 de ataque' },
+  arado:    { n: 'Arado de hierro', br: 'eco', tier: 1, cost: { oro: 40, hierro: 20 }, t: 16, d: '+30 % de grano. Abre granjas y talleres nivel 4' },
+  rotacion: { n: 'Rotación de cultivos', br: 'eco', tier: 2, req: ['arado'], cost: { oro: 80, madera: 30 }, t: 28, d: '+30 % de grano y la población crece un 25 % más rápido. Abre granjas y talleres nivel 5' },
+  gremios:  { n: 'Gremios', br: 'eco', tier: 2, req: ['arado'], cost: { oro: 70, madera: 40 }, t: 28, d: '+30 % de oro. Abre mercado nivel 3 y 4' },
+  banca:    { n: 'Casas de banca', br: 'eco', tier: 3, req: ['gremios', 'rotacion'], cost: { oro: 150 }, t: 40, d: '+40 % de oro y el mercado cambia 2 por 1. Abre mercado nivel 5' },
+  aserr:    { n: 'Aserraderos', br: 'ind', tier: 1, cost: { oro: 35, madera: 20 }, t: 14, d: '+40 % de madera. Abre almacenes nivel 3 a 5' },
+  minas:    { n: 'Minas profundas', br: 'ind', tier: 2, req: ['aserr'], cost: { oro: 60, madera: 40 }, t: 26, d: '+40 % de hierro y +25 % de piedra' },
+  mamp:     { n: 'Mampostería', br: 'ind', tier: 2, req: ['aserr'], cost: { oro: 50, hierro: 30 }, t: 24, d: 'Obras un 30 % más rápidas y baratas. Abre murallas nivel 3 y 4' },
+  ingen:    { n: 'Ingenieros', br: 'ind', tier: 3, req: ['mamp', 'minas'], cost: { oro: 130, hierro: 60 }, t: 40, d: 'Asedios un 35 % más cortos, máquinas de asedio un 50 % más eficaces, granjas hasta nivel 6 y murallas nivel 5' },
+  picas:    { n: 'Picas largas', br: 'mil', tier: 1, cost: { oro: 40, hierro: 30 }, t: 18, d: 'Lanceros +1 de ataque y +2 de defensa. Abre cuartel nivel 4 y 5' },
+  arco:     { n: 'Arco largo', br: 'mil', tier: 2, req: ['picas'], cost: { oro: 60, madera: 40 }, t: 26, d: 'Arqueros +2 de ataque' },
+  herr:     { n: 'Herraduras templadas', br: 'mil', tier: 2, req: ['picas'], cost: { oro: 60, hierro: 40 }, t: 26, d: 'Caballería +2 de ataque. Abre establos nivel 4 y 5' },
+  veter:    { n: 'Veteranía', br: 'mil', tier: 3, req: ['arco', 'herr'], cost: { oro: 150, hierro: 60 }, t: 44, d: '+25 % de ataque y defensa para todas las tropas' },
+  caminos:  { n: 'Caminos reales', br: 'log', tier: 1, cost: { oro: 40, madera: 30 }, t: 18, d: '+25 % de velocidad de marcha' },
+  intend:   { n: 'Intendencia', br: 'log', tier: 2, req: ['caminos'], cost: { oro: 60, grano: 40 }, t: 24, d: '−35 % de mantenimiento de tropas' },
+  naves:    { n: 'Cartas náuticas', br: 'log', tier: 2, req: ['caminos'], cost: { oro: 70, madera: 60 }, t: 30, d: 'Barcos un 20 % más rápidos y galeras +2 de ataque. Abre astillero nivel 3 a 5' },
   embarque: { n: 'Embarque de tropas', br: 'log', tier: 3, req: ['naves'], cost: { oro: 120, madera: 60 }, t: 40, d: 'Las tropas cruzan el mar sin barcos, a menos de la mitad de velocidad que un transporte' },
   // ---- únicas: cada reino tiene una temprana (tier 1) y una tardía (tier 3, pide 5 investigaciones) ----
   u_cab:    { n: 'Caballeros de la Corona', br: 'uni', only: 'aldric', tier: 1, cost: { oro: 60, hierro: 40 }, t: 20, d: 'Caballería +2 de ataque y +1 de defensa' },
@@ -1963,7 +1968,7 @@ const TECH = {
   u_giav:   { n: 'Avalancha', br: 'uni', pb: 'gigante', tier: 3, reqN: 5, cost: { oro: 170, piedra: 100 }, t: 48, d: 'Asedios el doble de rápidos y tus ejércitos dejan de marchar más lento' },
   u_ecli:   { n: 'Eclipse', br: 'uni', only: 'umbral', tier: 3, reqN: 5, cost: { oro: 160, hierro: 80 }, t: 48, d: 'Todas tus tropas +20 % de ataque y defensa' },
   mando:    { n: 'Estado mayor', br: 'log', tier: 3, req: ['intend'], cost: { oro: 120, grano: 60 }, t: 40, d: 'Tu reino puede tener hasta 100 tropas en total (en vez de 75)' },
-  levas:    { n: 'Levas reales', br: 'log', tier: 3, req: ['intend', 'naves'], cost: { oro: 130, grano: 80 }, t: 40, d: 'Reclutamiento un 30 % más rápido' },
+  levas:    { n: 'Levas reales', br: 'log', tier: 3, req: ['intend', 'naves'], cost: { oro: 130, grano: 80 }, t: 40, d: 'Reclutamiento un 40 % más rápido' },
 };
 // las investigaciones cuestan caro: mucho oro y una buena parte de otros recursos
 for (const k in TECH) { const T = TECH[k], c = T.cost; for (const r in c) c[r] = Math.round(c[r] * (r === 'oro' ? 7 : 6) / 5) * 5; if (!c.grano) c.grano = 80 * T.tier; }
@@ -2019,6 +2024,9 @@ function techAdvice(f) {
   if (building >= 2) add('mamp', 2.2, 'estás construyendo mucho: obras más rápidas y baratas');
   if (coastal && noFront) { add('naves', 3, 'no tienes frontera por tierra: el mar es tu camino'); add('embarque', 3, 'sin frontera por tierra, tus tropas podrán cruzar el mar'); }
   if (mine.length >= 10) add('caminos', 1.8, 'tu reino es grande: ejércitos más rápidos');
+  // edificios que ya llegaron al nivel que permite tu investigación
+  const stuck = {}; for (const p of mine) for (const b in LVL_TECH) { const t = lvlTech(f, b, bLvl(p, b) + 1); if (t && bLvl(p, b) > 0 && (!BLD[b].city || isCity(p))) stuck[t] = (stuck[t] || 0) + 1; }
+  for (const t in stuck) add(t, Math.min(3, 1.5 + 0.3 * stuck[t]), 'tus edificios ya no pueden subir de nivel sin ella');
   for (const k of opts) if (TECH[k].only) add(k, TECH[k].tier === 1 ? 2.2 : 2.8, 'es la investigación única de tu reino: un beneficio que nadie más tiene');
   if (army > 250) add('intend', 2, 'tienes un ejército grande: menos mantenimiento');
   if (army > 200) add('levas', 1.6, 'reclutas mucho: reclutamiento más rápido');
@@ -2054,15 +2062,15 @@ function statOf(t, stat, f) {
   if (RACE(f) === 'centauro' && t === 'amo' && stat === 'atk') v += 1;
   if (RACE(f) === 'triton' && t === 'lan' && stat === 'def') v = 6;
   if (f && state && state.factions[f]) {
-    if (t === 'lan' && stat === 'def' && has(f, 'picas')) v += 1;
-    if (t === 'arq' && stat === 'atk' && has(f, 'arco')) v += 1;
-    if (t === 'cab' && stat === 'atk' && has(f, 'herr')) v += 1;
-    if (t === 'gal' && stat === 'atk' && has(f, 'naves')) v += 1;
+    if (t === 'lan' && has(f, 'picas')) v += stat === 'def' ? 2 : 1;
+    if (t === 'arq' && stat === 'atk' && has(f, 'arco')) v += 2;
+    if (t === 'cab' && stat === 'atk' && has(f, 'herr')) v += 2;
+    if (t === 'gal' && stat === 'atk' && has(f, 'naves')) v += 2;
     if (t === 'cab' && has(f, 'u_cab')) v += stat === 'atk' ? 2 : 1;
     if (t === 'arq' && has(f, 'u_nieb')) v += stat === 'atk' ? 3 : 1;
     if (t === 'lan' && has(f, 'u_mart')) v += 2;
     if (t === 'gal' && stat === 'atk' && has(f, 'u_cors')) v += 2;
-    if (has(f, 'veter')) v *= 1.15;
+    if (has(f, 'veter')) v *= 1.25;
     if (has(f, 'u_ecli')) v *= 1.2;
     if (stat === 'atk' && (t === 'cab' || t === 'amo' || t === 'cpe') && has(f, 'u_ceest')) v += 3;
     if (RACE(f) === 'gigante') v *= 1.5;
@@ -2386,7 +2394,7 @@ function stepMove(dt) {
       continue;
     }
     const A = P(a.from), B = P(a.to), L = pdist(A, B) || 1;
-    const v = A.sea || B.sea ? MARCH * seaSpeed(a) : MARCH * armySpeed(a) * terSpd(a, B) * (B.trait === 'pantano' ? 0.7 : 1) * (has(a.f, 'caminos') ? 1.15 : 1) * (onRoad(a.from, a.to) ? ROAD_SPD : 1) * (has(a.f, 'u_send') ? (B.terrain === 'bosque' ? 1.5 : 1.25) : 1);
+    const v = A.sea || B.sea ? MARCH * seaSpeed(a) : MARCH * armySpeed(a) * terSpd(a, B) * (B.trait === 'pantano' ? 0.7 : 1) * (has(a.f, 'caminos') ? 1.25 : 1) * (onRoad(a.from, a.to) ? ROAD_SPD : 1) * (has(a.f, 'u_send') ? (B.terrain === 'bosque' ? 1.5 : 1.25) : 1);
     a.prog += v * dt / L;
     if (!B.sea && wallBlocks(a.f, B, a.from)) { if (a.prog >= WALL_STOP) { a.prog = WALL_STOP; a.atWall = B.id; } continue; } // frenado ante la muralla
     a.atWall = null;
@@ -7875,7 +7883,7 @@ function showArmyDetail0(id) {
   const row = (x, y) => `<tr><td>${x}</td><td>${y}</td></tr>`;
   const ks = UT.filter(k => a.u[k] >= 0.5);
   const up = { lan: 1, arq: 1, cab: 2, gua: 2.5, tra: 0.5, gal: 1, nav: 1.5, lev: 3 };
-  const upk = ks.reduce((t, k) => t + a.u[k] * (up[k] ?? 1), 0) * (a.f === 'umbral' ? 0.4 : 0.5) * (has(a.f, 'intend') ? 0.75 : 1) * (has(a.f, 'u_hues') ? 0.5 : 1) * 4;
+  const upk = ks.reduce((t, k) => t + a.u[k] * (up[k] ?? 1), 0) * (a.f === 'umbral' ? 0.4 : 0.5) * (has(a.f, 'intend') ? 0.65 : 1) * (has(a.f, 'u_hues') ? 0.5 : 1) * 4;
   const loc = a.at !== null ? P(a.at).name : `${P(a.from).name} → ${P(a.to).name}`;
   const dest = (a.path || []).length ? P(a.path[a.path.length - 1]).name : a.at === null ? P(a.to).name : null;
   const bats = (state.battles || []).filter(b => b.gens && Object.values(b.gens).includes(a.gen)).slice(-6).reverse();
@@ -8264,7 +8272,7 @@ const unitsTxt = u => UT.filter(k => u[k] >= 0.5).map(k => Math.ceil(u[k]) + ' '
 function etaOf(a) {
   if (a.at !== null && !a.path.length) return 0;
   const prep = a.emb ? a.emb.left : 0;
-  const leg = (A, B) => A.sea || B.sea ? MARCH * seaSpeed(a) : MARCH * armySpeed(a) * terSpd(a, B) * (B.trait === 'pantano' ? 0.7 : 1) * (has(a.f, 'caminos') ? 1.15 : 1) * (has(a.f, 'u_send') ? (B.terrain === 'bosque' ? 1.5 : 1.25) : 1) * (onRoad(A.id, B.id) ? ROAD_SPD : 1);
+  const leg = (A, B) => A.sea || B.sea ? MARCH * seaSpeed(a) : MARCH * armySpeed(a) * terSpd(a, B) * (B.trait === 'pantano' ? 0.7 : 1) * (has(a.f, 'caminos') ? 1.25 : 1) * (has(a.f, 'u_send') ? (B.terrain === 'bosque' ? 1.5 : 1.25) : 1) * (onRoad(A.id, B.id) ? ROAD_SPD : 1);
   let pts = [], h = 0;
   if (a.at === null) { const A = P(a.from), B = P(a.to); h += pdist(A, B) * (1 - a.prog) / leg(A, B); pts = [a.to, ...a.path]; } else pts = [a.at, ...a.path];
   for (let i = 0; i < pts.length - 1; i++) { const A = P(pts[i]), B = P(pts[i + 1]); h += pdist(A, B) / leg(A, B); }
@@ -8418,7 +8426,7 @@ function bldTipHtml(p, k) {
   let h = `<div class="ht-h"><span class="ht-ic">${bIco(k, Math.min(lv + 1, B.max))}</span><span><b>${B.n}</b><small>${[lvTxt, kind].filter(Boolean).join(' · ')}</small></span></div>`;
   h += `<p class="ht-d">${esc(B.d)}.</p>`;
   if (lv < B.max) { try { h += htRows(bldFx(p, k), ['Ahora', lv ? `Nivel ${lv + 1}` : 'Después']); } catch (e) { } }
-  const why = !c && lv < B.max ? (B.capSuper ? superBlock(p, k) : B.wonder ? wonderBlock(p, k) : B.techReq && !has(me, B.techReq) && TECH[B.techReq] ? 'Pide la investigación ' + TECH[B.techReq].n : k === 'ciudad' ? (!cityRoom(me) ? `Límite: ${cityCount(me)} de ${cityCap(me)} ciudades (1 cada ${PROV_PER_CITY} provincias)` : `Faltan habitantes: ${fN(p.pop ?? popInit(p))} de ${CITY_POP} mil`) : B.need && !p.b[B.need] ? `Necesita ${BLD[B.need].n.toLowerCase()}` : '') : '';
+  const lt = lvlTech(me, k, lv + 1), why = !c && lv < B.max ? (lt ? `Nivel ${lv + 1}: pide la investigación ${TECH[lt].n}` : B.capSuper ? superBlock(p, k) : B.wonder ? wonderBlock(p, k) : B.techReq && !has(me, B.techReq) && TECH[B.techReq] ? 'Pide la investigación ' + TECH[B.techReq].n : k === 'ciudad' ? (!cityRoom(me) ? `Límite: ${cityCount(me)} de ${cityCap(me)} ciudades (1 cada ${PROV_PER_CITY} provincias)` : `Faltan habitantes: ${fN(p.pop ?? popInit(p))} de ${CITY_POP} mil`) : B.need && !p.b[B.need] ? `Necesita ${BLD[B.need].n.toLowerCase()}` : '') : '';
   if (why) h += `<div class="ht-warn">${esc(why)}</div>`;
   if (c) {
     h += `<div class="ht-cost"><span>Costo</span>${costHtml(c, fs.res)}<span class="ht-time">${ico('clock')}${fmtH(buildTime(p, k) / ps)}</span></div>`;
@@ -8427,7 +8435,7 @@ function bldTipHtml(p, k) {
   return h;
 }
 const UPK_U = { lan: 1, arq: 1, cab: 2, gua: 2.5, tra: 0.5, gal: 1, nav: 1.5, lev: 3 };
-const upkUnit = (k, f) => (UPK_U[k] ?? (U[k].upk || 1)) * (f === 'umbral' ? 0.4 : 0.5) * (has(f, 'intend') ? 0.75 : 1) * (has(f, 'u_hues') ? 0.5 : 1);
+const upkUnit = (k, f) => (UPK_U[k] ?? (U[k].upk || 1)) * (f === 'umbral' ? 0.4 : 0.5) * (has(f, 'intend') ? 0.65 : 1) * (has(f, 'u_hues') ? 0.5 : 1);
 function unitTipHtml(p, k, n) {
   const me = state.player, fs = state.factions[me], T = U[k]; if (!T || !p) return '';
   n = Math.max(1, +n || 1); const ship = isShip(k), ps = popSpeed(p), lock = recLock(p, k);
@@ -8524,6 +8532,7 @@ function cityWork(p) {
       if (B.capSuper && p.capital && !p.b[k]) { why = superBlock(p, k); if (!why || why.startsWith('Ya elegiste') || (k === 'superastillero' && !p.coast)) why = ''; }
       else if (B.wonder && isCity(p) && !p.b[k]) { why = wonderBlock(p, k); if (why === 'Esta ciudad ya tiene una maravilla' || why === 'Ya tienes esta maravilla en otra ciudad') why = ''; else if (why) why = why.split('(')[0].trim(); }
       else if (B.techReq && isCity(p) && !has(me, B.techReq) && TECH[B.techReq]) why = 'Pide la investigación ' + TECH[B.techReq].n;
+      else if (lvlTech(me, k, bLvl(p, k) + 1) && (!B.city || isCity(p)) && (!B.coast || p.coast) && (!B.need || p.b[B.need] || p.capital)) why = `Nivel ${bLvl(p, k) + 1}: pide ${TECH[lvlTech(me, k, bLvl(p, k) + 1)].n}`;
       else if (k === 'ciudad' && !isCity(p)) why = cityRoom(me) && (p.pop ?? popInit(p)) < CITY_POP ? `Faltan habitantes (${(p.pop ?? popInit(p)).toFixed(1)} de ${CITY_POP} mil)` : `Límite: ${cityCount(me)} de ${cityCap(me)} ciudades`;
       if (why) locked.push(wcard({ ...base, sub: '', lock: why }));
       continue;
@@ -8704,7 +8713,7 @@ function techUnlocks(k) {
   if (k.startsWith('n_') && U[k.slice(2)]) { const u = k.slice(2), im = uImg(me, u); out.push({ n: U[u].n, t: 'Unidad: ' + U[u].n, i: im ? `<img src="${im}" alt="">` : ico(u) }); }
   for (const b in BLD) { const B = BLD[b]; if (B.techReq === k || (B.wreq && B.wreq.t === k)) out.unshift({ n: B.n, t: (B.wonder ? 'Maravilla: ' : 'Edificio: ') + B.n, i: bIco(b) }); }
   if (k === 'embarque') out.push({ n: 'Cruzar el mar', t: 'Las tropas embarcan sin barcos', i: ico('anchor') });
-  if (k === 'ingen') out.push({ n: 'Granjas nivel 6', t: 'Granjas hasta nivel 6', i: ico('prod') });
+  for (const b in LVL_TECH) { const ls = Object.keys(LVL_TECH[b]).filter(l => LVL_TECH[b][l] === k).map(Number); if (ls.length) { const L = ls.length > 1 ? `nivel ${ls[0]}–${ls[ls.length - 1]}` : `nivel ${ls[0]}`; out.push({ n: `${BLD[b].n} ${L}`, t: `Edificio: ${BLD[b].n} ${L}`, i: bIco(b) }); } }
   if (k === 'mando') out.push({ n: '100 tropas', t: 'Límite de tropas del reino: 100', i: ico('banner') });
   return out;
 }
