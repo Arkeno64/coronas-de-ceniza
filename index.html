@@ -270,6 +270,12 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #ttip{position:fixed;z-index:40;pointer-events:none;width:230px;background:#120e0a;border:1px solid var(--gold-dim);border-radius:6px;padding:8px 10px;font-size:12.5px;line-height:1.35;color:var(--parch);box-shadow:0 6px 18px rgba(0,0,0,.6)}
 #ttip b{display:block;color:var(--gold);font-family:var(--f-title);font-weight:400;font-size:15px;margin-bottom:3px}
 #ttip .tc{display:flex;flex-wrap:wrap;gap:2px 8px;margin-top:5px}
+#conqBox{position:absolute;left:50%;top:84px;transform:translateX(-50%);z-index:6;width:min(560px,calc(100% - 24px));padding:7px 10px 9px;color:var(--parch)}
+.cqbox{margin:0 0 8px;padding:6px 8px 8px;border:1px solid var(--gold-dim);border-radius:6px;background:rgba(0,0,0,.25)}#conqBox .cqbox{margin:0;padding:0;border:0;background:none}
+.cqh{display:flex;align-items:baseline;gap:8px;margin-bottom:5px}.cqh b,.cqh .linkbtn{font-family:var(--f-title);color:var(--gold);font-size:15px}.cqh small{opacity:.75}.cqn{position:absolute;right:10px;top:8px;opacity:.7}
+.cqrow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.cqb{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:6px 8px;border:1px solid var(--gold-dim);border-radius:6px;background:linear-gradient(#3a2f22,#211a12);color:var(--parch);cursor:pointer;text-align:left;font:inherit;font-size:12px}
+.cqb b{font-family:var(--f-title);font-weight:400;font-size:15px;color:var(--gold)}.cqb span{display:flex;flex-wrap:wrap;gap:2px 6px}.cqb.sack{background:linear-gradient(#4a3a1c,#2a1f0e)}.cqb.raze{background:linear-gradient(#4e2219,#2a100b)}.cqb:hover:not(:disabled){filter:brightness(1.2)}.cqb:disabled{opacity:.4;cursor:not-allowed}
+@media (max-width:640px){#conqBox{top:auto;bottom:calc(150px + env(safe-area-inset-bottom,0px))}.cqb{padding:5px}.cqb b{font-size:13px}}
 #obj{position:absolute;left:150px;top:84px;z-index:5;display:flex;align-items:center;justify-content:center;width:38px;height:34px;padding:0;border:0;cursor:pointer;color:var(--gold)}#obj .ic{width:20px;height:20px}#obj:hover{filter:brightness(1.2)}#obj.done{color:#8fc36a}#obj .od{position:absolute;top:3px;right:4px;width:7px;height:7px;border-radius:50%;background:#f1c75b;box-shadow:0 0 6px #f1c75b}#obj.done .od{background:#8fc36a;box-shadow:0 0 6px #8fc36a}
 .objmodal{max-width:480px;text-align:left}.objmodal h1{display:flex;align-items:center;gap:10px;font-size:clamp(22px,5vw,32px);line-height:1.1}.objmodal h1 .ic{width:30px;height:30px;color:var(--gold)}.objmodal .ot{font-size:19px;font-weight:700;color:var(--gold);margin:6px 0 4px}.objmodal .pbar{display:block;height:7px;margin:8px 0 4px;background:rgba(0,0,0,.45);border-radius:4px;overflow:hidden}.objmodal .pbar i{display:block;height:100%;background:linear-gradient(90deg,#b98a3a,#f1c75b)}.objmodal.done .pbar i{background:linear-gradient(90deg,#5d8c3c,#8fc36a)}.objmodal p{margin:6px 0}.objmodal .hint{font-size:13px}
 .tutpulse{animation:tutPulse 1.1s ease-in-out infinite;position:relative;z-index:2}@keyframes tutPulse{0%,100%{box-shadow:0 0 0 2px rgba(241,199,91,.95),0 0 6px 2px rgba(241,199,91,.55)}50%{box-shadow:0 0 0 3px rgba(255,226,140,1),0 0 18px 6px rgba(241,199,91,.85)}}
@@ -897,6 +903,7 @@ a.ylogo:hover{color:#fff}
   <button id="rankBadge" class="frame" title="Ranking y victoria"></button>
   <div id="tut" class="frame" hidden></div>
   <button id="obj" class="frame" hidden title="Tu objetivo secreto"></button>
+  <div id="conqBox" class="frame" hidden></div>
   <div id="feed" aria-live="polite"></div>
   <nav id="rail" class="frame" aria-label="Paneles">
     <button data-tab="provincias" title="Tus provincias: construir y entrenar" aria-label="Provincias"><svg class="ic"><use href="#i-castle"/></svg></button>
@@ -1744,8 +1751,8 @@ function worthStars(p) {
   if (worthCut.t !== t || worthCut.s !== state.seed) { const vs = state.provs.map(provWorth).sort((a, b) => a - b), q = f => vs[Math.min(vs.length - 1, Math.floor(vs.length * f))]; worthCut = { t, s: state.seed, cut: [q(0.25), q(0.5), q(0.75), q(0.92)] }; }
   const v = provWorth(p); return 1 + worthCut.cut.filter(c => v > c).length;
 }
-const wonderAt = p => WONDERS.find(k => p.b[k] || queuedBuild(p, k));
-const wonderCount = f => state.provs.reduce((n, p) => n + (p.owner === f ? WONDERS.filter(k => p.b[k] || queuedBuild(p, k)).length : 0), 0);
+const wonderAt = p => WONDERS.find(k => p.b[k] || queuedBuild(p, k) || (p.dmg && p.dmg[k]));
+const wonderCount = f => state.provs.reduce((n, p) => n + (p.owner === f ? WONDERS.filter(k => p.b[k] || queuedBuild(p, k) || (p.dmg && p.dmg[k])).length : 0), 0);
 // quién tiene cada maravilla: se calcula una vez por paso (provProd la consulta en cada provincia y antes recorría todo el mapa cada vez)
 let WOWN = { t: -1, st: null, m: null };
 const hasWonder = (f, k) => {
@@ -1791,6 +1798,7 @@ const cityCount = f => state.provs.filter(p => p.owner === f && (isCity(p) || qu
 const cityRoom = f => cityCount(f) < cityCap(f);
 const bLvl = (p, k) => k === 'ciudad' ? (isCity(p) ? 1 : 0) : +(p.b[k] || 0);
 function buildCost(p, k) {
+  if (p.dmg && p.dmg[k]) return p.conq ? null : repCost(p, k); // edificio dañado al tomar la ciudad: se repara (después de elegir qué hacer con ella)
   const b = BLD[k], l = bLvl(p, k), mx = b.max + (k === 'prod' && has(p.owner, 'ingen') ? 1 : 0);
   if (!b || l >= mx || (b.city && !isCity(p)) || (b.village && isCity(p)) || (b.need && !p.b[b.need] && !p.capital) || (b.coast && !p.coast) || (b.techReq && !has(p.owner, b.techReq))) return null;
   if (k === 'ciudad' && !queuedBuild(p, 'ciudad') && !cityRoom(p.owner)) return null;
@@ -1806,7 +1814,62 @@ function buildCost(p, k) {
   if (k === 'muro' && capTagOf(p.owner) === 'fortaleza') for (const r in c) c[r] = Math.round(c[r] * 0.7);
   return c;
 }
-const buildTime = (p, k) => paceOf().t * BLD[k].time(bLvl(p, k)) * (has(p.owner, 'mamp') ? 0.75 : 1) * (has(p.owner, 'u_yunq') ? 0.6 : 1) * (has(p.owner, 'u_gnta') ? 0.7 : 1);
+// ---------- Al tomar una ciudad (Emiliano 2026-12-14): Capturar, Saquear o Arrasar ----------
+// Capturar: la ciudad queda con sus edificios dañados (no funcionan) y cada uno se repara de una vez al 25 % de lo que costó y tardó.
+// Saquear: botín del 50 % de lo que costaron sus edificios + 20 de oro y de grano por mil habitantes; la ciudad queda sin edificios.
+// Arrasar: botín del 80 % + 40 por mil habitantes; la ciudad vuelve a ser aldea (no en capitales ni en Valcorona).
+const CONQ_H = 24, REP_X = 0.25, SACK_X = 0.5, RAZE_X = 0.8, SACK_POP = 20, RAZE_POP = 40, SACK_POPL = 2 / 3, RAZE_POPL = 1 / 3;
+const CONQ_N = { cap: 'Capturar', sack: 'Saquear', raze: 'Arrasar' };
+const r5 = x => Math.round(x / 5) * 5;
+function bldSpent(k, L) { const c = {}; for (let l = 0; l < L; l++) { const x = BLD[k].cost(l); for (const r in x) c[r] = (c[r] || 0) + x[r]; } return c; }
+function repCost(p, k) { const c = bldSpent(k, p.dmg[k]); for (const r in c) c[r] = r5(c[r] * REP_X); return c; }
+const repTime = (p, k) => { let t = 0; for (let l = 0; l < p.dmg[k]; l++) t += BLD[k].time(l); return paceOf().t * t * REP_X; };
+// tiempo para elegir: 24 h en vivo; por turnos, 4 turnos en solitario y 8 en multijugador
+const conqWin = () => { const o = state.opt || {}; return o.sp === 'turns' ? Math.max(CONQ_H, 4 * (o.turnH || 6)) : o.turns ? Math.max(CONQ_H, 8 * (o.turns.h || 6)) : CONQ_H; };
+const canRaze = p => !p.capital && p.id !== VALCORONA;
+const lvlAll = p => { const o = {}; for (const k in p.b) if (BLD[k] && k !== 'ciudad' && p.b[k] > 0) o[k] = p.b[k]; if (p.dmg) for (const k in p.dmg) o[k] = Math.max(o[k] || 0, p.dmg[k]); return o; };
+function conqLoot(p, mode) {
+  const x = mode === 'raze' ? RAZE_X : SACK_X, pp = mode === 'raze' ? RAZE_POP : SACK_POP, o = {}, L = lvlAll(p);
+  for (const r of RES) o[r] = 0;
+  for (const k in L) { const c = bldSpent(k, L[k]); for (const r in c) o[r] += c[r] * x; }
+  o.oro += (p.pop || 0) * pp; o.grano += (p.pop || 0) * pp;
+  for (const r of RES) o[r] = r5(o[r]);
+  return o;
+}
+const repAll = p => { const o = {}; let h = 0; if (p.dmg) for (const k in p.dmg) { const c = repCost(p, k); for (const r in c) o[r] = (o[r] || 0) + c[r]; h += repTime(p, k); } return { c: o, h }; };
+// la toma pone los edificios (menos murallas) como dañados
+function conqDamage(p) {
+  const d = p.dmg || {};
+  for (const k in p.b) if (BLD[k] && k !== 'muro' && k !== 'ciudad' && p.b[k] > 0) { d[k] = Math.max(d[k] || 0, p.b[k]); p.b[k] = 0; }
+  if (Object.keys(d).length) p.dmg = d; else delete p.dmg;
+}
+// decide qué hacer con la ciudad tomada; el jugador tiene CONQ_H horas (o dos turnos) para cambiar Capturar por Saquear o Arrasar
+function conqDo(p, f, mode) {
+  if (mode === 'raze' && !canRaze(p)) mode = 'sack';
+  delete p.conq;
+  if (mode !== 'sack' && mode !== 'raze') return false;
+  const loot = conqLoot(p, mode), R = state.factions[f].res;
+  for (const r of RES) R[r] += loot[r];
+  for (const k in p.b) if (k !== 'ciudad') p.b[k] = 0;
+  delete p.dmg; p.queue = p.queue.filter(q => q.kind === 'unit' && canRecruit(p, q.t)); p.wallDmg = 0; p.breach = false;
+  p.pop = Math.max(1, (p.pop || 1) * (mode === 'raze' ? RAZE_POPL : SACK_POPL));
+  if (mode === 'raze') { p.city = false; p.roadAt = 0; }
+  ROADV++; state.dirty = true;
+  const tot = RES.reduce((a, r) => a + loot[r], 0);
+  addLog(mode === 'raze' ? `${F[f].name} arrasa ${p.name}: ya no es ciudad (+${tot} recursos).` : `${F[f].name} saquea ${p.name}: no quedan edificios (+${tot} recursos).`, '', { [f]: 'good' });
+  return true;
+}
+// la IA elige al momento: Umbral arrasa casi siempre; el resto captura salvo que la ciudad tenga poco que reparar o esté en peligro
+function aiConq(p, f) {
+  if (f === 'umbral') return Math.random() < 0.85 ? 'raze' : 'sack';
+  const P_ = persOf(f), L = lvlAll(p), lv = Object.values(L).reduce((a, b) => a + b, 0), th = threatOn(p, f);
+  let sack = 0.08 + (lv <= 2 ? 0.15 : 0) + (th >= 6 ? 0.3 : th >= 3 ? 0.12 : 0) + (P_.agr > 1.3 ? 0.15 : 0);
+  if (resFull(f) > 0.8) sack -= 0.2;
+  const raze = canRaze(p) && th >= 8 && (P_.agr > 1.3) ? 0.15 : 0.02;
+  const r = Math.random();
+  return r < raze ? 'raze' : r < raze + Math.max(0, sack) ? 'sack' : 'cap';
+}
+const buildTime = (p, k) => p.dmg && p.dmg[k] ? repTime(p, k) : paceOf().t * BLD[k].time(bLvl(p, k)) * (has(p.owner, 'mamp') ? 0.75 : 1) * (has(p.owner, 'u_yunq') ? 0.6 : 1) * (has(p.owner, 'u_gnta') ? 0.7 : 1);
 const afford = (res, c) => Object.keys(c).every(k => res[k] >= c[k] - 1e-9);
 const pay = (res, c) => { for (const k in c) res[k] -= c[k]; };
 const canRecruit = (p, t) => U[t] && U[t].req ? U[t].req(p) : t === 'gua' ? !!p.b.supercuartel : t === 'lev' ? !!p.b.superastillero || ((p.b.puerto || 0) >= 2 && p.owner !== 'neutral' && has(p.owner, 'u_levi')) : isShip(t) ? (p.b.puerto || 0) >= (t === 'nav' ? 2 : 1) : (p.capital || (!!p.b.cuartel && isCity(p))) && (t !== 'cab' || p.capital || !!p.b.establo);
@@ -1818,7 +1881,7 @@ function queueUnit(f, p, t, n) {
 function queueBuild(f, p, k) {
   if (queuedBuild(p, k) || p.owner !== f) return false;
   const c = buildCost(p, k); if (!c || !afford(state.factions[f].res, c)) return false;
-  pay(state.factions[f].res, c); const tt = buildTime(p, k); p.queue.push({ kind: 'build', k, left: tt, total: tt }); return true;
+  pay(state.factions[f].res, c); const tt = buildTime(p, k), q = { kind: 'build', k, left: tt, total: tt }; if (p.dmg && p.dmg[k]) q.rep = p.dmg[k]; p.queue.push(q); return true;
 }
 function cancelQueue(p, i) {
   const q = p.queue[i]; if (!q) return;
@@ -2476,6 +2539,12 @@ function capture(p, f) {
   if (isCity(p) && old !== 'neutral') { p.roadAt = state.time + 48; if (isHuman(f)) addLog(`Construyendo los caminos de ${p.name}: 2 días antes de cualquier otra obra.`, '', f); }
   addLog(`${F[f].name} toma ${p.name}${old === 'neutral' ? '' : ' de ' + F[old].name}.`, '', { [f]: 'good', [old]: 'bad' }); sagaEvent('take', f, old, p); objTake(f, old);
   if (p.capital && old !== 'neutral') addLog(`¡Cae la capital ${p.name}! El estandarte de ${F[old].name} arde.`, 'me', { [f]: 'good', [old]: 'bad' });
+  delete p.conq;
+  if (isCity(p)) {
+    conqDamage(p);
+    if (isHuman(f)) { p.conq = { f, until: state.time + conqWin() }; addLog(`${p.name}: elige Capturar, Saquear o Arrasar.`, 'me', f); }
+    else conqDo(p, f, aiConq(p, f));
+  }
 }
 function mergeIdle() {
   const seen = new Map();
@@ -2531,9 +2600,11 @@ function stepEconomy(dt) {
         if (isHuman(p.owner)) addLog(`${q.n} ${U[q.t].n.toLowerCase()} ${isShip(q.t) ? 'botados' : 'listos'} en ${p.name}.`, 'good', p.owner);
       } else {
         p.queue.shift();
-        if (q.k === 'ciudad') { p.city = true; p.pop = Math.max(p.pop, CITY_POP); p.b.muro = Math.max(1, p.b.muro); } else if (BLD[q.k].max === 1) p.b[q.k] = 1; else p.b[q.k] = (p.b[q.k] || 0) + 1;
+        if (q.rep) { p.b[q.k] = Math.max(p.b[q.k] || 0, q.rep); if (p.dmg) { delete p.dmg[q.k]; if (!Object.keys(p.dmg).length) delete p.dmg; } }
+        else if (q.k === 'ciudad') { p.city = true; p.pop = Math.max(p.pop, CITY_POP); p.b.muro = Math.max(1, p.b.muro); } else if (BLD[q.k].max === 1) p.b[q.k] = 1; else p.b[q.k] = (p.b[q.k] || 0) + 1;
         if (BLD[q.k] && BLD[q.k].capSuper && isHuman(p.owner)) addLog(`¡${BLD[q.k].n} terminado en ${p.name}!`, 'good', p.owner);
         else if (BLD[q.k] && BLD[q.k].wonder) { addLog(`¡${F[p.owner].name} termina una maravilla en ${p.name}: ${BLD[q.k].n}!`, 'me', { [p.owner]: 'good' }); sagaEvent('wonder', p.owner, null, `${BLD[q.k].n} en ${p.name}`); }
+        else if (q.rep && isHuman(p.owner)) addLog(`Reparado en ${p.name}: ${BLD[q.k].n.toLowerCase()}${BLD[q.k].max > 1 ? ' nivel ' + p.b[q.k] : ''}.`, 'good', p.owner);
         else if (isHuman(p.owner)) addLog(q.k === 'ciudad' ? `${p.name} ya es una ciudad.` : `Obra terminada en ${p.name}: ${BLD[q.k].n.toLowerCase()}${BLD[q.k].max > 1 ? ' nivel ' + p.b[q.k] : ''}.`, 'good', p.owner);
       }
       state.dirty = true;
@@ -3464,6 +3535,7 @@ function runCmd(f, c) {
     case 'eng': { const a = A(c.a); if (!a) return false; return buyEngine(a); }
     case 'rec': { const p = Pm(c.p); return !!p && queueUnit(f, p, c.t, c.n || 1); }
     case 'build': { const p = Pm(c.p); return !!p && queueBuild(f, p, c.b); }
+    case 'conq': { const p = Pm(c.p); if (!p || !p.conq || p.conq.f !== f || state.time > p.conq.until || !CONQ_N[c.m]) return false; if (c.m === 'raze' && !canRaze(p)) return false; if (c.m === 'cap') { delete p.conq; return true; } return conqDo(p, f, c.m); }
     case 'unq': { const p = Pm(c.p); if (!p) return false; cancelQueue(p, c.i); return true; }
     case 'auto': { const p = Pm(c.p); if (!p) return false; p.auto = !!c.on; return true; }
     case 'autoall': { for (const p of owned(f)) p.auto = !!c.on; return true; }
@@ -7993,6 +8065,11 @@ function objAct(a) {
   SND.play('click'); objRender(); renderBar(); if (tab === 'ranking') renderDrawer();
 }
 document.getElementById('obj').addEventListener('click', () => objAct('open'));
+document.getElementById('conqBox').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]'); if (!b || !playing) return; const p = P(+b.dataset.p);
+  if (b.dataset.act === 'conqgo') { selProv = p.id; selArmy = -1; centerOn(p.x, p.y); tintDirty = true; renderPanel(); return; }
+  SND.play(b.dataset.m === 'cap' ? 'click' : 'coin'); cmd({ k: 'conq', p: p.id, m: b.dataset.m }); renderAll();
+});
 document.getElementById('drawer').addEventListener('click', e => { const b = e.target.closest('[data-obj]'); if (b) objAct(b.dataset.obj); });
 function objRankHtml() {
   const me = state.player, o = state.obj && state.obj[me]; if (!o) return '';
@@ -8105,7 +8182,7 @@ function renderBar() {
   document.querySelectorAll('#speed button').forEach(b => b.classList.toggle('on', +b.dataset.s === state.speed));
   spBar();
   { const r = ranking(), i = r.findIndex(x => x.f === me); const rb = document.getElementById('rankBadge'); if (rb) rb.innerHTML = `<span class="star">★</span><b>${i + 1}.º</b><small>${r[i] ? r[i].pts : 0} prestigio · 1.º ${esc(F[r[0].f].name.split(' ').pop())}</small>`;  // las notificaciones van siempre debajo del ranking
-    tutRender(); objRender(); tutPulse(); tipsCheck(); const tu = document.getElementById('tut'), ob = document.getElementById('obj');
+    tutRender(); objRender(); tutPulse(); tipsCheck(); conqRender(); const tu = document.getElementById('tut'), ob = document.getElementById('obj');
     if (tu && !tu.hidden && tu.offsetParent && rb && rb.offsetHeight) { const t = Math.round(rb.getBoundingClientRect().bottom - tu.offsetParent.getBoundingClientRect().top + 8) + 'px'; if (tu.style.top !== t) tu.style.top = t; }
     if (ob && !ob.hidden && ob.offsetParent && rb && rb.offsetHeight) { const R = rb.getBoundingClientRect(), Q = ob.offsetParent.getBoundingClientRect(), t = Math.round(R.top - Q.top + (R.height - ob.offsetHeight) / 2) + 'px', l = Math.round(R.right - Q.left + 8) + 'px'; if (ob.style.top !== t) ob.style.top = t; if (ob.style.left !== l) ob.style.left = l; }
     const above = tu && !tu.hidden && tu.offsetHeight ? tu : rb;
@@ -8331,8 +8408,9 @@ function cityWork(p) {
   // obras
   const avail = [], locked = [];
   for (const k of Object.keys(BLD)) {
-    const c = buildCost(p, k), B = BLD[k], lv = bLvl(p, k);
-    const base = { img: bIco(k, lv + 1), name: B.n, sub: B.max > 1 ? (lv ? `${lv} → ${lv + 1}` : 'nivel 1') : '', info: B.d, wonder: B.wonder || B.capSuper, tip: `b:${p.id}:${k}` };
+    const c = buildCost(p, k), B = BLD[k], lv = bLvl(p, k), dm = p.dmg && p.dmg[k];
+    const base = { img: bIco(k, dm || lv + 1), name: B.n, sub: dm ? `Reparar → ${dm}` : B.max > 1 ? (lv ? `${lv} → ${lv + 1}` : 'nivel 1') : '', info: B.d, wonder: B.wonder || B.capSuper, tip: `b:${p.id}:${k}` };
+    if (!c && dm) { locked.push(wcard({ ...base, lock: 'Elige primero: Capturar, Saquear o Arrasar' })); continue; }
     if (!c) {
       let why = '';
       if (B.capSuper && p.capital && !p.b[k]) { why = superBlock(p, k); if (!why || why.startsWith('Ya elegiste') || (k === 'superastillero' && !p.coast)) why = ''; }
@@ -8356,14 +8434,33 @@ function cityWork(p) {
     recs.push(wcard({ act: 'rec', data: `data-t="${k}" data-n="${n}"`, img, name: U[k].n, sub: `<span class="wst">${ico('atk')}${statOf(k, 'atk', me)} ${ico('def')}${statOf(k, 'def', me)}</span>`, cost: costHtml(c, fs.res) + popHtml(p, k, n), time: fmtH(unitTime(k, n, me, p) / ps), info: unitInfo(k, me), lock, on: ok, qty: lock ? 0 : n, tip: `u:${p.id}:${k}:${n}` }));
   }
   // cola
-  const queue = p.queue.length ? `<div class="cwq">${p.queue.map((q, i) => { const nm = q.kind === 'unit' ? `${U[q.t].n} ×${q.n}` : `${BLD[q.k].n}${BLD[q.k].max > 1 ? ' ' + (bLvl(p, q.k) + 1) : ''}`; const pc = i === 0 ? Math.round((1 - q.left / q.total) * 100) : 0;
+  const queue = p.queue.length ? `<div class="cwq">${p.queue.map((q, i) => { const nm = q.kind === 'unit' ? `${U[q.t].n} ×${q.n}` : q.rep ? `${BLD[q.k].n}: reparar → ${q.rep}` : `${BLD[q.k].n}${BLD[q.k].max > 1 ? ' ' + (bLvl(p, q.k) + 1) : ''}`; const pc = i === 0 ? Math.round((1 - q.left / q.total) * 100) : 0;
     return `<div class="cwqi${i ? ' wait' : ''}"><span class="cwqic">${q.kind === 'unit' ? ico(q.t) : bIco(q.k, bLvl(p, q.k) + 1)}</span><span class="cwqt"><b>${nm}</b><small>${i === 0 ? fmtH(q.left) : 'en espera'}</small><i style="width:${pc}%"></i></span><button class="cwx" data-act="unq" data-i="${i}" title="Cancelar y recuperar los recursos">✕</button></div>`; }).join('')}</div>` : `<div class="cwq empty">Cola vacía: elige una obra o una tropa.</div>`;
   const tabs = `<div class="cwtabs"><button class="cwtab${cityTab === 'build' ? ' on' : ''}" data-act="ctab" data-t="build">${ico('hammer')}Construir <small>${avail.filter(a => a.ok).length}</small></button><button class="cwtab${cityTab === 'rec' ? ' on' : ''}" data-act="ctab" data-t="rec" ${canAnyRec ? '' : 'disabled title="Esta provincia no tiene cuartel ni astillero"'}>${ico('lan')}Reclutar</button>
     <button class="cwauto${p.auto ? ' on' : ''}" data-act="toggleauto" title="Gestión automática: construye y recluta solo según el enfoque que elijas">${ico('gear')}Auto${p.auto ? ' ✓' : ''}</button></div>${p.auto ? autoBar(p) : ''}`;
   let body;
   if (cityTab === 'rec') body = `<div class="cwqty">Cantidad ${[1, 5, 10].map(n => `<button class="${recQty === n ? 'on' : ''}" data-act="rqty" data-n="${n}">${n}</button>`).join('')}<button class="${recQty === 'max' ? 'on' : ''}" data-act="rqty" data-n="max">Máx</button></div><div class="cwgrid">${recs.join('')}</div>`;
   else body = `<div class="cwgrid">${avail.map(a => a.h).join('')}${locked.join('')}</div>${!canAnyRec ? `<p class="hint">${isCity(p) ? 'Construye un cuartel para reclutar aquí' : `Solo las ciudades tienen cuartel (1 ciudad cada ${PROV_PER_CITY} provincias)`}${p.coast && !p.b.puerto ? ', o un astillero para botar barcos' : ''}.</p>` : ''}`;
-  return `<div class="cwork">${tabs}${queue}<div class="cwbody">${body}</div></div>`;
+  return `<div class="cwork">${conqHtml(p)}${tabs}${queue}<div class="cwbody">${body}</div></div>`;
+}
+// ciudad recién tomada: Capturar, Saquear o Arrasar (solo números)
+const gainHtml = c => RES.filter(k => c[k] > 0).map(k => `<span class="cst">${ico(k)}+${Math.round(c[k])}</span>`).join('');
+function conqHtml(p, box) {
+  const me = state.player; if (!p || !p.conq || p.conq.f !== me || state.time > p.conq.until) return '';
+  const ra = repAll(p), sk = conqLoot(p, 'sack'), rz = conqLoot(p, 'raze'), cr = canRaze(p), lost = (p.pop || 0);
+  const btn = (m, body, dis, t) => `<button class="cqb ${m}" data-act="conq" data-m="${m}" data-p="${p.id}"${dis ? ' disabled' : ''}${t ? ` title="${t}"` : ''}><b>${CONQ_N[m]}</b><span>${body}</span></button>`;
+  return `<div class="cqbox"><div class="cqh">${box ? `<button class="linkbtn" data-act="conqgo" data-p="${p.id}">${esc(p.name)}</button>` : `<b>${esc(p.name)}</b>`}<small>${fmtH(p.conq.until - state.time)}</small></div><div class="cqrow">
+    ${btn('cap', Object.keys(ra.c).length ? `${costHtml(ra.c, state.factions[me].res)}<span class="cst">${ico('hammer')}${fmtH(ra.h)}</span>` : '<span class="cst">0</span>', false, 'Edificios dañados: se reparan')}
+    ${btn('sack', `${gainHtml(sk)}<span class="cst">${ico('pop')}−${Math.round(lost * (1 - SACK_POPL) * 10) / 10}</span>`, false, 'Sin edificios')}
+    ${btn('raze', `${gainHtml(rz)}<span class="cst">${ico('pop')}−${Math.round(lost * (1 - RAZE_POPL) * 10) / 10}</span>`, !cr, cr ? 'Deja de ser ciudad' : 'Las capitales no se arrasan')}
+  </div></div>`;
+}
+function conqRender() {
+  const el = document.getElementById('conqBox'); if (!el) return;
+  const me = state.player, ps = playing ? state.provs.filter(p => p.conq && p.conq.f === me && p.owner === me && state.time <= p.conq.until) : [];
+  const p = ps.find(q => q.id !== selProv) && !ps.some(q => q.id === selProv) ? ps[0] : null;
+  const h = p ? conqHtml(p, true) + (ps.length > 1 ? `<small class="cqn">+${ps.length - 1}</small>` : '') : '';
+  el.hidden = !h; if (el.__h !== h) { el.__h = h; el.innerHTML = h; }
 }
 function renderSel() {
   { const ae = document.activeElement; if (ae && ae.classList && ae.classList.contains('aninp')) return; } // no pisar el nombre mientras se escribe
@@ -8805,6 +8902,7 @@ document.addEventListener('click', ev => {
   if (act === 'rec') cmd({ k: 'rec', p: bp.id, t: b.dataset.t, n: +b.dataset.n });
   if (act === 'build') cmd({ k: 'build', p: bp.id, b: b.dataset.k });
   if (act === 'unq') cmd({ k: 'unq', p: bp.id, i: +b.dataset.i });
+  if (act === 'conq') cmd({ k: 'conq', p: bp.id, m: b.dataset.m });
   if (act === 'pfilter') provFilter = b.dataset.k;
   if (act === 'autoprov') cmd({ k: 'auto', p: bp.id, on: b.checked });
   if (act === 'autoall') cmd({ k: 'autoall', on: b.dataset.on === '1' });
@@ -9680,13 +9778,13 @@ const MP = (() => {
   const R3 = (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1000) / 1000 : v;
   function packSnap(st) {
     const o = { ...st }; delete o.seen;
-    o.provs = st.provs.map(p => [p.owner, p.capital ? 1 : 0, p.city ? 1 : 0, p.b, p.queue, p.siege, p.battle, p.pop, p.auto ? 1 : 0, p.trait, p.terrain, p.ash ?? 0, p.ter0]); // terreno y ceniza viva al final (los clientes viejos los ignoran)
+    o.provs = st.provs.map(p => [p.owner, p.capital ? 1 : 0, p.city ? 1 : 0, p.b, p.queue, p.siege, p.battle, p.pop, p.auto ? 1 : 0, p.trait, p.terrain, p.ash ?? 0, p.ter0, p.dmg || 0, p.conq || 0]); // terreno y ceniza viva al final (los clientes viejos los ignoran); luego edificios dañados y elección de conquista
     o.log = st.log.slice(-40);
     return JSON.parse(JSON.stringify(o, R3));
   }
   function unpackInto(o) {
     const provs = state.provs, seen = state.seen || {}, myFac = state.player, oldLog = state.log || [];
-    o.provs.forEach((a, i) => { const p = provs[i]; [p.owner, p.capital, p.city, p.b, p.queue, p.siege, p.battle, p.pop, p.auto, p.trait] = a; p.capital = !!p.capital; p.city = !!p.city; p.auto = !!p.auto; if (a.length > 10) { p.terrain = a[10]; p.ash = a[11]; if (a[12]) p.ter0 = a[12]; } });
+    o.provs.forEach((a, i) => { const p = provs[i]; [p.owner, p.capital, p.city, p.b, p.queue, p.siege, p.battle, p.pop, p.auto, p.trait] = a; p.capital = !!p.capital; p.city = !!p.city; p.auto = !!p.auto; if (a.length > 10) { p.terrain = a[10]; p.ash = a[11]; if (a[12]) p.ter0 = a[12]; } if (a.length > 13) { if (a[13]) p.dmg = a[13]; else delete p.dmg; if (a[14]) p.conq = a[14]; else delete p.conq; } });
     const ns = { ...o, provs, seen: { ...seen, ...(o.seen || {}) } };
     const byN = new Map(); for (const l of oldLog) if (l.n) byN.set(l.n, l); for (const l of o.log) byN.set(l.n, l);
     ns.log = [...byN.values()].sort((a, b) => a.n - b.n).slice(-300);
