@@ -1689,13 +1689,14 @@ const BLD = {
   supermuro:      { n: 'Supermuralla', max: 1, capSuper: true, d: 'Segunda muralla colosal alrededor de la capital: +60 % de defensa y asedios el doble de largos, además de las murallas normales', cost: () => ({ piedra: 300, hierro: 80, oro: 160, madera: 60 }), time: () => 90 },
   supercuartel:   { n: 'Supercuartel', max: 1, capSuper: true, d: 'Entrena la Guardia del Pacto, infantería de élite. Requiere cuartel al nivel 5 y 15 mil habitantes. Excluye al superastillero', cost: () => ({ piedra: 160, hierro: 140, oro: 180, madera: 80 }), time: () => 70 },
   superastillero: { n: 'Superastillero', max: 1, capSuper: true, coast: true, d: 'Bota leviatanes, buques colosales que llevan 4 tropas. Requiere astillero al nivel 5 y 15 mil habitantes. Excluye al supercuartel', cost: () => ({ piedra: 120, madera: 220, hierro: 100, oro: 180 }), time: () => 80 },
-  biblio:  { n: 'Gran Biblioteca', max: 1, wonder: true, d: 'Maravilla: investigaciones un 35 % más rápidas en todo el reino', cost: () => ({ piedra: 160, madera: 120, oro: 200 }), time: () => 70 },
-  santua:  { n: 'Santuario de la Llama', max: 1, wonder: true, d: 'Maravilla: la población de todo el reino crece un 60 % más rápido', cost: () => ({ piedra: 160, madera: 100, oro: 180, grano: 120 }), time: () => 70 },
-  coloso:  { n: 'Coloso de Bronce', max: 1, wonder: true, d: 'Maravilla: +30 % de oro en todo el reino', cost: () => ({ piedra: 140, hierro: 120, oro: 160 }), time: () => 70 },
-  bastion: { n: 'Bastión Eterno', max: 1, wonder: true, d: 'Maravilla: todas tus murallas defienden un 25 % más', cost: () => ({ piedra: 220, hierro: 80, oro: 140 }), time: () => 70 },
+  // maravillas (Emiliano 2026-12-14: «el doble o triple y más requisitos»): costo ×2.5 y cada una pide un edificio de la ciudad y una investigación
+  biblio:  { n: 'Gran Biblioteca', max: 1, wonder: true, wreq: { b: 'mercado', l: 3, tn: 6 }, d: 'Maravilla: investigaciones un 35 % más rápidas en todo el reino. Pide mercado nivel 3 en la ciudad y 6 investigaciones', cost: () => ({ piedra: 400, madera: 300, oro: 500 }), time: () => 70 },
+  santua:  { n: 'Santuario de la Llama', max: 1, wonder: true, wreq: { b: 'prod', l: 4, t: 'rotacion' }, d: 'Maravilla: la población de todo el reino crece un 60 % más rápido. Pide granjas y talleres nivel 4 en la ciudad y Rotación de cultivos', cost: () => ({ piedra: 400, madera: 250, oro: 450, grano: 300 }), time: () => 70 },
+  coloso:  { n: 'Coloso de Bronce', max: 1, wonder: true, wreq: { b: 'mercado', l: 4, t: 'gremios' }, d: 'Maravilla: +30 % de oro en todo el reino. Pide mercado nivel 4 en la ciudad y Gremios', cost: () => ({ piedra: 350, hierro: 300, oro: 400 }), time: () => 70 },
+  bastion: { n: 'Bastión Eterno', max: 1, wonder: true, wreq: { b: 'muro', l: 4, t: 'mamp' }, d: 'Maravilla: todas tus murallas defienden un 25 % más. Pide murallas nivel 4 en la ciudad y Mampostería', cost: () => ({ piedra: 550, hierro: 200, oro: 350 }), time: () => 70 },
 };
-// maravillas: solo en ciudades con 15 mil habitantes o más, una por ciudad y dos por reino
-const WONDERS = Object.keys(BLD).filter(k => BLD[k].wonder), WONDER_POP = 15, WONDER_MAX = 2;
+// maravillas: solo en ciudades con 20 mil habitantes o más (antes 15), una por ciudad y dos por reino
+const WONDERS = Object.keys(BLD).filter(k => BLD[k].wonder), WONDER_POP = 20, WONDER_MAX = 2, SUPER_POP = 15; // súper obras siguen en 15 mil
 // valor de una provincia para quien la tenga: producción, población, ciudad y obras (para decidir qué conquistar)
 const WORTH_W = { oro: 1, grano: 0.7, madera: 0.8, hierro: 1.1, piedra: 0.9 };
 function worthParts(p) {
@@ -1725,6 +1726,12 @@ function wonderBlock(p, k) {
   const here = wonderAt(p); if (here && here !== k) return 'Esta ciudad ya tiene una maravilla';
   if (!queuedBuild(p, k) && !p.b[k] && wonderCount(p.owner) >= WONDER_MAX) return `Tu reino ya tiene ${WONDER_MAX} maravillas`;
   if (!p.b[k] && state.provs.some(q => q !== p && q.owner === p.owner && (q.b[k] || queuedBuild(q, k)))) return 'Ya tienes esta maravilla en otra ciudad';
+  const w = BLD[k].wreq;
+  if (w && !p.b[k] && !queuedBuild(p, k)) {
+    if ((p.b[w.b] || 0) < w.l) return `Necesita ${BLD[w.b].n.toLowerCase()} al nivel ${w.l} en esta ciudad (tienes nivel ${p.b[w.b] || 0})`;
+    if (w.t && !has(p.owner, w.t)) return `Pide la investigación ${TECH[w.t].n}`;
+    if (w.tn && techN(p.owner) < w.tn) return `Pide ${w.tn} investigaciones (tienes ${techN(p.owner)})`;
+  }
   return null;
 }
 // desarrollo lento: los edificios cuestan el triple y tardan un 60 % más; las investigaciones un 40 % más
@@ -1737,7 +1744,7 @@ function superBlock(p, k) {
   if (!p.capital) return 'Solo en tu capital';
   const r = capRing(p), rn = capTagOf(p.owner) === 'corazon' ? 3 : 4; if (r < rn) return `Necesitas ${rn} provincias tuyas alrededor de la capital (tienes ${r})`;
   if (k === 'superastillero' && !p.coast) return 'La capital no está en la costa';
-  if ((k === 'supercuartel' || k === 'superastillero') && (p.pop || 0) < WONDER_POP) return `Necesita ${WONDER_POP} mil habitantes en la capital (tiene ${(p.pop || 0).toFixed(1)})`;
+  if ((k === 'supercuartel' || k === 'superastillero') && (p.pop || 0) < SUPER_POP) return `Necesita ${SUPER_POP} mil habitantes en la capital (tiene ${(p.pop || 0).toFixed(1)})`;
   if (k === 'supercuartel' && (p.b.cuartel || 0) < BLD.cuartel.max) return `Necesita el cuartel al nivel ${BLD.cuartel.max} (tienes nivel ${p.b.cuartel || 0})`;
   if (k === 'superastillero' && (p.b.puerto || 0) < BLD.puerto.max) return `Necesita el astillero al nivel ${BLD.puerto.max} (tienes nivel ${p.b.puerto || 0})`;
   if (k === 'supercuartel' && (p.b.superastillero || queuedBuild(p, 'superastillero'))) return 'Ya elegiste el superastillero';
