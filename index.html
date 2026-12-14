@@ -18,7 +18,7 @@
 <meta name="twitter:description" content="Elige un reino, conquista provincias y reclama el Trono de Sal. Gratis, sin descargas.">
 <meta name="twitter:image" content="https://valdmora.com/img/valdmora-compartir.jpg">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://valdmora.com/#web","url":"https://valdmora.com/","name":"Valdmora","inLanguage":"es","publisher":{"@id":"https://valdmora.com/#yumio"}},{"@type":"Organization","@id":"https://valdmora.com/#yumio","name":"Yumio Games","url":"https://yumiodesign.com"},{"@type":["VideoGame","WebApplication"],"@id":"https://valdmora.com/#game","name":"Valdmora","url":"https://valdmora.com/","description":"Juego de gran estrategia de fantasía medieval en el navegador: elige un reino, conquista provincias, forja alianzas y reclama el Trono de Sal, en tiempo real o por turnos, solo o con amigos.","image":"https://valdmora.com/img/valdmora-compartir.jpg","screenshot":"https://valdmora.com/img/valdmora-partida.webp","inLanguage":"es","genre":["Estrategia","Gran estrategia","Fantasía medieval"],"gamePlatform":["Navegador web","PC","Móvil"],"applicationCategory":"GameApplication","operatingSystem":"Web, Windows, macOS, Linux, Android, iOS","playMode":["SinglePlayer","MultiPlayer"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","availability":"https://schema.org/InStock"},"author":{"@id":"https://valdmora.com/#yumio"},"publisher":{"@id":"https://valdmora.com/#yumio"}}]}</script>
-<script>var VALD_VER="v168";</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
+<script>var VALD_VER="v169";</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
 window.PWA = (() => {
   let prompt = null;
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -6040,18 +6040,87 @@ const czMix = (c, k) => `rgb(${Math.round(c[0] * k)},${Math.round(c[1] * k)},${M
 const czHex = (h, k) => { const n = parseInt(h.slice(1), 16); return czMix([n >> 16, (n >> 8) & 255, n & 255], k); };
 function czInPoly(x, y, pts) { let ins = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) ins = !ins; } return ins; }
 function czSegDist(px, py, ax, ay, bx, by) { const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L)); return Math.hypot(px - ax - dx * t, py - ay - dy * t); }
-// contorno de la muralla según el estilo, con variaciones por ciudad
-function czOutline(kind, R, rng) {
-  const rot = rng() * 6.283, asp = 0.92 + rng() * 0.2, pts = [];
-  const push = (a, r) => pts.push([Math.cos(a + rot) * r * asp, Math.sin(a + rot) * r / asp]);
-  if (kind === 'oct') { const n = 8; for (let i = 0; i < n; i++) push(i / n * 6.283, R * (0.97 + rng() * 0.06)); }
-  else if (kind === 'hex') { const n = rng() < 0.5 ? 6 : 7; for (let i = 0; i < n; i++) push(i / n * 6.283, R * (0.9 + rng() * 0.16)); }
-  else if (kind === 'star') { const n = 7 + Math.floor(rng() * 3); for (let i = 0; i < n * 2; i++) push(i / (n * 2) * 6.283, R * (i % 2 ? 0.8 : 1.06)); }
-  else if (kind === 'round') { const n = 18, ph = rng() * 6.3; for (let i = 0; i < n; i++) { const a = i / n * 6.283; push(a, R * (0.95 + 0.07 * Math.sin(a * 2 + ph) + rng() * 0.04)); } }
-  else if (kind === 'pal') { const n = 22, ph = rng() * 6.3, ph2 = rng() * 6.3; for (let i = 0; i < n; i++) { const a = i / n * 6.283; push(a, R * (0.92 + 0.08 * Math.sin(a * 3 + ph) + 0.05 * Math.sin(a * 5 + ph2))); } }
-  else { const n = 5 + Math.floor(rng() * 4); for (let i = 0; i < n; i++) push((i + (rng() - 0.5) * 0.5) / n * 6.283, R * (0.86 + rng() * 0.22)); }
-  return pts;
+// formas de ciudad por pueblo (Emiliano 2026-12-14: «no quiero que las ciudades tengan la misma forma, como la de los elfos»):
+// cada pueblo arma su recinto distinto (burgos con arrabales, bastiones escalonados, óvalos de oasis, estrellas quebradas,
+// manchas de ciénaga, pétalos, campamentos, medialunas abrazando el puerto) y cada ciudad varía dentro de su estilo.
+// Todas salen de una función de radio r(ángulo) desde el centro, así el centro siempre queda dentro y las calles llegan a las puertas.
+function czRayEll(dx, dy, cx, cy, a, b, rot) { // salida del rayo desde el origen por la elipse (0 si no la toca)
+  const c = Math.cos(-rot), s = Math.sin(-rot), ox = -cx * c + cy * s, oy = -cx * s - cy * c, ux = dx * c - dy * s, uy = dx * s + dy * c;
+  const A = ux * ux / (a * a) + uy * uy / (b * b), B = 2 * (ox * ux / (a * a) + oy * uy / (b * b)), C = ox * ox / (a * a) + oy * oy / (b * b) - 1, D = B * B - 4 * A * C;
+  return D < 0 ? 0 : Math.max(0, (-B + Math.sqrt(D)) / (2 * A));
 }
+function czRayRect(dx, dy, cx, cy, hw, hh, rot) { // salida del rayo por un rectángulo girado
+  const c = Math.cos(-rot), s = Math.sin(-rot), ox = -cx * c + cy * s, oy = -cx * s - cy * c, ux = dx * c - dy * s, uy = dx * s + dy * c;
+  let t0 = -1e9, t1 = 1e9;
+  for (const [o, u, h] of [[ox, ux, hw], [oy, uy, hh]]) { if (Math.abs(u) < 1e-9) { if (Math.abs(o) > h) return 0; continue; } let a = (-h - o) / u, b = (h - o) / u; if (a > b) [a, b] = [b, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, b); }
+  return t1 >= t0 && t1 > 0 ? t1 : 0;
+}
+function czSimplify(pts, tol) { // Douglas-Peucker sobre el anillo: deja solo las esquinas (murallas rectas)
+  const n = pts.length; let far = 0, fd = 0; for (let i = 1; i < n; i++) { const d = Math.hypot(pts[i][0] - pts[0][0], pts[i][1] - pts[0][1]); if (d > fd) { fd = d; far = i; } }
+  const keep = new Uint8Array(n); keep[0] = keep[far] = 1;
+  const rec = (i, j) => { const A = pts[i], B = pts[j % n]; let bi = -1, bd = tol; for (let k = i + 1; k < j; k++) { const d = czSegDist(pts[k][0], pts[k][1], A[0], A[1], B[0], B[1]); if (d > bd) { bd = d; bi = k; } } if (bi >= 0) { keep[bi] = 1; rec(i, bi); rec(bi, j); } };
+  rec(0, far); rec(far, n); return pts.filter((_, i) => keep[i]);
+}
+function czPolyRad(pts, a) { const dx = Math.cos(a), dy = Math.sin(a); let best = 0; // distancia del centro a la muralla en esa dirección
+  for (let i = 0, n = pts.length; i < n; i++) { const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % n], ex = bx - ax, ey = by - ay, den = dx * ey - dy * ex; if (Math.abs(den) < 1e-9) continue; const t = (ax * ey - ay * ex) / den, u = (ax * dy - ay * dx) / den; if (t > 0 && u >= 0 && u <= 1) best = Math.max(best, t); }
+  return best;
+}
+function czShape(kind, R, rng, seaA) {
+  const N = 144, TAU = 6.283185, rot = rng() * TAU, along = seaA == null ? rot : seaA + Math.PI / 2; // along: eje largo paralelo a la costa
+  let rf, mode = 'smooth', tol = 0.05, n = 22, wob = 0.03;
+  const lobes = (list) => (dx, dy) => { let r = 0; for (const L of list) r = Math.max(r, L.rect ? czRayRect(dx, dy, L.x, L.y, L.a, L.b, L.r) : czRayEll(dx, dy, L.x, L.y, L.a, L.b, L.r)); return r; };
+  const lobe = (d, ang, a, b, r, rect) => ({ x: Math.cos(ang) * d, y: Math.sin(ang) * d, a, b, r, rect });
+  if (kind === 'burgo') { // humanos: casco viejo y arrabales amurallados después, tramos rectos y desparejos
+    const L = [lobe(0, 0, R * (0.74 + rng() * 0.12), R * (0.58 + rng() * 0.18), rot)], k = 1 + Math.floor(rng() * 2);
+    for (let i = 0; i < k; i++) { const a = rot + (i ? Math.PI * (0.6 + rng() * 0.8) : 0) + (rng() - 0.5) * 1.2; L.push(lobe(R * (0.58 + rng() * 0.2), a, R * (0.44 + rng() * 0.18), R * (0.36 + rng() * 0.16), a + (rng() - 0.5))); }
+    const f = lobes(L), cut = rng() < 0.4 ? { a: rng() * TAU, d: R * (0.55 + rng() * 0.15) } : null; // a veces un lado largo y recto (río, acantilado)
+    rf = (dx, dy, a) => { let r = f(dx, dy); if (cut) { const c = Math.cos(a - cut.a); if (c > 0.05) r = Math.min(r, cut.d / c); } return r; };
+    mode = 'angular'; tol = R * 0.07;
+  } else if (kind === 'bastion') { // enanos: bloques rectangulares escalonados, esquinas a escuadra o achaflanadas
+    const q = rot, L = [lobe(0, 0, R * (0.72 + rng() * 0.18), R * (0.5 + rng() * 0.18), q, true)], k = 1 + Math.floor(rng() * 2);
+    for (let i = 0; i < k; i++) { const a = q + Math.floor(rng() * 4) * Math.PI / 2 + (rng() - 0.5) * 0.5; L.push(lobe(R * (0.45 + rng() * 0.25), a, R * (0.34 + rng() * 0.18), R * (0.3 + rng() * 0.16), q, true)); }
+    const f = lobes(L), ch = rng() < 0.5 ? R * (0.95 + rng() * 0.1) : 0;
+    rf = (dx, dy, a) => { let r = f(dx, dy); if (ch) for (let j = 0; j < 4; j++) { const c = Math.cos(a - q - Math.PI / 4 - j * Math.PI / 2); if (c > 0.05) r = Math.min(r, ch / c); } return r; };
+    mode = 'angular'; tol = R * 0.03;
+  } else if (kind === 'oasis') { // mercaderes del desierto: óvalo largo a lo largo de la costa con un barrio redondo
+    const asp = 1.45 + rng() * 0.45, L = [lobe(0, 0, R * 1.05, R * 1.05 / asp, along)];
+    if (rng() < 0.7) { const a = along + Math.PI / 2 * (rng() < 0.5 ? 1 : -1) + (rng() - 0.5) * 0.8; L.push(lobe(R * 0.42, seaA == null ? a : seaA + Math.PI + (rng() - 0.5) * 1.2, R * 0.5, R * 0.46, 0)); }
+    rf = lobes(L); n = 26; wob = 0.025;
+  } else if (kind === 'star') { // Umbral: estrella quebrada, puntas desparejas
+    const m = 5 + Math.floor(rng() * 4), pts = [], ph = rng() * TAU;
+    for (let i = 0; i < m * 2; i++) { const a = ph + (i + (rng() - 0.5) * (i % 2 ? 0.35 : 0.6)) / (m * 2) * TAU, r = R * (i % 2 ? 0.56 + rng() * 0.22 : 0.95 + rng() * 0.42); pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
+    return pts;
+  } else if (kind === 'pal') { // elfos: empalizada orgánica (la que le gusta a Emiliano), a veces con un claro anexo
+    const ph = rng() * TAU, ph2 = rng() * TAU, ex = rng() < 0.6 ? lobe(R * 0.55, rng() * TAU, R * 0.5, R * 0.42, rng() * TAU) : null;
+    rf = (dx, dy, a) => { const r = R * (0.92 + 0.08 * Math.sin(a * 3 + ph) + 0.05 * Math.sin(a * 5 + ph2)); return ex ? Math.max(r, czRayEll(dx, dy, ex.x, ex.y, ex.a, ex.b, ex.r)) : r; };
+    n = 22; wob = 0.02;
+  } else if (kind === 'cienaga') { // trolls: mancha grumosa, bultos grandes y desparejos
+    const p1 = rng() * TAU, p2 = rng() * TAU, p3 = rng() * TAU;
+    rf = (dx, dy, a) => R * (0.86 + 0.2 * Math.sin(a * 2 + p1) + 0.13 * Math.sin(a * 3 + p2) + 0.07 * Math.sin(a * 5 + p3));
+    n = 15; wob = 0.09;
+  } else if (kind === 'jarl') { // gigantes: pocos tramos enormes, polígono torcido
+    const m = 4 + Math.floor(rng() * 2), pts = []; for (let i = 0; i < m; i++) { const a = rot + (i + (rng() - 0.5) * 0.45) / m * TAU, r = R * (1 + rng() * 0.25); pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
+    return pts;
+  } else if (kind === 'flor') { // hadas: flor de pétalos redondos
+    const k = 4 + Math.floor(rng() * 3), ph = rng() * TAU, dep = 0.14 + rng() * 0.08; rf = (dx, dy, a) => R * (0.86 + dep * Math.cos(k * a + ph)); n = k * 6; wob = 0.015;
+  } else if (kind === 'campa') { // centauros: campamento ovalado o dos corrales unidos
+    rf = rng() < 0.5 ? lobes([lobe(R * 0.42, rot, R * 0.66, R * 0.6, 0), lobe(R * 0.42, rot + Math.PI, R * 0.6, R * 0.55, 0)]) : lobes([lobe(0, 0, R * 1.18, R * 0.78, rot)]); n = 24; wob = 0.02;
+  } else if (kind === 'media') { // tritones: medialuna que abraza el puerto
+    const sa = seaA == null ? rot : seaA, f = lobes([lobe(0, 0, R * 1.2, R * 0.82, sa + Math.PI / 2)]), bite = 0.42 + rng() * 0.12;
+    rf = (dx, dy, a) => f(dx, dy) * (1 - bite * Math.pow(Math.max(0, Math.cos(a - sa)), 2.5)); n = 26; wob = 0.02;
+  } else if (kind === 'oct') { const pts = []; for (let i = 0; i < 8; i++) { const a = rot + i / 8 * TAU, r = R * (0.97 + rng() * 0.06); pts.push([Math.cos(a) * r, Math.sin(a) * r]); } return pts; }
+  else { const m = 5 + Math.floor(rng() * 4), pts = []; for (let i = 0; i < m; i++) { const a = rot + (i + (rng() - 0.5) * 0.5) / m * TAU, r = R * (0.86 + rng() * 0.22); pts.push([Math.cos(a) * r, Math.sin(a) * r]); } return pts; } // ciudades libres: irregular
+  const ring = []; for (let i = 0; i < N; i++) { const a = i / N * TAU, dx = Math.cos(a), dy = Math.sin(a), r = Math.max(R * 0.45, rf(dx, dy, a)); ring.push([dx * r, dy * r]); }
+  if (mode === 'angular') { const s = czSimplify(ring, tol); return s.length >= 4 ? s : ring.filter((_, i) => i % 18 === 0); }
+  const out = [], st = N / n, o = rng() * st; for (let i = 0; i < n; i++) { const j = Math.floor(o + i * st) % N, k = 1 + (rng() - 0.5) * 2 * wob; out.push([ring[j][0] * k, ring[j][1] * k]); }
+  return out;
+}
+// el recinto se escala a la misma superficie de siempre (cantidad de casas pareja) sin pasarse del lienzo
+function czFit(pts, R, maxR) {
+  let A = 0, mr = 0; for (let i = 0, n = pts.length; i < n; i++) { const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % n]; A += ax * by - bx * ay; mr = Math.max(mr, Math.hypot(ax, ay)); }
+  const s = Math.min(Math.sqrt(Math.PI * R * R / (Math.abs(A) / 2 || 1)), maxR / (mr || 1)); return pts.map(([x, y]) => [x * s, y * s]);
+}
+const CITY_SHAPE = { marcas: 'burgo', durn: 'bastion', gnomo: 'bastion', myrr: 'oasis', umbral: 'star', thalyr: 'pal', troll: 'cienaga', gigante: 'jarl', hada: 'flor', centauro: 'campa', triton: 'media' };
 // ---- primitivas en 3/4: suelo (x, y) y altura z; en pantalla y' = y*CY - z ----
 function czBox(g, x, y, w, d, h, rh, roof, wall, alongX, ink) {
   const fy = (y + d / 2) * CY, by = (y - d / 2) * CY, cy = y * CY, L = x - w / 2, Rr = x + w / 2;
@@ -6322,6 +6391,28 @@ function artPal(im) {
   } catch (e) { out = null; }
   ART_PAL.set(im.src, out); return out;
 }
+// tierra alrededor de la ciudad, en coordenadas del lienzo de la ciudad (para no pintar suelo ni orillas sobre el mar)
+function czLandClip(p, r) {
+  if (typeof COAST === 'undefined' || !COAST || !COAST.rpaths) return null;
+  const cp = new Path2D(), M = new DOMMatrix([1, 0, 0, 1, -p.x, -p.y]); let any = false;
+  for (const q of COAST.rpaths) if (q.x1 >= p.x - r && q.x0 <= p.x + r && q.y1 >= p.y - r && q.y0 <= p.y + r) { cp.addPath(q.p, M); any = true; }
+  return any ? cp : null;
+}
+// color del mar junto al puerto, tomado del fondo del mapa (lejos de la franja de arena de la costa)
+const HSEA = new Map();
+function harborSea(p, h) {
+  const key = p.id + ':' + WSEED; if (HSEA.has(key)) return HSEA.get(key);
+  let out = ILU ? [93, 143, 149] : [147, 173, 165];
+  if (typeof baseImg !== 'undefined' && baseImg && GEO && GEO.ids) {
+    const ids = GEO.ids, d = baseImg.data, at = (x, y) => { let gx = Math.round(x * RS), gy = Math.round(y * RS); if (WRAP) gx = ((gx % GW) + GW) % GW; return gx < 0 || gy < 0 || gx >= GW || gy >= GH ? -2 : gy * GW + gx; };
+    const ca = Math.cos(h.a), sa = Math.sin(h.a); let r = 0, g = 0, b = 0, c = 0;
+    for (let s = 3; s <= 20 && c < 40; s += 1.5) for (let o = -8; o <= 8; o += 2) { const x = h.x + ca * s - sa * o, y = h.y + sa * s + ca * o, i = at(x, y); if (i < 0 || ids[i] >= 0) continue;
+      let deep = true; for (let k = 0; k < 8 && deep; k++) { const j = at(x + Math.cos(k * 0.785) * 4.2, y + Math.sin(k * 0.785) * 4.2); if (j >= 0 && ids[j] >= 0) deep = false; } if (!deep) continue;
+      r += d[i * 4]; g += d[i * 4 + 1]; b += d[i * 4 + 2]; c++; }
+    if (c) out = [Math.round(r / c), Math.round(g / c), Math.round(b / c)];
+  }
+  HSEA.set(key, out); return out;
+}
 function citySprite(p) {
   const lv = cityLevel(p), key = p.id + '|' + Math.round(lv * 2) + '|' + p.b.muro + '|' + p.owner + '|' + (p.b.supermuro ? 1 : 0) + '|' + (p.capital ? 1 : 0) + '|' + (p.breach ? 1 : 0) + '|' + (p.b.almacen ? 1 : 0);
   let c = CITY_CACHE.get(key); if (c) return c;
@@ -6342,13 +6433,15 @@ function citySprite(p) {
   // contorno de la muralla: estilo del pueblo; las ciudades libres son irregulares
   const mwS = W_ > 0 && mwLeft === 0 && typeof MWIMG !== 'undefined' ? czStyle(p, race, mulberry32(p.id * 31 + 7)) : null, mwL = sup ? 's' : String(Math.min(5, Math.max(1, W_)));
   const MT = 6.6, MRY = 0.265; // ancho en el mapa de una pieza de la lámina
-  const kind = neutral && rng() < 0.5 ? 'irr' : ST.wall, outline = czOutline(kind, R * 0.92, rng), n = outline.length;
+  const hb = p.coast ? harborPos(p) : null, hd = hb ? Math.hypot(hb.x - p.x, hb.y - p.y) : 1e9, seaA = hd < R * 1.7 ? hb.a : null;
+  const raw = RACE(SEEDS[p.id] && SEEDS[p.id][4]) || (neutral ? '' : RACE(p.owner)), kind = neutral && rng() < 0.4 ? 'irr' : CITY_SHAPE[raw] || CITY_SHAPE[race] || 'burgo';
+  const outline = czFit(czShape(kind, R * 0.92, rng, seaA), R * 0.92, R * 1.1), n = outline.length;
   if (mwS) { top += MT * 0.9; bot += MT * 0.4; Mx += MT * 0.5; }
   c = document.createElement('canvas'); c.width = Math.ceil(Mx * 2 * CPX); c.height = Math.ceil((top + bot) * CPX);
   const g = c.getContext('2d'); g.setTransform(CPX, 0, 0, CPX, Mx * CPX, top * CPX);
   // puerto: si el mar está cerca, una dársena abierta hacia el agua
   let port = null;
-  if (p.coast) { const h = harborPos(p), d = Math.hypot(h.x - p.x, h.y - p.y); if (d < R * 1.7) port = { x: Math.cos(h.a) * R * 0.74, y: Math.sin(h.a) * R * 0.74, r: R * (race === 'myrr' ? 0.4 : 0.32), a: h.a, d }; }
+  if (seaA != null) { const pr = czPolyRad(outline, seaA) * 0.8 || R * 0.74; port = { x: Math.cos(seaA) * pr, y: Math.sin(seaA) * pr, r: R * (race === 'myrr' ? 0.4 : 0.32), a: seaA, d: hd, pr, h: hb }; }
   const inPort = (x, y, m) => port && Math.hypot(x - port.x, (y - port.y) * 1.1) < port.r + (m || 0);
   // puertas: 2 a 4, la de abajo siempre se ve
   const nG = 2 + Math.floor(rng() * 3), gates = new Set();
@@ -6358,32 +6451,36 @@ function citySprite(p) {
   const onStreet = (x, y) => gatePts.some(([gx, gy]) => czSegDist(x, y, 0, 0, gx * 1.2, gy * 1.2) < 0.75);
   const bs0 = czLeft === 0 && typeof CZIMG !== 'undefined';
   // suelo de la ciudad
-  const gr0 = ST.ground;
+  const gr0 = ST.ground, landClip = czLandClip(p, R * 2);
+  g.save(); if (landClip) g.clip(landClip); // el suelo de la ciudad no se derrama sobre el mar
   g.fillStyle = `rgba(${gr0},${ILU ? 0.5 : 0.85})`; g.beginPath(); outline.forEach(([x, y], i) => { const k = 1.05; i ? g.lineTo(x * k, y * k * CY) : g.moveTo(x * k, y * k * CY); }); g.closePath(); g.fill();
   { const q = g.createRadialGradient(0, 0, R * 0.6, 0, 0, R * 1.25); q.addColorStop(0, `rgba(${gr0},${ILU ? 0.22 : 0.45})`); q.addColorStop(1, `rgba(${gr0},0)`); g.save(); g.scale(1, CY); g.fillStyle = q; g.beginPath(); g.arc(0, 0, R * 1.25, 0, 7); g.fill(); g.restore(); }
+  g.restore();
   // calles empedradas
   g.strokeStyle = `rgba(${gr0.map(v => v * 0.82)},0.9)`; g.lineCap = 'round'; g.lineWidth = 1.1;
   for (const [gx, gy] of gatePts) { g.beginPath(); g.moveTo(0, 0); g.lineTo(gx * (bs0 ? 1.08 : 1.35), gy * (bs0 ? 1.08 : 1.35) * CY); g.stroke(); }
-  // dársena del puerto
+  // dársena del puerto (Emiliano 2026-12-14: «el agua es muy diferente a la textura del mapa»): el color sale del mar de al lado
+  // y lleva la misma textura pintada del mapa, alineada al mundo; la boca llega hasta el mar de verdad, la orilla solo se pinta sobre tierra
   if (port) {
-    g.save(); g.scale(1, CY);
-    // forma irregular, como una caleta (Emiliano 2026-12-08), con el mismo tono de agua que el mapa
-    const prng = mulberry32(p.id * 977 + 13), NP = 22, ca = Math.cos(port.a), sa = Math.sin(port.a), pts = [];
-    const ph1 = prng() * 6.28, ph2 = prng() * 6.28, len = Math.max(port.r * 1.3, port.d - R * 0.74 + 3);
+    const prng = mulberry32(p.id * 977 + 13), NP = 22, ph1 = prng() * 6.28, ph2 = prng() * 6.28, C = [port.x, port.y * CY];
+    let ux = port.h.x - p.x + Math.cos(port.a) * 8 - C[0], uy = port.h.y - p.y + Math.sin(port.a) * 7 - C[1]; const L = Math.hypot(ux, uy) || 1; ux /= L; uy /= L;
+    const pts = [];
     for (let i = 0; i < NP; i++) {
       const t = i / NP * 6.283, rel = Math.cos(t); // rel 1 = hacia el mar
-      let rr = port.r * (0.86 + 0.1 * Math.sin(t * 3 + ph1) + 0.06 * Math.sin(t * 5 + ph2) + (prng() - 0.5) * 0.06);
-      let lx = Math.cos(t) * rr, ly = Math.sin(t) * rr * 0.92;
-      if (rel > 0.55) { const k = (rel - 0.55) / 0.45; lx += k * len; ly *= 1 - 0.35 * k + 0.55 * k * k; } // la boca se abre hacia el mar
-      pts.push([port.x + lx * ca - ly * sa, port.y + lx * sa + ly * ca]);
+      const rr = port.r * (0.86 + 0.1 * Math.sin(t * 3 + ph1) + 0.06 * Math.sin(t * 5 + ph2) + (prng() - 0.5) * 0.06);
+      let lx = Math.cos(t) * rr, ly = Math.sin(t) * rr * 0.92, k = 0;
+      if (rel > 0.55) { k = (rel - 0.55) / 0.45; ly *= 1 - 0.35 * k + 0.55 * k * k; }
+      const bx = lx * ux - ly * uy, by = (lx * uy + ly * ux) * CY;
+      pts.push([C[0] + bx + k * L * ux, C[1] + by + k * L * uy]);
     }
-    const blob = (sc) => { g.beginPath(); const P0 = pts.map(([x, y]) => [port.x + (x - port.x) * sc, port.y + (y - port.y) * sc]); let m = [(P0[NP - 1][0] + P0[0][0]) / 2, (P0[NP - 1][1] + P0[0][1]) / 2]; g.moveTo(m[0], m[1]);
+    const blob = (sc) => { g.beginPath(); const P0 = pts.map(([x, y]) => [C[0] + (x - C[0]) * sc, C[1] + (y - C[1]) * sc]); let m = [(P0[NP - 1][0] + P0[0][0]) / 2, (P0[NP - 1][1] + P0[0][1]) / 2]; g.moveTo(m[0], m[1]);
       for (let i = 0; i < NP; i++) { const c0 = P0[i], c1 = P0[(i + 1) % NP]; g.quadraticCurveTo(c0[0], c0[1], (c0[0] + c1[0]) / 2, (c0[1] + c1[1]) / 2); } g.closePath(); };
-    g.fillStyle = ILU ? 'rgba(214,196,150,0.55)' : '#c9bf9e'; blob(1.1); g.fill(); // orilla de arena
-    g.fillStyle = ILU ? '#5d8f95' : '#93ada5'; blob(1); g.fill();
-    g.fillStyle = ILU ? 'rgba(104,152,152,0.55)' : 'rgba(160,186,178,0.8)'; blob(0.72); g.fill();
-    g.lineWidth = 0.35; g.strokeStyle = 'rgba(90,110,104,0.55)'; blob(1); g.stroke();
-    g.restore();
+    g.save(); if (landClip) g.clip(landClip); g.fillStyle = ILU ? 'rgb(196,186,160)' : '#c9bf9e'; blob(1.12); g.fill(); g.restore(); // orilla de arena, como la costa del mapa
+    g.fillStyle = `rgb(${harborSea(p, port.h)})`; blob(1); g.fill();
+    const tx = ILU && typeof GROUND !== 'undefined' && GROUND.img.ilu_mar;
+    if (tx && tx.complete && tx.naturalWidth) { const WU = WRAP ? W / Math.max(1, Math.round(W / 320)) : 320, s = WU / tx.naturalWidth, pat = g.createPattern(tx, 'repeat');
+      if (pat) { pat.setTransform(new DOMMatrix([s, 0, 0, s, -p.x, -p.y])); g.save(); blob(1); g.clip(); g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.9; g.fillStyle = pat; g.fillRect(C[0] - L - 20, C[1] - L - 20, 2 * L + 40, 2 * L + 40); g.restore(); } }
+    g.save(); if (landClip) g.clip(landClip); g.lineWidth = 0.22; g.strokeStyle = 'rgba(52,40,26,0.55)'; blob(1); g.stroke(); g.restore();
     // muelles
     g.strokeStyle = '#7a5434'; g.lineWidth = 0.4; g.lineCap = 'butt';
     for (let i = 0; i < 4; i++) { const a = port.a + Math.PI + (i - 1.5) * 0.55, x0 = port.x + Math.cos(a) * port.r * 0.9, y0 = port.y + Math.sin(a) * port.r * 0.82, x1 = port.x + Math.cos(a) * port.r * 0.45, y1 = port.y + Math.sin(a) * port.r * 0.4; g.beginPath(); g.moveTo(x0, y0 * CY); g.lineTo(x1, y1 * CY); g.stroke(); }
