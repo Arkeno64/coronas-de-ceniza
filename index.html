@@ -5246,7 +5246,7 @@ function buildArt() {
   { const a = new ImageData(GW, GH), d = a.data, sb = baseImg.data;
     for (let i = 0, j = 0; i < GW * GH; i++, j += 4) { const r = sb[j], g = sb[j + 1], bl = sb[j + 2]; d[j + 3] = 255; if (ids[i] < 0) { d[j] = r; d[j + 1] = g; d[j + 2] = bl; continue; }
       const k = Math.max(0.5, Math.min(1.1, 0.2 + (0.3 * r + 0.59 * g + 0.11 * bl) / 220)); d[j] = r + (224 * k - r) * 0.78; d[j + 1] = g + (233 * k - g) * 0.78; d[j + 2] = bl + (245 * k - bl) * 0.78; }
-    snowImg = a; }
+    snowImg = a; tintDirty = true; } // el tinte pintado antes de tener la nieve horneada se rehace
 }
 function buildIcons() {
   ICONS = [];
@@ -5376,8 +5376,6 @@ function paintTint() {
     if (AF && id >= 0) { const x = i % GW, y = (i / GW) | 0, fx = Math.min(ahw - 1.001, x / 2), fy = Math.min(ahh - 1.001, y / 2), xi = fx | 0, yi = fy | 0, u = fx - xi, v = fy - yi, k = yi * ahw + xi;
       const F = AF[k] * (1 - u) * (1 - v) + AF[k + 1] * u * (1 - v) + AF[k + ahw] * (1 - u) * v + AF[k + ahw + 1] * u * v;
       if (F > 0.01) { const w = F > 0.995 ? 1 : Math.max(0, Math.min(1, (F - 0.5 + (0.5 - ASHF[i] / 255) * 0.9) * 3.2 + 0.5)); if (w > 0) { r += (ad[j] - r) * w; g += (ad[j + 1] - g) * w; bl += (ad[j + 2] - bl) * w; } } }
-    if (SF && id >= 0) { const F = snowAt(SF, i % GW, (i / GW) | 0);
-      if (F > 0.01) { const w = F > 0.995 ? 1 : Math.max(0, Math.min(1, (F - 0.5 + (0.5 - ASHF[i] / 255) * 0.9) * 1.7 + 0.5)) * Math.min(1, F * 2.5); if (w > 0) { r += (sd[j] - r) * w; g += (sd[j + 1] - g) * w; bl += (sd[j + 2] - bl) * w; } } }
     if (pol) { // vista política: terreno en grises suaves, reinos con color pleno
       const L = 0.3 * r + 0.59 * g + 0.11 * bl;
       if (id < 0) { r = 118 + (L - 150) * 0.2; g = r + 26; bl = r + 50; }
@@ -5412,6 +5410,8 @@ function paintTint() {
         else if (!c || D[i] >= 1.6) { r *= 0.62; g *= 0.6; bl *= 0.56; }
       } else if (m === 2 && id === selProv) { r = 240; g = 196; bl = 90; }
     }
+    if (SF && id >= 0 && !pol && !val) { /* nieve encima del color del reino: el suelo blanco cruza la frontera (Emiliano 2026-12-14) */ const F = snowAt(SF, i % GW, (i / GW) | 0);
+      if (F > 0.01) { const w = F > 0.995 ? 1 : Math.max(0, Math.min(1, (F - 0.5 + (0.5 - ASHF[i] / 255) * 0.9) * 1.15 + 0.5)) * Math.min(1, F * 1.8); if (w > 0) { const w2 = w * 0.85; r += (sd[j] - r) * w2; g += (sd[j + 1] - g) * w2; bl += (sd[j + 2] - bl) * w2; } } }
     d[j] = r; d[j + 1] = g; d[j + 2] = bl; d[j + 3] = 255;
   }
   if (ILU && COAST) { // agua limpia debajo del borde (la tierra de la franja toma el color del agua más cercana) y tierra estirada sobre el agua
@@ -5815,7 +5815,7 @@ function buildGround(zb, tx, ty, aq) {
         const m = document.createElement('canvas'); m.width = m.height = n; const mc = m.getContext('2d'), md = mc.createImageData(n, n); let any = false;
         const inv = L.t === 'ceniza' || L.t === 'nieve'; // la ceniza usa el ruido invertido: sus manchas llenan justo los huecos que deja el bioma real
         const sn = L.t === 'nieve';
-        for (let q = 0; q < n * n; q++) { let w = A[q]; if (w <= 0.01) continue; w = sn ? (w > 0.995 ? 1 : Math.max(0, Math.min(1, (w - 0.5 + (0.5 - NZ[q]) * 0.9) * 1.7 + 0.5)) * Math.min(1, w * 2.5)) : Math.max(0, Math.min(1, (w - 0.5 + ((inv ? 1 - NZ[q] : NZ[q]) - 0.5) * 0.9) * 3.2 + 0.5)); if (L.patch === 1) w *= Math.max(0, Math.min(1, (P1[q] - 0.5) * 5 + 0.3)); if (L.patch === 2) w *= Math.max(0, Math.min(1, (P2[q] - 0.55) * 5)); if (w > 0) { md.data[q * 4 + 3] = w * 255; any = true; } }
+        for (let q = 0; q < n * n; q++) { let w = A[q]; if (w <= 0.01) continue; w = sn ? (w > 0.995 ? 1 : Math.max(0, Math.min(1, (w - 0.5 + (0.5 - NZ[q]) * 0.9) * 1.15 + 0.5)) * Math.min(1, w * 1.8)) : Math.max(0, Math.min(1, (w - 0.5 + ((inv ? 1 - NZ[q] : NZ[q]) - 0.5) * 0.9) * 3.2 + 0.5)); if (L.patch === 1) w *= Math.max(0, Math.min(1, (P1[q] - 0.5) * 5 + 0.3)); if (L.patch === 2) w *= Math.max(0, Math.min(1, (P2[q] - 0.55) * 5)); if (w > 0) { md.data[q * 4 + 3] = w * 255; any = true; } }
         if (!any) continue; mc.putImageData(md, 0, 0);
         const tmp = document.createElement('canvas'); tmp.width = tmp.height = PX; const c = tmp.getContext('2d'), WU = WRAP ? W / Math.max(1, Math.round(W / (L.wu || 150))) : L.wu || 150;
         const src = groundScaled(L.tex, im, Math.round(zb * WU)), pat = c.createPattern(src, 'repeat'), sc = zb * WU / src.width; pat.setTransform(new DOMMatrix([sc, 0, 0, sc, -((x0 * zb) % (WU * zb)), -((y0 * zb) % (WU * zb))]));
@@ -5833,8 +5833,8 @@ const TT = new Map(); { const clr = TT.clear.bind(TT); TT.clear = () => { MIPS =
 let SNF = null, SNF_K = '';
 function snowField() { if (!SNQ || !SNQ.some(v => v)) return (SNF = null); const ids = GEO.ids, hw = GW >> 2, hh = GH >> 2, key = SNQ.join(',') + '|' + GW + '|' + WSEED; if (SNF && SNF_K === key) return SNF;
   const f = new Float32Array(hw * hh); for (let y = 0; y < hh; y++) for (let x = 0; x < hw; x++) { const id = ids[(y * 4 + 2) * GW + x * 4 + 2]; if (id >= 0 && id < SNQ.length) f[y * hw + x] = SNQ[id] / 10; }
-  const r = Math.max(2, Math.round(6 * RS)); boxBlur(f, hw, hh, r); boxBlur(f, hw, hh, r); boxBlur(f, hw, hh, r);
-  for (let i = 0; i < f.length; i++) f[i] = Math.min(1, f[i] * 1.6); // la provincia nevada queda blanca hasta la frontera y la nieve se mete unas 40 unidades en la vecina
+  const r = Math.max(2, Math.round(9 * RS)); boxBlur(f, hw, hh, r); boxBlur(f, hw, hh, r); boxBlur(f, hw, hh, r);
+  for (let i = 0; i < f.length; i++) f[i] = Math.min(1, f[i] * 1.9); // la provincia nevada queda blanca hasta la frontera y la nieve se mete unas 60-80 unidades en la vecina
   SNF = f; SNF_K = key; f.w = hw; f.h = hh; return f; }
 const snowAt = (f, gx, gy) => { const fx = Math.min(f.w - 1.001, Math.max(0, gx / 4 - 0.5)), fy = Math.min(f.h - 1.001, Math.max(0, gy / 4 - 0.5)), xi = fx | 0, yi = fy | 0, u = fx - xi, v = fy - yi, k = yi * f.w + xi; return f[k] * (1 - u) * (1 - v) + f[k + 1] * u * (1 - v) + f[k + f.w] * (1 - u) * v + f[k + f.w + 1] * u * v; };
 const aqKey = (aq, i) => aq[i] + (aq === ASHQ && SNQ ? 11 * SNQ[i] : 0); // ceniza y nieve en un solo número por provincia
