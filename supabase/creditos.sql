@@ -37,13 +37,13 @@ alter table public.shop_items enable row level security;
 drop policy if exists shop_items_read on public.shop_items;
 create policy shop_items_read on public.shop_items for select using (true);
 insert into public.shop_items (id, kind, cost) values
-  ('reino:umbral', 'reino', 300),
-  ('reino:troll', 'reino', 250),
-  ('reino:gnomo', 'reino', 250),
-  ('reino:hada', 'reino', 250),
-  ('reino:centauro', 'reino', 250),
-  ('reino:triton', 'reino', 250),
-  ('reino:gigante', 'reino', 250),
+  ('reino:umbral', 'reino', 800),
+  ('reino:troll', 'reino', 400),
+  ('reino:gnomo', 'reino', 400),
+  ('reino:hada', 'reino', 400),
+  ('reino:centauro', 'reino', 400),
+  ('reino:triton', 'reino', 600),
+  ('reino:gigante', 'reino', 600),
   ('marco:bronce', 'marco', 40),
   ('marco:plata', 'marco', 80),
   ('marco:oro', 'marco', 150),
