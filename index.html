@@ -18,7 +18,7 @@
 <meta name="twitter:description" content="Elige un reino, conquista provincias y reclama el Trono de Sal. Gratis, sin descargas.">
 <meta name="twitter:image" content="https://valdmora.com/img/valdmora-compartir.jpg">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://valdmora.com/#web","url":"https://valdmora.com/","name":"Valdmora","inLanguage":"es","publisher":{"@id":"https://valdmora.com/#yumio"}},{"@type":"Organization","@id":"https://valdmora.com/#yumio","name":"Yumio Games","url":"https://yumiodesign.com"},{"@type":["VideoGame","WebApplication"],"@id":"https://valdmora.com/#game","name":"Valdmora","url":"https://valdmora.com/","description":"Juego de gran estrategia de fantasía medieval en el navegador: elige un reino, conquista provincias, forja alianzas y reclama el Trono de Sal, en tiempo real o por turnos, solo o con amigos.","image":"https://valdmora.com/img/valdmora-compartir.jpg","screenshot":"https://valdmora.com/img/valdmora-partida.webp","inLanguage":"es","genre":["Estrategia","Gran estrategia","Fantasía medieval"],"gamePlatform":["Navegador web","PC","Móvil"],"applicationCategory":"GameApplication","operatingSystem":"Web, Windows, macOS, Linux, Android, iOS","playMode":["SinglePlayer","MultiPlayer"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","availability":"https://schema.org/InStock"},"author":{"@id":"https://valdmora.com/#yumio"},"publisher":{"@id":"https://valdmora.com/#yumio"}}]}</script>
-<script>var VALD_VER="v166";</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
+<script>var VALD_VER="v167";</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
 window.PWA = (() => {
   let prompt = null;
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -484,7 +484,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .preg{margin-top:10px}
 .shoppb{display:block;margin:6px auto;width:52px;height:64px}
 .klock{margin-top:10px;padding:10px 12px;border:1px solid rgba(159,216,255,.45);border-radius:8px;background:rgba(20,30,44,.55);display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.klock .ic.lk{width:18px;height:18px;color:#cfeaff}
-.shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.shopit{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border:1px solid var(--iron-3);border-radius:10px;background:var(--iron);text-align:center}.shopit.own{border-color:rgba(232,192,106,.6)}.shopit.on{box-shadow:0 0 0 2px var(--gold)}.shopit .ava{width:54px;height:54px}.shopit small{color:var(--parch-dim)}.shopit .shopimg{width:100%;height:84px;object-fit:cover;object-position:50% 25%;border-radius:6px}.shopit .btn:disabled{opacity:.45;filter:grayscale(.6);cursor:not-allowed}
+.shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.shopgrid.shreinos{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}.shreinos .shopit{justify-content:flex-start}.shreinos .shopit > .btn,.shreinos .shopit > small:last-child{margin-top:auto}.shhi{margin:0;font-size:13px;line-height:1.35;color:var(--gold);font-weight:600}.shlore{margin:0;font-size:12px;line-height:1.4;color:#cbbd9f;font-style:italic}.shincl{color:#9fc48a;font-weight:700;letter-spacing:.04em;text-transform:uppercase}.shopit{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border:1px solid var(--iron-3);border-radius:10px;background:var(--iron);text-align:center}.shopit.own{border-color:rgba(232,192,106,.6)}.shopit.on{box-shadow:0 0 0 2px var(--gold)}.shopit .ava{width:54px;height:54px}.shopit small{color:var(--parch-dim)}.shopit .shopimg{width:100%;height:84px;object-fit:cover;object-position:50% 25%;border-radius:6px}.shopit .btn:disabled{opacity:.45;filter:grayscale(.6);cursor:not-allowed}
 .shoptop{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}.shoptop>span{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.shoptop .credn{font-size:20px;line-height:1}
 .godgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}.godgrid .btn{white-space:normal}
 .credimg{width:1.55em;height:1.55em;vertical-align:middle;margin:-.2em 0;object-fit:contain}
@@ -9207,6 +9207,25 @@ function confirmAbandon(st, mp) {
   });
   setTimeout(() => { const n = ov.querySelector('#backBtn2'); if (n) n.focus({ preventScroll: true }); }, 30);
 }
+// Tienda: qué tiene de espectacular cada facción y un poco de su historia (Emiliano 2026-12-14: "dime qué tiene de espectacular, un mínimo de historia")
+const SHOP_LORE = {
+  aldric: ['La carga de caballería más temida de Valdmora: jinetes un 30 % más baratos y, con Derecho de Coronación, te coronas con solo el 30 % del mapa.', 'Guardianes de Valcorona, la vieja ciudad de la corona. Creen que el trono les pertenece por sangre, y cada generación sale a demostrarlo a caballo.'],
+  varn: ['Las vegas más fértiles del sur: +40 % de grano en llanuras y, con la Hueste de las Marcas, ejércitos que cuestan la mitad de mantener.', 'Juraron lealtad a Aldric hace un siglo y llevan cien años arrepintiéndose. Ahora huelen su oportunidad.'],
+  thalyr: ['Arqueros que matan desde la niebla: ataque 5, +25 % de defensa en sus bosques y ejércitos que cruzan el bosque al doble de paso.', 'Guardianes del bosque de niebla de Silvaren. Recuerdan la última caída de la ceniza como si fuera ayer, porque algunos la vivieron.'],
+  eldwen: ['El reino que no se deja tomar: con el Velo de Eldwen todas sus provincias defienden un 35 % más, y sus pueblos crecen un 60 % más rápido.', 'Primos de los thalyr, junto a los sauces del sur. Prefieren comerciar madera antes que guerrear, hasta que alguien cruza sus sauces.'],
+  khardun: ['Lanceros de piedra y murallas que nunca cayeron: +50 % de hierro, y cada nivel de muralla protege un 50 % más que el de los demás.', 'Clanes de las montañas del norte. Sus murallas no cayeron nunca, y no piensan dejar que eso cambie.'],
+  durnhal: ['Las forjas más grandes del mundo: Murallas Rúnicas un 50 % más fuertes y, con el Yunque Eterno, obras un 40 % más baratas y rápidas.', 'Herreros de los picos del noreste, la primera muralla frente a la ceniza. Son los primeros en verla llegar y los primeros en sangrar.'],
+  myrr: ['Oro, barcos y corsarios: +50 % de oro del comercio, astillero desde el primer día y galeras que cazan cualquier flota.', 'Mercaderes y corsarios de Puerto Salén. Para ellos la corona es otra mercancía, y todo tiene su precio.'],
+  saltmar: ['Los amos del mar: barcos un 40 % más rápidos y la Flota Leviatán, las naves más poderosas de Valdmora.', 'Una hermandad de islas dispersas. Nadie los gobierna, y quien lo intentó terminó en el fondo del mar.'],
+  umbral: ['Juegas como el enemigo de todos: tropas baratas, refuerzos que brotan de la ceniza, y cada tierra que conquistas se vuelve ceniza.', 'La hueste de la ceniza. No firma pactos ni pide tributo: solo avanza mientras el cielo se oscurece.'],
+  troll: ['Los que no se mueren: recuperan un cuarto de sus bajas un día después de cada batalla y, con la Furia de Grumvald, la mitad.', 'Clanes de las ciénagas de Grumvald. Lentos para pensar y más lentos para morir: lo que pierden en batalla vuelve a crecer.'],
+  gnomo: ['Inventan más rápido que nadie: investigación un 25 % más rápida, obras más baratas y ballestas de repetición desde el primer día.', 'Inventores del Gremio de Tinkelhorn. No ganan las guerras con el brazo, sino con el engranaje correcto.'],
+  hada: ['Ejércitos un 20 % más rápidos que, con niebla de guerra, solo se ven desde las provincias vecinas. Sus tierras brillan con destellos de magia.', 'La Corte de Brumalia vive entre la niebla y el rocío. Nadie las ve llegar; casi nadie las ve irse.'],
+  centauro: ['Su frontera es el galope: arqueros a caballo al precio de arqueros y un 30 % más rápidos en las llanuras.', 'Las Tribus de Kethar no levantan murallas: su frontera llega hasta donde llega el galope.'],
+  triton: ['Cruzan el mar nadando, sin barcos ni astilleros, más rápido que cualquier nave. Su capital siempre mira al mar.', 'El Reino de Nerath sube de las profundidades. Para ellos el mar no separa: une.'],
+  gigante: ['Cada guerrero vale por uno y medio: +50 % de ataque y defensa, y lo que conquistan se cubre de hielo.', 'Los Jarls de Hrimgard bajaron del glaciar. Son pocos, lentos y enormes.'],
+};
+const shopLoreHtml = k => SHOP_LORE[k] ? `<p class="shhi">${esc(SHOP_LORE[k][0])}</p><p class="shlore">${esc(SHOP_LORE[k][1])}</p>` : '';
 // ---------- Tienda (Emiliano 2026-12-10) ----------
 async function showShop() {
   const O = window.ONLINE;
@@ -9219,7 +9238,7 @@ async function showShop() {
       return eq[it.kind] === it.id ? `<button class="ghost small" data-eq="${it.kind}" data-id="">Quitar</button>` : `<button class="btn small" data-eq="${it.kind}" data-id="${it.id}">Usar</button>`; };
     const body = !O || !O.user ? `<p class="lede">Los créditos se guardan en tu cuenta.</p><div class="btns"><button class="btn" id="shLogin">Iniciar sesión</button></div>`
       : `<div class="shoptop"><span>Tus créditos: ${credTxt(w ? w.credits : '…')}${w && w.admin ? ' · admin: todo desbloqueado' : ''}</span></div>
-        ${kinds.map(([k, t]) => `<h3>${t}</h3><div class="shopgrid">${SHOP.filter(it => it.kind === k).map(it => `<div class="shopit${O.has(it.id) ? ' own' : ''}${eq[it.kind] === it.id ? ' on' : ''}">${prev(it)}<b>${esc(it.n)}</b>${it.d ? `<small>${esc(it.d)}</small>` : ''}${btn(it)}</div>`).join('')}</div>`).join('')}
+        ${kinds.map(([k, t]) => `<h3>${t}</h3><div class="shopgrid${k === 'reino' ? ' shreinos' : ''}">${SHOP.filter(it => it.kind === k).map(it => `<div class="shopit${O.has(it.id) ? ' own' : ''}${eq[it.kind] === it.id ? ' on' : ''}">${prev(it)}<b>${esc(it.n)}</b>${it.kind === 'reino' && SHOP_LORE[it.id.slice(6)] ? shopLoreHtml(it.id.slice(6)) : it.d ? `<small>${esc(it.d)}</small>` : ''}${btn(it)}</div>`).join('')}${k === 'reino' ? FIDS.filter(f => f !== 'umbral' && F_BASE[f]).map(f => `<div class="shopit own incl">${PORTRAIT[f] ? `<img class="shopimg" src="${PORTRAIT[f]}" alt="" draggable="false">` : ''}<b>${esc(F_BASE[f].name)}</b>${shopLoreHtml(f)}<small class="shincl">Incluido</small></div>`).join('') : ''}</div>`).join('')}
         <p id="shMsg" class="hint"></p>`;
     const ov = subScreen('Tienda', body, 'shop');
     const l = ov.querySelector('#shLogin'); if (l) l.addEventListener('click', () => O.login(ov));
@@ -9316,15 +9335,16 @@ function showLore(focus) {
 new MutationObserver(() => { const ov = document.getElementById('overlay'); if (ov && !ov.querySelector('#mainMenu')) ov.classList.remove('ovmenu'); }).observe(document.getElementById('overlay'), { childList: true });
 let lastPick = 'aldric', lastRegion = 'varn';
 const PLAYABLE = () => FIDS.filter(f => f !== 'umbral'); // reino al azar: nunca toca Umbral
+// precios de reinos (Emiliano 2026-12-14): una victoria da 40 créditos → Umbral 20 victorias, gigantes y tritones 15, el resto 10
 // tienda de desbloqueos (Emiliano 2026-12-10): Umbral y cosméticos se compran con créditos; los precios reales vienen del servidor
 const SHOP = [
-  { id: 'reino:umbral', kind: 'reino', n: 'Hueste de Umbral', d: 'Reino jugable en un jugador y multijugador', cost: 300 },
-  { id: 'reino:troll', kind: 'reino', n: 'Trolls de la Ciénaga', d: 'Pueblo jugable: ocupa la tierra del reino que elijas', cost: 250 },
-  { id: 'reino:gnomo', kind: 'reino', n: 'Gnomos del Engranaje', d: 'Pueblo jugable: ocupa la tierra del reino que elijas', cost: 250 },
-  { id: 'reino:hada', kind: 'reino', n: 'Hadas del Rocío', d: 'Pueblo jugable: ocupa la tierra del reino que elijas', cost: 250 },
-  { id: 'reino:centauro', kind: 'reino', n: 'Centauros de la Estepa', d: 'Pueblo jugable: ocupa la tierra del reino que elijas', cost: 250 },
-  { id: 'reino:triton', kind: 'reino', n: 'Tritones de Nerath', d: 'Pueblo jugable: ocupa la tierra del reino que elijas', cost: 250 },
-  { id: 'reino:gigante', kind: 'reino', n: 'Gigantes de Escarcha', d: 'Pueblo jugable: ocupa la tierra del reino que elijas', cost: 250 },
+  { id: 'reino:umbral', kind: 'reino', n: 'Hueste de Umbral', d: 'Reino jugable en un jugador y multijugador', cost: 800 },
+  { id: 'reino:troll', kind: 'reino', n: 'Trolls de la Ciénaga', d: 'Pueblo jugable: ocupa la tierra del reino que elijas', cost: 400 },
+  { id: 'reino:gnomo', kind: 'reino', n: 'Gnomos del Engranaje', d: 'Pueblo jugable: ocupa la tierra del reino que elijas', cost: 400 },
+  { id: 'reino:hada', kind: 'reino', n: 'Hadas del Rocío', d: 'Pueblo jugable: ocupa la tierra del reino que elijas', cost: 400 },
+  { id: 'reino:centauro', kind: 'reino', n: 'Centauros de la Estepa', d: 'Pueblo jugable: ocupa la tierra del reino que elijas', cost: 400 },
+  { id: 'reino:triton', kind: 'reino', n: 'Tritones de Nerath', d: 'Pueblo jugable: ocupa la tierra del reino que elijas', cost: 600 },
+  { id: 'reino:gigante', kind: 'reino', n: 'Gigantes de Escarcha', d: 'Pueblo jugable: ocupa la tierra del reino que elijas', cost: 600 },
   { id: 'marco:bronce', kind: 'marco', n: 'Marco de bronce', cost: 40 },
   { id: 'marco:plata', kind: 'marco', n: 'Marco de plata', cost: 80 },
   { id: 'marco:oro', kind: 'marco', n: 'Marco de oro', cost: 150 },
@@ -9383,7 +9403,7 @@ const RACE_TROOP = {
   troll:  { u: 'lan', n: 'Garroteros trol', d: 'Ataque 5 en vez de 3. Cuestan un 20 % más.' },
   gnomo:  { u: 'bal', n: 'Ballestas de repetición', d: 'Ballesteros sin investigar Ballestas de torno, en ciudades con cuartel. Ataque +1.' },
   centauro: { u: 'amo', n: 'Jinetes de Kethar', d: 'Arqueros a caballo sin investigar ni establos, al precio de arqueros. Ataque +1. Retirarse les cuesta el 5 % en vez del 10 %.' },
-  triton: { u: 'lan', n: 'Guardia de Coral', d: 'Defensa 6 en vez de 5. Embarcados sin barcos viajan el doble de rápido.' },
+  triton: { u: 'lan', n: 'Guardia de Coral', d: 'Defensa 6 en vez de 5. Nadan desde cualquier costa, sin barcos, más rápido que cualquier nave.' },
   gigante: { u: 'lan', n: 'Rompemuros', d: 'Sus asedios son un 50 % más rápidos.' },
   hada:   { u: 'exp', n: 'Exploradoras aladas', d: 'Exploradores sin investigar Batidores. Ven 4 provincias alrededor y, si marchan solas, bosques y montañas no las frenan.' },
 };
