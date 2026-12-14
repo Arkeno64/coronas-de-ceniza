@@ -5843,13 +5843,15 @@ function drawTerr(c, t, aq) {
 }
 
 // ---------- Vida en el mapa: olas, barcos, nubes, humo ----------
-let WAVES = [], CLOUDS = [];
+let WAVES = [], CLOUDS = [], SPARKS = [];
 function buildAmbient(seaD) {
   const rng = mulberry32(44); WAVES = [];
   for (let t = 0; t < 40000 * MS * MS && WAVES.length < 900 * MS * MS; t++) {
     const x = rng() * W, y = rng() * H, d = seaD[pix(x, y)] / RS;
     if (d > 7 && d < 70 && WAVES.every(w => Math.abs(w.x - x) > 14 || Math.abs(w.y - y) > 9)) WAVES.push({ x, y, ph: rng() * 6.3, s: 0.7 + rng() * 0.6 });
   }
+  // destellos de magia sobre las tierras de las hadas (Emiliano 2026-12-14): puntos fijos por provincia, se encienden solo donde manda un reino de hadas
+  { const rs = mulberry32(WSEED ^ 0x4ada); SPARKS = []; for (let t = 0; t < 12000 * MS * MS && SPARKS.length < 3200 * MS * MS; t++) { const x = rs() * W, y = rs() * H, id = provAt(x, y); if (id >= 0 && id < NL) SPARKS.push({ x, y, id, ph: rs() * 40, sp: 0.5 + rs() * 0.7, s: 0.6 + rs() * 0.8, c: Math.floor(rs() * 3) }); } }
   CLOUDS = []; for (let i = 0; i < Math.round(9 * MS * MS); i++) CLOUDS.push({ x: rng() * (W + 600) - 300, y: rng() * H, s: 0.7 + rng() * 0.9, blobs: Array.from({ length: 6 }, () => [(rng() - 0.5) * 220, (rng() - 0.5) * 70, 50 + rng() * 60]) });
 }
 function seaCurve(a, b) { const A = P(a), B = P(b), bx = A.x + wdx(B.x - A.x); return [A.x, A.y, (A.x + bx) / 2 - 20, (A.y + B.y) / 2 + 12, bx, B.y]; }
@@ -5893,6 +5895,17 @@ function drawAmbientSea(k, now, vx0, vy0, vx1, vy1) {
     ship(ctx, x + 10, y + 4, s * 0.8, x2 >= x ? 1 : -1, '#efe6cf', '#8a6a3e', now, false);
   });
 }
+const SPARK_IM = [[255, 246, 200], [236, 214, 255], [214, 255, 246]].map(([r, g, b]) => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, `rgba(255,255,255,1)`); gr.addColorStop(0.18, `rgba(${r},${g},${b},0.9)`); gr.addColorStop(0.5, `rgba(${r},${g},${b},0.22)`); gr.addColorStop(1, `rgba(${r},${g},${b},0)`); x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
+  x.fillStyle = `rgba(255,255,255,0.85)`; x.beginPath(); x.moveTo(16, 1); x.lineTo(17.2, 14.8); x.lineTo(31, 16); x.lineTo(17.2, 17.2); x.lineTo(16, 31); x.lineTo(14.8, 17.2); x.lineTo(1, 16); x.lineTo(14.8, 14.8); x.closePath(); x.fill(); return c; });
+function drawSparks(k, now, vx0, vy0, vx1, vy1) {
+  if (k < 0.5 || !SPARKS.length || !state || !state.pueblos || !Object.values(state.pueblos).includes('hada')) return;
+  const on = new Uint8Array(NL); let any = false; for (const p of state.provs) if (p.id < NL && p.owner !== 'neutral' && RACE(p.owner) === 'hada' && known(p.id)) { on[p.id] = 1; any = true; } if (!any) return;
+  const a0 = Math.min(1, (k - 0.5) * 2.5), sz = 12 / Math.pow(k, 0.55); ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const q of SPARKS) { if (!on[q.id] || q.x < vx0 || q.x > vx1 || q.y < vy0 || q.y > vy1) continue;
+    const v = Math.sin(now * q.sp * 1.7 + q.ph); if (v < 0.35) continue; const a = Math.pow((v - 0.35) / 0.65, 2) * a0, r = sz * q.s * (0.55 + 0.45 * a), dy = -((now * 2.2 * q.sp + q.ph * 3) % 7);
+    ctx.globalAlpha = a; ctx.drawImage(SPARK_IM[q.c], q.x - r / 2, q.y + dy - r / 2, r, r); }
+  ctx.restore(); }
 function drawClouds(k, now) {
   const a = Math.max(0, Math.min(0.3, (1.15 - k) * 0.5)); if (a <= 0.01) return;
   for (const c of CLOUDS) {
@@ -6850,6 +6863,7 @@ function renderOver(k, s, lw, lod, isc, pol) {
   if (NEWART && !pol && ROADS.vis) roadFolk(ctx, ROADS.vis, k);
   if (!pol) { drawAmbientSea(k, performance.now() / 1000, vx0, vy0, vx1, vy1); decor(k); }
   drawSharedWalls(k, vx0, vy0, vx1, vy1);
+  if (!pol) drawSparks(k, performance.now() / 1000, vx0, vy0, vx1, vy1);
   drawFog(ctx, W, H);
   drawObjHl(k, vx0, vy0, vx1, vy1);
   const ARM = visArmies();
