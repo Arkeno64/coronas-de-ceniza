@@ -1498,7 +1498,7 @@ const walledUp = p => !p.sea && p.owner !== 'neutral' && (p.b.muro || 0) > 0 && 
 const wallBlocks = (f, q, from) => walledUp(q) && f !== q.owner && rel(f, q.owner).st !== 'alianza' && !(from != null && from < NL && P(from).owner === q.owner);
 const owned = f => state.provs.filter(p => p.owner === f);
 const count = u => u.lan + u.arq + u.cab + (u.gua || 0) + (u.tra || 0) + (u.gal || 0) + (u.nav || 0) + (u.lev || 0) + (EXTRA_U.length ? xsum(u, () => 1) : 0);
-const landN = u => u.lan + u.arq + u.cab + (EXTRA_U.length ? xsum(u, (T, k) => isShip(k) ? 0 : 1) : 0);
+const landN = u => u.lan + u.arq + u.cab + (u.gua || 0) + (EXTRA_U.length ? xsum(u, (T, k) => isShip(k) ? 0 : 1) : 0);
 const shipN = u => (u.tra || 0) + (u.gal || 0) + (u.nav || 0) + (u.lev || 0) + (EXTRA_U.length ? xsum(u, (T, k) => isShip(k) ? 1 : 0) : 0);
 const capOf = u => (u.tra || 0) * 6 + (u.nav || 0) * 2 + (u.gal || 0) + (u.lev || 0) * 4 + (EXTRA_U.length ? xsum(u, (T, k) => isShip(k) ? T.cap || 0 : 0) : 0);
 let ZT = null; // plantilla de ejército vacío (se rehace si se agregan tipos de unidad)
@@ -2203,7 +2203,7 @@ const embarkOK = (f, u, A, B) => A.sea || !B.sea || !boardsShips(u) || hasYard(f
 
 // ---------- Movimiento ----------
 const LAND1 = { lan: 1, arq: 0, cab: 0, gua: 0, tra: 0, gal: 0, nav: 0, lev: 0 };
-function findPath(f, start, dest, u = LAND1) {
+function findPath(f, start, dest, u = LAND1, free = false) {
   if (start === dest) return [];
   // camino más rápido (Dijkstra por tiempo de marcha): prefiere caminos y terreno llano
   const prev = new Map([[start, -1]]), cost = new Map([[start, 0]]), done = new Set(), h = [[0, start]];
@@ -2212,7 +2212,7 @@ function findPath(f, start, dest, u = LAND1) {
   while (h.length) {
     const [c0, id] = pop(); if (done.has(id)) continue; done.add(id);
     if (id === dest) { const path = []; let c = id; while (c !== start) { path.unshift(c); c = prev.get(c); } return path; }
-    if (id !== start) { const pi = P(id); if (canAttack(f, pi) && armiesAt(id).some(a => a.f === pi.owner || a.f === 'neutral')) continue; } // no se atraviesa una provincia hostil defendida (pero sí puede ser destino)
+    if (id !== start && !free) { const pi = P(id); if (canAttack(f, pi) && armiesAt(id).some(a => a.f === pi.owner || a.f === 'neutral')) continue; } // no se atraviesa una provincia hostil defendida (pero sí puede ser destino)
     const A = P(id);
     for (const n of GEO.adj[id]) {
       if (done.has(n)) continue;
@@ -3211,7 +3211,7 @@ function autoRecruit(f) {
   for (const p of owned(f)) {
     if (!p.auto || !canRecruit(p, 'lan')) continue;
     const goal = autoGarrison(f, p); if (!goal) continue;
-    const here = state.armies.filter(a => a.f === f && a.at === p.id && !a.path.length), have = here.reduce((s, a) => s + landN(a.u) + (a.u.gua || 0), 0);
+    const here = state.armies.filter(a => a.f === f && a.at === p.id && !a.path.length), have = here.reduce((s, a) => s + landN(a.u), 0);
     const queued = p.queue.reduce((s, q) => s + (q.kind === 'unit' && !isShip(q.t) ? q.n : 0), 0);
     const tag = ` · guarnición ${Math.floor(have)}/${goal}`;
     if (p.autoWhy) p.autoWhy = p.autoWhy.replace(/ · guarnición.*$/, '') + tag; else p.autoWhy = tag.slice(3);
@@ -7845,6 +7845,12 @@ function armyAtScreen(sx, sy) {
   return best;
 }
 const placeAt = (x, y) => { const id = provAt(x, y); return id >= 0 ? id : seaAt(x, y); };
+// por qué no hay camino: una provincia hostil defendida en medio, o el mar
+function noPathWhy(a, dest) {
+  const st = a.at !== null ? a.at : a.to, alt = findPath(a.f, st, dest, a.u, true);
+  if (alt) { const b = alt.slice(0, -1).map(P).find(q => canAttack(a.f, q) && armiesAt(q.id).some(x => x.f === q.owner || x.f === 'neutral')); if (b) return `: antes hay que tomar ${b.name}, que tiene tropas`; return ''; }
+  return noSeaWhy(a);
+}
 const noSeaWhy = a => !canSail(state.player, a.u) ? ': para cruzar el mar hacen falta transportes (astillero) o la investigación Embarque de tropas' : boardsShips(a.u) && a.at !== null && !hasYard(state.player, P(a.at)) ? ': las tropas con barcos embarcan en un astillero propio o aliado' : '';
 function traitAt(sx, sy) {
   const k = cam.z; if (k < 0.75) return -1; const s = 8 * Math.pow(k, 0.35) / k;
@@ -7866,7 +7872,7 @@ function hover(sx, sy) {
     if (dest >= 0) {
       const q = P(dest);
       if (!q.sea && !passable(state.player, q)) text = `${q.name} · en paz con ${F[q.owner].name}: hay que declarar la guerra`;
-      else if (!previewPath) text = `${q.name} · no hay camino${noSeaWhy(mineSel)}`;
+      else if (!previewPath) text = `${q.name} · no hay camino${noPathWhy(mineSel, dest)}`;
       else { text = `Enviar a ${q.name} · llega en ${fmtH(etaOf({ ...mineSel, path: previewPath }))}`;
         if (!q.sea && q.owner !== state.player) { const di = defInfo(q, state.player), ap = power(mineSel.u, null, 'atk', state.player, false) * (0.4 + 0.6 * (mineSel.mor ?? 1)); text += ` · defensa ${di.lvl} ×${di.mult.toFixed(2)}${di.walls ? ` · murallas ${di.walls}` : ''}${di.superm ? ' + supermuralla' : ''} · guarnición ${Math.round(di.gar)} contra tu ataque ${Math.round(ap)}${di.gar > ap * 1.2 ? ' ⚠' : ''}`; } }
       plainTip(); tip.hidden = false; tip.textContent = text;
@@ -7936,7 +7942,7 @@ function sendTo(army, dest, chain = false) {
   }
   if (!q.sea && !passable(state.player, q)) { pendingWar = { f: q.owner, dest }; renderPanel(); return; }
   pendingWar = null;
-  if (!cmd({ k: 'move', a: army.id, dest })) toast(`No hay camino hacia ${q.name}${noSeaWhy(army) || ': hay provincias en paz o defendidas en medio'}.`, 'bad');
+  if (!cmd({ k: 'move', a: army.id, dest })) toast(`No hay camino hacia ${q.name}${noPathWhy(army, dest) || ': hay provincias en paz o defendidas en medio'}.`, 'bad');
   else if (army.at !== null && !army.path.length) toast(`El ejército ya está en ${q.name}.`);
   else { toast(`En marcha hacia ${q.name} · llega en ${fmtH(etaOf(army))}`, 'me'); SND.play(q.sea || q.owner === state.player ? 'march' : 'attack'); selArmy = -1; selGroup = []; previewPath = null; }
   previewDest = -2; renderPanel();
