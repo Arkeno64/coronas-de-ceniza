@@ -2024,8 +2024,8 @@ function techAdvice(f) {
   if (building >= 2) add('mamp', 2.2, 'estás construyendo mucho: obras más rápidas y baratas');
   if (coastal && noFront) { add('naves', 3, 'no tienes frontera por tierra: el mar es tu camino'); add('embarque', 3, 'sin frontera por tierra, tus tropas podrán cruzar el mar'); }
   if (mine.length >= 10) add('caminos', 1.8, 'tu reino es grande: ejércitos más rápidos');
-  // edificios que ya llegaron al nivel que permite tu investigación
-  const stuck = {}; for (const p of mine) for (const b in LVL_TECH) { const t = lvlTech(f, b, bLvl(p, b) + 1); if (t && bLvl(p, b) > 0 && (!BLD[b].city || isCity(p))) stuck[t] = (stuck[t] || 0) + 1; }
+  // edificios que ya llegaron al nivel que permite tu investigación (solo en la sugerencia al jugador: en la IA alejaba las investigaciones militares y bajaba las batallas ~25 % en el simulador)
+  const stuck = {}; if (isHuman(f)) for (const p of mine) for (const b in LVL_TECH) { const t = lvlTech(f, b, bLvl(p, b) + 1); if (t && bLvl(p, b) > 0 && (!BLD[b].city || isCity(p))) stuck[t] = (stuck[t] || 0) + 1; }
   for (const t in stuck) add(t, Math.min(3, 1.5 + 0.3 * stuck[t]), 'tus edificios ya no pueden subir de nivel sin ella');
   for (const k of opts) if (TECH[k].only) add(k, TECH[k].tier === 1 ? 2.2 : 2.8, 'es la investigación única de tu reino: un beneficio que nadie más tiene');
   if (army > 250) add('intend', 2, 'tienes un ejército grande: menos mantenimiento');
