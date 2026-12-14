@@ -18,7 +18,7 @@
 <meta name="twitter:description" content="Elige un reino, conquista provincias y reclama el Trono de Sal. Gratis, sin descargas.">
 <meta name="twitter:image" content="https://valdmora.com/img/valdmora-compartir.jpg">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://valdmora.com/#web","url":"https://valdmora.com/","name":"Valdmora","inLanguage":"es","publisher":{"@id":"https://valdmora.com/#yumio"}},{"@type":"Organization","@id":"https://valdmora.com/#yumio","name":"Yumio Games","url":"https://yumiodesign.com"},{"@type":["VideoGame","WebApplication"],"@id":"https://valdmora.com/#game","name":"Valdmora","url":"https://valdmora.com/","description":"Juego de gran estrategia de fantasía medieval en el navegador: elige un reino, conquista provincias, forja alianzas y reclama el Trono de Sal, en tiempo real o por turnos, solo o con amigos.","image":"https://valdmora.com/img/valdmora-compartir.jpg","screenshot":"https://valdmora.com/img/valdmora-partida.webp","inLanguage":"es","genre":["Estrategia","Gran estrategia","Fantasía medieval"],"gamePlatform":["Navegador web","PC","Móvil"],"applicationCategory":"GameApplication","operatingSystem":"Web, Windows, macOS, Linux, Android, iOS","playMode":["SinglePlayer","MultiPlayer"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","availability":"https://schema.org/InStock"},"author":{"@id":"https://valdmora.com/#yumio"},"publisher":{"@id":"https://valdmora.com/#yumio"}}]}</script>
-<script>var VALD_VER="v156";</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
+<script>var VALD_VER="v158";</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
 window.PWA = (() => {
   let prompt = null;
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -3375,8 +3375,9 @@ function checkEnd() {
   }
   if (!state.factions[pl].alive) return state.over = { win: false, why: 'Tu reino ha caído. Otros escribirán la crónica de Valdmora.' };
   const why = { conquista: 'Todas las capitales del mundo ondean tu estandarte. Victoria por conquista.', corona: `Te coronan en Valcorona. Gobiernas ${owned(pl).length} de ${NL} provincias. Victoria por la corona.`, ceniza: 'La ceniza cubre Valdmora. Nadie recuerda ya el Pacto.' };
-  const mine = victoryOf(pl); if (mine) return state.over = { win: true, why: why[mine], path: mine };
-  { const w = objWinner(); if (w) return state.over = w === pl ? { win: true, path: 'objetivo', why: `Cumpliste tu objetivo secreto: ${objTitle(pl)}. Victoria por objetivo.` } : { win: false, path: 'objetivo', why: `${F[w].name} cumplió su objetivo secreto: ${objTitle(w)}. Victoria por objetivo para ellos.` }; }
+  const won = state.won || []; // caminos ya ganados: tras «Seguir jugando» no vuelven a terminar la partida
+  const mine = victoryOf(pl); if (mine && !won.includes(mine)) return state.over = { win: true, why: why[mine], path: mine };
+  { const w = objWinner(won.includes('objetivo') ? pl : null); if (w) return state.over = w === pl ? { win: true, path: 'objetivo', why: `Cumpliste tu objetivo secreto: ${objTitle(pl)}. Victoria por objetivo.` } : { win: false, path: 'objetivo', why: `${F[w].name} cumplió su objetivo secreto: ${objTitle(w)}. Victoria por objetivo para ellos.` }; }
   for (const f of FIDS) {
     if (f === pl || !state.factions[f].alive) continue;
     const v = victoryOf(f);
@@ -3384,7 +3385,7 @@ function checkEnd() {
     if (v === 'conquista') return state.over = { win: false, why: `${F[f].name} tomó todas las capitales. Victoria por conquista para ellos.` };
     if (v === 'corona') return state.over = { win: false, why: `${F[f].name} se corona en Valcorona con el ${Math.round(coronaPct(f) * 100)} % del mapa.` };
   }
-  if (state.time >= endHour()) {
+  if (state.time >= endHour() && !won.includes('prestigio')) {
     const r = ranking(), best = r[0].f;
     if (r[1] && r[0].pts < r[1].pts * prestigeLead()) return null; // sin ventaja clara, la guerra sigue
     return state.over = { win: best === pl, path: 'prestigio', why: best === pl ? `Pasado el día ${paceOf().end} eres el reino de más prestigio (${r[0].pts} puntos). Victoria por prestigio.` : `Pasado el día ${paceOf().end}, ${F[best].name} supera a todos en prestigio (${r[0].pts} contra tus ${prestige(pl)}).` };
@@ -3729,9 +3730,9 @@ function objTake(f, old) {
   if (old !== 'neutral' && old !== f && !owned(old).length) for (const g in state.obj) { const q = state.obj[g]; if (q.k === 'destruir' && q.t === old && g === f) q.ok = 1; }
 }
 const objOpen = () => !!state.obj && state.time >= (OBJ_DAY - 1) * 24;
-function objWinner() { // primero el jugador, después los demás
+function objWinner(skip) { // primero el jugador, después los demás (skip: reino que ya ganó por objetivo y sigue jugando)
   if (!objOpen()) return null;
-  const fs = Object.keys(state.obj).filter(f => state.factions[f] && state.factions[f].alive).sort((a, b) => isHuman(b) - isHuman(a));
+  const fs = Object.keys(state.obj).filter(f => f !== skip && state.factions[f] && state.factions[f].alive).sort((a, b) => isHuman(b) - isHuman(a));
   for (const f of fs) { const g = objProg(f); if (g && g.done) return f; }
   return null;
 }
@@ -8841,7 +8842,7 @@ function rankHtml() {
   r.forEach((x, i) => { h += `<tr class="${x.f === me ? 'me' : ''}"><td>${i + 1}.º</td><td><span class="shield" style="background:${rgb(x.f)};width:14px;height:17px;vertical-align:-3px">${embSvg(x.f)}</span> ${esc(F[x.f].name)}${state.humans && state.humans[x.f] ? ` <small class="rkplayer">${esc(state.humans[x.f].name || 'Jugador')}</small>` : ''}</td><td><b>${x.pts}</b></td><td>${x.prov}</td><td>${x.caps}</td></tr>`; });
   h += '</tbody></table>';
   const d = Math.floor(state.time / 24) + 1;
-  h += `<h4>Tus caminos a la victoria</h4>
+  h += `<h4>Tus caminos a la victoria</h4>${state.won && state.won.length ? `<p class="hint">Ya ganaste por: ${state.won.map(w => PATH_N[w] || w).join(', ')} ✓</p>` : ''}
   ${bar(caps.filter(p => p.owner === me).length, caps.length, 'Conquista: toma todas las capitales')}
   ${me === 'umbral' ? bar(owned(me).length, Math.ceil(N * UMBRAL_PCT), 'Ceniza: domina el 35 % del mapa') : bar(owned(me).length, Math.ceil(N * coronaPct(me)), `Corona: Valcorona ${P(VALCORONA).owner === me ? '✓' : '✗'} y el ${Math.round(coronaPct(me) * 100)} % de las provincias`)}
   ${bar(Math.min(paceOf().end, d), paceOf().end, `Prestigio: desde el día ${paceOf().end}, ser el primero con un 25 % más que el segundo (vas ${r.findIndex(x => x.f === me) + 1}.º)`)}
@@ -9419,15 +9420,21 @@ function showCapPick(pick, onChoose) {
     renderAll();
   }));
 }
+const PATH_N = { conquista: 'conquista', corona: 'la corona', prestigio: 'prestigio', objetivo: 'objetivo', ceniza: 'ceniza' };
 function showEnd() {
   const ov = document.getElementById('overlay'), o = state.over;
   if (o.winners) o.win = o.winners.includes(state.player);
   if (NET && NET.onEnd) NET.onEnd();
-  ov.innerHTML = `<div class="card"><h1>${o.win ? 'Victoria' : 'Derrota'}</h1><p class="lede">${esc(o.why)}</p><p class="hint">${clockStr(state.time)} · ${esc(F[state.player].name)}</p>${objEndHtml()}<div class="btns"><button class="btn" id="againBtn">Nueva partida</button><button class="ghost" id="lookBtn">Ver el mapa</button></div></div>`;
+  const again = !NET && !!(state.won && state.won.length), canGoOn = !!(o.win && o.path && !NET && !o.winners); // solo en solitario
+  ov.innerHTML = `<div class="card"><h1>${o.win ? 'Victoria' : 'Derrota'}</h1><p class="lede">${esc(o.why)}</p><p class="hint">${clockStr(state.time)} · ${esc(F[state.player].name)}</p>${objEndHtml()}<div class="btns">${canGoOn ? '<button class="btn" id="goOnBtn">Seguir jugando</button>' : ''}<button class="${canGoOn ? 'ghost' : 'btn'}" id="againBtn">Nueva partida</button><button class="ghost" id="lookBtn">Ver el mapa</button></div></div>`;
   ov.hidden = false; save();
+  if (canGoOn) ov.querySelector('#goOnBtn').addEventListener('click', () => {
+    state.won = [...(state.won || []), o.path]; state.over = null; state.gid = newGid(); // nueva partida en la nube: la ganada ya se anotó
+    addLog(`Victoria por ${PATH_N[o.path] || o.path}. La partida sigue.`, 'me'); ov.hidden = true; save(); renderAll();
+  });
   ov.querySelector('#againBtn').addEventListener('click', () => { playing = false; if (NET && NET.leave) NET.leave(); newGame('aldric'); state.speed = 0; showStart(); });
   ov.querySelector('#lookBtn').addEventListener('click', () => ov.hidden = true);
-  if (window.ONLINE) window.ONLINE.onEnd(state, ov);
+  if (window.ONLINE) { if (!again) window.ONLINE.onEnd(state, ov); else if (window.ONLINE.dropCloud) window.ONLINE.dropCloud(state.gid); } // el resultado se anota una sola vez por partida
 }
 function renderAll() { syncPueblos(); renderBar(); renderPanel(); renderLog(); }
 
