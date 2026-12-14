@@ -498,7 +498,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 @keyframes frEmber{50%{box-shadow:inset 0 0 0 2px #ffd29a,0 0 0 2.5px #3a1a10,0 0 16px rgba(255,90,20,.95)}}
 .avagrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}.avapick{display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 4px;border-radius:8px;border:1px solid var(--iron-3);background:var(--iron);color:var(--parch-dim);font-size:12px}.avapick .ava{width:46px;height:46px}.avapick.on,.avapick:hover{border-color:var(--gold);color:var(--gold)}
 .bggrid{display:flex;flex-wrap:wrap;gap:8px}.bgpick{width:34px;height:34px;border-radius:50%;border:2px solid rgba(0,0,0,.6);box-shadow:inset 0 0 0 1px rgba(255,230,170,.4)}.bgpick.on{outline:3px solid var(--gold);outline-offset:2px}
-.rkname{display:flex;align-items:center}
+.rkname{display:flex;align-items:center}.rkpage{max-width:560px}.rktabs{display:flex;gap:6px;margin:8px 0 10px}.rktabs .ghost{margin-left:0;padding:6px 14px;font-size:13px}.rktabs .on{border-color:var(--gold);color:var(--gold)}.rkgap td{text-align:center;color:var(--parch-dim);padding:0}.rkfoot{margin-top:8px}
 @media (max-width:560px){.acct.prof{grid-template-columns:auto 1fr}.pbtns{grid-column:1/-1;flex-direction:row}}
 
 /* ===== v23: interfaz ilustrada (barra de recursos, astrolabio, escudo colgante) ===== */
@@ -4149,12 +4149,18 @@ const ONLINE = (() => {
     const { data } = await sb.from('leaderboard').select('wins, games, score, best_prestige').eq('user_id', user.id).maybeSingle(); if (data) stats = data;
     const before = wallet ? wallet.credits : null; await loadWallet(); lastGain = wallet && before != null ? Math.max(0, wallet.credits - before) : 0;
   }
-  async function globalRankHtml(view) {
-    const { data, error } = await sb.from(view || 'leaderboard').select('*').limit(15);
+  // ranking global (Emiliano 2026-12-14: también desde el menú principal, con tu puesto aunque no estés arriba)
+  async function globalRankHtml(view, top) {
+    top = top || 15;
+    const { data, error } = await sb.from(view || 'leaderboard').select('*').limit(top > 15 ? 1000 : 15);
     if (error) return '<p class="hint">No se pudo cargar el ranking global.</p>';
     if (!data.length) return '<p class="hint">Todavía no hay partidas terminadas. ¡Sé el primero!</p>';
-    const cos = {}; try { const r = await sb.rpc('cosmetics_of', { p_ids: data.map(x => x.user_id).filter(Boolean) }); for (const c of r.data || []) cos[c.user_id] = c.equipped; } catch (e) { }
-    return `<table class="rank"><thead><tr><th>#</th><th>Jugador</th><th title="Puntos">Pts.</th><th title="Victorias">Vic.</th><th title="Partidas">Part.</th></tr></thead><tbody>${data.map((x, i) => `<tr class="${user && x.user_id === user.id ? 'me' : ''}"><td>${i + 1}.º</td><td class="rkname">${avaHtml(x.avatar, x.avatar_bg, 'sm', cos[x.user_id])}${escH(x.name || 'Anónimo')}</td><td><b>${x.score ?? 0}</b></td><td>${x.wins}</td><td>${x.games}</td></tr>`).join('')}</tbody></table>`;
+    const mine = user ? data.findIndex(x => x.user_id === user.id) : -1;
+    const rows = data.slice(0, top).map((x, i) => [x, i]); if (mine >= top) rows.push(null, [data[mine], mine]);
+    const cos = {}; try { const r = await sb.rpc('cosmetics_of', { p_ids: rows.filter(Boolean).map(x => x[0].user_id).filter(Boolean) }); for (const c of r.data || []) cos[c.user_id] = c.equipped; } catch (e) { }
+    const tr = ([x, i]) => `<tr class="${user && x.user_id === user.id ? 'me' : ''}"><td>${i + 1}.º</td><td class="rkname">${avaHtml(x.avatar, x.avatar_bg, 'sm', cos[x.user_id])}${escH(x.name || 'Anónimo')}</td><td><b>${x.score ?? 0}</b></td><td>${x.wins}</td><td>${x.games}</td></tr>`;
+    return `<table class="rank"><thead><tr><th>#</th><th>Jugador</th><th title="Puntos">Pts.</th><th title="Victorias">Vic.</th><th title="Partidas">Part.</th></tr></thead><tbody>${rows.map(r => r ? tr(r) : '<tr class="rkgap"><td colspan="5">…</td></tr>').join('')}</tbody></table>`
+      + (top > 15 ? `<p class="hint rkfoot">${data.length} ${data.length === 1 ? 'jugador' : 'jugadores'} en el ranking.${user ? (mine < 0 ? ' Todavía no apareces: termina una partida con tu cuenta.' : ` Vas <b>${mine + 1}.º</b>.`) : ' Entra con tu cuenta para aparecer.'}</p>` : '');
   }
   return {
     async onStart(ov) {
@@ -4207,6 +4213,7 @@ const ONLINE = (() => {
     get profile() { return profile; },
     nick, avaHtml, escH, guestNick,
     mpRankHtml: () => globalRankHtml('mp_leaderboard'),
+    rankPageHtml: view => globalRankHtml(view, 50),
   };
 })();
 window.ONLINE = ONLINE;
@@ -9260,6 +9267,7 @@ function showStart() {
     saved && ['contBtn', 'Continuar', `${F[saved.player].name} · ${clockStr(saved.time)}`],
     ['startBtn', 'Nueva partida', 'Elige tu reino y las reglas del mundo', 1],
     window.MP && ['mpBtn', 'Multijugador', 'En vivo o por turnos, con amigos'],
+    window.ONLINE && ['rankBtn', 'Ranking', 'Los mejores jugadores de Valdmora', 1],
     window.ONLINE && ['shopBtn', 'Tienda', 'Desbloqueos con créditos', 1],
     godCan() && ['godBtn', 'Superpoderes', 'Recursos, obras al instante, todo el mapa', 1],
     ['cfgBtn', 'Configuración', 'Sonido, vista del mapa y perfil'],
@@ -9332,6 +9340,7 @@ function showStart() {
   on('mpBtn', () => window.MP.showMenu());
   on('cfgBtn', showConfig);
   on('shopBtn', showShop);
+  on('rankBtn', showRanking);
   on('godBtn', showGod);
   on('loreBtn', showLore);
   on('helpBtn', showHelpScreen);
@@ -9469,6 +9478,17 @@ function subScreen(title, body, cls) {
   ov.hidden = false; ov.scrollTop = 0;
   ['backBtn', 'backBtn2'].forEach(id => ov.querySelector('#' + id).addEventListener('click', () => { SND.play('click'); showStart(); }));
   return ov;
+}
+// ranking global desde el menú (Emiliano 2026-12-14): pestañas Global y Multijugador, top 50 y tu puesto
+function showRanking() {
+  const ov = subScreen('Ranking', `<div class="rkpage"><p class="hint">Cada partida terminada suma: <b>100 por victoria</b>, un punto por cada 10 de prestigio y uno por provincia al final.</p><div class="rktabs"><button class="ghost small on" data-v="leaderboard">Global</button><button class="ghost small" data-v="mp_leaderboard">Multijugador</button></div><div id="rkBody"><p class="hint">Cargando ranking…</p></div></div>`, 'rkscreen');
+  const load = async v => {
+    const b = ov.querySelector('#rkBody'); if (!b) return; b.innerHTML = '<p class="hint">Cargando ranking…</p>';
+    let h; try { h = await window.ONLINE.rankPageHtml(v); } catch (e) { h = '<p class="hint">No se pudo cargar el ranking global.</p>'; }
+    const b2 = ov.querySelector('#rkBody'); if (b2 && ov.querySelector(`.rktabs .on[data-v="${v}"]`)) b2.innerHTML = h;
+  };
+  ov.querySelectorAll('.rktabs button').forEach(t => t.addEventListener('click', () => { SND.play('click'); ov.querySelectorAll('.rktabs button').forEach(x => x.classList.toggle('on', x === t)); load(t.dataset.v); }));
+  (async () => { try { await window.ONLINE.ready(); } catch (e) { } load('leaderboard'); })();
 }
 function showConfig() {
   let askTut = true; try { askTut = localStorage.getItem(TUT_NEVER) !== '1'; } catch (e) { }
