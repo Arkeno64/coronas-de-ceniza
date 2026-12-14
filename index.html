@@ -686,24 +686,56 @@ body.tfull #drawerBody{gap:10px}
 .tl.cur{border-color:#f1c75b;box-shadow:0 0 0 1px #f1c75b inset}
 .tl.cur .pbar{display:block;margin-top:5px}
 .tl.free{border-style:dashed;opacity:.8}
-.ttwrap{overflow:auto;min-height:0;flex:1 1 auto}
-.ttree{position:relative;display:grid;grid-template-columns:120px repeat(3,minmax(220px,1fr));gap:10px 46px;min-width:860px;padding:4px 6px 10px}
-.ttlines{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
-.ttlines path{fill:none;stroke-width:2;stroke:rgba(200,190,170,.28)}
-.ttlines path.go{stroke:#e9c062}
-.ttlines path.ok{stroke:#7fae5a}
-.ttree.hov .ttlines path{opacity:.15}
+.ttwrap{overflow:auto;min-height:0;flex:1 1 auto;border:1px solid rgba(233,192,98,.18);border-radius:8px;background:radial-gradient(ellipse at 30% 20%,rgba(233,192,98,.05),transparent 60%),rgba(0,0,0,.18);cursor:grab;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.ttwrap.drag{cursor:grabbing;user-select:none}
+.ttree{position:relative;min-width:100%}
+.ttlines{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;z-index:0}
+.ttlines path{fill:none;stroke-width:2;stroke:#9c8b6c;opacity:.7;stroke-linejoin:round}
+.ttlines path.go{stroke:#e9c062;opacity:.95}
+.ttlines path.ok{stroke:#7fae5a;opacity:.9}
+.ttree.hov .ttlines path{opacity:.1}
 .ttree.hov .ttlines path.hl{opacity:1;stroke-width:3}
-.ttree.hov .tnode{opacity:.4}
+.ttree.hov .tnode{opacity:.35}
 .ttree.hov .tnode.hl{opacity:1}
-.tthead{font-family:'Cinzel Decorative',serif;font-size:12px;color:var(--gold,#e9c062);text-align:center;border-bottom:1px solid rgba(233,192,98,.3);padding-bottom:4px}
-.tthead:first-child{border:0}
-.ttrow{font-family:'Cinzel Decorative',serif;font-size:13px;color:var(--gold,#e9c062);align-self:center;display:flex;flex-direction:column;gap:4px}
-.ttcell{display:flex;flex-direction:column;gap:8px;justify-content:center;position:relative;z-index:1}
-.ttcell .tnode{margin:0;transition:opacity .15s}
-.ttcell .tnode .gbtn{margin-top:4px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
-.ttcell .tnode.sug{box-shadow:0 0 0 1px #e9c062,0 0 12px rgba(233,192,98,.35)}
-@media (max-width:760px){body.tfull #drawer{right:max(6px,env(safe-area-inset-right,0px))!important;left:max(6px,env(safe-area-inset-left,0px))!important}.ttree{grid-template-columns:64px repeat(3,180px);gap:8px 26px;min-width:0}.ttrow{font-size:11px}body.tfull #drawer{top:64px!important}}@media (max-height:700px){body.tfull #drawer{top:64px!important}}
+.tthead{position:absolute;top:6px;font-family:'Cinzel Decorative',serif;font-size:12px;color:var(--gold,#e9c062);text-align:center;border-bottom:1px solid rgba(233,192,98,.3);padding-bottom:4px;white-space:nowrap}
+.ttree .tnode{position:absolute;margin:0;z-index:1;transition:opacity .15s,box-shadow .15s;border-left-width:4px;padding:6px 8px 7px;background:linear-gradient(180deg,#2a2216,#1b150d);box-shadow:0 3px 8px rgba(0,0,0,.45);cursor:pointer}
+.ttree .tnode.bloq{opacity:.62}.ttree .tnode.bloq.hl{opacity:1}
+.ttree .tnode.hecho{background:linear-gradient(180deg,#26341b,#18210f)}
+.ttree .tnode.libre{border-color:rgba(233,192,98,.55)}
+.ttree .tnode.ajena{display:none}
+.ttree .tnode[data-cat="mil"],.tleg .tl-mil i{border-left-color:#c0564a}
+.ttree .tnode[data-cat="ges"],.tleg .tl-ges i{border-left-color:#5f8fc4}
+.ttree .tnode[data-cat="pro"],.tleg .tl-pro i{border-left-color:#c9a23c}
+.ttree .tnode[data-cat="eco"],.tleg .tl-eco i{border-left-color:#c9a23c}
+.ttree .tnode[data-cat="ind"],.tleg .tl-ind i{border-left-color:#5f8fc4}
+.ttree .tnode[data-cat="log"],.tleg .tl-log i{border-left-color:#4fa07c}
+.ttree .tnode[data-cat="uni"],.tleg .tl-uni i{border-left-color:#a070c8}
+.ttree .tnode .tn1{display:flex;align-items:center;justify-content:flex-start;gap:7px}
+.ttree .tnode .tn1 b{font-size:13px;line-height:1.15;flex:1}
+.tico{flex:0 0 26px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#4a3a22,#1a130b);border:1px solid rgba(233,192,98,.5);overflow:hidden;color:#e9c062}
+.tico .ic{width:15px;height:15px}.tico img{width:100%;height:100%;object-fit:cover}
+.ttree .tnode p.tfx{margin:4px 0 0;font-size:11.5px;line-height:1.25;opacity:.88}
+.tun{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.tchip{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;background:rgba(233,192,98,.12);border:1px solid rgba(233,192,98,.35);border-radius:12px;padding:1px 7px 1px 1px;color:#f0dcae}
+.tchip img,.tchip .ic{width:20px;height:20px;border-radius:50%;object-fit:cover;background:#1a130b}
+.tchip i{font-style:normal}
+.ttree .tnode p.topen{margin:4px 0 0;font-size:10.5px;opacity:.7}.topen b{font-weight:600}
+.tfoot{margin-top:5px}
+.tfoot .gbtn{width:100%;margin:0;display:flex;flex-wrap:wrap;gap:3px 8px;align-items:center;font-size:11.5px;padding:4px 7px}
+.tst{display:flex;align-items:center;gap:5px;font-size:11px;line-height:1.2}.tst .ic{width:12px;height:12px;flex:0 0 12px}
+.tst.ok{color:#bfe39a}.tst.cur{color:#f1c75b}.tst.lock{color:#d9c8a8;opacity:.85}
+.tfoot .pbar{display:block;margin-top:4px}
+.ttree .tnode.sug{box-shadow:0 0 0 1px #e9c062,0 0 14px rgba(233,192,98,.45)}
+.sugtag.uni{background:#a070c8;color:#fff}
+.tleg{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:12px}
+.tleg span{display:inline-flex;align-items:center;gap:6px}.tleg span>i{display:inline-block;width:6px;height:14px;border-radius:2px;border-left:6px solid}
+.tleg .thint{opacity:.65;font-size:11.5px;margin-left:auto}
+body.tfull #drawerBody{overflow:hidden}
+body.tfull .advice{align-items:center}body.tfull .advice .sugbtn{flex-direction:row;flex-wrap:wrap;align-items:center;gap:3px 10px;max-width:360px}body.tfull .advice .sugbtn>b{flex-basis:100%}
+@media (max-width:760px){body.tfull #drawer{right:max(6px,env(safe-area-inset-right,0px))!important;left:max(6px,env(safe-area-inset-left,0px))!important}body.tfull #drawer{top:64px!important}
+ body.tfull #drawerBody{overflow:auto}.ttwrap{flex:0 0 auto;height:72vh;cursor:auto}
+ .tleg .thint{margin-left:0;flex-basis:100%}.tline h4{display:none}.tl{min-width:100px}
+ body.tfull .advice p{display:none}body.tfull .advice{flex-wrap:wrap}body.tfull .advice>div{flex:1 1 200px}body.tfull .advice .sugbtn{max-width:none;width:100%;margin-left:0;justify-content:center}}@media (max-height:700px){body.tfull #drawer{top:64px!important}}
 
 /* Nueva partida en escritorio (Emiliano 2026-12-07): reinos a la izquierda, opciones a la derecha, sin scroll largo */
 .nghead h1{text-align:center}
@@ -8363,47 +8395,137 @@ function techHtml() {
   let h = `<div class="tline"><h4>Línea de tiempo</h4><div class="tlrow">${tl}</div></div>`;
   if (adv) { const ac = techCost(me, adv.k), aok = canStudy(fs) && !busyCat(fs, adv.k) && afford(fs.res, ac);
     h += `<div class="advice"><span class="ai-ic">${ico('flask')}</span><div><b>Sugerencia del erudito: ${esc(TECH[adv.k].n)}</b><p>Porque ${esc(adv.why)}. ${esc(TECH[adv.k].d)}.</p></div><button class="gbtn${aok ? ' gold' : ''} sugbtn" data-act="tech" data-k="${adv.k}" ${aok ? '' : 'disabled'} title="${aok ? '' : !canStudy(fs) ? 'Ya hay una investigación en curso' : 'Faltan recursos'}"><b>Investigar ahora</b>${costHtml(ac, fs.res)}<span class="cst">${fmtH(techTime(me, adv.k))}</span></button></div>`; }
-  // árbol: una fila por rama, una columna por nivel
-  const groups = R2 ? Object.keys(CAT).map(c => [c, CAT[c], k => catOf(k) === c]) : Object.keys(BRANCH).map(br => [br, BRANCH[br], k => TECH[k].br === br]);
-  let g = `<div class="tthead"></div>${[1, 2, 3].map(t => `<div class="tthead">Nivel ${'I'.repeat(t)}</div>`).join('')}`;
-  for (const [gk, gname, inG] of groups) {
-    const ks = Object.keys(TECH).filter(k => inG(k) && techFor(me, k)); if (!ks.length) continue;
-    const busy = R2 && sts.some(x => catOf(x.k) === gk);
-    g += `<div class="ttrow">${gname}${busy ? '<em class="sugtag">En curso</em>' : ''}</div>`;
-    for (const t of [1, 2, 3]) {
-      g += '<div class="ttcell">';
-      for (const k of ks.filter(k => TECH[k].tier === t)) {
-        const T = TECH[k], s = techState(me, k), c = techCost(me, k), ok = s === 'libre' && canStudy(fs) && !busyCat(fs, k) && afford(fs.res, c);
-        const cur = sts.find(x => x.k === k);
-        g += `<div class="tnode ${s}${adv && adv.k === k ? ' sug' : ''}" data-tk="${k}" data-req="${(T.req || []).join(' ')}"><div class="tn1"><b>${esc(T.n)}</b>${adv && adv.k === k ? '<em class="sugtag">Sugerida</em>' : ''}</div><p>${esc(T.d)}</p>${T.reqN && s === 'bloq' ? `<p class="req">Requiere ${T.reqN} investigaciones (tienes ${techN(me)})</p>` : ''}${s === 'hecho' ? `<span class="done">Investigado${tt[k] != null ? ' el día ' + dayOf(tt[k]) : ''}</span>` : cur ? `<span class="done">En curso · ${turnLen() ? 'termina en ' + fmtH(cur.left / spd) : 'termina el día ' + dayOf(state.time + cur.left / spd)}</span>` : `<button class="gbtn${ok ? ' gold' : ''}" data-act="tech" data-k="${k}" ${ok ? '' : 'disabled'}>${costHtml(c, fs.res)}<span class="cst">${fmtH(techTime(me, k))}</span></button>`}</div>`;
-      }
-      g += '</div>';
-    }
+  // árbol (Emiliano 2026-12-14, «no se entienden las dependencias»): una columna por era, cada tarjeta muestra
+  // qué abre, y líneas en ángulo recto unen cada investigación con las que pide. techLayout() la acomoda en pantalla.
+  const cats = R2 ? Object.keys(CAT) : Object.keys(BRANCH), catK = k => R2 ? catOf(k) : TECH[k].br, catN = c => R2 ? CAT[c] : BRANCH[c];
+  let g = ''; const col = techCols();
+  for (const k of Object.keys(TECH).filter(k => techFor(me, k))) {
+    const T = TECH[k], s = techState(me, k), c = techCost(me, k), ok = s === 'libre' && canStudy(fs) && !busyCat(fs, k) && afford(fs.res, c);
+    const cur = sts.find(x => x.k === k), sug = adv && adv.k === k, miss = (T.req || []).filter(r => !has(me, r));
+    const un = techUnlocks(k), opens = Object.keys(TECH).filter(y => (TECH[y].req || []).includes(k) && techFor(me, y));
+    let foot;
+    if (s === 'hecho') foot = `<span class="tst ok">${ico('flask')}Investigado${tt[k] != null ? ' el día ' + dayOf(tt[k]) : ''}</span>`;
+    else if (cur) foot = `<span class="tst cur">En curso · ${turnLen() ? 'termina en ' + fmtH(cur.left / spd) : 'termina el día ' + dayOf(state.time + cur.left / spd)}</span><span class="pbar"><i style="width:${Math.round((1 - cur.left / cur.total) * 100)}%"></i></span>`;
+    else if (s === 'bloq') foot = `<span class="tst lock">${ico('lock')}${miss.length ? 'Falta: ' + miss.map(r => esc(TECH[r].n)).join(' y ') : ''}${miss.length && T.reqN && techN(me) < T.reqN ? ' · ' : ''}${T.reqN && techN(me) < T.reqN ? `${T.reqN} investigaciones (tienes ${techN(me)})` : ''}</span>`;
+    else foot = `<button class="gbtn${ok ? ' gold' : ''}" data-act="tech" data-k="${k}" ${ok ? '' : 'disabled'} title="${ok ? 'Investigar' : !canStudy(fs) ? 'Ya hay investigaciones en curso' : busyCat(fs, k) ? 'Ya estudias algo de esta categoría' : 'Faltan recursos'}">${costHtml(c, fs.res)}<span class="cst">${fmtH(techTime(me, k))}</span></button>`;
+    g += `<div class="tnode ${s}${sug ? ' sug' : ''}" data-tk="${k}" data-col="${col[k]}" data-cat="${catK(k)}" data-req="${(T.req || []).join(' ')}">`
+      + `<div class="tn1"><span class="tico">${techIco(k)}</span><b>${esc(T.n)}</b>${sug ? '<em class="sugtag">Sugerida</em>' : T.only || T.pb ? '<em class="sugtag uni">Única</em>' : ''}</div>`
+      + `<p class="tfx">${esc(T.d)}</p>`
+      + (un.length ? `<div class="tun">${un.map(u => `<span class="tchip" title="${esc(u.t)}">${u.i}<i>${esc(u.n)}</i></span>`).join('')}</div>` : '')
+      + (opens.length ? `<p class="topen">Abre ${opens.map(y => `<b>${esc(TECH[y].n)}</b>`).join(', ')}</p>` : '')
+      + `<div class="tfoot">${foot}</div></div>`;
   }
-  return h + `<div class="ttwrap"><div class="ttree">${g}<svg class="ttlines"></svg></div></div>`;
+  const legend = `<div class="tleg">${cats.filter(c => Object.keys(TECH).some(k => techFor(me, k) && catK(k) === c)).map(c => `<span class="tl-${c}"><i></i>${esc(catN(c))}${R2 && sts.some(x => catOf(x.k) === c) ? ' <em class="sugtag">En curso</em>' : ''}</span>`).join('')}<span class="thint">Las líneas van de cada investigación a las que abre. Toca una tarjeta para ver su camino.</span></div>`;
+  const eras = ['Era I · Cimientos', 'Era II · Expansión', 'Era III · Dominio', 'Era IV · Imperio', 'Era V · Leyenda'].slice(0, Math.max(...Object.values(col)));
+  return h + legend + `<div class="ttwrap"><div class="ttree">${eras.map((e, i) => `<div class="tthead" data-col="${i + 1}">${e}</div>`).join('')}<svg class="ttlines"></svg>${g}</div></div>`;
 }
-// dibuja las flechas de dependencia entre las tarjetas ya puestas en pantalla
-function techLines() {
+// columna de cada investigación: nunca antes que su nivel, y siempre a la derecha de lo que pide
+function techCols() {
+  const c = {}, f = k => c[k] || (c[k] = Math.max(TECH[k].tier || 1, ...(TECH[k].req || []).filter(r => TECH[r]).map(r => f(r) + 1)));
+  for (const k in TECH) f(k); return c;
+}
+// lo que abre cada investigación: unidades, edificios y maravillas
+function techUnlocks(k) {
+  const me = state.player, out = [];
+  if (k.startsWith('n_') && U[k.slice(2)]) { const u = k.slice(2), im = uImg(me, u); out.push({ n: U[u].n, t: 'Unidad: ' + U[u].n, i: im ? `<img src="${im}" alt="">` : ico(u) }); }
+  for (const b in BLD) { const B = BLD[b]; if (B.techReq === k || (B.wreq && B.wreq.t === k)) out.unshift({ n: B.n, t: (B.wonder ? 'Maravilla: ' : 'Edificio: ') + B.n, i: bIco(b) }); }
+  if (k === 'embarque') out.push({ n: 'Cruzar el mar', t: 'Las tropas embarcan sin barcos', i: ico('anchor') });
+  if (k === 'ingen') out.push({ n: 'Granjas nivel 6', t: 'Granjas hasta nivel 6', i: ico('prod') });
+  if (k === 'mando') out.push({ n: '100 tropas', t: 'Límite de tropas del reino: 100', i: ico('banner') });
+  return out;
+}
+// icono de la tarjeta según lo que mejora
+function techIco(k) {
+  const d = TECH[k].d.toLowerCase();
+  const m = [['reclutar', 'yelmo'], ['hospital', 'yelmo'], ['brulote', 'nav'], ['barco', 'anchor'], ['galera', 'anchor'], [' mar ', 'anchor'], ['muralla', 'muro'], ['marcha', 'next'], ['reclutamiento', 'yelmo'], ['grano', 'grano'], ['oro', 'oro'], ['madera', 'madera'], ['hierro', 'hierro'], ['piedra', 'piedra'],
+    ['obras', 'hammer'], ['asedio', 'cat'], ['población', 'pop'], ['marcha', 'next'], ['velocidad', 'next'], ['tropas', 'banner'], ['mantenimiento', 'banner'], ['ataque', 'atk'], ['defensa', 'def'], ['defienden', 'def'], ['corona', 'crown'], ['investigaciones', 'flask']].find(([w]) => d.includes(w));
+  return k.startsWith('n_') && U[k.slice(2)] ? (uImg(state.player, k.slice(2)) ? `<img src="${uImg(state.player, k.slice(2))}" alt="">` : ico(k.slice(2))) : ico(m ? m[1] : 'flask');
+}
+// acomoda las tarjetas: columnas por era, cada una a la altura de las que pide, y dibuja las líneas en ángulo recto
+function techLayout() {
   const tree = drawerBody.querySelector('.ttree'); if (!tree) return;
-  const svg = tree.querySelector('.ttlines'), R0 = tree.getBoundingClientRect(), me = state.player;
-  svg.setAttribute('width', tree.scrollWidth); svg.setAttribute('height', tree.scrollHeight);
-  let out = '<defs>' + [['no', 'rgba(200,190,170,.5)'], ['go', '#e9c062'], ['ok', '#7fae5a']].map(([k, c]) => `<marker id="tta-${k}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="${c}"/></marker>`).join('') + '</defs>';
-  for (const n of tree.querySelectorAll('.tnode[data-req]')) {
-    const req = n.dataset.req.split(' ').filter(Boolean); if (!req.length) continue;
-    const B = n.getBoundingClientRect();
-    for (const r of req) {
-      const m = tree.querySelector(`.tnode[data-tk="${r}"]`); if (!m) continue;
-      const A = m.getBoundingClientRect();
-      const x1 = A.right - R0.left, y1 = A.top + A.height / 2 - R0.top, x2 = B.left - R0.left - 2, y2 = B.top + Math.min(B.height / 2, 22) - R0.top, mx = (x1 + x2) / 2;
-      const cls = has(me, n.dataset.tk) ? 'ok' : has(me, r) ? 'go' : 'no';
-      out += `<path class="${cls}" data-a="${r}" data-b="${n.dataset.tk}" d="M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}" marker-end="url(#tta-${cls})"/>`;
+  const mob = innerWidth < 760, wrap = tree.parentNode, GUT = mob ? 54 : 84, NC0 = tree.querySelectorAll('.tthead').length, W = mob ? 210 : Math.max(230, Math.min(320, Math.floor((wrap.clientWidth - (NC0 - 1) * GUT - 24) / NC0))), GAP = mob ? 10 : 12, TOP = 34, PAD = 8, me = state.player;
+  const cats = R2 ? Object.keys(CAT) : Object.keys(BRANCH);
+  const nodes = [...tree.querySelectorAll('.tnode')], by = {}, pos = {};
+  nodes.forEach(n => { n.style.width = W + 'px'; by[n.dataset.tk] = n; });
+  const colX = c => PAD + (c - 1) * (W + GUT);
+  tree.querySelectorAll('.tthead').forEach(hd => { hd.style.left = colX(+hd.dataset.col) + 'px'; hd.style.width = W + 'px'; });
+  let maxY = 0;
+  const NC = tree.querySelectorAll('.tthead').length;
+  for (let col = 1; col <= NC; col++) {
+    const cs = nodes.filter(n => +n.dataset.col === col).map(n => {
+      const req = n.dataset.req.split(' ').filter(r => pos[r]);
+      const bc = req.length ? req.reduce((a, r) => a + pos[r].y + pos[r].h / 2, 0) / req.length : null;
+      return { n, k: n.dataset.tk, h: n.offsetHeight, ci: cats.indexOf(n.dataset.cat), bc, uni: !!(TECH[n.dataset.tk].only || TECH[n.dataset.tk].pb) };
+    });
+    // la primera era va por categoría; las demás, a la altura de lo que piden (las únicas sin requisitos, al final)
+    cs.sort((a, b) => col === 1 ? a.ci - b.ci || a.uni - b.uni || a.k.localeCompare(b.k) : (a.bc ?? 1e9) - (b.bc ?? 1e9) || a.ci - b.ci || a.k.localeCompare(b.k));
+    let y = TOP, lastCat = null;
+    for (const c of cs) {
+      if (col === 1 && lastCat != null && c.ci !== lastCat) y += GAP * 1.6;
+      lastCat = c.ci;
+      const want = c.bc != null ? c.bc - c.h / 2 : y;
+      c.y = Math.max(y, want); y = c.y + c.h + GAP;
+    }
+    // si la columna quedó muy corrida hacia abajo, súbela un poco sin chocar
+    for (let i = cs.length - 1; i >= 0; i--) { const c = cs[i], lim = i ? cs[i - 1].y + cs[i - 1].h + GAP : TOP; if (c.bc != null && c.y > c.bc - c.h / 2 && c.y > lim) c.y = Math.max(lim, c.bc - c.h / 2); }
+    for (const c of cs) { pos[c.k] = { x: colX(col), y: c.y, h: c.h, col }; c.n.style.left = colX(col) + 'px'; c.n.style.top = c.y + 'px'; maxY = Math.max(maxY, c.y + c.h); }
+  }
+  const TW = colX(NC + 1) - GUT + PAD, TH = maxY + PAD + 6;
+  tree.style.width = TW + 'px'; tree.style.height = TH + 'px';
+  const svg = tree.querySelector('.ttlines'); svg.setAttribute('width', TW); svg.setAttribute('height', TH); svg.setAttribute('viewBox', `0 0 ${TW} ${TH}`);
+  let out = '<defs>' + [['no', '#8a7d68'], ['go', '#e9c062'], ['ok', '#7fae5a']].map(([k, c]) => `<marker id="tta-${k}" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L8 4L0 8z" fill="${c}"/></marker>`).join('') + '</defs>';
+  // cada tarjeta de destino tiene su propio carril vertical, para que las líneas no se confundan
+  const lane = {}; [2, 3, 4, 5].forEach(col => nodes.filter(n => +n.dataset.col === col && n.dataset.req).sort((a, b) => pos[a.dataset.tk].y - pos[b.dataset.tk].y).forEach((n, i) => lane[n.dataset.tk] = i));
+  const R = 6;
+  for (const n of nodes) {
+    const b = n.dataset.tk, B = pos[b];
+    for (const a of n.dataset.req.split(' ').filter(Boolean)) {
+      const A = pos[a]; if (!A) continue;
+      const x1 = A.x + W, y1 = A.y + Math.min(A.h / 2, 30), x2 = B.x - 3, y2 = B.y + Math.min(B.h / 2, 30);
+      const xm = B.x - 14 - (lane[b] % 4) * Math.round((GUT - 30) / 4);
+      let pts;
+      if (B.col - A.col > 1) {
+        // salta una era: baja por el hueco libre más cercano entre las tarjetas de en medio, sin pasar por encima de ninguna
+        const mid = nodes.filter(m => pos[m.dataset.tk].col === A.col + 1).map(m => pos[m.dataset.tk]).sort((p, q) => p.y - q.y);
+        const gaps = []; let prev = TOP - 6; for (const m of mid) { gaps.push((prev + m.y) / 2); prev = m.y + m.h; } gaps.push(prev + GAP);
+        const want = (y1 + y2) / 2, yc = gaps.reduce((best, gy) => Math.abs(gy - want) < Math.abs(best - want) ? gy : best, gaps[0]);
+        const xa = A.x + W + 14 + (lane[b] % 4) * 6;
+        pts = [[x1, y1], [xa, y1], [xa, yc], [xm, yc], [xm, y2], [x2, y2]];
+      } else pts = [[x1, y1], [xm, y1], [xm, y2], [x2, y2]];
+      const d = orthPath(pts.filter((q, i) => !i || Math.abs(q[0] - pts[i - 1][0]) + Math.abs(q[1] - pts[i - 1][1]) > 0.5), R);
+      const cls = has(me, b) ? 'ok' : has(me, a) ? 'go' : 'no';
+      out += `<path class="${cls}" data-a="${a}" data-b="${b}" d="${d}" marker-end="url(#tta-${cls})"/>`;
     }
   }
   svg.innerHTML = out;
+  if (drawerBody.__hk) techHover(drawerBody.__hk);
 }
-// al pasar el ratón por una investigación se resalta todo lo que pide y lo que abre
-drawerBody.addEventListener('mouseover', e => { if (tab !== 'investigacion') return; const n = e.target.closest('.tnode'); const k = n ? n.dataset.tk : null; if (k !== drawerBody.__hk) { drawerBody.__hk = k; techHover(k); } });
-window.addEventListener('resize', () => { if (tab === 'investigacion') techLines(); });
+const techLines = techLayout;
+// línea en ángulo recto por una lista de puntos, con las esquinas redondeadas
+function orthPath(pts, R) {
+  let d = `M${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [ax, ay] = pts[i - 1], [bx, by] = pts[i], [cx, cy] = pts[i + 1];
+    const r = Math.min(R, Math.hypot(bx - ax, by - ay) / 2, Math.hypot(cx - bx, cy - by) / 2);
+    const ux = Math.sign(bx - ax), uy = Math.sign(by - ay), vx = Math.sign(cx - bx), vy = Math.sign(cy - by);
+    d += `L${bx - ux * r} ${by - uy * r}Q${bx} ${by} ${bx + vx * r} ${by + vy * r}`;
+  }
+  const z = pts[pts.length - 1]; return d + `L${z[0]} ${z[1]}`;
+}
+// al pasar el ratón (o tocar) una investigación se resalta todo lo que pide y lo que abre
+drawerBody.addEventListener('mouseover', e => { if (tab !== 'investigacion' || drawerBody.__pin) return; const n = e.target.closest('.tnode'); const k = n ? n.dataset.tk : null; if (k !== drawerBody.__hk) { drawerBody.__hk = k; techHover(k); } });
+drawerBody.addEventListener('click', e => { if (tab !== 'investigacion' || e.target.closest('button') || drawerBody.__drag) return; const n = e.target.closest('.ttree .tnode'); if (!n && !e.target.closest('.ttree')) return; const k = n ? n.dataset.tk : null; const same = k && drawerBody.__pin === k; drawerBody.__pin = same ? null : k; drawerBody.__hk = same ? null : k; techHover(drawerBody.__hk); });
+// arrastrar el fondo del árbol con el ratón lo desplaza (en pantallas táctiles ya se desplaza con el dedo)
+drawerBody.addEventListener('pointerdown', e => {
+  if (tab !== 'investigacion' || e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest('button')) return;
+  const w = e.target.closest('.ttwrap'); if (!w) return;
+  const x0 = e.clientX, y0 = e.clientY, sl = w.scrollLeft, st = w.scrollTop; drawerBody.__drag = false;
+  const mv = ev => { const dx = ev.clientX - x0, dy = ev.clientY - y0; if (Math.abs(dx) + Math.abs(dy) > 6) { drawerBody.__drag = true; w.classList.add('drag'); } if (drawerBody.__drag) { w.scrollLeft = sl - dx; w.scrollTop = st - dy; } };
+  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); w.classList.remove('drag'); setTimeout(() => drawerBody.__drag = false, 0); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+});
+window.addEventListener('resize', () => { if (tab === 'investigacion') techLayout(); });
 function techHover(k) {
   const tree = drawerBody.querySelector('.ttree'); if (!tree) return;
   const up = new Set(), down = new Set();
@@ -8421,7 +8543,7 @@ function renderDrawer() {
   document.getElementById('drawerTitle').textContent = titles[tab];
   const keepTop = drawerBody.dataset.tab === tab ? drawerBody.scrollTop : 0; drawerBody.dataset.tab = tab;
   document.body.classList.toggle('tfull', tab === 'investigacion');
-  if (tab === 'investigacion') { const th = techHtml(); if (drawerBody.__th !== th) { const tw = drawerBody.querySelector('.ttwrap'), sl = tw ? tw.scrollLeft : 0; drawerBody.__th = th; drawerBody.innerHTML = th; const tw2 = drawerBody.querySelector('.ttwrap'); if (tw2) tw2.scrollLeft = sl; techLines(); const tl = drawerBody.querySelector('.tlrow'); if (tl) tl.scrollLeft = tl.scrollWidth; } drawerBody.scrollTop = keepTop; return; }
+  if (tab === 'investigacion') { const th = techHtml(); if (drawerBody.__th !== th) { const tw = drawerBody.querySelector('.ttwrap'), sl = tw ? tw.scrollLeft : 0, sT = tw ? tw.scrollTop : 0; drawerBody.__th = th; drawerBody.innerHTML = th; techLayout(); const tw2 = drawerBody.querySelector('.ttwrap'); if (tw2) { tw2.scrollLeft = sl; tw2.scrollTop = sT; } const tl = drawerBody.querySelector('.tlrow'); if (tl) tl.scrollLeft = tl.scrollWidth; } drawerBody.scrollTop = keepTop; return; }
   drawerBody.__th = null;
   drawerBody.innerHTML = tab === 'provincias' ? provsHtml() : tab === 'ranking' ? rankHtml() : tab === 'investigacion' ? techHtml() : tab === 'reinos' ? realmsHtml() : tab === 'mercado' ? marketHtml() : tab === 'ayuda' ? helpHtml() : tab === 'ejercitos' ? armiesHtml() : tab === 'opciones' ? optsHtml() : chronicleHtml();
   if (tab === 'opciones') fillProfile();
