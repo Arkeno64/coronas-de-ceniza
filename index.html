@@ -978,7 +978,7 @@ const RES_C = { grano: '#d9b44a', madera: '#8a6a3e', hierro: '#9aa3a8', oro: '#f
 const STEP = 0.1;          // horas de juego por paso de simulación
 const SEC_PER_HOUR = 30;    // segundos reales por hora de juego a velocidad x1
 const MARCH = 16;          // px de mapa por hora a paso de infantería
-const END_HOUR = 24 * 300;  // 300 días: la victoria por prestigio es la más lenta (ritmo estándar)
+const END_HOUR = 24 * 300;  // 300 días: la victoria por prestigio es la más lenta y la última (ritmo estándar)
 // Ritmo de partida (Emiliano 2026-12-06): rápida, estándar o eterna. t multiplica tiempos de obras, reclutas e investigación; inc la producción
 const PACES = {
   rapida:   { n: 'Rápida', t: 0.35, inc: 1.8, end: 60, d: 'Obras, reclutas e investigación casi 3 veces más rápidas. Ingresos ×1,8.' },
@@ -996,9 +996,19 @@ const DIFS = {
 const difOf = () => (state && state.opt && (!state.opt.mode || state.opt.mode === 'single') && DIFS[state.opt.dif]) || DIFS.medio;
 const difAI = f => f !== 'neutral' && !isHuman(f) ? difOf() : DIFS.medio;
 const endHour = () => paceOf().end * 24;
-const PRESTIGE_LEAD = 1.25;  // y la más difícil: hay que superar al segundo por un 25 %
-// pasado el día final, la ventaja que se pide baja hasta 0 en un 10 % más de días (300 → día 330), así la partida siempre termina
-const prestigeLead = () => 1 + (PRESTIGE_LEAD - 1) * Math.max(0, 1 - (state.time - endHour()) / (endHour() * 0.1));
+// Prestigio (Emiliano 2026-12-14): la victoria más difícil y la última opción. Solo desde el día final y hay que superar al segundo por un 50 %
+const PRESTIGE_LEAD = 1.5, PRESTIGE_FADE = 0.2;
+// pasado el día final, la ventaja que se pide baja hasta 0 en un 20 % más de días (300 → día 360), así la partida siempre termina
+const prestigeLead = () => 1 + (PRESTIGE_LEAD - 1) * Math.max(0, 1 - (state.time - endHour()) / (endHour() * PRESTIGE_FADE));
+const prestigeLeadPct = () => Math.round((prestigeLead() - 1) * 100);
+// desde el 85 % de los días (día 255 de 300) los reinos de la IA se vuelven contra el primero del ranking: ganar por prestigio es resistirlos a todos
+const PRESTIGE_HUNT = 0.85;
+function prestigeTop() {
+  if (!state.time || state.time < endHour() * PRESTIGE_HUNT || (state.won || []).includes('prestigio')) return null;
+  const r = ranking(); if (!r[1]) return null;
+  if (state.prTop !== r[0].f) { state.prTop = r[0].f; if (isHuman(r[0].f)) addLog('Eres el reino de más prestigio y la estación de guerra se acaba: los demás reinos se vuelven contra ti.', 'bad', r[0].f); }
+  return r[0].f;
+}
 
 const F = {
   aldric:  { name: 'Casa Aldric', race: 'marcas', people: 'Hombres de las Marcas', rgb: [42, 78, 140], adv: '+25 % grano y caballería un 30 % más barata.', diff: 'Dificultad: media. Corazón de Valdmora, rodeado de vecinos.' },
@@ -3051,6 +3061,7 @@ function diplomacyTick() {
   const freeLeft = owned('neutral').length;
   state.proposals = state.proposals.filter(p => state.time - p.t < 12);
   const ais = FIDS.filter(f => !isHuman(f) && f !== 'umbral' && state.factions[f].alive);
+  const top = prestigeTop();
   for (const a of ais) {
     for (const b of FIDS) {
       if (b === a || b === 'umbral' || !state.factions[b].alive) continue;
@@ -3065,6 +3076,7 @@ function diplomacyTick() {
         if (PA.vulture && busyB) { thr *= 0.75; pr *= 3; }
         if (PA.valc && P(VALCORONA).owner === b) { thr *= 0.85; pr *= 2; }
         if (objFoe(a, b)) { thr *= 0.85; pr *= 2.5; } // persigue su objetivo secreto
+        if (b === top) { thr *= 0.85; pr *= 2; } // al final de la estación de guerra, todos contra el de más prestigio
         const allyAtWar = FIDS.some(g => g !== a && g !== b && state.factions[g].alive && rel(a, g).st === 'alianza' && rel(g, b).st === 'guerra');
         if (PA.joins) pr *= allyAtWar ? 6 : 0.2;
         if (PA.crusade) pr *= 0.4;
@@ -9067,10 +9079,10 @@ function rankHtml() {
   h += `<h4>Tus caminos a la victoria</h4>${state.won && state.won.length ? `<p class="hint">Ya ganaste por: ${state.won.map(w => PATH_N[w] || w).join(', ')} ✓</p>` : ''}
   ${bar(caps.filter(p => p.owner === me).length, caps.length, 'Conquista: toma todas las capitales')}
   ${me === 'umbral' ? bar(owned(me).length, Math.ceil(N * UMBRAL_PCT), 'Ceniza: domina el 35 % del mapa') : bar(owned(me).length, Math.ceil(N * coronaPct(me)), `Corona: Valcorona ${P(VALCORONA).owner === me ? '✓' : '✗'} y el ${Math.round(coronaPct(me) * 100)} % de las provincias`)}
-  ${bar(Math.min(paceOf().end, d), paceOf().end, `Prestigio: desde el día ${paceOf().end}, ser el primero con un 25 % más que el segundo (vas ${r.findIndex(x => x.f === me) + 1}.º)`)}
+  ${bar(Math.min(paceOf().end, d), paceOf().end, `Prestigio (último recurso): desde el día ${paceOf().end}, ser el primero con un ${prestigeLeadPct()} % más que el segundo (vas ${r.findIndex(x => x.f === me) + 1}.º)`)}
   ${objRankHtml()}
   ${window.ONLINE ? '<div id="globalRank"><p class="hint">Cargando ranking global…</p></div>' : ''}
-  <p class="hint">Si la Hueste de Umbral llega al 35 % del mapa, pierden todos. El prestigio suma provincias, ciudades, capitales, Valcorona, edificios, investigaciones y ejército.</p>`;
+  <p class="hint">Si la Hueste de Umbral llega al 35 % del mapa, pierden todos. El prestigio suma provincias, ciudades, capitales, Valcorona, edificios, investigaciones y ejército. Desde el día ${Math.ceil(paceOf().end * PRESTIGE_HUNT)} los demás reinos van a por el primero del ranking.</p>`;
   return h;
 }
 function realmsHtml() {
