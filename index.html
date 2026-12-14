@@ -18,7 +18,7 @@
 <meta name="twitter:description" content="Elige un reino, conquista provincias y reclama el Trono de Sal. Gratis, sin descargas.">
 <meta name="twitter:image" content="https://valdmora.com/img/valdmora-compartir.jpg">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://valdmora.com/#web","url":"https://valdmora.com/","name":"Valdmora","inLanguage":"es","publisher":{"@id":"https://valdmora.com/#yumio"}},{"@type":"Organization","@id":"https://valdmora.com/#yumio","name":"Yumio Games","url":"https://yumiodesign.com"},{"@type":["VideoGame","WebApplication"],"@id":"https://valdmora.com/#game","name":"Valdmora","url":"https://valdmora.com/","description":"Juego de gran estrategia de fantasía medieval en el navegador: elige un reino, conquista provincias, forja alianzas y reclama el Trono de Sal, en tiempo real o por turnos, solo o con amigos.","image":"https://valdmora.com/img/valdmora-compartir.jpg","screenshot":"https://valdmora.com/img/valdmora-partida.webp","inLanguage":"es","genre":["Estrategia","Gran estrategia","Fantasía medieval"],"gamePlatform":["Navegador web","PC","Móvil"],"applicationCategory":"GameApplication","operatingSystem":"Web, Windows, macOS, Linux, Android, iOS","playMode":["SinglePlayer","MultiPlayer"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","availability":"https://schema.org/InStock"},"author":{"@id":"https://valdmora.com/#yumio"},"publisher":{"@id":"https://valdmora.com/#yumio"}}]}</script>
-<script>var VALD_VER="v164";</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
+<script>var VALD_VER="v166";</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
 window.PWA = (() => {
   let prompt = null;
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -618,7 +618,8 @@ img.bimg{border-radius:50%;object-fit:cover;filter:drop-shadow(0 2px 3px rgba(0,
 .cwtab small{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:rgba(232,192,106,.2);color:var(--gold);font-size:11px;display:inline-grid;place-items:center}
 .cwtab.on{background:linear-gradient(#6a5030,#3a2a18);border-color:var(--gold);color:#fff3d6;box-shadow:0 0 10px rgba(232,192,106,.25)}
 .cwtab:disabled{opacity:.4;cursor:not-allowed}
-.cwauto{margin-left:auto;font-weight:600;font-size:12px}.cwauto.on{border-color:var(--gold);color:var(--gold)}
+.cwaw{position:relative;margin-left:auto}.cwauto{font-weight:600;font-size:12px;white-space:nowrap}.cwauto .cwck{display:none}@media (max-width:700px){.cwauto{padding:0 9px}.cwauto .cwfn{display:none}.cwauto .cwck{display:inline}}.cwauto.on{border-color:var(--gold);color:var(--gold)}.cwcar{font-style:normal;font-size:10px;opacity:.8;transition:transform .15s}.cwauto.open .cwcar{transform:rotate(180deg)}
+.cwamenu{position:absolute;right:0;top:calc(100% + 5px);z-index:30;width:max-content;max-width:min(340px,92vw);display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--gold);border-radius:8px;background:#1c1610;box-shadow:0 8px 24px rgba(0,0,0,.6)}.afb.wide{width:100%;height:28px}
 .cwautobar{display:flex;flex-direction:column;gap:5px;margin:6px 0 8px;padding:7px 8px;border:1px solid var(--gold-dim);border-radius:7px;background:rgba(232,192,106,.06)}
 .afrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px}.afrow>span{font-size:11.5px;color:var(--parch-dim);min-width:52px}
 .pall .afrow{flex:1 1 100%}
@@ -8285,7 +8286,7 @@ function renderBar() {
   { const r = ranking(), i = r.findIndex(x => x.f === me); const rb = document.getElementById('rankBadge'); if (rb) rb.innerHTML = `<span class="star">★</span><b>${i + 1}.º</b><small>${r[i] ? r[i].pts : 0} prestigio · 1.º ${esc(F[r[0].f].name.split(' ').pop())}</small>`;  // las notificaciones van siempre debajo del ranking
     tutRender(); objRender(); tutPulse(); tipsCheck(); conqRender(); const tu = document.getElementById('tut'), ob = document.getElementById('obj');
     if (tu && !tu.hidden && tu.offsetParent && rb && rb.offsetHeight) { const t = Math.round(rb.getBoundingClientRect().bottom - tu.offsetParent.getBoundingClientRect().top + 8) + 'px'; if (tu.style.top !== t) tu.style.top = t; }
-    if (ob && !ob.hidden && ob.offsetParent && rb && rb.offsetHeight) { const R = rb.getBoundingClientRect(), Q = ob.offsetParent.getBoundingClientRect(), t = Math.round(R.top - Q.top + (R.height - ob.offsetHeight) / 2) + 'px', l = Math.round(R.right - Q.left + 8) + 'px'; if (ob.style.top !== t) ob.style.top = t; if (ob.style.left !== l) ob.style.left = l; }
+    if (ob && !ob.hidden && ob.offsetParent && rb && rb.offsetHeight) { const R = rb.getBoundingClientRect(), Q = ob.offsetParent.getBoundingClientRect(), t = Math.round(R.top - Q.top + (R.height - ob.offsetHeight) / 2) + 'px', l = Math.round(R.right - Q.left + 20) + 'px'; if (ob.style.top !== t) ob.style.top = t; if (ob.style.left !== l) ob.style.left = l; }
     const above = tu && !tu.hidden && tu.offsetHeight ? tu : rb;
     const fd = document.getElementById('feed'); if (above && fd && above.offsetHeight) { const t = Math.round(above.getBoundingClientRect().bottom - fd.offsetParent.getBoundingClientRect().top + 8) + 'px'; if (fd.style.top !== t) fd.style.setProperty('top', t, 'important'); } }
   { const tb = document.querySelector('#rail button[data-tab="investigacion"]'); if (tb) { const idle = canStudy(state.factions[me]); tb.classList.toggle('nudge', idle); tb.title = idle ? 'Investigación · sin estudio en curso, mira la sugerencia' : 'Investigación'; } }
@@ -8498,8 +8499,12 @@ const AUTO_TIP = { equ: 'Equilibrado: economía primero, murallas y tropas solo 
 const RES_TIP = { baja: 'Reserva baja: gasta casi todo (deja 10 de cada recurso)', media: 'Reserva media: deja 40 de cada recurso', alta: 'Reserva alta: deja 120 de cada recurso para tus propias órdenes' };
 function autoFocusBtns(p, cls = '') { const v = p.autoF || 'equ'; return Object.keys(AUTO_F).map(k => `<button class="afb${cls}${v === k ? ' on' : ''}" data-act="autof" data-p="${p.id}" data-v="${k}" title="${AUTO_TIP[k]}">${AUTO_F[k]}</button>`).join(''); }
 function autoResBtns() { const fs = state.factions[state.player], v = fs.autoRes || 'media', tr = fs.autoTrade !== false; return Object.keys(AUTO_RES).map(k => `<button class="afb${v === k ? ' on' : ''}" data-act="autores" data-v="${k}" title="${RES_TIP[k]}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('') + `<button class="afb${tr ? ' on' : ''}" data-act="autotrade" data-on="${tr ? 0 : 1}" title="Si a una obra le falta un recurso, lo compra en el mercado con lo que te sobra mucho (más de ${AUTO_SURPLUS})">Comerciar excedentes${tr ? ' ✓' : ''}</button>`; }
-function autoBar(p) {
-  return `<div class="cwautobar"><div class="afrow"><span>Enfoque</span>${autoFocusBtns(p)}</div><div class="afrow"><span>Reserva</span>${autoResBtns()}</div><div class="afwhy">${ico('gear')}${esc(p.autoWhy || 'Revisando qué hacer…')}</div></div>`;
+// desplegable del botón Auto (Emiliano 2026-12-14: la barra fija quitaba sitio para reclutar; la reserva queda en Provincias)
+let autoMenu = -1;
+function autoBtn(p) {
+  const open = autoMenu === p.id;
+  const menu = open ? `<div class="cwamenu"><button class="afb wide${p.auto ? '' : ' on'}" data-act="toggleauto">${p.auto ? 'Desactivar' : 'Activar'}</button><div class="afrow">${autoFocusBtns(p)}</div>${p.auto ? `<div class="afwhy">${ico('gear')}${esc(p.autoWhy || 'Revisando qué hacer…')}</div>` : ''}</div>` : '';
+  return `<span class="cwaw"><button class="cwauto${p.auto ? ' on' : ''}${open ? ' open' : ''}" data-act="automenu" title="Gestión automática: construye y recluta solo según el enfoque que elijas">${ico('gear')}Auto${p.auto ? `<span class="cwfn">: ${AUTO_F[p.autoF || 'equ']}</span><span class="cwck"> ✓</span>` : ''}<i class="cwcar">▾</i></button>${menu}</span>`;
 }
 function cityWork(p) {
   const me = state.player, fs = state.factions[me], ps = popSpeed(p);
@@ -8538,7 +8543,7 @@ function cityWork(p) {
   const queue = p.queue.length ? `<div class="cwq">${p.queue.map((q, i) => { const nm = q.kind === 'unit' ? `${U[q.t].n} ×${q.n}` : q.rep ? `${BLD[q.k].n}: reparar → ${q.rep}` : `${BLD[q.k].n}${BLD[q.k].max > 1 ? ' ' + (bLvl(p, q.k) + 1) : ''}`; const pc = i === 0 ? Math.round((1 - q.left / q.total) * 100) : 0;
     return `<div class="cwqi${i ? ' wait' : ''}"><span class="cwqic">${q.kind === 'unit' ? ico(q.t) : bIco(q.k, bLvl(p, q.k) + 1)}</span><span class="cwqt"><b>${nm}</b><small>${i === 0 ? fmtH(q.left) : 'en espera'}</small><i style="width:${pc}%"></i></span><button class="cwx" data-act="unq" data-i="${i}" title="Cancelar y recuperar los recursos">✕</button></div>`; }).join('')}</div>` : `<div class="cwq empty">Cola vacía: elige una obra o una tropa.</div>`;
   const tabs = `<div class="cwtabs"><button class="cwtab${cityTab === 'build' ? ' on' : ''}" data-act="ctab" data-t="build">${ico('hammer')}Construir <small>${avail.filter(a => a.ok).length}</small></button><button class="cwtab${cityTab === 'rec' ? ' on' : ''}" data-act="ctab" data-t="rec" ${canAnyRec ? '' : 'disabled title="Esta provincia no tiene cuartel ni astillero"'}>${ico('lan')}Reclutar</button>
-    <button class="cwauto${p.auto ? ' on' : ''}" data-act="toggleauto" title="Gestión automática: construye y recluta solo según el enfoque que elijas">${ico('gear')}Auto${p.auto ? ' ✓' : ''}</button></div>${p.auto ? autoBar(p) : ''}`;
+    ${autoBtn(p)}</div>`;
   let body;
   if (cityTab === 'rec') body = `<div class="cwqty">Cantidad ${[1, 5, 10].map(n => `<button class="${recQty === n ? 'on' : ''}" data-act="rqty" data-n="${n}">${n}</button>`).join('')}<button class="${recQty === 'max' ? 'on' : ''}" data-act="rqty" data-n="max">Máx</button></div><div class="cwgrid">${recs.join('')}</div>`;
   else body = `<div class="cwgrid">${avail.map(a => a.h).join('')}${locked.join('')}</div>${!canAnyRec ? `<p class="hint">${isCity(p) ? 'Construye un cuartel para reclutar aquí' : `Solo las ciudades tienen cuartel (1 ciudad cada ${PROV_PER_CITY} provincias)`}${p.coast && !p.b.puerto ? ', o un astillero para botar barcos' : ''}.</p>` : ''}`;
@@ -8984,6 +8989,7 @@ selEl.addEventListener('touchmove', () => { selScrollT = performance.now(); }, {
 // rueda del ratón: desplaza en horizontal la barra de construcción
 selEl.addEventListener('wheel', e => { const c = e.target.closest('.cmds'); if (!c || c.scrollWidth <= c.clientWidth) return; e.preventDefault(); c.scrollLeft += (Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: false });
 window.addEventListener('pointerup', () => setTimeout(() => panelPress = false, 0));
+document.addEventListener('pointerdown', ev => { if (autoMenu >= 0 && !(ev.target.closest && ev.target.closest('.cwaw'))) { autoMenu = -1; if (typeof renderSel === 'function') renderSel(); } }, true);
 document.addEventListener('click', ev => {
   const b = ev.target.closest('#sel button[data-act], #drawer button[data-act], #drawer input[data-act]'); if (!b || !playing) return;
   const act = b.dataset.act, me = state.player;
@@ -8995,6 +9001,7 @@ document.addEventListener('click', ev => {
   if (act === 'chron') { chronView = b.dataset.v; renderDrawer(); return; }
   if (act === 'gobattle') { const bt = (state.battles || []).find(x => x.id === +b.dataset.id); if (bt) { cam.z = Math.max(cam.z, 1.3); centerOn(bt.x, bt.y); } return; }
   if (act === 'ctab') { cityTab = b.dataset.t; renderSel(); return; }
+  if (act === 'automenu') { autoMenu = autoMenu === bp.id ? -1 : bp.id; renderSel(); return; }
   if (act === 'rqty') { recQty = b.dataset.n === 'max' ? 'max' : +b.dataset.n; renderSel(); return; }
   if (act === 'rename' && a) { const h = b.closest('h2'); if (!h || h.querySelector('input')) return; const inp = document.createElement('input'); inp.className = 'aninp'; inp.maxLength = 32; inp.value = armyName(a); h.innerHTML = ''; h.appendChild(inp); inp.focus(); inp.select();
     let done = false; const fin = ok => { if (done) return; done = true; inp.classList.remove('aninp'); if (ok && inp.value.trim() && inp.value.trim() !== a.name) cmd({ k: 'rename', a: a.id, n: inp.value }); renderPanel(); };
@@ -9009,7 +9016,7 @@ document.addEventListener('click', ev => {
   if (act === 'autoall') cmd({ k: 'autoall', on: b.dataset.on === '1' });
   if (act === 'goprov') { selProv = bp.id; selArmy = -1; centerOn(bp.x, bp.y); tintDirty = true; if (innerWidth < 700) { tab = ''; } }
   if (act === 'toggleauto') cmd({ k: 'auto', p: bp.id, on: !bp.auto });
-  if (act === 'autof') cmd({ k: 'autof', p: bp.id, v: b.dataset.v });
+  if (act === 'autof') { cmd({ k: 'autof', p: bp.id, v: b.dataset.v }); if (!bp.auto && b.closest('.cwamenu')) cmd({ k: 'auto', p: bp.id, on: true }); }
   if (act === 'autores') cmd({ k: 'autores', v: b.dataset.v });
   if (act === 'autotrade') cmd({ k: 'autotrade', on: b.dataset.on === '1' });
   if (act === 'selarmy') { selGroup = []; selArmy = +b.dataset.id; pendingWar = null; const x = state.armies.find(y => y.id === selArmy); if (x) { const [px, py] = dpos(x); centerOn(px, py); } if (innerWidth < 700) tab = ''; }
