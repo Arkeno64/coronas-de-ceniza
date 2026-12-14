@@ -1695,8 +1695,8 @@ const BLD = {
   coloso:  { n: 'Coloso de Bronce', max: 1, wonder: true, wreq: { b: 'mercado', l: 4, t: 'gremios' }, d: 'Maravilla: +30 % de oro en todo el reino. Pide mercado nivel 4 en la ciudad y Gremios', cost: () => ({ piedra: 350, hierro: 300, oro: 400 }), time: () => 70 },
   bastion: { n: 'Bastión Eterno', max: 1, wonder: true, wreq: { b: 'muro', l: 4, t: 'mamp' }, d: 'Maravilla: todas tus murallas defienden un 25 % más. Pide murallas nivel 4 en la ciudad y Mampostería', cost: () => ({ piedra: 550, hierro: 200, oro: 350 }), time: () => 70 },
 };
-// maravillas: solo en ciudades con 20 mil habitantes o más (antes 15), una por ciudad y dos por reino
-const WONDERS = Object.keys(BLD).filter(k => BLD[k].wonder), WONDER_POP = 20, WONDER_MAX = 2, SUPER_POP = 15; // súper obras siguen en 15 mil
+// maravillas: solo en ciudades con 20 mil habitantes o más (antes 15), una por ciudad y cuatro por reino (Emiliano 2026-12-14: antes 2)
+const WONDERS = Object.keys(BLD).filter(k => BLD[k].wonder), WONDER_POP = 20, WONDER_MAX = 4, SUPER_POP = 15; // súper obras siguen en 15 mil
 // valor de una provincia para quien la tenga: producción, población, ciudad y obras (para decidir qué conquistar)
 const WORTH_W = { oro: 1, grano: 0.7, madera: 0.8, hierro: 1.1, piedra: 0.9 };
 function worthParts(p) {
@@ -3022,7 +3022,7 @@ const frontier = (p, f) => GEO.adj[p.id].some(n => n < NL && !P(n).sea && P(n).o
 // obras posibles en una provincia en automático, con puntaje (más alto = más urgente)
 function autoOptions(f, p, mine) {
   const d = day(), th = threatOn(p, f), city = isCity(p), dep = DEPOSITS[p.id] ? 1 : 0, fr = frontier(p, f), fx = AUTO_FX[p.autoF] || {}, opts = [];
-  const add = (k, sc) => { if (!BLD[k] || sc <= 0) return; const c = buildCost(p, k); if (!c) return; const m = (BLD[k].wonder ? fx.wonder : fx[k]) || 1; opts.push({ p, k, c, sc: sc * m }); };
+  const add = (k, sc) => { if (!BLD[k] || BLD[k].wonder || sc <= 0) return; /* las maravillas las decide siempre el jugador (Emiliano 2026-12-14) */ const c = buildCost(p, k); if (!c) return; const m = (BLD[k].wonder ? fx.wonder : fx[k]) || 1; opts.push({ p, k, c, sc: sc * m }); };
   const l = k => bLvl(p, k);
   add('prod', (city ? 3 : 2) + dep * 0.8 - l('prod') * 0.3);
   add('mercado', 2.4 - l('mercado') * 0.4);
@@ -3034,7 +3034,6 @@ function autoOptions(f, p, mine) {
   add('atalaya', fr ? 1 : 0);
   add('hospital', (th >= 3 ? 0.9 : 0.5) - l('hospital') * 0.12);
   if (p.coast) { const yards = mine.filter(q => q.b.puerto).length; add('puerto', (!l('puerto') ? (yards ? 0.3 : 1.8) : 0.6 - l('puerto') * 0.1) + (p.trait === 'puerto' ? 0.8 : 0) + (RACE(f) === 'myrr' ? 0.4 : 0)); }
-  for (const w of WONDERS) add(w, d > 6 ? 1.5 : 0);
   add('supermuro', d > 5 ? 1.4 : 0); add('supercuartel', d > 5 ? 1.3 : 0); add('superastillero', d > 5 && p.coast ? 1.3 : 0);
   return opts;
 }
@@ -8131,7 +8130,7 @@ function htRows(rows, cols) { return rows.length ? `<table class="ht-t">${cols ?
 function bldTipHtml(p, k) {
   const me = state.player, fs = state.factions[me], B = BLD[k]; if (!B || !p) return '';
   const lv = bLvl(p, k), c = buildCost(p, k), ps = popSpeed(p), q = queuedBuild(p, k);
-  const kind = B.wonder ? 'Maravilla · 1 por ciudad, 2 por reino' : B.capSuper ? 'Súper obra · solo en la capital' : B.village ? 'Solo en aldeas' : B.city ? 'Solo en ciudades' : 'Cualquier provincia';
+  const kind = B.wonder ? `Maravilla · 1 por ciudad, ${WONDER_MAX} por reino` : B.capSuper ? 'Súper obra · solo en la capital' : B.village ? 'Solo en aldeas' : B.city ? 'Solo en ciudades' : 'Cualquier provincia';
   const lvTxt = B.max > 1 ? (lv >= B.max ? `Nivel ${lv} (máximo)` : `Nivel ${lv} → ${lv + 1} de ${B.max}`) : (lv ? 'Construido' : '');
   let h = `<div class="ht-h"><span class="ht-ic">${bIco(k, Math.min(lv + 1, B.max))}</span><span><b>${B.n}</b><small>${[lvTxt, kind].filter(Boolean).join(' · ')}</small></span></div>`;
   h += `<p class="ht-d">${esc(B.d)}.</p>`;
@@ -8215,7 +8214,7 @@ document.addEventListener('click', e => { if (HT.eat) { HT.eat = false; e.preven
 document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('[data-tip]')) e.preventDefault(); }, true);
 document.addEventListener('wheel', () => { if (HT.key) htHide(); }, { passive: true, capture: true });
 // barra de la gestión automática: enfoque, reserva y qué está haciendo
-const AUTO_TIP = { equ: 'Equilibrado: economía primero, murallas y tropas solo ante amenazas', eco: 'Economía: granjas, mercados, ciudades y maravillas', def: 'Defensa: murallas, atalayas y guarnición de lanceros y arqueros en la frontera', mil: 'Militar: cuarteles y establos, y mantiene un ejército listo en la provincia' };
+const AUTO_TIP = { equ: 'Equilibrado: economía primero, murallas y tropas solo ante amenazas', eco: 'Economía: granjas, mercados y ciudades (las maravillas las eliges tú)', def: 'Defensa: murallas, atalayas y guarnición de lanceros y arqueros en la frontera', mil: 'Militar: cuarteles y establos, y mantiene un ejército listo en la provincia' };
 const RES_TIP = { baja: 'Reserva baja: gasta casi todo (deja 10 de cada recurso)', media: 'Reserva media: deja 40 de cada recurso', alta: 'Reserva alta: deja 120 de cada recurso para tus propias órdenes' };
 function autoFocusBtns(p, cls = '') { const v = p.autoF || 'equ'; return Object.keys(AUTO_F).map(k => `<button class="afb${cls}${v === k ? ' on' : ''}" data-act="autof" data-p="${p.id}" data-v="${k}" title="${AUTO_TIP[k]}">${AUTO_F[k]}</button>`).join(''); }
 function autoResBtns() { const fs = state.factions[state.player], v = fs.autoRes || 'media', tr = fs.autoTrade !== false; return Object.keys(AUTO_RES).map(k => `<button class="afb${v === k ? ' on' : ''}" data-act="autores" data-v="${k}" title="${RES_TIP[k]}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('') + `<button class="afb${tr ? ' on' : ''}" data-act="autotrade" data-on="${tr ? 0 : 1}" title="Si a una obra le falta un recurso, lo compra en el mercado con lo que te sobra mucho (más de ${AUTO_SURPLUS})">Comerciar excedentes${tr ? ' ✓' : ''}</button>`; }
