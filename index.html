@@ -1037,6 +1037,8 @@ const PUEBLOS = {
 };
 // Pueblos publicados: solo los que ya tienen su arte propio (Emiliano 2026-12-12: "solo los trolls"). Los demás siguen definidos para partidas guardadas y se suman a medida que llegue su arte.
 const PB_LIVE = ['troll', 'gigante', 'hada', 'centauro', 'triton'];
+// nombre de un reino aunque sea un pueblo que no está cargado ahora (partida guardada con trolls, hadas…: el menú no debe romperse)
+const fName = f => (F[f] || PUEBLOS[f] || {}).name || f;
 const PIDS = Object.keys(PUEBLOS).filter(p => PB_LIVE.includes(p));
 const F_BASE = {}; for (const f in F) F_BASE[f] = { ...F[f] };
 const RACE0 = f => F_BASE[f] ? F_BASE[f].race : ''; // pueblo original de la tierra (para generar el mapa siempre igual)
@@ -6964,7 +6966,7 @@ function swords(c, x, y, r) {
   c.restore();
 }
 const dominant = u => landN(u) >= 0.5 ? LANDU.reduce((a, b) => u[b] > u[a] ? b : a, 'lan') : SHIPU.reduce((a, b) => u[b] > u[a] ? b : a, 'tra');
-const fcol = (f, a = 1) => { const c = f === 'neutral' ? [120, 100, 74] : F[f].rgb; return `rgba(${c[0]},${c[1]},${c[2]},${a})`; };
+const fcol = (f, a = 1) => { const c = f === 'neutral' ? [120, 100, 74] : (F[f] || PUEBLOS[f] || { rgb: [120, 100, 74] }).rgb; return `rgba(${c[0]},${c[1]},${c[2]},${a})`; };
 
 // textos con borde cacheados como imagen: strokeText es muy lento cuando hay muchas etiquetas
 const LBL = new Map();
@@ -9295,7 +9297,7 @@ function showStart() {
   if (saved && saved === state && window.ONLINE && window.ONLINE.saveNow) { save(); window.ONLINE.saveNow(state); } // al abrir el menú se sube la partida
   const items = [
     inMP && ['mpBackBtn', 'Volver a la partida', 'Tu partida multijugador sigue en curso'],
-    saved && ['contBtn', 'Continuar', `${F[saved.player].name} · ${clockStr(saved.time)}`],
+    saved && ['contBtn', 'Continuar', `${fName(saved.player)} · ${clockStr(saved.time)}`],
     ['startBtn', 'Nueva partida', 'Elige tu reino y las reglas del mundo', 1],
     window.MP && ['mpBtn', 'Multijugador', 'En vivo o por turnos, con amigos'],
     window.ONLINE && ['rankBtn', 'Ranking', 'Los mejores jugadores de Valdmora', 1],
@@ -9326,24 +9328,24 @@ function showStart() {
     const box = ov.querySelector('#mmGames'); if (!box) return;
     const chip = (cls, f, title, sub, attrs) => `<button class="mmgame${cls}" ${attrs}><span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span><span><b>${esc(title)}</b><small>${esc(sub)}</small></span></button>`;
     const xDrop = (k, v) => `<span class="mmdrop" role="button" tabindex="0" title="Abandonar y borrar esta partida" data-${k}="${esc(v)}">×</span></button>`;
-    let html = saved && !inMP ? chip('', saved.player, F[saved.player].name, 'Un jugador' + (saved.opt && saved.opt.sp === 'turns' ? ' por turnos' : '') + ' · ' + clockStr(saved.time), 'data-g="single"').replace('</button>', xDrop('drop-local', saved.gid || 'main')) : '';
+    let html = saved && !inMP ? chip('', saved.player, fName(saved.player), 'Un jugador' + (saved.opt && saved.opt.sp === 'turns' ? ' por turnos' : '') + ' · ' + clockStr(saved.time), 'data-g="single"').replace('</button>', xDrop('drop-local', saved.gid || 'main')) : '';
     let list = []; try { if (window.MP && window.MP.myGames) list = await window.MP.myGames(); } catch (e) { }
     // partidas guardadas en tu cuenta (Emiliano 2026-12-08): sigue en el celular lo que empezaste en la compu y al revés
     let cloud = []; try { if (window.ONLINE && window.ONLINE.cloudList && await window.ONLINE.ready()) cloud = await window.ONLINE.cloudList(); } catch (e) { }
     if (!document.body.contains(box)) return;
-    cloud = cloud.filter(g => F[g.faction] && window.ONLINE.isNewer(g, saved) && !(window.ONLINE.isDropped && window.ONLINE.isDropped(g.gid)));
+    cloud = cloud.filter(g => (F[g.faction] || PUEBLOS[g.faction]) && window.ONLINE.isNewer(g, saved) && !(window.ONLINE.isDropped && window.ONLINE.isDropped(g.gid)));
     const same = saved && cloud.find(g => g.gid === saved.gid);
     if (same) { // la misma partida avanzó en otro dispositivo: «Continuar» carga la de la nube
-      html = ''; const c = ov.querySelector('#contBtn'); if (c) { c.dataset.cloud = same.gid; const sm = c.querySelector('small'); if (sm) sm.textContent = `· ${F[same.faction].name} · ${clockStr(same.game_time || 0)} · desde tu ${same.device_name || 'otro dispositivo'}`; }
+      html = ''; const c = ov.querySelector('#contBtn'); if (c) { c.dataset.cloud = same.gid; const sm = c.querySelector('small'); if (sm) sm.textContent = `· ${fName(same.faction)} · ${clockStr(same.game_time || 0)} · desde tu ${same.device_name || 'otro dispositivo'}`; }
     } else if (!saved && cloud.length && !inMP) { // sin partida en este dispositivo: «Continuar» con la más reciente de la nube
       const g = cloud[0], nav = ov.querySelector('.mmlist'), b = document.createElement('button');
-      b.className = 'mmbtn prime'; b.id = 'contBtn'; b.dataset.cloud = g.gid; b.innerHTML = `<b>Continuar</b><small>· ${esc(F[g.faction].name)} · ${esc(clockStr(g.game_time || 0))}</small>`;
+      b.className = 'mmbtn prime'; b.id = 'contBtn'; b.dataset.cloud = g.gid; b.innerHTML = `<b>Continuar</b><small>· ${esc(fName(g.faction))} · ${esc(clockStr(g.game_time || 0))}</small>`;
       nav.querySelectorAll('.mmbtn.prime').forEach(x => x.classList.remove('prime')); nav.prepend(b);
       b.addEventListener('mouseenter', () => b.focus({ preventScroll: true })); b.addEventListener('click', () => { SND.play('click'); window.ONLINE.loadCloud(g.gid); });
       if (!ov.querySelector('#acctBox input:focus')) b.focus({ preventScroll: true });
     }
     const ago = t => { const m = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 60000)); return m < 1 ? 'recién' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`; };
-    html += cloud.slice(0, 5).map(g => chip(' cloud', g.faction, F[g.faction].name + (g.sp === 'turns' ? ' (turnos)' : ''), `Nube${g.device_name ? ' · ' + g.device_name : ''} · día ${Math.floor((g.game_time || 0) / 24) + 1} · ${ago(g.updated_at)}`, `data-cg="${esc(g.gid)}"`).replace('</button>', `<span class="mmdrop" role="button" tabindex="0" title="Borrar esta partida de tu cuenta" data-drop="${esc(g.gid)}">×</span></button>`)).join('');
+    html += cloud.slice(0, 5).map(g => chip(' cloud', g.faction, fName(g.faction) + (g.sp === 'turns' ? ' (turnos)' : ''), `Nube${g.device_name ? ' · ' + g.device_name : ''} · día ${Math.floor((g.game_time || 0) / 24) + 1} · ${ago(g.updated_at)}`, `data-cg="${esc(g.gid)}"`).replace('</button>', `<span class="mmdrop" role="button" tabindex="0" title="Borrar esta partida de tu cuenta" data-drop="${esc(g.gid)}">×</span></button>`)).join('');
     html += list.map(({ g, fac, myTurn }) => chip(myTurn ? ' turn' : '', fac, F[fac].name, `Sala ${g.code} · turno ${g.turn + 1} · ${myTurn ? 'te toca' : 'esperando'}`, `data-g="${esc(g.id)}"`).replace('</button>', window.MP.abandon ? xDrop('drop-mp', g.id) : '</button>')).join('');
     if (!html) return;
     box.innerHTML = `<h4>Tus partidas</h4><div class="mmgrow">${html}</div>`; box.hidden = false;
@@ -9821,7 +9823,7 @@ function start(data) {
       window.addEventListener('resize', () => { resize(); });
       const restored = hotSt && hotSt.provs.length === SEEDS.length ? hotSt : null;
       if (restored) { state = restored; playing = true; camHome(); renderAll(); }
-      else { newGame('aldric'); state.speed = 0; renderAll(); showStart(); }
+      else { newGame('aldric'); state.speed = 0; renderAll(); try { showStart(); } catch (e) { console.error(e); bootDone(); toast('No se pudo abrir el menú: ' + (e && e.message ? e.message : e) + '. Mandale una captura a Claude.', 'bad'); } }
       requestAnimationFrame(frame);
     });
   }, 30);
