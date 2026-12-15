@@ -1,0 +1,25 @@
+{
+  "name": "valdmora-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Valdmora para Android e iOS (Capacitor)",
+  "scripts": {
+    "prepare-web": "node ../prepare.mjs www",
+    "icons": "capacitor-assets generate --iconBackgroundColor '#1d1610' --iconBackgroundColorDark '#1d1610' --splashBackgroundColor '#1d1610' --splashBackgroundColorDark '#1d1610'",
+    "sync": "npm run prepare-web && cap sync",
+    "android:add": "npm run prepare-web && cap add android && npm run icons -- --android",
+    "ios:add": "npm run prepare-web && cap add ios && npm run icons -- --ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.0",
+    "@capacitor/core": "^9.1.0",
+    "@capacitor/ios": "^9.1.0",
+    "@capacitor/splash-screen": "^9.0.0",
+    "@capacitor/status-bar": "^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.1.0",
+    "@supabase/supabase-js": "2.45.4"
+  }
+}

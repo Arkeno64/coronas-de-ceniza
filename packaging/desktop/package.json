@@ -1,0 +1,116 @@
+{
+  "name": "valdmora",
+  "productName": "Valdmora",
+  "version": "0.1.0",
+  "description": "Valdmora: la guerra por el Trono de Sal",
+  "homepage": "https://corone.emilianomaza.com",
+  "repository": "https://github.com/Arkeno64/coronas-de-ceniza",
+  "desktopName": "valdmora.desktop",
+  "author": "Emiliano Maza",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "prepare-web": "node ../prepare.mjs web",
+    "start": "npm run prepare-web && electron .",
+    "dist": "npm run prepare-web && electron-builder --publish never",
+    "dist:linux": "npm run prepare-web && electron-builder --linux --publish never",
+    "dist:win": "npm run prepare-web && electron-builder --win --publish never",
+    "dist:mac": "npm run prepare-web && electron-builder --mac --publish never"
+  },
+  "dependencies": {
+    "steamworks.js": "^0.4.0"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "^2.45.4",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.emilianomaza.valdmora",
+    "productName": "Valdmora",
+    "copyright": "© 2026 Emiliano Maza",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "web/**",
+      "build/icon.png",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/steamworks.js/**"
+    ],
+    "artifactName": "Valdmora-${version}-${os}-${arch}.${ext}",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Valdmora"
+    },
+    "mac": {
+      "category": "public.app-category.strategy-games",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "hardenedRuntime": true,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "x64ArchFiles": "**/steamworks.js/dist/osx/*.node"
+    },
+    "linux": {
+      "category": "Game",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "tar.gz",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "maintainer": "Emiliano Maza",
+      "syncDesktopName": true
+    }
+  }
+}
