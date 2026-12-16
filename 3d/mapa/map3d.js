@@ -7,12 +7,40 @@
   const S = 2;                         // una muestra cada 2 celdas del mapa
   const K = S / 3;                     // escala para que el ruido tenga el mismo tamaño que antes
   const HS = 1.35;                     // escala vertical
-  let world = null, PAR = { tex: null, k: 0, cv: null }, RIV = [], veg = [], NX, NY, SC, renderer, scene, cam, sun, hemi, terrain, terrMat, water, waterMat, sky, groups = [], labels = [], polit = false, t0 = performance.now();
+  let ocean = null, atmo = null, world = null, PAR = { tex: null, k: 0, cv: null }, RIV = [], veg = [], NX, NY, SC, renderer, scene, cam, sun, hemi, terrain, terrMat, water, waterMat, sky, groups = [], labels = [], polit = false, t0 = performance.now();
   const sunDir = new THREE.Vector3(0.5, 0.8, 0.3);
   const view = { tx: 0, tz: 0, dist: 120, yaw: 0.35, pitch: 0.95 };
   // ---------- ruido ----------
   const hash = (x, y) => { let h = (x * 374761393 + y * 668265263 + WSEED * 1442695) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const sm = t => t * t * (3 - 2 * t);
+  // ---------- globo: el mundo se curva sobre una esfera; de lejos se ve el planeta entero ----------
+  const GLOBE = { value: new THREE.Vector4(0, 0, 0, 0) }; // centro x, z, 1/radio, fuerza de la vista de planeta
+  const GLOBE_PARS = `uniform vec4 uGlobe;
+    vec3 gBend(vec3 w){ if (uGlobe.z <= 0.) return w; vec2 d = w.xz - uGlobe.xy; float L = length(d); if (L < 1e-5) return w;
+      float R = 1. / uGlobe.z, r = R + w.y, a = L * uGlobe.z; vec2 n = d / L; vec2 h = uGlobe.xy + n * sin(a) * r; return vec3(h.x, r * cos(a) - R, h.y); }
+    vec3 gRotN(vec3 w, vec3 v){ if (uGlobe.z <= 0.) return v; vec2 d = w.xz - uGlobe.xy; float L = length(d); if (L < 1e-5) return v;
+      float a = L * uGlobe.z, c = cos(a), s = sin(a); vec2 n = d / L; vec3 k = vec3(n.y, 0., -n.x); return v * c + cross(k, v) * s + k * dot(k, v) * (1. - c); }`;
+  const GLOBE_PROJ = `vec4 mvPosition = vec4(transformed, 1.0);
+    #ifdef USE_INSTANCING
+      mvPosition = instanceMatrix * mvPosition;
+    #endif
+    vec4 gW = modelMatrix * mvPosition; gW.xyz = gBend(gW.xyz); mvPosition = viewMatrix * gW; gl_Position = projectionMatrix * mvPosition;`;
+  const GLOBE_NRM = `#include <defaultnormal_vertex>
+    { vec4 gp = vec4(position, 1.0);
+    #ifdef USE_INSTANCING
+      gp = instanceMatrix * gp;
+    #endif
+      gp = modelMatrix * gp; transformedNormal = mat3(viewMatrix) * gRotN(gp.xyz, transpose(mat3(viewMatrix)) * transformedNormal); }`;
+  function globeMat(m) { if (!m || m.userData.globe || m.isShaderMaterial) return; m.userData.globe = 1;
+    const prev = m.onBeforeCompile, key0 = m.customProgramCacheKey();
+    m.onBeforeCompile = function (sh, r) { prev.call(this, sh, r); sh.uniforms.uGlobe = GLOBE;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + GLOBE_PARS).replace('#include <project_vertex>', GLOBE_PROJ).replace('#include <defaultnormal_vertex>', GLOBE_NRM); };
+    m.customProgramCacheKey = () => key0 + '|globo'; m.needsUpdate = true; }
+  function globeAll() { if (!world) return; world.traverse(o => { if (!o.material) return; o.frustumCulled = false; if (Array.isArray(o.material)) o.material.forEach(globeMat); else globeMat(o.material); }); }
+  function gBend(v) { const G = GLOBE.value; if (G.z <= 0) return v; const dx = v.x - G.x, dz = v.z - G.y, L = Math.hypot(dx, dz); if (L < 1e-5) return v;
+    const R = 1 / G.z, r = R + v.y, a = L * G.z, s = Math.sin(a) * r / L; return v.set(G.x + dx * s, r * Math.cos(a) - R, G.y + dz * s); }
+  // radio del planeta según la distancia de la cámara: casi plano de cerca, planeta entero de lejos
+  const globeR = d => 95 * Math.pow(400 / Math.max(8, d), 0.9);
   const ss = (x, a, b) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   function vn(x, y) { const xi = Math.floor(x), yi = Math.floor(y), xf = sm(x - xi), yf = sm(y - yi);
     const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1); return a + (b - a) * xf + (c - a) * yf + (a - b - c + d) * xf * yf; }
@@ -220,11 +248,41 @@
   }
   function makeSky() {
     const mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { top: { value: new THREE.Color(0.36, 0.55, 0.78) }, hor: { value: new THREE.Color(0.75, 0.80, 0.82) }, sunDir: { value: new THREE.Vector3(0, 1, 0) } },
+      uniforms: { top: { value: new THREE.Color(0.36, 0.55, 0.78) }, hor: { value: new THREE.Color(0.75, 0.80, 0.82) }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sp: { value: 0 } },
       vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); vec4 p = projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position = p.xyww; }',
-      fragmentShader: `uniform vec3 top, hor, sunDir; varying vec3 vD; void main(){ vec3 d = normalize(vD); float t = clamp(d.y,0.,1.); vec3 c = mix(hor, top, pow(t,0.55));
-        float s = max(dot(d, normalize(sunDir)),0.); c += vec3(1.,0.85,0.6)*(pow(s,600.)*1.2 + pow(s,8.)*0.18); gl_FragColor = vec4(c,1.); }` });
+      fragmentShader: `uniform vec3 top, hor, sunDir; uniform float sp; varying vec3 vD; void main(){ vec3 d = normalize(vD); float t = clamp(d.y,0.,1.); vec3 c = mix(hor, top, pow(t,0.55));
+        if (sp > 0.001) { vec3 q = floor(d * 420.); float h = fract(sin(dot(q, vec3(12.9898,78.233,37.719))) * 43758.5453); float h2 = fract(h * 91.7);
+          vec3 space = vec3(0.012,0.018,0.045) + vec3(0.05,0.06,0.12) * pow(1. - abs(d.y), 6.) + step(0.9975, h) * (0.35 + 0.65 * h2) * vec3(0.95,0.95,1.);
+          c = mix(c, space, sp); }
+        float s = max(dot(d, normalize(sunDir)),0.); c += vec3(1.,0.85,0.6)*(pow(s,600.)*1.2 + pow(s,8.)*0.18*(1.-sp)); gl_FragColor = vec4(c,1.); }` });
     const m = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), mat); m.renderOrder = -1; m.frustumCulled = false; return m;
+  }
+
+  // océano del planeta (fuera del mapa) y halo de atmósfera
+  function makeOcean() {
+    const mat = new THREE.ShaderMaterial({ fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { sunDir: { value: null }, skyC: { value: null }, uGlobe: { value: null } }]),
+      vertexShader: '#include <common>\n#include <fog_pars_vertex>\nvarying vec3 vN; varying vec3 vWp; void main(){ vN = normalize(mat3(modelMatrix)*normal); vec4 w = modelMatrix*vec4(position,1.); vWp = w.xyz; vec4 mvPosition = viewMatrix*w; gl_Position = projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
+      fragmentShader: `#include <common>
+        #include <fog_pars_fragment>
+        uniform vec3 sunDir, skyC; uniform vec4 uGlobe; varying vec3 vN; varying vec3 vWp; ${GLSL_NOISE}
+        void main(){ vec3 N = normalize(vN), V = normalize(cameraPosition - vWp), L = normalize(sunDir); float fres = pow(1. - max(dot(N, V), 0.), 4.);
+          vec3 col = mix(vec3(0.04,0.14,0.24), skyC, 0.12 + fres * 0.55);
+          float ice = smoothstep(0.86, 0.9, abs(N.z) + 0.06 * (fbm4(N.xy * 9.) - 0.5)); col = mix(col, vec3(0.86,0.91,0.95), ice);
+          col += pow(max(dot(reflect(-L, N), V), 0.), 60.) * vec3(1.,0.95,0.82) * 0.5 * (1. - ice);
+          col *= mix(1., 0.18 + 0.95 * smoothstep(-0.15, 0.6, dot(N, L)), uGlobe.w);
+          gl_FragColor = vec4(col, 1.);
+          #include <fog_fragment>
+        }` });
+    mat.uniforms.uGlobe = GLOBE; const m = new THREE.Mesh(new THREE.SphereGeometry(1, 256, 128), mat); m.frustumCulled = false; return m;
+  }
+  function makeAtmo() {
+    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { sunDir: { value: null }, uGlobe: { value: GLOBE.value } },
+      vertexShader: 'varying vec3 vN; varying vec3 vWp; void main(){ vN = normalize(mat3(modelMatrix)*normal); vec4 w = modelMatrix*vec4(position,1.); vWp = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
+      fragmentShader: `uniform vec3 sunDir; uniform vec4 uGlobe; varying vec3 vN; varying vec3 vWp;
+        void main(){ vec3 N = normalize(vN), V = normalize(cameraPosition - vWp); float f = 1. - max(dot(N, V), 0.);
+          float a = pow(f, 3.) * uGlobe.w * (0.25 + 0.75 * smoothstep(-0.3, 0.5, dot(N, normalize(sunDir))));
+          gl_FragColor = vec4(vec3(0.42,0.66,1.) * a * 1.1, 1.); }` });
+    mat.uniforms.uGlobe = GLOBE; const m = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 48), mat); m.frustumCulled = false; m.renderOrder = 2; return m;
   }
 
   // ---------- geometría de árboles y rocas ----------
@@ -328,10 +386,10 @@
     const dep = new Uint8Array(N); for (let i = 0; i < N; i++) dep[i] = idg[i] >= 0 ? 0 : Math.max(1, Math.min(255, Math.round(-H[i] * HS / 9 * 255)));
     const dtex = new THREE.DataTexture(dep, NX, NY, THREE.RedFormat, THREE.UnsignedByteType); dtex.magFilter = dtex.minFilter = THREE.LinearFilter; dtex.unpackAlignment = 1; dtex.needsUpdate = true;
     waterMat = new THREE.ShaderMaterial({ transparent: true, fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { t: { value: 0 }, sunDir: { value: new THREE.Vector3(0.5, 0.8, 0.3) }, dep: { value: null }, ext: { value: new THREE.Vector2(NX * SC, NY * SC) }, skyC: { value: new THREE.Color(0.62, 0.74, 0.8) }, uPar: { value: null }, uParch: { value: 0 } }]),
-      vertexShader: '#include <common>\n#include <fog_pars_vertex>\nvarying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; vec4 mvPosition = viewMatrix*w; gl_Position = projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
+      vertexShader: '#include <common>\n#include <fog_pars_vertex>\n' + GLOBE_PARS + '\nvarying vec3 vW; varying vec3 vGN; void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; vGN = gRotN(w.xyz, vec3(0.,1.,0.)); vec4 mvPosition = viewMatrix*vec4(gBend(w.xyz),1.); gl_Position = projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
       fragmentShader: `#include <common>
         #include <fog_pars_fragment>
-        uniform float t; uniform vec3 sunDir; uniform sampler2D dep; uniform vec2 ext; uniform vec3 skyC; uniform sampler2D uPar; uniform float uParch; varying vec3 vW; ${GLSL_NOISE}
+        uniform float t; uniform vec3 sunDir; uniform sampler2D dep; uniform vec2 ext; uniform vec3 skyC; uniform sampler2D uPar; uniform float uParch; uniform vec4 uGlobe; varying vec3 vW; varying vec3 vGN; ${GLSL_NOISE}
         float wv(vec2 p){ return vnz(p+vec2(t*0.25,t*0.1)) + 0.5*vnz(p*2.3-vec2(t*0.2,-t*0.3)) + 0.25*vnz(p*5.1+vec2(t*0.5,t*0.4)); }
         void main(){ vec2 uv = vW.xz/ext + 0.5; float d = (uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.) ? 1. : texture2D(dep, uv).r; float dm = d*9.;
           vec2 p = vW.xz*0.45; float a = wv(p), b = wv(p+vec2(0.15,0.)), c = wv(p+vec2(0.,0.15));
@@ -342,13 +400,14 @@
           col = mix(col, skyC, 0.12+fres*0.55) + spec*vec3(1.,0.95,0.82)*1.1;
           float foam = smoothstep(0.6, 0.05, dm) * smoothstep(0.45, 0.8, vnz(vW.xz*2.2 + vec2(t*0.6,0.)) + 0.35*sin(dm*18. - t*2.)) * step(0.001, d);
           col = mix(col, vec3(0.93,0.95,0.94), foam*0.7);
+          col *= mix(1., 0.18 + 0.95 * smoothstep(-0.15, 0.6, dot(normalize(vGN), normalize(sunDir))), uGlobe.w);
           float alpha = mix(0.35, 0.93, smoothstep(0., 2.5, dm)) + fres*0.1 + foam*0.3;
           if (uParch > 0.001) { vec2 uq = clamp(uv, 0., 1.); vec3 pc = texture2D(uPar, uq).rgb; if (uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.) pc = vec3(0.42,0.31,0.21); col = mix(col, pc, uParch); alpha = mix(alpha, 1., uParch); }
           gl_FragColor = vec4(col, clamp(alpha,0.,1.));
           #include <fog_fragment>
         }` });
-    waterMat.uniforms.dep.value = dtex;
-    water = new THREE.Mesh(new THREE.PlaneGeometry(NX * SC * 6, NY * SC * 6, 1, 1).rotateX(-Math.PI / 2), waterMat); water.position.y = 0.05; scene.add(water);
+    waterMat.uniforms.dep.value = dtex; waterMat.uniforms.uGlobe = GLOBE;
+    water = new THREE.Mesh(new THREE.PlaneGeometry(NX * SC * 1.02, NY * SC * 1.02, 200, Math.round(200 * NY / NX)).rotateX(-Math.PI / 2), waterMat); water.frustumCulled = false; water.position.y = 0.05; scene.add(water);
     // vegetación y rocas (instanciados, con color variado por ejemplar)
     const rng = mulberry32(7), L = { pine: [], oak: [], dead: [], bush: [], rock: [] };
     const clr = new Float32Array(N); // claros alrededor de ciudades y pueblos (sin árboles encima de las casas)
@@ -761,18 +820,23 @@
     const hor = new THREE.Color(0.62 + 0.16 * el + warm * 0.13, 0.66 + 0.14 * el, 0.70 + 0.12 * el - warm * 0.12), top = new THREE.Color(0.22 + 0.12 * el, 0.38 + 0.17 * el, 0.62 + 0.16 * el);
     scene.fog.color.copy(hor); renderer.setClearColor(hor); const u = sky.material.uniforms; u.hor.value.copy(hor); u.top.value.copy(top); u.sunDir.value.copy(sunDir);
     waterMat.uniforms.skyC.value.copy(hor).lerp(top, 0.4); camUpdate(); }
-  function camUpdate() { lastIn = performance.now(); view.pitch = Math.max(0.2, Math.min(1.45, view.pitch)); view.dist = Math.max(8, Math.min(330, view.dist));
+  function camUpdate() { lastIn = performance.now(); view.pitch = Math.max(0.2, Math.min(1.45, view.pitch)); view.dist = Math.max(8, Math.min(420, view.dist));
     const cx = view.tx + Math.sin(view.yaw) * Math.cos(view.pitch) * view.dist, cz = view.tz + Math.cos(view.yaw) * Math.cos(view.pitch) * view.dist, cy = Math.sin(view.pitch) * view.dist;
     const ty = view.ty || 0; cam.position.set(cx, cy + ty, cz); cam.lookAt(view.tx, ty, view.tz);
-    PAR.k = ss(view.dist, 120, 190); if (terrMat) terrMat.userData.uParch.value = PAR.k; if (waterMat) waterMat.uniforms.uParch.value = PAR.k;  if (world) world.scale.y = 1 - 0.55 * PAR.k;
-    if (scene && scene.fog) { scene.fog.near = view.dist * 1.1 + PAR.k * 400; scene.fog.far = view.dist * 4 + 120 + PAR.k * 800; }
+    // de lejos el mapa se curva hasta verse como un planeta (Emiliano 2026-12-16: «en 3d siempre se debería apreciar un globo terráqueo»)
+    PAR.k = 0; const GR = globeR(view.dist), gw = ss(view.dist, 140, 330); GLOBE.value.set(view.tx, view.tz, 1 / GR, gw);
+    if (terrMat) terrMat.userData.uParch.value = 0; if (waterMat) waterMat.uniforms.uParch.value = 0; if (world) world.scale.y = 1 - 0.5 * gw;
+    if (ocean) { ocean.scale.setScalar(GR - 0.12); ocean.position.set(view.tx, -GR, view.tz); atmo.scale.setScalar(GR * 1.05); atmo.position.copy(ocean.position); }
+    if (sky) sky.material.uniforms.sp.value = gw;
+    if (cam) { const nr = Math.max(0.3, view.dist * 0.06); if (Math.abs(cam.near - nr) > 0.01) { cam.near = nr; cam.updateProjectionMatrix(); } }
+    if (scene && scene.fog) { scene.fog.near = view.dist * 1.1 + gw * 600; scene.fog.far = view.dist * 4 + 120 + gw * 2000; }
     if (sun) { // la sombra sigue a la cámara: más nítida de cerca
       sun.target.position.set(view.tx, 0, view.tz); sun.target.updateMatrixWorld(); const r = Math.max(30, Math.min(180, view.dist * 1.3)), sc = sun.shadow.camera;
       sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.updateProjectionMatrix(); sun.position.copy(sun.target.position).addScaledVector(sunDir, 300); } }
-  const FR = new THREE.Frustum(), PM = new THREE.Matrix4();
+  const FR = new THREE.Frustum(), PM = new THREE.Matrix4(), BS = new THREE.Sphere();
   function vegCull() { cam.updateMatrixWorld(); PM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); FR.setFromProjectionMatrix(PM);
-    const lim = Math.max(70, view.dist * 3.2), show = PAR.k < 0.6;
-    for (const v of veg) { const c = v.userData.ch; v.visible = show && (!c || (FR.intersectsSphere(c) && c.center.distanceTo(cam.position) - c.radius < lim)); } }
+    const lim = Math.max(70, view.dist * 3.2), show = view.dist < 150;
+    for (const v of veg) { const c = v.userData.ch; if (c && show) { BS.radius = c.radius; gBend(BS.center.copy(c.center)); } v.visible = show && (!c || (FR.intersectsSphere(BS) && BS.center.distanceTo(cam.position) - c.radius < lim)); } }
   const POST = { on: false };
   function setupPost() { if (!THREE.EffectComposer || !renderer.capabilities.isWebGL2) return;
     const sz = renderer.getDrawingBufferSize(new THREE.Vector2()), rt = new THREE.WebGLRenderTarget(sz.x, sz.y, { type: THREE.HalfFloatType, samples: 4 });
@@ -795,14 +859,14 @@
     addEventListener('resize', () => { const z = renderer.getDrawingBufferSize(new THREE.Vector2()); comp.setSize(z.x / renderer.getPixelRatio(), z.y / renderer.getPixelRatio()); fp.uniforms.res.value.set(z.x, z.y); }); }
   function drawLabels() { const cv = $('lbl'), c = cv.getContext('2d'), w = Math.round(innerWidth * devicePixelRatio), h = Math.round(innerHeight * devicePixelRatio); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } c.clearRect(0, 0, w, h);
     if (view.dist > 170) return; c.textAlign = 'center'; c.font = `${Math.round(13 * devicePixelRatio)}px "IM Fell English SC", Georgia, serif`; c.lineWidth = 3 * devicePixelRatio; c.strokeStyle = 'rgba(20,14,8,.85)'; c.fillStyle = '#f4e7c4';
-    for (const L of labels) { const v = L.v.clone().project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue; const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h; const d = cam.position.distanceTo(L.v); if (d > 110 && !L.p.capital && !L.p.city) continue;
+    for (const L of labels) { const v = gBend(L.v.clone()).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue; const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h; const d = cam.position.distanceTo(L.v); if (d > 110 && !L.p.capital && !L.p.city) continue;
       c.strokeText(L.p.name, x, y); c.fillText(L.p.name, x, y); } }
   // 60 cuadros por segundo mientras se mueve la cámara, 30 si no; la sombra se recalcula sólo al mover
-  let lastF = 0, lastIn = performance.now();
+  let lastF = 0, lastIn = performance.now(), GA = 0;
   ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchmove'].forEach(e => addEventListener(e, () => { lastIn = performance.now(); }, { passive: true, capture: true }));
   function loop() { requestAnimationFrame(loop); const now = performance.now(), act = now - lastIn < 1500; if (now - lastF < (act ? 16 : 33) - 3) return; lastF = now; renderer.shadowMap.needsUpdate = act || now - lastIn < 1600; const t = (now - t0) / 1000; waterMat.uniforms.t.value = t; terrMat.userData.uT.value = t; WIND.value = t;
     for (const g of groups) if (g.isGroup) g.children.forEach(o => { if (o.userData.flag) o.rotation.y = Math.sin(t * 2 + g.position.x) * 0.25; });
-    vegCull(); if (POST.on) { POST.rp.scene = scene; POST.rp.camera = cam; POST.fp.uniforms.tilt.value = 1 - ss(view.dist, 12, 45); POST.comp.render(); } else renderer.render(scene, cam); drawLabels(); }
+    if ((++GA & 63) === 1) globeAll(); vegCull(); if (POST.on) { POST.rp.scene = scene; POST.rp.camera = cam; POST.fp.uniforms.tilt.value = 1 - ss(view.dist, 12, 45); POST.comp.render(); } else renderer.render(scene, cam); drawLabels(); }
   function init(seed) {
     resetWorld(seed); newGame('aldric', {});
     if (renderer) { scene.clear(); groups = []; veg = []; PAR.tex = null; } else {
@@ -814,7 +878,8 @@
     sky = makeSky(); scene.add(sky);
     hemi = new THREE.HemisphereLight(0xcfdcea, 0x4a3e2c, 0.65); scene.add(hemi);
     sun = new THREE.DirectionalLight(0xfff0d0, 1.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.near = 10; sc.far = 800; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.2; scene.add(sun, sun.target);
-    build(); world = new THREE.Group(); for (const o of scene.children.slice()) if (o !== sky && o !== water && o !== sun && o !== sun.target && o !== hemi) world.add(o); scene.add(world); setSun(+$('hora').value);
+    build(); world = new THREE.Group(); for (const o of scene.children.slice()) if (o !== sky && o !== water && o !== sun && o !== sun.target && o !== hemi) world.add(o); scene.add(world); globeAll();
+    ocean = makeOcean(); ocean.material.uniforms.sunDir = waterMat.uniforms.sunDir; ocean.material.uniforms.skyC = waterMat.uniforms.skyC; atmo = makeAtmo(); atmo.material.uniforms.sunDir = waterMat.uniforms.sunDir; scene.add(ocean, atmo); setSun(+$('hora').value);
     $('info').textContent = `Mapa nº ${WSEED % 100000} · ${WORLD_N[layoutOf(WSEED)]} · ${NL} provincias`;
   }
   // ---------- controles: arrastrar mueve, clic derecho o Mayús gira, rueda acerca ----------
@@ -833,7 +898,7 @@
   $('cerca').addEventListener('click', () => { view.ty = 0; const c = state.provs.find(p => p.capital && p.owner === 'aldric') || state.provs[0]; view.tx = (c.x * RS / S - NX / 2) * SC; view.tz = (c.y * RS / S - NY / 2) * SC; view.dist = 34; view.pitch = 0.7; camUpdate(); });
   $('ras').addEventListener('click', () => { $('cerca').click(); view.ty = 0; view.dist = 12; view.pitch = 0.55; camUpdate(); });
   $('tropa').addEventListener('click', () => { const L = window.__arm || []; if (!L.length) return; const a = L.find(q => q.f === 'aldric' && !q.seen) || L.find(q => !q.seen) || (L.forEach(q => q.seen = false), L[0]); a.seen = true; view.tx = a.x; view.tz = a.z + 0.2; view.ty = a.y; view.dist = 3.2; view.pitch = 0.38; camUpdate(); });
-  $('lejos').addEventListener('click', () => { view.ty = 0; view.tx = 0; view.tz = 0; view.dist = 300; view.pitch = 1.2; camUpdate(); });
+  $('lejos').addEventListener('click', () => { view.ty = 0; view.tx = 0; view.tz = 0; view.dist = 290; view.pitch = 1.05; camUpdate(); });
   window.MAP3D = { info() { return JSON.stringify(renderer.info.render) + ' prog ' + renderer.info.programs.length; }, get veg() { return veg; }, view, camUpdate, setSun, init, get polit() { return polit; }, togglePolit() { $('pol').click(); },
     riv() { return RIV; }, g2w(x, y) { return { x: (x - NX / 2) * SC, z: (y - NY / 2) * SC }; },
     toWorld(p) { return { x: (p.x * RS / S - NX / 2) * SC, z: (p.y * RS / S - NY / 2) * SC }; },
