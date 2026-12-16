@@ -14,12 +14,17 @@
   const hash = (x, y) => { let h = (x * 374761393 + y * 668265263 + WSEED * 1442695) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const sm = t => t * t * (3 - 2 * t);
   // ---------- globo: el mundo se curva sobre una esfera; de lejos se ve el planeta entero ----------
-  const GLOBE = { value: new THREE.Vector4(0, 0, 0, 0) }; // centro x, z, 1/radio, fuerza de la vista de planeta
-  const GLOBE_PARS = `uniform vec4 uGlobe;
-    vec3 gBend(vec3 w){ if (uGlobe.z <= 0.) return w; vec2 d = w.xz - uGlobe.xy; float L = length(d); if (L < 1e-5) return w;
-      float R = 1. / uGlobe.z, r = R + w.y, a = L * uGlobe.z; vec2 n = d / L; vec2 h = uGlobe.xy + n * sin(a) * r; return vec3(h.x, r * cos(a) - R, h.y); }
-    vec3 gRotN(vec3 w, vec3 v){ if (uGlobe.z <= 0.) return v; vec2 d = w.xz - uGlobe.xy; float L = length(d); if (L < 1e-5) return v;
-      float a = L * uGlobe.z, c = cos(a), s = sin(a); vec2 n = d / L; vec3 k = vec3(n.y, 0., -n.x); return v * c + cross(k, v) * s + k * dot(k, v) * (1. - c); }`;
+  const GLOBE = { value: new THREE.Vector4(0, 0, 0, 0) }; // x, z del centro de la vista, 1/radio, fuerza de la vista de planeta
+  const GLOBE2 = { value: new THREE.Vector4(1, 0, 1, 0) }; // compresión de latitud, sen y cos de la latitud del centro
+  // el mapa da la vuelta entera al planeta (Este-Oeste, como en el 2D) y el norte y sur van hacia los polos
+  const GLOBE_PARS = `uniform vec4 uGlobe; uniform vec4 uGlobe2;
+    vec3 gRx(vec3 v){ return vec3(v.x, v.y * uGlobe2.z + v.z * uGlobe2.y, -v.y * uGlobe2.y + v.z * uGlobe2.z); }
+    void gFrame(vec3 w, out vec3 E, out vec3 U, out vec3 N){ float a = (w.x - uGlobe.x) * uGlobe.z, b = w.z * uGlobe2.x * uGlobe.z;
+      float ca = cos(a), sa = sin(a), cb = cos(b), sb = sin(b);
+      U = gRx(vec3(cb * sa, cb * ca, sb)); E = gRx(vec3(ca, -sa, 0.)); N = gRx(vec3(-sb * sa, -sb * ca, cb)); }
+    vec3 gBend(vec3 w){ if (uGlobe.z <= 0.) return w; vec3 E, U, N; gFrame(w, E, U, N); float R = 1. / uGlobe.z; vec3 q = U * (R + w.y);
+      return vec3(uGlobe.x + q.x, q.y - R, uGlobe.y + q.z); }
+    vec3 gRotN(vec3 w, vec3 v){ if (uGlobe.z <= 0.) return v; vec3 E, U, N; gFrame(w, E, U, N); return v.x * E + v.y * U + v.z * N; }`;
   const GLOBE_PROJ = `vec4 mvPosition = vec4(transformed, 1.0);
     #ifdef USE_INSTANCING
       mvPosition = instanceMatrix * mvPosition;
@@ -33,14 +38,16 @@
       gp = modelMatrix * gp; transformedNormal = mat3(viewMatrix) * gRotN(gp.xyz, transpose(mat3(viewMatrix)) * transformedNormal); }`;
   function globeMat(m) { if (!m || m.userData.globe || m.isShaderMaterial) return; m.userData.globe = 1;
     const prev = m.onBeforeCompile, key0 = m.customProgramCacheKey();
-    m.onBeforeCompile = function (sh, r) { prev.call(this, sh, r); sh.uniforms.uGlobe = GLOBE;
+    m.onBeforeCompile = function (sh, r) { prev.call(this, sh, r); sh.uniforms.uGlobe = GLOBE; sh.uniforms.uGlobe2 = GLOBE2;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + GLOBE_PARS).replace('#include <project_vertex>', GLOBE_PROJ).replace('#include <defaultnormal_vertex>', GLOBE_NRM); };
     m.customProgramCacheKey = () => key0 + '|globo'; m.needsUpdate = true; }
   function globeAll() { if (!world) return; world.traverse(o => { if (!o.material) return; o.frustumCulled = false; if (Array.isArray(o.material)) o.material.forEach(globeMat); else globeMat(o.material); }); }
-  function gBend(v) { const G = GLOBE.value; if (G.z <= 0) return v; const dx = v.x - G.x, dz = v.z - G.y, L = Math.hypot(dx, dz); if (L < 1e-5) return v;
-    const R = 1 / G.z, r = R + v.y, a = L * G.z, s = Math.sin(a) * r / L; return v.set(G.x + dx * s, r * Math.cos(a) - R, G.y + dz * s); }
-  // radio del planeta según la distancia de la cámara: casi plano de cerca, planeta entero de lejos
-  const globeR = d => 95 * Math.pow(400 / Math.max(8, d), 0.9);
+  function gBend(v) { const G = GLOBE.value, G2 = GLOBE2.value; if (G.z <= 0) return v; const R = 1 / G.z, a = (v.x - G.x) * G.z, b = v.z * G2.x * G.z, r = R + v.y;
+    const x = Math.cos(b) * Math.sin(a), y = Math.cos(b) * Math.cos(a), z = Math.sin(b);
+    return v.set(G.x + r * x, r * (y * G2.z + z * G2.y) - R, G.y + r * (-y * G2.y + z * G2.z)); }
+  // radio: casi plano de cerca; desde dist 200 el mapa (300 de ancho) cierra la vuelta completa
+  let WW = 300; const KW = () => WW / 300; // ancho del mundo en unidades (mundo grande = ×√3)
+  const RF = () => WW / (2 * Math.PI), globeR = d => Math.max(RF(), RF() * Math.pow(150 * KW() / Math.max(8, d), 1.1));
   const ss = (x, a, b) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   function vn(x, y) { const xi = Math.floor(x), yi = Math.floor(y), xf = sm(x - xi), yf = sm(y - yi);
     const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1); return a + (b - a) * xf + (c - a) * yf + (a - b - c + d) * xf * yf; }
@@ -260,20 +267,20 @@
 
   // océano del planeta (fuera del mapa) y halo de atmósfera
   function makeOcean() {
-    const mat = new THREE.ShaderMaterial({ fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { sunDir: { value: null }, skyC: { value: null }, uGlobe: { value: null } }]),
+    const mat = new THREE.ShaderMaterial({ fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { sunDir: { value: null }, skyC: { value: null }, uGlobe: { value: null }, uGlobe2: { value: null } }]),
       vertexShader: '#include <common>\n#include <fog_pars_vertex>\nvarying vec3 vN; varying vec3 vWp; void main(){ vN = normalize(mat3(modelMatrix)*normal); vec4 w = modelMatrix*vec4(position,1.); vWp = w.xyz; vec4 mvPosition = viewMatrix*w; gl_Position = projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
       fragmentShader: `#include <common>
         #include <fog_pars_fragment>
-        uniform vec3 sunDir, skyC; uniform vec4 uGlobe; varying vec3 vN; varying vec3 vWp; ${GLSL_NOISE}
+        uniform vec3 sunDir, skyC; uniform vec4 uGlobe, uGlobe2; varying vec3 vN; varying vec3 vWp; ${GLSL_NOISE}
         void main(){ vec3 N = normalize(vN), V = normalize(cameraPosition - vWp), L = normalize(sunDir); float fres = pow(1. - max(dot(N, V), 0.), 4.);
           vec3 col = mix(vec3(0.04,0.14,0.24), skyC, 0.12 + fres * 0.55);
-          float ice = smoothstep(0.86, 0.9, abs(N.z) + 0.06 * (fbm4(N.xy * 9.) - 0.5)); col = mix(col, vec3(0.86,0.91,0.95), ice);
+          float lz = N.y * uGlobe2.y + N.z * uGlobe2.z; float ice = smoothstep(0.93, 0.955, abs(lz) + 0.05 * (fbm4(N.xy * 9. + N.z * 3.) - 0.5)); col = mix(col, vec3(0.86,0.91,0.95), ice);
           col += pow(max(dot(reflect(-L, N), V), 0.), 60.) * vec3(1.,0.95,0.82) * 0.5 * (1. - ice);
           col *= mix(1., 0.18 + 0.95 * smoothstep(-0.15, 0.6, dot(N, L)), uGlobe.w);
           gl_FragColor = vec4(col, 1.);
           #include <fog_fragment>
         }` });
-    mat.uniforms.uGlobe = GLOBE; const m = new THREE.Mesh(new THREE.SphereGeometry(1, 256, 128), mat); m.frustumCulled = false; return m;
+    mat.uniforms.uGlobe = GLOBE; mat.uniforms.uGlobe2 = GLOBE2; const m = new THREE.Mesh(new THREE.SphereGeometry(1, 256, 128), mat); m.frustumCulled = false; return m;
   }
   function makeAtmo() {
     const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { sunDir: { value: null }, uGlobe: { value: GLOBE.value } },
@@ -314,7 +321,7 @@
   const rockGeo = seed => merge([[jitter(new THREE.DodecahedronGeometry(0.3, 0).scale(1, 0.6, 0.8), 0.12, seed), [1, 1, 1], null]]);
 
   function build() {
-    NX = Math.floor(GW / S); NY = Math.floor(GH / S); SC = 300 / NX; // unidades del mundo por muestra
+    NX = Math.floor(GW / S); NY = Math.floor(GH / S); WW = Math.round(300 * MS); SC = WW / NX; // unidades del mundo por muestra
     const ids = GEO.ids, N = NX * NY, idg = new Int32Array(N);
     for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) idg[y * NX + x] = ids[Math.min(GH - 1, y * S + 1) * GW + Math.min(GW - 1, x * S + 1)];
     const dl = new Float32Array(N), dw = new Float32Array(N), INF = 1e6;
@@ -406,7 +413,7 @@
           gl_FragColor = vec4(col, clamp(alpha,0.,1.));
           #include <fog_fragment>
         }` });
-    waterMat.uniforms.dep.value = dtex; waterMat.uniforms.uGlobe = GLOBE;
+    waterMat.uniforms.dep.value = dtex; waterMat.uniforms.uGlobe = GLOBE; waterMat.uniforms.uGlobe2 = GLOBE2;
     water = new THREE.Mesh(new THREE.PlaneGeometry(NX * SC * 1.02, NY * SC * 1.02, 200, Math.round(200 * NY / NX)).rotateX(-Math.PI / 2), waterMat); water.frustumCulled = false; water.position.y = 0.05; scene.add(water);
     // vegetación y rocas (instanciados, con color variado por ejemplar)
     const rng = mulberry32(7), L = { pine: [], oak: [], dead: [], bush: [], rock: [] };
@@ -820,11 +827,13 @@
     const hor = new THREE.Color(0.62 + 0.16 * el + warm * 0.13, 0.66 + 0.14 * el, 0.70 + 0.12 * el - warm * 0.12), top = new THREE.Color(0.22 + 0.12 * el, 0.38 + 0.17 * el, 0.62 + 0.16 * el);
     scene.fog.color.copy(hor); renderer.setClearColor(hor); const u = sky.material.uniforms; u.hor.value.copy(hor); u.top.value.copy(top); u.sunDir.value.copy(sunDir);
     waterMat.uniforms.skyC.value.copy(hor).lerp(top, 0.4); camUpdate(); }
-  function camUpdate() { lastIn = performance.now(); view.pitch = Math.max(0.2, Math.min(1.45, view.pitch)); view.dist = Math.max(8, Math.min(420, view.dist));
+  function camUpdate() { lastIn = performance.now(); view.pitch = Math.max(0.2, Math.min(1.45, view.pitch)); view.dist = Math.max(8, Math.min(230 * KW(), view.dist)); if (view.dist >= 150 * KW()) view.tx = ((view.tx + WW / 2) % WW + WW) % WW - WW / 2;
     const cx = view.tx + Math.sin(view.yaw) * Math.cos(view.pitch) * view.dist, cz = view.tz + Math.cos(view.yaw) * Math.cos(view.pitch) * view.dist, cy = Math.sin(view.pitch) * view.dist;
     const ty = view.ty || 0; cam.position.set(cx, cy + ty, cz); cam.lookAt(view.tx, ty, view.tz);
     // de lejos el mapa se curva hasta verse como un planeta (Emiliano 2026-12-16: «en 3d siempre se debería apreciar un globo terráqueo»)
-    PAR.k = 0; const GR = globeR(view.dist), gw = ss(view.dist, 140, 330); GLOBE.value.set(view.tx, view.tz, 1 / GR, gw);
+    PAR.k = 0; const GR = globeR(view.dist), gw = ss(view.dist, 70 * KW(), 150 * KW());
+    const HH = NY * SC / 2, sz = 1 + (Math.min(1, 1.35 * RF() / HH) - 1) * gw, bt = view.tz * sz / GR;
+    GLOBE.value.set(view.tx, view.tz, 1 / GR, gw); GLOBE2.value.set(sz, Math.sin(bt), Math.cos(bt), 0);
     if (terrMat) terrMat.userData.uParch.value = 0; if (waterMat) waterMat.uniforms.uParch.value = 0; if (world) world.scale.y = 1 - 0.5 * gw;
     if (ocean) { ocean.scale.setScalar(GR - 0.12); ocean.position.set(view.tx, -GR, view.tz); atmo.scale.setScalar(GR * 1.05); atmo.position.copy(ocean.position); }
     if (sky) sky.material.uniforms.sp.value = gw;
@@ -858,7 +867,7 @@
     comp.addPass(fp); Object.assign(POST, { on: true, comp, rp, fp });
     addEventListener('resize', () => { const z = renderer.getDrawingBufferSize(new THREE.Vector2()); comp.setSize(z.x / renderer.getPixelRatio(), z.y / renderer.getPixelRatio()); fp.uniforms.res.value.set(z.x, z.y); }); }
   function drawLabels() { const cv = $('lbl'), c = cv.getContext('2d'), w = Math.round(innerWidth * devicePixelRatio), h = Math.round(innerHeight * devicePixelRatio); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } c.clearRect(0, 0, w, h);
-    if (view.dist > 170) return; c.textAlign = 'center'; c.font = `${Math.round(13 * devicePixelRatio)}px "IM Fell English SC", Georgia, serif`; c.lineWidth = 3 * devicePixelRatio; c.strokeStyle = 'rgba(20,14,8,.85)'; c.fillStyle = '#f4e7c4';
+    if (GLOBE.value.w > 0.25) return; c.textAlign = 'center'; c.font = `${Math.round(13 * devicePixelRatio)}px "IM Fell English SC", Georgia, serif`; c.lineWidth = 3 * devicePixelRatio; c.strokeStyle = 'rgba(20,14,8,.85)'; c.fillStyle = '#f4e7c4';
     for (const L of labels) { const v = gBend(L.v.clone()).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue; const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h; const d = cam.position.distanceTo(L.v); if (d > 110 && !L.p.capital && !L.p.city) continue;
       c.strokeText(L.p.name, x, y); c.fillText(L.p.name, x, y); } }
   // 60 cuadros por segundo mientras se mueve la cámara, 30 si no; la sombra se recalcula sólo al mover
@@ -894,11 +903,12 @@
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
   $('pol').addEventListener('click', () => { polit = !polit; $('pol').classList.toggle('on', polit); applyPolit(); });
   $('nuevo').addEventListener('click', () => { $('wait').hidden = false; setTimeout(() => { init((seedWithLayout(Math.random(), WORLD_TYPES[Math.floor(Math.random() * WORLD_TYPES.length)]) | MIX_BIT) >>> 0); $('wait').hidden = true; }, 30); });
+  $('grande').addEventListener('click', () => { $('wait').hidden = false; setTimeout(() => { init((seedWithLayout(Math.random(), WORLD_TYPES[Math.floor(Math.random() * WORLD_TYPES.length)]) | MIX_BIT | HUGE_BIT) >>> 0); $('lejos').click(); $('wait').hidden = true; }, 30); });
   $('hora').addEventListener('input', e => setSun(+e.target.value));
   $('cerca').addEventListener('click', () => { view.ty = 0; const c = state.provs.find(p => p.capital && p.owner === 'aldric') || state.provs[0]; view.tx = (c.x * RS / S - NX / 2) * SC; view.tz = (c.y * RS / S - NY / 2) * SC; view.dist = 34; view.pitch = 0.7; camUpdate(); });
   $('ras').addEventListener('click', () => { $('cerca').click(); view.ty = 0; view.dist = 12; view.pitch = 0.55; camUpdate(); });
   $('tropa').addEventListener('click', () => { const L = window.__arm || []; if (!L.length) return; const a = L.find(q => q.f === 'aldric' && !q.seen) || L.find(q => !q.seen) || (L.forEach(q => q.seen = false), L[0]); a.seen = true; view.tx = a.x; view.tz = a.z + 0.2; view.ty = a.y; view.dist = 3.2; view.pitch = 0.38; camUpdate(); });
-  $('lejos').addEventListener('click', () => { view.ty = 0; view.tx = 0; view.tz = 0; view.dist = 290; view.pitch = 1.05; camUpdate(); });
+  $('lejos').addEventListener('click', () => { view.ty = 0; view.tx = 0; view.tz = 0; view.dist = 160 * KW(); view.pitch = 1.05; camUpdate(); });
   window.MAP3D = { info() { return JSON.stringify(renderer.info.render) + ' prog ' + renderer.info.programs.length; }, get veg() { return veg; }, view, camUpdate, setSun, init, get polit() { return polit; }, togglePolit() { $('pol').click(); },
     riv() { return RIV; }, g2w(x, y) { return { x: (x - NX / 2) * SC, z: (y - NY / 2) * SC }; },
     toWorld(p) { return { x: (p.x * RS / S - NX / 2) * SC, z: (p.y * RS / S - NY / 2) * SC }; },
