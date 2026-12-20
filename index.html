@@ -5004,9 +5004,22 @@ function optsHtml(menu) {
   <h4>Vista del mapa</h4>
   <div class="segbtn"><button class="ghost small${!polView() ? ' on' : ''}" data-act="mapstyle" data-k="clasico">Clásica</button><button class="ghost small${polView() ? ' on' : ''}" data-act="mapstyle" data-k="politico">Política</button><button class="ghost small${valView() ? ' on' : ''}" data-act="mapstyle" data-k="valor">Valor</button></div>
   <p class="hint">La vista política pinta cada reino con su color y apaga el terreno en grises. También con la tecla <b>V</b>.</p>
+  <h4>Partidas de un jugador</h4>
+  <label class="optrow chk"><input type="checkbox" data-live ${liveCfgOn() ? 'checked' : ''}><span>El reino sigue sin ti</span></label>
+  <p class="hint">Al volver, el mundo avanzó un día por cada hora que no jugaste (hasta 3 días). ${playing && liveEligible() ? 'Cambiarlo afecta a esta partida y a las nuevas.' : 'Es la opción por defecto de las partidas nuevas.'}</p>
   ${menu && !playing ? '' : `<h4>Esta partida</h4>
   <p class="hint">Niebla de guerra: <b>${o.fog ? 'sí' : 'no'}</b> · Mapa oculto: <b>${o.hidden ? 'sí' : 'no'}</b>${o.mode && o.mode !== 'single' ? ` · Modo: <b>${esc(MODE_N[o.mode] || o.mode)}</b>` : ''}</p>`}`;
 }
+// "El reino sigue sin ti": activado por defecto; el jugador puede apagarlo (Configuración o Nueva partida)
+const LIVE_OFF = 'vm_live_off';
+function liveEligible() { const o = state && state.opt; return !!(o && !state.over && !NET && o.sp !== 'turns' && (!o.mode || o.mode === 'single') && !o.esc && !o.reto); }
+function liveCfgOn() { if (playing && liveEligible()) return !!state.opt.live; try { return localStorage.getItem(LIVE_OFF) !== '1'; } catch (e) { return true; } }
+document.addEventListener('change', e => {
+  const t = e.target; if (!t || !t.matches || !t.matches('input[data-live]')) return;
+  try { if (t.checked) localStorage.removeItem(LIVE_OFF); else localStorage.setItem(LIVE_OFF, '1'); } catch (er) { }
+  if (playing && liveEligible()) { state.opt.live = t.checked; if (window.METR) METR.ev('clk', { id: 'live_' + (t.checked ? 'on' : 'off') }); try { save(); } catch (er) { } }
+  toast(t.checked ? 'El reino seguirá avanzando mientras no estés.' : 'Listo: el mundo te espera en pausa cuando no estés.', 'me');
+});
 const MODE_N = { single: 'Un jugador', pvp: 'Todos contra todos', coop: 'Cooperativo contra la IA', teams: 'Equipos contra equipos' };
 function fillProfile() {
   const el = document.getElementById('profBox'); if (!el) return;
@@ -10027,7 +10040,7 @@ function showNewGame0() {
     <label><input type="checkbox" id="optFog" checked><span><b>Niebla de guerra</b></span></label>
     <label><input type="checkbox" id="optHidden" checked><span><b>Mapa oculto</b></span></label>
     <label><input type="checkbox" id="optObj" checked><span><b>Objetivos secretos</b></span></label>
-    <label title="Al volver, el mundo avanza un día por cada hora que no jugaste (hasta 3 días)"><input type="checkbox" id="optLive" checked><span><b>El reino sigue sin ti</b></span></label></div></div>
+    <label title="Al volver, el mundo avanza un día por cada hora que no jugaste (hasta 3 días)"><input type="checkbox" id="optLive"${(() => { try { return localStorage.getItem(LIVE_OFF) === '1' ? '' : ' checked'; } catch (e) { return ' checked'; } })()}><span><b>El reino sigue sin ti</b></span></label></div></div>
   <div><h3>Reinos en la partida</h3><label class="mtype"><span>Reinos</span><select id="optRealms"></select></label></div>
   <div><h3>Dificultad</h3><div class="gopts pace">${Object.entries(DIFS).map(([k, v]) => `<label><input type="radio" name="dif" value="${k}"${k === lastDif ? ' checked' : ''}><span><b>${v.n}</b></span></label>`).join('')}</div></div>
   <div><h3>Ritmo de la partida</h3><div class="gopts pace">${Object.entries(PACES).map(([k, v]) => `<label><input type="radio" name="pace" value="${k}"${k === lastPace ? ' checked' : ''}><span><b>${v.n}</b></span></label>`).join('')}</div></div>
