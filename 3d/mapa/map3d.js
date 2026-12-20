@@ -214,7 +214,9 @@
 
   // modelos low-poly (Blender): casas, torres, torreón, murallas, árboles, rocas y el lancero
   const ASSET = {}; let LANCER = null;
-  function glbParse(b64, cb) { const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer; new THREE.GLTFLoader().parse(bin, '', cb, e => { console.log('glb', e); cb(null); }); }
+  function glbParse(b64, cb) { const go = bin => new THREE.GLTFLoader().parse(bin, '', cb, e => { console.log('glb', e); cb(null); });   // 'url:archivo.glb' = kit servido aparte (página liviana)
+    if (b64.startsWith('b64url:')) { fetch(b64.slice(7)).then(r => r.text()).then(t => go(Uint8Array.from(atob(t.trim()), c => c.charCodeAt(0)).buffer)).catch(e => { console.log('glb', e); cb(null); }); return; }
+    if (b64.startsWith('url:')) { fetch(b64.slice(4)).then(r => r.arrayBuffer()).then(go).catch(e => { console.log('glb', e); cb(null); }); return; } go(Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer); }
   const BGU = THREE.BufferGeometryUtils;
   const WIND = { value: 0 };
   function packObj(o) { // una malla con grupos por material, lista para InstancedMesh
