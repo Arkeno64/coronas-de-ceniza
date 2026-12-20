@@ -553,13 +553,16 @@
       const m = new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide, color: new THREE.Color(0.9, 0.9, 0.9), toneMapped: false });
       const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.5 }); return sprMat[k] = [m, d]; };
     window.__spr = [];
-    const FP = [], FD = [], GATES = new Map(); let FMASK = null;
+    const FP = [], FD = [], PAVE = [], GATES = new Map(); let FMASK = null;
     if (!ASSET.casa_a) cityOld(); else {
       const matKey = new Map(); let mk = 0; const keyOf = m => { if (!matKey.has(m)) matKey.set(m, 'm' + (mk++)); return matKey.get(m); };
       const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S3 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-      const assetMat = (m, owner, wall) => /^Teja(\.\d+)?$/.test(m.name) ? roofFor(owner || 'neutral') : m.name === 'Muro' ? (wall || houseM) : m;
+      const assetMat0 = (m, owner, wall) => /^Teja(\.\d+)?$/.test(m.name) ? roofFor(owner || 'neutral') : m.name === 'Muro' ? (wall || houseM) : m;
+      // Umbral: todo ennegrecido (piedra quemada, madera carbonizada); el fuego y el metal quedan como están
+      const BLKM = new Map(), assetMat = (m, owner, wall) => { const r = assetMat0(m, owner, wall); if (!BLK || !r || /Fuego|Hierro|Oro|Estandarte|Ventana|Agua/.test(r.name || '')) return r;
+        let d = BLKM.get(r); if (!d) { d = r.clone(); d.color = (r.color || new THREE.Color(1, 1, 1)).clone().multiplyScalar(0.3).lerp(new THREE.Color(0.06, 0.05, 0.05), 0.25); BLKM.set(r, d); } return d; }; let BLK = false;
       for (const p of state.provs) {
-        const RESP = !p.city && !p.capital; if (RESP && (p.sea || !ASSET.e_granja)) continue;
+        const RESP = !p.city && !p.capital; if (RESP && (p.sea || !ASSET.e_granja)) continue; BLK = false;
         const gx = p.x * RS / S, gy = p.y * RS / S; if (gx < 0 || gy < 0 || gx >= NX || gy >= NY) continue;
         const base = hAt(gx, gy), r2 = mulberry32(p.id + 3), buckets = new Map(), owner = p.owner || 'neutral'; const sprs = [];
         const put = (name, x, z, rot, s, sx, wall, lift) => { const A2 = ASSET[name]; if (!A2) return; if (name.startsWith('campo_')) { if (!okLand(x, z, 0.45)) return; if (!A2.bb) { A2.geo.computeBoundingBox(); A2.bb = A2.geo.boundingBox; } FD.push([name.slice(6), gx, gy, x, z, rot, (A2.bb.max.x - A2.bb.min.x) * s * (sx || 1), (A2.bb.max.z - A2.bb.min.z) * s]); return; } if (/^(capilla|pozo|torre$)/.test(name) && !(hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC) > 0.17)) return;
@@ -593,13 +596,15 @@
           street(ux * t0, uz * t0, ux * t1, uz * t1, 0.2);
           for (let t = t0; t <= t1; t += 0.6 + r2() * 0.08) for (const sd of sideOnly ? [sideOnly] : [-1, 1]) { if (r2() < (gapP || 0.12)) continue; const o = off + (r2() - 0.5) * 0.08;
             house1(ux * t + vx * sd * o, uz * t + vz * sd * o, face(-vx * sd, -vz * sd), sc); } };
-        function street(x0, z0, x1, z1, w) { strips.push([x0, z0, x1, z1, w]); }
+        function street(x0, z0, x1, z1, w) {   // sólo los tramos sobre tierra: nunca calles sobre el agua
+          const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(L / 0.08)), dry = t => { const x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t; return W2(x, z) > 0.17 && W2(x + w * 0.6, z) > 0.15 && W2(x - w * 0.6, z) > 0.15 && W2(x, z + w * 0.6) > 0.15 && W2(x, z - w * 0.6) > 0.15; };
+          let a = null; for (let k = 0; k <= n; k++) { const t = k / n, ok = dry(t); if (ok && a === null) a = t; if ((!ok || k === n) && a !== null) { const b = ok ? t : (k - 1) / n; if (b > a) strips.push([x0 + (x1 - x0) * a, z0 + (z1 - z0) * a, x0 + (x1 - x0) * b, z0 + (z1 - z0) * b, w]); a = null; } } }
         const plaza = (x, z) => { put('pozo', x, z, r2() * 6, 0.45); placed.push([x, z, 0.3]); };
         const KB = 0.28, bld = (nm, r, d0, d1, n0) => { for (let t = 0; t < (n0 || 60); t++) { const a = r2() * 6.283, d = d0 + r2() * (d1 - d0), x = Math.cos(a) * d, z = Math.sin(a) * d;   // un edificio del kit nuevo donde entre
             if (!free(x, z, r * KB) || !okLand(x, z, Math.min(r, 1.6) * KB)) continue; put(nm, x, z, face(-x, -z) + (r2() - 0.5) * 0.5, KB, 1, wallPick(r2)); placed.push([x, z, r * KB]); return true; } return false; };
 
         // ---- trazado urbano según las planimetrías de Emiliano (2026-12-20): calles de las puertas a la plaza, manzanas de casas pegadas mirando a la calle, patios adentro ----
-        const RACE = (F[p.owner] && F[p.owner].race) || (() => { let b = null, bd = 1e9; for (const q of state.provs) if (q.capital && F[q.owner] && F[q.owner].race) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; b = q; } } return b ? F[b.owner].race : 'marcas'; })(); let planned = false;   // las villas neutrales toman el estilo del reino más cercano
+        const RACE = (F[p.owner] && F[p.owner].race) || (() => { let b = null, bd = 1e9; for (const q of state.provs) if (q.capital && F[q.owner] && F[q.owner].race) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; b = q; } } return b ? F[b.owner].race : 'marcas'; })(); let planned = false; BLK = RACE === 'umbral';   // las villas neutrales toman el estilo del reino más cercano
         const RK = { durn: 'dur', thalyr: 'tha', myrr: 'myr', umbral: 'umb' }[RACE], ROWN = RK && ASSET['e_' + RK + '_a'] ? ['a', 'a', 'b', 'c', 'a', 'b'].map(k => 'e_' + RK + '_' + k) : ['e_casa_a', 'e_casa_b', 'e_casa_e', 'e_casa_a', 'e_casa_b', 'e_casa_d', 'e_casa_e'];   // casas propias de cada raza
         const bbW = nm => { const A = ASSET[nm]; if (!A) return 0; if (!A.bb) { A.geo.computeBoundingBox(); A.bb = A.geo.boundingBox; } return A.bb.max.x - A.bb.min.x; };
         const rowHouse = (x, z, rot, sc) => { const nm = ROWN[Math.floor(r2() * ROWN.length)], s = sc * 0.66 * (0.94 + r2() * 0.12), w = bbW(nm) * s * 0.92; if (!w || !free(x, z, w * 0.34) || !okLand(x, z, 0.15)) return 0;
@@ -631,7 +636,10 @@
           for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const q = [C[j * (nx + 1) + i], C[j * (nx + 1) + i + 1], C[(j + 1) * (nx + 1) + i + 1], C[(j + 1) * (nx + 1) + i]], mx = q.reduce((a, b) => a + b[0], 0) / 4, mz = q.reduce((a, b) => a + b[1], 0) / 4;
             const edge = i === 0 || j === 0 || i === nx - 1 || j === nz - 1; if ((edge && (i === 0 || i === nx - 1) && (j === 0 || j === nz - 1) && r2() < 0.6) || (edge && r2() < 0.12) || !(W2(mx, mz) > 0.17 && q.every(([x, z]) => W2(x, z) > 0.14) && steep(mx, mz, cell * 0.4) < 0.32) || !free(mx, mz, cell * 0.4) || (ok && !ok(mx, mz))) continue;
             const sh = 0.93 + r2() * 0.04; FD.push(['Q', TY[Math.floor(r2() * TY.length)], gx, gy, q.map(([x, z]) => [mx + (x - mx) * sh, mz + (z - mz) * sh])]); Z.push([mx, mz, cell * 0.45]); } for (const z of Z) placed.push(z); };
-        const bldNear = (nm, r, x, z, rot, ok) => { for (let t = 0; t < 40; t++) { const jx = x + (r2() - 0.5) * t * 0.06, jz = z + (r2() - 0.5) * t * 0.06; if ((ok && !ok(jx, jz)) || !free(jx, jz, r * KB) || !okLand(jx, jz, Math.min(r, 1.6) * KB)) continue; put(nm, jx, jz, rot, KB, 1, wallPick(r2)); placed.push([jx, jz, r * KB]); return true; } return false; };
+        const BN = [], linkOut = V => {   // une cada edificio de afuera con el camino o la puerta más cercana
+          for (const [bx, bz] of BN) { if (pip(V, bx, bz)) continue; let best = null, bd = 1e9; for (const [x0, z0, x1, z1] of strips) for (const [x, z] of [[x0, z0], [x1, z1], [(x0 + x1) / 2, (z0 + z1) / 2]]) { if (pip(V, x, z) && !nearWall(V, x, z, 0.35)) continue; const d = Math.hypot(x - bx, z - bz); if (d > 0.3 && d < bd) { bd = d; best = [x, z]; } }
+            if (best && bd < 4) lay(curve([bx, bz], best, 0.12, Math.max(3, Math.round(bd / 0.3))), 0.09); } };
+        const bldNear = (nm, r, x, z, rot, ok) => { for (let t = 0; t < 40; t++) { const jx = x + (r2() - 0.5) * t * 0.06, jz = z + (r2() - 0.5) * t * 0.06; if ((ok && !ok(jx, jz)) || !free(jx, jz, r * KB) || !okLand(jx, jz, Math.min(r, 1.6) * KB)) continue; put(nm, jx, jz, rot, KB, 1, wallPick(r2)); placed.push([jx, jz, r * KB]); BN.push([jx, jz]); return true; } return false; };
         if (RESP) {
           // provincia sin ciudad: el edificio de su recurso principal (o de su rasgo), con su estandarte
           const tb = TER[p.terrain] && TER[p.terrain].p || {}; let res = DEPOSITS[p.id] || Object.keys(tb).sort((a, b) => tb[b] - tb[a])[0] || 'grano';
@@ -676,7 +684,7 @@
           if (b.atalaya) want.push(['atalaya', 0.8]); if (ASSET.e_almacen) want.push(['e_almacen', 1.7], ['e_talleres', 1.7]); for (let k = 0; k < Math.min(3, b.prod || 0); k++) want.push([k % 2 ? 'forja' : 'granero', 1.0]);
           if (!coast) for (const w of ['coloso', 'biblio', 'santua', 'bastion']) if (b[w] && w === 'coloso') want.push(['pedestal+coloso', 3.3]);
           for (const [nm, r] of want) { for (let t = 0; t < 80; t++) { const a = r2() * 6.283, d = 10.2 + r2() * (Rout - 11.5 > 0 ? Rout - 11.5 : 3), x = Math.cos(a) * d, y = Math.sin(a) * d;
-              if (!freeB(x, y, r)) continue; if (nm === 'pedestal+coloso') { const [px, pz] = P2('pedestal', x, y, 0, 0.6); P2('coloso', x, y, a, 0.6, 1, 0.06 + 3.0 * 0.6 * K + 0.1); } else P2(nm, x, y, a + Math.PI / 2 + (r2() - 0.5) * 0.4, 1); occ(x, y, r); break; } }
+              if (!freeB(x, y, r)) continue; if (nm === 'pedestal+coloso') { const [px, pz] = P2('pedestal', x, y, 0, 0.6); P2('coloso', x, y, a, 0.6, 1, 0.06 + 3.0 * 0.6 * K + 0.1); } else BN.push(P2(nm, x, y, a + Math.PI / 2 + (r2() - 0.5) * 0.4, 1)); occ(x, y, r); break; } }
           // puerto: astillero, superastillero, barcos, Coloso en la bocana
           if (coast) { const ds = shoreAt(0, 0, wx, wz) / K, sx2 = -wz, sz2 = wx, at = (d, l) => [wx * d + sx2 * l, -(wz * d + sz2 * l)];   // en unidades del plano (y invertida)
             const toB = (d, l) => { const x = (wx * d + sx2 * l), z = (wz * d + sz2 * l); const c = Math.cos(-rot0), s2 = Math.sin(-rot0); return [(x * c - z * s2) / K, -(x * s2 + z * c) / K]; };
@@ -694,6 +702,7 @@
               lay(c, 0.11); rows(c, 0.27, 0.4, 0.12, 0.2, outOk); }
             // arrabal en anillo entre la muralla y la supermuralla (si la hay)
             if (b.supermuro) { const R2 = IN.map(([x, y]) => rp(x * K * 1.32, -y * K * 1.32)); R2.push(R2[0]); lay(R2, 0.09); rows(R2, 0.27, 0.4, 0, 0, outOk); }
+            if (lvW > 0) PAVE.push([gx, gy, b.supermuro ? IN.map(([x, y]) => rp(x * K * 1.72, -y * K * 1.72)) : V]); linkOut(V);
             if (RACE === 'thalyr') { const TR = ['roble_a', 'roble_b', 'alamo_a', 'alamo_b'].filter(q => ASSET[q]); for (let t = 0; t < 40 && TR.length; t++) { const a = r2() * 6.283, d = (2 + r2() * 6) * K, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!free(x, z, 0.14) || !okLand(x, z, 0.1)) continue; put(TR[t % TR.length], x, z, r2() * 6, 0.6); placed.push([x, z, 0.12]); } } }
           // campos y molinos según granjas y talleres
           for (let k = 0; k < Math.min(4, 1 + (b.prod || 0)); k++) { const a = r2() * 6.283, [x, z] = rp(Math.cos(a) * (Rout + 6) * K, -Math.sin(a) * (Rout + 6) * K); fieldZone(x, z, Math.atan2(z, x) + (r2() - 0.5) * 0.5, 5, 4, 2.4 * K); }
@@ -725,6 +734,7 @@
           lay(arr, 0.11); rows(arr, 0.27, 0.4, 0.15, 0.3, (x, z) => !pip(V, x, z) && !nearWall(V, x, z, 0.25));
           const g2m = mids[1] || mids[0], g2l = Math.hypot(g2m[0], g2m[1]); for (const [nm, r] of [['cuartel5', 1.9], ['establo5', 1.9], ['atalaya', 0.6]]) bldNear(nm, r, g2m[0] / g2l * (g2l + 0.75) + (r2() - 0.5) * 0.8, g2m[1] / g2l * (g2l + 0.75) + (r2() - 0.5) * 0.8, face(-g2m[0], -g2m[1]), (x, z) => !pip(V, x, z) && !nearWall(V, x, z, 0.5));
           { const outW = (x, z) => !pip(V, x, z) && !nearWall(V, x, z, 0.45); const a0 = Math.atan2(-uz, -ux) + (r2() - 0.5) * 1.2; fieldZone(Math.cos(a0) * (Rr + 1.7), Math.sin(a0) * (Rr + 1.7), a0 + (r2() - 0.5) * 0.5, 4, 3, 0.62, outW); const a1 = a0 + (r2() < 0.5 ? 1 : -1) * (1.3 + r2() * 0.6); fieldZone(Math.cos(a1) * (Rr + 1.5), Math.sin(a1) * (Rr + 1.5), a1, 3, 3, 0.58, outW); }
+          if (walled) PAVE.push([gx, gy, V]); linkOut(V);
         } else if (!p.capital && (RACE === 'myrr' || RACE === 'umbral' || RACE === 'durn' || RACE === 'thalyr')) {
           // villas con plano según la raza (como las planimetrías antiguas): Myrr = muralla poligonal con alcazaba y zoco, Umbral = empalizada en estrella con campamento,
           // Durnkin = fortaleza en la roca con terrazas ladera abajo, Thalyr = sin muralla, calles curvas alrededor del gran árbol
@@ -733,7 +743,8 @@
               const ox = cx || 0, oz = cz || 0; while (r > 0.6 && !(W2(ox + Math.cos(a) * r, oz + Math.sin(a) * r) > 0.17 && W2(ox + Math.cos(a) * (r + 0.25), oz + Math.sin(a) * (r + 0.25)) > 0.12 && steep(ox + Math.cos(a) * r, oz + Math.sin(a) * r, 0.2) < 0.22)) r -= 0.06; V.push([ox + Math.cos(a) * r, oz + Math.sin(a) * r]); } return V; };
           const edgeTo = (V, dx, dz, not, cx, cz) => { let bk = 0, bv = -9; const N = V.length; for (let k = 0; k < N; k++) { if (not && not.includes(k)) continue; const mx = (V[k][0] + V[(k + 1) % N][0]) / 2 - (cx || 0), mz = (V[k][1] + V[(k + 1) % N][1]) / 2 - (cz || 0), c = (mx * dx + mz * dz) / (Math.hypot(mx, mz) || 1); if (c > bv) { bv = c; bk = k; } } return bk; };
           // muralla sobre el polígono V: tramos, puertas en los lados de gates, torres en los vértices (tw(k) -> [nombre, escala] o null)
-          const wallUp = (V, gates, ws, tw, mat, cx, cz, R, main) => { const N = V.length; for (let k = 0; k < N; k++) { const [x0, z0] = V[k], [x1, z1] = V[(k + 1) % N], L = Math.hypot(x1 - x0, z1 - z0), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, rot = Math.atan2(-(z1 - z0), x1 - x0);
+          const wallUp = (V, gates, ws, tw, mat, cx, cz, R, main, ruin) => { const N = V.length; for (let k = 0; k < N; k++) { const [x0, z0] = V[k], [x1, z1] = V[(k + 1) % N], L = Math.hypot(x1 - x0, z1 - z0), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, rot = Math.atan2(-(z1 - z0), x1 - x0);
+              if (ruin && !gates.includes(k) && r2() < ruin) { for (let t = 0; t < 3; t++) { const u = 0.2 + t * 0.3 + (r2() - 0.5) * 0.1; put(['roca_a', 'roca_b', 'roca_c'][t % 3], x0 + (x1 - x0) * u, z0 + (z1 - z0) * u, r2() * 6, 0.18 + r2() * 0.1); } const sl = L * (0.15 + r2() * 0.2); put('muralla', x0 + (x1 - x0) * sl / L / 2, z0 + (z1 - z0) * sl / L / 2, rot, ws, sl / ws, mat); const t2 = tw(k); if (t2) put(t2[0], x0, z0, r2() * 6, t2[1], 1, mat); continue; }   // tramo derrumbado: escombros
               if (gates.includes(k)) { put('puerta', mx, mz, rot, ws, 1, mat); const sl = (L - ws * 1.1) / 2; if (sl > 0.08) { const ex = (x1 - x0) / L, ez = (z1 - z0) / L; put('muralla', x0 + ex * sl / 2, z0 + ez * sl / 2, rot, ws, sl / ws, mat); put('muralla', x1 - ex * sl / 2, z1 - ez * sl / 2, rot, ws, sl / ws, mat); }
                 if (k === main) { const ox = mx - (cx || 0), oz = mz - (cz || 0), l = Math.hypot(ox, oz) || 1; GATES.set(p.id, [gx + (mx + ox / l * 0.45) * 1.15 / SC, gy + (mz + oz / l * 0.45) * 1.15 / SC, gx + (cx || 0) * 1.15 / SC, gy + (cz || 0) * 1.15 / SC, R * 1.12 * 1.15 / SC]); } }
               else put('muralla', mx, mz, rot, ws, L / ws * 1.04, mat);
@@ -758,16 +769,18 @@
             for (let t = 0; t < 10; t++) { const a = r2() * 6.283, d = 0.4 + r2() * Rr * 0.5, s = [P[0] + Math.cos(a) * d, P[1] + Math.sin(a) * d]; if (!ins(s[0], s[1])) continue; const b = a + (r2() - 0.5) * 2, e = [s[0] + Math.cos(b) * 0.6, s[1] + Math.sin(b) * 0.6]; if (!ins(e[0], e[1])) continue; const c = [s, [(s[0] + e[0]) / 2 + (r2() - 0.5) * 0.2, (s[1] + e[1]) / 2 + (r2() - 0.5) * 0.2], e]; lay(c, 0.06); rows(c, 0.2, 0.34, 0.05, 0.05, ins); }
             const g2m = mids[1] || mids[0], gl = Math.hypot(g2m[0], g2m[1]); for (const [nm, r] of [['cuartel5', 1.9], ['establo5', 1.9]]) bldNear(nm, r, g2m[0] / gl * (gl + 0.8) + (r2() - 0.5) * 0.8, g2m[1] / gl * (gl + 0.8) + (r2() - 0.5) * 0.8, face(-g2m[0], -g2m[1]), outF(V, 0.5));
             { const a0 = Math.atan2(-uz, -ux) + (r2() - 0.5); fieldZone(Math.cos(a0) * (Rr + 1.6), Math.sin(a0) * (Rr + 1.6), a0, 4, 3, 0.55, outF(V)); }
+            PAVE.push([gx, gy, V]); linkOut(V);
           } else if (RACE === 'umbral') {
             // campamento de la Ceniza: empalizada en estrella con torres en las puntas, fortaleza negra al centro, chozas sin orden
             const N = 14, Rr = 2.0 + r2() * 0.4, ph = r2() * 6.283;
             const V = polyV(N, Rr, (a, k) => Rr * (k % 2 ? 0.74 : 1.06) * (0.95 + r2() * 0.1)).map(([x, z]) => [x * Math.cos(ph) - z * Math.sin(ph), x * Math.sin(ph) + z * Math.cos(ph)]);
             const g1 = edgeTo(V, ux, uz), g2 = edgeTo(V, -ux, -uz, [g1, (g1 + 1) % N, (g1 + N - 1) % N]), gates = [g1, g2];
-            wallUp(V, gates, 0.36, k => k % 2 ? null : ['torre_baja', 0.3], woodM || undefined, 0, 0, Rr, g1);
+            wallUp(V, gates, 0.36, k => k % 2 ? null : ['torre_baja', 0.3], undefined, 0, 0, Rr, g1, 0.22);
             put('torreon', 0, 0, r2() * 6, 0.5); placed.push([0, 0, 0.55]); for (let k = 0; k < 3; k++) { const a = k * 2.09 + r2(), x = Math.cos(a) * 0.55, z = Math.sin(a) * 0.55; put('torre', x, z, 0, 0.3); placed.push([x, z, 0.16]); }
             const ins = ins0(V); for (const g of gates) { const m = [(V[g][0] + V[(g + 1) % N][0]) / 2, (V[g][1] + V[(g + 1) % N][1]) / 2]; const c = curve(m, [m[0] * 0.25, m[1] * 0.25], 0.18, 5); lay(c, 0.1); rows(c, 0.24, 0.34, 0.1, 0.1, ins); }
             for (const nm of ['cuartel5', 'establo5', 'e_almacen', 'e_talleres']) bldNear(nm, 1.6, (r2() - 0.5) * Rr * 1.2, (r2() - 0.5) * Rr * 1.2, r2() * 6, ins);
             for (let t = 0; t < 160; t++) { const x = (r2() - 0.5) * Rr * 2.2, z = (r2() - 0.5) * Rr * 2.2; if (!ins(x, z) || r2() < 0.3) continue; rowHouse(x, z, r2() * 6.283, 0.34); }
+            PAVE.push([gx, gy, V]); linkOut(V);
           } else if (RACE === 'durn') {
             // fortaleza enana en lo alto: recinto pequeño y macizo en la cima, casas en terrazas (arcos) ladera abajo, camino en zigzag hasta la puerta
             let C = [0, 0], hb = -1e9; for (let t = 0; t < 60; t++) { const a = r2() * 6.283, d = r2() * 1.4, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!okLand(x, z, 0.5)) continue; const h = W2(x, z); if (h > hb) { hb = h; C = [x, z]; } }
@@ -779,6 +792,7 @@
             const zz = [[(V[g1][0] + V[(g1 + 1) % 8][0]) / 2, (V[g1][1] + V[(g1 + 1) % 8][1]) / 2]]; arcs.forEach((a, i) => zz.push(a[i % 2 ? 4 : 6])); lay(zz, 0.1);
             for (const nm of ['e_talleres', 'e_almacen', 'cuartel5', 'establo5', 'hospital5']) bldNear(nm, 1.5, C[0] + dx * (1.7 + r2() * 1.2) + (r2() - 0.5) * 1.6, C[1] + dz * (1.7 + r2() * 1.2) + (r2() - 0.5) * 1.6, face(-dx, -dz), outF(V, 0.4));
             { const a0 = da + (r2() - 0.5) * 0.8; fieldZone(C[0] + Math.cos(a0) * 3.9, C[1] + Math.sin(a0) * 3.9, a0, 3, 3, 0.55); }
+            PAVE.push([gx, gy, V]); linkOut(V);
           } else {
             // ciudad élfica: sin muralla, el gran árbol y el santuario al centro, calles en espiral y anillos curvos, casas sueltas entre árboles
             const T = 'roble_a' in ASSET ? 'roble_a' : (ASSET.roble_b ? 'roble_b' : null); if (T) { put(T, 0, 0, r2() * 6, 1.45); } placed.push([0, 0, 0.6]);
@@ -888,6 +902,14 @@
           if (k === 'vina') { c.globalAlpha = 0.9; c.fillStyle = P[1]; for (let y = 2; y < 128; y += 8) for (let x = 0; x < 128; x += 6) c.fillRect(x, y - 1, 4, 4); }
           const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.encoding = THREE.sRGBEncoding;
           return FT[k] = new THREE.MeshStandardMaterial({ map: t, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); };
+        // empedrado: todo el suelo dentro de las murallas, una sola textura de piedras
+        if (PAVE.length) { const PV = [], PU = [], PI = []; let pv = 0; const pipL = (V, x, z) => { let c = false; for (let i = 0, j = V.length - 1; i < V.length; j = i++) { const [xi, zi] = V[i], [xj, zj] = V[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
+          for (const [gx, gy, V] of PAVE) { const st = 0.1, xs = V.map(v => v[0]), zs = V.map(v => v[1]), X0 = Math.min(...xs) - st, Z0 = Math.min(...zs) - st, nx = Math.ceil((Math.max(...xs) - X0) / st) + 2, nz = Math.ceil((Math.max(...zs) - Z0) / st) + 2, ids = new Int32Array((nx + 1) * (nz + 1)).fill(-1);
+            const vid = (i, j) => { const q = j * (nx + 1) + i; if (ids[q] < 0) { const lx = X0 + i * st, lz = Z0 + j * st, sx = gx + lx * 1.15 / SC, sy = gy + lz * 1.15 / SC, wx2 = (gx - NX / 2) * SC + lx * 1.15, wz2 = (gy - NY / 2) * SC + lz * 1.15; PV.push(wx2, hMax(sx, sy) + 0.02, wz2); PU.push(wx2 * 0.55, wz2 * 0.55); ids[q] = pv++; } return ids[q]; };
+            for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const cx = X0 + (i + 0.5) * st, cz = Z0 + (j + 0.5) * st; if (!pipL(V, cx, cz) || hAt(gx + cx * 1.15 / SC, gy + cz * 1.15 / SC) < 0.17) continue; const a = vid(i, j), b = vid(i + 1, j), c = vid(i + 1, j + 1), d = vid(i, j + 1); PI.push(a, d, b, b, d, c); } }
+          const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(PV, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(PU, 2)); g.setIndex(PI); g.computeVertexNormals();
+          const t = texB('canto_rodado', 1, 1) || texB('piedra_lajas', 1, 1); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: t, color: 0xd2cec6, roughness: 0.95, normalMap: nrmOf ? nrmOf('canto_rodado', 1, 1) : null, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+          m.receiveShadow = true; m.frustumCulled = false; scene.add(m); groups.push(m); }
         const byT = {}; FMASK = new Uint8Array(NX * NY);
         for (const f of FD) { if (f[0] !== 'Q') continue; const [, k, gx, gy, q] = f, n = 6, g = new THREE.PlaneGeometry(1, 1, n, n); g.rotateX(-Math.PI / 2); const ps = g.attributes.position;
           for (let i = 0; i < ps.count; i++) { const u = ps.getX(i) + 0.5, v = ps.getZ(i) + 0.5, lx = (q[0][0] * (1 - u) + q[1][0] * u) * (1 - v) + (q[3][0] * (1 - u) + q[2][0] * u) * v, lz = (q[0][1] * (1 - u) + q[1][1] * u) * (1 - v) + (q[3][1] * (1 - u) + q[2][1] * u) * v, sx = gx + lx * 1.15 / SC, sy = gy + lz * 1.15 / SC;
@@ -971,12 +993,12 @@
         const path = roadPath(ax, ay, bx, by); window.__rd = (window.__rd || 0) + 1; if (!path) continue; window.__rdOk = (window.__rdOk || 0) + 1; (window.__rp = window.__rp || []).push(path);
         const cum = [0]; for (let k = 1; k < path.length; k++) cum.push(cum[k - 1] + Math.hypot(path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1]));
         const TL = cum[cum.length - 1], c0 = GA ? 0 : (A0.capital ? 2.4 : 1.1) / SC, c1 = TL - (GB ? 0 : (B0.capital ? 2.4 : 1.1) / SC); if (c1 - c0 < 2) continue;
-        const n = Math.max(16, Math.round((c1 - c0) / 0.35)); let seg = 0, acc = 0, px0 = null, py0;
+        const n = Math.max(16, Math.round((c1 - c0) / 0.35)); let seg = 0, acc = 0, px0 = null, py0, wasDry = true;
         const at = d => { while (seg < path.length - 2 && cum[seg + 1] < d) seg++; const t = (d - cum[seg]) / Math.max(1e-6, cum[seg + 1] - cum[seg]); return [path[seg][0] + (path[seg + 1][0] - path[seg][0]) * t, path[seg][1] + (path[seg + 1][1] - path[seg][1]) * t]; };
         for (let k = 0; k <= n; k++) { const dd = c0 + (c1 - c0) * k / n, [x, y] = at(dd), sv = seg, [x2, y2] = at(Math.min(TL, dd + 0.3)); seg = sv;
           let tx = x2 - x, ty = y2 - y; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l; if (px0 !== null) acc += Math.hypot(x - px0, y - py0) * SC; px0 = x; py0 = y; const w = 0.19 / SC;
           for (const sg of [-1, 1]) { const qx = x - ty * w * sg, qy = y + tx * w * sg; pos.push((qx - NX / 2) * SC, Math.max(0.14, hAt(qx, qy), hAt(x, y), hAt(qx + tx * 0.2, qy + ty * 0.2), hAt(qx - tx * 0.2, qy - ty * 0.2)) + 0.06, (qy - NY / 2) * SC); uv.push(sg < 0 ? 0 : 1, acc * 0.6); }
-          if (k) { const o = vo + (k - 1) * 2; idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); } }
+          const dry = hAt(x, y) > 0.17; if (k && dry && wasDry) { const o = vo + (k - 1) * 2; idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); } wasDry = dry; }   // sin tramos sobre el agua
         vo += (n + 1) * 2; }
             if (pos.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
         const m = new THREE.Mesh(g, rm); m.receiveShadow = true; scene.add(m); groups.push(m); }

@@ -561,29 +561,45 @@ def casa_myrr(kind='a', seed=0):
     return b
 
 def casa_umbral(kind='a', seed=0):
-    """choza de la Ceniza: troncos negros verticales, techo tosco empinado, púas de hierro, estandarte rojo, brasero"""
-    rnd = random.Random(seed); b = PB(); w, d, h = ((1.1, 0.85, 0.55) if kind != 'c' else (1.6, 0.95, 0.6))
-    b.add(box((0, 0, 0.02), (w + 0.06, d + 0.06, 0.06), bev=0.2), 'carbon')
-    n = int(w / 0.09)
-    for sy in (-1, 1):
-        for i in range(n + 1):
-            x = -w / 2 + w * i / n; hh = h * (0.92 + rnd.random() * 0.16); b.add(prism((x, sy * d / 2, 0.0), (x, sy * d / 2, hh), 0.05, 5, bev=0), 'maderaN')
-    m = int(d / 0.09)
+    """ruina de la Ceniza: muros de piedra quemada con el borde roto y huecos, vigas carbonizadas al aire,
+    un resto de techo hundido, escombros alrededor, púas, estandarte rojo hecho jirones y un brasero"""
+    rnd = random.Random(seed); b = PB(); w, d, h = ((1.2, 0.95, 0.75) if kind != 'c' else (1.7, 1.0, 0.85))
+    b.add(box((0, 0, 0.02), (w + 0.2, d + 0.2, 0.06), bev=0.25), 'carbon')
+    def wall(x0, y0, x1, y1, keep):
+        L = math.hypot(x1 - x0, y1 - y0); n = max(3, int(L / 0.13)); a = math.atan2(y1 - y0, x1 - x0)
+        for i in range(n):
+            t = (i + 0.5) / n; x = x0 + (x1 - x0) * t; y = y0 + (y1 - y0) * t
+            if rnd.random() > keep: continue
+            hh = h * (0.25 + 0.75 * rnd.random() ** 0.6) * (1 - 0.5 * abs(t - 0.5) * (rnd.random() < 0.5))
+            b.add(box((x, y, hh / 2), (L / n + 0.01, 0.12, hh), rot=a, bev=0.05), 'mampo')
+            if rnd.random() < 0.3: b.add(box((x + rnd.uniform(-0.03, 0.03), y, hh + 0.05), (L / n * 0.7, 0.1, 0.1), rot=a + rnd.uniform(-0.3, 0.3), bev=0.3), 'sillar2')
+    wall(-w / 2, -d / 2, w / 2, -d / 2, 0.8 if kind != 'b' else 0.55)
+    wall(-w / 2, d / 2, w / 2, d / 2, 0.9)
+    wall(-w / 2, -d / 2, -w / 2, d / 2, 0.85)
+    wall(w / 2, -d / 2, w / 2, d / 2, 0.45 if kind != 'c' else 0.75)
     for sx in (-1, 1):
-        for i in range(m + 1):
-            y = -d / 2 + d * i / m; b.add(prism((sx * w / 2, y, 0.0), (sx * w / 2, y, h), 0.05, 5, bev=0), 'maderaN')
-    b.add(box((0, 0, h / 2), (w - 0.04, d - 0.04, h), bev=0), 'carbon')
-    rh = 0.75 if kind != 'b' else 0.95
-    roof2(b, (0, 0, h), w + 0.06, d + 0.06, rh, 0.14, 0, 'teja', t=0.06, wall='maderaN')
-    for i in range(5):                                                                                       # púas en la cumbrera
-        x = -w / 2 + w * i / 4; b.add(pyramid((x, 0, h + rh + 0.05), 0.04, 0.28, 4), 'hierro')
-    door(b, 0, -d / 2 - 0.03, 0.24, 0.42, frame='maderaN')
-    if kind == 'b':                                                                                          # estandarte rojo en un poste
-        b.add(prism((w / 2 + 0.25, -d / 2, 0), (w / 2 + 0.25, -d / 2, 1.5), 0.025, 4, bev=0), 'maderaN'); slab(b, (w / 2 + 0.37, -d / 2, 1.25), (0.22, 0.015, 0.45), 0, 'rojo')
-        b.add(pyramid((w / 2 + 0.25, -d / 2, 1.5), 0.04, 0.2, 4), 'hierro')
-    b.add(prism((-w / 2 - 0.2, -d / 2 - 0.1, 0), (-w / 2 - 0.2, -d / 2 - 0.1, 0.25), 0.1, 6, r2=0.14), 'hierro'); b.add(box((-w / 2 - 0.2, -d / 2 - 0.1, 0.28), (0.15, 0.15, 0.08), bev=0.3), 'fuego')
-    if kind == 'c':
-        for i in range(4): b.add(prism((-w / 2 + 0.2 + i * 0.4, -d / 2 - 0.4, 0), (-w / 2 + 0.2 + i * 0.4, -d / 2 - 0.55, 0.5), 0.035, 4, bev=0), 'maderaN')   # estacas
+        for sy in (-1, 1): b.add(box((sx * w / 2, sy * d / 2, h * 0.45), (0.17, 0.17, h * (0.7 + 0.4 * rnd.random())), bev=0.1), 'sillar2')   # esquinas en pie
+    # vigas carbonizadas: cabios sueltos, algunos caídos
+    for i in range(5):
+        x = -w / 2 + 0.1 + i * (w - 0.2) / 4
+        if rnd.random() < 0.65:
+            b.add(prism((x, -d / 2 - 0.05, h * 0.95), (x + rnd.uniform(-0.1, 0.1), 0.0, h + 0.45 - rnd.random() * 0.2), 0.035, 4, bev=0), 'maderaN')
+        else:
+            b.add(prism((x, -d / 2 + 0.1, 0.08), (x + rnd.uniform(-0.2, 0.2), d / 2 - 0.1, 0.25 + rnd.random() * 0.3), 0.035, 4, bev=0), 'maderaN')
+    b.add(prism((-w / 2, 0, h + 0.3), (w / 2 * 0.4, 0, h + 0.38), 0.04, 4, bev=0), 'maderaN')                    # cumbrera rota
+    # resto de techo hundido sobre la mitad trasera
+    slab(b, (-w * 0.15, d * 0.22, h * 0.82), (w * 0.62, d * 0.55, 0.05), -0.55 - rnd.random() * 0.2, 'teja')
+    # escombros
+    for i in range(14 if kind != 'c' else 20):
+        a = rnd.random() * 6.283; r = (w * 0.45) + rnd.random() * 0.4; s = 0.06 + rnd.random() * 0.1
+        b.add(box((math.cos(a) * r, math.sin(a) * r * d / w, s * 0.4), (s * 1.4, s, s * 0.8), rot=rnd.random() * 3, bev=0.3), 'mampo' if i % 3 else 'sillar2')
+    for i in range(5): b.add(box((rnd.uniform(-w, w) * 0.3, rnd.uniform(-d, d) * 0.3, 0.05), (0.14, 0.11, 0.08), rot=rnd.random() * 3, bev=0.3), 'mampo')
+    for i in range(3): b.add(pyramid((w / 2 + 0.12, -d / 2 + 0.2 + i * 0.25, 0.0), 0.035, 0.5 + rnd.random() * 0.3, 4), 'hierro')   # estacas
+    if kind != 'a':                                                                                          # estandarte rojo hecho jirones
+        px = -w / 2 - 0.2
+        b.add(prism((px, -d / 2, 0), (px, -d / 2, 1.5), 0.025, 4, bev=0), 'maderaN'); b.add(pyramid((px, -d / 2, 1.5), 0.04, 0.2, 4), 'hierro')
+        for k in range(3): slab(b, (px + 0.07 + k * 0.07, -d / 2, 1.3 - k * 0.04), (0.07, 0.012, 0.4 - k * 0.1), 0, 'rojo')
+    b.add(prism((0.15, -d / 2 - 0.25, 0), (0.15, -d / 2 - 0.25, 0.22), 0.09, 6, r2=0.13), 'hierro'); b.add(box((0.15, -d / 2 - 0.25, 0.25), (0.14, 0.14, 0.08), bev=0.3), 'fuego')
     return b
 
 def casas_raza():
