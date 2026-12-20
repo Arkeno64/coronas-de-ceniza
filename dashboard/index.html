@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Métricas · Valdmora</title><link rel="icon" href="/favicon.png">
+<style>
+:root{--gold:#d9a441;--parch:#e8dcc4;--parch-dim:#a8997e}
+body{margin:0;background:#16130f;color:var(--parch);font:14px/1.45 Inter,system-ui,sans-serif}
+main{max-width:900px;margin:0 auto;padding:24px 16px 60px}h1{font:600 32px Georgia,serif;color:var(--gold);margin:0 0 12px}
+h4{margin:20px 0 6px;font-size:14px}.hint{color:var(--parch-dim);font-style:italic;font-size:13px}.warnmsg{color:#e08a6a}
+button{font:inherit;background:transparent;color:var(--parch);border:1px solid rgba(217,164,65,.5);border-radius:6px;padding:6px 12px;cursor:pointer}button.on{border-color:var(--gold);color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.rank{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;margin-bottom:10px}.rank th{text-align:left;font-weight:400;color:var(--parch-dim);font-size:12px;padding:3px 4px;border-bottom:1px solid rgba(217,164,65,.3)}.rank td{padding:5px 4px;border-bottom:1px solid rgba(255,255,255,.06)}
+code{font-size:11px;white-space:normal;word-break:break-word}
+.metcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:8px 0 14px}.metcards div{background:rgba(0,0,0,.25);border:1px solid rgba(217,164,65,.25);border-radius:6px;padding:8px 10px}.metcards b{display:block;font-size:20px;color:var(--gold)}.metcards small{color:var(--parch-dim);font-size:12px}
+.metfun div{display:grid;grid-template-columns:180px 1fr 40px 44px;align-items:center;gap:8px;font-size:13px;margin:3px 0}.metfun i{display:block;height:12px;background:linear-gradient(90deg,#b8862e,#e0b35a);border-radius:3px}.metfun b{text-align:right}.metfun small{color:var(--parch-dim)}
+.metgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 16px}@media (max-width:560px){.metfun div{grid-template-columns:120px 1fr 32px 38px;font-size:12px}}
+</style></head><body><main>
+<div class="top"><h1>Métricas de Valdmora</h1><span id="who" class="hint"></span></div>
+<div class="tabs" id="tabs"></div><div id="metBody"><p class="hint">Cargando…</p></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+// Tablero de métricas (Emiliano 2026-12-20): solo cuentas de la tabla admins. La función admin_metrics lo valida en el servidor.
+const sb = supabase.createClient("https://dloylftqbuwdsntinblf.supabase.co", "sb_publishable_PsJV9Lq--5pfUuK_gotfXA_7o3z2hQr", { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'pkce' } });
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const body = document.getElementById('metBody');
+let days = +(new URLSearchParams(location.search).get('d') || 14);
+function tabs() {
+  const t = document.getElementById('tabs');
+  t.innerHTML = [1, 7, 14, 30, 90].map(d => `<button data-d="${d}" class="${d === days ? 'on' : ''}">${d === 1 ? 'Hoy' : d + ' días'}</button>`).join('') + '<button id="re">Actualizar</button>';
+  t.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { days = +b.dataset.d; tabs(); load(); });
+  t.querySelector('#re').onclick = load;
+}
+function login() {
+  document.getElementById('tabs').innerHTML = '';
+  body.innerHTML = '<p>Esta página es solo para la cuenta administradora del juego.</p><button id="g">Entrar con Google</button>';
+  document.getElementById('g').onclick = () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/dashboard/' } });
+}
+async function load() {
+  body.innerHTML = '<p class="hint">Cargando…</p>';
+  const r = await sb.rpc('admin_metrics', { p_days: days });
+  if (r.error || !r.data) {
+    body.innerHTML = /solo_admin/.test((r.error || {}).message || '') ? '<p class="warnmsg">Esta cuenta no tiene acceso a las métricas.</p><button id="out">Salir</button>' : `<p class="warnmsg">No se pudieron leer las métricas: ${esc((r.error || {}).message || 'sin datos')}.</p>`;
+    const o = document.getElementById('out'); if (o) o.onclick = async () => { await sb.auth.signOut(); login(); };
+    return;
+  }
+    const m = r.data, s = m.resumen || {}, n = x => x == null ? '–' : x;
+    const pct = (a, b) => b ? Math.round(a * 100 / b) + ' %' : '–';
+    const tbl = (head, rows) => `<table class="rank mettbl"><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${head.length}" class="hint">Sin datos todavía</td></tr>`}</tbody></table>`;
+    const kv = (o, lab) => tbl([lab, 'Cantidad'], (o || []).map(x => [esc(x.k ?? '?'), n(x.n)]));
+    const top = (m.embudo || [])[0] ? m.embudo[0].n : 0;
+    const R = m.retencion || {};
+    body.innerHTML = `<p class="hint">Sin contar tus dispositivos. Desde ${esc(new Date(m.desde).toLocaleDateString('es'))}.</p>
+      <div class="metcards">${[['Dispositivos', s.dispositivos], ['Nuevos', s.nuevos], ['Con cuenta', s.cuentas], ['Sesiones', s.sesiones], ['Min. por sesión', s.min_prom], ['Mediana min.', s.min_mediana], ['Partidas', s.partidas], ['Terminadas', s.terminadas], ['Vuelven al día 1', pct(R.d1, R.n)], ['Vuelven al día 7', pct(R.d7, R.n)]].map(([k, v]) => `<div><b>${n(v)}</b><small>${k}</small></div>`).join('')}</div>
+      <h4>Embudo de los nuevos</h4><div class="metfun">${(m.embudo || []).map(x => `<div><span>${esc(x.paso)}</span><i style="width:${top ? Math.max(1, x.n * 100 / top) : 0}%"></i><b>${x.n}</b><small>${pct(x.n, top)}</small></div>`).join('')}</div>
+      <h4>Dónde termina la primera sesión</h4>${kv(m.se_fueron_en, 'Último evento')}
+      <h4>Por día</h4>${tbl(['Día', 'Activos', 'Nuevos', 'Sesiones', 'Min. prom.', 'Partidas', 'Terminadas'], (m.diario || []).map(d => [esc(String(d.dia).slice(5)), d.act, d.nuevos, d.sesiones, n(d.min_prom), d.partidas, d.terminadas]))}
+      <h4>Cohortes (día de la primera visita)</h4>${tbl(['Día', 'Nuevos', 'Día 1', 'Día 7', 'Volvió alguna vez'], (m.cohortes || []).map(c => [esc(String(c.dia).slice(5)), c.n, `${c.d1} (${pct(c.d1, c.n)})`, `${c.d7} (${pct(c.d7, c.n)})`, `${c.volvio} (${pct(c.volvio, c.n)})`]))}
+      <div class="metgrid"><div><h4>Dispositivo</h4>${kv(Object.entries(m.dispositivo || {}).map(([k, v]) => ({ k, n: v })), 'Tipo')}</div>
+      <div><h4>Sesiones</h4>${kv([{ k: 'Con cuenta', n: (m.invitado_vs_cuenta || {}).cuenta }, { k: 'Invitado', n: (m.invitado_vs_cuenta || {}).invitado }], 'Tipo')}</div>
+      <div><h4>De dónde vienen</h4>${kv(m.origen, 'Origen')}</div><div><h4>Reinos elegidos</h4>${kv((m.reinos || []).map(x => ({ k: x.k, n: x.n })), 'Reino')}</div></div>
+      <h4>Cómo terminan las partidas</h4>${tbl(['Final', 'Partidas', 'Día prom.', 'Min. prom.'], (m.finales || []).map(x => [esc(x.k), x.n, n(x.dia), n(x.min)]))}
+      <h4>Pantallas</h4>${tbl(['Pantalla', 'Veces', 'Dispositivos'], (m.pantallas || []).map(x => [esc(x.k), x.n, x.d]))}
+      <h4>Botones más usados</h4>${tbl(['Botón', 'Clics', 'Dispositivos'], (m.clics || []).map(x => [esc(x.k), x.n, x.d]))}
+      <h4>Errores</h4>${tbl(['Error', 'Veces', 'Disp.', 'Versión'], (m.errores || []).map(x => [`<code>${esc(x.k)}</code>`, x.n, x.d, esc(x.ver || '')]))}`;
+}
+(async () => {
+  const { data } = await sb.auth.getSession();
+  if (!data.session) return login();
+  document.getElementById('who').textContent = data.session.user.email || '';
+  tabs(); load();
+})();
+</script></body></html>
