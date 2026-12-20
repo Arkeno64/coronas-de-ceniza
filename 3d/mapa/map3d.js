@@ -370,6 +370,14 @@
       for (let yy = Math.floor(y) - r; yy <= Math.ceil(y) + r; yy++) for (let xx = Math.floor(x) - r; xx <= Math.ceil(x) + r; xx++) { if (xx < 1 || yy < 1 || xx >= NX - 1 || yy >= NY - 1) continue; const i = yy * NX + xx; if (idg[i] < 0) continue;
         const d = Math.hypot(xx - x, yy - y); if (d > w + 1) continue; const f = d < w ? 1 : 1 - (d - w); rmask[i] = Math.max(rmask[i], f); } });
     { const lo = blur(H, 2); for (let i = 0; i < N; i++) if (rmask[i] > 0) H[i] = Math.max(0.14, mix(H[i], Math.min(H[i], lo[i]) - 0.2, rmask[i])); }
+    // explanadas: el terreno de cada ciudad (y de cada edificio de provincia) se nivela suavemente para que nada quede enterrado ni flotando
+    for (const p of state.provs) { if (p.sea) continue;
+      const cx = p.x * RS / S, cy = p.y * RS / S, rw = p.capital ? 4.4 : p.city ? 2.9 : 1.1, r = rw * 1.15 / SC, r2 = r * 1.6, k0 = p.capital || p.city ? 0.85 : 0.75;
+      let sw = 0, sh = 0; for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(NY - 1, Math.ceil(cy + r)); y++) for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(NX - 1, Math.ceil(cx + r)); x++) { const i = y * NX + x; if (idg[i] < 0 || Math.hypot(x - cx, y - cy) > r) continue; const w = 1 + (rmask[i] > 0 ? -0.9 : 0); sw += w; sh += H[i] * w; }
+      if (!sw) continue; const tg = Math.max(0.16, sh / sw);
+      for (let y = Math.max(0, Math.floor(cy - r2)); y <= Math.min(NY - 1, Math.ceil(cy + r2)); y++) for (let x = Math.max(0, Math.floor(cx - r2)); x <= Math.min(NX - 1, Math.ceil(cx + r2)); x++) { const i = y * NX + x; if (idg[i] < 0) continue;
+        const d = Math.hypot(x - cx, y - cy); if (d > r2) continue; const t = d < r * 0.75 ? 1 : 1 - (d - r * 0.75) / (r2 - r * 0.75), w = t * t * (3 - 2 * t) * k0 * (1 - rmask[i]);
+        H[i] = mix(H[i], tg, w); } }
     // oclusión ambiental horneada: cuánto cielo ve cada punto (8 direcciones)
     const AO = new Float32Array(N), DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]];
     for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) { const i = y * NX + x, h0 = Math.max(0, H[i]) * HS; let occ = 0;
@@ -542,8 +550,8 @@
           const y = Math.max(name === 'muelle' || name === 'espigon' || name === 'pedestal' || name === 'astillero5' || name === 'superastillero' || name === 'e_puerto' ? 0.06 : name === 'barco' ? 0.02 : -9, hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC)) - base + (lift || 0); { const SP = SPRD[name]; if (SP && SPRI[SP[0]]) { sprs.push([SP, x, y, z, s * (sx || 1)]); return; } } let yy = y; if (!/^(barco|muelle|espigon|pedestal|coloso|e_puerto|astillero5|superastillero|campo_|puesto_|pozo)/.test(name)) {   // en ladera: apoya en lo más alto y rellena con un zócalo de piedra
             if (!A2.bb) { A2.geo.computeBoundingBox(); A2.bb = A2.geo.boundingBox; } const bx = Math.max(-A2.bb.min.x, A2.bb.max.x) * s * (sx || 1) * 0.9, bz = Math.max(-A2.bb.min.z, A2.bb.max.z) * s * 0.9;
             const c = Math.cos(rot), sn = Math.sin(rot); let hi = y, lo = y;
-            for (const [u, w] of [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const px = x + u * bx * c + w * bz * sn, pz = z - u * bx * sn + w * bz * c, h = W2(px, pz) - base; hi = Math.max(hi, h); lo = Math.min(lo, h); }
-            yy = hi - Math.min(0.5 * (hi - lo), Math.max(0, hi - y)); if (yy - lo > 0.025) { const pg = new THREE.BoxGeometry(bx * 1.75, yy - lo + 0.06, bz * 1.75).toNonIndexed(); const n = pg.attributes.position.count; pg.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(0.85), 3));
+            for (const [u, w] of [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1], [0.5, 0.5], [0.5, -0.5], [-0.5, 0.5], [-0.5, -0.5]]) { const px = x + u * bx * c + w * bz * sn, pz = z - u * bx * sn + w * bz * c, h = W2(px, pz) - base; hi = Math.max(hi, h); lo = Math.min(lo, h); }
+            yy = hi + 0.004; if (yy - lo > 0.02) { const pg = new THREE.BoxGeometry(bx * 1.75, yy - lo + 0.06, bz * 1.75).toNonIndexed(); const n = pg.attributes.position.count; pg.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(0.85), 3));
               const uv = pg.attributes.uv; for (let i = 0; i < n; i++) uv.setXY(i, uv.getX(i) * bx * 3, uv.getY(i) * (yy - lo + 0.06) * 3);
               Q.setFromAxisAngle(UP, rot); M4.compose(V.set(x, (yy + lo) / 2 - 0.02, z), Q, S3.set(1, 1, 1)); pg.applyMatrix4(M4); const k = keyOf(plinthM); if (!buckets.has(k)) buckets.set(k, [plinthM, []]); buckets.get(k)[1].push(pg); } }
           Q.setFromAxisAngle(UP, rot); S3.set(s * (sx || 1), s, s); M4.compose(V.set(x, yy, z), Q, S3);
