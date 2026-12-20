@@ -445,7 +445,157 @@ def casas():
     for i, kw in enumerate(V):
         b = B(); grp(b, casa2(**kw), 0, 0); done(b, 'e_casa_' + 'abcdef'[i])
 
-for f in (mina_oro, aserradero, mina_hierro, cantera, granja, rancho, santuario, puerto, bandidos, almacen, talleres, casas): f()
+# ================= casas por raza (villas de cada pueblo) =================
+M['maderaN'] = mat('MaderaNegra', (46, 36, 30), 0.9)
+M['hueso'] = mat('Hueso', (206, 196, 170), 0.8)
+def door(b, x, y, w=0.24, h=0.4, rot=0.0, frame='sillar2'):
+    Mx = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(rot, 4, 'Z')
+    def B_(c, sz, m, bev=0.12):
+        bm = box(c, sz, bev=bev); bmesh.ops.transform(bm, matrix=Mx, verts=bm.verts); b.add(bm, m)
+    B_((0, 0, h / 2 + 0.02), (w + 0.08, 0.06, h + 0.06), frame); B_((0, -0.015, h / 2), (w, 0.05, h), 'postigo', 0.06)
+    B_((0, -0.1, 0.015), (w + 0.1, 0.16, 0.04), frame, 0.2)
+def dome(b, c, r, h, m, n=6, sides=12):
+    x, y, z = c; prev = 0.0
+    for i in range(n):
+        a0 = i / n * math.pi / 2; a1 = (i + 1) / n * math.pi / 2
+        b.add(prism((x, y, z + math.sin(a0) * h), (x, y, z + math.sin(a1) * h), r * math.cos(a0), sides, r2=max(0.01, r * math.cos(a1)), bev=0), m)
+def rock(b, x, y, z, s, seed):
+    rr = random.Random(seed); b.add(box((x, y, z), (s * (0.8 + rr.random() * 0.5), s * (0.7 + rr.random() * 0.5), s * (0.6 + rr.random() * 0.4)), rot=rr.random() * 3, bev=0.3), 'rocam')
+
+def casa_durn(w=1.3, d=1.0, h=0.62, rh=0.34, rocks=False, forge=False, seed=0):
+    """casa enana: muros gruesos de mampostería, esquinas de sillar, techo bajo de mucho alero, puerta en arco, chimenea ancha"""
+    rnd = random.Random(seed); b = PB()
+    b.add(box((0, 0, 0.04), (w + 0.16, d + 0.16, 0.16), bev=0.15), 'sillar2')
+    b.add(box((0, 0, h / 2), (w, d, h), bev=0.04), 'mampo'); quoins(b, w, d, h, 'sillar2')
+    b.add(box((0, 0, h + 0.04), (w + 0.1, d + 0.1, 0.08), bev=0.15), 'sillar2')                       # cornisa
+    dx = (rnd.random() - 0.5) * w * 0.4
+    b.add(box((dx, -d / 2 - 0.03, 0.26), (0.4, 0.08, 0.52), bev=0.1), 'sillar2')
+    b.add(box((dx, -d / 2 - 0.06, 0.21), (0.26, 0.05, 0.42), bev=0.06), 'postigo')
+    for k in (-1, 1): b.add(box((dx, -d / 2 - 0.09, 0.21 + k * 0.1), (0.24, 0.02, 0.025), bev=0), 'hierro')   # herrajes
+    b.add(box((dx, -d / 2 - 0.16, 0.03), (0.44, 0.2, 0.06), bev=0.2), 'sillar2')
+    for x in (-w * 0.3, w * 0.3):
+        if abs(x - dx) > 0.3: win2(b, x, -d / 2 - 0.03, h * 0.58, n=1, s=0.8, shut=False)
+    win2(b, 0, d / 2 + 0.03, h * 0.58, math.pi, n=2, s=0.8, shut=False)
+    roof2(b, (0, 0, h + 0.08), w + 0.1, d + 0.1, rh, 0.2, 0, 'teja', t=0.07, wall='mampo')
+    cx = w * 0.3 * (1 if rnd.random() < 0.5 else -1)
+    b.add(box((cx, d * 0.18, h + rh * 0.5), (0.3, 0.26, rh + 0.5), bev=0.1), 'mampo'); b.add(box((cx, d * 0.18, h + rh + 0.27), (0.36, 0.32, 0.06), bev=0.2), 'sillar2')
+    if forge:
+        b.add(box((cx, d * 0.18, h + rh + 0.31), (0.18, 0.14, 0.04), bev=0), 'fuego')
+        b.add(box((w / 2 + 0.25, -0.1, 0.2), (0.3, 0.4, 0.4), bev=0.1), 'sillar2'); b.add(box((w / 2 + 0.25, -0.31, 0.2), (0.16, 0.03, 0.14), bev=0), 'fuego')
+        b.add(box((w / 2 + 0.25, -0.55, 0.2), (0.12, 0.25, 0.08), bev=0.1), 'hierro'); b.add(box((w / 2 + 0.25, -0.55, 0.08), (0.1, 0.1, 0.16), bev=0.1), 'madera')
+    if rocks:
+        for i in range(6): rock(b, (i - 2.5) * w * 0.22, d / 2 + 0.22 + rnd.random() * 0.1, 0.2 + rnd.random() * 0.35, 0.42, seed * 10 + i)
+    for k in range(rnd.randint(1, 2)): barrel(b, -w / 2 - 0.12, -d * 0.2 + k * 0.2)
+    return b
+
+def casa_thalyr(kind='a', seed=0):
+    """casa élfica: esbelta, revoque claro con postes de madera, techo muy empinado con alero, torrecilla con aguja, enredaderas"""
+    rnd = random.Random(seed); b = PB()
+    if kind == 'b':                                                                 # casa redonda con techo cónico alto
+        r = 0.55; h = 0.75
+        b.add(prism((0, 0, -0.02), (0, 0, 0.08), r + 0.08, 12), 'sillar')
+        b.add(prism((0, 0, 0.06), (0, 0, h), r, 12, bev=0.1), 'revoque')
+        for i in range(12):
+            a = i / 12 * 6.283; b.add(prism((math.cos(a) * r * 1.01, math.sin(a) * r * 1.01, 0.06), (math.cos(a) * r * 1.01, math.sin(a) * r * 1.01, h), 0.025, 4, bev=0), 'madera')
+        b.add(prism((0, 0, h - 0.02), (0, 0, h + 0.06), r * 1.12, 12), 'madera')
+        b.add(pyramid((0, 0, h + 0.05), r * 1.35, 1.25, 12), 'teja')
+        b.add(prism((0, 0, h + 1.25), (0, 0, h + 1.55), 0.018, 4, bev=0), 'orom')
+        door(b, 0, -r - 0.01, 0.22, 0.42, frame='madera')
+        for a in (0.9, 2.2, 4.0): win2(b, math.cos(a - math.pi / 2) * r * 1.02, math.sin(a - math.pi / 2) * r * 1.02, h * 0.62, a, n=1, s=0.8, shut=False)
+        for i in range(5): b.add(box((math.cos(i * 0.7 + 0.3) * r * 1.03, math.sin(i * 0.7 + 0.3) * r * 1.03, 0.25 + rnd.random() * 0.3), (0.16, 0.06, 0.28), rot=i * 0.7 + 0.3 + 1.57, bev=0.3), 'hoja')
+        return b
+    w, d, h = (1.0, 0.8, 1.0) if kind == 'a' else (1.4, 0.9, 0.85)
+    b.add(box((0, 0, 0.03), (w + 0.08, d + 0.08, 0.1), bev=0.15), 'sillar')
+    b.add(box((0, 0, h / 2), (w, d, h), bev=0.02), 'revoque')
+    for sx in (-1, 1):
+        for sy in (-1, 1): b.add(prism((sx * w / 2, sy * d / 2, 0.05), (sx * w / 2, sy * d / 2, h + 0.02), 0.04, 6, bev=0), 'madera')
+    for z in (0.08, h * 0.5, h): b.add(box((0, -d / 2 - 0.012, z), (w, 0.03, 0.04), bev=0), 'madera')
+    door(b, -w * 0.2, -d / 2 - 0.01, 0.22, 0.44, frame='madera')
+    for x in (w * 0.22,): win2(b, x, -d / 2 - 0.03, h * 0.35, n=1, s=0.85, shut=False)
+    for x in (-w * 0.22, w * 0.22): win2(b, x, -d / 2 - 0.03, h * 0.78, n=1, s=0.85, shut=False)
+    rh = 1.0 if kind == 'a' else 0.85
+    roof2(b, (0, 0, h), w + 0.08, d + 0.08, rh, 0.16, 0, 'teja', wall='revoque')
+    for sx in (-1, 1):                                                                    # puntas de alero levantadas
+        for sy in (-1, 1): b.add(pyramid((sx * (w / 2 + 0.2), sy * (d / 2 + 0.12), h + 0.02), 0.06, 0.2, 4), 'teja')
+    if kind == 'c':                                                                       # balcón con baranda
+        b.add(box((0, -d / 2 - 0.2, h * 0.5), (w * 0.8, 0.38, 0.04), bev=0.1), 'madera')
+        for i in range(7): b.add(box((-w * 0.38 + i * w * 0.127, -d / 2 - 0.38, h * 0.5 + 0.1), (0.02, 0.02, 0.18), bev=0), 'madera')
+        b.add(box((0, -d / 2 - 0.38, h * 0.5 + 0.2), (w * 0.8, 0.03, 0.03), bev=0), 'madera')
+    tx = w / 2 + 0.05; ty = d / 2 - 0.05; th = h + rh * 0.9; r = 0.2                     # torrecilla con aguja
+    b.add(prism((tx, ty, 0), (tx, ty, th), r, 8), 'revoque'); b.add(prism((tx, ty, th), (tx, ty, th + 0.05), r * 1.18, 8), 'madera')
+    b.add(pyramid((tx, ty, th + 0.05), r * 1.3, 1.1, 8, math.pi / 8), 'teja'); b.add(prism((tx, ty, th + 1.12), (tx, ty, th + 1.4), 0.014, 4, bev=0), 'orom')
+    for i in range(7):
+        b.add(box((-w / 2 - 0.02, -d / 2 + 0.1 + i * 0.1, 0.15 + rnd.random() * h * 0.7), (0.06, 0.16, 0.22), rot=0, bev=0.3), 'hoja')
+    return b
+
+def casa_myrr(kind='a', seed=0):
+    """casa del desierto: cubos de revoque escalonados, azotea con pretil, cúpula, toldo de tela, celosías"""
+    rnd = random.Random(seed); b = PB()
+    def cubo(x, y, w, d, h, z=0.0):
+        b.add(box((x, y, z + h / 2), (w, d, h), bev=0.02), 'revoque')
+        b.add(box((x, y, z + h + 0.01), (w - 0.06, d - 0.06, 0.02), bev=0), 'losas')
+        for sx, sy, lw, ld in ((0, -1, w, 0.05), (0, 1, w, 0.05), (-1, 0, 0.05, d), (1, 0, 0.05, d)):
+            b.add(box((x + sx * (w / 2 - 0.025), y + sy * (d / 2 - 0.025), z + h + 0.06), (lw, ld, 0.12), bev=0.1), 'revoque')
+    if kind == 'a':
+        cubo(0, 0, 1.2, 1.0, 0.7); cubo(0.25, 0.15, 0.6, 0.6, 0.45, 0.7)
+        dome(b, (-0.3, -0.2, 0.72), 0.24, 0.24, 'teja'); b.add(prism((-0.3, -0.2, 0.7), (-0.3, -0.2, 0.74), 0.27, 12, bev=0), 'revoque')
+        door(b, -0.25, -0.51, 0.22, 0.4, frame='revoque')
+        for x in (0.25,): b.add(box((x, -0.52, 0.45), (0.16, 0.04, 0.22), bev=0.1), 'madera')
+        b.add(box((0.25, 0.15 - 0.31, 0.95), (0.14, 0.04, 0.2), bev=0.1), 'madera')
+    elif kind == 'b':
+        cubo(0, 0, 1.5, 0.9, 0.6)
+        slab(b, (0.3, -0.62, 0.55), (0.7, 0.4, 0.02), 0.35, 'rojo' if rnd.random() < 0.5 else 'azul')
+        for sx in (-1, 1): b.add(box((0.3 + sx * 0.33, -0.78, 0.25), (0.03, 0.03, 0.5), bev=0), 'madera')
+        for k in range(3): crate(b, 0.1 + k * 0.2, -0.65, 0.08, 0.12, k)
+        door(b, -0.4, -0.46, 0.22, 0.4, frame='revoque')
+        b.add(box((0.55, 0.0, 0.82), (0.4, 0.4, 0.04), bev=0.1), 'madera'); b.add(box((0.55, 0.0, 0.66), (0.03, 0.03, 0.3), bev=0), 'madera')   # pérgola en la azotea
+        slab(b, (0.55, 0.0, 0.86), (0.42, 0.42, 0.015), 0, 'blanco')
+        for i in range(5): b.add(box((-0.75 + i * 0.14, -0.2, 0.08 + i * 0.12), (0.12, 0.3, 0.04), bev=0.1), 'revoque')   # escalera exterior (al costado)
+    else:
+        cubo(0, 0, 0.9, 0.9, 1.1); cubo(-0.7, 0.1, 0.6, 0.7, 0.55)
+        dome(b, (0, 0, 1.12), 0.3, 0.3, 'teja'); b.add(prism((0, 0, 1.1), (0, 0, 1.14), 0.34, 12, bev=0), 'revoque')
+        b.add(prism((0, 0, 1.42), (0, 0, 1.6), 0.012, 4, bev=0), 'orom')
+        door(b, 0, -0.46, 0.24, 0.46, frame='revoque')
+        for x in (-0.25, 0.25): b.add(box((x, -0.47, 0.82), (0.14, 0.04, 0.24), bev=0.1), 'madera')
+    for k in range(rnd.randint(1, 3)): b.add(prism((0.7 + k * 0.05, -0.5 + k * 0.2, 0.0), (0.7 + k * 0.05, -0.5 + k * 0.2, 0.22), 0.08, 8, r2=0.05), 'ladrillo')   # tinajas
+    return b
+
+def casa_umbral(kind='a', seed=0):
+    """choza de la Ceniza: troncos negros verticales, techo tosco empinado, púas de hierro, estandarte rojo, brasero"""
+    rnd = random.Random(seed); b = PB(); w, d, h = ((1.1, 0.85, 0.55) if kind != 'c' else (1.6, 0.95, 0.6))
+    b.add(box((0, 0, 0.02), (w + 0.06, d + 0.06, 0.06), bev=0.2), 'carbon')
+    n = int(w / 0.09)
+    for sy in (-1, 1):
+        for i in range(n + 1):
+            x = -w / 2 + w * i / n; hh = h * (0.92 + rnd.random() * 0.16); b.add(prism((x, sy * d / 2, 0.0), (x, sy * d / 2, hh), 0.05, 5, bev=0), 'maderaN')
+    m = int(d / 0.09)
+    for sx in (-1, 1):
+        for i in range(m + 1):
+            y = -d / 2 + d * i / m; b.add(prism((sx * w / 2, y, 0.0), (sx * w / 2, y, h), 0.05, 5, bev=0), 'maderaN')
+    b.add(box((0, 0, h / 2), (w - 0.04, d - 0.04, h), bev=0), 'carbon')
+    rh = 0.75 if kind != 'b' else 0.95
+    roof2(b, (0, 0, h), w + 0.06, d + 0.06, rh, 0.14, 0, 'teja', t=0.06, wall='maderaN')
+    for i in range(5):                                                                                       # púas en la cumbrera
+        x = -w / 2 + w * i / 4; b.add(pyramid((x, 0, h + rh + 0.05), 0.04, 0.28, 4), 'hierro')
+    door(b, 0, -d / 2 - 0.03, 0.24, 0.42, frame='maderaN')
+    if kind == 'b':                                                                                          # estandarte rojo en un poste
+        b.add(prism((w / 2 + 0.25, -d / 2, 0), (w / 2 + 0.25, -d / 2, 1.5), 0.025, 4, bev=0), 'maderaN'); slab(b, (w / 2 + 0.37, -d / 2, 1.25), (0.22, 0.015, 0.45), 0, 'rojo')
+        b.add(pyramid((w / 2 + 0.25, -d / 2, 1.5), 0.04, 0.2, 4), 'hierro')
+    b.add(prism((-w / 2 - 0.2, -d / 2 - 0.1, 0), (-w / 2 - 0.2, -d / 2 - 0.1, 0.25), 0.1, 6, r2=0.14), 'hierro'); b.add(box((-w / 2 - 0.2, -d / 2 - 0.1, 0.28), (0.15, 0.15, 0.08), bev=0.3), 'fuego')
+    if kind == 'c':
+        for i in range(4): b.add(prism((-w / 2 + 0.2 + i * 0.4, -d / 2 - 0.4, 0), (-w / 2 + 0.2 + i * 0.4, -d / 2 - 0.55, 0.5), 0.035, 4, bev=0), 'maderaN')   # estacas
+    return b
+
+def casas_raza():
+    V = {'dur': [lambda: casa_durn(seed=21), lambda: casa_durn(1.6, 1.0, 0.58, 0.3, rocks=True, seed=22), lambda: casa_durn(1.2, 0.95, 0.66, 0.36, forge=True, seed=23)],
+         'tha': [lambda: casa_thalyr('a', 31), lambda: casa_thalyr('b', 32), lambda: casa_thalyr('c', 33)],
+         'myr': [lambda: casa_myrr('a', 41), lambda: casa_myrr('b', 42), lambda: casa_myrr('c', 43)],
+         'umb': [lambda: casa_umbral('a', 51), lambda: casa_umbral('b', 52), lambda: casa_umbral('c', 53)]}
+    for k, fs in V.items():
+        for i, f in enumerate(fs):
+            b = B(); grp(b, f(), 0, 0); done(b, 'e_%s_%s' % (k, 'abc'[i]))
+
+for f in (mina_oro, aserradero, mina_hierro, cantera, granja, rancho, santuario, puerto, bandidos, almacen, talleres, casas, casas_raza): f()
 # UV de los estandartes: 0..1 sobre la tela
 for o in OBJ:
     me = o.data; uv = me.uv_layers['UVMap']
@@ -462,7 +612,7 @@ for o in OBJ:
                 c = me.vertices[me.loops[li].vertex_index].co; uv.data[li].uv = ((hz(c) - h0) / (h1 - h0), (c.z - z0) / (z1 - z0))
 for o in OBJ: bake_ao(o, dist=0.5, n=16)
 # caras grandes con pocos vértices (paredes, faldones): el AO de las esquinas oscurecía toda la pared
-SOFT = ('Revoque', 'Sillar', 'SillarOscuro', 'Teja', 'Pizarra')
+SOFT = ('Revoque', 'Sillar', 'SillarOscuro', 'Teja', 'Pizarra', 'Mamposteria')
 for o in OBJ:
     me = o.data; col = me.color_attributes['Color']
     for p in me.polygons:

@@ -600,7 +600,7 @@
 
         // ---- trazado urbano según las planimetrías de Emiliano (2026-12-20): calles de las puertas a la plaza, manzanas de casas pegadas mirando a la calle, patios adentro ----
         const RACE = (F[p.owner] && F[p.owner].race) || (() => { let b = null, bd = 1e9; for (const q of state.provs) if (q.capital && F[q.owner] && F[q.owner].race) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; b = q; } } return b ? F[b.owner].race : 'marcas'; })(); let planned = false;   // las villas neutrales toman el estilo del reino más cercano
-        const ROWN = ['e_casa_a', 'e_casa_b', 'e_casa_e', 'e_casa_a', 'e_casa_b', 'e_casa_d', 'e_casa_e'];
+        const RK = { durn: 'dur', thalyr: 'tha', myrr: 'myr', umbral: 'umb' }[RACE], ROWN = RK && ASSET['e_' + RK + '_a'] ? ['a', 'a', 'b', 'c', 'a', 'b'].map(k => 'e_' + RK + '_' + k) : ['e_casa_a', 'e_casa_b', 'e_casa_e', 'e_casa_a', 'e_casa_b', 'e_casa_d', 'e_casa_e'];   // casas propias de cada raza
         const bbW = nm => { const A = ASSET[nm]; if (!A) return 0; if (!A.bb) { A.geo.computeBoundingBox(); A.bb = A.geo.boundingBox; } return A.bb.max.x - A.bb.min.x; };
         const rowHouse = (x, z, rot, sc) => { const nm = ROWN[Math.floor(r2() * ROWN.length)], s = sc * 0.66 * (0.94 + r2() * 0.12), w = bbW(nm) * s * 0.92; if (!w || !free(x, z, w * 0.34) || !okLand(x, z, 0.15)) return 0;
           put(nm, x, z, rot + (r2() - 0.5) * 0.05, s, 1, wallPick(r2)); placed.push([x, z, w * 0.42]); nH++; return w; };
@@ -663,7 +663,10 @@
           if (land(-4.6, -1, 2)) { P2('catedral', -4.6, -1, 0, 1); occ(-4.6, -1, 2.6); }
           if (b.mercado) { P2('lonja', 3.2, -3.4, 0, 1); occ(3.2, -3.4, 1.7); for (let k = 0; k < 2 + b.mercado * 2; k++) { const a = r2() * 6.28, d = 0.6 + r2() * 1.2, x = 3.2 + Math.cos(a) * d * 1.6, y = -5.4 + Math.sin(a) * d * 0.8; if (freeB(x, y, 0.35)) { P2(['puesto_a', 'puesto_b', 'puesto_c', 'puesto_d'][k % 4], x, y, r2() - 0.5, 1); occ(x, y, 0.35); } } }
           plaza(...rp(1.2 * K, 5.6 * K));
-          const IN = ringPts(8.6, 14, 0.05, 0.12);
+          let IN = ringPts(8.6, 14, 0.05, 0.12);   // forma del recinto según la raza: Myrr casi cuadrado, Umbral en estrella, Durnkin más chico y macizo
+          if (RACE === 'myrr') IN = IN.map(([x, y]) => { const a = Math.atan2(y, x), f = 1 / Math.max(Math.abs(Math.cos(a + 0.3)), Math.abs(Math.sin(a + 0.3))); return [x * Math.min(1.25, f * 0.86), y * Math.min(1.25, f * 0.86)]; });
+          else if (RACE === 'umbral') IN = IN.map(([x, y], k) => k % 2 ? [x * 0.78, y * 0.78] : [x * 1.08, y * 1.08]);
+          else if (RACE === 'durn') IN = IN.map(([x, y]) => [x * 0.9, y * 0.9]);
           if (lvW > 0) wallRing(IN, lvW >= 3 ? 'muro5' : 'muro5', 'torre', 1.25 / 1.0 * (lvW >= 3 ? 1 : 0.8), 'puerta5', 1.7, [IN.reduce((bi, q, k) => (IN[k][1] + IN[(k + 1) % 14][1]) < (IN[bi][1] + IN[(bi + 1) % 14][1]) ? k : bi, 0)]);
           let Rout = 9.2;
           if (b.supermuro) { const OUT = ringPts(15.2, 18, 0.04, 0.05); Rout = 15.2; const gs = [OUT.reduce((bi, q, k) => (OUT[k][1] + OUT[(k + 1) % 18][1]) < (OUT[bi][1] + OUT[(bi + 1) % 18][1]) ? k : bi, 0)];
@@ -682,9 +685,16 @@
             if (b.superastillero) { const [x, y] = toB(ds * K + 0.3, 6 * K); P2('superastillero', x, y, faceA, 1); occ(x, y, 4.6); }
             for (let k = 0; k < Math.min(5, 1 + (b.puerto || 0)); k++) { const [x, y] = toB(ds * K + (2 + r2() * 4) * K, (r2() - 0.5) * 16 * K); P2('barco', x, y, r2() * 6.28, 1); }
             if (b.coloso) { const [x, y] = toB(ds * K + 9 * K, 0); P2('pedestal', x, y, 0, 1); P2('coloso', x, y, faceA + Math.PI, 1, 1, 0.06 + 3.0 * K); for (const sg of [-1, 1]) for (let k = 0; k < 7; k++) { const t = k / 6, [ex, ey] = toB(ds * K + (1 + 7 * t) * K, sg * (13 - 10 * t) * K); P2('espigon', ex, ey, faceA + sg * 0.6, 1, 1.4); } } }
-          // casas: dentro de la muralla y en el anillo exterior
-          for (let k = 0, t = 0; k < 40 && t < 900; t++) { const a = r2() * 6.283, d = Math.sqrt(2.2 * 2.2 + r2() * (7.6 * 7.6 - 2.2 * 2.2)), [x, z] = rp(Math.cos(a) * d * K, -Math.sin(a) * d * K); if (house1(x, z, Math.atan2(-x, -z) + (r2() < 0.5 ? 0 : 1.57), 0.3)) k++; }
-          for (let k = 0, t = 0; k < (b.supermuro ? 70 : 30) && t < 1500; t++) { const a = r2() * 6.283, d = 9.8 + r2() * ((b.supermuro ? 14.2 : 13) - 9.8), [x, z] = rp(Math.cos(a) * d * K, -Math.sin(a) * d * K); if (house1(x, z, Math.atan2(-x, -z) + (r2() < 0.5 ? 0 : 1.57), 0.34)) k++; }
+          // casas: plano de calles dentro del recinto (calles de la puerta a la plaza, ronda, callejas) y arrabales sobre los caminos que salen de las puertas
+          { const V = IN.map(([x, y]) => rp(x * K * 0.97, -y * K * 0.97)), n = V.length, g0 = IN.reduce((bi, q, k) => (IN[k][1] + IN[(k + 1) % n][1]) < (IN[bi][1] + IN[(bi + 1) % n][1]) ? k : bi, 0);
+            const P = rp(0, -3.0 * K), gates = [g0, (g0 + Math.round(n / 3)) % n, (g0 + Math.round(2 * n / 3)) % n];
+            const mids = planStreets(V, gates, P, 0.4, 0.27);
+            const ROut = (b.supermuro ? 14.2 : 12.5) * K, outOk = (x, z) => !pip(V, x, z) && !nearWall(V, x, z, 0.3) && Math.hypot(x, z) < ROut;
+            for (const [k, m] of mids.entries()) { const l = Math.hypot(m[0], m[1]) || 1, ox = m[0] / l, oz = m[1] / l, e = Math.min(ROut, l + (k ? 1.4 : 2.2)), c = curve([m[0] + ox * 0.3, m[1] + oz * 0.3], [ox * e + oz * (r2() - 0.5) * 0.5, oz * e - ox * (r2() - 0.5) * 0.5], 0.12, 6);
+              lay(c, 0.11); rows(c, 0.27, 0.4, 0.12, 0.2, outOk); }
+            // arrabal en anillo entre la muralla y la supermuralla (si la hay)
+            if (b.supermuro) { const R2 = IN.map(([x, y]) => rp(x * K * 1.32, -y * K * 1.32)); R2.push(R2[0]); lay(R2, 0.09); rows(R2, 0.27, 0.4, 0, 0, outOk); }
+            if (RACE === 'thalyr') { const TR = ['roble_a', 'roble_b', 'alamo_a', 'alamo_b'].filter(q => ASSET[q]); for (let t = 0; t < 40 && TR.length; t++) { const a = r2() * 6.283, d = (2 + r2() * 6) * K, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!free(x, z, 0.14) || !okLand(x, z, 0.1)) continue; put(TR[t % TR.length], x, z, r2() * 6, 0.6); placed.push([x, z, 0.12]); } } }
           // campos y molinos según granjas y talleres
           for (let k = 0; k < Math.min(4, 1 + (b.prod || 0)); k++) { const a = r2() * 6.283, [x, z] = rp(Math.cos(a) * (Rout + 6) * K, -Math.sin(a) * (Rout + 6) * K); fieldZone(x, z, Math.atan2(z, x) + (r2() - 0.5) * 0.5, 5, 4, 2.4 * K); }
           for (let k = 0, t = 0; k < Math.floor((b.prod || 0) / 2) && t < 100; t++) { const a = r2() * 6.283, d = Rout + 3 + r2() * 6, x = Math.cos(a) * d, y = Math.sin(a) * d; if (freeB(x, y, 1)) { P2('molino5', x, y, r2() * 6, 1.2); occ(x, y, 1); k++; } }
