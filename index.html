@@ -408,6 +408,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .ovmenu .mmsh{background:none;border:0;padding:0;cursor:pointer;transition:transform .15s}.ovmenu .mmshimg{display:block;width:30px;height:auto;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
 .mmsh:hover{transform:translateY(-2px) scale(1.08)}
 .ovmenu .mmsh .shield{width:28px;height:34px;display:inline-flex;box-shadow:0 2px 4px rgba(0,0,0,.6)}
+.lorecap{margin:24px 0 6px;font-family:var(--f-title);font-weight:400;color:var(--gold);font-size:21px;letter-spacing:.02em}.lorecap small{display:block;font-family:var(--f-body,inherit);font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.65}.lorepbs{margin:10px 0 14px}.lorepbs .lorepic{width:112px;height:84px}.lorefac .ghost.small{margin-top:6px}
 .lorefac.hl{outline:1px solid var(--gold);border-radius:6px;background:rgba(232,192,106,.08)}
 @media (max-width:760px){
  .ovmenu .card.mainmenu{padding:96px 18px calc(160px + env(safe-area-inset-bottom)) 30px;gap:22px} /* deja ver «Tus partidas» por encima de la firma y los escudos */
@@ -6393,12 +6394,12 @@ const P_EMB = {
   hada: 'M11.3 7.5C10 4 5.8 2 3.6 3.4 1.5 4.9 2.6 9.6 7 11.2c-3.5 1-4.6 4.8-2.7 6.8 2 2 5.6.2 7-3.6zM12.7 7.5C14 4 18.2 2 20.4 3.4c2.1 1.5 1 6.2-3.4 7.8 3.5 1 4.6 4.8 2.7 6.8-2 2-5.6.2-7-3.6zM11.6 6.5h.8v13.5h-.8z',
 };
 const P_LORE = {
-  troll: 'Clanes de las ciénagas de Grumvald. Lentos para pensar y más lentos para morir: lo que pierden en batalla vuelve a crecer.',
-  gnomo: 'Inventores del Gremio de Tinkelhorn. No ganan las guerras con el brazo, sino con el engranaje correcto.',
-  hada: 'La Corte de Brumalia vive entre la niebla y el rocío. Nadie las ve llegar; casi nadie las ve irse.',
-  centauro: 'Las Tribus de Kethar no levantan murallas: su frontera es hasta donde llega el galope.',
-  triton: 'El Reino de Nerath sube de las profundidades. Para ellos el mar no separa: une.',
-  gigante: 'Los Jarls de Hrimgard bajaron del glaciar. Son pocos, lentos y enormes.',
+  troll: 'Clanes de las ciénagas de Grumvald. Sostuvieron la línea en la Primera Ceniza y Varn les secó la ciénaga. Lo que pierden en batalla vuelve a crecer, y los rencores también.',
+  gnomo: 'Inventores del Gremio de Tinkelhorn. Forjaron el Cerrojo que durmió a Umbral y son los únicos que saben repararlo.',
+  hada: 'La Corte de Brumalia guarda las palabras del Pacto de Sal y un secreto sobre el último rey. Nadie las ve llegar; casi nadie las ve irse.',
+  centauro: 'Las Tribus de Kethar enseñaron a cabalgar a Aldric. No levantan murallas: su frontera llega hasta donde llega el galope.',
+  triton: 'El Reino de Nerath subió del mar la sal con que se talló el Trono. Para ellos la corona es un préstamo que vienen a cobrar.',
+  gigante: 'Los Jarls de Hrimgard encadenaron a Umbral con el frío del glaciar. Ahora el hielo se derrite y bajan a buscar al culpable.',
 };
 const EMB_BASE = { ...EMB };
 onPueblos = () => {
@@ -9631,7 +9632,7 @@ function showStart() {
     window.ONLINE && ['shopBtn', 'Tienda', 'Desbloqueos con créditos', 1],
     godCan() && ['godBtn', 'Superpoderes', 'Recursos, obras al instante, todo el mapa', 1],
     ['cfgBtn', 'Configuración', 'Sonido, vista del mapa y perfil'],
-    ['loreBtn', 'Historia', 'Valdmora, el Trono de Sal y las casas en guerra', 1],
+    ['loreBtn', 'Historia', 'El Pacto de Sal, la ceniza y el regreso de los pueblos antiguos', 1],
     ['helpBtn', 'Ayuda', 'Cómo se juega'],
     saved && !inMP && ['quitBtn', 'Abandonar partida', 'Termina esta partida y la borra de tus partidas guardadas'],
     inMP && window.MP && window.MP.canQuit && window.MP.canQuit() && ['mpQuitBtn', 'Abandonar partida', 'Dejas la partida: una IA toma tu reino y desaparece de tus partidas'],
@@ -9759,12 +9760,12 @@ const SHOP_LORE = {
   myrr: ['Oro, barcos y corsarios: +50 % de oro del comercio, astillero desde el primer día y galeras que cazan cualquier flota.', 'Mercaderes y corsarios de Puerto Salén. Para ellos la corona es otra mercancía, y todo tiene su precio.'],
   saltmar: ['Los amos del mar: barcos un 40 % más rápidos y la Flota Leviatán, las naves más poderosas de Valdmora.', 'Una hermandad de islas dispersas. Nadie los gobierna, y quien lo intentó terminó en el fondo del mar.'],
   umbral: ['Juegas como el enemigo de todos: tropas baratas, refuerzos que brotan de la ceniza, y cada tierra que conquistas se vuelve ceniza.', 'La hueste de la ceniza. No firma pactos ni pide tributo: solo avanza mientras el cielo se oscurece.'],
-  troll: ['Los que no se mueren: recuperan un cuarto de sus bajas un día después de cada batalla y, con la Furia de Grumvald, la mitad.', 'Clanes de las ciénagas de Grumvald. Lentos para pensar y más lentos para morir: lo que pierden en batalla vuelve a crecer.'],
-  gnomo: ['Inventan más rápido que nadie: investigación un 25 % más rápida, obras más baratas y ballestas de repetición desde el primer día.', 'Inventores del Gremio de Tinkelhorn. No ganan las guerras con el brazo, sino con el engranaje correcto.'],
-  hada: ['Ejércitos un 20 % más rápidos que, con niebla de guerra, solo se ven desde las provincias vecinas. Sus tierras brillan con destellos de magia.', 'La Corte de Brumalia vive entre la niebla y el rocío. Nadie las ve llegar; casi nadie las ve irse.'],
-  centauro: ['Su frontera es el galope: arqueros a caballo al precio de arqueros y un 30 % más rápidos en las llanuras.', 'Las Tribus de Kethar no levantan murallas: su frontera llega hasta donde llega el galope.'],
-  triton: ['Cruzan el mar nadando, sin barcos ni astilleros, más rápido que cualquier nave. Su capital siempre mira al mar.', 'El Reino de Nerath sube de las profundidades. Para ellos el mar no separa: une.'],
-  gigante: ['Cada guerrero vale por uno y medio: +50 % de ataque y defensa, y lo que conquistan se cubre de hielo.', 'Los Jarls de Hrimgard bajaron del glaciar. Son pocos, lentos y enormes.'],
+  troll: ['Los que no se mueren: recuperan un cuarto de sus bajas un día después de cada batalla y, con la Furia de Grumvald, la mitad.', P_LORE.troll],
+  gnomo: ['Inventan más rápido que nadie: investigación un 25 % más rápida, obras más baratas y ballestas de repetición desde el primer día.', P_LORE.gnomo],
+  hada: ['Ejércitos un 20 % más rápidos que, con niebla de guerra, solo se ven desde las provincias vecinas. Sus tierras brillan con destellos de magia.', P_LORE.hada],
+  centauro: ['Su frontera es el galope: arqueros a caballo al precio de arqueros y un 30 % más rápidos en las llanuras.', P_LORE.centauro],
+  triton: ['Cruzan el mar nadando, sin barcos ni astilleros, más rápido que cualquier nave. Su capital siempre mira al mar.', P_LORE.triton],
+  gigante: ['Cada guerrero vale por uno y medio: +50 % de ataque y defensa, y lo que conquistan se cubre de hielo.', P_LORE.gigante],
 };
 const shopLoreHtml = k => SHOP_LORE[k] ? `<p class="shhi">${esc(SHOP_LORE[k][0])}</p><p class="shlore">${esc(SHOP_LORE[k][1])}</p>` : '';
 // ---------- Métricas: tablero solo para cuentas admin (Emiliano 2026-12-20) ----------
@@ -9908,26 +9909,57 @@ function showConfig() {
 }
 function showHelpScreen() { subScreen('Ayuda', `<div class="drawerish">${helpHtml()}</div>`, 'help'); }
 const LORE = {
-  aldric: 'Guardianes de Valcorona, la vieja ciudad de la corona. Creen que el trono les pertenece por sangre.',
-  varn: 'Señores de las vegas del sur. Juraron lealtad a Aldric hace un siglo y llevan cien años arrepintiéndose.',
-  thalyr: 'Arqueros del bosque de niebla de Silvaren. Recuerdan la última caída de la ceniza como si fuera ayer.',
-  eldwen: 'Primos de los thalyr, junto a los sauces del sur. Prefieren el comercio de madera a la guerra, hasta que no les queda otra.',
-  khardun: 'Clanes de las montañas del norte. Sus murallas no cayeron nunca, y no piensan dejar que eso cambie.',
-  durnhal: 'Herreros de los picos del noreste. Son los primeros en ver la ceniza y los primeros en sangrar.',
-  myrr: 'Mercaderes y corsarios de Puerto Salén. Para ellos la corona es otra mercancía con precio.',
-  saltmar: 'Una hermandad de islas dispersas. Nadie los gobierna, y quien lo intentó terminó en el fondo del mar.',
-  umbral: 'La hueste de la ceniza. No firma pactos ni pide tributo: solo avanza mientras el cielo se oscurece.',
+  aldric: 'Guardianes de Valcorona, la ciudad del Trono. Creen que la corona les pertenece por sangre. Su carga de caballería la aprendieron de los centauros de Kethar, aunque nunca lo admitan.',
+  varn: 'Señores de las vegas del sur, sembradas sobre las ciénagas que les quitaron a los trolls. Juraron lealtad a Aldric hace un siglo y llevan cien años arrepintiéndose.',
+  thalyr: 'Arqueros del bosque de niebla de Silvaren. Algunos de sus ancianos pelearon en la Primera Ceniza, y juran que el último rey fue envenenado.',
+  eldwen: 'Primos de los thalyr, junto a los sauces del sur. Comparten bosque y secretos con las hadas de Brumalia. Prefieren comerciar madera antes que guerrear, hasta que no les queda otra.',
+  khardun: 'Clanes de las montañas del norte. Sus murallas no cayeron nunca, y están hechas con piedras que cargaron los gigantes de Hrimgard.',
+  durnhal: 'Herreros de los picos del noreste, la primera muralla frente a la ceniza. Sus forjas están sobre las viejas galerías de los gnomos, que ahora callan.',
+  myrr: 'Mercaderes y corsarios de Puerto Salén. Se hicieron ricos cazando las perlas de Nerath, y para ellos la corona es otra mercancía con precio.',
+  saltmar: 'Una hermandad de islas dispersas. Son los únicos que nunca dejaron de comerciar con los tritones, y quien intentó gobernarlos terminó en el fondo del mar.',
+  umbral: 'La hueste de la ceniza, dormida dos siglos bajo el Cerrojo. No firma pactos ni pide tributo: solo avanza mientras el cielo se oscurece.',
 };
 var LORE_BASE = { ...LORE };
+// Historia de Valdmora (Emiliano 2026-12-20: "falta más historia, un arco narrativo más completo; los pueblos que se compran deben ocupar un espacio importante")
+const PL_ARC = {
+  troll: 'Salen de lo que les queda de ciénaga con una deuda de sangre con Varn. Un troll no olvida un agravio: lo deja crecer, igual que sus heridas.',
+  gigante: 'Sienten el glaciar derretirse por dentro. El frío que encadenó a Umbral se acaba, y bajan a buscar al culpable. Por donde pasan, la tierra se hiela.',
+  hada: 'Guardan las palabras exactas del juramento y un secreto: dicen que el último rey no murió sin herederos. Nadie las ve llegar; casi nadie las ve irse.',
+  centauro: 'Enseñaron a cabalgar a los primeros jinetes de Aldric y a cambio recibieron cercas y castillos en su estepa. Vuelven al galope, y su frontera llega hasta donde llegan sus caballos.',
+  triton: 'Subieron del fondo del mar la sal del Trono. Para ellos no es una herencia de los hombres: es un préstamo, y vienen a cobrarlo. El mar no los separa de nadie.',
+  gnomo: 'Forjaron el Cerrojo y son los únicos que saben repararlo. No lo harán gratis.',
+};
 function showLore(focus) {
-  subScreen('Historia', `<div class="prose lore">
-    <p class="lede">El Trono de Sal lleva tres inviernos vacío.</p>
-    <p>El último rey de Valdmora murió sin herederos, y con él se rompió el Pacto que mantuvo unidas a las grandes casas durante dos siglos. Desde entonces cada señor afila su espada y cuenta sus graneros, esperando ver quién se mueve primero.</p>
-    <p>La corona es de quien tome Valcorona y domine buena parte del reino, de quien conquiste todas las capitales, o de quien junte más prestigio antes de que termine la estación de guerra.</p>
-    <p>Mientras tanto, en el este, la ceniza vuelve a caer. Las tierras de Umbral despiertan y su hueste crece cada noche. Si la ceniza cubre un tercio del mundo, no habrá trono que heredar.</p>
+  const pb = PIDS.filter(p => PL_ARC[p]), gnomo = PIDS.includes('gnomo');
+  const cap = (n, t) => `<h4 class="lorecap"><small>${n}</small>${t}</h4>`;
+  const card = (f, name, people, place, txt, extra) => `<div class="lorefac" data-f="${f}">${PORTRAIT[f] ? `<img class="lorepic" src="${PORTRAIT[f]}" alt="">` : `<span class="shield" style="background:${rgb(f)};width:26px;height:32px">${embSvg(f)}</span>`}<div><b>${esc(name)}</b><small>${esc(people)}${place ? ' · ' + esc(place) : ''}</small><p>${esc(txt)}</p>${extra || ''}</div></div>`;
+  const ov = subScreen('Historia', `<div class="prose lore">
+    <p class="lede">El Trono de Sal lleva tres inviernos vacío, y la ceniza ha vuelto a caer.</p>
+    ${cap('Capítulo I', 'La Primera Ceniza')}
+    <p>Hace más de dos siglos el cielo del este se volvió gris. De las grietas de Umbral salió la hueste de la ceniza: los grauls, que no comen ni duermen y dejan detrás una tierra muerta. Las casas de los hombres, los durnkin y los thalyr pelearon cada una por su lado, y cada una perdió. En un solo verano la ceniza cubrió un tercio del mundo.</p>
+    <p>Lo que salvó a Valdmora no fueron las casas. Fueron los pueblos antiguos, los que vivían en los bordes del mapa: los trolls de las ciénagas, los gnomos de las galerías, las hadas de la niebla, los centauros de la estepa, los tritones del mar hondo y los gigantes del glaciar.</p>
+    ${cap('Capítulo II', 'El Pacto de Sal')}
+    <p>La guerra se decidió frente a Valcorona, en la Batalla de las Cien Hogueras. Los centauros de Kethar llevaron las órdenes entre ejércitos que nunca se habían visto. Las hadas de Brumalia escondieron las columnas en la niebla. Los trolls de Grumvald sostuvieron la línea cuando todos los demás cayeron, y se volvieron a levantar. Los gigantes de Hrimgard bajaron el frío del glaciar sobre el corazón de Umbral, y los gnomos de Tinkelhorn forjaron el Cerrojo, una cerradura de hierro y runas que dejó la ceniza dormida.</p>
+    <p>Los tritones de Nerath subieron del fondo del mar un bloque de sal tan grande como una casa. Con él se talló el Trono, y sobre él juraron todos, cada señor y cada pueblo con un grano de sal en la lengua. Ese juramento es el Pacto de Sal, y prometía tres cosas: que Valdmora tendría un solo rey, que nadie abriría el Cerrojo, y que cada pueblo antiguo tendría su silla en el Consejo de la Corona.</p>
+    ${cap('Capítulo III', 'Las seis sillas vacías')}
+    <p>Las dos primeras promesas se cumplieron. La tercera, nunca. Las seis sillas se tallaron y quedaron contra la pared del salón del trono, sin nadie sentado en ellas. En cien años las casas se repartieron el reino: Varn secó las ciénagas de Grumvald para sembrar sus vegas, Aldric cercó la estepa de Kethar con castillos, los corsarios de Myrr cazaron las perlas de Nerath y Khar-Dun levantó sus murallas con piedras que habían cargado los gigantes.</p>
+    <p>Los pueblos antiguos se fueron sin hacer ruido: a la ciénaga, bajo tierra, a la niebla, al horizonte, al fondo del mar y al hielo. Los hombres empezaron a llamarlos cuentos de abuelas. Ellos no olvidaron.</p>
+    ${cap('Capítulo IV', 'Tres inviernos sin rey')}
+    <p>Hace tres inviernos murió Aldemar IV, el último rey de Valdmora, sin hijos y sin testamento. Unos dicen que fue una fiebre; los thalyr dicen que fue veneno. Con él se rompió la última pieza del Pacto: el rey llevaba al cuello la llave del Cerrojo, y nadie sabe dónde está ahora.</p>
+    <p>Desde entonces cada casa afila su espada y cuenta sus graneros. Aldric dice que el trono le pertenece por sangre. Varn dice que cien años de lealtad ya están pagados. Los durnkin cierran sus puertas, los thalyr miran el cielo y los corsarios le ponen precio a cada bando.</p>
+    ${cap('Capítulo V', 'La ceniza vuelve')}
+    <p>Sin rey y sin llave, el Cerrojo cede. En el este la ceniza vuelve a caer y la Hueste de Umbral crece cada noche; desde las forjas de Durnhal ya se ve el humo gris. Si la ceniza cubre otra vez un tercio del mundo, esta vez no quedará trono que heredar.</p>
+    ${cap('Capítulo VI', 'El regreso de los pueblos antiguos')}
+    <p>Las casas creían que la guerra era entre ellas. Se equivocaban. Los pueblos antiguos también vieron caer la ceniza, y esta vez no vienen a salvar a nadie: vienen a cobrar la silla que se les prometió, o el trono entero.</p>
+    <div class="lorefacs lorepbs">${pb.map(p => card(p, PUEBLOS[p].name, PUEBLOS[p].people, '', PL_ARC[p], '<button class="ghost small" data-act="loreshop">Ver en la Tienda</button>')).join('')}</div>
+    ${gnomo ? '' : '<p>Solo el Gremio de Tinkelhorn, que forjó el Cerrojo y es el único que sabe repararlo, todavía no dio señales. Las galerías bajo Durnhal están en silencio, y eso preocupa más que cualquier ejército.</p>'}
+    ${cap('Epílogo', 'La historia que falta')}
+    <p>La corona será de quien tome Valcorona y domine buena parte del reino, de quien conquiste todas las capitales, o de quien junte más prestigio antes de que termine la estación de guerra. Quien se siente en el Trono de Sal podrá volver a cerrar el Cerrojo, o abrirlo del todo.</p>
+    <p>El resto lo escribe tu partida: cada guerra, cada traición y cada rey caído queda en la Saga del reino.</p>
     <h4>Las casas</h4>
-    <div class="lorefacs">${FIDS.map(f => `<div class="lorefac" data-f="${f}">${PORTRAIT[F[f].pid] || PORTRAIT[f] ? `<img class="lorepic" src="${PORTRAIT[F[f].pid] || PORTRAIT[f]}" alt="">` : `<span class="shield" style="background:${rgb(f)};width:26px;height:32px">${embSvg(f)}</span>`}<div><b>${esc(F[f].name)}</b><small>${esc(F[f].people)} · ${esc(CAP_NAMES[f])}</small><p>${esc(LORE[f])}</p></div></div>`).join('')}</div>
+    <div class="lorefacs">${BASE_FIDS.map(f => card(f, F_BASE[f].name, F_BASE[f].people, CAP_NAMES[f], LORE_BASE[f])).join('')}</div>
   </div>`, 'lore');
+  (ov || document).querySelectorAll('[data-act="loreshop"]').forEach(b => b.addEventListener('click', () => { SND.play('click'); showShop(); }));
   if (focus) { const el = document.querySelector(`.lorefac[data-f="${focus}"]`); if (el) { el.classList.add('hl'); setTimeout(() => el.scrollIntoView({ block: 'center' }), 30); } }
 }
 // el fondo del menú solo se ve mientras está el menú principal
