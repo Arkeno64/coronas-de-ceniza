@@ -1108,7 +1108,7 @@
     const ty = view.ty || 0; cam.position.set(cx, cy + ty, cz); cam.lookAt(view.tx, ty, view.tz);
     // de lejos el mapa se curva hasta verse como un planeta (Emiliano 2026-12-16: «en 3d siempre se debería apreciar un globo terráqueo»)
     PAR.k = 0; const GR = globeR(view.dist), gw = ss(view.dist, 70 * KW(), 150 * KW());
-    const HH = NY * SC / 2, sz = 1 + (Math.min(1, 1.35 * RF() / HH) - 1) * gw, bt = view.tz * sz / GR;
+    const HH = NY * SC / 2, /* el mapa cubre la esfera entera, de polo a polo (Emiliano: «que el globo siempre sea el 100% del mapa») */ sz = 1 + (0.985 * Math.PI / 2 * RF() / HH - 1) * gw, bt = view.tz * sz / GR;
     GLOBE.value.set(view.tx, view.tz, 1 / GR, gw); GLOBE2.value.set(sz, Math.sin(bt), Math.cos(bt), 0);
     if (terrMat) terrMat.userData.uParch.value = 0; if (waterMat) waterMat.uniforms.uParch.value = 0; if (world) world.scale.y = 1 - 0.5 * gw;
     if (ocean) { ocean.scale.setScalar(GR - 0.12); ocean.position.set(view.tx, -GR, view.tz); atmo.scale.setScalar(GR * 1.05); atmo.position.copy(ocean.position); }
