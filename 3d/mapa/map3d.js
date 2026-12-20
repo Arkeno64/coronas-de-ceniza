@@ -275,7 +275,8 @@
         uniform vec3 sunDir, skyC; uniform vec4 uGlobe, uGlobe2; varying vec3 vN; varying vec3 vWp; ${GLSL_NOISE}
         void main(){ vec3 N = normalize(vN), V = normalize(cameraPosition - vWp), L = normalize(sunDir); float fres = pow(1. - max(dot(N, V), 0.), 4.);
           vec3 col = mix(vec3(0.04,0.14,0.24), skyC, 0.12 + fres * 0.55);
-          float lz = N.y * uGlobe2.y + N.z * uGlobe2.z; float ice = smoothstep(0.93, 0.955, abs(lz) + 0.05 * (fbm4(N.xy * 9. + N.z * 3.) - 0.5)); col = mix(col, vec3(0.86,0.91,0.95), ice);
+          float lz = N.y * uGlobe2.y + N.z * uGlobe2.z; float lonA = atan(N.x, N.z * uGlobe2.y - N.y * uGlobe2.z), ice = smoothstep(0.86, 0.88, abs(lz) + 0.075 * (fbm4(vec2(lonA * 1.6, lz * 4.) + 7.3) - 0.5) + 0.04 * (fbm4(N.xy * 11. + N.z * 5.) - 0.5) + 0.022 * sin(lonA * 5. + 1.7) + 0.014 * sin(lonA * 11. + 0.4)); ice = max(ice, smoothstep(0.86, 0.87, abs(lz) + 0.05 * (fbm4(N.xy * 23. + N.z * 9.) - 0.5)) * step(0.55, fbm4(N.xz * 19. + 3.1)) * 0.9); col = mix(col, vec3(0.86,0.91,0.95), ice);   // costa polar irregular, con témpanos sueltos
+
           col += pow(max(dot(reflect(-L, N), V), 0.), 60.) * vec3(1.,0.95,0.82) * 0.5 * (1. - ice);
           col *= mix(1., 0.18 + 0.95 * smoothstep(-0.15, 0.6, dot(N, L)), uGlobe.w);
           gl_FragColor = vec4(col, 1.);
@@ -418,6 +419,10 @@
           col = mix(col, vec3(0.93,0.95,0.94), foam*0.7);
           col *= mix(1., 0.18 + 0.95 * smoothstep(-0.15, 0.6, dot(normalize(vGN), normalize(sunDir))), uGlobe.w);
           float alpha = mix(0.35, 0.93, smoothstep(0., 2.5, dm)) + fres*0.1 + foam*0.3;
+          { float an = uv.x * 6.2832, ey = min(uv.y, 1. - uv.y), sd = step(0.5, uv.y) * 13.7; vec2 cs = vec2(cos(an), sin(an));   // hielo polar irregular en el borde norte/sur del mapa (empalma con el casquete del globo)
+            float lim = 0.035 + 0.03 * fbm4(cs * 2.2 + sd) + 0.012 * sin(an * 7. + sd) + 0.008 * fbm4(cs * 9. + vW.xz * 0.02);
+            float ice = smoothstep(lim + 0.004, lim - 0.002, ey); ice = max(ice, smoothstep(lim + 0.035, lim + 0.03, ey) * step(0.6, fbm4(vW.xz * 0.35 + sd)) * 0.92);
+            col = mix(col, vec3(0.86,0.91,0.95) * mix(1., 0.18 + 0.95 * smoothstep(-0.15, 0.6, dot(normalize(vGN), normalize(sunDir))), uGlobe.w), ice); alpha = mix(alpha, 1., ice); }
           if (uParch > 0.001) { vec2 uq = clamp(uv, 0., 1.); vec3 pc = texture2D(uPar, uq).rgb; if (uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.) pc = vec3(0.42,0.31,0.21); col = mix(col, pc, uParch); alpha = mix(alpha, 1., uParch); }
           gl_FragColor = vec4(col, clamp(alpha,0.,1.));
           #include <fog_fragment>
@@ -548,7 +553,7 @@
       const m = new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide, color: new THREE.Color(0.9, 0.9, 0.9), toneMapped: false });
       const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.5 }); return sprMat[k] = [m, d]; };
     window.__spr = [];
-    const FP = [], FD = [], GATES = new Map();
+    const FP = [], FD = [], GATES = new Map(); let FMASK = null;
     if (!ASSET.casa_a) cityOld(); else {
       const matKey = new Map(); let mk = 0; const keyOf = m => { if (!matKey.has(m)) matKey.set(m, 'm' + (mk++)); return matKey.get(m); };
       const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S3 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
@@ -592,6 +597,41 @@
         const plaza = (x, z) => { put('pozo', x, z, r2() * 6, 0.45); placed.push([x, z, 0.3]); };
         const KB = 0.28, bld = (nm, r, d0, d1, n0) => { for (let t = 0; t < (n0 || 60); t++) { const a = r2() * 6.283, d = d0 + r2() * (d1 - d0), x = Math.cos(a) * d, z = Math.sin(a) * d;   // un edificio del kit nuevo donde entre
             if (!free(x, z, r * KB) || !okLand(x, z, Math.min(r, 1.6) * KB)) continue; put(nm, x, z, face(-x, -z) + (r2() - 0.5) * 0.5, KB, 1, wallPick(r2)); placed.push([x, z, r * KB]); return true; } return false; };
+
+        // ---- trazado urbano según las planimetrías de Emiliano (2026-12-20): calles de las puertas a la plaza, manzanas de casas pegadas mirando a la calle, patios adentro ----
+        const RACE = (F[p.owner] && F[p.owner].race) || 'marcas'; let planned = false;
+        const ROWN = ['e_casa_a', 'e_casa_b', 'e_casa_e', 'e_casa_a', 'e_casa_b', 'e_casa_d', 'e_casa_e'];
+        const bbW = nm => { const A = ASSET[nm]; if (!A) return 0; if (!A.bb) { A.geo.computeBoundingBox(); A.bb = A.geo.boundingBox; } return A.bb.max.x - A.bb.min.x; };
+        const rowHouse = (x, z, rot, sc) => { const nm = ROWN[Math.floor(r2() * ROWN.length)], s = sc * 0.66 * (0.94 + r2() * 0.12), w = bbW(nm) * s * 0.92; if (!w || !free(x, z, w * 0.34) || !okLand(x, z, 0.15)) return 0;
+          put(nm, x, z, rot + (r2() - 0.5) * 0.05, s, 1, wallPick(r2)); placed.push([x, z, w * 0.42]); nH++; return w; };
+        const curve = (a, b, jit, n) => { n = n || 7; const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L, j = (r2() - 0.5) * 2 * jit * L, o = [];
+          for (let k = 0; k <= n; k++) { const t = k / n, q = Math.sin(t * Math.PI) * j; o.push([a[0] + dx * t + nx * q, a[1] + dz * t + nz * q]); } return o; };
+        const lay = (pts, w) => { for (let k = 1; k < pts.length; k++) street(pts[k - 1][0], pts[k - 1][1], pts[k][0], pts[k][1], w); };
+        const pip = (V, x, z) => { let c = false; for (let i = 0, j = V.length - 1; i < V.length; j = i++) { const [xi, zi] = V[i], [xj, zj] = V[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
+        const rows = (pts, off, sc, s0, s1, ok) => {     // casas pegadas a ambos lados de la calle, de frente a ella
+          const cum = [0]; for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1])); const TL = cum[cum.length - 1];
+          const at = d => { let k = 1; while (k < pts.length - 1 && cum[k] < d) k++; const t = (d - cum[k - 1]) / Math.max(1e-6, cum[k] - cum[k - 1]), [a, b] = [pts[k - 1], pts[k]], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, (b[0] - a[0]) / L, (b[1] - a[1]) / L]; };
+          for (const sd of [-1, 1]) for (let d = s0 || 0; d < TL - (s1 || 0);) { const [x, z, tx, tz] = at(d), nx = -tz * sd, nz = tx * sd, px = x + nx * off, pz = z + nz * off;
+            if (ok && !ok(px, pz)) { d += 0.08; continue; } const w = rowHouse(px, pz, face(-nx, -nz), sc); d += w ? w + 0.01 : 0.09; if (w && r2() < 0.06) d += 0.15; } };
+        // un trazado completo dentro de un polígono de muralla V (coordenadas locales): calles de cada puerta a la plaza P, una ronda interior y casas en hilera
+        const planStreets = (V, gates, P, sc, off) => { const ins = (x, z) => pip(V, x, z) && !nearWall(V, x, z, 0.2);
+          const mids = gates.map(k => { const [x0, z0] = V[k], [x1, z1] = V[(k + 1) % V.length]; return [(x0 + x1) / 2 * 0.97, (z0 + z1) / 2 * 0.97]; });
+          const radial = mids.map(m => curve(m, P, 0.1)); radial.forEach(c => lay(c, 0.11));
+          const RF = 0.5 + r2() * 0.1, ring = V.map(([x, z]) => [P[0] + (x - P[0]) * RF, P[1] + (z - P[1]) * RF]); ring.push(ring[0]); lay(ring, 0.09);
+          radial.forEach(c => rows(c, off, sc, 0.22, 0.32, ins)); rows(ring, off * 0.92, sc, 0, 0, ins);
+          // calles cortas entre la ronda y la muralla
+          for (let k = 0; k < V.length; k += 2) { if (gates.includes(k)) continue; const [x0, z0] = V[k], a = [ring[k][0], ring[k][1]], b = [P[0] + (x0 - P[0]) * 0.9, P[1] + (z0 - P[1]) * 0.9]; const c = curve(a, b, 0.08, 3); lay(c, 0.08); rows(c, off * 0.9, sc, 0.18, 0.05, ins); }
+          // relleno de casas en lo que queda (sin llenar del todo: patios)
+          for (let t = 0; t < 140; t++) { const x = P[0] + (r2() - 0.5) * 6, z = P[1] + (r2() - 0.5) * 6; if (!ins(x, z) || r2() < 0.35) continue; let bd = 1e9, ba = 0; for (const c of [...radial, ring]) for (const q of c) { const d = Math.hypot(q[0] - x, q[1] - z); if (d < bd) { bd = d; ba = face(q[0] - x, q[1] - z); } } rowHouse(x, z, ba, sc); }
+          return mids; };
+        const nearWall = (V, x, z, r) => { for (let i = 0, j = V.length - 1; i < V.length; j = i++) { const [ax, az] = V[j], [bx2, bz2] = V[i], vx2 = bx2 - ax, vz2 = bz2 - az, l2 = vx2 * vx2 + vz2 * vz2, t = Math.max(0, Math.min(1, ((x - ax) * vx2 + (z - az) * vz2) / l2)); if (Math.hypot(ax + vx2 * t - x, az + vz2 * t - z) < r) return true; } return false; };
+        const fieldZone = (cx, cz, ang, nx, nz, cell, ok) => { const ca = Math.cos(ang), sa = Math.sin(ang), C = [], Z = [];
+          for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const u = (i - nx / 2 + (i % nx && (r2() - 0.5) * 0.55)) * cell, v = (j - nz / 2 + (j % nz && (r2() - 0.5) * 0.55)) * cell * (0.85 + 0.3 * Math.sin(i * 1.7 + ang)); C.push([cx + u * ca - v * sa, cz + u * sa + v * ca]); }
+          const TY = ['trigo', 'trigo', 'huerta', 'pasto', 'trigo', 'vina', 'pasto', 'huerta'];
+          for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const q = [C[j * (nx + 1) + i], C[j * (nx + 1) + i + 1], C[(j + 1) * (nx + 1) + i + 1], C[(j + 1) * (nx + 1) + i]], mx = q.reduce((a, b) => a + b[0], 0) / 4, mz = q.reduce((a, b) => a + b[1], 0) / 4;
+            const edge = i === 0 || j === 0 || i === nx - 1 || j === nz - 1; if ((edge && (i === 0 || i === nx - 1) && (j === 0 || j === nz - 1) && r2() < 0.6) || (edge && r2() < 0.12) || !(W2(mx, mz) > 0.17 && q.every(([x, z]) => W2(x, z) > 0.14) && steep(mx, mz, cell * 0.4) < 0.32) || !free(mx, mz, cell * 0.4) || (ok && !ok(mx, mz))) continue;
+            const sh = 0.93 + r2() * 0.04; FD.push(['Q', TY[Math.floor(r2() * TY.length)], gx, gy, q.map(([x, z]) => [mx + (x - mx) * sh, mz + (z - mz) * sh])]); Z.push([mx, mz, cell * 0.45]); } for (const z of Z) placed.push(z); };
+        const bldNear = (nm, r, x, z, rot, ok) => { for (let t = 0; t < 40; t++) { const jx = x + (r2() - 0.5) * t * 0.06, jz = z + (r2() - 0.5) * t * 0.06; if ((ok && !ok(jx, jz)) || !free(jx, jz, r * KB) || !okLand(jx, jz, Math.min(r, 1.6) * KB)) continue; put(nm, jx, jz, rot, KB, 1, wallPick(r2)); placed.push([jx, jz, r * KB]); return true; } return false; };
         if (RESP) {
           // provincia sin ciudad: el edificio de su recurso principal (o de su rasgo), con su estandarte
           const tb = TER[p.terrain] && TER[p.terrain].p || {}; let res = DEPOSITS[p.id] || Object.keys(tb).sort((a, b) => tb[b] - tb[a])[0] || 'grano';
@@ -600,7 +640,7 @@
           const KR = 0.62; let ok = false;
           if ((p.trait === 'puerto' || (coast && r2() < 0.35)) && coast) { const d = shoreAt(0, 0, wx, wz); put('e_puerto', wx * (d - 0.35), wz * (d - 0.35), Math.atan2(-wx, -wz), KR); ok = true; nm = 'e_puerto'; }
           for (let t = 0; !ok && t < 40; t++) { const a = r2() * 6.283, d = t ? r2() * 1.6 : 0, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!okLand(x, z, 0.6)) continue; const ra = r2() * 6.283; put(nm, x, z, ra, KR); ok = true;
-            if (nm === 'e_granja') for (let k = 0; k < 6; k++) { const a2 = ra + k * 1.047 + (r2() - 0.5) * 0.25, d2 = 2.0 + r2() * 0.35; put(['campo_trigo', 'campo_huerta', 'campo_trigo', 'campo_pasto', 'campo_vina', 'campo_trigo'][k], x + Math.cos(a2) * d2, z + Math.sin(a2) * d2, -a2 + (r2() - 0.5) * 0.15, 0.36 + r2() * 0.06); } }
+            if (nm === 'e_granja') { placed.push([x, z, 1.25]); const a2 = r2() * 6.283; fieldZone(x + Math.cos(a2) * 2.5, z + Math.sin(a2) * 2.5, a2 + (r2() - 0.5) * 0.6, 4, 3, 0.8); if (r2() < 0.6) { const a3 = a2 + 1.8 + r2() * 1.2; fieldZone(x + Math.cos(a3) * 2.3, z + Math.sin(a3) * 2.3, a3, 3, 2, 0.75); } } }
           if (ok) (window.__res = window.__res || []).push({ x: (gx - NX / 2) * SC, z: (gy - NY / 2) * SC, y: base, t: nm });
         } else if (p.capital && ASSET.palacio) {
           // capital con edificios según sus niveles (kit de la capital al máximo, escala K)
@@ -646,9 +686,35 @@
           for (let k = 0, t = 0; k < 40 && t < 900; t++) { const a = r2() * 6.283, d = Math.sqrt(2.2 * 2.2 + r2() * (7.6 * 7.6 - 2.2 * 2.2)), [x, z] = rp(Math.cos(a) * d * K, -Math.sin(a) * d * K); if (house1(x, z, Math.atan2(-x, -z) + (r2() < 0.5 ? 0 : 1.57), 0.3)) k++; }
           for (let k = 0, t = 0; k < (b.supermuro ? 70 : 30) && t < 1500; t++) { const a = r2() * 6.283, d = 9.8 + r2() * ((b.supermuro ? 14.2 : 13) - 9.8), [x, z] = rp(Math.cos(a) * d * K, -Math.sin(a) * d * K); if (house1(x, z, Math.atan2(-x, -z) + (r2() < 0.5 ? 0 : 1.57), 0.34)) k++; }
           // campos y molinos según granjas y talleres
-          for (let k = 0, t = 0; k < (b.prod || 0) * 4 && t < 400; t++) { const a = r2() * 6.283, d = Rout + 2.5 + r2() * 8, x = Math.cos(a) * d, y = Math.sin(a) * d; if (!freeB(x, y, 1.6)) continue;
-            P2(['campo_trigo', 'campo_trigo', 'campo_huerta', 'campo_vina', 'campo_pasto'][k % 5], x, y, a + (r2() - 0.5) * 0.5, 1); occ(x, y, 1.6); k++; }
+          for (let k = 0; k < Math.min(4, 1 + (b.prod || 0)); k++) { const a = r2() * 6.283, [x, z] = rp(Math.cos(a) * (Rout + 6) * K, -Math.sin(a) * (Rout + 6) * K); fieldZone(x, z, Math.atan2(z, x) + (r2() - 0.5) * 0.5, 5, 4, 2.4 * K); }
           for (let k = 0, t = 0; k < Math.floor((b.prod || 0) / 2) && t < 100; t++) { const a = r2() * 6.283, d = Rout + 3 + r2() * 6, x = Math.cos(a) * d, y = Math.sin(a) * d; if (freeB(x, y, 1)) { P2('molino5', x, y, r2() * 6, 1.2); occ(x, y, 1); k++; } }
+        } else if (!p.capital && RACE === 'marcas') {
+          // villa de las Marcas: muralla ovalada con torres, puertas hacia los caminos, calles a la plaza de la iglesia, ciudadela en lo alto y arrabal fuera de la puerta
+          planned = true; const varn = p.owner === 'varn', walled = varn || ((p.b || {}).muro || 0) > 0 || r2() < 0.6, Rr = 2.15 + r2() * 0.45 + (varn ? 0.2 : 0), N = 15, ph = r2() * 6, el = 0.78 + r2() * 0.18, ea = r2() * 3.14;
+          const V = []; for (let k = 0; k < N; k++) { const a = k / N * 6.283 + ph, ca = Math.cos(a - ea), sa = Math.sin(a - ea); let r = Rr * (1 + 0.07 * Math.sin(2 * a + ph) + 0.05 * Math.sin(5 * a)) / Math.hypot(ca, sa / el);
+            while (r > 0.7 && !(W2(Math.cos(a) * r, Math.sin(a) * r) > 0.17 && W2(Math.cos(a) * (r + 0.25), Math.sin(a) * (r + 0.25)) > 0.12 && steep(Math.cos(a) * r, Math.sin(a) * r, 0.2) < 0.2)) r -= 0.06; V.push([Math.cos(a) * r, Math.sin(a) * r]); }
+          const edgeTo = (dx, dz, not) => { let bk = 0, bv = -9; for (let k = 0; k < N; k++) { if (not && not.includes(k)) continue; const mx = V[k][0] + V[(k + 1) % N][0], mz = V[k][1] + V[(k + 1) % N][1], c = (mx * dx + mz * dz) / (Math.hypot(mx, mz) || 1); if (c > bv) { bv = c; bk = k; } } return bk; };
+          const g1 = edgeTo(ux, uz), g2 = edgeTo(-ux + vx * (r2() - 0.5), -uz + vz * (r2() - 0.5), [g1, (g1 + 1) % N, (g1 + N - 1) % N]); const gates = [g1, g2]; if (Rr > 1.65) gates.push(edgeTo(vx * (r2() < 0.5 ? 1 : -1), vz, [g1, g2]));
+          if (walled) { for (let k = 0; k < N; k++) { const [x0, z0] = V[k], [x1, z1] = V[(k + 1) % N], L = Math.hypot(x1 - x0, z1 - z0), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, rot = Math.atan2(-(z1 - z0), x1 - x0);
+              if (gates.includes(k)) { put('puerta', mx, mz, rot, 0.42); const sl = (L - 0.46) / 2; if (sl > 0.08) { const ex = (x1 - x0) / L, ez = (z1 - z0) / L; put('muralla', x0 + ex * sl / 2, z0 + ez * sl / 2, rot, 0.42, sl / 0.42); put('muralla', x1 - ex * sl / 2, z1 - ez * sl / 2, rot, 0.42, sl / 0.42); }
+                if (k === g1) { const l = Math.hypot(mx, mz); GATES.set(p.id, [gx + mx * (l + 0.45) / l * 1.15 / SC, gy + mz * (l + 0.45) / l * 1.15 / SC, gx, gy, Rr * 1.12 * 1.15 / SC]); } }
+              else put('muralla', mx, mz, rot, 0.42, L / 0.42 * 1.04);
+              put(k % 3 === 0 || varn ? 'torre' : 'torre_baja', x0, z0, r2() * 6, k % 3 === 0 || varn ? 0.3 : 0.34); placed.push([x0, z0, 0.2]);
+              for (let t = 0; t <= 1; t += 0.12) placed.push([x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, 0.1]); } }
+          // ciudadela en el punto más alto cerca del borde, lejos de las puertas
+          let cb = null, ch = -1e9; for (let k = 0; k < N; k++) { if (gates.includes(k) || gates.includes((k + N - 1) % N)) continue; const x = V[k][0] * 0.7, z = V[k][1] * 0.7, h = W2(x, z); if (h > ch) { ch = h; cb = [x, z]; } }
+          if (cb) { put('torreon', cb[0], cb[1], face(-cb[0], -cb[1]), varn ? 0.5 : 0.42); placed.push([cb[0], cb[1], varn ? 0.5 : 0.42]); if (varn) for (const sg of [-1, 1]) { const tx = cb[0] - cb[1] * 0.25 * sg, tz = cb[1] + cb[0] * 0.25 * sg; put('torre', tx, tz, 0, 0.3); placed.push([tx, tz, 0.15]); } window.__kp = cb; }
+          const P = [(r2() - 0.5) * 0.3 - (cb ? cb[0] * 0.2 : 0), (r2() - 0.5) * 0.3 - (cb ? cb[1] * 0.2 : 0)];
+          plaza(P[0] + 0.12, P[1] + 0.1); put('capilla', P[0] - 0.32, P[1] - 0.26, face(0.32, 0.26), 0.42); placed.push([P[0] - 0.32, P[1] - 0.26, 0.42]);
+          const ins = (x, z) => pip(V, x, z) && !nearWall(V, x, z, 0.2);
+          bldNear('lonja', 1.5, P[0] + 0.5, P[1] - 0.3, face(-0.5, 0.3), ins); bldNear('hospital5', 1.4, P[0] - 0.7, P[1] + 0.6, r2() * 6, ins);
+          for (const nm of ['e_almacen', 'e_talleres']) { const m = V[g1], q = V[(g1 + 1) % N]; bldNear(nm, 1.5, (m[0] + q[0]) * 0.33 + (r2() - 0.5) * 0.5, (m[1] + q[1]) * 0.33 + (r2() - 0.5) * 0.5, face(-m[0], -m[1]), ins); }
+          const mids = planStreets(V, gates, P, varn ? 0.38 : 0.4, 0.27);
+          // fuera de la muralla: arrabal sobre el camino de la puerta principal, cuartel y establos junto a otra puerta, campos alrededor
+          const g = mids[0], gl = Math.hypot(g[0], g[1]), ox = g[0] / gl, oz = g[1] / gl, arr = curve([g[0] + ox * 0.25, g[1] + oz * 0.25], [g[0] + ox * 1.9 + vx * (r2() - 0.5) * 0.6, g[1] + oz * 1.9 + vz * (r2() - 0.5) * 0.6], 0.15, 5);
+          lay(arr, 0.11); rows(arr, 0.27, 0.4, 0.15, 0.3, (x, z) => !pip(V, x, z) && !nearWall(V, x, z, 0.25));
+          const g2m = mids[1] || mids[0], g2l = Math.hypot(g2m[0], g2m[1]); for (const [nm, r] of [['cuartel5', 1.9], ['establo5', 1.9], ['atalaya', 0.6]]) bldNear(nm, r, g2m[0] / g2l * (g2l + 0.75) + (r2() - 0.5) * 0.8, g2m[1] / g2l * (g2l + 0.75) + (r2() - 0.5) * 0.8, face(-g2m[0], -g2m[1]), (x, z) => !pip(V, x, z) && !nearWall(V, x, z, 0.5));
+          { const outW = (x, z) => !pip(V, x, z) && !nearWall(V, x, z, 0.45); const a0 = Math.atan2(-uz, -ux) + (r2() - 0.5) * 1.2; fieldZone(Math.cos(a0) * (Rr + 1.7), Math.sin(a0) * (Rr + 1.7), a0 + (r2() - 0.5) * 0.5, 4, 3, 0.62, outW); const a1 = a0 + (r2() < 0.5 ? 1 : -1) * (1.3 + r2() * 0.6); fieldZone(Math.cos(a1) * (Rr + 1.5), Math.sin(a1) * (Rr + 1.5), a1, 3, 3, 0.58, outW); }
         } else if (p.capital) {
           // muralla con forma propia (polígono irregular), torres en las esquinas y puerta hacia el camino
           const N = 10, ph = r2() * 6, ph2 = r2() * 6, Rw = a => 1.55 * (1 + 0.16 * Math.sin(3 * a + ph) + 0.08 * Math.sin(5 * a + ph2));
@@ -697,11 +763,12 @@
             const x = ux * s1 + vx * s2, z = uz * s1 + vz * s2, toMain = Math.abs(s2) < Math.abs(s1) * 0.9; house1(x, z, toMain ? face(-vx * Math.sign(s2), -vz * Math.sign(s2)) : face(-ux * Math.sign(s1), -uz * Math.sign(s1)), 0.42); }
           put('capilla', -ux * 1.35 - vx * 1.35, -uz * 1.35 - vz * 1.35, face(ux, uz), 0.42);
         }
-        if (!RESP && ASSET.e_almacen && !(p.capital && p.owner === 'aldric' && window.CAPMAX !== false)) { const c0 = p.capital ? 2.6 : 1.3, c1 = p.capital ? 4.2 : 3.4; const want = [['lonja', 1.6], ['cuartel5', 1.9], ['establo5', 1.9], ['hospital5', 1.5], ['e_almacen', 1.6], ['e_talleres', 1.6], ['atalaya', 0.6]];
+        if (!RESP && ASSET.e_almacen && !planned && !(p.capital && p.owner === 'aldric' && window.CAPMAX !== false)) { const c0 = p.capital ? 2.6 : 1.3, c1 = p.capital ? 4.2 : 3.4; const want = [['lonja', 1.6], ['cuartel5', 1.9], ['establo5', 1.9], ['hospital5', 1.5], ['e_almacen', 1.6], ['e_talleres', 1.6], ['atalaya', 0.6]];
           for (const [nm, r] of want) if (!(p.capital && nm === 'lonja' && (p.b || {}).mercado)) bld(nm, r, c0, c1, 90);
           if (coast) { const d = shoreAt(0, 0, wx, wz), sx2 = -wz, sz2 = wx, l = (r2() < 0.5 ? -1 : 1) * 1.4; put('astillero5', wx * (d - 0.1) + sx2 * l, wz * (d - 0.1) + sz2 * l, Math.atan2(-wz, wx) - Math.PI / 2, KB); } }
-        if (!RESP) { const extra = 2 + Math.floor(r2() * 5); for (let k = 0, t = 0; k < extra && t < 120; t++) { const a = r2() * 6.283, d = (p.capital ? 3.2 : 1.9) + r2() * 1.6; if (house1(Math.cos(a) * d, Math.sin(a) * d, r2() * 6.28, 0.42)) k++; } }
-        if (!RESP && !p.capital && nH < 6) { const a0 = r2() * 6.28; for (let t = 0; nH < 8 && t < 300; t++) { const a = r2() * 6.283, d = 0.4 + Math.sqrt(r2()) * 2.2; house1(Math.cos(a) * d, Math.sin(a) * d, a0 + (r2() < 0.5 ? 0 : Math.PI / 2), 0.42); } }
+        if (planned && coast) { const d = shoreAt(0, 0, wx, wz), sx2 = -wz, sz2 = wx, l = (r2() < 0.5 ? -1 : 1) * 1.4; put('astillero5', wx * (d - 0.1) + sx2 * l, wz * (d - 0.1) + sz2 * l, Math.atan2(-wz, wx) - Math.PI / 2, KB); }
+        if (!RESP && !planned) { const extra = 2 + Math.floor(r2() * 5); for (let k = 0, t = 0; k < extra && t < 120; t++) { const a = r2() * 6.283, d = (p.capital ? 3.2 : 1.9) + r2() * 1.6; if (house1(Math.cos(a) * d, Math.sin(a) * d, r2() * 6.28, 0.42)) k++; } }
+        if (!RESP && !planned && !p.capital && nH < 6) { const a0 = r2() * 6.28; for (let t = 0; nH < 8 && t < 300; t++) { const a = r2() * 6.283, d = 0.4 + Math.sqrt(r2()) * 2.2; house1(Math.cos(a) * d, Math.sin(a) * d, a0 + (r2() < 0.5 ? 0 : Math.PI / 2), 0.42); } }
         // calles de tierra dentro del pueblo
         if (strips.length && window.ROADTEX3D) { const pos = [], uv = [], idx = []; let vo = 0;
           for (const [x0, z0, x1, z1, w] of strips) { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(2, Math.round(L / 0.12)), tx = (x1 - x0) / L, tz = (z1 - z0) / L;
@@ -718,7 +785,7 @@
           const pg = new THREE.PlaneGeometry(w, h); pg.translate(0, h / 2 - h * 0.06, 0); const ms = new THREE.Mesh(pg, m); ms.customDepthMaterial = d; ms.castShadow = true; ms.receiveShadow = false;
           ms.position.set(x, y, z); ms.rotation.order = 'YXZ'; g.add(ms); window.__spr.push(ms); }
         if (p.capital) { const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.26), new THREE.MeshStandardMaterial({ color: new THREE.Color(...F[p.owner].rgb.map(v => v / 255)), side: THREE.DoubleSide })); fl.position.set((window.__kp || [0])[0] + 0.21, ASSET.palacio ? 10.2 * 0.27 : 1.72, (window.__kp || [0, 0])[1]); fl.userData.flag = true; g.add(fl); }
-        g.position.set((gx - NX / 2) * SC, base, (gy - NY / 2) * SC); g.scale.setScalar(1.15); if (!RESP) (window.__towns = window.__towns || []).push({ x: g.position.x, z: g.position.z, y: base, aldric: p.capital && p.owner === 'aldric', c: coast, t: p.capital ? 'capital' : coast ? 'puerto' : hilly ? 'colina' : p.id % 2 ? 'calle' : 'damero' }); g.userData.cr = p.capital ? 7 : 4.5; scene.add(g); groups.push(g);
+        g.position.set((gx - NX / 2) * SC, base, (gy - NY / 2) * SC); g.scale.setScalar(1.15); if (!RESP) (window.__towns = window.__towns || []).push({ x: g.position.x, z: g.position.z, y: base, aldric: p.capital && p.owner === 'aldric', c: coast, t: p.capital ? 'capital' : coast ? 'puerto' : hilly ? 'colina' : p.id % 2 ? 'calle' : 'damero', r: RACE }); g.userData.cr = p.capital ? 7 : 4.5; scene.add(g); groups.push(g);
       }
     }
       // explanadas con la forma de cada edificio: el suelo se nivela justo bajo su huella (rectángulo girado) y se funde en 1,5 muestras
@@ -744,7 +811,14 @@
           if (k === 'vina') { c.globalAlpha = 0.9; c.fillStyle = P[1]; for (let y = 2; y < 128; y += 8) for (let x = 0; x < 128; x += 6) c.fillRect(x, y - 1, 4, 4); }
           const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.encoding = THREE.sRGBEncoding;
           return FT[k] = new THREE.MeshStandardMaterial({ map: t, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); };
-        const byT = {}; for (const [k, gx, gy, x, z, rot, w, d] of FD) { const nw = Math.max(3, Math.ceil(w * 1.15 / SC * 3)), nd = Math.max(3, Math.ceil(d * 1.15 / SC * 3)), g = new THREE.PlaneGeometry(w, d, nw, nd); g.rotateX(-Math.PI / 2);
+        const byT = {}; FMASK = new Uint8Array(NX * NY);
+        for (const f of FD) { if (f[0] !== 'Q') continue; const [, k, gx, gy, q] = f, n = 6, g = new THREE.PlaneGeometry(1, 1, n, n); g.rotateX(-Math.PI / 2); const ps = g.attributes.position;
+          for (let i = 0; i < ps.count; i++) { const u = ps.getX(i) + 0.5, v = ps.getZ(i) + 0.5, lx = (q[0][0] * (1 - u) + q[1][0] * u) * (1 - v) + (q[3][0] * (1 - u) + q[2][0] * u) * v, lz = (q[0][1] * (1 - u) + q[1][1] * u) * (1 - v) + (q[3][1] * (1 - u) + q[2][1] * u) * v, sx = gx + lx * 1.15 / SC, sy = gy + lz * 1.15 / SC;
+            ps.setXYZ(i, (gx - NX / 2) * SC + lx * 1.15, hMax(sx, sy) + 0.03, (gy - NY / 2) * SC + lz * 1.15); }
+          g.computeVertexNormals(); (byT[k] = byT[k] || []).push(g);
+          const sq = q.map(([x, z]) => [gx + x * 1.15 / SC, gy + z * 1.15 / SC]), x0 = Math.floor(Math.min(...sq.map(a => a[0]))), x1 = Math.ceil(Math.max(...sq.map(a => a[0]))), y0 = Math.floor(Math.min(...sq.map(a => a[1]))), y1 = Math.ceil(Math.max(...sq.map(a => a[1])));
+          for (let yy = Math.max(0, y0); yy <= Math.min(NY - 1, y1); yy++) for (let xx = Math.max(0, x0); xx <= Math.min(NX - 1, x1); xx++) { let c = false; for (let a = 0, b = 3; a < 4; b = a++) { const [xa, ya] = sq[a], [xb, yb] = sq[b]; if ((ya > yy) !== (yb > yy) && xx < (xb - xa) * (yy - ya) / (yb - ya) + xa) c = !c; } if (c) FMASK[yy * NX + xx] = 1; } }
+        for (const [k, gx, gy, x, z, rot, w, d] of FD.filter(f => f[0] !== 'Q')) { const nw = Math.max(3, Math.ceil(w * 1.15 / SC * 3)), nd = Math.max(3, Math.ceil(d * 1.15 / SC * 3)), g = new THREE.PlaneGeometry(w, d, nw, nd); g.rotateX(-Math.PI / 2);
           const ps = g.attributes.position, uv = g.attributes.uv, c = Math.cos(rot), sn = Math.sin(rot);
           for (let i = 0; i < ps.count; i++) { const u = ps.getX(i), v = ps.getZ(i), lx = x + u * c + v * sn, lz = z - u * sn + v * c, sx = gx + lx * 1.15 / SC, sy = gy + lz * 1.15 / SC;
             ps.setXYZ(i, (gx - NX / 2) * SC + lx * 1.15, hMax(sx, sy) + 0.03, (gy - NY / 2) * SC + lz * 1.15); uv.setXY(i, uv.getX(i), uv.getY(i)); }
@@ -803,7 +877,7 @@
       const WALLS2 = [...GATES.values()], roadPath = (ax, ay, bx, by) => { const M = 22, x0 = Math.max(1, Math.floor(Math.min(ax, bx) - M)), y0 = Math.max(1, Math.floor(Math.min(ay, by) - M)), x1 = Math.min(NX - 2, Math.ceil(Math.max(ax, bx) + M)), y1 = Math.min(NY - 2, Math.ceil(Math.max(ay, by) + M));
         const W = x1 - x0 + 1, Hh = y1 - y0 + 1, n = W * Hh, gs = new Float32Array(n).fill(1e9), from = new Int32Array(n).fill(-1), done = new Uint8Array(n);
         const id = (x, y) => (y - y0) * W + (x - x0), cost = new Float32Array(n);
-        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * NX + x, h = H[i] * HS; cost[id(x, y)] = h < 0.16 ? 400 : 1 + rmask[i] * 8 + frs[i] * 0.8 + mtnW[i] * 1.5 + (fbm(x / 9 + 3.1, y / 9 + 7.7, 3) - 0.3) * 2.2; for (const w of WALLS2) if (Math.hypot(x - w[2], y - w[3]) < w[4] * 1.05) cost[id(x, y)] += 900; }
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * NX + x, h = H[i] * HS; cost[id(x, y)] = h < 0.16 ? 400 : 1 + rmask[i] * 8 + frs[i] * 0.8 + mtnW[i] * 1.5 + (fbm(x / 9 + 3.1, y / 9 + 7.7, 3) - 0.3) * 2.2 + (FMASK && FMASK[i] ? 9 : 0); for (const w of WALLS2) if (Math.hypot(x - w[2], y - w[3]) < w[4] * 1.05) cost[id(x, y)] += 900; }
         const heap = [], push = (k, p) => { heap.push([p, k]); let c = heap.length - 1; while (c) { const q = (c - 1) >> 1; if (heap[q][0] <= heap[c][0]) break; [heap[q], heap[c]] = [heap[c], heap[q]]; c = q; } },
           pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let c = 0; for (;;) { const a2 = 2 * c + 1, b2 = a2 + 1; let m = c; if (a2 < heap.length && heap[a2][0] < heap[m][0]) m = a2; if (b2 < heap.length && heap[b2][0] < heap[m][0]) m = b2; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return t; };
         const sx = Math.round(ax), sy = Math.round(ay), ex = Math.round(bx), ey = Math.round(by), S0 = id(sx, sy), E0 = id(ex, ey); gs[S0] = 0; push(S0, 0);
