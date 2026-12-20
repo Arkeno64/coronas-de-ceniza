@@ -4246,7 +4246,7 @@ const ONLINE = (() => {
   const avaHtml = (a, bg, cls = '', eq) => { const e = eqOk(eq), fo = FONDOS[e.fondo], mk = /^marco:(bronce|plata|oro|ceniza)$/.test(e.marco || '') ? e.marco.slice(6) : null, av = /^avatar:([a-z]+)$/.test(e.avatar || '') && COSIMG['avatar-' + e.avatar.slice(7)];
     return `<span class="ava ${cls}${mk ? ' framed' : ''}${av ? ' pic' : ''}" style="background:${fo || escH(AVA_BG.includes(bg) ? bg : AVA_BG[0])}">${av ? `<img class="avapic" src="${av}" alt="" draggable="false">` : `<svg class="ic"><use href="#i-${AVATARS[a] ? a : 'yelmo'}"/></svg>`}${mk ? `<img class="avafr" src="${COSIMG['marco-' + mk]}" alt="" draggable="false">` : ''}</span>`; };
   const myEq = () => (wallet && wallet.equipped) || {};
-  let salaPend = null; try { salaPend = new URLSearchParams(location.search).get('sala'); } catch (e) { }
+  let salaPend = null, turnoPend = null; try { const qs = new URLSearchParams(location.search); salaPend = qs.get('sala'); turnoPend = qs.get('turno'); } catch (e) { }
   let guestMem = false;
   const isGuest = () => { if (guestMem) return true; try { return sessionStorage.getItem('coronas-guest') === '1'; } catch (e) { return false; } };
   const setGuest = v => { guestMem = !!v; try { v ? sessionStorage.setItem('coronas-guest', '1') : sessionStorage.removeItem('coronas-guest'); } catch (e) { } };
@@ -4502,7 +4502,8 @@ const ONLINE = (() => {
   return {
     async onStart(ov) {
       if (!ready) await refreshUser();
-      if (!user && !isGuest()) { if (!playing) { showLogin(ov); if (salaPend) { const m = ov.querySelector('.lede'); if (m) m.insertAdjacentHTML('beforebegin', `<p class="hint warnmsg">Te invitaron a la sala <b>${escH(salaPend)}</b>: entra con tu cuenta o juega sin cuenta para unirte.</p>`); } return; } }
+      if (!user && !isGuest()) { if (!playing) { showLogin(ov); if (turnoPend) { const m = ov.querySelector('.lede'); if (m) m.insertAdjacentHTML('beforebegin', `<p class="hint warnmsg">Te toca jugar en tu partida por turnos: entra con tu cuenta para seguir.</p>`); } if (salaPend) { const m = ov.querySelector('.lede'); if (m) m.insertAdjacentHTML('beforebegin', `<p class="hint warnmsg">Te invitaron a la sala <b>${escH(salaPend)}</b>: entra con tu cuenta o juega sin cuenta para unirte.</p>`); } return; } }
+      if (turnoPend && user && window.MP && !playing) { const id = turnoPend; turnoPend = null; try { history.replaceState(null, '', location.pathname); } catch (e) { } window.MP.resumeTurns(id); return; }
       if (salaPend && window.MP && !playing) { const c = salaPend; salaPend = null; try { history.replaceState(null, '', location.pathname); } catch (e) { } window.MP.joinCode(c); return; }
       if (user) { const lb = ov.querySelector('#loginBtn'); if (lb) lb.remove(); }
       const card = ov.querySelector('.card'); if (!card || ov.querySelector('#acctBox') || !ov.querySelector('#startBtn')) return;
@@ -9882,8 +9883,13 @@ function showRanking() {
 }
 function showConfig() {
   let askTut = true; try { askTut = localStorage.getItem(TUT_NEVER) !== '1'; } catch (e) { }
-  const ov = subScreen('Configuración', `<div class="cfgbody drawerish">${optsHtml(true)}<label class="tutnever cfgtut"><input type="checkbox" id="cfgTut"${askTut ? ' checked' : ''}><span>Preguntar por el tutorial al empezar una partida</span></label></div>`, 'cfg');
+  const ov = subScreen('Configuración', `<div class="cfgbody drawerish">${optsHtml(true)}<label class="tutnever cfgtut"><input type="checkbox" id="cfgTut"${askTut ? ' checked' : ''}><span>Preguntar por el tutorial al empezar una partida</span></label><label class="tutnever cfgtut" id="cfgMailL" hidden><input type="checkbox" id="cfgMail" checked><span>Avisarme por mail cuando me toque en una partida por turnos</span></label></div>`, 'cfg');
   ov.querySelector('#cfgTut').addEventListener('change', e => { try { if (e.target.checked) localStorage.removeItem(TUT_NEVER); else localStorage.setItem(TUT_NEVER, '1'); } catch (er) { } });
+  (async () => { // avisos de turno por mail: solo con cuenta (profiles.mail_off)
+    try { const O = window.ONLINE; await O.ready(); if (!O.user) return; const { data, error } = await O.sb.from('profiles').select('mail_off').eq('id', O.user.id).maybeSingle(); if (error || !document.body.contains(ov)) return;
+      const L = ov.querySelector('#cfgMailL'), cb = ov.querySelector('#cfgMail'); cb.checked = !(data && data.mail_off); L.hidden = false;
+      cb.addEventListener('change', async () => { const { error: e2 } = await O.sb.from('profiles').update({ mail_off: !cb.checked }).eq('id', O.user.id); if (e2) { cb.checked = !cb.checked; toast('No se pudo guardar: ' + e2.message, 'bad'); } else toast(cb.checked ? 'Te avisaremos por mail cuando te toque.' : 'Listo: no te mandaremos avisos de turno.', 'me'); });
+    } catch (e) { } })();
   ov.querySelectorAll('[data-act="mapstyle"]').forEach(b => b.addEventListener('click', () => { setMapStyle(b.dataset.k); ov.querySelectorAll('[data-act="mapstyle"]').forEach(x => x.classList.toggle('on', x === b)); }));
   fillProfile();
 }
@@ -10317,6 +10323,8 @@ const MP = (() => {
     mine.sort((a, b) => (b.myTurn - a.myTurn) || (Date.parse(a.g.deadline || 0) - Date.parse(b.g.deadline || 0)));
     return mine;
   }
+  // aviso por mail a quien le toca ahora (función turn-mail; si falla no pasa nada)
+  function mailTurn(id) { try { sb().functions.invoke('turn-mail', { body: { game_id: id } }).then(() => { }, () => { }); } catch (e) { } }
   const g_left = (g, f) => !!(g.players && g.players[f] && g.players[f].left); // abandonó: la IA juega su reino
   const leftStr = d => { const ms = Date.parse(d) - Date.now(); if (!(ms > 0)) return 'tiempo vencido'; const h = Math.floor(ms / 36e5), m = Math.floor(ms % 36e5 / 6e4); return h ? `quedan ${h} h ${m} min` : `quedan ${m} min`; };
   async function listMine() {
@@ -10428,7 +10436,7 @@ const MP = (() => {
       const row = { code: room.code, host: O.user.id, opt: S.opt, players: H, turn: 0, active: S.opt.turns.order === 'cons' ? order[0] : null, deadline: new Date(Date.now() + TURN_LEN[S.opt.turns.len] * 1000).toISOString(), state: packFull(state), status: 'playing', updated_at: new Date().toISOString() };
       const { data, error } = await sb().from('mp_games').insert(row).select('id').single();
       if (error) { $('#mpMsg').textContent = 'No se pudo crear la partida: ' + error.message; return; }
-      ch.send({ type: 'broadcast', event: 'start', payload: { type: 'turns', id: data.id } });
+      ch.send({ type: 'broadcast', event: 'start', payload: { type: 'turns', id: data.id } }); mailTurn(data.id);
       await resumeTurns(data.id);
     } else {
       ch.send({ type: 'broadcast', event: 'start', payload: { type: 'live', seed: S.seed, humans: H, opt: S.opt } });
@@ -10489,6 +10497,7 @@ const MP = (() => {
       if (error) return false;
       if (data && data.length) {
         if (ch && room && room.code === row.code) ch.send({ type: 'broadcast', event: 'turn', payload: {} });
+        if (upd.active) mailTurn(id);
         if (game && game.id === id) leave(false);
         return true;
       }
@@ -10618,7 +10627,7 @@ const MP = (() => {
     const upd = { state: st, turn, active: next, deadline: new Date(Date.now() + TURN_LEN[r.opt.turns.len] * 1000).toISOString(), updated_at: new Date().toISOString(), status: st.over ? 'over' : 'playing' };
     const { data, error } = await sb().from('mp_games').update(upd).eq('id', g.id).eq('turn', r.turn).eq('active', r.active).select('id');
     if (error) toast('No se pudo guardar el turno: ' + error.message, 'bad');
-    else if (data && data.length) ch && ch.send({ type: 'broadcast', event: 'turn', payload: {} });
+    else if (data && data.length) { ch && ch.send({ type: 'broadcast', event: 'turn', payload: {} }); mailTurn(g.id); }
     await refresh(true);
   }
   const aliveOrder = r => Object.keys(r.players).filter(f => !g_left(r, f) && r.state.factions[f] && r.state.factions[f].alive);
@@ -10639,7 +10648,7 @@ const MP = (() => {
     const st = packFull(state);
     const upd = { state: st, turn: r.turn + 1, deadline: new Date(Date.now() + TURN_LEN[r.opt.turns.len] * 1000).toISOString(), updated_at: new Date().toISOString(), status: st.over ? 'over' : 'playing' };
     const res = await sb().from('mp_games').update(upd).eq('id', g.id).eq('turn', r.turn).select('id');
-    if (res.data && res.data.length && ch) ch.send({ type: 'broadcast', event: 'turn', payload: {} });
+    if (res.data && res.data.length) { ch && ch.send({ type: 'broadcast', event: 'turn', payload: {} }); mailTurn(g.id); }
     await refresh(true);
   }
   async function refresh(force) {
