@@ -519,7 +519,7 @@
       g.position.set((gx - NX / 2) * SC, base, (gy - NY / 2) * SC); g.scale.setScalar(1.15); (window.__towns = window.__towns || []).push({ x: g.position.x, z: g.position.z, y: base, aldric: p.capital && p.owner === 'aldric', c: coast, t: p.capital ? 'capital' : coast ? 'puerto' : hilly ? 'colina' : p.id % 2 ? 'calle' : 'damero' }); scene.add(g); groups.push(g);
     }
     };
-    const SPRI = window.SPR !== false && window.SPR_IMG || {}, R1 = 0.62, KB0 = 0.28;
+    const SPRI = window.SPR === true && window.SPR_IMG || {}, R1 = 0.62, KB0 = 0.28;
     const SPRD = { e_mina_oro: ['01-mina-oro-aldric-1', 1.3, R1], e_aserradero: ['02-aserradero-aldric-1', 1.3, R1], e_mina_hierro: ['03-mina-hierro-aldric-1', 1.3, R1], e_cantera: ['04-cantera-aldric-1', 1.3, R1], e_granja: ['05-granja-aldric-1', 1.35, R1],
       e_rancho: ['14-praderas-caballos-3', 1.4, R1], e_santuario: ['15-santuario-3', 1.3, R1], e_puerto: ['16-puerto-natural-3', 1.3, R1], e_bandidos: ['17-bandidos-3', 1.3, R1],
       lonja: ['20-mercado-1', 0.95, KB0], cuartel5: ['22-cuartel-2', 1.15, KB0], establo5: ['23-establos-2', 1.15, KB0], e_almacen: ['24-almacenes-1', 0.85, KB0], hospital5: ['26-hospital-1', 0.9, KB0], atalaya: ['27-atalaya-3', 0.42, KB0], e_talleres: ['28-talleres-1', 0.95, KB0],
@@ -543,7 +543,7 @@
             if (!A2.bb) { A2.geo.computeBoundingBox(); A2.bb = A2.geo.boundingBox; } const bx = Math.max(-A2.bb.min.x, A2.bb.max.x) * s * (sx || 1) * 0.9, bz = Math.max(-A2.bb.min.z, A2.bb.max.z) * s * 0.9;
             const c = Math.cos(rot), sn = Math.sin(rot); let hi = y, lo = y;
             for (const [u, w] of [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const px = x + u * bx * c + w * bz * sn, pz = z - u * bx * sn + w * bz * c, h = W2(px, pz) - base; hi = Math.max(hi, h); lo = Math.min(lo, h); }
-            yy = hi - Math.min(0.5 * (hi - lo), Math.max(0, hi - y)); if (yy - lo > 0.025) { const pg = new THREE.BoxGeometry(bx * 2 / 0.9, yy - lo + 0.06, bz * 2 / 0.9).toNonIndexed(); const n = pg.attributes.position.count; pg.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(0.85), 3));
+            yy = hi - Math.min(0.5 * (hi - lo), Math.max(0, hi - y)); if (yy - lo > 0.025) { const pg = new THREE.BoxGeometry(bx * 1.75, yy - lo + 0.06, bz * 1.75).toNonIndexed(); const n = pg.attributes.position.count; pg.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(0.85), 3));
               const uv = pg.attributes.uv; for (let i = 0; i < n; i++) uv.setXY(i, uv.getX(i) * bx * 3, uv.getY(i) * (yy - lo + 0.06) * 3);
               Q.setFromAxisAngle(UP, rot); M4.compose(V.set(x, (yy + lo) / 2 - 0.02, z), Q, S3.set(1, 1, 1)); pg.applyMatrix4(M4); const k = keyOf(plinthM); if (!buckets.has(k)) buckets.set(k, [plinthM, []]); buckets.get(k)[1].push(pg); } }
           Q.setFromAxisAngle(UP, rot); S3.set(s * (sx || 1), s, s); M4.compose(V.set(x, yy, z), Q, S3);
@@ -554,9 +554,9 @@
         const placed = [], free = (x, z, r) => !placed.some(([a, b2, rr]) => Math.hypot(a - x, b2 - z) < r + rr);
         // ---- trazados: cada pueblo según su lugar (calle, damero, colina, puerto); capital con muralla irregular ----
         const W2 = (x, z) => hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC), steep = (x, z, r) => { let a = 1e9, b = -1e9; for (const [u, w] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) { const h = W2(x + u, z + w); a = Math.min(a, h); b = Math.max(b, h); } return b - a; }, okLand = (x, z, r) => { r = r || 0.3; return steep(x, z, r) < 0.1 + r * 0.15 && W2(x, z) > 0.17 && W2(x + r, z) > 0.13 && W2(x - r, z) > 0.13 && W2(x, z + r) > 0.13 && W2(x, z - r) > 0.13; };
-        let nH = 0; const EC = ['e_casa_a', 'e_casa_b', 'e_casa_c', 'e_casa_d'], HN = ['casa_a', 'casa_b', 'casa_c', 'casa_d'], strips = [], face = (dx, dz) => Math.atan2(dx, dz);
+        let nH = 0; const EC = ['e_casa_a', 'e_casa_b', 'e_casa_a', 'e_casa_b', 'e_casa_c', 'e_casa_d', 'e_casa_e', 'e_casa_e', 'e_casa_d', 'e_casa_f'], HN = ['casa_a', 'casa_b', 'casa_c', 'casa_d'], strips = [], face = (dx, dz) => Math.atan2(dx, dz);
         const house1 = (x, z, rot, sc) => { if (r2() < 0.08) return false; x += (r2() - 0.5) * 0.24; z += (r2() - 0.5) * 0.24; rot += (r2() - 0.5) * 0.6 + (r2() < 0.15 ? Math.PI / 2 : 0); sc *= 0.85 + r2() * 0.3; if (!free(x, z, 0.27 * sc / 0.5) || !okLand(x, z)) return false; placed.push([x, z, 0.26 * sc / 0.5]); nH++;
-          if (ASSET.e_casa_a && r2() < 0.5) put(EC[Math.floor(r2() * 4)], x, z, rot + (r2() - 0.5) * 0.14, sc * 0.66 * (0.9 + r2() * 0.2), 1, wallPick(r2)); else put(HN[Math.floor(r2() * 4)], x, z, rot + (r2() - 0.5) * 0.14, sc * (0.9 + r2() * 0.2), 1, wallPick(r2)); return true; };
+          if (ASSET.e_casa_a) put(EC[Math.floor(r2() * EC.length)], x, z, rot + (r2() - 0.5) * 0.14, sc * 0.66 * (0.9 + r2() * 0.2), 1, wallPick(r2)); else put(HN[Math.floor(r2() * 4)], x, z, rot + (r2() - 0.5) * 0.14, sc * (0.9 + r2() * 0.2), 1, wallPick(r2)); return true; };
         let wx = 0, wz = 0, nwat = 0, hmin = 1e9, hmax = -1e9;
         for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283; for (const d of [1.4, 2.4]) { const h = W2(Math.cos(a) * d, Math.sin(a) * d); if (h < 0.15) { wx += Math.cos(a); wz += Math.sin(a); nwat++; } hmin = Math.min(hmin, h); hmax = Math.max(hmax, h); } }
         let coast = nwat >= 3; const hilly = hmax - hmin > 0.8;

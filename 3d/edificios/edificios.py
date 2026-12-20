@@ -165,7 +165,7 @@ def mina_oro():
     return done(b, 'e_mina_oro')
 def aserradero():
     b = B(); pad(b, 1.7, 2)
-    grp(b, thouse(1.4, 0.95, 0.5, 0.46, 0.55, dormer=False, chim=False), 0.1, 0.3)
+    grp(b, casa2(1.4, 0.95, 0.5, 0.46, 0.55, dormers=0, chims=0, seed=11), 0.1, 0.3)
     b.add(box((-1.05, 0.35, 0.12), (0.4, 1.6, 0.08), bev=0), 'madera'); b.add(box((-1.05, 0.35, 0.17), (0.28, 1.6, 0.04), bev=0), 'agua')
     wheel(b, -0.78, 0.3, 0.45, 0.42)
     logs(b, 0.6, -0.85, 5, 1.0, 0.0); logs(b, -0.55, -1.0, 4, 0.8, 0.3)
@@ -247,7 +247,7 @@ def puerto():
     for k in range(6):
         for x in (-0.12, 0.52): b.add(box((x, 0.7 + k * 0.4, -0.3), (0.07, 0.07, 0.9), bev=0.2), 'madera')
     b.add(box((0.85, 1.9, 0.14), (0.6, 0.5, 0.06), bev=0.1), 'madera')
-    grp(b, thouse(1.1, 0.8, 0.45, 0.42, 0.5, dormer=False, awning=(0.1, 0.5)), -0.3, -0.25, math.pi)
+    grp(b, casa2(1.1, 0.8, 0.45, 0.42, 0.5, dormers=0, awning=(0.1, 0.5), seed=12), -0.3, -0.25, math.pi)
     for (x, y) in [(0.4, 1.0), (0.55, 1.15)]: crate(b, x, y, 0.17, 0.14)
     barrel(b, 0.0, 1.3, 0.17)
     pb = PB(); hull(pb, 1.1, 0.36, 0.22, m='madera'); grp(b, pb, 1.05, 2.6, 0.2)
@@ -273,10 +273,149 @@ def bandidos():
     for k in range(3): crate(b, -1.0 + k * 0.18, 0.75 - k * 0.1, s=0.14, a=k)
     banner(b, -0.95, -0.25, 1.7, 'bandidos')
     return done(b, 'e_bandidos')
+
+# ================= casas v2: entramado oscuro, hastiales a la calle, techos de lajas con alero (lámina 18) =================
+M['viga'] = mat('Viga', (70, 44, 28), 0.85)
+M['postigo'] = mat('Postigo', (92, 58, 34), 0.85)
+M['chimenea'] = mat('Chimenea', (150, 66, 44), 0.9)
+def roof2(b, c, L, w, h, o, rot, m, t=0.045, wall='revoque', ends=True):
+    """techo a dos aguas de dos losas con grosor y alero; el hastial (triángulo) queda de revoque. Cumbrera a lo largo de X local."""
+    a = math.atan2(h, w / 2); sl = math.hypot(w / 2, h) + o
+    Mx = Matrix.Translation(c) @ Matrix.Rotation(rot, 4, 'Z')
+    for sg in (-1, 1):
+        bm = box((0, 0, 0), (L + 2 * o, sl, t), bev=0.15)
+        bmesh.ops.translate(bm, verts=bm.verts, vec=(0, sg * (sl / 2 - o * 0.0), t / 2))
+        bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(-sg * a, 3, 'X'))
+        # bajar la losa para que el borde superior toque la cumbrera
+        bmesh.ops.translate(bm, verts=bm.verts, vec=(0, 0, h))
+        bmesh.ops.transform(bm, matrix=Mx, verts=bm.verts); b.add(bm, m)
+    bm = box((0, 0, 0), (L + 2 * o + 0.04, 0.07, 0.07), bev=0.2); bmesh.ops.translate(bm, verts=bm.verts, vec=(0, 0, h + 0.03))
+    bmesh.ops.transform(bm, matrix=Mx, verts=bm.verts); b.add(bm, m)                      # cumbrera
+    if ends:                                                                                  # hastiales
+        bm = gable((0, 0, 0), w, L, h * 0.97, o=0, rot=math.pi / 2); bmesh.ops.transform(bm, matrix=Mx, verts=bm.verts); b.add(bm, wall)
+def beam(b, p, q, r=0.022, m='viga'): b.add(prism(p, q, r, 4, bev=0), m)
+def gable_end(b, c, w, h, rot, y, win_=True):
+    """entramado del hastial: pendolón, pares y tirante; y = desplazamiento hacia afuera"""
+    Mx = Matrix.Translation(c) @ Matrix.Rotation(rot, 4, 'Z')
+    T = lambda x, z: tuple(Mx @ Vector((x, y, z)))
+    beam(b, T(-w / 2, 0.02), T(0, h)); beam(b, T(w / 2, 0.02), T(0, h)); beam(b, T(0, 0), T(0, h))
+    beam(b, T(-w * 0.27, h * 0.45), T(w * 0.27, h * 0.45))
+    beam(b, T(-w / 2, 0.02), T(w / 2, 0.02), 0.03)
+    if win_ and h > 0.3:
+        for sx in (-1, 1): beam(b, T(sx * w * 0.14, h * 0.08), T(sx * w * 0.36, h * 0.35))
+def win2(b, x, y, z, rot=0.0, n=2, shut=True, s=1.0):
+    """ventana de parteluz con marco oscuro, alféizar y postigos"""
+    Mx = Matrix.Translation((x, y, z)) @ Matrix.Rotation(rot, 4, 'Z')
+    def B_(c, sz, m, bev=0.12):
+        bm = box(c, sz, bev=bev); bmesh.ops.transform(bm, matrix=Mx, verts=bm.verts); b.add(bm, m)
+    W = (0.11 * n + 0.05) * s; H = 0.24 * s
+    B_((0, 0, 0), (W, 0.045, H), 'viga'); B_((0, -0.012, 0.005), (W - 0.05 * s, 0.045, H - 0.05 * s), 'vidrio', 0.05)
+    for i in range(1, n): B_((-W / 2 + W * i / n, -0.016, 0), (0.016 * s, 0.045, H - 0.04 * s), 'viga', 0)
+    B_((0, -0.016, 0.01), (W - 0.04 * s, 0.045, 0.014 * s), 'viga', 0)
+    B_((0, -0.025, -H / 2 - 0.015), (W + 0.06 * s, 0.07, 0.03 * s), 'sillar2', 0.2)
+    if shut:
+        for sx in (-1, 1): B_((sx * (W / 2 + 0.045 * s), -0.01, 0), (0.08 * s, 0.025, H * 0.95), 'postigo', 0.1)
+def timber_wall(b, x0, x1, y, z0, z1, ax='x', braces=True):
+    """vigas sobre una pared de revoque: postes, soleras, riostras en cruz alternadas"""
+    P = (lambda u, z: (u, y, z)) if ax == 'x' else (lambda u, z: (y, u, z))
+    L = x1 - x0; n = max(2, round(L / 0.38)); h = z1 - z0
+    for i in range(n + 1): u = x0 + L * i / n; beam(b, P(u, z0), P(u, z1), 0.021)
+    beam(b, P(x0, z0 + 0.02), P(x1, z0 + 0.02), 0.032); beam(b, P(x0, z1 - 0.02), P(x1, z1 - 0.02), 0.032)
+    beam(b, P(x0, z0 + h * 0.42), P(x1, z0 + h * 0.42), 0.018)
+    if braces:
+        for i in (0, n - 1):
+            u0 = x0 + L * i / n; u1 = x0 + L * (i + 1) / n
+            beam(b, P(u0, z0 + 0.03), P(u1, z0 + h * 0.42), 0.017); beam(b, P(u1, z0 + 0.03), P(u0, z0 + h * 0.42), 0.017)
+def quoins(b, w, d, h, m='sillar2'):
+    k = 0
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            for i in range(int(h / 0.13)):
+                big = (i + k) % 2 == 0; s1 = 0.15 if big else 0.1
+                b.add(box((sx * (w / 2 - s1 / 2 + 0.012), sy * (d / 2 - (0.1 if big else 0.15) / 2 + 0.012), 0.065 + i * 0.13), (s1, 0.1 if big else 0.15, 0.115), bev=0.12), m)
+            k += 1
+def chimney(b, x, y, z0, h):
+    b.add(box((x, y, z0 + h / 2), (0.17, 0.17, h), bev=0.12), 'sillar')
+    b.add(box((x, y, z0 + h + 0.02), (0.21, 0.21, 0.05), bev=0.2), 'sillar2')
+    for dx in (-0.035, 0.035): b.add(prism((x + dx, y, z0 + h + 0.04), (x + dx, y, z0 + h + 0.13), 0.028, 6, bev=0), 'chimenea')
+def casa2(w=1.3, d=0.9, h1=0.5, h2=0.48, rh=0.62, fg=(), tower=None, awning=None, dormers=1, flag=False, chims=1, roof='teja', seed=0):
+    """casa Aldric v2. fg = hastiales a la calle: lista de (x, ancho)."""
+    rnd = random.Random(seed); b = PB(); j = 0.07; W2 = w + 2 * j; D2 = d + 2 * j
+    b.add(box((0, 0, 0.02), (w + 0.08, d + 0.08, 0.12), bev=0.15), 'sillar2')
+    b.add(box((0, 0, h1 / 2), (w, d, h1), bev=0.02), 'sillar'); quoins(b, w, d, h1)
+    z0 = h1; b.add(box((0, 0, z0 + 0.035), (W2 + 0.03, D2 + 0.03, 0.07), bev=0.15), 'viga')
+    for i in range(int(w / 0.22) + 1): b.add(box((-w / 2 + 0.05 + i * 0.22, -D2 / 2 + 0.03, z0 - 0.02), (0.05, 0.12, 0.05), bev=0), 'viga')   # canes del voladizo
+    zu = z0 + 0.07; top = zu + h2
+    b.add(box((0, 0, zu + h2 / 2), (W2, D2, h2), bev=0.02), 'revoque')
+    occ = [(x - gw / 2 - 0.02, x + gw / 2 + 0.02) for x, gw in fg]
+    free = lambda x: all(not (a < x < c) for a, c in occ)
+    timber_wall(b, -W2 / 2, W2 / 2, -D2 / 2 - 0.012, zu, top); timber_wall(b, -W2 / 2, W2 / 2, D2 / 2 + 0.012, zu, top)
+    timber_wall(b, -D2 / 2, D2 / 2, -W2 / 2 - 0.012, zu, top, 'y'); timber_wall(b, -D2 / 2, D2 / 2, W2 / 2 + 0.012, zu, top, 'y')
+    # ventanas de la planta alta (fachada y fondo)
+    xs = [x for x in (-0.34 * W2, 0.0, 0.34 * W2) if free(x)] if W2 > 1.1 else [x for x in (-0.22 * W2, 0.22 * W2) if free(x)]
+    for x in xs: win2(b, x, -D2 / 2 - 0.03, zu + h2 * 0.6, n=2)
+    for x in (-0.25 * W2, 0.25 * W2): win2(b, x, D2 / 2 + 0.03, zu + h2 * 0.6, math.pi, n=2)
+    for y in (-0.2 * D2, 0.2 * D2): win2(b, -W2 / 2 - 0.03, y, zu + h2 * 0.6, -math.pi / 2, n=1); win2(b, W2 / 2 + 0.03, y, zu + h2 * 0.6, math.pi / 2, n=1)
+    # planta baja: puerta con arco, ventanas
+    dx = (-0.28 if rnd.random() < 0.5 else 0.28) * w
+    b.add(box((dx, -d / 2 - 0.02, 0.21), (0.3, 0.06, 0.46), bev=0.12), 'sillar2')
+    b.add(box((dx, -d / 2 - 0.035, 0.19), (0.21, 0.05, 0.38), bev=0.08), 'postigo')
+    for k in (-1, 0, 1): b.add(box((dx + k * 0.06, -d / 2 - 0.06, 0.19), (0.012, 0.02, 0.36), bev=0), 'viga')
+    b.add(box((dx, -d / 2 - 0.14, 0.015), (0.32, 0.18, 0.05), bev=0.2), 'sillar2')                                # escalón
+    for x in (-dx * 0.7, -dx * 0.1) if w > 1.1 else (-dx * 0.8,): win2(b, x, -d / 2 - 0.02, h1 * 0.58, n=2, s=0.85)
+    for x in (-0.25 * w, 0.25 * w): win2(b, x, d / 2 + 0.02, h1 * 0.58, math.pi, n=1, s=0.85)
+    # techo principal (cumbrera paralela a la fachada) con hastiales en los lados
+    roof2(b, (0, 0, top), W2, D2, rh, 0.11, 0, roof)
+    for sx in (-1, 1): gable_end(b, (sx * (W2 / 2 + 0.012), 0, top), D2, rh * 0.95, math.pi / 2, 0)
+    # hastiales a la calle: crujía que avanza y techo transversal
+    e = 0.16
+    for gx, gw in fg:
+        yb = -D2 / 2 - e; ln = D2 / 2 + e; yc = yb + ln / 2; gh = min(rh * 0.95, gw * 0.62)
+        b.add(box((gx, yc, zu + h2 / 2), (gw, ln, h2), bev=0.02), 'revoque')
+        b.add(box((gx, yb + 0.06, z0 + 0.035), (gw + 0.04, 0.14, 0.07), bev=0.15), 'viga')
+        timber_wall(b, gx - gw / 2, gx + gw / 2, yb - 0.012, zu, top)
+        for sx in (-1, 1): timber_wall(b, yb, -D2 / 2, gx + sx * (gw / 2 + 0.012), zu, top, 'y', braces=False)
+        win2(b, gx, yb - 0.03, zu + h2 * 0.58, n=3)
+        roof2(b, (gx, yc + 0.0, top), ln + 0.02, gw, gh, 0.1, math.pi / 2, roof)
+        gable_end(b, (gx, yb - 0.012, top), gw, gh * 0.95, 0, 0)
+        if gh > 0.32: win2(b, gx, yb - 0.03, top + gh * 0.3, n=1, s=0.75, shut=False)
+    # buhardillas en el faldón
+    dxs = [x for x in (-0.25 * W2, 0.25 * W2, 0.0) if free(x)][:dormers]
+    for x in dxs:
+        dz = top + rh * 0.28; dy = -D2 / 4 + 0.02
+        b.add(box((x, dy - 0.04, dz + 0.1), (0.3, 0.36, 0.26), bev=0.03), 'revoque')
+        roof2(b, (x, dy - 0.04, dz + 0.23), 0.4, 0.3, 0.17, 0.05, math.pi / 2, roof)
+        win2(b, x, dy - 0.23, dz + 0.1, n=1, s=0.8, shut=False)
+    # chimeneas
+    for k in range(chims):
+        cx = (0.3 if k == 0 else -0.36) * W2 * (1 if rnd.random() < 0.5 else -1); chimney(b, cx, D2 * 0.15, top + rh * 0.2, rh * 0.95)
+    if tower:                                                                   # torrecilla redonda con chapitel
+        tx, ty = tower; th = top + 0.32; r = 0.26
+        b.add(prism((tx, ty, -0.02), (tx, ty, th), r, 8), 'sillar')
+        for zz in (0.02, h1 + 0.035): b.add(prism((tx, ty, zz), (tx, ty, zz + 0.07), r * 1.06, 8, bev=0.15), 'sillar2')
+        b.add(prism((tx, ty, th), (tx, ty, th + 0.07), r * 1.15, 8), 'viga')
+        b.add(pyramid((tx, ty, th + 0.07), r * 1.28, 0.95, 8, math.pi / 8), roof)
+        b.add(prism((tx, ty, th + 0.99), (tx, ty, th + 1.25), 0.016, 4, bev=0), 'orom'); b.add(prism((tx, ty, th + 1.12), (tx, ty, th + 1.16), 0.05, 6, bev=0), 'orom')
+        a = math.atan2(ty, tx)
+        for zz in (h1 * 0.6, top - 0.15): win2(b, tx + math.cos(a) * r * 0.98, ty + math.sin(a) * r * 0.98, zz, a + math.pi / 2, n=1, s=0.7, shut=False)
+    if flag:                                                                    # estandarte azul colgado de un brazo
+        fx = W2 / 2 + 0.03; b.add(prism((fx, -D2 / 2 + 0.1, top - 0.08), (fx + 0.32, -D2 / 2 + 0.1, top - 0.08), 0.015, 4, bev=0), 'viga')
+        bm = bmesh.new(); pts = [(0, 0), (0.22, 0), (0.22, -0.4), (0.11, -0.32), (0, -0.4)]
+        f = bm.faces.new([bm.verts.new((fx + 0.07 + px, -D2 / 2 + 0.1, top - 0.1 + pz)) for px, pz in pts]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        r_ = bmesh.ops.extrude_face_region(bm, geom=[f]); bmesh.ops.translate(bm, verts=[v for v in r_['geom'] if isinstance(v, bmesh.types.BMVert)], vec=(0, 0.015, 0))
+        b.add(bm, 'azul'); b.add(box((fx + 0.18, -D2 / 2 + 0.09, top - 0.26), (0.08, 0.03, 0.08), bev=0.1), 'orom')
+    if awning:
+        ax_, aw = awning
+        slab(b, (ax_, -d / 2 - 0.2, h1 - 0.04), (aw, 0.42, 0.022), 0.42, 'azul')
+        b.add(box((ax_, -d / 2 - 0.39, h1 - 0.13), (aw, 0.02, 0.06), bev=0), 'oro')
+        for sx in (-1, 1): b.add(box((ax_ + sx * aw / 2 * 0.92, -d / 2 - 0.38, h1 / 2 - 0.1), (0.035, 0.035, h1 - 0.16), bev=0), 'viga')
+        b.add(box((ax_, -d / 2 - 0.25, 0.22), (aw * 0.85, 0.26, 0.05), bev=0.1), 'madera')
+        for k in range(3): crate(b, ax_ - aw * 0.3 + k * aw * 0.3, -d / 2 - 0.25, 0.25, 0.09, 0.3 * k)
+    return b
 # ================= edificios de ciudad nuevos =================
 def almacen():
     b = B(); pad(b, 1.6, 11, 'losas')
-    grp(b, thouse(1.9, 1.1, 0.7, 0.6, 0.7, tower=(1.0, 0.45), awning=(-0.3, 0.8)), 0, 0.2)
+    grp(b, casa2(1.9, 1.1, 0.62, 0.56, 0.74, fg=((0.42, 0.62),), tower=(1.0, 0.45), awning=(-0.4, 0.7), flag=True, chims=2, seed=13), 0, 0.2)
     b.add(prism((-1.1, -0.2, 1.1), (-1.55, -0.35, 1.25), 0.04, 4, bev=0), 'madera')                    # pescante de carga
     b.add(prism((-1.55, -0.35, 1.25), (-1.55, -0.35, 0.6), 0.008, 4, bev=0), 'cuero'); crate(b, -1.55, -0.35, 0.45, 0.16)
     for (x, y, s) in [(-1.2, -0.75, 0.2), (-0.95, -0.85, 0.16), (-1.15, -0.95, 0.14), (0.6, -0.85, 0.18)]: crate(b, x, y, 0.08, s, 0.2)
@@ -285,7 +424,7 @@ def almacen():
     return done(b, 'e_almacen')
 def talleres():
     b = B(); pad(b, 1.7, 12, 'losas')
-    grp(b, thouse(1.6, 0.85, 0.5, 0.45, 0.55, awning=(0.2, 1.0)), -0.15, 0.55)
+    grp(b, casa2(1.6, 0.85, 0.5, 0.46, 0.58, fg=((-0.45, 0.56),), awning=(0.25, 0.8), chims=2, seed=14), -0.15, 0.55)
     b.add(prism((1.05, -0.3, 0.05), (1.05, -0.3, 0.7), 0.32, 8, r2=0.2), 'ladrillo'); b.add(prism((1.05, -0.3, 0.7), (1.05, -0.3, 1.0), 0.09, 6), 'ladrillo')   # horno
     b.add(box((1.05, -0.62, 0.2), (0.18, 0.08, 0.2), bev=0.15), 'fuego')
     for k, (x, y, m) in enumerate([(-0.7, -0.6, 'azul'), (-0.35, -0.8, 'rojo'), (-0.95, -0.95, 'oro')]):        # tinas de tinte
@@ -297,8 +436,14 @@ def talleres():
     b.add(box((-0.2, -1.2, 0.56), (1.1, 0.02, 0.02), bev=0), 'madera')
     return done(b, 'e_talleres')
 def casas():
-    for i, kw in enumerate([dict(w=1.2, d=0.85), dict(w=1.0, d=0.85, h2=0.55, rh=0.7), dict(w=1.5, d=0.9, tower=(0.75, 0.3)), dict(w=0.9, d=0.8, dormer=False, awning=(0, 0.6))]):
-        b = B(); grp(b, thouse(**kw), 0, 0); done(b, 'e_casa_' + 'abcd'[i])
+    V = [dict(w=1.3, d=0.9, fg=((-0.33, 0.56),), dormers=1, seed=1),
+         dict(w=1.0, d=0.85, h2=0.52, rh=0.7, dormers=1, seed=2),
+         dict(w=1.7, d=0.95, fg=((-0.5, 0.58), (0.5, 0.58)), dormers=1, chims=2, awning=(0.0, 0.7), seed=3),
+         dict(w=1.5, d=0.9, fg=((-0.4, 0.56),), tower=(0.8, -0.4), flag=False, seed=4),
+         dict(w=0.95, d=0.8, h1=0.46, h2=0.44, rh=0.6, dormers=0, awning=(0.05, 0.6), seed=5),
+         dict(w=1.9, d=1.0, h1=0.55, h2=0.52, rh=0.72, fg=((-0.6, 0.62), (0.35, 0.62)), tower=(-1.0, -0.45), awning=(0.0, 0.62), dormers=1, chims=2, flag=True, seed=6)]
+    for i, kw in enumerate(V):
+        b = B(); grp(b, casa2(**kw), 0, 0); done(b, 'e_casa_' + 'abcdef'[i])
 
 for f in (mina_oro, aserradero, mina_hierro, cantera, granja, rancho, santuario, puerto, bandidos, almacen, talleres, casas): f()
 # UV de los estandartes: 0..1 sobre la tela
@@ -316,6 +461,14 @@ for o in OBJ:
             for li in p.loop_indices:
                 c = me.vertices[me.loops[li].vertex_index].co; uv.data[li].uv = ((hz(c) - h0) / (h1 - h0), (c.z - z0) / (z1 - z0))
 for o in OBJ: bake_ao(o, dist=0.5, n=16)
+# caras grandes con pocos vértices (paredes, faldones): el AO de las esquinas oscurecía toda la pared
+SOFT = ('Revoque', 'Sillar', 'SillarOscuro', 'Teja', 'Pizarra')
+for o in OBJ:
+    me = o.data; col = me.color_attributes['Color']
+    for p in me.polygons:
+        if not me.materials[p.material_index].name.split('.')[0] in SOFT: continue
+        for li in p.loop_indices:
+            c = col.data[li].color[0]; c = 0.74 + 0.26 * c; col.data[li].color = (c, c, c, 1)
 for o in list(bpy.context.scene.objects):
     if o not in OBJ: bpy.data.objects.remove(o)
 for o in OBJ: print(o.name, len(o.data.polygons))
