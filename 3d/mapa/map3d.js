@@ -560,12 +560,15 @@
       const assetMat0 = (m, owner, wall) => /^Teja(\.\d+)?$/.test(m.name) ? roofFor(owner || 'neutral') : m.name === 'Muro' ? (wall || houseM) : m;
       // Umbral: todo ennegrecido (piedra quemada, madera carbonizada); el fuego y el metal quedan como están
       const BLKM = new Map(), assetMat = (m, owner, wall) => { const r = assetMat0(m, owner, wall); if (!BLK || !r || /Fuego|Hierro|Oro|Estandarte|Ventana|Agua/.test(r.name || '')) return r;
-        let d = BLKM.get(r); if (!d) { d = r.clone(); d.color = (r.color || new THREE.Color(1, 1, 1)).clone().multiplyScalar(0.3).lerp(new THREE.Color(0.06, 0.05, 0.05), 0.25); BLKM.set(r, d); } return d; }; let BLK = false;
+        let d = BLKM.get(r); if (!d) { d = r.clone(); d.color = (r.color || new THREE.Color(1, 1, 1)).clone().multiplyScalar(0.3).lerp(new THREE.Color(0.06, 0.05, 0.05), 0.25); BLKM.set(r, d); } return d; }; let BLK = false, SUBR = null;
+      // pueblos comprables en la prueba: cada uno toma una región neutral alejada de las capitales (en el juego real vendrán de la partida)
+      const PSEED = []; { const caps = state.provs.filter(q => q.capital), cand = state.provs.filter(q => q.city && !q.capital && !q.sea).map(q => [Math.min(...caps.map(c => Math.hypot(c.x - q.x, c.y - q.y))), q]).sort((a, b) => b[0] - a[0]);
+        for (const r of ['triton', 'hada', 'gigante', 'gnomo', 'centauro', 'troll']) for (const [, q] of cand) { if (PSEED.some(s2 => Math.hypot(s2[0] - q.x, s2[1] - q.y) < 160)) continue; PSEED.push([q.x, q.y, r]); break; } }
       for (const p of state.provs) {
-        const RESP = !p.city && !p.capital; if (RESP && (p.sea || !ASSET.e_granja)) continue; BLK = false;
+        const RESP = !p.city && !p.capital; if (RESP && (p.sea || !ASSET.e_granja)) continue; BLK = false; SUBR = null;
         const gx = p.x * RS / S, gy = p.y * RS / S; if (gx < 0 || gy < 0 || gx >= NX || gy >= NY) continue;
         const base = hAt(gx, gy), r2 = mulberry32(p.id + 3), buckets = new Map(), owner = p.owner || 'neutral'; const sprs = [];
-        const put = (name, x, z, rot, s, sx, wall, lift) => { const A2 = ASSET[name]; if (!A2) return; if (name.startsWith('campo_')) { if (!okLand(x, z, 0.45)) return; if (!A2.bb) { A2.geo.computeBoundingBox(); A2.bb = A2.geo.boundingBox; } FD.push([name.slice(6), gx, gy, x, z, rot, (A2.bb.max.x - A2.bb.min.x) * s * (sx || 1), (A2.bb.max.z - A2.bb.min.z) * s]); return; } if (/^(capilla|pozo|torre$)/.test(name) && !(hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC) > 0.17)) return;
+        const put = (name, x, z, rot, s, sx, wall, lift) => { if (SUBR && SUBR[name]) { const q = SUBR[name]; name = q[0]; s *= q[1]; } const A2 = ASSET[name]; if (!A2) return; if (name.startsWith('campo_')) { if (!okLand(x, z, 0.45)) return; if (!A2.bb) { A2.geo.computeBoundingBox(); A2.bb = A2.geo.boundingBox; } FD.push([name.slice(6), gx, gy, x, z, rot, (A2.bb.max.x - A2.bb.min.x) * s * (sx || 1), (A2.bb.max.z - A2.bb.min.z) * s]); return; } if (/^(capilla|pozo|torre$)/.test(name) && !(hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC) > 0.17)) return;
           const y = Math.max(name === 'muelle' || name === 'espigon' || name === 'pedestal' || name === 'astillero5' || name === 'superastillero' || name === 'e_puerto' ? 0.06 : name === 'barco' ? 0.02 : -9, hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC)) - base + (lift || 0); { const SP = SPRD[name]; if (SP && SPRI[SP[0]]) { sprs.push([SP, x, y, z, s * (sx || 1)]); return; } } let yy = y; if (!/^(barco|muelle|espigon|pedestal|coloso|e_puerto|astillero5|superastillero|campo_|puesto_|pozo)/.test(name)) {   // en ladera: apoya en lo más alto y rellena con un zócalo de piedra
             if (!A2.bb) { A2.geo.computeBoundingBox(); A2.bb = A2.geo.boundingBox; } const bx = Math.max(-A2.bb.min.x, A2.bb.max.x) * s * (sx || 1) * 0.9, bz = Math.max(-A2.bb.min.z, A2.bb.max.z) * s * 0.9;
             const c = Math.cos(rot), sn = Math.sin(rot); let hi = y, lo = y;
@@ -604,8 +607,12 @@
             if (!free(x, z, r * KB) || !okLand(x, z, Math.min(r, 1.6) * KB)) continue; put(nm, x, z, face(-x, -z) + (r2() - 0.5) * 0.5, KB, 1, wallPick(r2)); placed.push([x, z, r * KB]); return true; } return false; };
 
         // ---- trazado urbano según las planimetrías de Emiliano (2026-12-20): calles de las puertas a la plaza, manzanas de casas pegadas mirando a la calle, patios adentro ----
-        const RACE = (F[p.owner] && F[p.owner].race) || (() => { let b = null, bd = 1e9; for (const q of state.provs) if (q.capital && F[q.owner] && F[q.owner].race) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; b = q; } } return b ? F[b.owner].race : 'marcas'; })(); let planned = false; BLK = RACE === 'umbral';   // las villas neutrales toman el estilo del reino más cercano
-        const RK = { durn: 'dur', thalyr: 'tha', myrr: 'myr', umbral: 'umb' }[RACE], ROWN = RK && ASSET['e_' + RK + '_a'] ? ['a', 'a', 'b', 'c', 'a', 'b'].map(k => 'e_' + RK + '_' + k) : ['e_casa_a', 'e_casa_b', 'e_casa_e', 'e_casa_a', 'e_casa_b', 'e_casa_d', 'e_casa_e'];   // casas propias de cada raza
+        const RACE = (F[p.owner] && F[p.owner].race) || (() => { let b = 'marcas', bd = 1e9; for (const q of state.provs) if (q.capital && F[q.owner] && F[q.owner].race) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; b = F[q.owner].race; } } for (const [x, y, r] of PSEED) { const d = Math.hypot(x - p.x, y - p.y) * 1.4; if (d < bd) { bd = d; b = r; } } return b; })(); let planned = false; BLK = RACE === 'umbral';
+        const LAY = { troll: 'thalyr', hada: 'thalyr', centauro: 'thalyr', gnomo: 'marcas', triton: 'myrr', gigante: 'durn' }[RACE] || RACE;   // trazado de calles que usa cada pueblo   // las villas neutrales toman el estilo del reino más cercano
+        const RK = { durn: 'dur', thalyr: 'tha', myrr: 'myr', umbral: 'umb', troll: 'trl', gnomo: 'gno', hada: 'had', centauro: 'cen', triton: 'tri', gigante: 'gig' }[RACE];
+        // edificios grandes propios de cada cultura en lugar de los de Aldric
+        SUBR = RK && ASSET['c_' + RK + '_palacio'] ? (() => { const c = n => ASSET['c_' + RK + '_' + n] ? 'c_' + RK + '_' + n : 'c_' + RK + '_salon', T = 'c_' + RK + '_templo'; return { palacio: ['c_' + RK + '_palacio', 1], catedral: [T, 1], capilla: [T, 0.45], e_santuario: [T, 0.5], lonja: [c('lonja'), 1], cuartel5: [c('cuartel'), 1], supercuartel: [c('cuartel'), 1.25] }; })() : null;
+        const ROWN = RK && ASSET['e_' + RK + '_a'] ? ['a', 'a', 'b', 'c', 'a', 'b'].map(k => 'e_' + RK + '_' + k) : ['e_casa_a', 'e_casa_b', 'e_casa_e', 'e_casa_a', 'e_casa_b', 'e_casa_d', 'e_casa_e'];   // casas propias de cada raza
         const bbW = nm => { const A = ASSET[nm]; if (!A) return 0; if (!A.bb) { A.geo.computeBoundingBox(); A.bb = A.geo.boundingBox; } return A.bb.max.x - A.bb.min.x; };
         const rowHouse = (x, z, rot, sc) => { const nm = ROWN[Math.floor(r2() * ROWN.length)], s = sc * 0.66 * (0.94 + r2() * 0.12), w = bbW(nm) * s * 0.92; if (!w || !free(x, z, w * 0.34) || !okLand(x, z, 0.15)) return 0;
           put(nm, x, z, rot + (r2() - 0.5) * 0.05, s, 1, wallPick(r2)); placed.push([x, z, w * 0.42]); nH++; return w; };
@@ -672,9 +679,9 @@
           if (b.mercado) { P2('lonja', 3.2, -3.4, 0, 1); occ(3.2, -3.4, 1.7); for (let k = 0; k < 2 + b.mercado * 2; k++) { const a = r2() * 6.28, d = 0.6 + r2() * 1.2, x = 3.2 + Math.cos(a) * d * 1.6, y = -5.4 + Math.sin(a) * d * 0.8; if (freeB(x, y, 0.35)) { P2(['puesto_a', 'puesto_b', 'puesto_c', 'puesto_d'][k % 4], x, y, r2() - 0.5, 1); occ(x, y, 0.35); } } }
           plaza(...rp(1.2 * K, 5.6 * K));
           let IN = ringPts(8.6, 14, 0.05, 0.12);   // forma del recinto según la raza: Myrr casi cuadrado, Umbral en estrella, Durnkin más chico y macizo
-          if (RACE === 'myrr') IN = IN.map(([x, y]) => { const a = Math.atan2(y, x), f = 1 / Math.max(Math.abs(Math.cos(a + 0.3)), Math.abs(Math.sin(a + 0.3))); return [x * Math.min(1.25, f * 0.86), y * Math.min(1.25, f * 0.86)]; });
-          else if (RACE === 'umbral') IN = IN.map(([x, y], k) => k % 2 ? [x * 0.78, y * 0.78] : [x * 1.08, y * 1.08]);
-          else if (RACE === 'durn') IN = IN.map(([x, y]) => [x * 0.9, y * 0.9]);
+          if (LAY === 'myrr') IN = IN.map(([x, y]) => { const a = Math.atan2(y, x), f = 1 / Math.max(Math.abs(Math.cos(a + 0.3)), Math.abs(Math.sin(a + 0.3))); return [x * Math.min(1.25, f * 0.86), y * Math.min(1.25, f * 0.86)]; });
+          else if (LAY === 'umbral') IN = IN.map(([x, y], k) => k % 2 ? [x * 0.78, y * 0.78] : [x * 1.08, y * 1.08]);
+          else if (LAY === 'durn') IN = IN.map(([x, y]) => [x * 0.9, y * 0.9]);
           if (lvW > 0) wallRing(IN, lvW >= 3 ? 'muro5' : 'muro5', 'torre', 1.25 / 1.0 * (lvW >= 3 ? 1 : 0.8), 'puerta5', 1.7, [IN.reduce((bi, q, k) => (IN[k][1] + IN[(k + 1) % 14][1]) < (IN[bi][1] + IN[(bi + 1) % 14][1]) ? k : bi, 0)]);
           let Rout = 9.2;
           if (b.supermuro) { const OUT = ringPts(15.2, 18, 0.04, 0.05); Rout = 15.2; const gs = [OUT.reduce((bi, q, k) => (OUT[k][1] + OUT[(k + 1) % 18][1]) < (OUT[bi][1] + OUT[(bi + 1) % 18][1]) ? k : bi, 0)];
@@ -703,11 +710,11 @@
             // arrabal en anillo entre la muralla y la supermuralla (si la hay)
             if (b.supermuro) { const R2 = IN.map(([x, y]) => rp(x * K * 1.32, -y * K * 1.32)); R2.push(R2[0]); lay(R2, 0.09); rows(R2, 0.27, 0.4, 0, 0, outOk); }
             if (lvW > 0) PAVE.push([gx, gy, b.supermuro ? IN.map(([x, y]) => rp(x * K * 1.72, -y * K * 1.72)) : V]); linkOut(V);
-            if (RACE === 'thalyr') { const TR = ['roble_a', 'roble_b', 'alamo_a', 'alamo_b'].filter(q => ASSET[q]); for (let t = 0; t < 40 && TR.length; t++) { const a = r2() * 6.283, d = (2 + r2() * 6) * K, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!free(x, z, 0.14) || !okLand(x, z, 0.1)) continue; put(TR[t % TR.length], x, z, r2() * 6, 0.6); placed.push([x, z, 0.12]); } } }
+            if (LAY === 'thalyr') { const TR = ['roble_a', 'roble_b', 'alamo_a', 'alamo_b'].filter(q => ASSET[q]); for (let t = 0; t < 40 && TR.length; t++) { const a = r2() * 6.283, d = (2 + r2() * 6) * K, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!free(x, z, 0.14) || !okLand(x, z, 0.1)) continue; put(TR[t % TR.length], x, z, r2() * 6, 0.6); placed.push([x, z, 0.12]); } } }
           // campos y molinos según granjas y talleres
           for (let k = 0; k < Math.min(4, 1 + (b.prod || 0)); k++) { const a = r2() * 6.283, [x, z] = rp(Math.cos(a) * (Rout + 6) * K, -Math.sin(a) * (Rout + 6) * K); fieldZone(x, z, Math.atan2(z, x) + (r2() - 0.5) * 0.5, 5, 4, 2.4 * K); }
           for (let k = 0, t = 0; k < Math.floor((b.prod || 0) / 2) && t < 100; t++) { const a = r2() * 6.283, d = Rout + 3 + r2() * 6, x = Math.cos(a) * d, y = Math.sin(a) * d; if (freeB(x, y, 1)) { P2('molino5', x, y, r2() * 6, 1.2); occ(x, y, 1); k++; } }
-        } else if (!p.capital && RACE === 'marcas') {
+        } else if (!p.capital && LAY === 'marcas') {
           // villa de las Marcas: muralla ovalada con torres, puertas hacia los caminos, calles a la plaza de la iglesia, ciudadela en lo alto y arrabal fuera de la puerta
           planned = true; const varn = p.owner === 'varn', walled = varn || ((p.b || {}).muro || 0) > 0 || r2() < 0.6, Rr = 2.15 + r2() * 0.45 + (varn ? 0.2 : 0), N = 15, ph = r2() * 6, el = 0.78 + r2() * 0.18, ea = r2() * 3.14;
           const V = []; for (let k = 0; k < N; k++) { const a = k / N * 6.283 + ph, ca = Math.cos(a - ea), sa = Math.sin(a - ea); let r = Rr * (1 + 0.07 * Math.sin(2 * a + ph) + 0.05 * Math.sin(5 * a)) / Math.hypot(ca, sa / el);
@@ -735,7 +742,7 @@
           const g2m = mids[1] || mids[0], g2l = Math.hypot(g2m[0], g2m[1]); for (const [nm, r] of [['cuartel5', 1.9], ['establo5', 1.9], ['atalaya', 0.6]]) bldNear(nm, r, g2m[0] / g2l * (g2l + 0.75) + (r2() - 0.5) * 0.8, g2m[1] / g2l * (g2l + 0.75) + (r2() - 0.5) * 0.8, face(-g2m[0], -g2m[1]), (x, z) => !pip(V, x, z) && !nearWall(V, x, z, 0.5));
           { const outW = (x, z) => !pip(V, x, z) && !nearWall(V, x, z, 0.45); const a0 = Math.atan2(-uz, -ux) + (r2() - 0.5) * 1.2; fieldZone(Math.cos(a0) * (Rr + 1.7), Math.sin(a0) * (Rr + 1.7), a0 + (r2() - 0.5) * 0.5, 4, 3, 0.62, outW); const a1 = a0 + (r2() < 0.5 ? 1 : -1) * (1.3 + r2() * 0.6); fieldZone(Math.cos(a1) * (Rr + 1.5), Math.sin(a1) * (Rr + 1.5), a1, 3, 3, 0.58, outW); }
           if (walled) PAVE.push([gx, gy, V]); linkOut(V);
-        } else if (!p.capital && (RACE === 'myrr' || RACE === 'umbral' || RACE === 'durn' || RACE === 'thalyr')) {
+        } else if (!p.capital && (LAY === 'myrr' || LAY === 'umbral' || LAY === 'durn' || LAY === 'thalyr')) {
           // villas con plano según la raza (como las planimetrías antiguas): Myrr = muralla poligonal con alcazaba y zoco, Umbral = empalizada en estrella con campamento,
           // Durnkin = fortaleza en la roca con terrazas ladera abajo, Thalyr = sin muralla, calles curvas alrededor del gran árbol
           planned = true; const ins0 = V => (x, z) => pip(V, x, z) && !nearWall(V, x, z, 0.2);
@@ -751,7 +758,7 @@
               const t = tw(k); if (t) { put(t[0], x0, z0, r2() * 6, t[1], 1, mat); placed.push([x0, z0, 0.2]); }
               for (let s = 0; s <= 1; s += 0.12) placed.push([x0 + (x1 - x0) * s, z0 + (z1 - z0) * s, 0.1]); } };
           const outF = (V, m) => (x, z) => !pip(V, x, z) && !nearWall(V, x, z, m || 0.45);
-          if (RACE === 'myrr') {
+          if (LAY === 'myrr') {
             // ciudad del desierto: muralla poligonal casi rectangular con torres cuadradas, alcazaba amurallada en la esquina alta (o junto al mar), zoco de callejas
             const N = 8, ph = r2() * 6.283, Rr = 2.1 + r2() * 0.4, el = 0.72 + r2() * 0.2;
             const V = polyV(N, Rr, (a) => { const b = a + ph, sq = 1 / Math.max(Math.abs(Math.cos(b)), Math.abs(Math.sin(b)) / el); return Rr * Math.min(1.25, sq * 0.82) * (0.94 + r2() * 0.12); });
@@ -770,7 +777,7 @@
             const g2m = mids[1] || mids[0], gl = Math.hypot(g2m[0], g2m[1]); for (const [nm, r] of [['cuartel5', 1.9], ['establo5', 1.9]]) bldNear(nm, r, g2m[0] / gl * (gl + 0.8) + (r2() - 0.5) * 0.8, g2m[1] / gl * (gl + 0.8) + (r2() - 0.5) * 0.8, face(-g2m[0], -g2m[1]), outF(V, 0.5));
             { const a0 = Math.atan2(-uz, -ux) + (r2() - 0.5); fieldZone(Math.cos(a0) * (Rr + 1.6), Math.sin(a0) * (Rr + 1.6), a0, 4, 3, 0.55, outF(V)); }
             PAVE.push([gx, gy, V]); linkOut(V);
-          } else if (RACE === 'umbral') {
+          } else if (LAY === 'umbral') {
             // campamento de la Ceniza: empalizada en estrella con torres en las puntas, fortaleza negra al centro, chozas sin orden
             const N = 14, Rr = 2.0 + r2() * 0.4, ph = r2() * 6.283;
             const V = polyV(N, Rr, (a, k) => Rr * (k % 2 ? 0.74 : 1.06) * (0.95 + r2() * 0.1)).map(([x, z]) => [x * Math.cos(ph) - z * Math.sin(ph), x * Math.sin(ph) + z * Math.cos(ph)]);
@@ -781,7 +788,7 @@
             for (const nm of ['cuartel5', 'establo5', 'e_almacen', 'e_talleres']) bldNear(nm, 1.6, (r2() - 0.5) * Rr * 1.2, (r2() - 0.5) * Rr * 1.2, r2() * 6, ins);
             for (let t = 0; t < 160; t++) { const x = (r2() - 0.5) * Rr * 2.2, z = (r2() - 0.5) * Rr * 2.2; if (!ins(x, z) || r2() < 0.3) continue; rowHouse(x, z, r2() * 6.283, 0.34); }
             PAVE.push([gx, gy, V]); linkOut(V);
-          } else if (RACE === 'durn') {
+          } else if (LAY === 'durn') {
             // fortaleza enana en lo alto: recinto pequeño y macizo en la cima, casas en terrazas (arcos) ladera abajo, camino en zigzag hasta la puerta
             let C = [0, 0], hb = -1e9; for (let t = 0; t < 60; t++) { const a = r2() * 6.283, d = r2() * 1.4, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!okLand(x, z, 0.5)) continue; const h = W2(x, z); if (h > hb) { hb = h; C = [x, z]; } }
             let dx = 0, dz = 0; for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283, h = W2(C[0] + Math.cos(a) * 1.5, C[1] + Math.sin(a) * 1.5); dx -= Math.cos(a) * h; dz -= Math.sin(a) * h; } { const l = Math.hypot(dx, dz); if (l < 1e-3) { dx = ux; dz = uz; } else { dx /= l; dz /= l; } }

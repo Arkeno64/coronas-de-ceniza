@@ -604,14 +604,14 @@ def casa_umbral(kind='a', seed=0):
 
 def casas_raza():
     V = {'dur': [lambda: casa_durn(seed=21), lambda: casa_durn(1.6, 1.0, 0.58, 0.3, rocks=True, seed=22), lambda: casa_durn(1.2, 0.95, 0.66, 0.36, forge=True, seed=23)],
-         'tha': [lambda: casa_thalyr('a', 31), lambda: casa_thalyr('b', 32), lambda: casa_thalyr('c', 33)],
          'myr': [lambda: casa_myrr('a', 41), lambda: casa_myrr('b', 42), lambda: casa_myrr('c', 43)],
          'umb': [lambda: casa_umbral('a', 51), lambda: casa_umbral('b', 52), lambda: casa_umbral('c', 53)]}
     for k, fs in V.items():
         for i, f in enumerate(fs):
             b = B(); grp(b, f(), 0, 0); done(b, 'e_%s_%s' % (k, 'abc'[i]))
 
-for f in (mina_oro, aserradero, mina_hierro, cantera, granja, rancho, santuario, puerto, bandidos, almacen, talleres, casas, casas_raza): f()
+exec(open(H3D + '/edificios/culturas.py').read())
+for f in (mina_oro, aserradero, mina_hierro, cantera, granja, rancho, santuario, puerto, bandidos, almacen, talleres, casas, casas_raza, culturas): f()
 # UV de los estandartes: 0..1 sobre la tela
 for o in OBJ:
     me = o.data; uv = me.uv_layers['UVMap']
