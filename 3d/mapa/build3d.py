@@ -7,7 +7,7 @@ tex3=[uri(f) for f in sorted(glob.glob(H+'/tex/*.webp'))]
 texb={os.path.basename(f)[:-5]:uri(f) for f in sorted(glob.glob(H+'/texb/*.webp'))}
 texbn={os.path.basename(f)[:-5]:uri(f) for f in sorted(glob.glob(H+'/texbn/*.webp'))}
 extra=('var TEXBN='+json.dumps(texbn)+';\nvar ASSET_GLB="'+b64(R+'/kit/assets.glb')+'";\nvar LANCER_GLB="'+b64(R+'/unidades/lancero-aldric.glb')+
- '";\nvar KIT2_GLB="'+b64(R+'/kit/kit-capital.glb')+'";\nvar KIT3_GLB="'+b64(R+'/edificios/kit-edificios.glb')+'";\nvar ROADTEX3D="'+uri(H+'/camino.webp')+'";\n')
+ '";\nvar KIT2_GLB="'+b64(R+'/kit/kit-capital.glb')+'";\nvar KIT3_GLB="'+b64(R+'/edificios/kit-edificios.glb')+'";\nvar ROADTEX3D="'+uri(H+'/camino.webp')+'";\n'+('var SPR_IMG='+open(R+'/sprites/spr.json').read()+';\n' if os.path.exists(R+'/sprites/spr.json') else ''))
 page=open(H+'/shell.html').read().replace('/*THREE*/',open(H+'/three149-gltf.js').read()).replace('/*JS*/',
  open(H+'/logic.js').read()+'\nvar TEX3D='+json.dumps(tex3)+';\nvar TEXB='+json.dumps(texb)+';\n'+extra+open(H+'/map3d.js').read())
 out=sys.argv[1] if len(sys.argv)>1 else H+'/mapa-3d.html'

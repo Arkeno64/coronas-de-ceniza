@@ -519,6 +519,17 @@
       g.position.set((gx - NX / 2) * SC, base, (gy - NY / 2) * SC); g.scale.setScalar(1.15); (window.__towns = window.__towns || []).push({ x: g.position.x, z: g.position.z, y: base, aldric: p.capital && p.owner === 'aldric', c: coast, t: p.capital ? 'capital' : coast ? 'puerto' : hilly ? 'colina' : p.id % 2 ? 'calle' : 'damero' }); scene.add(g); groups.push(g);
     }
     };
+    const SPRI = window.SPR !== false && window.SPR_IMG || {}, R1 = 0.62, KB0 = 0.28;
+    const SPRD = { e_mina_oro: ['01-mina-oro-aldric-1', 1.3, R1], e_aserradero: ['02-aserradero-aldric-1', 1.3, R1], e_mina_hierro: ['03-mina-hierro-aldric-1', 1.3, R1], e_cantera: ['04-cantera-aldric-1', 1.3, R1], e_granja: ['05-granja-aldric-1', 1.35, R1],
+      e_rancho: ['14-praderas-caballos-3', 1.4, R1], e_santuario: ['15-santuario-3', 1.3, R1], e_puerto: ['16-puerto-natural-3', 1.3, R1], e_bandidos: ['17-bandidos-3', 1.3, R1],
+      lonja: ['20-mercado-1', 0.95, KB0], cuartel5: ['22-cuartel-2', 1.15, KB0], establo5: ['23-establos-2', 1.15, KB0], e_almacen: ['24-almacenes-1', 0.85, KB0], hospital5: ['26-hospital-1', 0.9, KB0], atalaya: ['27-atalaya-3', 0.42, KB0], e_talleres: ['28-talleres-1', 0.95, KB0],
+      palacio: ['19-palacio-3', 1.9, 0.27], catedral: ['36-catedral-3', 1.3, 0.27], supercuartel: ['30-supercuartel-3', 1.0, 0.27],
+      e_casa_a: ['18-casas-0', 0.66, 0.277], e_casa_b: ['18-casas-2', 0.6, 0.277], e_casa_c: ['18-casas-3', 0.62, 0.277], e_casa_d: ['18-casas-0', 0.6, 0.277],
+      casa_a: ['18-casas-2', 0.58, 0.42], casa_b: ['18-casas-3', 0.6, 0.42], casa_c: ['18-casas-0', 0.62, 0.42], casa_d: ['18-casas-3', 0.56, 0.42] };
+    const sprMat = {}, sprM = k => { if (sprMat[k]) return sprMat[k]; const t = new THREE.TextureLoader().load(SPRI[k][0]); t.anisotropy = 4;
+      const m = new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide, color: new THREE.Color(0.9, 0.9, 0.9), toneMapped: false });
+      const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.5 }); return sprMat[k] = [m, d]; };
+    window.__spr = [];
     if (!ASSET.casa_a) cityOld(); else {
       const matKey = new Map(); let mk = 0; const keyOf = m => { if (!matKey.has(m)) matKey.set(m, 'm' + (mk++)); return matKey.get(m); };
       const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S3 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
@@ -526,9 +537,9 @@
       for (const p of state.provs) {
         const RESP = !p.city && !p.capital; if (RESP && (p.sea || !ASSET.e_granja)) continue;
         const gx = p.x * RS / S, gy = p.y * RS / S; if (gx < 0 || gy < 0 || gx >= NX || gy >= NY) continue;
-        const base = hAt(gx, gy), r2 = mulberry32(p.id + 3), buckets = new Map(), owner = p.owner || 'neutral';
+        const base = hAt(gx, gy), r2 = mulberry32(p.id + 3), buckets = new Map(), owner = p.owner || 'neutral'; const sprs = [];
         const put = (name, x, z, rot, s, sx, wall, lift) => { const A2 = ASSET[name]; if (!A2) return; if (/^(capilla|pozo|torre$)/.test(name) && !(hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC) > 0.17)) return;
-          const y = Math.max(name === 'muelle' || name === 'espigon' || name === 'pedestal' || name === 'astillero5' || name === 'superastillero' || name === 'e_puerto' ? 0.06 : name === 'barco' ? 0.02 : -9, hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC)) - base + (lift || 0); let yy = y; if (!/^(barco|muelle|espigon|pedestal|coloso|e_puerto|astillero5|superastillero|campo_|puesto_|pozo)/.test(name)) {   // en ladera: apoya en lo más alto y rellena con un zócalo de piedra
+          const y = Math.max(name === 'muelle' || name === 'espigon' || name === 'pedestal' || name === 'astillero5' || name === 'superastillero' || name === 'e_puerto' ? 0.06 : name === 'barco' ? 0.02 : -9, hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC)) - base + (lift || 0); { const SP = SPRD[name]; if (SP && SPRI[SP[0]]) { sprs.push([SP, x, y, z, s * (sx || 1)]); return; } } let yy = y; if (!/^(barco|muelle|espigon|pedestal|coloso|e_puerto|astillero5|superastillero|campo_|puesto_|pozo)/.test(name)) {   // en ladera: apoya en lo más alto y rellena con un zócalo de piedra
             if (!A2.bb) { A2.geo.computeBoundingBox(); A2.bb = A2.geo.boundingBox; } const bx = Math.max(-A2.bb.min.x, A2.bb.max.x) * s * (sx || 1) * 0.9, bz = Math.max(-A2.bb.min.z, A2.bb.max.z) * s * 0.9;
             const c = Math.cos(rot), sn = Math.sin(rot); let hi = y, lo = y;
             for (const [u, w] of [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const px = x + u * bx * c + w * bz * sn, pz = z - u * bx * sn + w * bz * c, h = W2(px, pz) - base; hi = Math.max(hi, h); lo = Math.min(lo, h); }
@@ -683,12 +694,32 @@
         const g = new THREE.Group();
         for (const [k, [mat, list]] of buckets) { const mg = BGU.mergeBufferGeometries(list); if (!mg) { console.log('merge fail', mat.name); continue; } const gm = new THREE.Mesh(mg, mat); gm.castShadow = gm.receiveShadow = true; g.add(gm); }
         for (const sm of (window.__streets || [])) g.add(sm); window.__streets = [];
+        for (const [SP, x, y, z, sc] of sprs) { const [m, d] = sprM(SP[0]), I = SPRI[SP[0]], w = SP[1] * sc / SP[2], h = w * I[2] / I[1];
+          const pg = new THREE.PlaneGeometry(w, h); pg.translate(0, h / 2 - h * 0.06, 0); const ms = new THREE.Mesh(pg, m); ms.customDepthMaterial = d; ms.castShadow = true; ms.receiveShadow = false;
+          ms.position.set(x, y, z); ms.rotation.order = 'YXZ'; g.add(ms); window.__spr.push(ms); }
         if (p.capital) { const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.26), new THREE.MeshStandardMaterial({ color: new THREE.Color(...F[p.owner].rgb.map(v => v / 255)), side: THREE.DoubleSide })); fl.position.set((window.__kp || [0])[0] + 0.21, ASSET.palacio ? 10.2 * 0.27 : 1.72, (window.__kp || [0, 0])[1]); fl.userData.flag = true; g.add(fl); }
         g.position.set((gx - NX / 2) * SC, base, (gy - NY / 2) * SC); g.scale.setScalar(1.15); if (!RESP) (window.__towns = window.__towns || []).push({ x: g.position.x, z: g.position.z, y: base, aldric: p.capital && p.owner === 'aldric', c: coast, t: p.capital ? 'capital' : coast ? 'puerto' : hilly ? 'colina' : p.id % 2 ? 'calle' : 'damero' }); scene.add(g); groups.push(g);
       }
     }
     // ejércitos: formaciones de lanceros 3D con el color de cada reino
-    if (LANCER) {
+    if (SPRI['46-lanceros-0']) {
+      // tropas como sprites de la lámina 46: frente, perfil y espalda según desde dónde mira la cámara; los azules toman el color del reino
+      const tintM = {}, troopM = (f, k) => { const key = f + k; if (tintM[key]) return tintM[key]; const t = new THREE.TextureLoader().load(SPRI[k][0]); t.anisotropy = 4;
+        const c = f === 'aldric' ? null : new THREE.Color(...F[f].rgb.map(v => v / 255));
+        const m = new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide, color: new THREE.Color(0.9, 0.9, 0.9), toneMapped: false });
+        if (c) { m.onBeforeCompile = sh => { sh.uniforms.uTint = { value: c }; sh.fragmentShader = 'uniform vec3 uTint;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+            { vec3 cc = diffuseColor.rgb; float bl = cc.b - max(cc.r, cc.g); if (bl > 0.04) { float l = dot(cc, vec3(0.3, 0.5, 0.2)); diffuseColor.rgb = mix(cc, uTint * (l * 2.2), clamp(bl * 4.0, 0.0, 1.0)); } }`); }; m.customProgramCacheKey = () => 'tint' + f; }
+        const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.5 }); return tintM[key] = [m, d]; };
+      window.__arm = []; window.__troops = [];
+      for (const a of state.armies) { if (a.at === null || a.f === 'neutral') continue; const p = P(a.at); if (!p) continue;
+        const gx = p.x * RS / S + (p.capital ? 7.5 : p.city ? 5 : 1.5), gy = p.y * RS / S + (p.capital ? 5 : 3); if (gx < 1 || gy < 1 || gx >= NX - 1 || gy >= NY - 1) continue;
+        const n = Math.max(3, Math.min(6, Math.ceil(count(a.u) / 3))), r3 = mulberry32(a.id * 7 + 1), face = r3() * 6.283;
+        for (let k = 0; k < n; k++) { const fx = gx + ((k % 3) - 1) * 0.42 / SC + (r3() - 0.5) * 0.08 / SC, fy = gy + (Math.floor(k / 3) - 0.5) * 0.5 / SC;
+          const mats = [0, 1, 2].map(i => troopM(a.f, '46-lanceros-' + i)), I = SPRI['46-lanceros-0'], h = 0.95, w = h * I[1] / I[2];
+          const pg = new THREE.PlaneGeometry(1, 1); pg.translate(0, 0.47, 0); const ms = new THREE.Mesh(pg, mats[0][0]); ms.customDepthMaterial = mats[0][1]; ms.castShadow = true;
+          ms.position.set((fx - NX / 2) * SC, hAt(fx, fy), (fy - NY / 2) * SC); ms.rotation.order = 'YXZ'; ms.userData = { face, mats, h }; scene.add(ms); groups.push(ms); window.__troops.push(ms); }
+        window.__arm.push({ f: a.f, x: (gx - NX / 2) * SC, z: (gy - NY / 2) * SC, y: hAt(gx, gy) }); }
+    } else if (LANCER) {
       const byF = new Map(); window.__arm = [];
       for (const a of state.armies) { if (a.at === null || a.f === 'neutral') continue; const p = P(a.at); if (!p) continue;
         const gx = p.x * RS / S + (p.capital ? 7.5 : p.city ? 5 : 1.5), gy = p.y * RS / S + (p.capital ? 5 : 3); if (gx < 1 || gy < 1 || gx >= NX - 1 || gy >= NY - 1) continue;
@@ -895,7 +926,8 @@
   // 60 cuadros por segundo mientras se mueve la cámara, 30 si no; la sombra se recalcula sólo al mover
   let lastF = 0, lastIn = performance.now(), GA = 0;
   ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchmove'].forEach(e => addEventListener(e, () => { lastIn = performance.now(); }, { passive: true, capture: true }));
-  function loop() { requestAnimationFrame(loop); const now = performance.now(), act = now - lastIn < 1500; if (now - lastF < (act ? 16 : 33) - 3) return; lastF = now; renderer.shadowMap.needsUpdate = act || now - lastIn < 1600; const t = (now - t0) / 1000; waterMat.uniforms.t.value = t; terrMat.userData.uT.value = t; WIND.value = t;
+  function loop() { requestAnimationFrame(loop); if (window.__spr) for (const ms of window.__spr) ms.rotation.set(-view.pitch * 0.8, view.yaw, 0); if (window.__troops) for (const ms of window.__troops) { const u = ms.userData; let r = ((view.yaw - u.face) % 6.283 + 9.425) % 6.283 - 3.1416, i = Math.abs(r) < 0.8 ? 0 : Math.abs(r) > 2.35 ? 2 : 1;
+      const I = window.SPR_IMG['46-lanceros-' + i]; if (ms.material !== u.mats[i][0]) { ms.material = u.mats[i][0]; ms.customDepthMaterial = u.mats[i][1]; } ms.scale.set(u.h * I[1] / I[2] * (i === 1 && r < 0 ? -1 : 1), u.h, 1); ms.rotation.set(-view.pitch * 0.6, view.yaw, 0); } const now = performance.now(), act = now - lastIn < 1500; if (now - lastF < (act ? 16 : 33) - 3) return; lastF = now; renderer.shadowMap.needsUpdate = act || now - lastIn < 1600; const t = (now - t0) / 1000; waterMat.uniforms.t.value = t; terrMat.userData.uT.value = t; WIND.value = t;
     for (const g of groups) if (g.isGroup) g.children.forEach(o => { if (o.userData.flag) o.rotation.y = Math.sin(t * 2 + g.position.x) * 0.25; });
     if ((++GA & 63) === 1) globeAll(); vegCull(); if (POST.on) { POST.rp.scene = scene; POST.rp.camera = cam; POST.fp.uniforms.tilt.value = 1 - ss(view.dist, 12, 45); POST.comp.render(); } else renderer.render(scene, cam); drawLabels(); }
   function init(seed) {
