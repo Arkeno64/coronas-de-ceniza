@@ -239,7 +239,8 @@
   function loadAssets(done) {
     if (!window.ASSET_GLB) return done();
     glbParse(window.ASSET_GLB, g => { if (g) for (const o of g.scene.children) ASSET[o.name] = packObj(o);
-      if (window.KIT2_GLB) { const g0 = g; return glbParse(window.KIT2_GLB, g2 => { if (g2) for (const o of g2.scene.children) ASSET[o.name] = packObj(o); after(); }); } after();
+      const k3 = () => window.KIT3_GLB ? glbParse(window.KIT3_GLB, g3 => { if (g3) for (const o of g3.scene.children) ASSET[o.name] = packObj(o); after(); }) : after();
+      if (window.KIT2_GLB) { const g0 = g; return glbParse(window.KIT2_GLB, g2 => { if (g2) for (const o of g2.scene.children) ASSET[o.name] = packObj(o); k3(); }); } k3();
       function after() {
       if (!window.LANCER_GLB) return done();
       glbParse(window.LANCER_GLB, g2 => { if (g2) { g2.scene.updateMatrixWorld(true); LANCER = packObj(g2.scene); } done(); }); } });
@@ -523,11 +524,11 @@
       const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S3 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
       const assetMat = (m, owner, wall) => m.name === 'Teja' ? roofFor(owner || 'neutral') : m.name === 'Muro' ? wall : m;
       for (const p of state.provs) {
-        if (!p.city && !p.capital) continue;
+        const RESP = !p.city && !p.capital; if (RESP && (p.sea || !ASSET.e_granja)) continue;
         const gx = p.x * RS / S, gy = p.y * RS / S; if (gx < 0 || gy < 0 || gx >= NX || gy >= NY) continue;
         const base = hAt(gx, gy), r2 = mulberry32(p.id + 3), buckets = new Map(), owner = p.owner || 'neutral';
         const put = (name, x, z, rot, s, sx, wall, lift) => { const A2 = ASSET[name]; if (!A2) return; if (/^(capilla|pozo|torre$)/.test(name) && !(hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC) > 0.17)) return;
-          const y = Math.max(name === 'muelle' || name === 'espigon' || name === 'pedestal' || name === 'astillero5' || name === 'superastillero' ? 0.06 : name === 'barco' ? 0.02 : -9, hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC)) - base + (lift || 0); Q.setFromAxisAngle(UP, rot); S3.set(s * (sx || 1), s, s); M4.compose(V.set(x, y, z), Q, S3);
+          const y = Math.max(name === 'muelle' || name === 'espigon' || name === 'pedestal' || name === 'astillero5' || name === 'superastillero' || name === 'e_puerto' ? 0.06 : name === 'barco' ? 0.02 : -9, hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC)) - base + (lift || 0); Q.setFromAxisAngle(UP, rot); S3.set(s * (sx || 1), s, s); M4.compose(V.set(x, y, z), Q, S3);
           const g = A2.geo.clone().applyMatrix4(M4);
           A2.geo.groups.forEach((gr, gi) => { const mat = assetMat(A2.mats[gr.materialIndex], owner, wall); const k = keyOf(mat); if (!buckets.has(k)) buckets.set(k, [mat, []]);
             const sub = new THREE.BufferGeometry(); for (const at of ['position', 'normal', 'uv', 'color']) { const src = g.attributes[at]; sub.setAttribute(at, new THREE.BufferAttribute(src.array.slice(gr.start * src.itemSize, (gr.start + gr.count) * src.itemSize), src.itemSize)); } buckets.get(k)[1].push(sub); }); };
@@ -535,9 +536,9 @@
         const placed = [], free = (x, z, r) => !placed.some(([a, b2, rr]) => Math.hypot(a - x, b2 - z) < r + rr);
         // ---- trazados: cada pueblo según su lugar (calle, damero, colina, puerto); capital con muralla irregular ----
         const W2 = (x, z) => hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC), okLand = (x, z, r) => { r = r || 0.3; return W2(x, z) > 0.17 && W2(x + r, z) > 0.13 && W2(x - r, z) > 0.13 && W2(x, z + r) > 0.13 && W2(x, z - r) > 0.13; };
-        let nH = 0; const HN = ['casa_a', 'casa_b', 'casa_c', 'casa_d'], strips = [], face = (dx, dz) => Math.atan2(dx, dz);
+        let nH = 0; const EC = ['e_casa_a', 'e_casa_b', 'e_casa_c', 'e_casa_d'], HN = ['casa_a', 'casa_b', 'casa_c', 'casa_d'], strips = [], face = (dx, dz) => Math.atan2(dx, dz);
         const house1 = (x, z, rot, sc) => { if (r2() < 0.08) return false; x += (r2() - 0.5) * 0.24; z += (r2() - 0.5) * 0.24; rot += (r2() - 0.5) * 0.6 + (r2() < 0.15 ? Math.PI / 2 : 0); sc *= 0.85 + r2() * 0.3; if (!free(x, z, 0.27 * sc / 0.5) || !okLand(x, z)) return false; placed.push([x, z, 0.26 * sc / 0.5]); nH++;
-          put(HN[Math.floor(r2() * 4)], x, z, rot + (r2() - 0.5) * 0.14, sc * (0.9 + r2() * 0.2), 1, wallPick(r2)); return true; };
+          if (ASSET.e_casa_a && r2() < 0.5) put(EC[Math.floor(r2() * 4)], x, z, rot + (r2() - 0.5) * 0.14, sc * 0.66 * (0.9 + r2() * 0.2), 1, wallPick(r2)); else put(HN[Math.floor(r2() * 4)], x, z, rot + (r2() - 0.5) * 0.14, sc * (0.9 + r2() * 0.2), 1, wallPick(r2)); return true; };
         let wx = 0, wz = 0, nwat = 0, hmin = 1e9, hmax = -1e9;
         for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283; for (const d of [1.4, 2.4]) { const h = W2(Math.cos(a) * d, Math.sin(a) * d); if (h < 0.15) { wx += Math.cos(a); wz += Math.sin(a); nwat++; } hmin = Math.min(hmin, h); hmax = Math.max(hmax, h); } }
         let coast = nwat >= 3; const hilly = hmax - hmin > 0.8;
@@ -552,7 +553,18 @@
             house1(ux * t + vx * sd * o, uz * t + vz * sd * o, face(-vx * sd, -vz * sd), sc); } };
         function street(x0, z0, x1, z1, w) { strips.push([x0, z0, x1, z1, w]); }
         const plaza = (x, z) => { put('pozo', x, z, r2() * 6, 0.45); placed.push([x, z, 0.3]); };
-        if (p.capital && ASSET.palacio) {
+        const KB = 0.28, bld = (nm, r, d0, d1, n0) => { for (let t = 0; t < (n0 || 60); t++) { const a = r2() * 6.283, d = d0 + r2() * (d1 - d0), x = Math.cos(a) * d, z = Math.sin(a) * d;   // un edificio del kit nuevo donde entre
+            if (!free(x, z, r * KB) || !okLand(x, z, Math.min(r, 1.6) * KB)) continue; put(nm, x, z, face(-x, -z) + (r2() - 0.5) * 0.5, KB); placed.push([x, z, r * KB]); return true; } return false; };
+        if (RESP) {
+          // provincia sin ciudad: el edificio de su recurso principal (o de su rasgo), con su estandarte
+          const tb = TER[p.terrain] && TER[p.terrain].p || {}; let res = DEPOSITS[p.id] || Object.keys(tb).sort((a, b) => tb[b] - tb[a])[0] || 'grano';
+          let nm = { oro: 'e_mina_oro', madera: 'e_aserradero', hierro: 'e_mina_hierro', piedra: 'e_cantera', grano: 'e_granja' }[res] || 'e_granja';
+          if (p.trait === 'caballos') nm = 'e_rancho'; else if (p.trait === 'santuario') nm = 'e_santuario'; else if (p.trait === 'bandidos') nm = 'e_bandidos';
+          const KR = 0.62; let ok = false;
+          if ((p.trait === 'puerto' || (coast && r2() < 0.35)) && coast) { const d = shoreAt(0, 0, wx, wz); put('e_puerto', wx * (d - 0.35), wz * (d - 0.35), Math.atan2(-wx, -wz), KR); ok = true; nm = 'e_puerto'; }
+          for (let t = 0; !ok && t < 40; t++) { const a = r2() * 6.283, d = t ? r2() * 1.6 : 0, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!okLand(x, z, 0.6)) continue; put(nm, x, z, r2() * 6.283, KR); ok = true; }
+          if (ok) (window.__res = window.__res || []).push({ x: (gx - NX / 2) * SC, z: (gy - NY / 2) * SC, y: base, t: nm });
+        } else if (p.capital && ASSET.palacio) {
           // capital con edificios según sus niveles (kit de la capital al máximo, escala K)
           const K = 0.27, b = p.b || {}, lvW = b.muro || 0, rot0 = Math.atan2(uz, ux) + Math.PI / 2;
           const rp = (x, y) => { const c = Math.cos(rot0), s2 = Math.sin(rot0); return [x * c - y * s2, x * s2 + y * c]; };   // gira el plano para que la puerta mire al camino
@@ -580,7 +592,7 @@
             wallRing(OUT, 'supermuro', 'supertorre', 1, 'superpuerta', 4.6, gs); }
           // edificios militares y de servicio entre murallas (o alrededor si no hay supermuralla)
           const want = []; if (b.cuartel) want.push(['cuartel5', 2.3]); if (b.supercuartel) want.push(['supercuartel', 2.9]); if (b.establo) want.push(['establo5', 2.4]); if (b.hospital) want.push(['hospital5', 1.9]);
-          if (b.atalaya) want.push(['atalaya', 0.8]); for (let k = 0; k < Math.min(3, b.prod || 0); k++) want.push([k % 2 ? 'forja' : 'granero', 1.0]);
+          if (b.atalaya) want.push(['atalaya', 0.8]); if (ASSET.e_almacen) want.push(['e_almacen', 1.7], ['e_talleres', 1.7]); for (let k = 0; k < Math.min(3, b.prod || 0); k++) want.push([k % 2 ? 'forja' : 'granero', 1.0]);
           if (!coast) for (const w of ['coloso', 'biblio', 'santua', 'bastion']) if (b[w] && w === 'coloso') want.push(['pedestal+coloso', 3.3]);
           for (const [nm, r] of want) { for (let t = 0; t < 80; t++) { const a = r2() * 6.283, d = 10.2 + r2() * (Rout - 11.5 > 0 ? Rout - 11.5 : 3), x = Math.cos(a) * d, y = Math.sin(a) * d;
               if (!freeB(x, y, r)) continue; if (nm === 'pedestal+coloso') { const [px, pz] = P2('pedestal', x, y, 0, 0.6); P2('coloso', x, y, a, 0.6, 1, 0.06 + 3.0 * 0.6 * K + 0.1); } else P2(nm, x, y, a + Math.PI / 2 + (r2() - 0.5) * 0.4, 1); occ(x, y, r); break; } }
@@ -647,8 +659,11 @@
             const x = ux * s1 + vx * s2, z = uz * s1 + vz * s2, toMain = Math.abs(s2) < Math.abs(s1) * 0.9; house1(x, z, toMain ? face(-vx * Math.sign(s2), -vz * Math.sign(s2)) : face(-ux * Math.sign(s1), -uz * Math.sign(s1)), 0.42); }
           put('capilla', -ux * 1.35 - vx * 1.35, -uz * 1.35 - vz * 1.35, face(ux, uz), 0.42);
         }
-        { const extra = 2 + Math.floor(r2() * 5); for (let k = 0, t = 0; k < extra && t < 120; t++) { const a = r2() * 6.283, d = (p.capital ? 3.2 : 1.9) + r2() * 1.6; if (house1(Math.cos(a) * d, Math.sin(a) * d, r2() * 6.28, 0.42)) k++; } }
-        if (!p.capital && nH < 6) { const a0 = r2() * 6.28; for (let t = 0; nH < 8 && t < 300; t++) { const a = r2() * 6.283, d = 0.4 + Math.sqrt(r2()) * 2.2; house1(Math.cos(a) * d, Math.sin(a) * d, a0 + (r2() < 0.5 ? 0 : Math.PI / 2), 0.42); } }
+        if (!RESP && ASSET.e_almacen && !(p.capital && p.owner === 'aldric' && window.CAPMAX !== false)) { const c0 = p.capital ? 2.6 : 1.3, c1 = p.capital ? 4.2 : 3.4; const want = [['lonja', 1.6], ['cuartel5', 1.9], ['establo5', 1.9], ['hospital5', 1.5], ['e_almacen', 1.6], ['e_talleres', 1.6], ['atalaya', 0.6]];
+          for (const [nm, r] of want) if (!(p.capital && nm === 'lonja' && (p.b || {}).mercado)) bld(nm, r, c0, c1, 90);
+          if (coast) { const d = shoreAt(0, 0, wx, wz), sx2 = -wz, sz2 = wx, l = (r2() < 0.5 ? -1 : 1) * 1.4; put('astillero5', wx * (d - 0.1) + sx2 * l, wz * (d - 0.1) + sz2 * l, Math.atan2(-wz, wx) - Math.PI / 2, KB); } }
+        if (!RESP) { const extra = 2 + Math.floor(r2() * 5); for (let k = 0, t = 0; k < extra && t < 120; t++) { const a = r2() * 6.283, d = (p.capital ? 3.2 : 1.9) + r2() * 1.6; if (house1(Math.cos(a) * d, Math.sin(a) * d, r2() * 6.28, 0.42)) k++; } }
+        if (!RESP && !p.capital && nH < 6) { const a0 = r2() * 6.28; for (let t = 0; nH < 8 && t < 300; t++) { const a = r2() * 6.283, d = 0.4 + Math.sqrt(r2()) * 2.2; house1(Math.cos(a) * d, Math.sin(a) * d, a0 + (r2() < 0.5 ? 0 : Math.PI / 2), 0.42); } }
         // calles de tierra dentro del pueblo
         if (strips.length && window.ROADTEX3D) { const pos = [], uv = [], idx = []; let vo = 0;
           for (const [x0, z0, x1, z1, w] of strips) { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(2, Math.round(L / 0.12)), tx = (x1 - x0) / L, tz = (z1 - z0) / L;
@@ -662,7 +677,7 @@
         for (const [k, [mat, list]] of buckets) { const mg = BGU.mergeBufferGeometries(list); if (!mg) { console.log('merge fail', mat.name); continue; } const gm = new THREE.Mesh(mg, mat); gm.castShadow = gm.receiveShadow = true; g.add(gm); }
         for (const sm of (window.__streets || [])) g.add(sm); window.__streets = [];
         if (p.capital) { const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.26), new THREE.MeshStandardMaterial({ color: new THREE.Color(...F[p.owner].rgb.map(v => v / 255)), side: THREE.DoubleSide })); fl.position.set((window.__kp || [0])[0] + 0.21, ASSET.palacio ? 10.2 * 0.27 : 1.72, (window.__kp || [0, 0])[1]); fl.userData.flag = true; g.add(fl); }
-        g.position.set((gx - NX / 2) * SC, base, (gy - NY / 2) * SC); g.scale.setScalar(1.15); (window.__towns = window.__towns || []).push({ x: g.position.x, z: g.position.z, y: base, aldric: p.capital && p.owner === 'aldric', c: coast, t: p.capital ? 'capital' : coast ? 'puerto' : hilly ? 'colina' : p.id % 2 ? 'calle' : 'damero' }); scene.add(g); groups.push(g);
+        g.position.set((gx - NX / 2) * SC, base, (gy - NY / 2) * SC); g.scale.setScalar(1.15); if (!RESP) (window.__towns = window.__towns || []).push({ x: g.position.x, z: g.position.z, y: base, aldric: p.capital && p.owner === 'aldric', c: coast, t: p.capital ? 'capital' : coast ? 'puerto' : hilly ? 'colina' : p.id % 2 ? 'calle' : 'damero' }); scene.add(g); groups.push(g);
       }
     }
     // ejércitos: formaciones de lanceros 3D con el color de cada reino

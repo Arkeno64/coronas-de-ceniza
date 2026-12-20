@@ -9,3 +9,9 @@ Todo lo de esta carpeta es la versión 3D en desarrollo. No la usa `index.html` 
 - `unidades/`: lancero de Aldric (`modelo-lancero.py`, escudo con león, texturas).
 
 Blender por script: `pip install bpy` (Python 3.13) y `python capital.py -- salida.glb`. Las rutas se resuelven desde esta carpeta (o la variable `H3D`).
+
+## edificios/
+Edificios basados en las láminas de Gemini (referencias 01-28): recursos de provincia con estandarte e icono
+(mina de oro, aserradero, mina de hierro, cantera, granja), rasgos (rancho de caballos, santuario, puerto, bandidos),
+almacén, talleres y casas de entramado. `estandartes.py` genera las texturas de los estandartes (tex/),
+`edificios.py` exporta `kit-edificios.glb` (usa capital.py y kit_head.py). El mapa lo carga como KIT3_GLB.
