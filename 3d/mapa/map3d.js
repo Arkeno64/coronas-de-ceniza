@@ -497,7 +497,7 @@
       const UV = [0, 0, d * U, 0, d * U, sl * U, 0, sl * U,   0, 0, d * U, 0, d * U, sl * U, 0, sl * U,   0, 0, 1, 0, 0.5, h / w,   0, 0, 1, 0, 0.5, h / w];
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2));
       g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 11, 12, 13]); g.addGroup(0, 12, 0); g.addGroup(12, 6, 1); g.computeVertexNormals(); return g; };
-    const stone = keepM, roof = new THREE.MeshStandardMaterial({ color: 0x7a3a2a, roughness: 0.85, flatShading: true }), wood = new THREE.MeshStandardMaterial({ color: 0x6a5238, roughness: 0.9 });
+    const plinthM = wallM('sillar_oscuro', 1, 1, 0x8a8070), stone = keepM, roof = new THREE.MeshStandardMaterial({ color: 0x7a3a2a, roughness: 0.85, flatShading: true }), wood = new THREE.MeshStandardMaterial({ color: 0x6a5238, roughness: 0.9 });
     const cityOld = () => {
     for (const p of state.provs) {
       if (!p.city && !p.capital) continue;
@@ -528,14 +528,21 @@
         const gx = p.x * RS / S, gy = p.y * RS / S; if (gx < 0 || gy < 0 || gx >= NX || gy >= NY) continue;
         const base = hAt(gx, gy), r2 = mulberry32(p.id + 3), buckets = new Map(), owner = p.owner || 'neutral';
         const put = (name, x, z, rot, s, sx, wall, lift) => { const A2 = ASSET[name]; if (!A2) return; if (/^(capilla|pozo|torre$)/.test(name) && !(hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC) > 0.17)) return;
-          const y = Math.max(name === 'muelle' || name === 'espigon' || name === 'pedestal' || name === 'astillero5' || name === 'superastillero' || name === 'e_puerto' ? 0.06 : name === 'barco' ? 0.02 : -9, hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC)) - base + (lift || 0); Q.setFromAxisAngle(UP, rot); S3.set(s * (sx || 1), s, s); M4.compose(V.set(x, y, z), Q, S3);
+          const y = Math.max(name === 'muelle' || name === 'espigon' || name === 'pedestal' || name === 'astillero5' || name === 'superastillero' || name === 'e_puerto' ? 0.06 : name === 'barco' ? 0.02 : -9, hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC)) - base + (lift || 0); let yy = y; if (!/^(barco|muelle|espigon|pedestal|coloso|e_puerto|astillero5|superastillero|campo_|puesto_|pozo)/.test(name)) {   // en ladera: apoya en lo más alto y rellena con un zócalo de piedra
+            if (!A2.bb) { A2.geo.computeBoundingBox(); A2.bb = A2.geo.boundingBox; } const bx = Math.max(-A2.bb.min.x, A2.bb.max.x) * s * (sx || 1) * 0.9, bz = Math.max(-A2.bb.min.z, A2.bb.max.z) * s * 0.9;
+            const c = Math.cos(rot), sn = Math.sin(rot); let hi = y, lo = y;
+            for (const [u, w] of [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const px = x + u * bx * c + w * bz * sn, pz = z - u * bx * sn + w * bz * c, h = W2(px, pz) - base; hi = Math.max(hi, h); lo = Math.min(lo, h); }
+            yy = hi - Math.min(0.5 * (hi - lo), Math.max(0, hi - y)); if (yy - lo > 0.025) { const pg = new THREE.BoxGeometry(bx * 2 / 0.9, yy - lo + 0.06, bz * 2 / 0.9).toNonIndexed(); const n = pg.attributes.position.count; pg.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(0.85), 3));
+              const uv = pg.attributes.uv; for (let i = 0; i < n; i++) uv.setXY(i, uv.getX(i) * bx * 3, uv.getY(i) * (yy - lo + 0.06) * 3);
+              Q.setFromAxisAngle(UP, rot); M4.compose(V.set(x, (yy + lo) / 2 - 0.02, z), Q, S3.set(1, 1, 1)); pg.applyMatrix4(M4); const k = keyOf(plinthM); if (!buckets.has(k)) buckets.set(k, [plinthM, []]); buckets.get(k)[1].push(pg); } }
+          Q.setFromAxisAngle(UP, rot); S3.set(s * (sx || 1), s, s); M4.compose(V.set(x, yy, z), Q, S3);
           const g = A2.geo.clone().applyMatrix4(M4);
           A2.geo.groups.forEach((gr, gi) => { const mat = assetMat(A2.mats[gr.materialIndex], owner, wall); const k = keyOf(mat); if (!buckets.has(k)) buckets.set(k, [mat, []]);
             const sub = new THREE.BufferGeometry(); for (const at of ['position', 'normal', 'uv', 'color']) { const src = g.attributes[at]; sub.setAttribute(at, new THREE.BufferAttribute(src.array.slice(gr.start * src.itemSize, (gr.start + gr.count) * src.itemSize), src.itemSize)); } buckets.get(k)[1].push(sub); }); };
         if (p.capital && p.owner === 'aldric' && window.CAPMAX !== false) Object.assign(p.b = p.b || {}, { muro: 5, supermuro: 1, mercado: 5, cuartel: 5, establo: 5, supercuartel: 1, hospital: 5, atalaya: 1, prod: 5, puerto: 5, superastillero: 1, coloso: 1 });
         const placed = [], free = (x, z, r) => !placed.some(([a, b2, rr]) => Math.hypot(a - x, b2 - z) < r + rr);
         // ---- trazados: cada pueblo según su lugar (calle, damero, colina, puerto); capital con muralla irregular ----
-        const W2 = (x, z) => hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC), okLand = (x, z, r) => { r = r || 0.3; return W2(x, z) > 0.17 && W2(x + r, z) > 0.13 && W2(x - r, z) > 0.13 && W2(x, z + r) > 0.13 && W2(x, z - r) > 0.13; };
+        const W2 = (x, z) => hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC), steep = (x, z, r) => { let a = 1e9, b = -1e9; for (const [u, w] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) { const h = W2(x + u, z + w); a = Math.min(a, h); b = Math.max(b, h); } return b - a; }, okLand = (x, z, r) => { r = r || 0.3; return steep(x, z, r) < 0.1 + r * 0.15 && W2(x, z) > 0.17 && W2(x + r, z) > 0.13 && W2(x - r, z) > 0.13 && W2(x, z + r) > 0.13 && W2(x, z - r) > 0.13; };
         let nH = 0; const EC = ['e_casa_a', 'e_casa_b', 'e_casa_c', 'e_casa_d'], HN = ['casa_a', 'casa_b', 'casa_c', 'casa_d'], strips = [], face = (dx, dz) => Math.atan2(dx, dz);
         const house1 = (x, z, rot, sc) => { if (r2() < 0.08) return false; x += (r2() - 0.5) * 0.24; z += (r2() - 0.5) * 0.24; rot += (r2() - 0.5) * 0.6 + (r2() < 0.15 ? Math.PI / 2 : 0); sc *= 0.85 + r2() * 0.3; if (!free(x, z, 0.27 * sc / 0.5) || !okLand(x, z)) return false; placed.push([x, z, 0.26 * sc / 0.5]); nH++;
           if (ASSET.e_casa_a && r2() < 0.5) put(EC[Math.floor(r2() * 4)], x, z, rot + (r2() - 0.5) * 0.14, sc * 0.66 * (0.9 + r2() * 0.2), 1, wallPick(r2)); else put(HN[Math.floor(r2() * 4)], x, z, rot + (r2() - 0.5) * 0.14, sc * (0.9 + r2() * 0.2), 1, wallPick(r2)); return true; };
