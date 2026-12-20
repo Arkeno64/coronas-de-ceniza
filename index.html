@@ -283,7 +283,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .objend{text-align:left;margin:10px 0 4px;max-width:620px;font-size:13px}.objend h3{font-size:14px;margin:0 0 6px;color:var(--gold)}.objend li{margin:3px 0;list-style:none}.objend .shield{display:inline-block;width:12px;height:15px;vertical-align:-2px;margin-right:5px}.objend .ok{color:#8fc36a}
 #tut{position:absolute;left:max(12px,env(safe-area-inset-left,0px));top:118px;z-index:8;width:min(310px,calc(100% - 90px));padding:8px 12px 10px;color:var(--parch);font-size:13px;line-height:1.38}#tut .tuth{display:flex;align-items:center;gap:8px}#tut .tuth b{font-family:var(--f-title);color:var(--gold);font-size:14px;letter-spacing:.02em}.tutdots{display:flex;gap:4px;flex:1}.tutdots i{width:8px;height:8px;border-radius:50%;border:1px solid var(--gold-dim);background:rgba(0,0,0,.35)}.tutdots i.ok{background:#8fc36a;border-color:#8fc36a}.tutdots i.cur{background:var(--gold);border-color:var(--gold);box-shadow:0 0 6px rgba(241,199,91,.7)}#tut .tutmin,#tut .tutx{background:none;border:0;color:var(--parch-dim);cursor:pointer;font-size:13px;padding:0 3px}#tut .tutmin:hover,#tut .tutx:hover{color:var(--gold)}#tut .tutt{font-size:15px;font-weight:700;margin-top:4px}#tut p{margin:4px 0 6px;color:#e9dcbd}#tut p b{color:var(--gold)}.tutf{display:flex;align-items:center;justify-content:space-between;gap:8px}.tutf small{color:var(--parch-dim);font-size:12px}.tutf .ic{width:14px;height:14px;vertical-align:-3px;margin-left:3px}.tutf .btn,.tutf .ghost{padding:4px 12px;font-size:13px}.tutf .btn{background:linear-gradient(#f0cf7c,#b98a3a);color:#24190b;border:1px solid #6a4a1a;font-weight:700;border-radius:4px;cursor:pointer}#tut .tutnote{display:block;margin-top:6px;color:var(--parch-dim);font-size:11.5px}
 #rankBadge{position:absolute;left:max(12px,env(safe-area-inset-left,0px));top:70px;z-index:5;display:flex;align-items:center;gap:6px;padding:4px 12px 4px 8px;border:0;color:var(--parch)}
-#rankBadge .star{color:var(--gold);font-size:18px;line-height:1}#rankBadge b{font-family:var(--f-title);font-weight:400;font-size:17px;color:#fff3d6}#rankBadge small{font-size:12px;color:var(--parch-dim)}
+#rankBadge .star{color:var(--gold);font-size:18px;line-height:1}#rankBadge .escd{font-style:normal;font-size:12px;color:#fff3d6;background:rgba(217,164,65,.25);border-radius:4px;padding:1px 6px}#rankBadge b{font-family:var(--f-title);font-weight:400;font-size:17px;color:#fff3d6}#rankBadge small{font-size:12px;color:var(--parch-dim)}
 #rankBadge:hover{box-shadow:inset 0 0 0 1px var(--gold),0 6px 18px rgba(0,0,0,.55)}
 #feed{top:112px!important}
 .rank{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.rank th{text-align:left;font-weight:400;color:var(--parch-dim);font-size:12px;padding:3px 4px;border-bottom:1px solid rgba(160,122,60,.35)}.rank td{padding:4px;border-bottom:1px solid rgba(160,122,60,.15)}.rank tr.me td{color:var(--gold);background:rgba(232,192,106,.08)}
@@ -1051,7 +1051,8 @@ let PK_ON = '', PK_M = {}, PK_OUT = [], onPueblos = null;
 const pkKey = (m, out) => (m && Object.keys(m).length ? JSON.stringify(m) : '') + (out && out.length ? '|' + out.join(',') : '');
 function applyPueblos(m, out) {
   for (const f in F_BASE) { for (const k in F[f]) delete F[f][k]; Object.assign(F[f], F_BASE[f]); }
-  for (let i = FIDS.length - 1; i >= 0; i--) if (!F_BASE[FIDS[i]]) { delete F[FIDS[i]]; FIDS.splice(i, 1); }
+  for (const f of FIDS) if (!F_BASE[f]) delete F[f];
+  FIDS.length = 0; FIDS.push(...BASE_FIDS); // se rearma entero: si no, los reinos que quedaron fuera de la partida anterior no volvían (v181)
   // partidas viejas: { reino: pueblo } reemplaza un reino. Desde v169: { pueblo: pueblo } se suma como reino nuevo
   for (const f in m || {}) if (PUEBLOS[m[f]]) { if (F_BASE[f]) Object.assign(F[f], PUEBLOS[m[f]], { pid: m[f] }); else { F[f] = { ...PUEBLOS[m[f]], pid: m[f], extra: true }; FIDS.push(f); } }
   for (const f of out || []) { const i = FIDS.indexOf(f); if (i >= 0) FIDS.splice(i, 1); }
@@ -2446,7 +2447,7 @@ function retreat(a) {
 let ROADE = { sig: '', m: new Map(), pairs: [] }, ROADV = 0; // ROADV sube cuando cambia un dueño o una relación: así no se recalcula la firma en cada consulta
 // los caminos unen ciudades propias o de aliados; una ciudad conquistada tarda 2 días en hacer los suyos (p.roadAt)
 const hasRoad = p => isCity(p) && p.owner !== 'neutral' && !(p.roadAt > state.time);
-const roadLink = (a, b) => a === b || rel(a, b).st === 'alianza';
+const roadLink = (a, b) => a === b || (rel(a, b) || {}).st === 'alianza'; // un reino fuera de la partida no tiene relación
 function roadEdges() {
   if (ROADE.t === state.time && ROADE.st === state && ROADE.v === ROADV) return ROADE.m;
   const cs = state.provs.filter(p => !p.sea && p.id < NL && hasRoad(p)), own = [...new Set(cs.map(p => p.owner))].sort();
@@ -3453,6 +3454,7 @@ function prestige(f) {
   }
   v += 10 * Object.keys(state.factions[f].tech || {}).length;
   v += strength(f) / 8;
+  if (state.opt && state.opt.esc) v += ESC_CAP * Math.max(0, capsHeld(f) - 1); // escaramuza: cada capital ajena vale mucho
   return Math.round(v);
 }
 function ranking() { return FIDS.filter(f => state.factions[f].alive).map(f => ({ f, pts: prestige(f), prov: owned(f).length, caps: state.provs.filter(p => p.capital && p.owner === f).length })).sort((a, b) => b.pts - a.pts); }
@@ -3465,6 +3467,22 @@ function victoryOf(f) {
   if (f !== 'umbral' && P(VALCORONA).owner === f && owned(f).length >= Math.ceil(N * coronaPct(f))) return 'corona';
   if (f === 'umbral' && owned(f).length >= Math.ceil(N * UMBRAL_PCT)) return 'ceniza';
   return null;
+}
+// ---------- Escaramuza (Emiliano 2026-12-20): partida corta de 10 días para terminar en una sentada ----------
+const ESC_DAY = 10, ESC_CAP = 60;
+const isEsc = () => !!(state && state.opt && state.opt.esc);
+// con tutorial o en escaramuza el reloj arranca a ×4: la primera marcha tarda un minuto y no cinco
+const startSpeed = () => (state.tut || isEsc()) ? 4 : 1;
+function quickGame() {
+  if (playing && !NET && state && !state.over) { state.speed = 0; save(); if (window.ONLINE && window.ONLINE.saveNow) window.ONLINE.saveNow(state); }
+  if (NET && window.MP) window.MP.leave();
+  let n = 0; try { n = +(localStorage.getItem('vm_esc_n') || 0); localStorage.setItem('vm_esc_n', String(n + 1)); } catch (e) { }
+  const pool = BASE_FIDS.filter(f => f !== 'umbral'), real = pool[Math.floor(Math.random() * pool.length)];
+  const opt = { fog: false, hidden: false, tut: false, obj: false, mode: 'single', sp: 'real', turnH: TURN_HOURS, pace: 'rapida', dif: n ? (lastDif || 'medio') : 'facil', realms: 4, esc: 1 };
+  rebuildWorld(newSeed(), () => {
+    seedUsed = true; newGame(real, opt, []); state.gid = newGid(); state.speed = 0; VIS = null; visKey = '';
+    showCapPick(real); toast(`Escaramuza con ${F[real].name}`);
+  });
 }
 function checkEnd() {
   if (mpMode() !== 'single') return checkEndMP();
@@ -3485,7 +3503,11 @@ function checkEnd() {
     if (v === 'conquista') return state.over = { win: false, why: `${F[f].name} tomó todas las capitales. Victoria por conquista para ellos.` };
     if (v === 'corona') return state.over = { win: false, why: `${F[f].name} se corona en Valcorona con el ${Math.round(coronaPct(f) * 100)} % del mapa.` };
   }
-  if (state.time >= endHour() && !won.includes('prestigio')) {
+  if (isEsc() && state.time >= ESC_DAY * 24 && !won.includes('escaramuza')) {
+    const r = ranking(), best = r[0].f, mine = r.find(x => x.f === pl);
+    return state.over = { win: best === pl, path: 'escaramuza', why: best === pl ? `Pasaron los ${ESC_DAY} días de la escaramuza y eres el reino de más prestigio (${r[0].pts} puntos).` : `Pasaron los ${ESC_DAY} días y ${F[best].name} tiene más prestigio (${r[0].pts} contra tus ${mine ? mine.pts : 0}).` };
+  }
+  if (state.time >= endHour() && !won.includes('prestigio') && !isEsc()) {
     const r = ranking(), best = r[0].f;
     if (r[1] && r[0].pts < r[1].pts * prestigeLead()) return null; // sin ventaja clara, la guerra sigue
     return state.over = { win: best === pl, path: 'prestigio', why: best === pl ? `Pasado el día ${paceOf().end} eres el reino de más prestigio (${r[0].pts} puntos). Victoria por prestigio.` : `Pasado el día ${paceOf().end}, ${F[best].name} supera a todos en prestigio (${r[0].pts} contra tus ${prestige(pl)}).` };
@@ -8368,12 +8390,13 @@ window.addEventListener('keydown', e => {
 
 // ---------- Tutorial: misiones (solo en solitario; state.tut lo crea Nueva partida) ----------
 const tutCap = () => owned(state.player).find(p => p.capital) || owned(state.player)[0];
+// orden (Emiliano 2026-12-20, que los jugadores vuelvan): primero la conquista con el ejército que ya tienes, para que haya acción en los primeros minutos
 const TUT = [
+  { k: 'conq', t: () => state.tut.target >= 0 ? `Conquista ${P(state.tut.target).name}` : 'Conquista una aldea', h: () => 'Pulsa Mostrar: se elige el ejército más cercano que puede ganar. Haz clic en la aldea para marchar, vence a su guarnición y espera a que termine el asedio.', rw: { oro: 100, madera: 60, piedra: 40 } },
   { k: 'rec', t: () => 'Recluta tus primeras tropas', h: () => 'En el panel de tu capital pulsa Reclutar y elige una tropa. Las tropas tardan unas horas en salir.', rw: { oro: 60, madera: 40 } },
   { k: 'split', t: () => 'Divide tu ejército', h: () => 'Selecciona el ejército de tu capital y pulsa Dividir: una mitad defiende y la otra puede salir a conquistar.', rw: { grano: 40, hierro: 40 } },
   { k: 'build', t: () => (tutCap() || {}).b?.mercado ? 'Mejora tu mercado' : 'Construye un mercado', h: () => 'En tu capital pulsa Construir y elige Mercado: +3 de oro cada 6 h por nivel. Los mercados solo van en ciudades.', rw: { oro: 150, madera: 100 } },
   { k: 'tech', t: () => 'Empieza una investigación', h: () => { const a = techAdvice(state.player); return `Abre Investigación (la probeta, a la derecha).${a ? ` El erudito recomienda <b>${esc(TECH[a.k].n)}</b>: ${esc(a.why)}.` : ''}`; }, rw: { grano: 60, hierro: 60 } },
-  { k: 'conq', t: () => state.tut.target >= 0 ? `Conquista ${P(state.tut.target).name}` : 'Conquista una aldea', h: () => 'Pulsa Mostrar: se elige el ejército más cercano que puede ganar. Haz clic en la aldea para marchar, vence a su guarnición y espera a que termine el asedio.', rw: { oro: 100, madera: 60, piedra: 40 } },
   { k: 'obj', t: () => state.obj && state.obj[state.player] ? 'Conoce tu objetivo secreto' : 'Conoce cómo se gana', h: () => state.obj && state.obj[state.player] ? `Pulsa Mostrar para ver tu objetivo secreto. Si lo cumples, ganas desde el día ${OBJ_DAY}. Cada reino tiene el suyo y no sabes cuál es. Después lo tienes siempre en el pergamino junto al ranking.` : 'Pulsa Mostrar: el ranking muestra los caminos a la victoria y cuánto te falta para cada uno.', rw: { oro: 80, grano: 60 } },
 ];
 const rwTxt = rw => Object.keys(rw).map(k => `+${rw[k]} ${RES_N[k].toLowerCase()}`).join(', ');
@@ -8585,7 +8608,7 @@ function renderBar() {
   { const disk = document.getElementById('astroDisk'); if (disk) { if (!disk.getAttribute('src') && RESIMG.astro) disk.src = RESIMG.astro; const deg = (state.time - 6) / 24 * 360; disk.style.transform = `rotate(${deg}deg)`; } }
   document.querySelectorAll('#speed button').forEach(b => b.classList.toggle('on', +b.dataset.s === state.speed));
   spBar();
-  { const r = ranking(), i = r.findIndex(x => x.f === me); const rb = document.getElementById('rankBadge'); if (rb) rb.innerHTML = `<span class="star">★</span><b>${i + 1}.º</b><small>${r[i] ? r[i].pts : 0} prestigio · 1.º ${esc(F[r[0].f].name.split(' ').pop())}</small>`;  // las notificaciones van siempre debajo del ranking
+  { const r = ranking(), i = r.findIndex(x => x.f === me); const rb = document.getElementById('rankBadge'); if (rb) rb.innerHTML = `<span class="star">★</span><b>${i + 1}.º</b>${isEsc() ? `<em class="escd">Día ${Math.min(ESC_DAY, Math.floor(state.time / 24) + 1)}/${ESC_DAY}</em>` : ''}<small>${r[i] ? r[i].pts : 0} prestigio · 1.º ${esc(F[r[0].f].name.split(' ').pop())}</small>`;  // las notificaciones van siempre debajo del ranking
     tutRender(); objRender(); tutPulse(); tipsCheck(); conqRender(); const tu = document.getElementById('tut'), ob = document.getElementById('obj');
     if (tu && !tu.hidden && tu.offsetParent && rb && rb.offsetHeight) { const t = Math.round(rb.getBoundingClientRect().bottom - tu.offsetParent.getBoundingClientRect().top + 8) + 'px'; if (tu.style.top !== t) tu.style.top = t; }
     if (ob && !ob.hidden && ob.offsetParent && rb && rb.offsetHeight) { const R = rb.getBoundingClientRect(), Q = ob.offsetParent.getBoundingClientRect(), t = Math.round(R.top - Q.top + (R.height - ob.offsetHeight) / 2) + 'px', l = Math.round(R.right - Q.left + 20) + 'px'; if (ob.style.top !== t) ob.style.top = t; if (ob.style.left !== l) ob.style.left = l; }
@@ -9391,7 +9414,9 @@ function showStart() {
   const items = [
     inMP && ['mpBackBtn', 'Volver a la partida', 'Tu partida multijugador sigue en curso'],
     saved && ['contBtn', 'Continuar', `${fName(saved.player)} · ${clockStr(saved.time)}`],
+    !saved && ['quickBtn', 'Escaramuza', 'Partida corta: 4 reinos, 10 días, unos 30 minutos'],
     ['startBtn', 'Nueva partida', 'Elige tu reino y las reglas del mundo', 1],
+    saved && ['quickBtn', 'Escaramuza', 'Partida corta: 4 reinos, 10 días, unos 30 minutos'],
     window.MP && ['mpBtn', 'Multijugador', 'En vivo o por turnos, con amigos'],
     window.ONLINE && ['rankBtn', 'Ranking', 'Los mejores jugadores de Valdmora', 1],
     window.ONLINE && ['shopBtn', 'Tienda', 'Desbloqueos con créditos', 1],
@@ -9410,7 +9435,7 @@ function showStart() {
   ov.innerHTML = `<div class="mmbg"><div class="mmstage">${MI.fondo ? `<img class="mmfondo" src="${MI.fondo}" alt="" draggable="false">` : ''}<span class="mmtorchglow"></span>${MI.fuego ? `<img class="mmflame" src="${MI.fuego}" alt="" draggable="false">` : ''}${MI.caballero ? `<img class="mmknight" src="${MI.caballero}" alt="" draggable="false">` : ''}</div><div class="mmshade"></div></div><div class="mmembers" aria-hidden="true">${emb}</div><i class="mmrail" aria-hidden="true"></i>
   <div class="card mainmenu" id="mainMenu">
     <div class="mmhead"><h1>${MI.logo ? `<img class="mmlogo" src="${MI.logo}" alt="Valdmora" draggable="false">` : `<span class="mml1">Valdmora<svg class="mmcrown"><use href="#i-crown"/></svg></span>`}</h1></div>
-    <nav class="mmlist">${items.map((it, i) => `<button class="mmbtn${i === 0 ? ' prime' : ''}" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b>${it[0] === 'contBtn' || it[0] === 'mpBackBtn' ? `<small>· ${esc(it[2])}</small>` : ''}${it[3] ? '<span class="mmchev">›</span>' : ''}</button>`).join('')}</nav>
+    <nav class="mmlist">${items.map((it, i) => `<button class="mmbtn${i === 0 ? ' prime' : ''}" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b>${it[0] === 'contBtn' || it[0] === 'mpBackBtn' ? `<small>· ${esc(it[2])}</small>` : it[0] === 'quickBtn' ? '<small>· 30 min</small>' : ''}${it[3] ? '<span class="mmchev">›</span>' : ''}</button>`).join('')}</nav>
     <div id="mmGames" class="mmgames" hidden></div>
     <p class="mmfoot">Flechas para moverte · Enter para elegir</p></div>
   <div class="mmshields">${BASE_FIDS.filter(f => f !== 'umbral').map(f => `<button class="mmsh" data-f="${f}" title="${esc(F[f].name)}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}</div><div class="yfirma"><small class="ycopy">© 2026 Yumio Games</small><s class="ysep" aria-hidden="true"></s><a class="ylogo" href="https://yumiodesign.com" target="_blank" rel="noopener" aria-label="Yumio Games">yumio<em>games</em></a><s class="ysep" aria-hidden="true"></s><a class="yabout" href="/juego/">Sobre el juego</a></div><small class="vver" aria-label="Versión">${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}</small>`;
@@ -9463,6 +9488,7 @@ function showStart() {
   });
   // cada partida nueva arranca en un mapa nuevo (si este mapa ya se usó, se genera otro)
   on('startBtn', () => { if (playing && !NET && state && !state.over) { state.speed = 0; save(); if (window.ONLINE && window.ONLINE.saveNow) window.ONLINE.saveNow(state); } showNewGame(); }); // el mapa se genera recién al empezar (Emiliano 2026-12-06)
+  on('quickBtn', quickGame);
   on('mpBtn', () => window.MP.showMenu());
   on('cfgBtn', showConfig);
   on('shopBtn', showShop);
@@ -9863,7 +9889,7 @@ function showCapPick(pick, onChoose) {
     playing = true; const cap = owned(pick).find(p => p.capital);
     selProv = cap.id; selArmy = -1; tab = ''; tintDirty = true; lastLogLen = -1; updateFog(true);
     camHome();
-    tutAsk(() => { state.speed = spTurns() ? 0 : 1; ov.hidden = true; renderAll(); });
+    tutAsk(() => { state.speed = spTurns() ? 0 : startSpeed(); ov.hidden = true; renderAll(); if (state.speed === 4) toast('El reloj corre a ×4 para empezar con acción. Espacio pausa; ▶ va más lento.'); if (state.opt && state.opt.esc) { addLog(`Escaramuza: dura ${ESC_DAY} días. Al final gana el reino con más prestigio; cada capital enemiga que tengas suma +${ESC_CAP}.`, 'me'); renderLog(); } });
     renderAll();
   }));
 }
@@ -9873,7 +9899,7 @@ function tutAsk(done) {
   const ov = document.getElementById('overlay');
   let never = false; try { never = localStorage.getItem(TUT_NEVER) === '1'; } catch (e) { }
   if (never) { done(); return; }
-  ov.innerHTML = `<div class="card tutask"><h1>Tutorial</h1><p class="lede">¿Quieres hacer el tutorial? Son ${TUT.length} misiones cortas, con premio, para aprender a reclutar, construir, investigar y conquistar.</p><p class="hint">Mientras dure, los otros reinos no reclutan (hasta el día ${TUT_DAYS}).</p>
+  ov.innerHTML = `<div class="card tutask"><h1>Tutorial</h1><p class="lede">¿Quieres hacer el tutorial? Son ${TUT.length} misiones cortas, con premio, para aprender a conquistar, reclutar, construir e investigar.</p><p class="hint">Mientras dure, los otros reinos no reclutan (hasta el día ${TUT_DAYS}).</p>
     <div class="btns"><button class="btn" id="tutYes">Hacer el tutorial</button><button class="ghost" id="tutNo">Jugar sin tutorial</button></div>
     <label class="tutnever"><input type="checkbox" id="tutNever"><span>No volver a mostrar</span></label></div>`;
   ov.hidden = false;
@@ -9882,13 +9908,13 @@ function tutAsk(done) {
   ov.querySelector('#tutYes').addEventListener('click', () => fin(true));
   ov.querySelector('#tutNo').addEventListener('click', () => fin(false));
 }
-const PATH_N = { conquista: 'conquista', corona: 'la corona', prestigio: 'prestigio', objetivo: 'objetivo', ceniza: 'ceniza' };
+const PATH_N = { conquista: 'conquista', corona: 'la corona', prestigio: 'prestigio', objetivo: 'objetivo', ceniza: 'ceniza', escaramuza: 'escaramuza' };
 function showEnd() {
   const ov = document.getElementById('overlay'), o = state.over;
   if (o.winners) o.win = o.winners.includes(state.player);
   if (NET && NET.onEnd) NET.onEnd();
   const again = !NET && !!(state.won && state.won.length), canGoOn = !!(o.win && o.path && !NET && !o.winners); // solo en solitario
-  ov.innerHTML = `<div class="card"><h1>${o.win ? 'Victoria' : 'Derrota'}</h1><p class="lede">${esc(o.why)}</p><p class="hint">${clockStr(state.time)} · ${esc(F[state.player].name)}</p>${objEndHtml()}<div class="btns">${canGoOn ? '<button class="btn" id="goOnBtn">Seguir jugando</button>' : ''}<button class="${canGoOn ? 'ghost' : 'btn'}" id="againBtn">Nueva partida</button><button class="ghost" id="lookBtn">Ver el mapa</button></div></div>`;
+  ov.innerHTML = `<div class="card"><h1>${o.win ? 'Victoria' : 'Derrota'}</h1><p class="lede">${esc(o.why)}</p><p class="hint">${clockStr(state.time)} · ${esc(F[state.player].name)}</p>${objEndHtml()}<div class="btns">${canGoOn ? '<button class="btn" id="goOnBtn">Seguir jugando</button>' : ''}<button class="${canGoOn ? 'ghost' : 'btn'}" id="againBtn">Nueva partida</button>${!NET && isEsc() ? '<button class="btn" id="escAgain">Otra escaramuza</button>' : ''}<button class="ghost" id="lookBtn">Ver el mapa</button></div></div>`;
   ov.hidden = false; save();
   if (canGoOn) ov.querySelector('#goOnBtn').addEventListener('click', () => {
     state.won = [...(state.won || []), o.path]; state.over = null; state.gid = newGid(); // nueva partida en la nube: la ganada ya se anotó
@@ -9896,6 +9922,7 @@ function showEnd() {
   });
   ov.querySelector('#againBtn').addEventListener('click', () => { playing = false; if (NET && NET.leave) NET.leave(); newGame('aldric'); state.speed = 0; showStart(); });
   ov.querySelector('#lookBtn').addEventListener('click', () => ov.hidden = true);
+  { const eb = ov.querySelector('#escAgain'); if (eb) eb.addEventListener('click', () => { SND.play('click'); playing = false; state.speed = 0; showStart(); quickGame(); }); } // el menú tapa el mapa mientras se genera el nuevo
   if (window.ONLINE) { if (!again) window.ONLINE.onEnd(state, ov); else if (window.ONLINE.dropCloud) window.ONLINE.dropCloud(state.gid); } // el resultado se anota una sola vez por partida
 }
 function renderAll() { syncPueblos(); renderBar(); renderPanel(); renderLog(); }
