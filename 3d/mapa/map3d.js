@@ -555,7 +555,7 @@
       const m = new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide, color: new THREE.Color(0.9, 0.9, 0.9), toneMapped: false });
       const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.5 }); return sprMat[k] = [m, d]; };
     window.__spr = [];
-    const FP = [], FD = [], PAVE = [], GATES = new Map(); let FMASK = null;
+    const FP = [], FD = [], PAVE = [], BAN = [], GATES = new Map(); let FMASK = null;
     if (!ASSET.casa_a) cityOld(); else {
       const matKey = new Map(); let mk = 0; const keyOf = m => { if (!matKey.has(m)) matKey.set(m, 'm' + (mk++)); return matKey.get(m); };
       const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S3 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
@@ -676,7 +676,7 @@
               for (let t = 0; t <= 1; t += 0.25) occ(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 0.7);
               if (land(x0, y0, 0.8)) { P2(tw, x0, y0, 0, tsc); occ(x0, y0, 1.0 * tsc); } } };
           // palacio en el centro, catedral y plaza
-          P2('palacio', 0, 1.5, 0, 1); occ(0, 1.5, 3.4); window.__kp = rp(0, -1.5 * K);
+          P2('palacio', 0, 1.5, 0, 1); occ(0, 1.5, 3.4); window.__kp = rp(0, -1.5 * K); if (p.capital && F[p.owner]) for (const sg of [-1, 1]) { const [bx2, bz2] = rp(sg * 2.6 * K, -5.2 * K); BAN.push(['e', p.owner, gx + bx2 * 1.15 / SC, gy + bz2 * 1.15 / SC, -rot0]); }   // estandartes del reino ante el palacio
           if (land(-4.6, -1, 2)) { P2('catedral', -4.6, -1, 0, 1); occ(-4.6, -1, 2.6); }
           if (b.mercado) { P2('lonja', 3.2, -3.4, 0, 1); occ(3.2, -3.4, 1.7); for (let k = 0; k < 2 + b.mercado * 2; k++) { const a = r2() * 6.28, d = 0.6 + r2() * 1.2, x = 3.2 + Math.cos(a) * d * 1.6, y = -5.4 + Math.sin(a) * d * 0.8; if (freeB(x, y, 0.35)) { P2(['puesto_a', 'puesto_b', 'puesto_c', 'puesto_d'][k % 4], x, y, r2() - 0.5, 1); occ(x, y, 0.35); } } }
           plaza(...rp(1.2 * K, 5.6 * K));
@@ -956,7 +956,7 @@
         const gx = p.x * RS / S + (p.capital ? 7.5 : p.city ? 5 : 1.5), gy = p.y * RS / S + (p.capital ? 5 : 3); if (gx < 1 || gy < 1 || gx >= NX - 1 || gy >= NY - 1) continue;
         const n = Math.max(3, Math.min(6, Math.ceil(count(a.u) / 3))), r3 = mulberry32(a.id * 7 + 1);
         if (!byF.has(a.f)) byF.set(a.f, []);
-        for (let k = 0; k < n; k++) { const fx = gx + ((k % 3) - 1) * 0.5 / SC, fy = gy + (Math.floor(k / 3) - 0.5) * 0.6 / SC; byF.get(a.f).push([fx, fy, r3()]); } (window.__arm = window.__arm || []).push({ f: a.f, x: (gx - NX / 2) * SC, z: (gy - NY / 2) * SC, y: hAt(gx, gy) }); }
+        for (let k = 0; k < n; k++) { const fx = gx + ((k % 3) - 1) * 0.5 / SC, fy = gy + (Math.floor(k / 3) - 0.5) * 0.6 / SC; byF.get(a.f).push([fx, fy, r3()]); } BAN.push(['g', a.f, gx - 0.75 / SC, gy - 0.45 / SC, Math.PI * 0.15]); (window.__arm = window.__arm || []).push({ f: a.f, x: (gx - NX / 2) * SC, z: (gy - NY / 2) * SC, y: hAt(gx, gy) }); }
       const lanMats = f => LANCER.mats.map(m => { if (f === 'aldric') return m; const c = new THREE.Color(...F[f].rgb.map(v => v / 255));
         if (['TelaAzul', 'Banderin'].includes(m.name)) { const q = m.clone(); q.map = null; q.color = c.clone().multiplyScalar(0.9); return q; }
         if (m.name === 'Escudo') { const q = m.clone(); q.map = null; q.color = c.clone().multiplyScalar(0.75); return q; } return m; });
@@ -970,10 +970,28 @@
       const gx = p.x * RS / S + 3.3, gy = p.y * RS / S + 2.2; if (gx < 0 || gy < 0 || gx >= NX || gy >= NY) continue;
       const g = new THREE.Group(), c = new THREE.Color(...F[a.f].rgb.map(v => v / 255));
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 5), new THREE.MeshStandardMaterial({ color: 0x3a2a1a })); pole.position.y = 1.1;
-      const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.55, 6, 1), new THREE.MeshStandardMaterial({ color: c, side: THREE.DoubleSide, roughness: 0.7 })); fl.position.set(0.46, 1.9, 0); fl.userData.flag = true;
+      const FT = window.FLAGS && FLAGS[a.f] ? (window.__flt = window.__flt || {})[a.f] || (__flt[a.f] = new THREE.TextureLoader().load(FLAGS[a.f])) : null;   // banderas pintadas de cada reino (Gemini)
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.6, 6, 1), new THREE.MeshStandardMaterial({ color: FT ? 0xffffff : c, map: FT, side: THREE.DoubleSide, roughness: 0.7 })); fl.position.set(0.46, 1.9, 0); fl.userData.flag = true;
       g.add(pole, fl); for (let k = 0; k < Math.min(6, Math.ceil(count(a.u) / 3)); k++) { const s = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.32, 2, 6), new THREE.MeshStandardMaterial({ color: c.clone().multiplyScalar(0.7) })); s.position.set(-0.5 + (k % 3) * 0.35, 0.3, 0.35 + Math.floor(k / 3) * 0.35); g.add(s); }
       g.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.position.set((gx - NX / 2) * SC, hAt(gx, gy), (gy - NY / 2) * SC); scene.add(g); groups.push(g); }
     }
+    // estandartes (palacios) y gallardetes (ejércitos) con las banderas pintadas de cada reino
+    { const TX = {}, tex = k => window.FLAGS && FLAGS[k] ? TX[k] || (TX[k] = new THREE.TextureLoader().load(FLAGS[k])) : null;
+      const poleM = new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 0.8 }), goldM = new THREE.MeshStandardMaterial({ color: 0xc9a03a, roughness: 0.4, metalness: 0.6 });
+      const MM = {}, mat = (k, f) => MM[k] || (MM[k] = (() => { const t = tex(k) || tex(f); const c = new THREE.Color(...(F[f] || (window.PUEBLOS || {})[f] || { rgb: [150, 150, 150] }).rgb.map(v => v / 255));
+        return new THREE.MeshStandardMaterial({ map: t, color: t ? 0xffffff : c, side: THREE.DoubleSide, roughness: 0.75, alphaTest: 0.5 }); })());
+      const wave = (g, ax, amp) => { const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const u = ax === 'x' ? P.getX(i) : P.getY(i); P.setZ(i, Math.sin(u * 7.5) * amp * Math.abs(u)); } g.computeVertexNormals(); return g; };
+      for (const [kind, f, bx, by, yaw] of BAN) { if (bx < 1 || by < 1 || bx >= NX - 1 || by >= NY - 1) continue; const g = new THREE.Group(), y0 = hAt(bx, by);
+        if (kind === 'e') { const H = 1.9, pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, H, 6), poleM); pole.position.y = H / 2;
+          const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.48, 5), poleM); bar.rotation.z = Math.PI / 2; bar.position.y = H - 0.06;
+          const tip = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.12, 6), goldM); tip.position.y = H + 0.06;
+          const ok = tex(f + '_e'), w = 0.42, h = ok ? w * 3 : w * 1.5, fl = new THREE.Mesh(wave(new THREE.PlaneGeometry(w, h, 1, 8), 'y', 0.02), mat(f + '_e', f)); fl.position.set(0, H - 0.08 - h / 2, 0.03);
+          g.add(pole, bar, tip, fl); }
+        else { const H = 1.6, pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, H, 5), poleM); pole.position.y = H / 2;
+          const tip = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.14, 5), goldM); tip.position.y = H + 0.07;
+          const ok = tex(f + '_g'), w = ok ? 1.0 : 0.6, h = ok ? w / 3 : w / 1.5, fl = new THREE.Mesh(wave(new THREE.PlaneGeometry(w, h, 10, 1), 'x', 0.05), mat(f + '_g', f)); fl.position.set(w / 2, H - h / 2 - 0.02, 0);
+          g.add(pole, tip, fl); }
+        g.traverse(o => { if (o.isMesh) o.castShadow = o.material !== MM[kind === 'e' ? f + '_e' : f + '_g']; }); g.rotation.y = yaw; g.position.set((bx - NX / 2) * SC, y0, (by - NY / 2) * SC); scene.add(g); groups.push(g); (window.__banW = window.__banW || []).push({ k: kind, f, x: g.position.x, y: y0, z: g.position.z }); } }
     if (typeof roadEdges === 'function' && window.ROADTEX3D) {
       const rt = softRoadTex();
       const rm = new THREE.MeshStandardMaterial({ map: rt, color: 0xb0a48c, roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide });
