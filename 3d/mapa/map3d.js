@@ -486,7 +486,7 @@
       const tint = f === 'umbral' ? new THREE.Color(0.32, 0.27, 0.3) : new THREE.Color(1, 1, 1).lerp(new THREE.Color(fc.r / mx, fc.g / mx, fc.b / mx), ROOFT[f] || 0.3);
       return roofC[key] = t ? new THREE.MeshStandardMaterial({ map: t, color: tint, roughness: 0.8, flatShading: true, vertexColors: KIT, normalMap: KIT ? nrmOf('teja_' + tf, cone ? 2 : 1, 1) : null }) : roof; };
     // muros de casas: todas las texturas recicladas con varios tonos (claro, cálido, frío)
-    const WALLS = [['piedra_lajas', 0.7], ['ladrillo', 0.6], ['muro_gris', 0.6], ['sillar_oscuro', 0.5], ['mamposteria', 0.6], ['pizarra', 0.6], ['canto_rodado', 0.6], ['sillar', 0.6]];
+    const WALLS = [['revoque', 0.7], ['revoque', 0.7], ['piedra_lajas', 0.7], ['ladrillo', 0.6], ['muro_gris', 0.6], ['sillar_oscuro', 0.5], ['mamposteria', 0.6], ['pizarra', 0.6], ['canto_rodado', 0.6], ['sillar', 0.6]];
     const TONES = [[1, 1, 1], [1.08, 1.0, 0.86], [0.86, 0.88, 0.94], [0.78, 0.74, 0.7]], wallC = {};
     const woodM = (() => { const t = texB('teja_eldwen', 0.8, 0.5); return t ? new THREE.MeshStandardMaterial({ map: t, color: new THREE.Color(0.72, 0.52, 0.34), roughness: 0.9, vertexColors: KIT }) : null; })();
     const wallPick = rr => { const q = rr(); if (woodM && q < 0.18) return woodM; const W = WALLS[Math.floor(rr() * WALLS.length)], T = Math.floor(rr() * TONES.length), key = W[0] + T;
@@ -522,7 +522,7 @@
     if (!ASSET.casa_a) cityOld(); else {
       const matKey = new Map(); let mk = 0; const keyOf = m => { if (!matKey.has(m)) matKey.set(m, 'm' + (mk++)); return matKey.get(m); };
       const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S3 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-      const assetMat = (m, owner, wall) => m.name === 'Teja' ? roofFor(owner || 'neutral') : m.name === 'Muro' ? wall : m;
+      const assetMat = (m, owner, wall) => /^Teja(\.\d+)?$/.test(m.name) ? roofFor(owner || 'neutral') : m.name === 'Muro' ? (wall || houseM) : m;
       for (const p of state.provs) {
         const RESP = !p.city && !p.capital; if (RESP && (p.sea || !ASSET.e_granja)) continue;
         const gx = p.x * RS / S, gy = p.y * RS / S; if (gx < 0 || gy < 0 || gx >= NX || gy >= NY) continue;
@@ -554,7 +554,7 @@
         function street(x0, z0, x1, z1, w) { strips.push([x0, z0, x1, z1, w]); }
         const plaza = (x, z) => { put('pozo', x, z, r2() * 6, 0.45); placed.push([x, z, 0.3]); };
         const KB = 0.28, bld = (nm, r, d0, d1, n0) => { for (let t = 0; t < (n0 || 60); t++) { const a = r2() * 6.283, d = d0 + r2() * (d1 - d0), x = Math.cos(a) * d, z = Math.sin(a) * d;   // un edificio del kit nuevo donde entre
-            if (!free(x, z, r * KB) || !okLand(x, z, Math.min(r, 1.6) * KB)) continue; put(nm, x, z, face(-x, -z) + (r2() - 0.5) * 0.5, KB); placed.push([x, z, r * KB]); return true; } return false; };
+            if (!free(x, z, r * KB) || !okLand(x, z, Math.min(r, 1.6) * KB)) continue; put(nm, x, z, face(-x, -z) + (r2() - 0.5) * 0.5, KB, 1, wallPick(r2)); placed.push([x, z, r * KB]); return true; } return false; };
         if (RESP) {
           // provincia sin ciudad: el edificio de su recurso principal (o de su rasgo), con su estandarte
           const tb = TER[p.terrain] && TER[p.terrain].p || {}; let res = DEPOSITS[p.id] || Object.keys(tb).sort((a, b) => tb[b] - tb[a])[0] || 'grano';

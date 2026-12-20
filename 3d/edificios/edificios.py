@@ -8,14 +8,16 @@ _src = open(H3D + '/capital/capital.py').read()
 exec(_src[:_src.index('# ---------- construir plantillas')])          # materiales, kit_head, plantillas de la capital (sin construirlas)
 from mathutils import Vector, Matrix
 ET = H3D + '/edificios/tex/'
-M['revoque'] = mat('Revoque', (226, 214, 188), 0.95)
+GM = H3D + '/mapa/tex-src/gemini/'
+M['revoque'] = mat('Revoque', tex=GM + 'revoque.webp', rough=0.95)
 M['rocam'] = mat('RocaMina', tex=TT + '11-granito.webp')
 M['orom'] = mat('OroMetal', (236, 184, 64), 0.32, metal=0.9)
 M['carbon'] = mat('Carbon', (34, 30, 30), 0.95)
 M['agua'] = mat('Agua', (52, 104, 132), 0.15)
-M['paja'] = mat('Paja', (190, 154, 80), 0.95)
-M['lona'] = mat('Lona', (176, 160, 128), 0.95)
-M['hierro'] = mat('Hierro', (70, 72, 78), 0.5, metal=0.7)
+M['paja'] = mat('Paja', tex=GM + 'paja_gemini.webp', rough=0.95)
+M['lona'] = mat('Lona', tex=GM + 'lino_gemini.webp', rough=0.95)
+M['losas'] = mat('Losas', tex=GM + 'losas_gemini.webp', rough=0.85)
+M['hierro'] = mat('Hierro', tex=GM + 'hierro_gemini.webp', rough=0.55, metal=0.6)
 for k in ('oro', 'madera', 'hierro', 'piedra', 'grano', 'caballos', 'santuario', 'puerto', 'bandidos'):
     M['ban_' + k] = mat('Estandarte_' + k, tex=ET + 'est_' + k + '.jpg', rough=0.85)
 
