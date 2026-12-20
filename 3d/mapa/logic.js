@@ -18,7 +18,7 @@ const RES_C = { grano: '#d9b44a', madera: '#8a6a3e', hierro: '#9aa3a8', oro: '#f
 const STEP = 0.1;          // horas de juego por paso de simulación
 const SEC_PER_HOUR = 30;    // segundos reales por hora de juego a velocidad x1
 const MARCH = 16;          // px de mapa por hora a paso de infantería
-const END_HOUR = 24 * 300;  // 300 días: la victoria por prestigio es la más lenta (ritmo estándar)
+const END_HOUR = 24 * 300;  // 300 días: la victoria por prestigio es la más lenta y la última (ritmo estándar)
 // Ritmo de partida (Emiliano 2026-12-06): rápida, estándar o eterna. t multiplica tiempos de obras, reclutas e investigación; inc la producción
 const PACES = {
   rapida:   { n: 'Rápida', t: 0.35, inc: 1.8, end: 60, d: 'Obras, reclutas e investigación casi 3 veces más rápidas. Ingresos ×1,8.' },
@@ -26,8 +26,29 @@ const PACES = {
   eterna:   { n: 'Eterna', t: 1.7, inc: 0.8, end: 600, d: 'Obras, reclutas e investigación ×1,7 más lentas. Ingresos −20 %.' },
 };
 const paceOf = () => PACES[(state && state.opt && state.opt.pace) || 'estandar'] || PACES.estandar;
+// Dificultad (Emiliano 2026-12-12): Medio es el equilibrio de siempre; solo afecta a las IA de una partida de un jugador
+// inc: producción de la IA · cap: tope de tropas de la IA · agr/calma/ejer/warTh: carácter de la IA · pl: ganas de atacarte a ti · umb: refuerzos de Umbral · start: recursos iniciales tuyos
+const DIFS = {
+  facil:   { n: 'Fácil',   inc: 0.8,  cap: 0.85, agr: 0.7, calma: 1.6, ejer: 0.85, warTh: 1.2,  pl: 0.5, umb: 0.7,  start: 1.5 },
+  medio:   { n: 'Medio',   inc: 1,    cap: 1,    agr: 1,   calma: 1,   ejer: 1,    warTh: 1,    pl: 1,   umb: 1,    start: 1 },
+  dificil: { n: 'Difícil', inc: 1.25, cap: 1.15, agr: 1.3, calma: 0.6, ejer: 1.15, warTh: 0.9,  pl: 1.6, umb: 1.25, start: 1 },
+};
+const difOf = () => (state && state.opt && (!state.opt.mode || state.opt.mode === 'single') && DIFS[state.opt.dif]) || DIFS.medio;
+const difAI = f => f !== 'neutral' && !isHuman(f) ? difOf() : DIFS.medio;
 const endHour = () => paceOf().end * 24;
-const PRESTIGE_LEAD = 1.25;  // y la más difícil: hay que superar al segundo por un 25 %
+// Prestigio (Emiliano 2026-12-14): la victoria más difícil y la última opción. Solo desde el día final y hay que superar al segundo por un 50 %
+const PRESTIGE_LEAD = 1.5, PRESTIGE_FADE = 0.2;
+// pasado el día final, la ventaja que se pide baja hasta 0 en un 20 % más de días (300 → día 360), así la partida siempre termina
+const prestigeLead = () => 1 + (PRESTIGE_LEAD - 1) * Math.max(0, 1 - (state.time - endHour()) / (endHour() * PRESTIGE_FADE));
+const prestigeLeadPct = () => Math.round((prestigeLead() - 1) * 100);
+// desde el 85 % de los días (día 255 de 300) los reinos de la IA se vuelven contra el primero del ranking: ganar por prestigio es resistirlos a todos
+const PRESTIGE_HUNT = 0.85;
+function prestigeTop() {
+  if (!state.time || state.time < endHour() * PRESTIGE_HUNT || (state.won || []).includes('prestigio')) return null;
+  const r = ranking(); if (!r[1]) return null;
+  if (state.prTop !== r[0].f) { state.prTop = r[0].f; if (isHuman(r[0].f)) addLog('Eres el reino de más prestigio y la estación de guerra se acaba: los demás reinos se vuelven contra ti.', 'bad', r[0].f); }
+  return r[0].f;
+}
 
 const F = {
   aldric:  { name: 'Casa Aldric', race: 'marcas', people: 'Hombres de las Marcas', rgb: [42, 78, 140], adv: '+25 % grano y caballería un 30 % más barata.', diff: 'Dificultad: media. Corazón de Valdmora, rodeado de vecinos.' },
@@ -40,9 +61,44 @@ const F = {
   saltmar: { name: 'Hermandad de Saltmar', race: 'myrr', people: 'Corsarios del archipiélago', rgb: [184, 78, 118], adv: '+50 % oro de comercio.', diff: 'Dificultad: difícil. Islas dispersas del sur.' },
   umbral:  { name: 'Hueste de Umbral', race: 'umbral', people: 'Grauls de la ceniza', rgb: [30, 24, 34], adv: 'Recluta barato y recibe refuerzos constantes. Nadie negocia contigo.', diff: 'Dificultad: difícil. Todos están en tu contra.' },
 };
-const FIDS = Object.keys(F);
+const FIDS = Object.keys(F), BASE_FIDS = FIDS.slice(); // FIDS crece con los pueblos que se suman a la partida (Emiliano 2026-12-14)
 const RACE = f => F[f] ? F[f].race : '';
 const kin = (a, b) => a !== b && RACE(a) === RACE(b) && RACE(a) !== 'umbral';
+// Pueblos nuevos comprables (Emiliano 2026-12-10). Desde 2026-12-14 se suman como reino nuevo (spawnPueblo), no reemplazan a ninguno.
+// state.pueblos = { <reino>: <pueblo> }; syncPueblos() reescribe F[reino] con los datos del pueblo y lo restaura después.
+// artF: clave del arte de tropas, retrato y capital (el propio del pueblo o, mientras no lo tenga, el de un reino parecido); artR: estilo de ciudad.
+const PUEBLOS = {
+  troll: { name: 'Clanes de Grumvald', race: 'troll', people: 'Trolls de la Ciénaga', rgb: [118, 130, 40], adv: '+25 % madera y recuperan el 25 % de sus bajas un día después de cada batalla. −20 % oro e investigación un 20 % más lenta.', diff: 'Se suman a los 8 reinos como un reino más, con 4 provincias propias lejos de las demás capitales.', artF: 'troll', artR: 'umbral' },
+  gnomo: { name: 'Gremio de Tinkelhorn', race: 'gnomo', people: 'Gnomos del Engranaje', rgb: [64, 160, 200], adv: 'Investigación un 25 % más rápida y obras un 15 % más baratas. Tropas de tierra −1 de defensa.', diff: 'Se suman a los 8 reinos como un reino más, con 4 provincias propias lejos de las demás capitales.', artF: 'durnhal', artR: 'durn' },
+  hada: { name: 'Corte de Brumalia', race: 'hada', people: 'Hadas del Rocío', rgb: [170, 128, 220], adv: 'Ejércitos un 20 % más rápidos; con niebla de guerra solo se los ve desde provincias vecinas. Tropas −20 % de defensa y murallas −30 %.', diff: 'Se suman a los 8 reinos como un reino más, con 4 provincias propias lejos de las demás capitales.', artF: 'hada', artR: 'thalyr' },
+  centauro: { name: 'Tribus de Kethar', race: 'centauro', people: 'Centauros de la Estepa', rgb: [210, 140, 70], adv: 'Arqueros a caballo al precio de arqueros y ejércitos un 30 % más rápidos en llanuras. Murallas y obras de piedra un 30 % más caras.', diff: 'Se suman a los 8 reinos como un reino más, con 4 provincias propias lejos de las demás capitales.', artF: 'centauro', artR: 'marcas' },
+  triton: { name: 'Reino de Nerath', race: 'triton', people: 'Tritones de Nerath', rgb: [220, 100, 90], adv: 'Cruzan el mar nadando desde cualquier costa, sin barcos ni Embarque, más rápido que cualquier nave. +25 % de oro en provincias costeras. En tierra marchan un 15 % más lento, −20 % de ataque tierra adentro y −30 % de hierro. Su capital siempre está junto al mar.', diff: 'Se suman a los 8 reinos como un reino más, con 4 provincias propias lejos de las demás capitales.', artF: 'triton', artR: 'myrr' },
+  gigante: { name: 'Jarls de Hrimgard', race: 'gigante', people: 'Gigantes de Escarcha', rgb: [120, 170, 210], adv: 'Tropas +50 % de ataque y defensa. Tope de tropas al 60 %, reclutan un 30 % más lento y marchan un 20 % más lento. Lo que conquistan se vuelve tierra helada: defensa ×1,2 y frena a los demás, no a ellos.', diff: 'Se suman a los 8 reinos como un reino más, con 4 provincias propias lejos de las demás capitales.', artF: 'gigante', artR: 'durn' },
+};
+// Pueblos publicados: solo los que ya tienen su arte propio (Emiliano 2026-12-12: "solo los trolls"). Los demás siguen definidos para partidas guardadas y se suman a medida que llegue su arte.
+const PB_LIVE = ['troll', 'gigante', 'hada', 'centauro', 'triton'];
+// nombre de un reino aunque sea un pueblo que no está cargado ahora (partida guardada con trolls, hadas…: el menú no debe romperse)
+const fName = f => (F[f] || PUEBLOS[f] || {}).name || f;
+const PIDS = Object.keys(PUEBLOS).filter(p => PB_LIVE.includes(p));
+const F_BASE = {}; for (const f in F) F_BASE[f] = { ...F[f] };
+const RACE0 = f => F_BASE[f] ? F_BASE[f].race : ''; // pueblo original de la tierra (para generar el mapa siempre igual)
+const AF = f => (F[f] && F[f].artF) || f;
+const ART_RACE = r => { for (const k in PUEBLOS) if (PUEBLOS[k].race === r) return PUEBLOS[k].artR; return r; };
+let PK_ON = '', PK_M = {}, PK_OUT = [], onPueblos = null;
+// reinos fuera de la partida (opción "Reinos en la partida", Emiliano 2026-12-14): state.out = [reinos]; FIDS no los incluye
+const pkKey = (m, out) => (m && Object.keys(m).length ? JSON.stringify(m) : '') + (out && out.length ? '|' + out.join(',') : '');
+function applyPueblos(m, out) {
+  for (const f in F_BASE) { for (const k in F[f]) delete F[f][k]; Object.assign(F[f], F_BASE[f]); }
+  for (const f of FIDS) if (!F_BASE[f]) delete F[f];
+  FIDS.length = 0; FIDS.push(...BASE_FIDS); // se rearma entero: si no, los reinos que quedaron fuera de la partida anterior no volvían (v181)
+  // partidas viejas: { reino: pueblo } reemplaza un reino. Desde v169: { pueblo: pueblo } se suma como reino nuevo
+  for (const f in m || {}) if (PUEBLOS[m[f]]) { if (F_BASE[f]) Object.assign(F[f], PUEBLOS[m[f]], { pid: m[f] }); else { F[f] = { ...PUEBLOS[m[f]], pid: m[f], extra: true }; FIDS.push(f); } }
+  for (const f of out || []) { const i = FIDS.indexOf(f); if (i >= 0) FIDS.splice(i, 1); }
+  PK_M = m || {}; PK_OUT = out || []; PK_ON = pkKey(m, out);
+  if (onPueblos) onPueblos();
+}
+function syncPueblos() { const m = state && state.pueblos, o = state && state.out, k = pkKey(m, o); if (k !== PK_ON) applyPueblos(m || {}, o || []); }
+const pueblosOn = r => !!PK_ON && FIDS.some(f => RACE(f) === r);
 
 const TER = {
   llanura: { n: 'Llanura', p: { grano: 6, oro: 1 }, def: 1.0, spd: 1.0, tint: [222, 204, 146] },
@@ -51,6 +107,7 @@ const TER = {
   colina:  { n: 'Colinas', p: { hierro: 2, piedra: 3, grano: 2 }, def: 1.2, spd: 0.85, tint: [216, 196, 150] },
   costa:   { n: 'Costa', p: { oro: 4, grano: 3 }, def: 1.0, spd: 1.0, tint: [228, 212, 176] },
   ceniza:  { n: 'Tierra de ceniza', p: { hierro: 3, piedra: 1, grano: 2 }, def: 1.0, spd: 0.9, tint: [150, 136, 124] },
+  nieve:   { n: 'Tierra helada', p: { piedra: 3, hierro: 2, grano: 3 }, def: 1.2, spd: 0.85, tint: [226, 232, 238] }, // la que dejan los Gigantes de Escarcha al conquistar (no existe al generar el mapa)
   mar:     { n: 'Mar', p: {}, def: 1.0, spd: 1.0, tint: [120, 160, 180] },
 };
 
@@ -65,6 +122,7 @@ const U = {
   lev: { n: 'Leviatán', atk: 13, def: 13, cost: { madera: 90, hierro: 45, oro: 60 }, strong: 'nav', weak: 'gal', time: 32, spd: 1.5, cap: 4, special: true, d: 'Buque insignia colosal: lleva 4 tropas. Solo en el superastillero de la capital.' },
   nav: { n: 'Carracas', atk: 7, def: 8, cost: { madera: 42, hierro: 22, oro: 24 }, strong: 'gal', weak: 'arq', time: 16, spd: 1.7, cap: 2, d: 'Nave pesada y lenta. Necesita astillero de nivel 2.' },
 };
+const TRITON_SPD = 3.4; // tritones nadando: más rápidos que cualquier barco (Emiliano 2026-12-14)
 const EMB_SPD = 1.0; // tropas embarcadas sin barcos (investigación Embarque): menos de la mitad que un transporte
 
 // Rasgos de provincia: cambian en cada partida
@@ -90,11 +148,23 @@ const LANDS = [], FAULTS = [], LAKES = [];
 // regiones de cada masa de tierra: [x0, y0, x1, y1, facciones]
 const REGIONS = [[150, 260, 800, 1780, ['thalyr', 'eldwen']], [1060, 330, 2150, 1640, ['khardun', 'durnhal', 'aldric', 'varn', 'myrr']], [2390, 380, 2880, 1560, ['umbral']]];
 // Tipos de mundo (Emiliano 2026-12-04): las semillas nuevas llevan el tipo (parte baja >= 1e9); las viejas siguen con tres continentes
-const WORLD_TYPES = ['tres', 'pangea', 'dos', 'archi', 'anillo', 'nortesur'];
-const WORLD_N = { tres: 'Tres continentes', pangea: 'Pangea', dos: 'Dos continentes', archi: 'Archipiélago', anillo: 'Mar interior', nortesur: 'Norte y sur' };
-const WORLD_D = { tres: 'Dos continentes grandes, las Tierras de Ceniza al este y un arco de islas al sur.', pangea: 'Un solo continente enorme con lagos y golfos: todos los reinos comparten fronteras.', dos: 'Dos continentes separados por un estrecho, con islas al sur.', archi: 'Cada reino en su propia isla: la guerra se hace por mar.', anillo: 'Un anillo de tierras alrededor de un gran mar interior.', nortesur: 'Un continente al norte y otro al sur, separados por un mar largo.' };
+const WORLD_TYPES = ['tres', 'pangea', 'dos', 'archi', 'anillo', 'nortesur', 'globo'];
+const WORLD_N = { tres: 'Tres continentes', pangea: 'Pangea', dos: 'Dos continentes', archi: 'Archipiélago', anillo: 'Mar interior', nortesur: 'Norte y sur', globo: 'Globo' };
+const WORLD_D = { tres: 'Dos continentes grandes, las Tierras de Ceniza al este y un arco de islas al sur.', pangea: 'Un solo continente enorme con lagos y golfos: todos los reinos comparten fronteras.', dos: 'Dos continentes separados por un estrecho, con islas al sur.', archi: 'Cada reino en su propia isla: la guerra se hace por mar.', anillo: 'Un anillo de tierras alrededor de un gran mar interior.', nortesur: 'Un continente al norte y otro al sur, separados por un mar largo.', globo: 'Un planeta redondo: el mar da la vuelta al mundo de este a oeste y los polos están helados. Al alejar el zoom se ve el globo entero.' };
+// Globo (Emiliano 2026-12-12): el mundo da la vuelta de este a oeste por el mar. WRAP sale de la semilla, así partidas guardadas y multijugador lo recuperan.
+// La costura (x = 0 = W) cae siempre en mar abierto: ninguna provincia la cruza, solo las zonas de mar.
+let WRAP = false;
+const wdx = dx => WRAP ? dx - W * Math.round(dx / W) : dx; // diferencia en x más corta (por la vuelta al mundo)
+const wmod = x => WRAP ? x - W * Math.floor(x / W) : x;
+const pdist = (A, B) => Math.hypot(wdx(B.x - A.x), B.y - A.y);
+const SEAM = 190; // franja de mar asegurado a cada lado de la costura
 const layoutOf = s => { const l = (s >>> 0) & 0x3fffffff; return l >= 1e9 ? WORLD_TYPES[(l - 1e9) % 8] || 'tres' : 'tres'; };
-const seedWithLayout = (rnd, type) => 1e9 + Math.floor(rnd * 9e6) * 8 + Math.max(0, WORLD_TYPES.indexOf(type));
+// Todos los mundos nuevos son redondos (Emiliano 2026-12-12: "todos los mapas deben de ser así"): sus semillas van por encima de WRAP_L,
+// donde las viejas nunca llegan, así una partida guardada antes conserva su mapa plano. El tipo sigue en (l - 1e9) % 8.
+const WRAP_L = 1e9 + 9e6 * 8;
+const isWrapSeed = s => ((s >>> 0) & 0x3fffffff) >= WRAP_L;
+const seedWithLayout = (rnd, type) => WRAP_L + Math.floor(rnd * 2e5) * 8 + Math.max(0, WORLD_TYPES.indexOf(type));
+const WORLD_PICK = WORLD_TYPES.filter(t => t !== 'globo'); // 'globo' quedó solo para las partidas que se crearon con él
 const HS = { thalyr: 0, eldwen: 0, aldric: 0, varn: 0, khardun: 0, durnhal: 0, myrr: 0, saltmar: 0, umbral: 0 };
 const L_ = (homes, regions, rifts, extra) => ({ homes: { ...HS, ...homes }, regions, rifts, arc: false, blobS: 1, names: [], ...extra });
 const LAYOUTS = {
@@ -114,6 +184,10 @@ const LAYOUTS = {
   nortesur: L_({ thalyr: [440, 500], khardun: [1150, 460], aldric: [1680, 620], durnhal: [2150, 440], umbral: [2620, 600], eldwen: [450, 1620], varn: [1100, 1580], myrr: [1750, 1640], saltmar: [2380, 1660] },
     [[150, 170, 2880, 900, ['thalyr', 'khardun', 'aldric', 'durnhal', 'umbral']], [150, 1260, 2650, 1920, ['eldwen', 'varn', 'myrr', 'saltmar']]],
     [R => ({ t: 'rift', a: [60, R(1060, 1100)], b: [2950, R(1060, 1110)], w: R(55, 70), k: 1.35 })], { blobS: 0.85, names: [['Valdmora', 1400, 250], ['Tierras del Sur', 1400, 2010]] }),
+  globo: L_({ thalyr: [560, 580], eldwen: [600, 1480], khardun: [1240, 500], aldric: [1480, 1060], varn: [1220, 1580], durnhal: [2080, 520], myrr: [2000, 1480], saltmar: [2440, 1640], umbral: [2460, 860] },
+    [[330, 300, 880, 1780, ['thalyr', 'eldwen']], [1040, 300, 1700, 1780, ['khardun', 'aldric', 'varn']], [1870, 300, 2680, 1780, ['durnhal', 'myrr', 'saltmar', 'umbral']]],
+    [R => ({ t: 'rift', a: [R(950, 980), 120], b: [R(950, 990), 1960], w: R(50, 62), k: 1.35 }), R => ({ t: 'rift', a: [R(1780, 1810), 120], b: [R(1780, 1820), 1960], w: R(50, 62), k: 1.35 })],
+    { blobS: 0.9, wrap: true, names: [['Silvaren', 600, 300], ['Valdmora', 1370, 300], ['Tierras de Ceniza', 2280, 290]] }),
 };
 let WLAY = LAYOUTS.tres;
 let CONT_NAMES = [['Silvaren', 520, 300], ['Valdmora', 1560, 300], ['Tierras de Ceniza', 2600, 260], ['Archipiélago de Saltmar', 2060, 2050]];
@@ -122,7 +196,7 @@ function genShape() {
   LANDS.length = FAULTS.length = LAKES.length = 0;
   // reinos mezclados (Emiliano 2026-12-03): cada reino ocupa un lugar al azar; la Hueste de Umbral siempre en el este.
   // Solo con MIX_BIT en la semilla, así las partidas guardadas antes conservan su mapa.
-  const LY = WLAY = LAYOUTS[layoutOf(WSEED)] || LAYOUTS.tres, H0 = LY.homes; CONT_NAMES = LY.names;
+  const LY = WLAY = LAYOUTS[layoutOf(WSEED)] || LAYOUTS.tres, H0 = LY.homes; CONT_NAMES = LY.names; WRAP = !!LY.wrap || isWrapSeed(WSEED);
   const slots = Object.keys(H0).filter(f => f !== 'umbral'), who = {}; // who[lugar] = reino que lo ocupa
   for (const f of Object.keys(H0)) who[f] = f;
   if (isMixSeed(WSEED)) { const q = mulberry32(WSEED * 13 + 5), pf = slots.slice(); for (let i = pf.length - 1; i > 0; i--) { const j = Math.floor(q() * (i + 1)); [pf[i], pf[j]] = [pf[j], pf[i]]; } slots.forEach((sl, i) => { who[sl] = pf[i]; }); }
@@ -169,12 +243,13 @@ function genShape() {
   // islas pequeñas sueltas (archipiélago)
   for (let i = 0, t = 0; i < (LY.isles || 0) && t < 400; t++) {
     const x = R(120, 2880), y = R(120, 1960);
+    if (WRAP && (x < SEAM + 160 || x > 3000 - SEAM - 160)) continue;
     if (Object.values(HOMES).some(([hx, hy]) => Math.hypot(hx - x, hy - y) < 380)) continue;
     LANDS.push([x, y, R(60, 130), R(35, 70), 1.1, R(0, 3.14)]); i++;
   }
   // islas sueltas del norte y los bordes
   const isl = [[R(900, 1250), R(120, 200)], [R(1950, 2300), R(110, 190)], [R(90, 220), R(1820, 1960)], [R(2850, 2930), R(180, 320)], [R(30, 120), R(160, 300)], [R(2860, 2950), R(1650, 1900)]];
-  for (const [x, y] of isl) if (r() < 0.85) { LANDS.push([x, y, R(70, 160), R(30, 60), 1.1, R(0, 3.14)]); if (r() < 0.5) LANDS.push([x + R(-150, 150), y + R(-60, 60), R(30, 60), R(18, 30), 1, R(0, 3.14)]); }
+  for (const [x, y] of isl) if (r() < 0.85 && !(WRAP && (x < SEAM + 160 || x > 3000 - SEAM - 160))) { LANDS.push([x, y, R(70, 160), R(30, 60), 1.1, R(0, 3.14)]); if (r() < 0.5) LANDS.push([x + R(-150, 150), y + R(-60, 60), R(30, 60), R(18, 30), 1, R(0, 3.14)]); }
   // mapa enorme: el mismo diseño, estirado (las provincias mantienen su tamaño, así que hay 3 veces más)
   if (MS !== 1) {
     for (const f in HOMES) HOMES[f] = [HOMES[f][0] * MS, HOMES[f][1] * MS];
@@ -230,6 +305,7 @@ function landVal(x, y) {
     if (v > m) { m = v; nzB = nz; }
   }
   if (m < -1.6) return -1;
+  if (WRAP) { const e = Math.min(x, W - x) / MS; if (e < SEAM * 1.6) m -= ((SEAM * 1.6 - e) / (SEAM * 1.6)) ** 1.5 * 2.6; }
   m += ((fbm(x / 180, y / 180) - 0.5) * 0.55 + (fbm(x / 56 + 50, y / 56) - 0.5) * 0.24) * nzB + (fbm(x / 22 + 9, y / 22) - 0.5) * 0.12 + (Math.abs(vnoise(x / 40 + 5, y / 40 + 2) - 0.5) - 0.25) * 0.12;
   // fallas: fosas que hunden la tierra en líneas casi rectas
   for (const f of FAULTS) {
@@ -273,8 +349,10 @@ function genSeeds() {
     let ter;
     const e = fbm(x / 330, y / 330), m = fbm(x / 300 + 19, y / 300 + 4) + (x < 1000 * MS ? 0.22 : 0);
     const rg = faultNear(x, y, 'ridge');
-    if (WLAY.old ? x + (fbm(x / 200, y / 200 + 40) - 0.5) * 200 > 2260 * MS && y < 1650 * MS : Math.hypot(x - HOMES.umbral[0], y - HOMES.umbral[1]) + (fbm(x / 200, y / 200 + 40) - 0.5) * 240 < 470 * MS) ter = rg < 1.1 ? 'montana' : 'ceniza';
-    else if (coastal(x, y) && rng() < 0.7) ter = 'costa';
+    // ceniza viva (Emiliano 2026-12-13): el este ya no nace todo de ceniza; esta zona recibe su bioma real (sin tocar el azar del resto del mundo) y la ceniza la pone Umbral al conquistar
+    const east = WLAY.old ? x + (fbm(x / 200, y / 200 + 40) - 0.5) * 200 > 2260 * MS && y < 1650 * MS : Math.hypot(x - HOMES.umbral[0], y - HOMES.umbral[1]) + (fbm(x / 200, y / 200 + 40) - 0.5) * 240 < 470 * MS;
+    if (east && rg < 1.1) ter = 'montana';
+    else if (east ? coastal(x, y) && hash2(Math.round(x), Math.round(y)) < 0.7 : coastal(x, y) && rng() < 0.7) ter = 'costa';
     else if (e > 0.7 || rg < 1.3) ter = 'montana';
     else if (e > 0.61 || rg < 2.4) ter = 'colina';
     else if (m > 0.55) ter = 'bosque';
@@ -377,6 +455,8 @@ function buildSea(ids, adj, N) {
     while (st.length) { const v = st.pop(), x = v % GW, y = (v / GW) | 0; n++; if (x === 0 || y === 0 || x === GW - 1 || y === GH - 1) bd = true;
       if (x > 0 && lab[v - 1] < 0 && comp[v - 1] < 0) { comp[v - 1] = c; st.push(v - 1); }
       if (x < GW - 1 && lab[v + 1] < 0 && comp[v + 1] < 0) { comp[v + 1] = c; st.push(v + 1); }
+      if (WRAP && x === 0 && lab[v + GW - 1] < 0 && comp[v + GW - 1] < 0) { comp[v + GW - 1] = c; st.push(v + GW - 1); }
+      if (WRAP && x === GW - 1 && lab[v - GW + 1] < 0 && comp[v - GW + 1] < 0) { comp[v - GW + 1] = c; st.push(v - GW + 1); }
       if (y > 0 && lab[v - GW] < 0 && comp[v - GW] < 0) { comp[v - GW] = c; st.push(v - GW); }
       if (y < GH - 1 && lab[v + GW] < 0 && comp[v + GW] < 0) { comp[v + GW] = c; st.push(v + GW); } }
     sizes.push(n); border.push(bd);
@@ -386,7 +466,7 @@ function buildSea(ids, adj, N) {
     const px = Math.floor(rng() * GW), py = Math.floor(rng() * GH), i = py * GW + px, c = comp[i];
     if (c < 0 || sizes[c] < MIN) continue;
     // lejos de la costa, mejor; y separadas entre sí
-    if (pts.some(p => (p[0] - px) ** 2 + (p[1] - py) ** 2 < D * D)) continue;
+    if (pts.some(p => { let dx = Math.abs(p[0] - px); if (WRAP) dx = Math.min(dx, GW - dx); return dx * dx + (p[1] - py) ** 2 < D * D; })) continue;
     pts.push([px, py, c]);
   }
   // componentes sin semilla (lagos): una en su píxel más central
@@ -401,11 +481,14 @@ function buildSea(ids, adj, N) {
   pts.forEach(([px, py], k) => { const i = py * GW + px; sids[i] = k; q[qt++] = i; });
   const nb = [-1, 1, -GW, GW, -GW - 1, -GW + 1, GW - 1, GW + 1];
   while (qh < qt) { const v = q[qh++], x = v % GW, k = sids[v];
-    for (let j = 0; j < 8; j++) { const w = v + nb[j], wx = w % GW; if (w < 0 || w >= M || Math.abs(wx - x) > 1) continue; if (sids[w] < 0 && comp[w] >= 0 && sizes[comp[w]] >= MIN) { sids[w] = k; q[qt++] = w; } } }
+    for (let j = 0; j < 8; j++) { let w = v + nb[j]; const y = (v / GW) | 0, ty = y + (j < 2 ? 0 : j === 2 || j === 4 || j === 5 ? -1 : 1);
+      if (WRAP) { if (ty < 0 || ty >= GH) continue; const tx = x + (j === 0 || j === 4 || j === 6 ? -1 : j === 1 || j === 5 || j === 7 ? 1 : 0); w = ty * GW + ((tx + GW) % GW); }
+      else { const wx = w % GW; if (w < 0 || w >= M || Math.abs(wx - x) > 1) continue; }
+      if (sids[w] < 0 && comp[w] >= 0 && sizes[comp[w]] >= MIN) { sids[w] = k; q[qt++] = w; } } }
   const S = pts.length, cnt = new Map(), coast = new Uint8Array(N);
-  for (let y = 0; y < GH - 1; y++) for (let x = 0; x < GW - 1; x++) {
+  for (let y = 0; y < GH - 1; y++) for (let x = 0; x < GW - (WRAP ? 0 : 1); x++) {
     const i = y * GW + x;
-    for (const j of [i + 1, i + GW]) {
+    for (const j of [x === GW - 1 ? i - GW + 1 : i + 1, i + GW]) {
       const a = sids[i], b = sids[j];
       let ka = -1, kb = -1;
       if (a >= 0 && b >= 0 && a !== b) { ka = N + a; kb = N + b; }
@@ -440,10 +523,11 @@ function assignWorld(geo, area) {
     }
     mine.forEach((i, k) => {
       const s = SEEDS[i]; s[4] = f; s[9] = 1;
+      if (f === 'umbral') s[12] = s[3]; // bioma real debajo de la ceniza inicial
       if (k === 0) { s[5] = 1; s[3] = HOME_TER[f]; s[0] = CAP_NAMES[f]; }
       else if (f === 'umbral') s[3] = 'ceniza';
-      else if (RACE(f) === 'durn') s[3] = k % 2 ? 'montana' : 'colina';
-      else if (RACE(f) !== 'myrr') s[3] = HOME_TER[f];
+      else if (RACE0(f) === 'durn') s[3] = k % 2 ? 'montana' : 'colina';
+      else if (RACE0(f) !== 'myrr') s[3] = HOME_TER[f];
       else s[3] = 'costa';
     });
     if (f === 'aldric') VALCORONA = cap; if (f === 'umbral') UMBRAL_CAP = cap;
@@ -463,15 +547,17 @@ function assignWorld(geo, area) {
     const ok = tk.filter(k => (!TRAITS[k].coast || geo.coast[i]) && !(k === 'caballos' && s[3] !== 'llanura') && !(k === 'pantano' && (s[3] === 'montana' || s[3] === 'ceniza')) && !(k === 'paso' && s[3] !== 'montana' && s[3] !== 'colina'));
     if (ok.length) s[11] = ok[Math.floor(rng() * ok.length)];
   });
+  // el mapa se hornea con el bioma real; s[12] = 1 marca la ceniza con la que arranca Umbral (se pinta encima y puede retroceder)
+  SEEDS.forEach(s => { if (typeof s[12] === 'string') { s[3] = s[12] === 'ceniza' ? 'llanura' : s[12]; s[12] = 1; } });
 }
 
-function seaAt(x, y) { const px = Math.floor(x * RS), py = Math.floor(y * RS); if (px < 0 || py < 0 || px >= GW || py >= GH) return -1; const k = GEO.sids[py * GW + px]; return k < 0 ? -1 : NL + k; }
+function seaAt(x, y) { x = wmod(x); const px = Math.floor(x * RS), py = Math.floor(y * RS); if (px < 0 || py < 0 || px >= GW || py >= GH) return -1; const k = GEO.sids[py * GW + px]; return k < 0 ? -1 : NL + k; }
 // nuevo mundo para una partida: borra todo lo generado y lo vuelve a crear con otra semilla
 function resetWorld(seed) {
   WSEED = seed >>> 0; setWorldSize(isHugeSeed(WSEED)); SEEDS.length = 0; LANDCOMP = null; for (const k in DEPOSITS) delete DEPOSITS[k];
   genShape(); GEO = buildGeo(); return GEO;
 }
-function provAt(x, y) { const px = Math.floor(x * RS), py = Math.floor(y * RS); if (px < 0 || py < 0 || px >= GW || py >= GH) return -1; return GEO.ids[py * GW + px]; }
+function provAt(x, y) { x = wmod(x); const px = Math.floor(x * RS), py = Math.floor(y * RS); if (px < 0 || py < 0 || px >= GW || py >= GH) return -1; return GEO.ids[py * GW + px]; }
 
 // ---------- Estado ----------
 let GEO = null, state = null;
@@ -499,7 +585,7 @@ const walledUp = p => !p.sea && p.owner !== 'neutral' && (p.b.muro || 0) > 0 && 
 const wallBlocks = (f, q, from) => walledUp(q) && f !== q.owner && rel(f, q.owner).st !== 'alianza' && !(from != null && from < NL && P(from).owner === q.owner);
 const owned = f => state.provs.filter(p => p.owner === f);
 const count = u => u.lan + u.arq + u.cab + (u.gua || 0) + (u.tra || 0) + (u.gal || 0) + (u.nav || 0) + (u.lev || 0) + (EXTRA_U.length ? xsum(u, () => 1) : 0);
-const landN = u => u.lan + u.arq + u.cab + (EXTRA_U.length ? xsum(u, (T, k) => isShip(k) ? 0 : 1) : 0);
+const landN = u => u.lan + u.arq + u.cab + (u.gua || 0) + (EXTRA_U.length ? xsum(u, (T, k) => isShip(k) ? 0 : 1) : 0);
 const shipN = u => (u.tra || 0) + (u.gal || 0) + (u.nav || 0) + (u.lev || 0) + (EXTRA_U.length ? xsum(u, (T, k) => isShip(k) ? 1 : 0) : 0);
 const capOf = u => (u.tra || 0) * 6 + (u.nav || 0) * 2 + (u.gal || 0) + (u.lev || 0) * 4 + (EXTRA_U.length ? xsum(u, (T, k) => isShip(k) ? T.cap || 0 : 0) : 0);
 let ZT = null; // plantilla de ejército vacío (se rehace si se agregan tipos de unidad)
@@ -534,7 +620,11 @@ const armyCap = f => f === 'neutral' ? 1e9 : f === 'umbral' ? 12 : ARMY_BASE + A
 // +10 tropas por cada capital ajena que tengas; si te conquistan la tuya, -10 (Emiliano 2026-12-08). Cada reino tiene una sola capital.
 const capsHeld = f => { let n = 0; for (const p of state.provs) if (p.capital && p.owner === f) n++; return n; };
 const capBonus = f => 10 * (capsHeld(f) - 1);
-const troopCap = f => f === 'neutral' ? 1e9 : f === 'umbral' ? 220 : (has(f, 'mando') ? ARMY_SIZE_T : ARMY_SIZE) + capBonus(f);
+// +5 tropas por cada ciudad aparte de la capital (Emiliano 2026-12-10, balance con simulaciones)
+const TROOPS_PER_CITY = 5;
+const citiesBuilt = f => { let n = 0; for (const p of state.provs) if (p.owner === f && isCity(p)) n++; return n; };
+const cityTroops = f => TROOPS_PER_CITY * Math.max(0, citiesBuilt(f) - 1);
+const troopCap = f => f === 'neutral' ? 1e9 : Math.round((f === 'umbral' ? 220 : ((has(f, 'mando') ? ARMY_SIZE_T : ARMY_SIZE) + capBonus(f) + cityTroops(f)) * (RACE(f) === 'gigante' ? 0.6 : 1)) * difAI(f).cap);
 const armySize = troopCap;
 const troopsOf = f => { let n = 0; for (const a of state.armies) if (a.f === f) n += count(a.u); return n; };
 const troopsQueued = f => { let n = 0; for (const p of state.provs) if (p.owner === f) for (const q of p.queue) if (q.kind === 'unit') n += q.n; return n; };
@@ -543,12 +633,16 @@ const armiesOf = f => { let n = 0; for (const a of state.armies) if (a.f === f) 
 const armyRoom = f => armiesOf(f) < armyCap(f);
 function newArmy(f, at, u) { const a = { id: state.nextId++, f, u: { ...zero(), ...u }, at, from: null, to: null, prog: 0, path: [] }; a.name = autoArmyName(f); if (f !== 'neutral') genOf(a); state.armies.push(a); return a; }
 
-function newGame(player, opt) {
+function newGame(player, opt, pbs) {
+  const pm = {}; for (const pb of pbs || []) if (PUEBLOS[pb]) pm[pb] = pb;
+  const out = (opt && opt.outFix) || realmsOut(player, Object.keys(pm), opt && opt.realms); // el desafío del día fija los rivales
+  applyPueblos(pm, out);
   state = { v: 5, seed: WSEED, time: 0, speed: 1, player, opt: { fog: false, hidden: false, ...(opt || {}) }, seen: {}, provs: [], armies: [], factions: {}, rel: {}, log: [], proposals: [], asked: {}, over: null, nextId: 1, pers: null, timers: { ai: {}, dip: 6, spawn: 6, check: 1 } }; state.pers = assignPers();
   SEEDS.forEach((s, i) => {
-    const [name, x, y, terrain, owner, cap, ruin, , island, city0] = s;
-    const city = !!city0 && owner === 'neutral'; // cada reino arranca solo con su capital como ciudad
-    state.provs.push({ id: i, name, x, y, terrain, owner, capital: !!cap, city: !!city, ruin: !!ruin, island: !!island, coast: !!GEO.coast[i], trait: s[11] || null, b: { prod: cap ? 1 : 0, muro: cap ? 2 : city ? 1 : 0, cuartel: cap || (city && owner !== 'neutral') ? 1 : 0, mercado: 0, establo: cap ? 1 : 0, puerto: cap && GEO.coast[i] && RACE(owner) === 'myrr' ? 1 : 0 }, queue: [], siege: null, battle: 0 });
+    const [name, x, y, terrain, owner0, cap0, ruin, , island, city0] = s;
+    const gone = out.includes(owner0), owner = gone ? 'neutral' : owner0, cap = cap0 && !gone; // reino fuera de la partida: su tierra queda neutral
+    const city = (!!city0 && owner === 'neutral') || (gone && !!cap0); // y su capital, una ciudad neutral para conquistar
+    state.provs.push({ id: i, name, x, y, terrain: s[12] ? 'ceniza' : terrain, ter0: terrain, ash: s[12] ? 1 : 0, owner, capital: !!cap, city: !!city, ruin: !!ruin, island: !!island, coast: !!GEO.coast[i], trait: s[11] || null, b: { prod: cap ? 1 : 0, muro: cap ? 2 : city ? 1 : 0, cuartel: cap || (city && owner !== 'neutral') ? 1 : 0, mercado: 0, establo: cap ? 1 : 0, puerto: cap && GEO.coast[i] && RACE(owner) === 'myrr' ? 1 : 0 }, queue: [], siege: null, battle: 0 });
     { const np = state.provs[state.provs.length - 1]; np.pop = popInit(np); }
     let u;
     if (owner === 'umbral') u = cap ? { lan: 8, arq: 4, cab: 2 } : { lan: 3, arq: 1, cab: 0 };
@@ -557,51 +651,110 @@ function newGame(player, opt) {
     else u = cap ? { lan: 6, arq: 4, cab: 2 } : { lan: 3, arq: 1, cab: 0 };
     newArmy(owner, i, u);
   });
+  if (out.length) state.out = out;
+  if (Object.keys(pm).length) { state.pueblos = pm; for (const pb in pm) spawnPueblo(pb); }
   FIDS.forEach((f, i) => { state.factions[f] = { res: { grano: 140, madera: 120, hierro: 120, oro: 120, piedra: 80 }, alive: true, tech: {}, study: null }; state.timers.ai[f] = 0.5 + i * 0.4; });
   for (let i = 0; i < FIDS.length; i++) for (let j = i + 1; j < FIDS.length; j++) {
     const a = FIDS[i], b = FIDS[j], um = a === 'umbral' || b === 'umbral';
     state.rel[relKey(a, b)] = { st: um ? 'guerra' : 'paz', since: 0, op: um ? -100 : kin(a, b) ? 40 : 10 };
   }
+  { const st = difOf().start; if (st !== 1 && state.factions[player]) for (const k in state.factions[player].res) state.factions[player].res[k] = Math.round(state.factions[player].res[k] * st); }
   addLog(`Gobiernas ${F[player].name}. ${player === 'umbral' ? 'Cubre Valdmora de ceniza.' : 'La ceniza cae otra vez en el este.'}`, 'me');
+}
+// Reinos en la partida (Emiliano 2026-12-14): 9 por defecto (10 si se suma un pueblo), mínimo 2. Siempre quedan tu reino y Umbral
+// como enemigo; si juegas con Umbral, el resto se sortea. Devuelve los reinos base que quedan fuera.
+function realmsOut(player, pbs, n) {
+  const total = BASE_FIDS.length + pbs.length; n = Math.round(+n || total);
+  if (n >= total) return [];
+  n = Math.max(2, n);
+  const keep = new Set([player, ...pbs, 'umbral']), rest = BASE_FIDS.filter(f => !keep.has(f));
+  for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+  while (keep.size < n && rest.length) keep.add(rest.pop());
+  return BASE_FIDS.filter(f => !keep.has(f));
+}
+// Pueblos que se suman (Emiliano 2026-12-14): no reemplazan a ningún reino; toman 4 provincias neutrales lejos de las capitales.
+// Los tritones siempre en la costa, y si hay islas, en una isla en medio del mar.
+function spawnPueblo(f) {
+  let hs = 0; for (const ch of f + WSEED) hs = (hs * 31 + ch.charCodeAt(0)) | 0;
+  const rng = mulberry32(hs), tri = RACE(f) === 'triton', land = i => i < NL && !state.provs[i].sea;
+  const free = p => p.owner === 'neutral' && !p.capital && !p.city && !p.ruin && p.trait !== 'bandidos' && land(p.id);
+  const caps = () => state.provs.filter(p => p.capital && p.owner !== 'neutral');
+  const room = p => GEO.adj[p.id].filter(n => land(n) && free(state.provs[n])).length;
+  const score = p => { let d = 1e9; for (const c of caps()) d = Math.min(d, Math.hypot(c.x - p.x, c.y - p.y)); return Math.min(d, 900) + Math.min(room(p), 4) * 60 + (tri && p.island && d > 300 ? 400 : 0) - (!tri && p.island ? 500 : 0); };
+  let cand = state.provs.filter(p => free(p) && (!tri || p.coast) && room(p) >= 3);
+  if (!cand.length) cand = state.provs.filter(p => free(p) && (!tri || p.coast) && room(p) >= 2);
+  if (!cand.length) cand = state.provs.filter(p => free(p) && (!tri || p.coast));
+  if (!cand.length) cand = state.provs.filter(p => p.owner === 'neutral' && land(p.id) && !p.capital && (!tri || p.coast));
+  if (!cand.length) return false;
+  cand.sort((a, b) => score(b) - score(a)); const cap = cand[Math.floor(rng() * Math.min(3, cand.length))];
+  const mine = [cap.id];
+  while (mine.length < 4) { let pick = -1, pd = 1e12; for (const m of mine) for (const n of GEO.adj[m]) if (land(n) && !mine.includes(n) && free(state.provs[n])) { const q = state.provs[n], d = Math.hypot(q.x - cap.x, q.y - cap.y); if (d < pd) { pd = d; pick = n; } } if (pick < 0) break; mine.push(pick); }
+  state.armies = state.armies.filter(a => !(a.f === 'neutral' && mine.includes(a.at)));
+  mine.forEach((id, k) => { const p = state.provs[id]; p.owner = f;
+    if (k === 0) { p.capital = true; p.city = false; p.b = { prod: 1, muro: 2, cuartel: 1, mercado: 0, establo: 1, puerto: 0 }; }
+    p.pop = popInit(p); newArmy(f, id, k === 0 ? { lan: 6, arq: 4, cab: 2 } : { lan: 3, arq: 1, cab: 0 }); });
+  return true;
 }
 // ---------- Elegir capital al empezar: 4 opciones con un enfoque distinto ----------
 const CAP_TAGS = {
-  puerto:    { n: 'Puerto', d: 'Capital marítima: empieza con astillero y 2 transportes. Abre el superastillero.', ico: 'anchor' },
-  fortaleza: { n: 'Fortaleza', d: 'Capital fortificada: +1 nivel de murallas y 60 de piedra. Difícil de asediar.', ico: 'muro' },
-  granero:   { n: 'Granero', d: 'Capital granero: +1 granjas y talleres y 4 mil habitantes más. Crece y recluta rápido.', ico: 'grano' },
-  corazon:   { n: 'Corazón del reino', d: 'Capital comercial: mercado gratis y 60 de oro. Si tiene más provincias alrededor, llega antes a las súper obras.', ico: 'scales' },
+  puerto:    { n: 'Puerto', ico: 'anchor', start: 'Astillero de nivel 2, 2 transportes y 1 galera.', perm: 'Barcos un 25 % más baratos y rápidos de construir en todo el reino.', d: 'Capital marítima: domina el mar desde el primer día.' },
+  fortaleza: { n: 'Fortaleza', ico: 'muro', start: '+1 nivel de murallas y 60 de piedra.', perm: 'La capital defiende un 30 % más y las murallas cuestan un 30 % menos en todo el reino.', d: 'Capital fortificada: casi imposible de tomar.' },
+  granero:   { n: 'Granero', ico: 'grano', start: '+4 mil habitantes en la capital.', perm: '+25 % de grano en todo el reino y la capital aguanta 4 mil habitantes más.', d: 'Capital granero: crece y recluta más que ninguna.' },
+  corazon:   { n: 'Corazón del reino', ico: 'scales', start: 'Mercado gratis y 60 de oro.', perm: '+10 % de oro en todo el reino y las súper obras piden 3 provincias alrededor en vez de 4.', d: 'Capital comercial: llega antes a las súper obras.' },
+  cuartel:   { n: 'Ciudadela', ico: 'cuartel', start: 'Cuartel y establos de nivel 2.', perm: 'Las tropas de tierra se entrenan un 20 % más rápido en todo el reino.', d: 'Capital de armas: el ejército más rápido de levantar.' },
 };
+// enfoque de capital de un reino (efecto permanente). Partidas viejas: solo el jugador lo guardaba en state.capTag
+const capTagOf = f => { const fs = state && state.factions && state.factions[f]; return fs ? fs.capTag || (f === state.player ? state.capTag || '' : '') : ''; };
 function capOptions(f) {
   const mine = owned(f).slice(0, 4);
   const sc = p => ({
-    puerto: p.coast ? 3 + (p.trait === 'puerto' ? 1 : 0) : -9,
+    puerto: p.coast ? 3 + (p.trait === 'puerto' ? 1 : 0) : -99,
     fortaleza: (p.terrain === 'montana' ? 3 : p.terrain === 'colina' ? 2.4 : p.terrain === 'bosque' ? 1 : 0.5) + (p.trait === 'paso' ? 1 : 0),
     granero: 0.4 + (p.terrain === 'llanura' ? 2.2 : 0) + (p.trait === 'fertil' ? 2 : 0) + (DEPOSITS[p.id] === 'grano' ? 1 : 0),
     corazon: GEO.adj[p.id].filter(n => n < NL && P(n).owner === f).length + (p.capital ? 0.5 : 0),
+    cuartel: 1 + (p.terrain === 'colina' ? 0.8 : 0) + (p.trait === 'caballos' ? 1.5 : 0) + (p.terrain === 'llanura' ? 0.4 : 0),
   });
-  const S = mine.map(sc), used = new Set(), out = new Array(mine.length);
-  // asignación voraz: cada opción recibe un enfoque distinto
-  const pairs = []; mine.forEach((p, i) => { for (const t in CAP_TAGS) pairs.push([S[i][t], i, t]); });
-  pairs.sort((a, b) => b[0] - a[0]);
-  for (const [v, i, t] of pairs) if (v > 0 && !out[i] && !used.has(t)) { out[i] = t; used.add(t); }
-  mine.forEach((p, i) => { if (!out[i]) out[i] = Object.keys(CAP_TAGS).filter(t => S[i][t] > 0).sort((a, b) => S[i][b] - S[i][a])[0] || 'corazon'; });
-  return mine.map((p, i) => ({ p, tag: out[i], ring: GEO.adj[p.id].filter(n => n < NL && P(n).owner === f).length }));
+  const S = mine.map(sc), tags = Object.keys(CAP_TAGS);
+  // siempre 4 enfoques distintos: se prueba cada reparto y se queda el que mejor encaja (la Ciudadela reemplaza al Puerto tierra adentro)
+  let best = null, bestV = -Infinity;
+  const go = (i, used, cur, v) => {
+    if (i === mine.length) { if (v > bestV) { bestV = v; best = cur.slice(); } return; }
+    for (const t of tags) if (!used.has(t) && S[i][t] > -50) { used.add(t); cur.push(t); go(i + 1, used, cur, v + S[i][t]); cur.pop(); used.delete(t); }
+  };
+  go(0, new Set(), [], 0);
+  const out = best || mine.map(() => 'corazon');
+  const all = mine.map((p, i) => ({ p, tag: out[i], ring: GEO.adj[p.id].filter(n => n < NL && P(n).owner === f).length }));
+  if (RACE(f) === 'triton' && all.some(o => o.p.coast)) return all.filter(o => o.p.coast); // la corte de los tritones siempre junto al mar
+  return all;
 }
+const CAP_B = () => ({ prod: 1, muro: 2, cuartel: 1, mercado: 0, establo: 1, puerto: 0 });
 function setCapital(f, id, tag) {
   const old = state.provs.find(p => p.capital && p.owner === f), nw = P(id);
   if (old && old.id !== id) {
     old.capital = false; old.city = false; old.b = { prod: 0, muro: 0, cuartel: 0, mercado: 0, establo: 0, puerto: 0 }; old.pop = popInit(old);
-    nw.capital = true; nw.city = false; nw.b = { prod: 1, muro: 2, cuartel: 1, mercado: 0, establo: 1, puerto: 0 }; nw.pop = popInit(nw);
+    nw.capital = true; nw.city = false; nw.b = CAP_B(); if (nw.coast && RACE(f) === 'myrr') nw.b.puerto = 1; nw.pop = popInit(nw);
     // la guarnición grande se muda con la corte
     const A = state.armies.find(a => a.f === f && a.at === old.id), B = state.armies.find(a => a.f === f && a.at === id);
     if (A && B) { const t = A.u; A.u = B.u; B.u = t; }
   }
-  const fs = state.factions[f];
-  if (tag === 'puerto' && nw.coast) { nw.b.puerto = 1; const a = state.armies.find(x => x.f === f && x.at === id); if (a) a.u.tra += 2; }
+  const fs = state.factions[f], gar = state.armies.find(x => x.f === f && x.at === id);
+  if (tag === 'puerto' && !nw.coast) tag = 'cuartel';
+  if (tag === 'puerto') { nw.b.puerto = Math.max(nw.b.puerto || 0, 2); if (gar) { gar.u.tra += 2; gar.u.gal += 1; } }
   if (tag === 'fortaleza') { nw.b.muro += 1; fs.res.piedra += 60; }
-  if (tag === 'granero') { nw.b.prod += 1; nw.pop += 4; }
-  if (tag === 'corazon') { nw.b.mercado = 1; fs.res.oro += 60; }
-  state.capTag = tag; state.dirty = true;
+  if (tag === 'granero') { nw.pop += 4; }
+  if (tag === 'corazon') { nw.b.mercado = Math.max(nw.b.mercado || 0, 1); fs.res.oro += 60; }
+  if (tag === 'cuartel') { nw.b.cuartel = Math.max(nw.b.cuartel || 0, 2); nw.b.establo = Math.max(nw.b.establo || 0, 2); }
+  fs.capTag = tag; if (f === state.player) state.capTag = tag; state.dirty = true;
+}
+// lo que produciría la provincia por día si fuera la capital con ese enfoque (para comparar las 4 en igualdad)
+function capPreview(f, o) {
+  const p = o.p, fs = state.factions[f], keep = { capital: p.capital, city: p.city, b: p.b, pop: p.pop }, kt = fs.capTag;
+  p.capital = true; p.city = false; p.b = CAP_B();
+  if (o.tag === 'puerto') p.b.puerto = 2; if (o.tag === 'corazon') p.b.mercado = 1; if (o.tag === 'fortaleza') p.b.muro = 3; if (o.tag === 'cuartel') { p.b.cuartel = 2; p.b.establo = 2; }
+  fs.capTag = o.tag;
+  const pr = provProd(p), pop = 10 + (o.tag === 'granero' ? 4 : 0), cap = popCap(p), def = defMult(p);
+  Object.assign(p, keep); fs.capTag = kt;
+  return { pr, pop, cap, def };
 }
 function clockStr(t) { const d = Math.floor(t / 24) + 1, h = Math.floor(t % 24); return `Día ${d}, ${String(h).padStart(2, '0')}:00`; }
 // to: facción (aviso privado), lista de facciones (solo para ellas lleva color) o mapa {facción: clase}
@@ -630,14 +783,21 @@ function provProd(p) {
   if (rc === 'durn') out.hierro *= 1.5;
   if (rc === 'myrr') out.oro *= 1.5;
   if (rc === 'thalyr') out.madera *= 1.25;
+  if (rc === 'troll') { out.madera *= 1.25; out.oro *= 0.8; }
+  if (rc === 'triton') { if (p.coast) out.oro *= 1.25; out.hierro *= 0.7; }
   if (f !== 'neutral') {
-    out.grano *= 1 + (has(f, 'arado') ? 0.15 : 0) + (has(f, 'rotacion') ? 0.2 : 0);
-    out.oro *= 1 + (has(f, 'gremios') ? 0.2 : 0) + (has(f, 'banca') ? 0.25 : 0);
-    if (has(f, 'aserr')) out.madera *= 1.2;
-    if (has(f, 'minas')) out.hierro *= 1.25;
+    const ct = capTagOf(f); if (ct === 'granero') out.grano *= 1.25; else if (ct === 'corazon') out.oro *= 1.1;
+    out.grano *= 1 + (has(f, 'arado') ? 0.3 : 0) + (has(f, 'rotacion') ? 0.3 : 0);
+    out.oro *= 1 + (has(f, 'gremios') ? 0.3 : 0) + (has(f, 'banca') ? 0.4 : 0);
+    if (has(f, 'aserr')) out.madera *= 1.4;
+    if (has(f, 'minas')) { out.hierro *= 1.4; out.piedra *= 1.25; }
     if (has(f, 'u_vega')) out.grano *= 1.4;
     if (has(f, 'u_forj')) { out.hierro *= 1.4; out.piedra *= 1.6; }
     if (has(f, 'u_banc')) out.oro *= 1.4;
+    if (p.terrain === 'bosque' && has(f, 'u_hapo')) { out.grano *= 1.3; out.oro *= 1.3; }
+    if (has(f, 'u_ceru')) { out.oro *= 1.2; if (p.terrain === 'llanura') out.grano *= 1.2; }
+    if (p.coast && has(f, 'u_tipe')) out.oro += 0.5;
+    if ((p.terrain === 'montana' || p.terrain === 'nieve') && has(f, 'u_gisa')) { out.piedra *= 1.5; out.hierro *= 1.5; }
   }
   if (p.siege) for (const k in out) out[k] *= 0.5;
   return out;
@@ -645,12 +805,12 @@ function provProd(p) {
 function upkeepOf(f) {
   let g = 0;
   for (const a of state.armies) if (a.f === f) g += a.u.lan + a.u.arq + a.u.cab * 2 + (a.u.gua || 0) * 2.5 + a.u.tra * 0.5 + a.u.gal + a.u.nav * 1.5 + (a.u.lev || 0) * 3 + (EXTRA_U.length ? xsum(a.u, T => T.upk || 1) : 0);
-  return g * (f === 'umbral' ? 0.4 : 0.5) * (has(f, 'intend') ? 0.75 : 1) * (has(f, 'u_hues') ? 0.5 : 1);
+  return g * (f === 'umbral' ? 0.4 : 0.5) * (has(f, 'intend') ? 0.65 : 1) * (has(f, 'u_hues') ? 0.5 : 1) * (RACE(f) === 'gigante' ? 1.6 : 1);
 }
 // por 6 horas
 function income(f) {
   const out = { grano: 0, madera: 0, hierro: 0, oro: 0, piedra: 0 };
-  const pi = paceOf().inc; for (const p of state.provs) if (p.owner === f) { const pr = provProd(p); for (const k of RES) out[k] += pr[k] * pi; }
+  const pi = paceOf().inc * difAI(f).inc; for (const p of state.provs) if (p.owner === f) { const pr = provProd(p); for (const k of RES) out[k] += pr[k] * pi; }
   out.grano -= upkeepOf(f);
   if (f !== 'neutral' && f !== 'umbral') out.oro += roadGold(f) * pi;
   return out;
@@ -660,13 +820,13 @@ function income(f) {
 const POP_COST = { lan: 1, arq: 1, cab: 1, gua: 2, tra: 0.5, gal: 1, nav: 2, lev: 3 };
 const popInit = p => p.capital ? 10 : p.city ? 6 : p.ruin ? 1 : 2 + (p.trait === 'fertil' ? 1 : 0);
 function popCap(p) {
-  let c = p.capital ? 20 : p.city ? 14 : 5;
+  let c = p.capital ? 20 + (capTagOf(p.owner) === 'granero' ? 4 : 0) : p.city ? 14 : 5;
   c += 2 * (p.b.prod || 0) + (p.b.mercado || 0);
   if (p.owner && p.owner !== 'neutral' && state && state.factions[p.owner]) { if (has(p.owner, 'u_vega') && p.terrain === 'llanura') c += 3; if (has(p.owner, 'u_sauc')) c += 2; }
   if (p.trait === 'fertil') c += 3; if (p.trait === 'santuario') c += 2; if (p.trait === 'arido') c -= 2; if (p.trait === 'pantano') c -= 1;
   return Math.max(2, c);
 }
-const popGrowth = p => { const P0 = p.pop ?? popInit(p), cap = popCap(p); if (P0 >= cap) return 0; return (0.03 * P0 * (1 - P0 / cap) + 0.02) * (p.trait === 'fertil' ? 1.5 : 1) * (p.owner !== 'neutral' && hasWonder(p.owner, 'santua') ? 1.6 : 1) * (p.owner !== 'neutral' && has(p.owner, 'u_sauc') ? 1.6 : 1) * (p.siege ? 0 : 1) * (p.owner !== 'neutral' && state.factions[p.owner] && state.factions[p.owner].res.grano <= 0 ? 0 : 1); };
+const popGrowth = p => { const P0 = p.pop ?? popInit(p), cap = popCap(p); if (P0 >= cap) return 0; return (0.03 * P0 * (1 - P0 / cap) + 0.02) * (p.trait === 'fertil' ? 1.5 : 1) * (p.owner !== 'neutral' && hasWonder(p.owner, 'santua') ? 1.6 : 1) * (p.owner !== 'neutral' && has(p.owner, 'u_sauc') ? 1.6 : 1) * (p.owner !== 'neutral' && has(p.owner, 'rotacion') ? 1.25 : 1) * (p.siege ? 0 : 1) * (p.owner !== 'neutral' && state.factions[p.owner] && state.factions[p.owner].res.grano <= 0 ? 0 : 1); };
 const popSpeed = p => Math.max(0.5, Math.min(2.2, 0.4 + (p.pop ?? popInit(p)) / 12));
 const popNeed = (t, n) => POP_COST[t] * n;
 const popOk = (p, t, n) => (p.pop ?? popInit(p)) - popNeed(t, n) >= 1 - 1e-9;
@@ -675,30 +835,37 @@ function unitCost(f, t, n = 1) {
   const c = { ...U[t].cost }; for (const k in c) c[k] = Math.round(c[k] * UNIT_COST_X);
   if (RACE(f) === 'marcas' && t === 'cab') for (const k in c) c[k] = Math.round(c[k] * 0.7);
   if (f === 'umbral' && c.grano) c.grano = Math.round(c.grano * 0.75);
+  if (t === 'lan' && RACE(f) === 'troll') for (const k in c) c[k] = Math.round(c[k] * 1.2);
+  if (t === 'amo' && RACE(f) === 'centauro' && U.arq) { for (const k in c) delete c[k]; for (const k in U.arq.cost) c[k] = Math.round(U.arq.cost[k] * UNIT_COST_X); }
   if (isShip(t) && f && state && state.factions[f] && has(f, 'u_cors')) for (const k in c) c[k] = Math.round(c[k] * 0.7);
+  if (isShip(t) && f && state && state.factions && capTagOf(f) === 'puerto') for (const k in c) c[k] = Math.round(c[k] * 0.75);
   for (const k in c) c[k] *= n;
   return c;
 }
-const unitTime = (t, n, f, p) => paceOf().t * U[t].time * UNIT_TIME_X * (1 + 0.7 * (n - 1)) * (p && !isShip(t) && p.b && p.b.cuartel > 1 ? 1 - 0.1 * (Math.min(p.b.cuartel, 5) - 1) : 1) * (p && t === 'cab' && p.b && p.b.establo > 1 ? 1 - 0.1 * (Math.min(p.b.establo, 5) - 1) : 1) * (p && isShip(t) && p.b && p.b.puerto > 2 ? 1 - 0.1 * (Math.min(p.b.puerto, 5) - 2) : 1) * (p && t === 'cle' && p.b && p.b.hospital > 1 ? 1 - 0.1 * (Math.min(p.b.hospital, 5) - 1) : 1) * (f && has(f, 'levas') ? 0.7 : 1) * (f && (t === 'lan' || t === 'cab') && has(f, 'u_hues') ? 0.5 : 1) * (p && p.trait === 'caballos' && t === 'cab' ? 0.6 : 1) * (p && p.trait === 'puerto' && isShip(t) ? 0.7 : 1);
+const unitTime = (t, n, f, p) => (RACE(f) === 'gigante' ? 1.3 : 1) * paceOf().t * U[t].time * UNIT_TIME_X * (1 + 0.7 * (n - 1)) * (p && !isShip(t) && p.b && p.b.cuartel > 1 ? 1 - 0.1 * (Math.min(p.b.cuartel, 5) - 1) : 1) * (p && t === 'cab' && p.b && p.b.establo > 1 ? 1 - 0.1 * (Math.min(p.b.establo, 5) - 1) : 1) * (p && isShip(t) && p.b && p.b.puerto > 2 ? 1 - 0.1 * (Math.min(p.b.puerto, 5) - 2) : 1) * (p && t === 'cle' && p.b && p.b.hospital > 1 ? 1 - 0.1 * (Math.min(p.b.hospital, 5) - 1) : 1) * (f && has(f, 'levas') ? 0.6 : 1) * (f && (t === 'lan' || t === 'cab') && has(f, 'u_hues') ? 0.5 : 1) * (p && p.trait === 'caballos' && t === 'cab' ? 0.6 : 1) * (p && p.trait === 'puerto' && isShip(t) ? 0.7 : 1) * (f && state && state.factions ? (isShip(t) ? (capTagOf(f) === 'puerto' ? 0.75 : 1) : (capTagOf(f) === 'cuartel' ? 0.8 : 1)) : 1);
+// Costos (Emiliano 2026-12-14: «los edificios, sobre todo de defensa, mucho más caros» para que atacar pronto valga la pena):
+// economía ×1,6, cuartel/establos/astillero ×1,2–1,3, murallas ×2,2–2,7 y más lentas, atalaya ×2,5, supermuralla ×3, Bastión ×1,5
 const BLD = {
-  prod:    { n: 'Granjas y talleres', max: 5, d: '+40 % de producción por nivel', cost: l => ({ madera: 20 + 15 * l, oro: 12 + 12 * l }), time: l => 10 + 8 * l },
-  mercado: { n: 'Mercado', max: 5, city: true, d: '+3 de oro cada 6 h por nivel', cost: l => ({ madera: 25 + 15 * l, oro: 20 + 20 * l }), time: l => 14 + 8 * l },
-  muro:    { n: 'Murallas', max: 5, d: 'Más defensa y asedios más largos. Dos provincias tuyas vecinas con murallas comparten el muro y resisten más', cost: l => ({ piedra: 70 + 55 * l, madera: 15 + 10 * l, oro: 10 + 10 * l }), time: l => 12 + 8 * l },
-  cuartel: { n: 'Cuartel', max: 5, city: true, d: 'Permite reclutar lanceros y arqueros. Solo en ciudades. Cada nivel extra entrena las tropas de tierra un 10 % más rápido', cost: l => l ? ({ madera: 25 + 15 * l, piedra: 20 * l, oro: 20 + 15 * l }) : ({ madera: 30, oro: 20 }), time: l => 12 + 8 * l },
-  establo: { n: 'Establos', max: 5, city: true, need: 'cuartel', d: 'Permite reclutar caballería. Cada nivel extra entrena la caballería un 10 % más rápido', cost: l => l ? ({ madera: 30 + 15 * l, piedra: 15 * l, oro: 30 + 15 * l, grano: 20 + 10 * l }) : ({ madera: 35, oro: 30, grano: 20 }), time: l => 16 + 8 * l },
-  atalaya: { n: 'Atalaya', max: 1, fog: true, d: 'Torre de vigía: con niebla de guerra ves a 3 provincias de distancia', cost: () => ({ madera: 40, piedra: 25, oro: 15 }), time: () => 10 },
-  puerto:  { n: 'Astillero', max: 5, coast: true, d: 'Construye barcos: transportes y galeras. Nivel 2: carracas. Desde el nivel 3, cada nivel bota los barcos un 10 % más rápido', cost: l => ({ madera: 40 + 30 * l, oro: 25 + 20 * l }), time: l => 18 + 10 * l },
+  prod:    { n: 'Granjas y talleres', max: 5, d: '+40 % de producción por nivel', cost: l => ({ madera: 32 + 24 * l, oro: 20 + 20 * l }), time: l => 12 + 10 * l },
+  mercado: { n: 'Mercado', max: 5, city: true, d: '+3 de oro cada 6 h por nivel', cost: l => ({ madera: 40 + 24 * l, oro: 32 + 32 * l }), time: l => 16 + 10 * l },
+  muro:    { n: 'Murallas', max: 5, d: 'Más defensa y asedios más largos. Dos provincias tuyas vecinas con murallas comparten el muro y resisten más', cost: l => ({ piedra: 150 + 150 * l, madera: 40 + 30 * l, oro: 30 + 30 * l }), time: l => 20 + 14 * l },
+  cuartel: { n: 'Cuartel', max: 5, city: true, d: 'Permite reclutar lanceros y arqueros. Solo en ciudades. Cada nivel extra entrena las tropas de tierra un 10 % más rápido', cost: l => l ? ({ madera: 30 + 20 * l, piedra: 25 * l, oro: 25 + 20 * l }) : ({ madera: 35, oro: 25 }), time: l => 12 + 8 * l },
+  establo: { n: 'Establos', max: 5, city: true, need: 'cuartel', d: 'Permite reclutar caballería. Cada nivel extra entrena la caballería un 10 % más rápido', cost: l => l ? ({ madera: 35 + 20 * l, piedra: 20 * l, oro: 35 + 20 * l, grano: 25 + 12 * l }) : ({ madera: 40, oro: 35, grano: 25 }), time: l => 16 + 8 * l },
+  almacen: { n: 'Almacenes', max: 5, city: true, d: '+1.000 de capacidad de cada recurso por nivel. Solo en ciudades', cost: l => ({ madera: 64 + 40 * l, piedra: 40 + 32 * l, oro: 24 + 24 * l }), time: l => 14 + 10 * l },
+  atalaya: { n: 'Atalaya', max: 1, fog: true, d: 'Torre de vigía: con niebla de guerra ves a 3 provincias de distancia', cost: () => ({ madera: 100, piedra: 80, oro: 40 }), time: () => 20 },
+  puerto:  { n: 'Astillero', max: 5, coast: true, d: 'Construye barcos: transportes y galeras. Nivel 2: carracas. Desde el nivel 3, cada nivel bota los barcos un 10 % más rápido', cost: l => ({ madera: 52 + 40 * l, oro: 32 + 26 * l }), time: l => 18 + 10 * l },
   ciudad:  { n: 'Fundar ciudad', max: 1, village: true, d: 'La aldea crece a ciudad: más oro y grano, permite mercado y establos. Necesita 10 mil habitantes', cost: () => ({ madera: 175, oro: 150, grano: 125, piedra: 75 }), time: () => 36 },
-  supermuro:      { n: 'Supermuralla', max: 1, capSuper: true, d: 'Segunda muralla colosal alrededor de la capital: +60 % de defensa y asedios el doble de largos, además de las murallas normales', cost: () => ({ piedra: 300, hierro: 80, oro: 160, madera: 60 }), time: () => 90 },
+  supermuro:      { n: 'Supermuralla', max: 1, capSuper: true, d: 'Segunda muralla colosal alrededor de la capital: +60 % de defensa y asedios el doble de largos, además de las murallas normales', cost: () => ({ piedra: 900, hierro: 240, oro: 480, madera: 180 }), time: () => 150 },
   supercuartel:   { n: 'Supercuartel', max: 1, capSuper: true, d: 'Entrena la Guardia del Pacto, infantería de élite. Requiere cuartel al nivel 5 y 15 mil habitantes. Excluye al superastillero', cost: () => ({ piedra: 160, hierro: 140, oro: 180, madera: 80 }), time: () => 70 },
   superastillero: { n: 'Superastillero', max: 1, capSuper: true, coast: true, d: 'Bota leviatanes, buques colosales que llevan 4 tropas. Requiere astillero al nivel 5 y 15 mil habitantes. Excluye al supercuartel', cost: () => ({ piedra: 120, madera: 220, hierro: 100, oro: 180 }), time: () => 80 },
-  biblio:  { n: 'Gran Biblioteca', max: 1, wonder: true, d: 'Maravilla: investigaciones un 35 % más rápidas en todo el reino', cost: () => ({ piedra: 160, madera: 120, oro: 200 }), time: () => 70 },
-  santua:  { n: 'Santuario de la Llama', max: 1, wonder: true, d: 'Maravilla: la población de todo el reino crece un 60 % más rápido', cost: () => ({ piedra: 160, madera: 100, oro: 180, grano: 120 }), time: () => 70 },
-  coloso:  { n: 'Coloso de Bronce', max: 1, wonder: true, d: 'Maravilla: +30 % de oro en todo el reino', cost: () => ({ piedra: 140, hierro: 120, oro: 160 }), time: () => 70 },
-  bastion: { n: 'Bastión Eterno', max: 1, wonder: true, d: 'Maravilla: todas tus murallas defienden un 25 % más', cost: () => ({ piedra: 220, hierro: 80, oro: 140 }), time: () => 70 },
+  // maravillas (Emiliano 2026-12-14: «el doble o triple y más requisitos»): costo ×2.5 y cada una pide un edificio de la ciudad y una investigación
+  biblio:  { n: 'Gran Biblioteca', max: 1, wonder: true, wreq: { b: 'mercado', l: 3, tn: 6 }, d: 'Maravilla: investigaciones un 35 % más rápidas en todo el reino. Pide mercado nivel 3 en la ciudad y 6 investigaciones', cost: () => ({ piedra: 400, madera: 300, oro: 500 }), time: () => 70 },
+  santua:  { n: 'Santuario de la Llama', max: 1, wonder: true, wreq: { b: 'prod', l: 4, t: 'rotacion' }, d: 'Maravilla: la población de todo el reino crece un 60 % más rápido. Pide granjas y talleres nivel 4 en la ciudad y Rotación de cultivos', cost: () => ({ piedra: 400, madera: 250, oro: 450, grano: 300 }), time: () => 70 },
+  coloso:  { n: 'Coloso de Bronce', max: 1, wonder: true, wreq: { b: 'mercado', l: 4, t: 'gremios' }, d: 'Maravilla: +30 % de oro en todo el reino. Pide mercado nivel 4 en la ciudad y Gremios', cost: () => ({ piedra: 350, hierro: 300, oro: 400 }), time: () => 70 },
+  bastion: { n: 'Bastión Eterno', max: 1, wonder: true, wreq: { b: 'muro', l: 4, t: 'mamp' }, d: 'Maravilla: todas tus murallas defienden un 25 % más. Pide murallas nivel 4 en la ciudad y Mampostería', cost: () => ({ piedra: 825, hierro: 300, oro: 525 }), time: () => 90 },
 };
-// maravillas: solo en ciudades con 15 mil habitantes o más, una por ciudad y dos por reino
-const WONDERS = Object.keys(BLD).filter(k => BLD[k].wonder), WONDER_POP = 15, WONDER_MAX = 2;
+// maravillas: solo en ciudades con 20 mil habitantes o más (antes 15), una por ciudad y cuatro por reino (Emiliano 2026-12-14: antes 2)
+const WONDERS = Object.keys(BLD).filter(k => BLD[k].wonder), WONDER_POP = 20, WONDER_MAX = 4, SUPER_POP = 15; // súper obras siguen en 15 mil
 // valor de una provincia para quien la tenga: producción, población, ciudad y obras (para decidir qué conquistar)
 const WORTH_W = { oro: 1, grano: 0.7, madera: 0.8, hierro: 1.1, piedra: 0.9 };
 function worthParts(p) {
@@ -714,15 +881,26 @@ function worthStars(p) {
   if (worthCut.t !== t || worthCut.s !== state.seed) { const vs = state.provs.map(provWorth).sort((a, b) => a - b), q = f => vs[Math.min(vs.length - 1, Math.floor(vs.length * f))]; worthCut = { t, s: state.seed, cut: [q(0.25), q(0.5), q(0.75), q(0.92)] }; }
   const v = provWorth(p); return 1 + worthCut.cut.filter(c => v > c).length;
 }
-const wonderAt = p => WONDERS.find(k => p.b[k] || queuedBuild(p, k));
-const wonderCount = f => state.provs.reduce((n, p) => n + (p.owner === f ? WONDERS.filter(k => p.b[k] || queuedBuild(p, k)).length : 0), 0);
-const hasWonder = (f, k) => state.provs.some(p => p.owner === f && p.b[k]);
+const wonderAt = p => WONDERS.find(k => p.b[k] || queuedBuild(p, k) || (p.dmg && p.dmg[k]));
+const wonderCount = f => state.provs.reduce((n, p) => n + (p.owner === f ? WONDERS.filter(k => p.b[k] || queuedBuild(p, k) || (p.dmg && p.dmg[k])).length : 0), 0);
+// quién tiene cada maravilla: se calcula una vez por paso (provProd la consulta en cada provincia y antes recorría todo el mapa cada vez)
+let WOWN = { t: -1, st: null, m: null };
+const hasWonder = (f, k) => {
+  if (WOWN.t !== state.time || WOWN.st !== state) { const m = new Set(); for (const p of state.provs) if (p.owner !== 'neutral') for (const w of WONDERS) if (p.b[w]) m.add(p.owner + '|' + w); WOWN = { t: state.time, st: state, m }; }
+  return WOWN.m.has(f + '|' + k);
+};
 function wonderBlock(p, k) {
   if (!isCity(p)) return 'Solo en ciudades';
   if ((p.pop || 0) < WONDER_POP) return `Necesita ${WONDER_POP} mil habitantes (tiene ${(p.pop || 0).toFixed(1)})`;
   const here = wonderAt(p); if (here && here !== k) return 'Esta ciudad ya tiene una maravilla';
   if (!queuedBuild(p, k) && !p.b[k] && wonderCount(p.owner) >= WONDER_MAX) return `Tu reino ya tiene ${WONDER_MAX} maravillas`;
   if (!p.b[k] && state.provs.some(q => q !== p && q.owner === p.owner && (q.b[k] || queuedBuild(q, k)))) return 'Ya tienes esta maravilla en otra ciudad';
+  const w = BLD[k].wreq;
+  if (w && !p.b[k] && !queuedBuild(p, k)) {
+    if ((p.b[w.b] || 0) < w.l) return `Necesita ${BLD[w.b].n.toLowerCase()} al nivel ${w.l} en esta ciudad (tienes nivel ${p.b[w.b] || 0})`;
+    if (w.t && !has(p.owner, w.t)) return `Pide la investigación ${TECH[w.t].n}`;
+    if (w.tn && techN(p.owner) < w.tn) return `Pide ${w.tn} investigaciones (tienes ${techN(p.owner)})`;
+  }
   return null;
 }
 // desarrollo lento: los edificios cuestan el triple y tardan un 60 % más; las investigaciones un 40 % más
@@ -733,9 +911,9 @@ const isCity = p => p.city || p.capital;
 const capRing = p => GEO.adj[p.id].filter(n => n < NL && P(n).owner === p.owner).length;
 function superBlock(p, k) {
   if (!p.capital) return 'Solo en tu capital';
-  const r = capRing(p); if (r < 4) return `Necesitas 4 provincias tuyas alrededor de la capital (tienes ${r})`;
+  const r = capRing(p), rn = capTagOf(p.owner) === 'corazon' ? 3 : 4; if (r < rn) return `Necesitas ${rn} provincias tuyas alrededor de la capital (tienes ${r})`;
   if (k === 'superastillero' && !p.coast) return 'La capital no está en la costa';
-  if ((k === 'supercuartel' || k === 'superastillero') && (p.pop || 0) < WONDER_POP) return `Necesita ${WONDER_POP} mil habitantes en la capital (tiene ${(p.pop || 0).toFixed(1)})`;
+  if ((k === 'supercuartel' || k === 'superastillero') && (p.pop || 0) < SUPER_POP) return `Necesita ${SUPER_POP} mil habitantes en la capital (tiene ${(p.pop || 0).toFixed(1)})`;
   if (k === 'supercuartel' && (p.b.cuartel || 0) < BLD.cuartel.max) return `Necesita el cuartel al nivel ${BLD.cuartel.max} (tienes nivel ${p.b.cuartel || 0})`;
   if (k === 'superastillero' && (p.b.puerto || 0) < BLD.puerto.max) return `Necesita el astillero al nivel ${BLD.puerto.max} (tienes nivel ${p.b.puerto || 0})`;
   if (k === 'supercuartel' && (p.b.superastillero || queuedBuild(p, 'superastillero'))) return 'Ya elegiste el superastillero';
@@ -749,20 +927,84 @@ const cityCap = f => Math.floor(owned(f).length / PROV_PER_CITY);
 const cityCount = f => state.provs.filter(p => p.owner === f && (isCity(p) || queuedBuild(p, 'ciudad'))).length;
 const cityRoom = f => cityCount(f) < cityCap(f);
 const bLvl = (p, k) => k === 'ciudad' ? (isCity(p) ? 1 : 0) : +(p.b[k] || 0);
+// niveles altos de edificios que pide cada investigación (Emiliano 2026-12-14: «que las investigaciones tengan más relevancia»)
+const LVL_TECH = { prod: { 4: 'arado', 5: 'rotacion', 6: 'ingen' }, mercado: { 3: 'gremios', 4: 'gremios', 5: 'banca' }, muro: { 3: 'mamp', 4: 'mamp', 5: 'ingen' }, cuartel: { 4: 'picas', 5: 'picas' }, establo: { 4: 'herr', 5: 'herr' }, puerto: { 3: 'naves', 4: 'naves', 5: 'naves' }, almacen: { 3: 'aserr', 4: 'aserr', 5: 'aserr' } };
+// investigación que falta para subir k al nivel l (null si no falta ninguna)
+const lvlTech = (f, k, l) => { const t = LVL_TECH[k] && LVL_TECH[k][l]; return t && TECH[t] && !has(f, t) ? t : null; };
 function buildCost(p, k) {
+  if (p.dmg && p.dmg[k]) return p.conq ? null : repCost(p, k); // edificio dañado al tomar la ciudad: se repara (después de elegir qué hacer con ella)
   const b = BLD[k], l = bLvl(p, k), mx = b.max + (k === 'prod' && has(p.owner, 'ingen') ? 1 : 0);
+  if (lvlTech(p.owner, k, l + 1)) return null;
   if (!b || l >= mx || (b.city && !isCity(p)) || (b.village && isCity(p)) || (b.need && !p.b[b.need] && !p.capital) || (b.coast && !p.coast) || (b.techReq && !has(p.owner, b.techReq))) return null;
   if (k === 'ciudad' && !queuedBuild(p, 'ciudad') && !cityRoom(p.owner)) return null;
   if (k === 'ciudad' && !queuedBuild(p, 'ciudad') && (p.pop ?? popInit(p)) < CITY_POP) return null;
   if (b.fog && !(state.opt && (state.opt.fog || state.opt.hidden))) return null;
   if (b.wonder && wonderBlock(p, k)) return null;
   if (b.capSuper && superBlock(p, k)) return null;
-  const c = b.cost(l); if (has(p.owner, 'mamp')) for (const r in c) c[r] = Math.round(c[r] * 0.75);
+  const c = b.cost(l); if (has(p.owner, 'mamp')) for (const r in c) c[r] = Math.round(c[r] * 0.7);
   if (has(p.owner, 'u_yunq')) for (const r in c) c[r] = Math.round(c[r] * 0.6);
+  if (RACE(p.owner) === 'gnomo') for (const r in c) c[r] = Math.round(c[r] * 0.85);
+  if (RACE(p.owner) === 'centauro') for (const r in c) if (k === 'muro' || k === 'supermuro' || r === 'piedra') c[r] = Math.round(c[r] * 1.3);
   if (k === 'puerto' && p.trait === 'puerto') for (const r in c) c[r] = Math.round(c[r] * 0.5);
+  if (k === 'muro' && capTagOf(p.owner) === 'fortaleza') for (const r in c) c[r] = Math.round(c[r] * 0.7);
   return c;
 }
-const buildTime = (p, k) => paceOf().t * BLD[k].time(bLvl(p, k)) * (has(p.owner, 'mamp') ? 0.75 : 1) * (has(p.owner, 'u_yunq') ? 0.6 : 1);
+// ---------- Al tomar una ciudad (Emiliano 2026-12-14): Capturar, Saquear o Arrasar ----------
+// Capturar: la ciudad queda con sus edificios dañados (no funcionan) y cada uno se repara de una vez al 25 % de lo que costó y tardó.
+// Saquear: botín del 50 % de lo que costaron sus edificios + 20 de oro y de grano por mil habitantes; la ciudad queda sin edificios.
+// Arrasar: botín del 80 % + 40 por mil habitantes; la ciudad vuelve a ser aldea (no en capitales ni en Valcorona).
+const CONQ_H = 24, REP_X = 0.25, SACK_X = 0.5, RAZE_X = 0.8, SACK_POP = 20, RAZE_POP = 40, SACK_POPL = 2 / 3, RAZE_POPL = 1 / 3;
+const CONQ_N = { cap: 'Capturar', sack: 'Saquear', raze: 'Arrasar' };
+const r5 = x => Math.round(x / 5) * 5;
+function bldSpent(k, L) { const c = {}; for (let l = 0; l < L; l++) { const x = BLD[k].cost(l); for (const r in x) c[r] = (c[r] || 0) + x[r]; } return c; }
+function repCost(p, k) { const c = bldSpent(k, p.dmg[k]); for (const r in c) c[r] = r5(c[r] * REP_X); return c; }
+const repTime = (p, k) => { let t = 0; for (let l = 0; l < p.dmg[k]; l++) t += BLD[k].time(l); return paceOf().t * t * REP_X; };
+// tiempo para elegir: 24 h en vivo; por turnos, 4 turnos en solitario y 8 en multijugador
+const conqWin = () => { const o = state.opt || {}; return o.sp === 'turns' ? Math.max(CONQ_H, 4 * (o.turnH || 6)) : o.turns ? Math.max(CONQ_H, 8 * (o.turns.h || 6)) : CONQ_H; };
+const canRaze = p => !p.capital && p.id !== VALCORONA;
+const lvlAll = p => { const o = {}; for (const k in p.b) if (BLD[k] && k !== 'ciudad' && p.b[k] > 0) o[k] = p.b[k]; if (p.dmg) for (const k in p.dmg) o[k] = Math.max(o[k] || 0, p.dmg[k]); return o; };
+function conqLoot(p, mode) {
+  const x = mode === 'raze' ? RAZE_X : SACK_X, pp = mode === 'raze' ? RAZE_POP : SACK_POP, o = {}, L = lvlAll(p);
+  for (const r of RES) o[r] = 0;
+  for (const k in L) { const c = bldSpent(k, L[k]); for (const r in c) o[r] += c[r] * x; }
+  o.oro += (p.pop || 0) * pp; o.grano += (p.pop || 0) * pp;
+  for (const r of RES) o[r] = r5(o[r]);
+  return o;
+}
+const repAll = p => { const o = {}; let h = 0; if (p.dmg) for (const k in p.dmg) { const c = repCost(p, k); for (const r in c) o[r] = (o[r] || 0) + c[r]; h += repTime(p, k); } return { c: o, h }; };
+// la toma pone los edificios (menos murallas) como dañados
+function conqDamage(p) {
+  const d = p.dmg || {};
+  for (const k in p.b) if (BLD[k] && k !== 'muro' && k !== 'ciudad' && p.b[k] > 0) { d[k] = Math.max(d[k] || 0, p.b[k]); p.b[k] = 0; }
+  if (Object.keys(d).length) p.dmg = d; else delete p.dmg;
+}
+// decide qué hacer con la ciudad tomada; el jugador tiene CONQ_H horas (o dos turnos) para cambiar Capturar por Saquear o Arrasar
+function conqDo(p, f, mode) {
+  if (mode === 'raze' && !canRaze(p)) mode = 'sack';
+  delete p.conq;
+  if (mode !== 'sack' && mode !== 'raze') return false;
+  const loot = conqLoot(p, mode), R = state.factions[f].res;
+  for (const r of RES) R[r] += loot[r];
+  for (const k in p.b) if (k !== 'ciudad') p.b[k] = 0;
+  delete p.dmg; p.queue = p.queue.filter(q => q.kind === 'unit' && canRecruit(p, q.t)); p.wallDmg = 0; p.breach = false;
+  p.pop = Math.max(1, (p.pop || 1) * (mode === 'raze' ? RAZE_POPL : SACK_POPL));
+  if (mode === 'raze') { p.city = false; p.roadAt = 0; }
+  ROADV++; state.dirty = true;
+  const tot = RES.reduce((a, r) => a + loot[r], 0);
+  addLog(mode === 'raze' ? `${F[f].name} arrasa ${p.name}: ya no es ciudad (+${tot} recursos).` : `${F[f].name} saquea ${p.name}: no quedan edificios (+${tot} recursos).`, '', { [f]: 'good' });
+  return true;
+}
+// la IA elige al momento: Umbral arrasa casi siempre; el resto captura salvo que la ciudad tenga poco que reparar o esté en peligro
+function aiConq(p, f) {
+  if (f === 'umbral') return Math.random() < 0.85 ? 'raze' : 'sack';
+  const P_ = persOf(f), L = lvlAll(p), lv = Object.values(L).reduce((a, b) => a + b, 0), th = threatOn(p, f);
+  let sack = 0.08 + (lv <= 2 ? 0.15 : 0) + (th >= 6 ? 0.3 : th >= 3 ? 0.12 : 0) + (P_.agr > 1.3 ? 0.15 : 0);
+  if (resFull(f) > 0.8) sack -= 0.2;
+  const raze = canRaze(p) && th >= 8 && (P_.agr > 1.3) ? 0.15 : 0.02;
+  const r = Math.random();
+  return r < raze ? 'raze' : r < raze + Math.max(0, sack) ? 'sack' : 'cap';
+}
+const buildTime = (p, k) => p.dmg && p.dmg[k] ? repTime(p, k) : paceOf().t * BLD[k].time(bLvl(p, k)) * (has(p.owner, 'mamp') ? 0.7 : 1) * (has(p.owner, 'u_yunq') ? 0.6 : 1) * (has(p.owner, 'u_gnta') ? 0.7 : 1);
 const afford = (res, c) => Object.keys(c).every(k => res[k] >= c[k] - 1e-9);
 const pay = (res, c) => { for (const k in c) res[k] -= c[k]; };
 const canRecruit = (p, t) => U[t] && U[t].req ? U[t].req(p) : t === 'gua' ? !!p.b.supercuartel : t === 'lev' ? !!p.b.superastillero || ((p.b.puerto || 0) >= 2 && p.owner !== 'neutral' && has(p.owner, 'u_levi')) : isShip(t) ? (p.b.puerto || 0) >= (t === 'nav' ? 2 : 1) : (p.capital || (!!p.b.cuartel && isCity(p))) && (t !== 'cab' || p.capital || !!p.b.establo);
@@ -774,7 +1016,7 @@ function queueUnit(f, p, t, n) {
 function queueBuild(f, p, k) {
   if (queuedBuild(p, k) || p.owner !== f) return false;
   const c = buildCost(p, k); if (!c || !afford(state.factions[f].res, c)) return false;
-  pay(state.factions[f].res, c); const tt = buildTime(p, k); p.queue.push({ kind: 'build', k, left: tt, total: tt }); return true;
+  pay(state.factions[f].res, c); const tt = buildTime(p, k), q = { kind: 'build', k, left: tt, total: tt }; if (p.dmg && p.dmg[k]) q.rep = p.dmg[k]; p.queue.push(q); return true;
 }
 function cancelQueue(p, i) {
   const q = p.queue[i]; if (!q) return;
@@ -801,21 +1043,21 @@ function aiTrade(f) {
 
 // ---------- Investigación ----------
 const TECH = {
-  arado:    { n: 'Arado de hierro', br: 'eco', tier: 1, cost: { oro: 40, hierro: 20 }, t: 16, d: '+15 % de grano' },
-  rotacion: { n: 'Rotación de cultivos', br: 'eco', tier: 2, req: ['arado'], cost: { oro: 80, madera: 30 }, t: 28, d: '+20 % de grano' },
-  gremios:  { n: 'Gremios', br: 'eco', tier: 2, req: ['arado'], cost: { oro: 70, madera: 40 }, t: 28, d: '+20 % de oro' },
-  banca:    { n: 'Casas de banca', br: 'eco', tier: 3, req: ['gremios', 'rotacion'], cost: { oro: 150 }, t: 40, d: '+25 % de oro y el mercado cambia 2 por 1' },
-  aserr:    { n: 'Aserraderos', br: 'ind', tier: 1, cost: { oro: 35, madera: 20 }, t: 14, d: '+20 % de madera' },
-  minas:    { n: 'Minas profundas', br: 'ind', tier: 2, req: ['aserr'], cost: { oro: 60, madera: 40 }, t: 26, d: '+25 % de hierro' },
-  mamp:     { n: 'Mampostería', br: 'ind', tier: 2, req: ['aserr'], cost: { oro: 50, hierro: 30 }, t: 24, d: 'Obras un 25 % más rápidas y baratas' },
-  ingen:    { n: 'Ingenieros', br: 'ind', tier: 3, req: ['mamp', 'minas'], cost: { oro: 130, hierro: 60 }, t: 40, d: 'Asedios un 35 % más cortos y granjas hasta nivel 6' },
-  picas:    { n: 'Picas largas', br: 'mil', tier: 1, cost: { oro: 40, hierro: 30 }, t: 18, d: '+1 de defensa para lanceros' },
-  arco:     { n: 'Arco largo', br: 'mil', tier: 2, req: ['picas'], cost: { oro: 60, madera: 40 }, t: 26, d: '+1 de ataque para arqueros' },
-  herr:     { n: 'Herraduras templadas', br: 'mil', tier: 2, req: ['picas'], cost: { oro: 60, hierro: 40 }, t: 26, d: '+1 de ataque para caballería' },
-  veter:    { n: 'Veteranía', br: 'mil', tier: 3, req: ['arco', 'herr'], cost: { oro: 150, hierro: 60 }, t: 44, d: '+15 % de ataque y defensa para todas las tropas' },
-  caminos:  { n: 'Caminos reales', br: 'log', tier: 1, cost: { oro: 40, madera: 30 }, t: 18, d: '+15 % de velocidad de marcha' },
-  intend:   { n: 'Intendencia', br: 'log', tier: 2, req: ['caminos'], cost: { oro: 60, grano: 40 }, t: 24, d: '−25 % de mantenimiento de tropas' },
-  naves:    { n: 'Cartas náuticas', br: 'log', tier: 2, req: ['caminos'], cost: { oro: 70, madera: 60 }, t: 30, d: 'Barcos un 20 % más rápidos y galeras +1 de ataque' },
+  arado:    { n: 'Arado de hierro', br: 'eco', tier: 1, cost: { oro: 40, hierro: 20 }, t: 16, d: '+30 % de grano. Abre granjas y talleres nivel 4' },
+  rotacion: { n: 'Rotación de cultivos', br: 'eco', tier: 2, req: ['arado'], cost: { oro: 80, madera: 30 }, t: 28, d: '+30 % de grano y la población crece un 25 % más rápido. Abre granjas y talleres nivel 5' },
+  gremios:  { n: 'Gremios', br: 'eco', tier: 2, req: ['arado'], cost: { oro: 70, madera: 40 }, t: 28, d: '+30 % de oro. Abre mercado nivel 3 y 4' },
+  banca:    { n: 'Casas de banca', br: 'eco', tier: 3, req: ['gremios', 'rotacion'], cost: { oro: 150 }, t: 40, d: '+40 % de oro y el mercado cambia 2 por 1. Abre mercado nivel 5' },
+  aserr:    { n: 'Aserraderos', br: 'ind', tier: 1, cost: { oro: 35, madera: 20 }, t: 14, d: '+40 % de madera. Abre almacenes nivel 3 a 5' },
+  minas:    { n: 'Minas profundas', br: 'ind', tier: 2, req: ['aserr'], cost: { oro: 60, madera: 40 }, t: 26, d: '+40 % de hierro y +25 % de piedra' },
+  mamp:     { n: 'Mampostería', br: 'ind', tier: 2, req: ['aserr'], cost: { oro: 50, hierro: 30 }, t: 24, d: 'Obras un 30 % más rápidas y baratas. Abre murallas nivel 3 y 4' },
+  ingen:    { n: 'Ingenieros', br: 'ind', tier: 3, req: ['mamp', 'minas'], cost: { oro: 130, hierro: 60 }, t: 40, d: 'Asedios un 35 % más cortos, máquinas de asedio un 50 % más eficaces, granjas hasta nivel 6 y murallas nivel 5' },
+  picas:    { n: 'Picas largas', br: 'mil', tier: 1, cost: { oro: 40, hierro: 30 }, t: 18, d: 'Lanceros +1 de ataque y +2 de defensa. Abre cuartel nivel 4 y 5' },
+  arco:     { n: 'Arco largo', br: 'mil', tier: 2, req: ['picas'], cost: { oro: 60, madera: 40 }, t: 26, d: 'Arqueros +2 de ataque' },
+  herr:     { n: 'Herraduras templadas', br: 'mil', tier: 2, req: ['picas'], cost: { oro: 60, hierro: 40 }, t: 26, d: 'Caballería +2 de ataque. Abre establos nivel 4 y 5' },
+  veter:    { n: 'Veteranía', br: 'mil', tier: 3, req: ['arco', 'herr'], cost: { oro: 150, hierro: 60 }, t: 44, d: '+25 % de ataque y defensa para todas las tropas' },
+  caminos:  { n: 'Caminos reales', br: 'log', tier: 1, cost: { oro: 40, madera: 30 }, t: 18, d: '+25 % de velocidad de marcha' },
+  intend:   { n: 'Intendencia', br: 'log', tier: 2, req: ['caminos'], cost: { oro: 60, grano: 40 }, t: 24, d: '−35 % de mantenimiento de tropas' },
+  naves:    { n: 'Cartas náuticas', br: 'log', tier: 2, req: ['caminos'], cost: { oro: 70, madera: 60 }, t: 30, d: 'Barcos un 20 % más rápidos y galeras +2 de ataque. Abre astillero nivel 3 a 5' },
   embarque: { n: 'Embarque de tropas', br: 'log', tier: 3, req: ['naves'], cost: { oro: 120, madera: 60 }, t: 40, d: 'Las tropas cruzan el mar sin barcos, a menos de la mitad de velocidad que un transporte' },
   // ---- únicas: cada reino tiene una temprana (tier 1) y una tardía (tier 3, pide 5 investigaciones) ----
   u_cab:    { n: 'Caballeros de la Corona', br: 'uni', only: 'aldric', tier: 1, cost: { oro: 60, hierro: 40 }, t: 20, d: 'Caballería +2 de ataque y +1 de defensa' },
@@ -835,9 +1077,21 @@ const TECH = {
   u_mare:   { n: 'Señores de las Mareas', br: 'uni', only: 'saltmar', tier: 1, cost: { oro: 50, madera: 50 }, t: 20, d: 'Barcos un 40 % más rápidos' },
   u_levi:   { n: 'Flota Leviatán', br: 'uni', only: 'saltmar', tier: 3, reqN: 5, cost: { oro: 190, madera: 120 }, t: 48, d: 'Leviatanes en cualquier astillero de nivel 2 y +25 % de fuerza en el mar' },
   u_ceni:   { n: 'Ceniza Viva', br: 'uni', only: 'umbral', tier: 1, cost: { oro: 40, grano: 60 }, t: 20, d: 'Los refuerzos de la ceniza llegan un 50 % más numerosos' },
+  u_trpi:   { n: 'Piel de Piedra', br: 'uni', pb: 'troll', tier: 1, cost: { oro: 50, madera: 40 }, t: 20, d: 'Tus tropas pierden un 15 % menos en batallas dentro de tus provincias' },
+  u_trfu:   { n: 'Furia de Grumvald', br: 'uni', pb: 'troll', tier: 3, reqN: 5, cost: { oro: 170, grano: 120 }, t: 48, d: 'Recuperas el 50 % de las bajas en vez del 25 %, y retirarse de una batalla no cuesta tropas' },
+  u_gnta:   { n: 'Talleres de Vapor', br: 'uni', pb: 'gnomo', tier: 1, cost: { oro: 50, hierro: 30 }, t: 20, d: 'Obras un 30 % más rápidas' },
+  u_gnin:   { n: 'Gran Invento', br: 'uni', pb: 'gnomo', tier: 3, reqN: 5, cost: { oro: 190, hierro: 80 }, t: 48, d: 'Tres investigaciones a la vez, una de cada categoría' },
+  u_hapo:   { n: 'Polvo de Hadas', br: 'uni', pb: 'hada', tier: 1, cost: { oro: 50, grano: 40 }, t: 20, d: '+30 % de grano y oro en tus provincias de bosque' },
+  u_haen:   { n: 'Encantamiento', br: 'uni', pb: 'hada', tier: 3, reqN: 5, cost: { oro: 180, madera: 80 }, t: 48, d: 'Al empezar cada batalla, los ejércitos enemigos pierden 25 puntos de moral' },
+  u_ceru:   { n: 'Rutas de la Estepa', br: 'uni', pb: 'centauro', tier: 1, cost: { oro: 50, grano: 40 }, t: 20, d: '+20 % de oro, y +20 % de grano en llanuras' },
+  u_ceest:  { n: 'Estampida', br: 'uni', pb: 'centauro', tier: 3, reqN: 5, cost: { oro: 180, hierro: 80 }, t: 48, d: 'Caballería, arqueros a caballo y caballeros +3 de ataque' },
+  u_tipe:   { n: 'Perlas de Nerath', br: 'uni', pb: 'triton', tier: 1, cost: { oro: 40, madera: 40 }, t: 20, d: '+2 de oro por día en cada provincia costera tuya' },
+  u_timar:  { n: 'Marea Alta', br: 'uni', pb: 'triton', tier: 3, reqN: 5, cost: { oro: 180, piedra: 80 }, t: 48, d: 'Tus provincias costeras defienden un 40 % más' },
+  u_gisa:   { n: 'Sangre Helada', br: 'uni', pb: 'gigante', tier: 1, cost: { oro: 50, hierro: 30 }, t: 20, d: '+50 % de piedra y hierro en tus montañas y tierras heladas' },
+  u_giav:   { n: 'Avalancha', br: 'uni', pb: 'gigante', tier: 3, reqN: 5, cost: { oro: 170, piedra: 100 }, t: 48, d: 'Asedios el doble de rápidos y tus ejércitos dejan de marchar más lento' },
   u_ecli:   { n: 'Eclipse', br: 'uni', only: 'umbral', tier: 3, reqN: 5, cost: { oro: 160, hierro: 80 }, t: 48, d: 'Todas tus tropas +20 % de ataque y defensa' },
   mando:    { n: 'Estado mayor', br: 'log', tier: 3, req: ['intend'], cost: { oro: 120, grano: 60 }, t: 40, d: 'Tu reino puede tener hasta 100 tropas en total (en vez de 75)' },
-  levas:    { n: 'Levas reales', br: 'log', tier: 3, req: ['intend', 'naves'], cost: { oro: 130, grano: 80 }, t: 40, d: 'Reclutamiento un 30 % más rápido' },
+  levas:    { n: 'Levas reales', br: 'log', tier: 3, req: ['intend', 'naves'], cost: { oro: 130, grano: 80 }, t: 40, d: 'Reclutamiento un 40 % más rápido' },
 };
 // las investigaciones cuestan caro: mucho oro y una buena parte de otros recursos
 for (const k in TECH) { const T = TECH[k], c = T.cost; for (const r in c) c[r] = Math.round(c[r] * (r === 'oro' ? 7 : 6) / 5) * 5; if (!c.grano) c.grano = 80 * T.tier; }
@@ -845,19 +1099,20 @@ for (const k in TECH) { const T = TECH[k], c = T.cost; for (const r in c) c[r] =
 const techCost = (f, k) => { const n = Object.keys((state.factions[f] && state.factions[f].tech) || {}).length, c = {}; for (const r in TECH[k].cost) c[r] = Math.round(TECH[k].cost[r] * (1 + 0.5 * n) / 5) * 5; return c; };
 // investigación lenta (Emiliano 2026-12-03): 4 veces más larga, y cada investigación terminada alarga las siguientes un 15 %
 for (const k in TECH) TECH[k].t = Math.round(TECH[k].t * 1.4 * 4);
-const techTime = (f, k) => Math.round(paceOf().t * TECH[k].t * (1 + 0.15 * techN(f)));
+const techTime = (f, k) => Math.round(paceOf().t * TECH[k].t * (1 + 0.15 * techN(f)) * (RACE(f) === 'troll' ? 1.2 : RACE(f) === 'gnomo' ? 0.8 : 1));
 const BRANCH = { eco: 'Economía'
 , ind: 'Industria', mil: 'Ejército', log: 'Logística', uni: 'Única del reino' };
 // Investigación por categorías (vista previa, Emiliano 2026-12-04): con R2 se estudian dos a la vez, de categorías distintas
 let R2 = false;
 const CAT = { mil: 'Militar', ges: 'Gestión', pro: 'Prosperidad' };
 const CAT_D = { mil: 'Tropas, armas y flotas', ges: 'Obras, caminos y administración del reino', pro: 'Cosechas, oro y materias primas' };
-const CAT_K = { aserr: 'pro', minas: 'pro', naves: 'mil', embarque: 'mil', u_coro: 'ges', u_yunq: 'ges', u_vega: 'pro', u_sauc: 'pro', u_forj: 'pro', u_banc: 'pro' };
+const CAT_K = { aserr: 'pro', minas: 'pro', naves: 'mil', embarque: 'mil', u_coro: 'ges', u_yunq: 'ges', u_vega: 'pro', u_sauc: 'pro', u_forj: 'pro', u_banc: 'pro', u_gnta: 'ges', u_gnin: 'ges', u_hapo: 'pro', u_ceru: 'pro', u_tipe: 'pro', u_gisa: 'pro', u_timar: 'ges' };
 const catOf = k => TECH[k].cat || CAT_K[k] || ({ eco: 'pro', ind: 'ges', log: 'ges' })[TECH[k].br] || 'mil';
-const studies = fs => [fs.study, fs.study2].filter(Boolean);
+const studies = fs => [fs.study, fs.study2, fs.study3].filter(Boolean);
 const busyCat = (fs, k) => R2 && studies(fs).some(s => catOf(s.k) === catOf(k));
-const canStudy = fs => R2 ? studies(fs).length < 2 : !fs.study;
-const techFor = (f, k) => !TECH[k].only || TECH[k].only === f;
+const canStudy = fs => R2 ? studies(fs).length < (fs.tech && fs.tech.u_gnin ? 3 : 2) : !fs.study;
+// las únicas de un pueblo nuevo son solo suyas; el reino cuya tierra ocupa pierde las propias
+const techFor = (f, k) => { const T = TECH[k], pb = F[f] && F[f].pid; if (T.pb) return T.pb === pb; return !T.only || (T.only === f && !pb); };
 const techN = f => Object.keys((state.factions[f] && state.factions[f].tech) || {}).length;
 const has = (f, k) => !!(state.factions[f] && state.factions[f].tech && state.factions[f].tech[k]);
 function techState(f, k) {
@@ -869,7 +1124,7 @@ function techState(f, k) {
 }
 function startResearch(f, k) {
   const fs = state.factions[f]; if (!canStudy(fs) || busyCat(fs, k) || techState(f, k) !== 'libre' || !afford(fs.res, techCost(f, k))) return false;
-  pay(fs.res, techCost(f, k)); const t = techTime(f, k); fs[fs.study ? 'study2' : 'study'] = { k, left: t, total: t }; return true;
+  pay(fs.res, techCost(f, k)); const t = techTime(f, k); fs[!fs.study ? 'study' : !fs.study2 ? 'study2' : 'study3'] = { k, left: t, total: t }; return true;
 }
 // Consejo del erudito: qué investigar ahora según la situación del reino
 function techAdvice(f) {
@@ -892,6 +1147,9 @@ function techAdvice(f) {
   if (building >= 2) add('mamp', 2.2, 'estás construyendo mucho: obras más rápidas y baratas');
   if (coastal && noFront) { add('naves', 3, 'no tienes frontera por tierra: el mar es tu camino'); add('embarque', 3, 'sin frontera por tierra, tus tropas podrán cruzar el mar'); }
   if (mine.length >= 10) add('caminos', 1.8, 'tu reino es grande: ejércitos más rápidos');
+  // edificios que ya llegaron al nivel que permite tu investigación (solo en la sugerencia al jugador: en la IA alejaba las investigaciones militares y bajaba las batallas ~25 % en el simulador)
+  const stuck = {}; if (isHuman(f)) for (const p of mine) for (const b in LVL_TECH) { const t = lvlTech(f, b, bLvl(p, b) + 1); if (t && bLvl(p, b) > 0 && (!BLD[b].city || isCity(p))) stuck[t] = (stuck[t] || 0) + 1; }
+  for (const t in stuck) add(t, Math.min(3, 1.5 + 0.3 * stuck[t]), 'tus edificios ya no pueden subir de nivel sin ella');
   for (const k of opts) if (TECH[k].only) add(k, TECH[k].tier === 1 ? 2.2 : 2.8, 'es la investigación única de tu reino: un beneficio que nadie más tiene');
   if (army > 250) add('intend', 2, 'tienes un ejército grande: menos mantenimiento');
   if (army > 200) add('levas', 1.6, 'reclutas mucho: reclutamiento más rápido');
@@ -901,9 +1159,10 @@ function techAdvice(f) {
 function stepResearch(dt) {
   for (const f of FIDS) {
     const fs = state.factions[f]; if (!fs.alive) continue;
-    for (const sl of ['study', 'study2']) { if (!fs[sl]) continue;
+    for (const sl of ['study', 'study2', 'study3']) { if (!fs[sl]) continue;
     fs[sl].left -= dt * (hasWonder(f, 'biblio') ? 1.35 : 1);
-    if (fs[sl].left <= 0) { const k = fs[sl].k; fs.tech[k] = true; (fs.techT = fs.techT || {})[k] = state.time; fs[sl] = null; if (sl === 'study' && fs.study2) { fs.study = fs.study2; fs.study2 = null; } if (isHuman(f)) { const nx = techAdvice(f); addLog(`Investigación terminada: ${TECH[k].n}. ${TECH[k].d}.${nx ? ` Sugerencia: sigue con ${TECH[nx.k].n}.` : ''}`, 'good', f); } } }
+    if (fs[sl].left <= 0) { const k = fs[sl].k; fs.tech[k] = true; (fs.techT = fs.techT || {})[k] = state.time; fs[sl] = null; if (isHuman(f)) { const nx = techAdvice(f); addLog(`Investigación terminada: ${TECH[k].n}. ${TECH[k].d}.${nx ? ` Sugerencia: sigue con ${TECH[nx.k].n}.` : ''}`, 'good', f); } } }
+    if (!fs.study || (!fs.study2 && fs.study3)) { const L = studies(fs); fs.study = L[0] || null; fs.study2 = L[1] || null; fs.study3 = L[2] || null; }
   }
 }
 function aiResearch(f) {
@@ -920,17 +1179,24 @@ function statOf(t, stat, f) {
   let v = U[t][stat];
   if (RACE(f) === 'thalyr' && t === 'arq' && stat === 'atk') v = 5;
   if (RACE(f) === 'durn' && t === 'lan' && stat === 'def') v = 6;
+  if (RACE(f) === 'troll' && t === 'lan' && stat === 'atk') v = 5;
+  if (RACE(f) === 'gnomo') { if (t === 'bal' && stat === 'atk') v += 1; if (stat === 'def' && !isShip(t)) v = Math.max(1, v - 1); }
+  if (RACE(f) === 'hada' && stat === 'def') v *= 0.8;
+  if (RACE(f) === 'centauro' && t === 'amo' && stat === 'atk') v += 1;
+  if (RACE(f) === 'triton' && t === 'lan' && stat === 'def') v = 6;
   if (f && state && state.factions[f]) {
-    if (t === 'lan' && stat === 'def' && has(f, 'picas')) v += 1;
-    if (t === 'arq' && stat === 'atk' && has(f, 'arco')) v += 1;
-    if (t === 'cab' && stat === 'atk' && has(f, 'herr')) v += 1;
-    if (t === 'gal' && stat === 'atk' && has(f, 'naves')) v += 1;
+    if (t === 'lan' && has(f, 'picas')) v += stat === 'def' ? 2 : 1;
+    if (t === 'arq' && stat === 'atk' && has(f, 'arco')) v += 2;
+    if (t === 'cab' && stat === 'atk' && has(f, 'herr')) v += 2;
+    if (t === 'gal' && stat === 'atk' && has(f, 'naves')) v += 2;
     if (t === 'cab' && has(f, 'u_cab')) v += stat === 'atk' ? 2 : 1;
     if (t === 'arq' && has(f, 'u_nieb')) v += stat === 'atk' ? 3 : 1;
     if (t === 'lan' && has(f, 'u_mart')) v += 2;
     if (t === 'gal' && stat === 'atk' && has(f, 'u_cors')) v += 2;
-    if (has(f, 'veter')) v *= 1.15;
+    if (has(f, 'veter')) v *= 1.25;
     if (has(f, 'u_ecli')) v *= 1.2;
+    if (stat === 'atk' && (t === 'cab' || t === 'amo' || t === 'cpe') && has(f, 'u_ceest')) v += 3;
+    if (RACE(f) === 'gigante') v *= 1.5;
   }
   return v;
 }
@@ -953,10 +1219,11 @@ function defMult(q, f = q.owner) {
   if (q.sea) return 1;
   if (f !== q.owner) return m; // defender fuera de su tierra: solo terreno
   if (RACE(q.owner) === 'thalyr' && q.terrain === 'bosque') m *= 1.25;
-  m *= 1 + (RACE(q.owner) === 'durn' ? 0.27 : 0.18) * q.b.muro * (q.b.muro && hasWonder(q.owner, 'bastion') ? 1.25 : 1) * (has(q.owner, 'u_runa') ? 1.5 : 1);
+  m *= 1 + (RACE(q.owner) === 'durn' ? 0.27 : RACE(q.owner) === 'hada' ? 0.126 : 0.18) * q.b.muro * (q.b.muro && hasWonder(q.owner, 'bastion') ? 1.25 : 1) * (has(q.owner, 'u_runa') ? 1.5 : 1);
   if (has(q.owner, 'u_velo')) m *= 1.35;
+  if (q.coast && has(q.owner, 'u_timar')) m *= 1.4;
   if (q.b.muro) m *= 1 + 0.1 * wallLinks(q);
-  if (q.capital) m *= 1.15;
+  if (q.capital) m *= 1.15 * (capTagOf(q.owner) === 'fortaleza' ? 1.3 : 1);
   if (q.b.supermuro) m *= 1.6;
   if (q.trait === 'santuario') m *= 1.15;
   return m;
@@ -969,7 +1236,7 @@ function visibleSet(f) {
   const fr = friendsOf(f), vis = new Uint8Array(GEO.adj.length), q = [];
   const seed = (id, r) => { if (id == null || id < 0) return; if (vis[id] < r + 1) { vis[id] = r + 1; q.push(id); } };
   for (const p of state.provs) if (fr.includes(p.owner)) seed(p.id, p.b.atalaya ? ATALAYA_R : p.capital ? 2 : 1);
-  for (const a of state.armies) if (fr.includes(a.f)) { const vr = Math.max(1, ...UT.filter(k => U[k].vision && a.u[k] > 0.01).map(k => U[k].vision)); seed(a.at !== null ? a.at : a.to, vr); if (a.at === null) seed(a.from, 1); }
+  for (const a of state.armies) if (fr.includes(a.f)) { const vr = Math.max(1, ...UT.filter(k => U[k].vision && a.u[k] > 0.01).map(k => U[k].vision + (k === 'exp' && RACE(a.f) === 'hada' ? 2 : 0))); seed(a.at !== null ? a.at : a.to, vr); if (a.at === null) seed(a.from, 1); }
   for (let i = 0; i < q.length; i++) { const id = q[i], r = vis[id] - 1; if (r <= 0) continue; for (const n of GEO.adj[id]) if (vis[n] < r) { vis[n] = r; q.push(n); } }
   return vis;
 }
@@ -983,7 +1250,7 @@ function engAt(pid, f) { let n = 0; for (const a of state.armies) if (a.at === p
 // velocidad del asedio: las máquinas abren brecha, el grano y el suministro la sostienen
 function siegeRate(p, f) {
   const eng = engAt(p.id, f), walled = p.b.muro > 0 || !!p.b.supermuro;
-  let r = walled ? 1 + 0.6 * eng : 1 + 0.15 * eng, sup = 'ok';
+  let r = (walled ? 1 + 0.6 * eng : 1 + 0.15 * eng) * (RACE(f) === 'gigante' ? (has(f, 'u_giav') ? 2 : 1.5) : 1), sup = 'ok';
   if (f !== 'neutral' && f !== 'umbral') {
     const H = OWN_HOPS[f]; if (H && (H[p.id] ?? 99) > 2) { r *= 0.6; sup = 'lejos'; }
     if (state.factions[f].res.grano <= 0.5) { r *= 0.35; sup = 'hambre'; }
@@ -1043,16 +1310,21 @@ function applyDamage(list, lost, sea = false) {
   let ks = grp.filter(k => s[k] > 0.01); if (!ks.length) ks = UT;
   const tot = ks.reduce((t, k) => t + s[k], 0); if (tot <= 0) return;
   const fr = Math.min(1, lost / tot);
-  for (const a of list) { const h = healOf(a); for (const k of ks) a.u[k] = Math.max(0, a.u[k] * (1 - fr * h)); }
+  for (const a of list) {
+    const tr = RACE(a.f) === 'troll', h = healOf(a) * (tr && a.at != null && has(a.f, 'u_trpi') && P(a.at).owner === a.f ? 0.85 : 1);
+    for (const k of ks) { const d = Math.min(a.u[k], a.u[k] * fr * h); a.u[k] -= d; if (tr && !sea && d > 0 && !isShip(k)) { (a.reg || (a.reg = {}))[k] = (a.reg[k] || 0) + d; a.regT = state.time; } }
+  }
   return tot * fr; // bajas causadas
 }
-const armySpeed = a => { const ks = LANDU.filter(k => a.u[k] > 0.01); return (ks.length ? Math.min(...ks.map(k => U[k].spd), 1.7) : 1) * (a.eng ? 0.8 : 1); };
+const armySpeed = a => { const ks = LANDU.filter(k => a.u[k] > 0.01); return (ks.length ? Math.min(...ks.map(k => U[k].spd), 1.7) : 1) * (a.eng ? 0.8 : 1) * (RACE(a.f) === 'hada' ? 1.2 : RACE(a.f) === 'gigante' && !has(a.f, 'u_giav') ? 0.8 : RACE(a.f) === 'triton' ? 0.85 : 1); };
+// exploradoras aladas de las hadas: si marchan solas, bosques y montañas no las frenan
+const terSpd = (a, B) => { const s = B.terrain === 'nieve' && RACE(a.f) === 'gigante' ? 1 : TER[B.terrain].spd; if (B.terrain === 'llanura' && RACE(a.f) === 'centauro') return s * 1.3; return s < 1 && RACE(a.f) === 'hada' && a.u.exp > 0.01 && LANDU.every(k => k === 'exp' || !(a.u[k] > 0.01)) ? 1 : s; };
 function seaSpeed(a) {
   const ks = SHIPU.filter(k => a.u[k] > 0.01), v = ks.length ? Math.min(...ks.map(k => U[k].spd)) : EMB_SPD;
-  return (landN(a.u) > capOf(a.u) + 0.01 ? Math.min(v, EMB_SPD) : v) * (has(a.f, 'naves') ? 1.2 : 1) * (has(a.f, 'u_mare') ? 1.4 : 1);
+  return (RACE(a.f) === 'triton' && landN(a.u) >= 0.5 ? Math.min(v === EMB_SPD ? TRITON_SPD : v, TRITON_SPD) : landN(a.u) > capOf(a.u) + 0.01 ? Math.min(v, EMB_SPD) : v) * (has(a.f, 'naves') ? 1.2 : 1) * (has(a.f, 'u_mare') ? 1.4 : 1);
 }
 // ¿puede este ejército hacerse a la mar? con transportes suficientes, o con la investigación Embarque
-function canSail(f, u) { const L = landN(u), S = shipN(u); if (S >= 0.5 && L <= capOf(u) + 0.01) return true; return L >= 0.5 && has(f, 'embarque'); }
+function canSail(f, u) { const L = landN(u), S = shipN(u); if (S >= 0.5 && L <= capOf(u) + 0.01) return true; return L >= 0.5 && (has(f, 'embarque') || RACE(f) === 'triton'); }
 function canEnter(f, u, q) {
   if (q.sea) return canSail(f, u);
   if (!passable(f, q)) return false;
@@ -1065,11 +1337,11 @@ const armiesAt = id => state.armies.filter(a => a.at === id);
 // Con la investigación Embarque y sin barcos se puede salir desde cualquier costa; desembarcar se puede en cualquier playa.
 const hasYard = (f, p) => !p.sea && ((p.b.puerto || 0) > 0 || !!p.b.superastillero) && (p.owner === f || rel(f, p.owner).st === 'alianza');
 const boardsShips = u => landN(u) >= 0.5 && shipN(u) >= 0.5;
-const embarkOK = (f, u, A, B) => A.sea || !B.sea || !boardsShips(u) || hasYard(f, A);
+const embarkOK = (f, u, A, B) => A.sea || !B.sea || !boardsShips(u) || RACE(f) === 'triton' || hasYard(f, A); // los tritones se tiran al agua desde cualquier costa
 
 // ---------- Movimiento ----------
 const LAND1 = { lan: 1, arq: 0, cab: 0, gua: 0, tra: 0, gal: 0, nav: 0, lev: 0 };
-function findPath(f, start, dest, u = LAND1) {
+function findPath(f, start, dest, u = LAND1, free = false) {
   if (start === dest) return [];
   // camino más rápido (Dijkstra por tiempo de marcha): prefiere caminos y terreno llano
   const prev = new Map([[start, -1]]), cost = new Map([[start, 0]]), done = new Set(), h = [[0, start]];
@@ -1078,13 +1350,13 @@ function findPath(f, start, dest, u = LAND1) {
   while (h.length) {
     const [c0, id] = pop(); if (done.has(id)) continue; done.add(id);
     if (id === dest) { const path = []; let c = id; while (c !== start) { path.unshift(c); c = prev.get(c); } return path; }
-    if (id !== start) { const pi = P(id); if (canAttack(f, pi) && armiesAt(id).some(a => a.f === pi.owner || a.f === 'neutral')) continue; } // no se atraviesa una provincia hostil defendida (pero sí puede ser destino)
+    if (id !== start && !free) { const pi = P(id); if (canAttack(f, pi) && armiesAt(id).some(a => a.f === pi.owner || a.f === 'neutral')) continue; } // no se atraviesa una provincia hostil defendida (pero sí puede ser destino)
     const A = P(id);
     for (const n of GEO.adj[id]) {
       if (done.has(n)) continue;
       const pr = P(n); if (!canEnter(f, u, pr) || !embarkOK(f, u, A, pr)) continue;
       const sp = A.sea || pr.sea ? 1.1 : TER[pr.terrain].spd * (pr.trait === 'pantano' ? 0.7 : 1) * (onRoad(id, n) ? ROAD_SPD : 1);
-      const c = c0 + Math.hypot(pr.x - A.x, pr.y - A.y) / sp + 1e-3;
+      const c = c0 + pdist(A, pr) / sp + 1e-3;
       if (c < (cost.get(n) ?? 1e18)) { cost.set(n, c); prev.set(n, id); push([c, n]); }
     }
   }
@@ -1171,8 +1443,10 @@ function armyPos(a) {
     return [p.x + Math.cos(ang) * r, p.y + 15 + Math.sin(ang) * r * 0.75];
   }
   const A = P(a.from), B = P(a.to);
+  if ((A.sea || B.sea) && typeof seaPos === 'function') { const q = seaPos(a.from, a.to, a.prog); if (q) return q; } // por mar se navega solo por el agua (Emiliano 2026-12-12)
   if (typeof roadPos === 'function') { const q = roadPos(a.from, a.to, a.prog); if (q) return q; } // por camino se marcha sobre su trazado (Emiliano 2026-12-09)
-  return [A.x + (B.x - A.x) * a.prog, A.y + 15 + (B.y - A.y) * a.prog];
+  if (typeof landPos === 'function') { const q = landPos(a.from, a.to, a.prog); if (q) return q; } // fuera de camino se rodean las montañas (Emiliano 2026-12-14)
+  return [A.x + wdx(B.x - A.x) * a.prog, A.y + 15 + (B.y - A.y) * a.prog];
 }
 
 // ---------- Simulación ----------
@@ -1204,14 +1478,14 @@ function retreat(a) {
   if (a.meet) { const b = state.armies.find(x => x.id === a.meet); if (b) b.meet = null; a.meet = null; [a.from, a.to] = [a.to, a.from]; a.prog = 1 - a.prog; a.path = []; }
   else { const t = retreatTarget(a); if (t < 0) return false; a.path = [t]; a.emb = null; depart(a); }
   a.ord = []; a.noMeet = state.time + 3;
-  if (hot) { for (const k of UT) a.u[k] *= 0.9; a.mor = Math.max(0.3, (a.mor ?? 1) - 0.2); }
+  if (hot) { if (!has(a.f, 'u_trfu')) for (const k of UT) a.u[k] *= RACE(a.f) === 'centauro' ? 0.95 : 0.9; a.mor = Math.max(0.3, (a.mor ?? 1) - 0.2); }
   return true;
 }
 // red de caminos (Emiliano 2026-12-08): cada ciudad se une con las 2 más cercanas por tierra (hasta 5 provincias); por camino se marcha un 50 % más rápido
 let ROADE = { sig: '', m: new Map(), pairs: [] }, ROADV = 0; // ROADV sube cuando cambia un dueño o una relación: así no se recalcula la firma en cada consulta
 // los caminos unen ciudades propias o de aliados; una ciudad conquistada tarda 2 días en hacer los suyos (p.roadAt)
 const hasRoad = p => isCity(p) && p.owner !== 'neutral' && !(p.roadAt > state.time);
-const roadLink = (a, b) => a === b || rel(a, b).st === 'alianza';
+const roadLink = (a, b) => a === b || (rel(a, b) || {}).st === 'alianza'; // un reino fuera de la partida no tiene relación
 function roadEdges() {
   if (ROADE.t === state.time && ROADE.st === state && ROADE.v === ROADV) return ROADE.m;
   const cs = state.provs.filter(p => !p.sea && p.id < NL && hasRoad(p)), own = [...new Set(cs.map(p => p.owner))].sort();
@@ -1242,8 +1516,8 @@ function stepMove(dt) {
       }
       continue;
     }
-    const A = P(a.from), B = P(a.to), L = Math.hypot(B.x - A.x, B.y - A.y) || 1;
-    const v = A.sea || B.sea ? MARCH * seaSpeed(a) : MARCH * armySpeed(a) * TER[B.terrain].spd * (B.trait === 'pantano' ? 0.7 : 1) * (has(a.f, 'caminos') ? 1.15 : 1) * (onRoad(a.from, a.to) ? ROAD_SPD : 1) * (has(a.f, 'u_send') ? (B.terrain === 'bosque' ? 1.5 : 1.25) : 1);
+    const A = P(a.from), B = P(a.to), L = pdist(A, B) || 1;
+    const v = A.sea || B.sea ? MARCH * seaSpeed(a) : MARCH * armySpeed(a) * terSpd(a, B) * (B.trait === 'pantano' ? 0.7 : 1) * (has(a.f, 'caminos') ? 1.25 : 1) * (onRoad(a.from, a.to) ? ROAD_SPD : 1) * (has(a.f, 'u_send') ? (B.terrain === 'bosque' ? 1.5 : 1.25) : 1);
     a.prog += v * dt / L;
     if (!B.sea && wallBlocks(a.f, B, a.from)) { if (a.prog >= WALL_STOP) { a.prog = WALL_STOP; a.atWall = B.id; } continue; } // frenado ante la muralla
     a.atWall = null;
@@ -1269,11 +1543,14 @@ function calcHops() {
 const capOfF = f => state.provs.find(p => p.capital && p.owner === f && SEEDS[p.id][4] === f) || state.provs.find(p => p.capital && p.owner === f);
 function stepMorale(dt) {
   for (const a of state.armies) {
+    // trolls: un día sin pelear y vuelve el 25 % de las bajas (50 % con Furia de Grumvald)
+    if (a.reg && state.time - a.regT >= 24) { const r = has(a.f, 'u_trfu') ? 0.5 : 0.25; for (const k in a.reg) if (a.u[k] != null) a.u[k] += a.reg[k] * r; a.reg = null; state.dirty = true; }
     if (a.f === 'neutral' || a.f === 'umbral') { a.mor = 1; continue; }
     if (a.mor == null) a.mor = 1;
+    if (isHuman(a.f) && !(state.fx && state.fx[a.f]) && count(a.u) >= 100) (state.fx || (state.fx = {}))[a.f] = 1; // hazaña de los trolls
     const id = a.at !== null ? a.at : a.to, H = OWN_HOPS[a.f]; if (!H) continue;
     const hops = H[id] ?? 99, cap = capOfF(a.f), [x, y] = armyPos(a);
-    const far = cap ? Math.hypot(x - cap.x, y - cap.y) : 0;
+    const far = cap ? Math.hypot(wdx(x - cap.x), y - cap.y) : 0;
     let d = 0;
     if (hops === 0) d = 0.05;                 // en tierra propia: se recupera
     else if (hops <= 2) d = 0;                // junto a la frontera: aguanta
@@ -1300,11 +1577,12 @@ function stepCombat(dt) {
       const uA = sumU(A), uB = sumU(B);
       // quien es dueño de la provincia defiende con su bonus
       const sea = !!p.sea;
-      const sA = (fa === p.owner ? power(uA, uB, 'def', fa) * defMult(p) : power(uA, uB, 'atk', fa, sea) * (fb === p.owner ? 1 : defMult(p, fa) * 0.5 + 0.5)) * vetOf(A);
-      const sB = (fb === p.owner ? power(uB, uA, 'def', fb) * defMult(p) : power(uB, uA, 'atk', fb, sea) * (fa === p.owner ? 1 : defMult(p, fb) * 0.5 + 0.5)) * vetOf(B);
+      if (!p.battle || state.time - p.battle > 6) { if (has(fa, 'u_haen')) for (const a of B) a.mor = Math.max(0.3, (a.mor ?? 1) - 0.25); if (has(fb, 'u_haen')) for (const a of A) a.mor = Math.max(0.3, (a.mor ?? 1) - 0.25); }
+      const sA = (fa === p.owner ? power(uA, uB, 'def', fa) * defMult(p) : power(uA, uB, 'atk', fa, sea) * (fb === p.owner ? 1 : defMult(p, fa) * 0.5 + 0.5)) * vetOf(A) * (RACE(fa) === 'triton' && !p.coast && !sea ? 0.8 : 1);
+      const sB = (fb === p.owner ? power(uB, uA, 'def', fb) * defMult(p) : power(uB, uA, 'atk', fb, sea) * (fa === p.owner ? 1 : defMult(p, fb) * 0.5 + 0.5)) * vetOf(B) * (RACE(fb) === 'triton' && !p.coast && !sea ? 0.8 : 1);
       const K = 0.065 * dt * rnd(0.85, 1.15), mA = 0.4 + 0.6 * moraleOf(A), mB = 0.4 + 0.6 * moraleOf(B);
       const eA = fa !== p.owner && p.b.muro ? 1 + 0.1 * engAt(pid, fa) * (has(fa, 'u_mart') ? 2 : 1) : 1, eB = fb !== p.owner && p.b.muro ? 1 + 0.1 * engAt(pid, fb) * (has(fb, 'u_mart') ? 2 : 1) : 1;
-      const kB = applyDamage(B, sA * mA * eA * K, sea), kA = applyDamage(A, sB * mB * eB * K, sea); giveXp(A, kB); giveXp(B, kA);
+      const kB = applyDamage(B, sA * mA * eA * K, sea), kA = applyDamage(A, sB * mB * eB * K, sea); giveXp(A, kB); giveXp(B, kA); if (state.obj) { objKill(fa, fb, kB); objKill(fb, fa, kA); }
       fought = true;
       battleTick('p' + pid, p, fa, fb, (kA || 0) + (kB || 0), count(uA) + count(uB), p.x, p.y, false, A.concat(B));
       if (!p.battle || state.time - p.battle > 6) {
@@ -1321,11 +1599,12 @@ function stepCombat(dt) {
       const A = list.filter(a => a.f === att), uA = sumU(A), K = 0.065 * dt * rnd(0.85, 1.15);
       const sA = power(uA, null, 'atk', att, false) * vetOf(A) * (0.4 + 0.6 * moraleOf(A)) * (p.b.muro ? 1 + 0.1 * engAt(pid, att) : 1);
       const kA = applyDamage(A, garOf(p) * GAR_ATK * defMult(p) * K) || 0, kG = Math.min(p.gar, sA * K / GAR_DEF);
-      p.gar = Math.max(0, garOf(p) - kG); giveXp(A, kG); p.siege = null;
+      p.gar = Math.max(0, garOf(p) - kG); giveXp(A, kG); if (state.obj) objKill(att, p.owner, kG); p.siege = null;
       battleTick('p' + pid, p, att, p.owner, kA + kG, count(uA) + garOf(p), p.x, p.y, false, A);
       if (!p.battle || state.time - p.battle > 6) addLog(`La milicia de ${p.name} resiste a ${fname(att)}.`, 'me', [att, p.owner]);
       p.battle = state.time; continue;
     }
+    if ((!p.siege || p.siege.f !== att) && p.capital && isHuman(p.owner)) { const X = state.fx2 || (state.fx2 = {}); X[p.owner] = (X[p.owner] || 0) + 1; } // hazaña de los gigantes
     if (!p.siege || p.siege.f !== att) { const sl = siegeBase(p, att); p.siege = { f: att, left: sl, total: sl }; }
     const sr = siegeRate(p, att); p.siege.sup = sr.sup; p.siege.eng = sr.eng; p.siege.r = sr.r;
     p.siege.left -= dt * sr.r;
@@ -1341,8 +1620,9 @@ function stepCombat(dt) {
     if (!a.meet || done.has(a.id)) continue;
     const b = state.armies.find(x => x.id === a.meet); if (!b) { a.meet = null; continue; }
     done.add(a.id); done.add(b.id);
+    if (a.ench !== b.id) { a.ench = b.id; b.ench = a.id; if (has(a.f, 'u_haen')) b.mor = Math.max(0.3, (b.mor ?? 1) - 0.25); if (has(b.f, 'u_haen')) a.mor = Math.max(0.3, (a.mor ?? 1) - 0.25); }
     const K = 0.065 * dt * rnd(0.85, 1.15), sA = power(a.u, b.u, 'atk', a.f) * vetOf([a]) * (0.4 + 0.6 * (a.mor ?? 1)), sB = power(b.u, a.u, 'atk', b.f) * vetOf([b]) * (0.4 + 0.6 * (b.mor ?? 1));
-    const kB = applyDamage([b], sA * K) || 0, kA = applyDamage([a], sB * K) || 0; giveXp([a], kB); giveXp([b], kA);
+    const kB = applyDamage([b], sA * K) || 0, kA = applyDamage([a], sB * K) || 0; giveXp([a], kB); giveXp([b], kA); if (state.obj) { objKill(a.f, b.f, kB); objKill(b.f, a.f, kA); }
     const A = P(a.from), B = P(a.to), near = (a.from < a.to ? a.prog : 1 - a.prog) < 0.5 ? P(Math.min(a.from, a.to)) : P(Math.max(a.from, a.to));
     const [x, y] = armyPos(a);
     battleTick('m' + Math.min(a.id, b.id) + '-' + Math.max(a.id, b.id), near.sea ? (A.sea ? B : A) : near, a.f, b.f, kA + kB, count(a.u) + count(b.u), x, y, true, [a, b]);
@@ -1395,8 +1675,14 @@ function capture(p, f) {
   }
   const old = p.owner; p.owner = f; ROADV++; p.siege = null; p.queue = []; p.pop = Math.max(1, (p.pop ?? popInit(p)) * 0.75); p.b.muro = Math.max(0, p.b.muro - 1); p.wallDmg = wallMax(p); p.breach = p.b.muro > 0; p.b.prod = Math.max(0, p.b.prod - 1); state.dirty = true;
   if (isCity(p) && old !== 'neutral') { p.roadAt = state.time + 48; if (isHuman(f)) addLog(`Construyendo los caminos de ${p.name}: 2 días antes de cualquier otra obra.`, '', f); }
-  addLog(`${F[f].name} toma ${p.name}${old === 'neutral' ? '' : ' de ' + F[old].name}.`, '', { [f]: 'good', [old]: 'bad' }); sagaEvent('take', f, old, p);
+  addLog(`${F[f].name} toma ${p.name}${old === 'neutral' ? '' : ' de ' + F[old].name}.`, '', { [f]: 'good', [old]: 'bad' }); sagaEvent('take', f, old, p); objTake(f, old);
   if (p.capital && old !== 'neutral') addLog(`¡Cae la capital ${p.name}! El estandarte de ${F[old].name} arde.`, 'me', { [f]: 'good', [old]: 'bad' });
+  delete p.conq;
+  if (isCity(p)) {
+    conqDamage(p);
+    if (isHuman(f)) { p.conq = { f, until: state.time + conqWin() }; addLog(`${p.name}: elige Capturar, Saquear o Arrasar.`, 'me', f); }
+    else conqDo(p, f, aiConq(p, f));
+  }
 }
 function mergeIdle() {
   const seen = new Map();
@@ -1409,11 +1695,25 @@ function mergeIdle() {
   }
   if (state.armies.some(a => a.merged)) { state.armies = state.armies.filter(a => !a.merged || count(a.u) > 0); state.mergedFlag = true; }
 }
+// ingresos de todos los reinos en una sola pasada por las provincias (antes una pasada por reino en cada paso)
+// tope de almacén por recurso (Emiliano 2026-12-10): 3.000 + 1.000 por ciudad + 1.000 por nivel de Almacenes; lo que pasa del tope se pierde de a poco (la mitad del exceso por hora)
+const STORE_BASE = 3000, STORE_PER_CITY = 1000, STORE_PER_LVL = 1000;
+const resCap = f => { if (f === 'umbral' || f === 'neutral') return 1e9; let n = 0, l = 0; for (const p of state.provs) if (p.owner === f && isCity(p)) { n++; l += p.b.almacen || 0; } return STORE_BASE + STORE_PER_CITY * n + STORE_PER_LVL * l; };
+const resFull = f => { const fs = state.factions[f], c = resCap(f); let m = 0; for (const k of RES) m = Math.max(m, fs.res[k] / c); return m; };
+function incomeAll() {
+  const out = {}, pi = paceOf().inc;
+  for (const f of FIDS) out[f] = { grano: 0, madera: 0, hierro: 0, oro: 0, piedra: 0 };
+  for (const p of state.provs) { const o = out[p.owner]; if (!o) continue; const pr = provProd(p); for (const k of RES) o[k] += pr[k] * pi; }
+  for (const f of FIDS) { const o = out[f]; o.grano -= upkeepOf(f); if (f !== 'umbral') o.oro += roadGold(f) * pi; }
+  return out;
+}
 function stepEconomy(dt) {
+  if (state.god && state.god.fast && !NET && typeof godCan === 'function' && godCan()) godFast();
+  const INC = incomeAll();
   for (const f of FIDS) {
     const fs = state.factions[f]; if (!fs.alive) continue;
-    const inc = income(f);
-    for (const k of RES) fs.res[k] += inc[k] * dt / 6;
+    const inc = INC[f], cap = resCap(f);
+    for (const k of RES) { fs.res[k] += inc[k] * dt / 6; if (fs.res[k] > cap) fs.res[k] = Math.max(cap, fs.res[k] - (fs.res[k] - cap) * 0.5 * dt); }
     if (fs.res.grano < 0) {
       fs.res.grano = 0;
       for (const a of state.armies) if (a.f === f) for (const k of UT) a.u[k] *= 1 - 0.03 * dt;
@@ -1438,9 +1738,11 @@ function stepEconomy(dt) {
         if (isHuman(p.owner)) addLog(`${q.n} ${U[q.t].n.toLowerCase()} ${isShip(q.t) ? 'botados' : 'listos'} en ${p.name}.`, 'good', p.owner);
       } else {
         p.queue.shift();
-        if (q.k === 'ciudad') { p.city = true; p.pop = Math.max(p.pop, CITY_POP); p.b.muro = Math.max(1, p.b.muro); } else if (BLD[q.k].max === 1) p.b[q.k] = 1; else p.b[q.k] = (p.b[q.k] || 0) + 1;
+        if (q.rep) { p.b[q.k] = Math.max(p.b[q.k] || 0, q.rep); if (p.dmg) { delete p.dmg[q.k]; if (!Object.keys(p.dmg).length) delete p.dmg; } }
+        else if (q.k === 'ciudad') { p.city = true; p.pop = Math.max(p.pop, CITY_POP); p.b.muro = Math.max(1, p.b.muro); } else if (BLD[q.k].max === 1) p.b[q.k] = 1; else p.b[q.k] = (p.b[q.k] || 0) + 1;
         if (BLD[q.k] && BLD[q.k].capSuper && isHuman(p.owner)) addLog(`¡${BLD[q.k].n} terminado en ${p.name}!`, 'good', p.owner);
         else if (BLD[q.k] && BLD[q.k].wonder) { addLog(`¡${F[p.owner].name} termina una maravilla en ${p.name}: ${BLD[q.k].n}!`, 'me', { [p.owner]: 'good' }); sagaEvent('wonder', p.owner, null, `${BLD[q.k].n} en ${p.name}`); }
+        else if (q.rep && isHuman(p.owner)) addLog(`Reparado en ${p.name}: ${BLD[q.k].n.toLowerCase()}${BLD[q.k].max > 1 ? ' nivel ' + p.b[q.k] : ''}.`, 'good', p.owner);
         else if (isHuman(p.owner)) addLog(q.k === 'ciudad' ? `${p.name} ya es una ciudad.` : `Obra terminada en ${p.name}: ${BLD[q.k].n.toLowerCase()}${BLD[q.k].max > 1 ? ' nivel ' + p.b[q.k] : ''}.`, 'good', p.owner);
       }
       state.dirty = true;
@@ -1448,13 +1750,13 @@ function stepEconomy(dt) {
   }
 }
 function umbralSpawn() {
-  if (!state.factions.umbral.alive || day() < 2) return;
+  if (!state.factions.umbral.alive || day() < 2 || tutHold()) return;
   const mine = owned('umbral'); if (!mine.length) return;
   const cap = mine.find(p => p.id === UMBRAL_CAP) || mine[Math.floor(Math.random() * mine.length)];
   const d = day(); const u = { lan: Math.min(6, 2 + Math.floor(d / 4)), arq: Math.min(4, 1 + Math.floor(d / 6)), cab: Math.min(2, Math.floor(d / 10)) };
   let a = state.armies.find(x => x.at === cap.id && x.f === 'umbral' && !x.path.length && count(x.u) < armySize('umbral')) || (armyRoom('umbral') ? newArmy('umbral', cap.id, zero()) : null);
   if (!a || troopsOf('umbral') >= troopCap('umbral')) return;
-  for (const k in u) a.u[k] += u[k] * 0.75 * (has('umbral', 'u_ceni') ? 1.5 : 1);
+  for (const k in u) a.u[k] += u[k] * 0.75 * (has('umbral', 'u_ceni') ? 1.5 : 1) * difAI('umbral').umb;
   if (Math.floor(state.time / 8) % 9 === 0) addLog('Presagio: la ceniza oscurece el cielo del este. Umbral reúne más grauls.', 'bad', { umbral: 'me' });
 }
 
@@ -1482,7 +1784,7 @@ function closeBattles() {
     try { rec.story = battleStory(b, rec, p); } catch (e) { rec.story = ''; }
     (state.battles || (state.battles = [])).push(rec); if (state.battles.length > 80) state.battles.shift();
     addLog(`${nm}: ${fname(win)} vence a ${lose.map(fname).join(' y ')}. Caen ${rec.dead} hombres.`, 'me', fs);
-    for (const h of humanList()) if (fs.includes(h)) sagaBattle(h, rec);
+    if (lose.length) for (const h of humanList()) if (fs.includes(h)) sagaBattle(h, rec); // batalla de un solo bando: sin capítulo (antes tiraba error)
   }
 }
 // generales que murieron en la batalla: su ejército desapareció mientras peleaba (saga con arco, 2026-12-09)
@@ -1531,13 +1833,19 @@ const NAMES = {
   thalyr: { m: ['Aelar', 'Caelith', 'Erevan', 'Faelan', 'Ilthar', 'Lorien', 'Saelor', 'Thalion', 'Vaeril'], w: ['Aerith', 'Elanor', 'Ilyra', 'Lirael', 'Naeris', 'Sylwen', 'Thessia'], s: ['Hoja de Niebla', 'del Sauce', 'Arco Silente', 'la Antigua', 'Voz del Bosque', 'Luz Tenue'] },
   durn: { m: ['Bardin', 'Durgan', 'Grimnar', 'Harrek', 'Korvin', 'Thrain', 'Ulfgar', 'Varrak'], w: ['Brunna', 'Dagna', 'Hilda', 'Kara', 'Sigrun'], s: ['Barba de Piedra', 'Martillo Hondo', 'el Forjador', 'Puño de Roca', 'Yunque Viejo'] },
   myrr: { m: ['Corvo', 'Dario', 'Ezio', 'Lucan', 'Marco', 'Renzo', 'Silvio', 'Teodor'], w: ['Alba', 'Livia', 'Marina', 'Nerea', 'Serena', 'Valeria'], s: ['Ojo de Sal', 'el Corsario', 'de las Mareas', 'Vela Negra', 'el Mercader'] },
+  troll: { m: ['Grum', 'Brokk', 'Ugg', 'Morrag', 'Thokk', 'Skarr', 'Hrolg', 'Drub'], w: ['Murga', 'Brakka', 'Ulda', 'Grisha', 'Torva'], s: ['Musgo Viejo', 'Garrote', 'de la Ciénaga', 'Piel de Piedra', 'el Que No Cae'] },
+  gnomo: { m: ['Fizzwick', 'Tobbin', 'Nim', 'Pelloc', 'Gimble', 'Wendle', 'Bix', 'Orrin'], w: ['Tilly', 'Nessa', 'Pipa', 'Brindle', 'Mirri'], s: ['Engranaje', 'del Cobre', 'Llave Fina', 'el Inventor', 'Vapor Alto'] },
+  hada: { m: ['Aerin', 'Lysan', 'Oberin', 'Pell', 'Sorrel', 'Thistle'], w: ['Brisa', 'Titania', 'Lirien', 'Mab', 'Nimue', 'Rocío', 'Selene'], s: ['del Rocío', 'Ala de Lirio', 'Luz de Luna', 'la Brumosa', 'Polen de Oro'] },
+  centauro: { m: ['Kethar', 'Arvash', 'Doran', 'Hesk', 'Toruk', 'Varik', 'Zhan'], w: ['Ayla', 'Senna', 'Tamsa', 'Iska', 'Neva'], s: ['Casco de Trueno', 'de la Estepa', 'Crin Roja', 'Arco Largo', 'el Veloz'] },
+  triton: { m: ['Nerath', 'Coral', 'Thalass', 'Oceanos', 'Pelagio', 'Mareo'], w: ['Nerea', 'Ondina', 'Perla', 'Salacia', 'Thetis'], s: ['de las Profundidades', 'Escama Azul', 'Voz del Abismo', 'Marea Viva', 'Tridente'] },
+  gigante: { m: ['Hrimgar', 'Ymir', 'Thrym', 'Bergel', 'Skadi', 'Jotun', 'Hrung'], w: ['Skadi', 'Gerd', 'Hela', 'Jarnsa', 'Rima'], s: ['Barba de Escarcha', 'el Inmenso', 'Rompehielos', 'del Glaciar', 'Puño de Nieve'] },
   umbral: { m: ['Gharrak', 'Morgul', 'Skarn', 'Vrask', 'Zhul', 'Draven', 'Krull', 'Ozrak', 'Thrask'], w: ['Ashka', 'Vreth', 'Nyx', 'Sorrha', 'Zekka'], s: ['el Ceniciento', 'Sin Rostro', 'de la Brasa', 'Ojo de Ascua', 'el Hambriento', 'Garra Negra'] },
 };
 const pick = l => l[Math.floor(Math.random() * l.length)];
-const FEM_S = { 'el Hambriento': 'la Hambrienta', 'el Firme': 'la Firme', 'el Joven': 'la Joven', 'el Justo': 'la Justa', 'el Viejo': 'la Vieja', 'el Forjador': 'la Forjadora', 'el Corsario': 'la Corsaria', 'el Mercader': 'la Mercader', 'el Ceniciento': 'la Cenicienta' };
+const FEM_S = { 'el Hambriento': 'la Hambrienta', 'el Firme': 'la Firme', 'el Joven': 'la Joven', 'el Justo': 'la Justa', 'el Viejo': 'la Vieja', 'el Forjador': 'la Forjadora', 'el Corsario': 'la Corsaria', 'el Mercader': 'la Mercader', 'el Ceniciento': 'la Cenicienta', 'el Inventor': 'la Inventora', 'el Veloz': 'la Veloz', 'el Inmenso': 'la Inmensa' };
 function personName(f, woman) { const N = NAMES[RACE(f)] || NAMES.marcas; let sn = pick(N.s); if (woman) sn = FEM_S[sn] || sn; const n = pick(woman ? N.w : N.m) + ' ' + sn; if (woman) (state.fem || (state.fem = {}))[n] = 1; return n; }
 const genT = n => state.fem && state.fem[n] ? 'la generala' : 'el general';
-const RULER_T = { marcas: ['rey', 'reina'], thalyr: ['señor', 'señora'], durn: ['gran jefe', 'gran jefa'], myrr: ['dux', 'dogaresa'], umbral: ['caudillo', 'caudilla'] };
+const RULER_T = { marcas: ['rey', 'reina'], thalyr: ['señor', 'señora'], durn: ['gran jefe', 'gran jefa'], myrr: ['dux', 'dogaresa'], umbral: ['caudillo', 'caudilla'], troll: ['jefe de clanes', 'jefa de clanes'], gnomo: ['gran maestre', 'gran maestra'], hada: ['rey hada', 'reina hada'], centauro: ['gran kan', 'gran kana'], triton: ['rey de las mareas', 'reina de las mareas'], gigante: ['jarl', 'jarla'] };
 function chars(f) {
   const C = state.chars || (state.chars = {}); let c = C[f];
   if (!c) { const w = Math.random() < 0.35; c = C[f] = { ruler: { name: personName(f, w), w, since: 0, n: 1 }, dead: [] }; }
@@ -1813,6 +2121,7 @@ function diplomacyTick() {
   const freeLeft = owned('neutral').length;
   state.proposals = state.proposals.filter(p => state.time - p.t < 12);
   const ais = FIDS.filter(f => !isHuman(f) && f !== 'umbral' && state.factions[f].alive);
+  const top = prestigeTop();
   for (const a of ais) {
     for (const b of FIDS) {
       if (b === a || b === 'umbral' || !state.factions[b].alive) continue;
@@ -1823,9 +2132,11 @@ function diplomacyTick() {
         else if (Math.random() < (PA0.peace + persOf(b).peace) / 4) makePeace(a, b);
       } else if (r.st === 'paz' && day() >= (b === pl ? 6 : 4) + persOf(a).calma && dur >= 120 + 48 * persOf(a).calma && borders(a, b)) {
         const PA = persOf(a), late = freeLeft < 12, busyB = FIDS.some(g => g !== a && g !== b && g !== 'umbral' && state.factions[g].alive && rel(b, g).st === 'guerra');
-        let thr = PA.warTh * (late ? 0.8 : 1), pr = 0.035 * PA.agr * (late ? 3 : 1) * (kin(a, b) ? 0.3 : 1) * (b === pl ? 1 : 0.5);
+        let thr = PA.warTh * (late ? 0.8 : 1), pr = 0.035 * PA.agr * (late ? 3 : 1) * (kin(a, b) ? 0.3 : 1) * (b === pl ? difOf().pl : 0.5);
         if (PA.vulture && busyB) { thr *= 0.75; pr *= 3; }
         if (PA.valc && P(VALCORONA).owner === b) { thr *= 0.85; pr *= 2; }
+        if (objFoe(a, b)) { thr *= 0.85; pr *= 2.5; } // persigue su objetivo secreto
+        if (b === top) { thr *= 0.85; pr *= 2; } // al final de la estación de guerra, todos contra el de más prestigio
         const allyAtWar = FIDS.some(g => g !== a && g !== b && state.factions[g].alive && rel(a, g).st === 'alianza' && rel(g, b).st === 'guerra');
         if (PA.joins) pr *= allyAtWar ? 6 : 0.2;
         if (PA.crusade) pr *= 0.4;
@@ -1893,7 +2204,11 @@ function assignPers() {
   return out;
 }
 const persKey = f => f === 'umbral' ? null : ((state.pers || (state.pers = assignPers()))[f] || null);
-function persOf(f) { const k = persKey(f), b = { ...PERS_DEF, ...AI_PERS[f] }; return k ? { ...b, ...ARCH[k], key: k } : b; }
+function persOf(f) {
+  const k = persKey(f), b = { ...PERS_DEF, ...AI_PERS[f] }, o = k ? { ...b, ...ARCH[k], key: k } : b, D = difAI(f);
+  if (D !== DIFS.medio) { o.agr *= D.agr; o.calma *= D.calma; o.ejer *= D.ejer; o.warTh *= D.warTh; }
+  return o;
+}
 const day = () => state.time / 24;
 function aiBuild(f, fs, mine) {
   const P_ = persOf(f), d = day();
@@ -1915,6 +2230,7 @@ function buildOptions(f, p, mine, opts = []) {
     const add = (k, sc) => { const c = buildCost(p, k); if (c) opts.push({ p, k, c, sc: sc * (0.8 + Math.random() * 0.4) }); };
     add('prod', (city ? 3 : 1.6) + dep * 0.8 - p.b.prod * 0.45);
     add('mercado', 2.4 - p.b.mercado * 0.6);
+    { const full = resFull(f); add('almacen', full > 0.75 ? 2.6 - (p.b.almacen || 0) * 0.3 : full > 0.5 ? 1 : 0); }
     add('ciudad', d > 1.5 ? 1.6 + dep * 0.6 : 0);
     add('muro', th >= 5 ? (city ? 2.6 : 1.4) - p.b.muro * 0.4 : (p.capital ? 0.9 - p.b.muro * 0.2 : 0));
     add('cuartel', !p.b.cuartel ? (city && th >= 3 ? 2.2 : th >= 6 ? 1.2 : 0) : (th >= 3 ? 1.3 : 0.5) - p.b.cuartel * 0.2);
@@ -1950,10 +2266,11 @@ const frontier = (p, f) => GEO.adj[p.id].some(n => n < NL && !P(n).sea && P(n).o
 // obras posibles en una provincia en automático, con puntaje (más alto = más urgente)
 function autoOptions(f, p, mine) {
   const d = day(), th = threatOn(p, f), city = isCity(p), dep = DEPOSITS[p.id] ? 1 : 0, fr = frontier(p, f), fx = AUTO_FX[p.autoF] || {}, opts = [];
-  const add = (k, sc) => { if (!BLD[k] || sc <= 0) return; const c = buildCost(p, k); if (!c) return; const m = (BLD[k].wonder ? fx.wonder : fx[k]) || 1; opts.push({ p, k, c, sc: sc * m }); };
+  const add = (k, sc) => { if (!BLD[k] || BLD[k].wonder || sc <= 0) return; /* las maravillas las decide siempre el jugador (Emiliano 2026-12-14) */ const c = buildCost(p, k); if (!c) return; const m = (BLD[k].wonder ? fx.wonder : fx[k]) || 1; opts.push({ p, k, c, sc: sc * m }); };
   const l = k => bLvl(p, k);
   add('prod', (city ? 3 : 2) + dep * 0.8 - l('prod') * 0.3);
   add('mercado', 2.4 - l('mercado') * 0.4);
+  { const full = resFull(f); add('almacen', full > 0.75 ? 2.4 - l('almacen') * 0.3 : full > 0.5 ? 0.9 : 0); }
   add('ciudad', 2.6 + dep * 0.6);
   add('muro', th >= 5 ? (city ? 2.6 : 1.8) - l('muro') * 0.3 : fr ? 1.1 - l('muro') * 0.2 : p.capital ? 1 - l('muro') * 0.2 : 0);
   add('cuartel', !l('cuartel') ? (th >= 3 ? 2.2 : 1.5) : (th >= 3 ? 1.2 : 0.8) - l('cuartel') * 0.15);
@@ -1961,7 +2278,6 @@ function autoOptions(f, p, mine) {
   add('atalaya', fr ? 1 : 0);
   add('hospital', (th >= 3 ? 0.9 : 0.5) - l('hospital') * 0.12);
   if (p.coast) { const yards = mine.filter(q => q.b.puerto).length; add('puerto', (!l('puerto') ? (yards ? 0.3 : 1.8) : 0.6 - l('puerto') * 0.1) + (p.trait === 'puerto' ? 0.8 : 0) + (RACE(f) === 'myrr' ? 0.4 : 0)); }
-  for (const w of WONDERS) add(w, d > 6 ? 1.5 : 0);
   add('supermuro', d > 5 ? 1.4 : 0); add('supercuartel', d > 5 ? 1.3 : 0); add('superastillero', d > 5 && p.coast ? 1.3 : 0);
   return opts;
 }
@@ -2035,7 +2351,7 @@ function autoRecruit(f) {
   for (const p of owned(f)) {
     if (!p.auto || !canRecruit(p, 'lan')) continue;
     const goal = autoGarrison(f, p); if (!goal) continue;
-    const here = state.armies.filter(a => a.f === f && a.at === p.id && !a.path.length), have = here.reduce((s, a) => s + landN(a.u) + (a.u.gua || 0), 0);
+    const here = state.armies.filter(a => a.f === f && a.at === p.id && !a.path.length), have = here.reduce((s, a) => s + landN(a.u), 0);
     const queued = p.queue.reduce((s, q) => s + (q.kind === 'unit' && !isShip(q.t) ? q.n : 0), 0);
     const tag = ` · guarnición ${Math.floor(have)}/${goal}`;
     if (p.autoWhy) p.autoWhy = p.autoWhy.replace(/ · guarnición.*$/, '') + tag; else p.autoWhy = tag.slice(3);
@@ -2070,7 +2386,7 @@ function aiThink(f) {
   // ejército deseado: crece con los días y con la amenaza de los vecinos
   let threat = 0; for (const g of FIDS) if (g !== f && state.factions[g].alive && hostile(f, g) && borders(f, g)) threat = Math.max(threat, strength(g));
   const want = (40 + d * 14 + mine.length * 3) * P_.ejer + threat * 0.7;
-  if (strength(f) + queuedPow(f) < want) {
+  if (!tutHold() && strength(f) + queuedPow(f) < want) {
     const sites = mine.filter(p => canRecruit(p, 'lan')).sort((a, b) => threatOn(b, f) - threatOn(a, f));
     for (const s of sites) {
       if (s.queue.filter(q => q.kind === 'unit').length >= 2) continue;
@@ -2086,7 +2402,7 @@ function aiThink(f) {
   }
   // flota: sin frontera terrestre (o pueblo marino), transportes y alguna galera en el astillero
   const lf = landFront(f, mine), ports = mine.filter(p => p.b.puerto && p.queue.length < 2);
-  if (ports.length && (!lf || RACE(f) === 'myrr' || P_.fleet)) {
+  if (!tutHold() && ports.length && (!lf || RACE(f) === 'myrr' || P_.fleet)) {
     let tra = 0, gal = 0; for (const a of state.armies) if (a.f === f) { tra += a.u.tra; gal += a.u.gal; }
     for (const p of mine) for (const q of p.queue) if (q.kind === 'unit') { if (q.t === 'tra') tra += q.n; if (q.t === 'gal') gal += q.n; }
     const pt = ports[0];
@@ -2137,7 +2453,7 @@ function aiArmies(f) {
           if (canAttack(f, pr)) {
             const D = defenseAt(pr, f) - (claimed.get(n) || 0) * 0.8;
             const need = Math.max(0, D) * care + 3, fr = d === 0 ? frFor(n) : frFor(-1);
-            if (pw * fr > need) { const val = (pr.capital ? V.cap : 1) + (pr.ruin ? 0.5 : 0) + (pr.owner === 'neutral' ? V.neu : 0) + (DEPOSITS[n] ? V.dep : 0) + (n === VALCORONA ? V.valc || 0 : 0) + (pr.owner === 'umbral' ? V.umbral || 0 : 0) + (pr.coast ? V.coast || 0 : 0); const sc = val / (Math.max(0, D) + 5) / (d + 1); if (!best || sc > best.sc) best = { id: n, sc, fr }; }
+            if (pw * fr > need) { const val = (pr.capital ? V.cap : 1) + (pr.ruin ? 0.5 : 0) + (pr.owner === 'neutral' ? V.neu : 0) + (DEPOSITS[n] ? V.dep : 0) + (n === VALCORONA ? V.valc || 0 : 0) + (pr.owner === 'umbral' ? V.umbral || 0 : 0) + (pr.coast ? V.coast || 0 : 0) + objVal(f, pr); const sc = val / (Math.max(0, D) + 5) / (d + 1); if (!best || sc > best.sc) best = { id: n, sc, fr }; }
           } else q.push(n);
         }
       }
@@ -2176,6 +2492,7 @@ function prestige(f) {
   }
   v += 10 * Object.keys(state.factions[f].tech || {}).length;
   v += strength(f) / 8;
+  if (state.opt && state.opt.esc) v += ESC_CAP * Math.max(0, capsHeld(f) - 1); // escaramuza: cada capital ajena vale mucho
   return Math.round(v);
 }
 function ranking() { return FIDS.filter(f => state.factions[f].alive).map(f => ({ f, pts: prestige(f), prov: owned(f).length, caps: state.provs.filter(p => p.capital && p.owner === f).length })).sort((a, b) => b.pts - a.pts); }
@@ -2189,6 +2506,210 @@ function victoryOf(f) {
   if (f === 'umbral' && owned(f).length >= Math.ceil(N * UMBRAL_PCT)) return 'ceniza';
   return null;
 }
+// ---------- Escaramuza (Emiliano 2026-12-20): partida corta de 10 días para terminar en una sentada ----------
+const ESC_DAY = 10, ESC_CAP = 60;
+const isEsc = () => !!(state && state.opt && state.opt.esc);
+// con tutorial o en escaramuza el reloj arranca a ×4: la primera marcha tarda un minuto y no cinco
+const startSpeed = () => (state.tut || isEsc()) ? 4 : 1;
+function quickGame() {
+  if (playing && !NET && state && !state.over) { state.speed = 0; save(); if (window.ONLINE && window.ONLINE.saveNow) window.ONLINE.saveNow(state); }
+  if (NET && window.MP) window.MP.leave();
+  let n = 0; try { n = +(localStorage.getItem('vm_esc_n') || 0); localStorage.setItem('vm_esc_n', String(n + 1)); } catch (e) { }
+  const pool = BASE_FIDS.filter(f => f !== 'umbral'), real = pool[Math.floor(Math.random() * pool.length)];
+  const opt = { fog: false, hidden: false, tut: false, obj: false, mode: 'single', sp: 'real', turnH: TURN_HOURS, pace: 'rapida', dif: n ? (lastDif || 'medio') : 'facil', realms: 4, esc: 1 };
+  rebuildWorld(newSeed(), () => {
+    seedUsed = true; newGame(real, opt, []); state.gid = newGid(); state.speed = 0; VIS = null; visKey = '';
+    showCapPick(real); toast(`Escaramuza con ${F[real].name}`);
+  });
+}
+// ---------- Desafío del día (Emiliano 2026-12-20): el mismo mapa, reino y rivales para todos cada día ----------
+// Reglas de escaramuza (10 días, gana el prestigio). Puntaje = tu prestigio al final. Con cuenta suma al ranking del día
+// y la primera partida terminada de cada día da créditos según la racha (10 a 30). Tabla daily_scores, funciones reto_*.
+const retoDay = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); // hora de Argentina
+function retoCfg(k) {
+  let h = 2166136261; for (const c of 'valdmora-reto-' + k) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+  const r = mulberry32(h >>> 0), pool = BASE_FIDS.filter(f => f !== 'umbral'), f = pool[Math.floor(r() * pool.length)];
+  const types = WORLD_PICK.filter(t => t !== 'globo'), type = types[Math.floor(r() * types.length)], seed = (seedWithLayout(r(), type) | MIX_BIT) >>> 0;
+  const rest = pool.filter(x => x !== f); for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+  return { k, f, type, seed, foes: rest.slice(0, 2), out: rest.slice(2) };
+}
+const retoLocal = () => { try { return JSON.parse(localStorage.getItem('vm_reto') || '{}'); } catch (e) { return {}; } };
+function retoLocalSave(k, score) { const o = retoLocal(); o[k] = Math.max(o[k] || 0, score); const ks = Object.keys(o).sort().slice(-60), n = {}; for (const x of ks) n[x] = o[x]; try { localStorage.setItem('vm_reto', JSON.stringify(n)); } catch (e) { } }
+function retoLocalStreak(k) { const o = retoLocal(); let d = new Date(k + 'T12:00:00Z'), n = 0; if (o[k] == null) d = new Date(d - 864e5); while (o[d.toISOString().slice(0, 10)] != null) { n++; d = new Date(d - 864e5); } return n; }
+const retoCredits = streak => 10 + 5 * Math.min(Math.max(streak, 1) - 1, 4);
+function startReto() {
+  const c = retoCfg(retoDay());
+  if (playing && !NET && state && !state.over) { state.speed = 0; save(); if (window.ONLINE && window.ONLINE.saveNow) window.ONLINE.saveNow(state); }
+  if (NET && window.MP) window.MP.leave();
+  const opt = { fog: false, hidden: false, tut: false, obj: false, mode: 'single', sp: 'real', turnH: TURN_HOURS, pace: 'rapida', dif: 'medio', realms: 4, esc: 1, reto: c.k, outFix: c.out };
+  rebuildWorld(c.seed, () => { seedUsed = true; newGame(c.f, opt, []); state.gid = newGid(); state.speed = 0; VIS = null; visKey = ''; showCapPick(c.f); toast(`Desafío del día: ${F[c.f].name}`); });
+}
+async function retoTop(k) { try { const r = await window.ONLINE.sb.rpc('reto_top', { p_day: k }); return r.error ? null : r.data; } catch (e) { return null; } }
+function retoTopHtml(d) {
+  if (!d) return '<p class="hint">No se pudo cargar el ranking del día.</p>';
+  if (!d.top.length) return '<p class="hint">Todavía nadie terminó el desafío de hoy. ¡Sé el primero!</p>';
+  const av = x => window.ONLINE && window.ONLINE.avaHtml ? window.ONLINE.avaHtml(x.avatar, x.avatar_bg, 'sm') : '';
+  return `<table class="rank"><thead><tr><th>#</th><th>Jugador</th><th>Puntos</th><th></th></tr></thead><tbody>${d.top.map((x, i) => `<tr class="${x.me ? 'me' : ''}"><td>${i + 1}.º</td><td class="rkname">${av(x)}${esc(x.name || 'Anónimo')}</td><td><b>${x.score}</b></td><td>${x.win ? '★' : ''}</td></tr>`).join('')}</tbody></table>${d.mine && d.mine.rank > d.top.length ? `<p class="hint">Vas <b>${d.mine.rank}.º</b> de ${d.total} con ${d.mine.score} puntos.</p>` : ''}`;
+}
+function showReto() {
+  const c = retoCfg(retoDay()), loc = retoLocal()[c.k], user = window.ONLINE && window.ONLINE.user;
+  const ov = subScreen('Desafío del día', `<div class="retopage"><div class="retohead">${PORTRAIT[c.f] ? `<img class="retopic" src="${PORTRAIT[c.f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(c.f)}">${embSvg(c.f)}</span>`}
+    <div><p class="lede">Hoy juegas con <b>${esc(F[c.f].name)}</b> contra ${c.foes.map(f => esc(F[f].name)).join(', ')} y la Hueste de Umbral.</p>
+    <p>${esc(WORLD_N[c.type] || '')} · 10 días · ritmo rápido. Gana el reino con más prestigio; cada capital enemiga suma +${ESC_CAP}. Tu puntaje es tu prestigio al final.</p>
+    <p class="hint">El mismo mapa y los mismos rivales para todos. Cambia cada día a medianoche (hora de Argentina).</p></div></div>
+    <div class="retostats"><div><b>${loc != null ? loc : '–'}</b><small>Tu mejor hoy</small></div><div><b id="retoStreak">${retoLocalStreak(c.k)}</b><small>Días seguidos</small></div><div><b id="retoCr">+${retoCredits(retoLocalStreak(c.k) + (loc != null ? 0 : 1))}</b><small>${user ? 'Créditos al terminar' : 'Créditos (con cuenta)'}</small></div></div>
+    <div class="btns retogo"><button class="btn" id="retoGo">${loc != null ? 'Jugar otra vez' : 'Jugar el desafío'}</button></div>
+    <h4>Ranking de hoy</h4><div id="retoTop">${window.ONLINE ? '<p class="hint">Cargando…</p>' : '<p class="hint">El ranking del día funciona en valdmora.com.</p>'}</div></div>`, 'retoscr');
+  ov.querySelector('#retoGo').addEventListener('click', () => { SND.play('click'); startReto(); });
+  if (window.ONLINE) retoTop(c.k).then(d => {
+    const el = ov.querySelector('#retoTop'); if (!el || !document.body.contains(el)) return; el.innerHTML = retoTopHtml(d);
+    if (d && user) { const s = Math.max(d.streak || 0, retoLocalStreak(c.k)), played = !!d.mine || loc != null; ov.querySelector('#retoStreak').textContent = s; ov.querySelector('#retoCr').textContent = played ? '✓' : '+' + retoCredits(s + 1); if (played) ov.querySelector('#retoCr').nextElementSibling.textContent = 'Créditos de hoy cobrados'; }
+  });
+}
+// al terminar un desafío: se anota el puntaje (una vez por partida) y se muestra el ranking del día
+function retoEnd(ov) {
+  const k = state.opt && state.opt.reto; if (!k || NET) return;
+  const card = ov.querySelector('.card'); if (!card) return;
+  const score = prestige(state.player), user = window.ONLINE && window.ONLINE.user, cheat = !!state.god;
+  const first = !state.retoSent; state.retoSent = true;
+  if (first && !cheat) retoLocalSave(k, score);
+  const box = document.createElement('div'); box.className = 'retoend';
+  box.innerHTML = `<h3>Desafío del día · ${esc(k.split('-').reverse().slice(0, 2).join('/'))}</h3><p class="lede">Puntaje: <b>${score}</b></p><p class="hint" id="retoRes">${cheat ? 'Con superpoderes el puntaje no cuenta.' : !user ? 'Entra con tu cuenta para sumar al ranking del día y cobrar créditos por racha.' : first ? 'Anotando…' : ''}</p><div id="retoTopEnd"></div>`;
+  card.insertBefore(box, card.querySelector('.btns'));
+  (async () => {
+    let res = null;
+    if (first && user && !cheat) { try { const r = await window.ONLINE.sb.rpc('reto_submit', { p_day: k, p_score: score, p_win: !!(state.over && state.over.win), p_f: state.player }); res = r.error ? { err: r.error.message } : r.data; } catch (e) { res = { err: String(e) }; } }
+    const el = box.querySelector('#retoRes');
+    if (res && el) el.innerHTML = res.err ? (/dia_invalido/.test(res.err) ? 'Este desafío ya cerró: el puntaje no entra al ranking.' : 'No se pudo anotar el puntaje.') : `Vas <b>${res.rank}.º</b> de ${res.total} hoy · racha de <b>${res.streak}</b> ${res.streak === 1 ? 'día' : 'días'}${res.credits ? ` · +${res.credits} créditos` : ''}. Mañana hay otro.`;
+    if (window.METR && res && !res.err) METR.ev('reto_ok', { rank: res.rank, streak: res.streak, cr: res.credits });
+    { const sk = res && !res.err ? res.streak : retoLocalStreak(k); if (sk >= 3) achGive('racha3'); if (sk >= 7) achGive('racha7'); }
+    if (res && !res.err && window.ONLINE.loadWallet) window.ONLINE.loadWallet();
+    if (window.ONLINE && user) { const d = await retoTop(k), t = box.querySelector('#retoTopEnd'); if (t) t.innerHTML = retoTopHtml(d); }
+  })();
+}
+// ---------- El reino sigue sin ti (Emiliano 2026-12-20, plan para que los jugadores vuelvan) ----------
+// Partida de un jugador en tiempo real con opt.live: al volver, el mundo avanza 1 día de juego por cada hora real
+// que no estuviste (tope 3 días). Mientras tanto tus provincias van en gestión automática y tus ejércitos quedan donde los dejaste.
+const LIVE_RATE = 24, LIVE_MAX = 72, LIVE_MIN_AWAY_H = 0.25;
+function liveHours(st) {
+  if (!st || !st.opt || !st.opt.live || st.over || NET || st.opt.sp === 'turns' || (st.opt.mode && st.opt.mode !== 'single')) return 0;
+  const away = (Date.now() - (st.savedAt || Date.now())) / 36e5; if (!(away >= LIVE_MIN_AWAY_H)) return 0;
+  return Math.min(LIVE_MAX, Math.round(away * LIVE_RATE * 10) / 10);
+}
+function liveCatchUp(done) {
+  const hrs = liveHours(state); if (!hrs) { done && done(); return; }
+  const me = state.player, ov = document.getElementById('overlay');
+  const troops = () => state.armies.filter(a => a.f === me).reduce((s, a) => s + count(a.u), 0);
+  const snap = () => ({ n: owned(me).length, c: owned(me).filter(isCity).length, t: troops(), res: { ...state.factions[me].res }, b: (state.battles || []).length });
+  const before = snap(), logN = state.logN || 0, t0 = state.time, autoOff = owned(me).filter(p => !p.auto).map(p => p.id);
+  for (const p of owned(me)) p.auto = true;
+  ov.innerHTML = `<div class="card livecard"><h1>Mientras no estabas</h1><p class="lede">Pasan ${Math.round(hrs / 24 * 10) / 10} días en Valdmora…</p><div class="livebar"><i id="liveBar"></i></div></div>`; ov.hidden = false;
+  const steps = Math.ceil(hrs / STEP); let k = 0;
+  const chunk = () => {
+    const end = Math.min(steps, k + 40);
+    try { for (; k < end && !state.over; k++) stepSim(false, true); } catch (e) { console.error(e); k = steps; }
+    const bar = document.getElementById('liveBar'); if (bar) bar.style.width = Math.round(k * 100 / steps) + '%';
+    if (k < steps && !state.over) { setTimeout(chunk, 0); return; }
+    for (const id of autoOff) { const p = P(id); if (p && p.owner === me) p.auto = false; }
+    state.savedAt = Date.now(); tintDirty = true; lastLogLen = -1;
+    const after = snap(), days = Math.round((state.time - t0) / 24 * 10) / 10;
+    const news = state.log.filter(e => e.n > logN && (e.cls === 'bad' || e.cls === 'good' || e.text.includes(F[me].name) || owned(me).some(q => e.text.includes(q.name)))).slice(-8).reverse();
+    addLog(`Pasaron ${days} días mientras no estabas. Tus provincias se gestionaron solas.`, 'me');
+    const d = (a, b) => b - a, sg = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(Math.round(v));
+    const rows = [['Provincias', before.n, after.n], ['Ciudades', before.c, after.c], ['Tropas', Math.round(before.t), Math.round(after.t)]];
+    const res = RES.filter(r => Math.abs(d(before.res[r] || 0, after.res[r] || 0)) >= 1).map(r => `${ico(r)}${sg(d(before.res[r] || 0, after.res[r] || 0))}`).join(' ');
+    if (window.METR) METR.ev('live', { h: Math.round(hrs), dn: d(before.n, after.n), over: state.over ? 1 : 0 });
+    if (state.over) { save(); done && done(); return; }
+    ov.innerHTML = `<div class="card livecard"><h1>Mientras no estabas</h1><p class="lede">Pasaron ${days} días en Valdmora.</p>
+      <table class="rank"><tbody>${rows.map(([k2, a, b]) => `<tr><td>${k2}</td><td>${a} → <b>${b}</b></td><td class="${b < a ? 'neg' : b > a ? 'pos' : ''}">${sg(b - a)}</td></tr>`).join('')}${res ? `<tr><td>Recursos</td><td colspan="2">${res}</td></tr>` : ''}${after.b > before.b ? `<tr><td>Batallas</td><td colspan="2">${after.b - before.b}</td></tr>` : ''}</tbody></table>
+      ${news.length ? `<h4>Lo que pasó</h4><ul class="livenews">${news.map(e => `<li class="${e.cls}">${esc(e.text)}</li>`).join('')}</ul>` : ''}
+      <div class="btns"><button class="btn" id="liveOk">Volver a mi reino</button></div></div>`;
+    ov.querySelector('#liveOk').addEventListener('click', () => { SND.play('click'); ov.hidden = true; renderAll(); achGive('superviviente'); });
+    save(); done && done(true);
+  };
+  setTimeout(chunk, 30);
+}
+let liveHiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { liveHiddenAt = Date.now(); return; }
+  if (!liveHiddenAt || !playing || NET || !state || !state.opt || !state.opt.live || state.over || !document.getElementById('overlay').hidden) return;
+  if (Date.now() - liveHiddenAt < LIVE_MIN_AWAY_H * 36e5) return;
+  state.savedAt = liveHiddenAt; liveHiddenAt = 0; liveCatchUp();
+});
+// ---------- Logros y dinastía (Emiliano 2026-12-20, plan para que los jugadores vuelvan) ----------
+// Se detectan en el juego, se guardan en el navegador y, con cuenta, en Supabase (ach_unlock paga cada uno una vez).
+const ACH = [
+  { id: 'primera_sangre', n: 'Primera sangre', d: 'Conquista tu primera provincia', cr: 5 },
+  { id: 'tutorial', n: 'Aprendiz', d: 'Completa el tutorial', cr: 10 },
+  { id: 'primera_victoria', n: 'Primera victoria', d: 'Gana una partida', cr: 20, ep: 'el Victorioso' },
+  { id: 'escaramuza', n: 'Escaramuzero', d: 'Gana una escaramuza', cr: 10 },
+  { id: 'reto', n: 'Retador', d: 'Termina un desafío del día', cr: 5 },
+  { id: 'racha3', n: 'Constante', d: 'Termina el desafío 3 días seguidos', cr: 15 },
+  { id: 'racha7', n: 'Incansable', d: 'Termina el desafío 7 días seguidos', cr: 40, ep: 'el Incansable' },
+  { id: 'corona', n: 'Coronado', d: 'Gana por la corona', cr: 25, ep: 'el Coronado' },
+  { id: 'conquista', n: 'Conquistador', d: 'Gana por conquista', cr: 40, ep: 'el Conquistador' },
+  { id: 'objetivo', n: 'Conspirador', d: 'Gana con tu objetivo secreto', cr: 25, ep: 'el Astuto' },
+  { id: 'prestigio', n: 'Ilustre', d: 'Gana por prestigio', cr: 25, ep: 'el Ilustre' },
+  { id: 'tres_capitales', n: 'Rompemurallas', d: 'Ten 3 capitales a la vez', cr: 20, ep: 'Rompemurallas' },
+  { id: 'diez_ciudades', n: 'Señor de ciudades', d: 'Gobierna 10 ciudades', cr: 20, ep: 'el Constructor' },
+  { id: 'maravilla', n: 'Maravilla', d: 'Termina una maravilla', cr: 20 },
+  { id: 'veterano', n: 'Veterano', d: 'Termina 10 partidas', cr: 30, ep: 'el Veterano' },
+  { id: 'umbral', n: 'Ceniza', d: 'Gana con la Hueste de Umbral', cr: 40, ep: 'Señor de la Ceniza' },
+  { id: 'superviviente', n: 'El trono te espera', d: 'Vuelve a un reino que siguió sin ti', cr: 5 },
+];
+const ACH_K = 'vm_ach';
+const achHave = () => { try { return JSON.parse(localStorage.getItem(ACH_K) || '[]'); } catch (e) { return []; } };
+const achSet = a => { try { localStorage.setItem(ACH_K, JSON.stringify([...new Set(a)])); } catch (e) { } };
+let achSyncing = false;
+// con cuenta: sube los logros del navegador (el servidor ignora los repetidos y paga los nuevos)
+async function achSync(silent) {
+  const O = window.ONLINE; if (!O || !O.user || achSyncing) return; achSyncing = true;
+  try {
+    const r = await O.sb.rpc('ach_unlock', { p_ids: achHave() });
+    if (!r.error && r.data) { achSet([...achHave(), ...(r.data.all || [])]); if (r.data.credits > 0) { if (!silent) toast(`Logros: +${r.data.credits} créditos`, 'good'); if (O.loadWallet) O.loadWallet(); } }
+  } catch (e) { } finally { achSyncing = false; }
+}
+function achGive(id) {
+  const a = ACH.find(x => x.id === id), have = achHave(); if (!a || have.includes(id)) return;
+  have.push(id); achSet(have);
+  toast(`Logro: ${a.n}. ${a.d}.${window.ONLINE && window.ONLINE.user ? ` +${a.cr} créditos` : ''}`, 'good'); try { SND.play('turn'); } catch (e) { }
+  if (window.METR) METR.ev('ach', { id });
+  achSync(true);
+}
+// rango de tu casa: sube con los logros y las victorias
+const DYN = [[0, 'Señor'], [3, 'Barón'], [6, 'Vizconde'], [10, 'Conde'], [15, 'Marqués'], [22, 'Duque'], [30, 'Rey'], [40, 'Emperador']];
+function dynasty() {
+  const have = achHave(), st = window.ONLINE && window.ONLINE.stats, wins = (st && st.wins) || 0, pts = have.length + wins * 2;
+  let i = 0; while (i + 1 < DYN.length && pts >= DYN[i + 1][0]) i++;
+  const ep = ['umbral', 'conquista', 'corona', 'racha7', 'veterano', 'objetivo', 'prestigio', 'tres_capitales', 'diez_ciudades', 'primera_victoria'].map(id => ACH.find(a => a.id === id)).find(a => have.includes(a.id)); // el epíteto más grande que ganaste
+  return { title: DYN[i][1], next: DYN[i + 1] ? DYN[i + 1] : null, pts, ep: ep ? ep.ep : '' };
+}
+// cada 5 s mira la partida en curso (sin tocar la simulación)
+function achTick() {
+  if (typeof playing === 'undefined' || !playing || !state || NET || !state.factions || !state.factions[state.player]) return;
+  const me = state.player, mine = owned(me), M = state.mt || {};
+  if (M.c1) achGive('primera_sangre');
+  if (state.tut && state.tut.done && !state.tut.skipped) achGive('tutorial');
+  if (capsHeld(me) >= 3) achGive('tres_capitales');
+  if (mine.filter(isCity).length >= 10) achGive('diez_ciudades');
+  if (mine.some(p => WONDERS.some(k => p.b[k]))) achGive('maravilla');
+}
+setInterval(() => { try { achTick(); } catch (e) { } }, 5000);
+function achEnd() {
+  const o = state.over; if (!o || NET) return;
+  if (o.win) { achGive('primera_victoria'); if (['corona', 'conquista', 'objetivo', 'prestigio', 'escaramuza'].includes(o.path)) achGive(o.path); if (state.player === 'umbral') achGive('umbral'); }
+  if (state.opt && state.opt.reto) achGive('reto');
+  const st = window.ONLINE && window.ONLINE.stats; if (st && st.games >= 9) achGive('veterano'); // la partida que termina todavía no está contada
+}
+function showAch() {
+  const have = achHave(), D = dynasty(), nick = window.ONLINE && window.ONLINE.user ? window.ONLINE.nick() : (window.ONLINE ? window.ONLINE.guestNick() : '') || 'Tu casa';
+  const ov = subScreen('Logros', `<div class="achpage"><div class="achdyn"><b>${esc(nick)}</b>, ${esc(D.title)} de Valdmora${D.ep ? `, ${esc(D.ep)}` : ''}
+    <small>${D.next ? `${D.pts} de ${D.next[0]} puntos para ser ${esc(D.next[1])} (1 por logro, 2 por victoria)` : 'Rango más alto'}</small></div>
+    <p class="hint">${have.length} de ${ACH.length} logros.${window.ONLINE && window.ONLINE.user ? ' Cada logro da créditos una vez.' : ' Entra con tu cuenta para cobrar créditos por tus logros.'}</p>
+    <div class="achgrid">${ACH.map(a => `<div class="ach${have.includes(a.id) ? ' on' : ''}"><b>${esc(a.n)}</b><small>${esc(a.d)}</small><i>${have.includes(a.id) ? '✓' : `+${a.cr}`}</i></div>`).join('')}</div></div>`, 'achscr');
+  achSync(false);
+  return ov;
+}
 function checkEnd() {
   if (mpMode() !== 'single') return checkEndMP();
   const pl = state.player;
@@ -2198,7 +2719,9 @@ function checkEnd() {
   }
   if (!state.factions[pl].alive) return state.over = { win: false, why: 'Tu reino ha caído. Otros escribirán la crónica de Valdmora.' };
   const why = { conquista: 'Todas las capitales del mundo ondean tu estandarte. Victoria por conquista.', corona: `Te coronan en Valcorona. Gobiernas ${owned(pl).length} de ${NL} provincias. Victoria por la corona.`, ceniza: 'La ceniza cubre Valdmora. Nadie recuerda ya el Pacto.' };
-  const mine = victoryOf(pl); if (mine) return state.over = { win: true, why: why[mine], path: mine };
+  const won = state.won || []; // caminos ya ganados: tras «Seguir jugando» no vuelven a terminar la partida
+  const mine = victoryOf(pl); if (mine && !won.includes(mine)) return state.over = { win: true, why: why[mine], path: mine };
+  { const w = objWinner(won.includes('objetivo') ? pl : null); if (w) return state.over = w === pl ? { win: true, path: 'objetivo', why: `Cumpliste tu objetivo secreto: ${objTitle(pl)}. Victoria por objetivo.` } : { win: false, path: 'objetivo', why: `${F[w].name} cumplió su objetivo secreto: ${objTitle(w)}. Victoria por objetivo para ellos.` }; }
   for (const f of FIDS) {
     if (f === pl || !state.factions[f].alive) continue;
     const v = victoryOf(f);
@@ -2206,9 +2729,13 @@ function checkEnd() {
     if (v === 'conquista') return state.over = { win: false, why: `${F[f].name} tomó todas las capitales. Victoria por conquista para ellos.` };
     if (v === 'corona') return state.over = { win: false, why: `${F[f].name} se corona en Valcorona con el ${Math.round(coronaPct(f) * 100)} % del mapa.` };
   }
-  if (state.time >= endHour()) {
+  if (isEsc() && state.time >= ESC_DAY * 24 && !won.includes('escaramuza')) {
+    const r = ranking(), best = r[0].f, mine = r.find(x => x.f === pl);
+    return state.over = { win: best === pl, path: 'escaramuza', why: best === pl ? `Pasaron los ${ESC_DAY} días de la escaramuza y eres el reino de más prestigio (${r[0].pts} puntos).` : `Pasaron los ${ESC_DAY} días y ${F[best].name} tiene más prestigio (${r[0].pts} contra tus ${mine ? mine.pts : 0}).` };
+  }
+  if (state.time >= endHour() && !won.includes('prestigio') && !isEsc()) {
     const r = ranking(), best = r[0].f;
-    if (r[1] && r[0].pts < r[1].pts * PRESTIGE_LEAD) return null; // sin ventaja clara, la guerra sigue
+    if (r[1] && r[0].pts < r[1].pts * prestigeLead()) return null; // sin ventaja clara, la guerra sigue
     return state.over = { win: best === pl, path: 'prestigio', why: best === pl ? `Pasado el día ${paceOf().end} eres el reino de más prestigio (${r[0].pts} puntos). Victoria por prestigio.` : `Pasado el día ${paceOf().end}, ${F[best].name} supera a todos en prestigio (${r[0].pts} contra tus ${prestige(pl)}).` };
   }
   return null;
@@ -2226,12 +2753,51 @@ function stepWalls(dt) {
     p.wallDmg = Math.max(0, p.wallDmg - wallMax(p) * 0.02 * dt); // reparación lenta en paz
     if (!p.wallDmg && p.breach) { p.breach = false; state.dirty = true; } }
 }
+// ---------- Ceniza viva (Emiliano 2026-12-13) ----------
+// Umbral arranca con ceniza solo en su capital y sus provincias. Lo que conquista se vuelve ceniza (se extiende en 1 día);
+// si otro reino la recupera, la ceniza retrocede en 5 días y vuelve el bioma real (p.ter0). p.ash: 0..1, lo que se ve en el mapa.
+const ASH_IN = 24, ASH_OUT = 120;
+let ASHQ = null, SNQ = null; // nivel de ceniza y de nieve por provincia en décimos (lo que se pinta); ashQ() llena los dos
+const ashLv = p => p.ash ?? (p.terrain === 'ceniza' ? 1 : 0);
+function ashQ() { const N = SEEDS.length; if (!ASHQ || ASHQ.length !== N) ASHQ = new Uint8Array(N); ASHQ.fill(0); if (state && state.provs) for (const p of state.provs) if (p.id < N) ASHQ[p.id] = Math.round(ashLv(p) * 10); if (!SNQ || SNQ.length !== N) SNQ = new Uint8Array(N); SNQ.fill(0); if (state && state.provs) for (const p of state.provs) if (p.id < N) SNQ[p.id] = Math.round(snowLv(p) * 10); return ASHQ; }
+const ashDays = p => Math.ceil(ashLv(p) * ASH_OUT / 24 - 1e-6);
+const ashNote = p => p.terrain === 'ceniza' && p.owner !== 'umbral' && p.ter0 && p.ter0 !== 'ceniza' ? ` (vuelve a ${TER[p.ter0].n.toLowerCase()} en ${turnLen() ? fmtTurns(ashLv(p) * ASH_OUT) : ashDays(p) + (ashDays(p) === 1 ? ' día' : ' días')})` : '';
+// Nieve viva (Emiliano 2026-12-14): lo mismo con los Gigantes de Escarcha. Lo que conquistan se vuelve tierra helada (p.terrain 'nieve', p.snow 0..1 lo que se ve);
+// si otro reino la recupera, se deshiela en 5 días. La ceniza y la nieve se pisan: la que llega tapa a la otra en un día.
+const SNOW_IN = 24, SNOW_OUT = 120;
+const snowLv = p => p.snow ?? (p.terrain === 'nieve' ? 1 : 0);
+const giantOf = f => !!f && f !== 'neutral' && RACE(f) === 'gigante';
+const snowDays = p => Math.ceil(snowLv(p) * SNOW_OUT / 24 - 1e-6);
+const snowNote = p => p.terrain === 'nieve' && !giantOf(p.owner) && p.ter0 ? ` (se deshiela: vuelve a ${TER[p.ter0].n.toLowerCase()} en ${turnLen() ? fmtTurns(snowLv(p) * SNOW_OUT) : snowDays(p) + (snowDays(p) === 1 ? ' día' : ' días')})` : '';
+function stepAsh(dt) {
+  for (const p of state.provs) {
+    if (p.ter0 === undefined) { const t = SEEDS[p.id] ? SEEDS[p.id][3] : 'llanura'; p.ter0 = t === 'ceniza' ? 'llanura' : t; p.ash = p.terrain === 'ceniza' ? 1 : 0; } // partidas guardadas antes de la ceniza viva
+    const giant = giantOf(p.owner);
+    if (p.snow === undefined) p.snow = giant ? 1 : 0; // las tierras de inicio de los gigantes ya arrancan heladas
+    const q0 = Math.round(p.ash * 10) + 11 * Math.round(p.snow * 10);
+    if (p.owner === 'umbral') { if (p.terrain !== 'ceniza') { p.terrain = 'ceniza'; state.dirty = true; } if (p.ash < 1) p.ash = Math.min(1, p.ash + dt / ASH_IN); if (p.snow > 0) p.snow = Math.max(0, p.snow - dt / SNOW_IN); }
+    else if (giant) { if (p.terrain !== 'nieve') { p.terrain = 'nieve'; state.dirty = true; } if (p.snow < 1) p.snow = Math.min(1, p.snow + dt / SNOW_IN); if (p.ash > 0) p.ash = Math.max(0, p.ash - dt / ASH_IN); }
+    else {
+      if (p.ash > 0) {
+        p.ash = Math.max(0, p.ash - dt / ASH_OUT);
+        if (!p.ash && p.terrain === 'ceniza') { p.terrain = p.ter0; state.dirty = true; if (p.owner !== 'neutral' && isHuman(p.owner)) addLog(`La ceniza se disipa en ${p.name}: vuelve a ser ${TER[p.ter0].n.toLowerCase()}.`, 'good', p.owner); }
+      } else if (p.terrain === 'ceniza') { p.terrain = p.ter0; state.dirty = true; }
+      if (p.snow > 0) {
+        p.snow = Math.max(0, p.snow - dt / SNOW_OUT);
+        if (!p.snow && p.terrain === 'nieve') { p.terrain = p.ter0; state.dirty = true; if (p.owner !== 'neutral' && isHuman(p.owner)) addLog(`El hielo se derrite en ${p.name}: vuelve a ser ${TER[p.ter0].n.toLowerCase()}.`, 'good', p.owner); }
+      } else if (p.terrain === 'nieve') { p.terrain = p.ter0; state.dirty = true; }
+    }
+    if (Math.round(p.ash * 10) + 11 * Math.round(p.snow * 10) !== q0) state.dirty = true;
+  }
+}
 function stepSim(playerAI = false, move = true) {
   if (state.over) return;
+  syncPueblos();
   const dt = STEP; state.time += dt;
   if (move) stepMove(dt);
   stepWalls(dt);
   stepCombat(dt);
+  stepAsh(dt);
   stepOrders();
   stepMorale(dt);
   stepEngines(dt);
@@ -2247,14 +2813,14 @@ function stepSim(playerAI = false, move = true) {
   T.auto = (T.auto ?? 1) - dt; if (T.auto <= 0) { T.auto += 1; for (const h of humanList()) autoManage(h); }
   if (mpMode() === 'teams' && !state.teamWar && state.time >= 24) teamWar();
   T.raid = (T.raid ?? 12) - dt; if (T.raid <= 0) { T.raid += 12; neutralRaids(); }
-  T.check -= dt; if (T.check <= 0) { T.check += 1; calcHops(); mergeIdle(); aiEngines(); closeBattles(); sagaTick(); checkEnd(); }
+  T.check -= dt; if (T.check <= 0) { T.check += 1; calcHops(); mergeIdle(); aiEngines(); closeBattles(); sagaTick(); objTick(); checkEnd(); }
 }
 
 // ---------- Multijugador: partida con varios humanos ----------
 // humans: { facción: { name, uid, team } } · opt: { mode: 'pvp'|'coop'|'teams', fog, hidden, turns }
 function newGameMP(humans, opt, me) {
   const fs = Object.keys(humans);
-  newGame(me && humans[me] ? me : fs[0], opt);
+  newGame(me && humans[me] ? me : fs[0], opt, fs.filter(f => PUEBLOS[f] && !F_BASE[f])); // un jugador con pueblo juega con ese pueblo como reino nuevo
   state.log = [];
   state.humans = humans; state.opt.teams = {};
   for (const f of fs) if (humans[f].team) state.opt.teams[f] = humans[f].team;
@@ -2307,7 +2873,7 @@ function checkEndMP() {
   if (state.time >= endHour()) {
     const sc = {}; for (const t in teams) sc[t] = teams[t].reduce((s, f) => s + prestige(f), 0);
     const ord = Object.keys(sc).sort((a, b) => sc[b] - sc[a]), best = ord[0];
-    if (ord[1] && sc[best] < sc[ord[1]] * PRESTIGE_LEAD) return null;
+    if (ord[1] && sc[best] < sc[ord[1]] * prestigeLead()) return null;
     return endMP(FIDS.filter(f => teamOf(f) === best), `Pasado el día ${paceOf().end}, ${tname(best, teams[best])} ${mpMode() === 'coop' && best === 'H' ? 'acumulan' : 'acumula'} más prestigio (${sc[best]} puntos). Victoria por prestigio.`, 'prestigio');
   }
   return null;
@@ -2333,6 +2899,7 @@ function runCmd(f, c) {
     case 'eng': { const a = A(c.a); if (!a) return false; return buyEngine(a); }
     case 'rec': { const p = Pm(c.p); return !!p && queueUnit(f, p, c.t, c.n || 1); }
     case 'build': { const p = Pm(c.p); return !!p && queueBuild(f, p, c.b); }
+    case 'conq': { const p = Pm(c.p); if (!p || !p.conq || p.conq.f !== f || state.time > p.conq.until || !CONQ_N[c.m]) return false; if (c.m === 'raze' && !canRaze(p)) return false; if (c.m === 'cap') { delete p.conq; return true; } return conqDo(p, f, c.m); }
     case 'unq': { const p = Pm(c.p); if (!p) return false; cancelQueue(p, c.i); return true; }
     case 'auto': { const p = Pm(c.p); if (!p) return false; p.auto = !!c.on; return true; }
     case 'autoall': { for (const p of owned(f)) p.auto = !!c.on; return true; }
@@ -2353,4 +2920,182 @@ function runCmd(f, c) {
   }
   return false;
 }
+// ---------- Tutorial (Emiliano 2026-12-09): misiones cortas al empezar; mientras duran, la IA no recluta ----------
+const TUT_DAYS = 8; // tope: pasado este día la IA vuelve a reclutar aunque falten misiones
+const tutHold = () => !!(state && state.tut && !state.tut.done && state.time < TUT_DAYS * 24);
+// aldea neutral más cercana a tus provincias, por tierra (sin ruinas, ciudades ni bandidos)
+function tutTarget(f) {
+  const cap = state.provs.find(p => p.capital && p.owner === f) || owned(f)[0]; if (!cap) return -1;
+  const start = owned(f).map(p => p.id);
+  const ok = (p, strict) => p.owner === 'neutral' && !p.ruin && (!strict || (!p.city && !p.capital && p.trait !== 'bandidos'));
+  for (const strict of [true, false]) {
+    let layer = start.slice(); const vis = new Set(start);
+    while (layer.length) {
+      const next = [], hits = [];
+      for (const id of layer) for (const n of GEO.adj[id]) if (n < NL && !vis.has(n)) { vis.add(n); next.push(n); if (ok(P(n), strict)) hits.push(P(n)); }
+      if (hits.length) { hits.sort((a, b) => pdist(a, cap) - pdist(b, cap)); return hits[0].id; }
+      layer = next;
+    }
+  }
+  return -1;
+}
+// ---------- Objetivos secretos estilo TEG (Emiliano 2026-12-12): cada reino recibe uno al azar; cumplirlo da la victoria desde el día 10 ----------
+const OBJ_DAY = 10, OBJ_COMUN = 0.5; // 2026-12-13: Emiliano los quiere más difíciles
+// Regiones con nombre (como los continentes del TEG): se reparten las provincias de tierra en 4 a 7 zonas contiguas
+const REG_NAMES = { N: 'las Marcas del Norte', S: 'los Llanos del Sur', E: 'los Confines del Este', O: 'las Costas del Oeste', NE: 'las Cumbres del Nordeste', NO: 'los Bosques del Noroeste', SE: 'las Tierras del Sudeste', SO: 'los Valles del Sudoeste', C: 'el Corazón de Valdmora' };
+function objRegions() {
+  const L = state.provs.filter(p => !p.sea), n = L.length; if (!n) return null;
+  let K = Math.max(4, Math.min(8, Math.round(n / 35)));
+  const d2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+  // k-medias sobre el mapa: semillas repartidas (la más al noroeste y luego la más lejana) y 10 vueltas de ajuste
+  let seeds = [L.reduce((m, p) => p.x + p.y < m.x + m.y ? p : m, L[0])].map(p => ({ x: p.x, y: p.y }));
+  while (seeds.length < K) { let best = null, bd = -1; for (const p of L) { const d = Math.min(...seeds.map(s => d2(p, s))); if (d > bd) { bd = d; best = p; } } seeds.push({ x: best.x, y: best.y }); }
+  const of = new Array(NL).fill(-1);
+  const assign = () => { for (const p of L) { let bk = 0, bd = Infinity; seeds.forEach((s, k) => { const d = d2(p, s); if (d < bd) { bd = d; bk = k; } }); of[p.id] = bk; } };
+  for (let it = 0; it < 10; it++) { assign(); seeds = seeds.map((s, k) => { const m = L.filter(p => of[p.id] === k); return m.length ? { x: m.reduce((a, p) => a + p.x, 0) / m.length, y: m.reduce((a, p) => a + p.y, 0) / m.length } : s; }); }
+  // zonas muy chicas (islas sueltas): se suman a la vecina más cercana
+  for (let pass = 0; pass < K; pass++) { assign(); const sz = seeds.map((s, k) => L.filter(p => of[p.id] === k).length), k = sz.findIndex(v => v < n / K * 0.4); if (k < 0 || seeds.length <= 4) break; seeds.splice(k, 1); K--; }
+  assign();
+  // nombres por rumbo desde el centro del mapa
+  const mx = L.reduce((a, p) => a + p.x, 0) / n, my = L.reduce((a, p) => a + p.y, 0) / n, span = Math.max(...L.map(p => Math.hypot(p.x - mx, p.y - my)));
+  const used = new Set(), names = [];
+  const cen = seeds.map((s, k) => { const m = L.filter(p => of[p.id] === k); return m.length ? { x: m.reduce((a, p) => a + p.x, 0) / m.length, y: m.reduce((a, p) => a + p.y, 0) / m.length } : s; });
+  const order = cen.map((c, k) => k).sort((a, b) => Math.hypot(cen[a].x - mx, cen[a].y - my) - Math.hypot(cen[b].x - mx, cen[b].y - my));
+  for (const k of order) {
+    const c = cen[k], dx = c.x - mx, dy = c.y - my, r = Math.hypot(dx, dy) / span, ang = Math.atan2(-dy, dx) * 180 / Math.PI;
+    const oct = ['E', 'NE', 'N', 'NO', 'O', 'SO', 'S', 'SE'][((Math.round(ang / 45) % 8) + 8) % 8];
+    const four = ['E', 'N', 'O', 'S'][((Math.round(ang / 90) % 4) + 4) % 4];
+    const tries = r < 0.28 ? ['C', oct, four] : [oct, four, 'C', 'N', 'S', 'E', 'O', 'NE', 'NO', 'SE', 'SO'];
+    let nm = tries.find(t => !used.has(t)) || Object.keys(REG_NAMES).find(t => !used.has(t)); used.add(nm); names[k] = REG_NAMES[nm];
+  }
+  return { names, of };
+}
+const regOf = id => state.regs && id < NL ? state.regs.of[id] : -1;
+const regIds = r => state.provs.filter(p => regOf(p.id) === r).map(p => p.id);
+const objName = f => typeof f === 'string' && F[f] ? F[f].name : 'un reino';
+// tercer reino del objetivo de origen. Las partidas de v144-v146 lo perdieron (se guardaba en o.c, que pisaban los contadores): se recupera de las provincias
+function objThird(o) {
+  if (typeof o.a3 === 'string' && F[o.a3]) return o.a3;
+  if (!state.home || !o.ids) return null;
+  const known = new Set((state.home[o.a] || []).concat(state.home[o.b] || []));
+  const id = o.ids.find(i => !known.has(i)); if (id == null) return null;
+  const g = FIDS.find(x => (state.home[x] || []).includes(id)); if (g) o.a3 = g; return g || null;
+}
+const foreignCaps = f => state.provs.filter(p => p.capital && p.owner === f && !(state.home[f] || []).includes(p.id)).length;
+const OBJ_KINDS = ['destruir', 'origen', 'capitales', 'region', 'mar', 'fundador', 'constructor', 'umbral', 'valcorona'];
+function objAssign() {
+  const realms = FIDS.filter(f => f !== 'umbral' && state.factions[f].alive && owned(f).length);
+  state.home = {}; for (const f of FIDS) state.home[f] = owned(f).map(p => p.id);
+  state.regs = objRegions(); state.obj = {};
+  const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const coast = state.provs.filter(p => p.coast && !p.sea).length, caps = state.provs.filter(p => p.capital).length;
+  const S = Math.max(0.7, Math.min(1.5, NL / 110)); // números según el tamaño del mapa
+  const near = (f, g) => { const a = P((state.home[f] || [0])[0]), b = P((state.home[g] || [0])[0]); return Math.hypot(a.x - b.x, a.y - b.y); };
+  let deck = shuf(OBJ_KINDS); const taken = new Set();
+  for (const f of shuf(realms)) {
+    const others = realms.filter(g => g !== f);
+    const make = k => {
+      if (k === 'destruir') { const t = shuf(others).find(g => !Object.values(state.obj).some(o => o.k === 'destruir' && o.t === g)); return t && { k, t, pv: Math.ceil(NL * 0.15) }; }
+      if (k === 'origen') { const [a, b, c] = others.slice().sort((x, y) => near(f, x) - near(f, y)).slice(0, 5).sort(() => Math.random() - 0.5); return a && b && c && { k, a, b, a3: c, ids: state.home[a].concat(state.home[b], state.home[c]) }; } // a3, no 'c': o.c son los contadores
+      if (k === 'capitales') return caps >= 6 && { k, n: caps >= 8 ? 4 : 3 };
+      if (k === 'region') { if (!state.regs) return null; const home = regOf(state.home[f][0]), size = r => regIds(r).length;
+        const rs = state.regs.names.map((_, r) => r).filter(r => r !== home && size(r) >= 6 && size(r) <= Math.max(26, NL * 0.3)).sort((x, y) => size(x) - size(y));
+        const r = rs.length ? rs[Math.floor(Math.random() * Math.min(3, rs.length))] : null; return r != null && { k, r, extra: 8 }; }
+      if (k === 'mar') return coast >= 24 && { k, n: Math.max(14, Math.min(40, Math.round(coast * 0.35))), s: 6 };
+      if (k === 'fundador') return { k, n: Math.round(11 * S) };
+      if (k === 'constructor') return { k, w: 2, s: 1, pv: Math.ceil(NL * 0.2) };
+      if (k === 'umbral') return state.factions.umbral && state.factions.umbral.alive && { k, kill: Math.round(120 * S), p: 6 };
+      if (k === 'valcorona') return f !== 'aldric' && P(VALCORONA).owner !== f && { k, al: 2, h: 120 };
+      return null;
+    };
+    let o = null;
+    for (const k of deck.filter(k => !taken.has(k)).concat(deck)) { o = make(k); if (o) break; }
+    if (!o) o = { k: 'comun' };
+    taken.add(o.k); if (taken.size >= deck.length) { taken.clear(); deck = shuf(OBJ_KINDS); }
+    o.c = { kill: 0, tk: 0 }; state.obj[f] = o;
+  }
+}
+// texto del objetivo
+function objTitle(f, o = state.obj && state.obj[f]) {
+  const t = objTitleRaw(f, o); return /undefined|\[object|\bnull\b|NaN/.test(t) ? 'Objetivo común: dominar el ' + Math.round(OBJ_COMUN * 100) + ' % del mapa' : t;
+}
+function objTitleRaw(f, o) {
+  if (!o) return '';
+  if (o.pv) return objTitleRaw(f, { ...o, pv: 0 }) + ` y tener ${o.pv} provincias`;
+  switch (o.k) {
+    case 'destruir': return `Destruir a ${objName(o.t)}`;
+    case 'origen': { const t3 = objThird(o); return `Conquistar las tierras de origen de ${t3 ? `${objName(o.a)}, ${objName(o.b)} y ${objName(t3)}` : `${objName(o.a)} y ${objName(o.b)}`}`; }
+    case 'capitales': return `Tener ${o.n} capitales ajenas`;
+    case 'region': return `Dominar ${state.regs.names[o.r]} y ${o.extra} provincias más fuera de ella`;
+    case 'mar': return `Señor del mar: ${o.n} provincias costeras y ${o.s} astilleros`;
+    case 'fundador': return `Fundador: tener ${o.n} ciudades`;
+    case 'constructor': return `Constructor: ${o.w} maravillas y ${o.s} súper obra`;
+    case 'umbral': return `Azote de Umbral: matar ${o.kill} soldados de Umbral y quitarle ${o.p} provincias`;
+    case 'valcorona': return `Rey de Valcorona: tener Valcorona ${Math.round(o.h / 24)} días seguidos con ${o.al} aliados`;
+    default: return `Objetivo común: dominar el ${Math.round(OBJ_COMUN * 100)} % del mapa`;
+  }
+}
+// progreso: { v, max, txt, done }
+function objProg(f) {
+  const o = state.obj && state.obj[f]; if (!o) return null;
+  if (o.pv) { const g = objProgBase(f, o), n = owned(f).length; return { v: g.v + Math.min(n, o.pv) * g.max / o.pv, max: g.max * 2, txt: `${g.txt} · ${n} de ${o.pv} provincias`, done: g.done && n >= o.pv }; }
+  return objProgBase(f, o);
+}
+function objProgBase(f, o) {
+  const mine = owned(f), cnt = fn => mine.filter(fn).length, pc = (v, m) => ({ v: Math.min(v, m), max: m });
+  switch (o.k) {
+    case 'destruir': { const n = owned(o.t).length, h = (state.home[o.t] || []).length || 4; return { v: o.ok ? h : Math.max(0, h - Math.min(h, n)), max: h, txt: o.ok ? `${objName(o.t)} cayó por tu mano` : `Le quedan ${n} provincias`, done: !!o.ok }; }
+    case 'origen': { const v = o.ids.filter(id => P(id).owner === f).length; return { ...pc(v, o.ids.length), txt: `${v} de ${o.ids.length} provincias`, done: v >= o.ids.length }; }
+    case 'capitales': { const v = foreignCaps(f); return { ...pc(v, o.n), txt: `${v} de ${o.n} capitales`, done: v >= o.n }; }
+    case 'region': { const ids = regIds(o.r), v = ids.filter(id => P(id).owner === f).length, x = cnt(p => regOf(p.id) !== o.r); return { v: v + Math.min(x, o.extra), max: ids.length + o.extra, txt: `${v} de ${ids.length} en la región · ${Math.min(x, o.extra)} de ${o.extra} afuera`, done: v >= ids.length && x >= o.extra }; }
+    case 'mar': { const v = cnt(p => p.coast), s = cnt(p => (p.b.puerto || 0) > 0); return { v: Math.min(v, o.n) + Math.min(s, o.s), max: o.n + o.s, txt: `${v} de ${o.n} costeras · ${s} de ${o.s} astilleros`, done: v >= o.n && s >= o.s }; }
+    case 'fundador': { const v = cnt(isCity); return { ...pc(v, o.n), txt: `${v} de ${o.n} ciudades`, done: v >= o.n }; }
+    case 'constructor': { const w = mine.reduce((a, p) => a + WONDERS.filter(k => p.b[k]).length, 0), s = cnt(p => p.b.supermuro || p.b.supercuartel || p.b.superastillero); return { v: Math.min(w, o.w) + Math.min(s, o.s), max: o.w + o.s, txt: `${w} de ${o.w} maravillas · ${s} de ${o.s} súper obra`, done: w >= o.w && s >= o.s }; }
+    case 'umbral': { const k = Math.floor(o.c.kill), t = o.c.tk; return { v: Math.min(k, o.kill) / o.kill * 10 + Math.min(t, o.p) / o.p * 10, max: 20, txt: `${k} de ${o.kill} soldados · ${t} de ${o.p} provincias`, done: k >= o.kill && t >= o.p }; }
+    case 'valcorona': { const al = FIDS.filter(g => g !== f && state.factions[g].alive && rel(f, g).st === 'alianza').length, held = P(VALCORONA).owner === f && al >= o.al ? state.time - (o.since ?? state.time) : 0;
+      return { v: (P(VALCORONA).owner === f ? 1 : 0) + Math.min(al, o.al) + Math.min(held, o.h) / o.h * 3, max: 1 + o.al + 3, txt: `Valcorona ${P(VALCORONA).owner === f ? '✓' : '✗'} · ${al} de ${o.al} aliados · ${Math.floor(held / 24)} de ${Math.round(o.h / 24)} días`, done: held >= o.h }; }
+    default: { const n = Math.ceil(NL * OBJ_COMUN), v = mine.length; return { ...pc(v, n), txt: `${v} de ${n} provincias`, done: v >= n }; }
+  }
+}
+// cada hora: cuenta Valcorona, cambia al objetivo común si el suyo ya no se puede cumplir y avisa cuando alguien está cerca
+function objTick() {
+  if (!state.obj) return;
+  for (const f in state.obj) {
+    const o = state.obj[f]; if (!state.factions[f] || !state.factions[f].alive) continue;
+    if (o.k === 'valcorona') { const al = FIDS.filter(g => g !== f && state.factions[g].alive && rel(f, g).st === 'alianza').length; if (P(VALCORONA).owner === f && al >= o.al) { if (o.since == null) o.since = state.time; } else o.since = null; }
+    const lost = (o.k === 'destruir' && !o.ok && !state.factions[o.t].alive) || (o.k === 'umbral' && !state.factions.umbral.alive && !objProg(f).done);
+    if (lost) { const was = objTitle(f, o); state.obj[f] = { k: 'comun', was, c: o.c }; if (isHuman(f)) { addLog(`Tu objetivo secreto ya no se puede cumplir (${was}). Pasas al objetivo común: ${objTitle(f)}.`, 'bad', f); if (typeof toast === 'function' && f === state.player) toast('Tu objetivo secreto cambió al objetivo común.', 'bad'); } continue; }
+    if (!isHuman(f) && !o.warn && state.time >= (OBJ_DAY - 2) * 24) { const g = objProg(f); if (g && (g.v / g.max >= 0.75 || g.max - g.v <= 1)) { o.warn = 1; addLog(`Los espías avisan: ${objName(f)} está cerca de cumplir su objetivo secreto.`, 'bad'); } }
+  }
+}
+// ganchos del combate y de las capturas
+function objKill(f, victim, n) { const o = state.obj && state.obj[f]; if (o && victim === 'umbral' && n > 0) o.c.kill += n; }
+function objTake(f, old) {
+  if (!state.obj) return; const o = state.obj[f];
+  if (o && old === 'umbral') o.c.tk++;
+  if (old !== 'neutral' && old !== f && !owned(old).length) for (const g in state.obj) { const q = state.obj[g]; if (q.k === 'destruir' && q.t === old && g === f) q.ok = 1; }
+}
+const objOpen = () => !!state.obj && state.time >= (OBJ_DAY - 1) * 24;
+function objWinner(skip) { // primero el jugador, después los demás (skip: reino que ya ganó por objetivo y sigue jugando)
+  if (!objOpen()) return null;
+  const fs = Object.keys(state.obj).filter(f => f !== skip && state.factions[f] && state.factions[f].alive).sort((a, b) => isHuman(b) - isHuman(a));
+  for (const f of fs) { const g = objProg(f); if (g && g.done) return f; }
+  return null;
+}
+// la IA persigue su objetivo: más valor a las provincias que le sirven
+function objVal(f, pr) {
+  const o = state.obj && state.obj[f]; if (!o) return 0;
+  switch (o.k) {
+    case 'destruir': return pr.owner === o.t ? 1.2 : 0;
+    case 'origen': return o.ids.includes(pr.id) ? 1.2 : 0;
+    case 'capitales': return pr.capital && pr.owner !== 'neutral' ? 1 : 0;
+    case 'region': return regOf(pr.id) === o.r ? 1 : 0;
+    case 'mar': return pr.coast ? 0.6 : 0;
+    case 'umbral': return pr.owner === 'umbral' ? 1.2 : 0;
+    case 'valcorona': return pr.id === VALCORONA ? 2 : 0;
+    case 'comun': return 0.2;
+    default: return 0;
+  }
+}
+const objFoe = (f, g) => { const o = state.obj && state.obj[f]; return !!o && ((o.k === 'destruir' && o.t === g) || (o.k === 'origen' && (o.a === g || o.b === g || objThird(o) === g)) || (o.k === 'valcorona' && P(VALCORONA).owner === g)); };
 /*LOGIC-END*/

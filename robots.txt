@@ -1,5 +1,7 @@
 User-agent: *
 Disallow: /dashboard/
+Disallow: /ver3d/
+Disallow: /3d/
 Allow: /
 Disallow: /supabase/
 

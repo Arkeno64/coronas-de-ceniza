@@ -5,6 +5,9 @@ b64=lambda p: base64.b64encode(open(p,'rb').read()).decode()
 EXT=os.environ.get('EXT')   # EXT=carpeta: los .glb van como archivos aparte junto al html
 def glb(p):
     if not EXT: return b64(p)
+    if os.environ.get('RAW'):   # RAW=1: .glb tal cual (valdmora.com/ver3d), con un hash para que el navegador no use uno viejo
+        import hashlib, shutil; os.makedirs(EXT, exist_ok=True); n = os.path.basename(p); shutil.copy(p, os.path.join(EXT, n))
+        return 'url:' + n + '?v=' + hashlib.md5(open(p, 'rb').read()).hexdigest()[:8]
     os.makedirs(EXT, exist_ok=True); n = os.path.basename(p)[:-4] + '.b64.txt'; open(os.path.join(EXT, n), 'w').write(b64(p)); return 'b64url:' + n   # texto base64: lo sirven también los hostings que no sirven .glb
 uri=lambda f: 'data:image/webp;base64,'+b64(f)
 tex3=[uri(f) for f in sorted(glob.glob(H+'/tex/*.webp'))]

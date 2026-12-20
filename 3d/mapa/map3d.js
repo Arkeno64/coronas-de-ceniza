@@ -564,7 +564,7 @@
       const BLKM = new Map(), assetMat = (m, owner, wall) => { const r = assetMat0(m, owner, wall); if (!BLK || !r || /Fuego|Hierro|Oro|Estandarte|Ventana|Agua/.test(r.name || '')) return r;
         let d = BLKM.get(r); if (!d) { d = r.clone(); d.color = (r.color || new THREE.Color(1, 1, 1)).clone().multiplyScalar(0.3).lerp(new THREE.Color(0.06, 0.05, 0.05), 0.25); BLKM.set(r, d); } return d; }; let BLK = false, SUBR = null;
       // pueblos comprables en la prueba: cada uno toma una región neutral alejada de las capitales (en el juego real vendrán de la partida)
-      const PSEED = []; { const caps = state.provs.filter(q => q.capital), cand = state.provs.filter(q => q.city && !q.capital && !q.sea).map(q => [Math.min(...caps.map(c => Math.hypot(c.x - q.x, c.y - q.y))), q]).sort((a, b) => b[0] - a[0]);
+      const PSEED = []; if (!window.__game) { const caps = state.provs.filter(q => q.capital), cand = state.provs.filter(q => q.city && !q.capital && !q.sea).map(q => [Math.min(...caps.map(c => Math.hypot(c.x - q.x, c.y - q.y))), q]).sort((a, b) => b[0] - a[0]);
         for (const r of ['triton', 'hada', 'gigante', 'gnomo', 'centauro', 'troll']) for (const [, q] of cand) { if (PSEED.some(s2 => Math.hypot(s2[0] - q.x, s2[1] - q.y) < 160)) continue; PSEED.push([q.x, q.y, r]); break; } }
       for (const p of state.provs) {
         const RESP = !p.city && !p.capital; if (RESP && (p.sea || !ASSET.e_granja)) continue; BLK = false; SUBR = null;
@@ -1193,8 +1193,11 @@
       const I = window.SPR_IMG['46-lanceros-' + i]; if (ms.material !== u.mats[i][0]) { ms.material = u.mats[i][0]; ms.customDepthMaterial = u.mats[i][1]; } ms.scale.set(u.h * I[1] / I[2] * (i === 1 && r < 0 ? -1 : 1), u.h, 1); ms.rotation.set(-view.pitch * 0.6, view.yaw, 0); } const now = performance.now(), act = now - lastIn < 1500; if (now - lastF < (act ? 16 : 33) - 3) return; lastF = now; renderer.shadowMap.needsUpdate = act || now - lastIn < 1600; const t = (now - t0) / 1000; waterMat.uniforms.t.value = t; terrMat.userData.uT.value = t; WIND.value = t;
     for (const g of groups) if (g.isGroup) g.children.forEach(o => { if (o.userData.flag) o.rotation.y = Math.sin(t * 2 + g.position.x) * 0.25; });
     if ((++GA & 63) === 1) globeAll(); vegCull(); if (POST.on) { POST.rp.scene = scene; POST.rp.camera = cam; POST.fp.uniforms.tilt.value = 1 - ss(view.dist, 12, 45); POST.comp.render(); } else renderer.render(scene, cam); drawLabels(); }
-  function init(seed) {
-    resetWorld(seed); newGame('aldric', {});
+  // partida real (valdmora.com/ver3d/?partida): toma la partida guardada del juego en este navegador
+  const GAME = (() => { if (!/[?&]partida/.test(location.search)) return null; try { const g = JSON.parse(localStorage.getItem('coronas-ceniza-v5')); return g && g.v === 5 && g.seed && g.provs ? g : null; } catch (e) { return null; } })();
+  if (GAME) window.CAPMAX = false; window.__game = !!GAME;
+  function init(seed, st) {
+    resetWorld(seed); if (st) { state = st; if (typeof syncPueblos === 'function') syncPueblos(); } else newGame('aldric', {});
     if (renderer) { scene.clear(); groups = []; veg = []; PAR.tex = null; } else {
       renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, preserveDrawingBuffer: true }); renderer.setPixelRatio(Math.max(1, Math.min(1.5, devicePixelRatio, Math.sqrt(4e6 / (innerWidth * innerHeight))))); renderer.setSize(innerWidth, innerHeight);
       renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.NoToneMapping; setupPost();
@@ -1222,7 +1225,7 @@
   $('nuevo').addEventListener('click', () => { $('wait').hidden = false; setTimeout(() => { init((seedWithLayout(Math.random(), WORLD_TYPES[Math.floor(Math.random() * WORLD_TYPES.length)]) | MIX_BIT) >>> 0); $('wait').hidden = true; }, 30); });
   $('grande').addEventListener('click', () => { $('wait').hidden = false; setTimeout(() => { init((seedWithLayout(Math.random(), WORLD_TYPES[Math.floor(Math.random() * WORLD_TYPES.length)]) | MIX_BIT | HUGE_BIT) >>> 0); $('lejos').click(); $('wait').hidden = true; }, 30); });
   $('hora').addEventListener('input', e => setSun(+e.target.value));
-  $('cerca').addEventListener('click', () => { view.ty = 0; const c = state.provs.find(p => p.capital && p.owner === 'aldric') || state.provs[0]; view.tx = (c.x * RS / S - NX / 2) * SC; view.tz = (c.y * RS / S - NY / 2) * SC; view.dist = 34; view.pitch = 0.7; camUpdate(); });
+  $('cerca').addEventListener('click', () => { view.ty = 0; const c = state.provs.find(p => p.capital && p.owner === (GAME ? state.player : 'aldric')) || state.provs.find(p => p.owner === state.player) || state.provs[0]; view.tx = (c.x * RS / S - NX / 2) * SC; view.tz = (c.y * RS / S - NY / 2) * SC; view.dist = 34; view.pitch = 0.7; camUpdate(); });
   $('ras').addEventListener('click', () => { $('cerca').click(); view.ty = 0; view.dist = 12; view.pitch = 0.55; camUpdate(); });
   $('tropa').addEventListener('click', () => { const L = window.__arm || []; if (!L.length) return; const a = L.find(q => q.f === 'aldric' && !q.seen) || L.find(q => !q.seen) || (L.forEach(q => q.seen = false), L[0]); a.seen = true; view.tx = a.x; view.tz = a.z + 0.2; view.ty = a.y; view.dist = 3.2; view.pitch = 0.38; camUpdate(); });
   $('lejos').addEventListener('click', () => { view.ty = 0; view.tx = 0; view.tz = 0; view.dist = 160 * KW(); view.pitch = 1.05; camUpdate(); });
@@ -1230,5 +1233,6 @@
     riv() { return RIV; }, g2w(x, y) { return { x: (x - NX / 2) * SC, z: (y - NY / 2) * SC }; },
     toWorld(p) { return { x: (p.x * RS / S - NX / 2) * SC, z: (p.y * RS / S - NY / 2) * SC }; },
     peak() { const { H } = terrain.geometry.userData; let m = 0, mi = 0; for (let i = 0; i < H.length; i++) if (H[i] > m) { m = H[i]; mi = i; } return { x: ((mi % NX) - NX / 2) * SC, z: (((mi / NX) | 0) - NY / 2) * SC, h: m * HS }; } };
-  setTimeout(() => loadTex(() => loadAssets(() => { init((seedWithLayout(Math.random(), 'tres') | MIX_BIT) >>> 0); $('wait').hidden = true; $('cerca').click(); loop(); })), 30);
+  if (GAME) { $('cerca').textContent = 'Mi capital'; $('nuevo').hidden = $('grande').hidden = true; const a = document.createElement('a'); a.href = '/'; a.textContent = '← Volver al juego'; a.className = 'volver'; $('bar').prepend(a); }
+  setTimeout(() => loadTex(() => loadAssets(() => { if (GAME) init(GAME.seed, GAME); else init((seedWithLayout(Math.random(), 'tres') | MIX_BIT) >>> 0); $('wait').hidden = true; if (!GAME && /[?&]partida/.test(location.search)) $('info').textContent = 'No encontré una partida guardada en este navegador: muestro un mapa de prueba.'; $('cerca').click(); loop(); })), 30);
 })();
