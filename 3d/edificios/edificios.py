@@ -214,7 +214,7 @@ def granja():
         bm = box((0, 0, 0.45), (0.17, 0.02, 0.8), bev=0); tilt(bm, 'Y', a, (0, 0, 0)); bmesh.ops.translate(bm, verts=bm.verts, vec=Vector(hub)); pb.add(bm, 'blanco')
         bm = box((0, 0, 0.45), (0.03, 0.03, 0.9), bev=0); tilt(bm, 'Y', a, (0, 0, 0)); bmesh.ops.translate(bm, verts=bm.verts, vec=Vector((0, -0.34, 1.0))); pb.add(bm, 'madera')
     pb.add(box((0, -0.33, 0.2), (0.18, 0.04, 0.34), bev=0.15), 'oscuro'); grp(b, pb, -0.8, 0.6)
-    for i in range(5): b.add(box((-0.9 + i * 0.36, -0.75, 0.12), (0.26, 0.9, 0.1), bev=0.3), 'trigo')
+    # los campos de trigo se pintan sobre el terreno en el mapa (no son 3D)
     for (x, y) in [(1.0, -0.35), (1.25, -0.6), (0.85, -0.7)]: b.add(prism((x, y, 0.05), (x, y, 0.4), 0.16, 8, r2=0.06), 'paja')
     fence(b, [(-1.3, -1.3), (0.5, -1.3), (0.5, -0.2)])
     cart(b, 0.9, 0.0, 0.8, 'paja'); banner(b, -0.1, 0.25, 2.0, 'grano')

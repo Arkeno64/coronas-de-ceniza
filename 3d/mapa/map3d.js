@@ -445,7 +445,16 @@
     const hAt = (fx, fy) => { const x = Math.max(0, Math.min(NX - 2, fx)), y = Math.max(0, Math.min(NY - 2, fy)), xi = x | 0, yi = y | 0, u = x - xi, v = y - yi, i = yi * NX + xi;
       return HS * (H[i] * (1 - u) * (1 - v) + H[i + 1] * u * (1 - v) + H[i + NX] * (1 - u) * v + H[i + NX + 1] * u * v); };
     // vegetación por trozos de mapa: cada trozo se oculta si queda fuera de cámara o lejos (mucho menos trabajo para la placa)
-    const CHK = 40;
+    const CHK = 24;
+    // versión lejana de cada árbol: copa de pocas caras con el mismo material (unas 100 caras en vez de ~1500)
+    const lodOf = g => { if (g.lo !== undefined) return g.lo; g.lo = null; const geo = g.geo; if (!geo || !g.mats) return null;
+      const fi = g.mats.findIndex(m => /^(Hoja|Pino|Seco)/.test(m.name)), ti = g.mats.findIndex(m => /^Corteza/.test(m.name)); if (fi < 0) return null;
+      geo.computeBoundingBox(); const bb = geo.boundingBox, h = bb.max.y - bb.min.y, w = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z), cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, pine = /^Pino/.test(g.mats[fi].name);
+      const f = (pine ? new THREE.ConeGeometry(w * 0.45, h * 0.86, 7, 1).translate(cx, bb.min.y + h * 0.57, cz) : new THREE.IcosahedronGeometry(1, 1).scale(w * 0.47, h * 0.34, w * 0.47).translate(cx, bb.min.y + h * 0.64, cz)).toNonIndexed();
+      const parts = [f];
+      if (ti >= 0) parts.push(new THREE.CylinderGeometry(w * 0.04, w * 0.06, h * 0.42, 5, 1, true).translate(cx, bb.min.y + h * 0.21, cz).toNonIndexed());
+      parts.forEach(q => { q.clearGroups(); if (!q.attributes.color) q.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(q.attributes.position.count * 3).fill(0.85), 3)); for (const k of Object.keys(q.attributes)) if (!(k in geo.attributes)) q.deleteAttribute(k); for (const k of Object.keys(geo.attributes)) if (!(k in q.attributes)) q.setAttribute(k, new THREE.Float32BufferAttribute(new Float32Array(q.attributes.position.count * geo.attributes[k].itemSize), geo.attributes[k].itemSize)); });
+      const m = BGU.mergeBufferGeometries(parts, false); if (!m) return null; let o = 0; parts.forEach((q, k) => { m.addGroup(o, q.attributes.position.count, k ? ti : fi); o += q.attributes.position.count; }); return g.lo = m; };
     const inst = (geos, arr, sc, tint) => { if (!arr.length) return; const per = Math.ceil(arr.length / geos.length);
       geos.forEach((g, gi) => { const all = arr.slice(gi * per, (gi + 1) * per); if (!all.length) return; const byC = new Map();
         for (const t of all) { const key = Math.floor(t[0] / CHK) + ',' + Math.floor(t[1] / CHK); if (!byC.has(key)) byC.set(key, []); byC.get(key).push(t); }
@@ -455,7 +464,8 @@
             tint(col, rng(), t); im.setColorAt(k, col); mx += t[0]; my += t[1]; top = Math.max(top, hy); });
           mx /= sub.length; my /= sub.length; im.frustumCulled = false;
           im.userData.ch = new THREE.Sphere(new THREE.Vector3((mx - NX / 2) * SC, top * 0.5, (my - NY / 2) * SC), CHK * SC * 0.75 + 2);
-          im.castShadow = true; im.receiveShadow = true; scene.add(im); groups.push(im); veg.push(im); } }); };
+          im.castShadow = true; im.receiveShadow = true; scene.add(im); groups.push(im); veg.push(im);
+          const lg = lodOf(g); if (lg) { const lo = new THREE.InstancedMesh(lg, g.mats, sub.length); lo.instanceMatrix = im.instanceMatrix; lo.instanceColor = im.instanceColor; lo.frustumCulled = false; lo.userData.ch = im.userData.ch; lo.castShadow = true; lo.receiveShadow = true; lo.visible = false; im.userData.lo = lo; scene.add(lo); groups.push(lo); } } }); };
     const TS = 0.5;
     const A = n => ASSET[n];
     if (A('pino_a')) {
@@ -524,7 +534,7 @@
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.2, 4), wood); pole.position.y = 2.2; g.add(pole);
         const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.42), new THREE.MeshStandardMaterial({ color: new THREE.Color(...F[p.owner].rgb.map(v => v / 255)), side: THREE.DoubleSide })); fl.position.set(0.36, 2.55, 0); fl.userData.flag = true; g.add(fl); }
       g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-      g.position.set((gx - NX / 2) * SC, base, (gy - NY / 2) * SC); g.scale.setScalar(1.15); (window.__towns = window.__towns || []).push({ x: g.position.x, z: g.position.z, y: base, aldric: p.capital && p.owner === 'aldric', c: coast, t: p.capital ? 'capital' : coast ? 'puerto' : hilly ? 'colina' : p.id % 2 ? 'calle' : 'damero' }); scene.add(g); groups.push(g);
+      g.position.set((gx - NX / 2) * SC, base, (gy - NY / 2) * SC); g.scale.setScalar(1.15); (window.__towns = window.__towns || []).push({ x: g.position.x, z: g.position.z, y: base, aldric: p.capital && p.owner === 'aldric', c: coast, t: p.capital ? 'capital' : coast ? 'puerto' : hilly ? 'colina' : p.id % 2 ? 'calle' : 'damero' }); g.userData.cr = p.capital ? 7 : 4.5; scene.add(g); groups.push(g);
     }
     };
     const SPRI = window.SPR === true && window.SPR_IMG || {}, R1 = 0.62, KB0 = 0.28;
@@ -538,6 +548,7 @@
       const m = new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide, color: new THREE.Color(0.9, 0.9, 0.9), toneMapped: false });
       const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.5 }); return sprMat[k] = [m, d]; };
     window.__spr = [];
+    const FP = [], FD = [];
     if (!ASSET.casa_a) cityOld(); else {
       const matKey = new Map(); let mk = 0; const keyOf = m => { if (!matKey.has(m)) matKey.set(m, 'm' + (mk++)); return matKey.get(m); };
       const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S3 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
@@ -546,12 +557,12 @@
         const RESP = !p.city && !p.capital; if (RESP && (p.sea || !ASSET.e_granja)) continue;
         const gx = p.x * RS / S, gy = p.y * RS / S; if (gx < 0 || gy < 0 || gx >= NX || gy >= NY) continue;
         const base = hAt(gx, gy), r2 = mulberry32(p.id + 3), buckets = new Map(), owner = p.owner || 'neutral'; const sprs = [];
-        const put = (name, x, z, rot, s, sx, wall, lift) => { const A2 = ASSET[name]; if (!A2) return; if (/^(capilla|pozo|torre$)/.test(name) && !(hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC) > 0.17)) return;
+        const put = (name, x, z, rot, s, sx, wall, lift) => { const A2 = ASSET[name]; if (!A2) return; if (name.startsWith('campo_')) { if (!A2.bb) { A2.geo.computeBoundingBox(); A2.bb = A2.geo.boundingBox; } FD.push([name.slice(6), gx, gy, x, z, rot, (A2.bb.max.x - A2.bb.min.x) * s * (sx || 1), (A2.bb.max.z - A2.bb.min.z) * s]); return; } if (/^(capilla|pozo|torre$)/.test(name) && !(hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC) > 0.17)) return;
           const y = Math.max(name === 'muelle' || name === 'espigon' || name === 'pedestal' || name === 'astillero5' || name === 'superastillero' || name === 'e_puerto' ? 0.06 : name === 'barco' ? 0.02 : -9, hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC)) - base + (lift || 0); { const SP = SPRD[name]; if (SP && SPRI[SP[0]]) { sprs.push([SP, x, y, z, s * (sx || 1)]); return; } } let yy = y; if (!/^(barco|muelle|espigon|pedestal|coloso|e_puerto|astillero5|superastillero|campo_|puesto_|pozo)/.test(name)) {   // en ladera: apoya en lo más alto y rellena con un zócalo de piedra
             if (!A2.bb) { A2.geo.computeBoundingBox(); A2.bb = A2.geo.boundingBox; } const bx = Math.max(-A2.bb.min.x, A2.bb.max.x) * s * (sx || 1) * 0.9, bz = Math.max(-A2.bb.min.z, A2.bb.max.z) * s * 0.9;
             const c = Math.cos(rot), sn = Math.sin(rot); let hi = y, lo = y;
             for (const [u, w] of [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1], [0.5, 0.5], [0.5, -0.5], [-0.5, 0.5], [-0.5, -0.5]]) { const px = x + u * bx * c + w * bz * sn, pz = z - u * bx * sn + w * bz * c, h = W2(px, pz) - base; hi = Math.max(hi, h); lo = Math.min(lo, h); }
-            yy = hi + 0.004; if (yy - lo > 0.02) { const pg = new THREE.BoxGeometry(bx * 1.75, yy - lo + 0.06, bz * 1.75).toNonIndexed(); const n = pg.attributes.position.count; pg.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(0.85), 3));
+            yy = hi + 0.004; FP.push([gx, gy, x, z, rot, bx / 0.9, bz / 0.9, base + yy * 1.15]); if (yy - lo > 0.3) { const pg = new THREE.BoxGeometry(bx * 1.75, yy - lo + 0.06, bz * 1.75).toNonIndexed(); const n = pg.attributes.position.count; pg.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(0.85), 3));
               const uv = pg.attributes.uv; for (let i = 0; i < n; i++) uv.setXY(i, uv.getX(i) * bx * 3, uv.getY(i) * (yy - lo + 0.06) * 3);
               Q.setFromAxisAngle(UP, rot); M4.compose(V.set(x, (yy + lo) / 2 - 0.02, z), Q, S3.set(1, 1, 1)); pg.applyMatrix4(M4); const k = keyOf(plinthM); if (!buckets.has(k)) buckets.set(k, [plinthM, []]); buckets.get(k)[1].push(pg); } }
           Q.setFromAxisAngle(UP, rot); S3.set(s * (sx || 1), s, s); M4.compose(V.set(x, yy, z), Q, S3);
@@ -588,7 +599,8 @@
           if (p.trait === 'caballos') nm = 'e_rancho'; else if (p.trait === 'santuario') nm = 'e_santuario'; else if (p.trait === 'bandidos') nm = 'e_bandidos';
           const KR = 0.62; let ok = false;
           if ((p.trait === 'puerto' || (coast && r2() < 0.35)) && coast) { const d = shoreAt(0, 0, wx, wz); put('e_puerto', wx * (d - 0.35), wz * (d - 0.35), Math.atan2(-wx, -wz), KR); ok = true; nm = 'e_puerto'; }
-          for (let t = 0; !ok && t < 40; t++) { const a = r2() * 6.283, d = t ? r2() * 1.6 : 0, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!okLand(x, z, 0.6)) continue; put(nm, x, z, r2() * 6.283, KR); ok = true; }
+          for (let t = 0; !ok && t < 40; t++) { const a = r2() * 6.283, d = t ? r2() * 1.6 : 0, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!okLand(x, z, 0.6)) continue; const ra = r2() * 6.283; put(nm, x, z, ra, KR); ok = true;
+            if (nm === 'e_granja') for (let k = 0; k < 6; k++) { const a2 = ra + k * 1.047 + (r2() - 0.5) * 0.25, d2 = 2.0 + r2() * 0.35; put(['campo_trigo', 'campo_huerta', 'campo_trigo', 'campo_pasto', 'campo_vina', 'campo_trigo'][k], x + Math.cos(a2) * d2, z + Math.sin(a2) * d2, -a2 + (r2() - 0.5) * 0.15, 0.36 + r2() * 0.06); } }
           if (ok) (window.__res = window.__res || []).push({ x: (gx - NX / 2) * SC, z: (gy - NY / 2) * SC, y: base, t: nm });
         } else if (p.capital && ASSET.palacio) {
           // capital con edificios según sus niveles (kit de la capital al máximo, escala K)
@@ -706,9 +718,32 @@
           const pg = new THREE.PlaneGeometry(w, h); pg.translate(0, h / 2 - h * 0.06, 0); const ms = new THREE.Mesh(pg, m); ms.customDepthMaterial = d; ms.castShadow = true; ms.receiveShadow = false;
           ms.position.set(x, y, z); ms.rotation.order = 'YXZ'; g.add(ms); window.__spr.push(ms); }
         if (p.capital) { const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.26), new THREE.MeshStandardMaterial({ color: new THREE.Color(...F[p.owner].rgb.map(v => v / 255)), side: THREE.DoubleSide })); fl.position.set((window.__kp || [0])[0] + 0.21, ASSET.palacio ? 10.2 * 0.27 : 1.72, (window.__kp || [0, 0])[1]); fl.userData.flag = true; g.add(fl); }
-        g.position.set((gx - NX / 2) * SC, base, (gy - NY / 2) * SC); g.scale.setScalar(1.15); if (!RESP) (window.__towns = window.__towns || []).push({ x: g.position.x, z: g.position.z, y: base, aldric: p.capital && p.owner === 'aldric', c: coast, t: p.capital ? 'capital' : coast ? 'puerto' : hilly ? 'colina' : p.id % 2 ? 'calle' : 'damero' }); scene.add(g); groups.push(g);
+        g.position.set((gx - NX / 2) * SC, base, (gy - NY / 2) * SC); g.scale.setScalar(1.15); if (!RESP) (window.__towns = window.__towns || []).push({ x: g.position.x, z: g.position.z, y: base, aldric: p.capital && p.owner === 'aldric', c: coast, t: p.capital ? 'capital' : coast ? 'puerto' : hilly ? 'colina' : p.id % 2 ? 'calle' : 'damero' }); g.userData.cr = p.capital ? 7 : 4.5; scene.add(g); groups.push(g);
       }
     }
+      // explanadas con la forma de cada edificio: el suelo se nivela justo bajo su huella (rectángulo girado) y se funde en 1,5 muestras
+      if (FP.length) { const H = terrain.geometry.userData.H, idg = terrain.geometry.userData.idg;
+        for (const [gx, gy, x, z, rot, bx, bz, yw] of FP) { const cx = gx + x * 1.15 / SC, cy = gy + z * 1.15 / SC, hx = bx * 1.15 / SC, hz = bz * 1.15 / SC, m = 1.5, Rr = Math.hypot(hx, hz) + m, c = Math.cos(rot), sn = Math.sin(rot), tg = yw / HS - 0.004;
+          for (let j = Math.max(0, Math.floor(cy - Rr)); j <= Math.min(NY - 1, Math.ceil(cy + Rr)); j++) for (let i = Math.max(0, Math.floor(cx - Rr)); i <= Math.min(NX - 1, Math.ceil(cx + Rr)); i++) { const k = j * NX + i; if (idg[k] < 0) continue;
+            const dx = i - cx, dz = j - cy, u = Math.abs(dx * c - dz * sn) - hx, w = Math.abs(dx * sn + dz * c) - hz, e = Math.hypot(Math.max(0, u), Math.max(0, w)); if (e >= m) continue;
+            const t = 1 - e / m; H[k] = mix(H[k], tg, t * t * (3 - 2 * t)); } }
+        const pos = terrain.geometry.attributes.position; for (let k = 0; k < NX * NY; k++) pos.setY(k, H[k] * HS); pos.needsUpdate = true; terrain.geometry.computeVertexNormals(); }
+      // campos de cultivo: textura pintada sobre el terreno (no son 3D)
+      if (FD.length) { const FT = {}, ftex = k => { if (FT[k]) return FT[k]; const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'), rn = mulberry32(k.length * 97);
+          const P = { trigo: ['#b89a55', '#8e7440', '#cdb46c'], huerta: ['#76593c', '#5f7d3c', '#8a9a52'], vina: ['#86684a', '#566e34', '#6e8240'], pasto: ['#8aa052', '#76903f', '#9cb062'] }[k] || ['#8a7a50', '#6a5a3a', '#9a8a60'];
+          c.fillStyle = P[0]; c.fillRect(0, 0, 128, 128);
+          for (let y = 0; y < 128; y += 8) { c.fillStyle = P[1]; c.globalAlpha = k === 'pasto' ? 0.25 : 0.8; c.fillRect(0, y, 128, k === 'huerta' || k === 'vina' ? 3 : 2); c.fillStyle = P[2]; c.globalAlpha = 0.6; if (k !== 'pasto') c.fillRect(0, y + 4, 128, k === 'vina' ? 2 : 2); }
+          c.globalAlpha = 0.18; for (let n = 0; n < 900; n++) { c.fillStyle = rn() < 0.5 ? '#000' : '#fff'; c.fillRect(rn() * 128, rn() * 128, 1 + rn() * 2, 1); }
+          c.globalAlpha = 0.85; c.strokeStyle = '#5a4a2e'; c.lineWidth = 3; c.strokeRect(1.5, 1.5, 125, 125); c.globalAlpha = 0.5; c.strokeStyle = '#4c6a30'; c.lineWidth = 2; c.strokeRect(4, 4, 120, 120);
+          if (k === 'vina') { c.globalAlpha = 0.9; c.fillStyle = P[1]; for (let y = 2; y < 128; y += 8) for (let x = 0; x < 128; x += 6) c.fillRect(x, y - 1, 4, 4); }
+          const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.encoding = THREE.sRGBEncoding;
+          return FT[k] = new THREE.MeshStandardMaterial({ map: t, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); };
+        const byT = {}; for (const [k, gx, gy, x, z, rot, w, d] of FD) { const nw = Math.max(3, Math.ceil(w * 1.15 / SC * 3)), nd = Math.max(3, Math.ceil(d * 1.15 / SC * 3)), g = new THREE.PlaneGeometry(w, d, nw, nd); g.rotateX(-Math.PI / 2);
+          const ps = g.attributes.position, uv = g.attributes.uv, c = Math.cos(rot), sn = Math.sin(rot);
+          for (let i = 0; i < ps.count; i++) { const u = ps.getX(i), v = ps.getZ(i), lx = x + u * c + v * sn, lz = z - u * sn + v * c, sx = gx + lx * 1.15 / SC, sy = gy + lz * 1.15 / SC;
+            ps.setXYZ(i, (gx - NX / 2) * SC + lx * 1.15, hAt(sx, sy) + 0.035, (gy - NY / 2) * SC + lz * 1.15); uv.setXY(i, uv.getX(i), uv.getY(i)); }
+          g.computeVertexNormals(); (byT[k] = byT[k] || []).push(g); }
+        for (const k in byT) { const mg = BGU.mergeBufferGeometries(byT[k]); if (!mg) continue; const ms = new THREE.Mesh(mg, ftex(k)); ms.receiveShadow = true; ms.frustumCulled = false; scene.add(ms); groups.push(ms); } }
     // ejércitos: formaciones de lanceros 3D con el color de cada reino
     if (SPRI['46-lanceros-0']) {
       // tropas como sprites de la lámina 46: frente, perfil y espalda según desde dónde mira la cámara; los azules toman el color del reino
@@ -906,7 +941,11 @@
   const FR = new THREE.Frustum(), PM = new THREE.Matrix4(), BS = new THREE.Sphere();
   function vegCull() { cam.updateMatrixWorld(); PM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); FR.setFromProjectionMatrix(PM);
     const lim = Math.max(70, view.dist * 3.2), show = view.dist < 150;
-    for (const v of veg) { const c = v.userData.ch; if (c && show) { BS.radius = c.radius; gBend(BS.center.copy(c.center)); } v.visible = show && (!c || (FR.intersectsSphere(BS) && BS.center.distanceTo(cam.position) - c.radius < lim)); } }
+    const near = Math.max(7, view.dist * 1.2);                                     // árboles detallados sólo cerca; más lejos, la copa simple
+    for (const v of veg) { const c = v.userData.ch, lo = v.userData.lo; let vis = show, d = 0; if (c && show) { BS.radius = c.radius; gBend(BS.center.copy(c.center)); d = BS.center.distanceTo(cam.position) - c.radius; vis = FR.intersectsSphere(BS) && d < lim; }
+      if (lo) { v.visible = vis && d < near; lo.visible = vis && d >= near; } else v.visible = vis; }
+    const clim = Math.max(60, view.dist * 3.2);                                     // ciudades fuera de cámara o muy lejos no se dibujan
+    for (const g of groups) { const cr = g.userData.cr; if (!cr) continue; BS.radius = cr; gBend(BS.center.copy(g.position)); g.visible = FR.intersectsSphere(BS) && BS.center.distanceTo(cam.position) - cr < clim; } }
   const POST = { on: false };
   function setupPost() { if (!THREE.EffectComposer || !renderer.capabilities.isWebGL2) return;
     const sz = renderer.getDrawingBufferSize(new THREE.Vector2()), rt = new THREE.WebGLRenderTarget(sz.x, sz.y, { type: THREE.HalfFloatType, samples: 4 });
@@ -971,7 +1010,7 @@
   $('ras').addEventListener('click', () => { $('cerca').click(); view.ty = 0; view.dist = 12; view.pitch = 0.55; camUpdate(); });
   $('tropa').addEventListener('click', () => { const L = window.__arm || []; if (!L.length) return; const a = L.find(q => q.f === 'aldric' && !q.seen) || L.find(q => !q.seen) || (L.forEach(q => q.seen = false), L[0]); a.seen = true; view.tx = a.x; view.tz = a.z + 0.2; view.ty = a.y; view.dist = 3.2; view.pitch = 0.38; camUpdate(); });
   $('lejos').addEventListener('click', () => { view.ty = 0; view.tx = 0; view.tz = 0; view.dist = 160 * KW(); view.pitch = 1.05; camUpdate(); });
-  window.MAP3D = { info() { return JSON.stringify(renderer.info.render) + ' prog ' + renderer.info.programs.length; }, get veg() { return veg; }, view, camUpdate, setSun, init, get polit() { return polit; }, togglePolit() { $('pol').click(); },
+  window.MAP3D = { stats() { renderer.info.autoReset = false; renderer.info.reset(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam); const r = Object.assign({}, renderer.info.render); renderer.info.autoReset = true; let ms = 0, vis = 0, inst = 0; scene.traverse(o => { if (o.isMesh) { ms++; if (o.isInstancedMesh) inst += o.count; } }); return JSON.stringify(r) + ' geo ' + renderer.info.memory.geometries + ' tex ' + renderer.info.memory.textures + ' meshes ' + ms + ' inst ' + inst; }, get scene() { return scene; }, info() { return JSON.stringify(renderer.info.render) + ' prog ' + renderer.info.programs.length; }, get veg() { return veg; }, view, camUpdate, setSun, init, get polit() { return polit; }, togglePolit() { $('pol').click(); },
     riv() { return RIV; }, g2w(x, y) { return { x: (x - NX / 2) * SC, z: (y - NY / 2) * SC }; },
     toWorld(p) { return { x: (p.x * RS / S - NX / 2) * SC, z: (p.y * RS / S - NY / 2) * SC }; },
     peak() { const { H } = terrain.geometry.userData; let m = 0, mi = 0; for (let i = 0; i < H.length; i++) if (H[i] > m) { m = H[i]; mi = i; } return { x: ((mi % NX) - NX / 2) * SC, z: (((mi / NX) | 0) - NY / 2) * SC, h: m * HS }; } };
