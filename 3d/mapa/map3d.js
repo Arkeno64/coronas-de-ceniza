@@ -728,6 +728,12 @@
             const dx = i - cx, dz = j - cy, u = Math.abs(dx * c - dz * sn) - hx, w = Math.abs(dx * sn + dz * c) - hz, e = Math.hypot(Math.max(0, u), Math.max(0, w)); if (e >= m) continue;
             const t = 1 - e / m; H[k] = mix(H[k], tg, t * t * (3 - 2 * t)); } }
         const pos = terrain.geometry.attributes.position; for (let k = 0; k < NX * NY; k++) pos.setY(k, H[k] * HS); pos.needsUpdate = true; terrain.geometry.computeVertexNormals(); }
+      // calles de los pueblos: se hicieron antes de nivelar; las vuelvo a apoyar sobre el suelo nuevo para que no se hundan
+      const hMax = (sx, sy) => Math.max(hAt(sx, sy), hAt(Math.floor(sx), Math.floor(sy)), hAt(Math.ceil(sx), Math.floor(sy)), hAt(Math.floor(sx), Math.ceil(sy)), hAt(Math.ceil(sx), Math.ceil(sy)));
+      for (const g of groups) { if (!g.userData.cr) continue; const gx0 = g.position.x / SC + NX / 2, gy0 = g.position.z / SC + NY / 2, b0 = g.position.y, sc = g.scale.x;
+        g.children.forEach(m => { if (!m.userData.street) return; const ps = m.geometry.attributes.position;
+          for (let i = 0; i < ps.count; i++) { const x = ps.getX(i), z = ps.getZ(i), need = (hMax(gx0 + x * sc / SC, gy0 + z * sc / SC) + 0.03 - b0) / sc; if (ps.getY(i) < need) ps.setY(i, need); }
+          ps.needsUpdate = true; m.geometry.computeVertexNormals(); }); }
       // campos de cultivo: textura pintada sobre el terreno (no son 3D)
       if (FD.length) { const FT = {}, ftex = k => { if (FT[k]) return FT[k]; const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'), rn = mulberry32(k.length * 97);
           const P = { trigo: ['#b89a55', '#8e7440', '#cdb46c'], huerta: ['#76593c', '#5f7d3c', '#8a9a52'], vina: ['#86684a', '#566e34', '#6e8240'], pasto: ['#8aa052', '#76903f', '#9cb062'] }[k] || ['#8a7a50', '#6a5a3a', '#9a8a60'];
@@ -741,7 +747,7 @@
         const byT = {}; for (const [k, gx, gy, x, z, rot, w, d] of FD) { const nw = Math.max(3, Math.ceil(w * 1.15 / SC * 3)), nd = Math.max(3, Math.ceil(d * 1.15 / SC * 3)), g = new THREE.PlaneGeometry(w, d, nw, nd); g.rotateX(-Math.PI / 2);
           const ps = g.attributes.position, uv = g.attributes.uv, c = Math.cos(rot), sn = Math.sin(rot);
           for (let i = 0; i < ps.count; i++) { const u = ps.getX(i), v = ps.getZ(i), lx = x + u * c + v * sn, lz = z - u * sn + v * c, sx = gx + lx * 1.15 / SC, sy = gy + lz * 1.15 / SC;
-            ps.setXYZ(i, (gx - NX / 2) * SC + lx * 1.15, hAt(sx, sy) + 0.035, (gy - NY / 2) * SC + lz * 1.15); uv.setXY(i, uv.getX(i), uv.getY(i)); }
+            ps.setXYZ(i, (gx - NX / 2) * SC + lx * 1.15, hMax(sx, sy) + 0.03, (gy - NY / 2) * SC + lz * 1.15); uv.setXY(i, uv.getX(i), uv.getY(i)); }
           g.computeVertexNormals(); (byT[k] = byT[k] || []).push(g); }
         for (const k in byT) { const mg = BGU.mergeBufferGeometries(byT[k]); if (!mg) continue; const ms = new THREE.Mesh(mg, ftex(k)); ms.receiveShadow = true; ms.frustumCulled = false; scene.add(ms); groups.push(ms); } }
     // ejércitos: formaciones de lanceros 3D con el color de cada reino
