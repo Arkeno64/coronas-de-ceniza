@@ -599,7 +599,7 @@
             if (!free(x, z, r * KB) || !okLand(x, z, Math.min(r, 1.6) * KB)) continue; put(nm, x, z, face(-x, -z) + (r2() - 0.5) * 0.5, KB, 1, wallPick(r2)); placed.push([x, z, r * KB]); return true; } return false; };
 
         // ---- trazado urbano según las planimetrías de Emiliano (2026-12-20): calles de las puertas a la plaza, manzanas de casas pegadas mirando a la calle, patios adentro ----
-        const RACE = (F[p.owner] && F[p.owner].race) || 'marcas'; let planned = false;
+        const RACE = (F[p.owner] && F[p.owner].race) || (() => { let b = null, bd = 1e9; for (const q of state.provs) if (q.capital && F[q.owner] && F[q.owner].race) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; b = q; } } return b ? F[b.owner].race : 'marcas'; })(); let planned = false;   // las villas neutrales toman el estilo del reino más cercano
         const ROWN = ['e_casa_a', 'e_casa_b', 'e_casa_e', 'e_casa_a', 'e_casa_b', 'e_casa_d', 'e_casa_e'];
         const bbW = nm => { const A = ASSET[nm]; if (!A) return 0; if (!A.bb) { A.geo.computeBoundingBox(); A.bb = A.geo.boundingBox; } return A.bb.max.x - A.bb.min.x; };
         const rowHouse = (x, z, rot, sc) => { const nm = ROWN[Math.floor(r2() * ROWN.length)], s = sc * 0.66 * (0.94 + r2() * 0.12), w = bbW(nm) * s * 0.92; if (!w || !free(x, z, w * 0.34) || !okLand(x, z, 0.15)) return 0;
@@ -715,6 +715,73 @@
           lay(arr, 0.11); rows(arr, 0.27, 0.4, 0.15, 0.3, (x, z) => !pip(V, x, z) && !nearWall(V, x, z, 0.25));
           const g2m = mids[1] || mids[0], g2l = Math.hypot(g2m[0], g2m[1]); for (const [nm, r] of [['cuartel5', 1.9], ['establo5', 1.9], ['atalaya', 0.6]]) bldNear(nm, r, g2m[0] / g2l * (g2l + 0.75) + (r2() - 0.5) * 0.8, g2m[1] / g2l * (g2l + 0.75) + (r2() - 0.5) * 0.8, face(-g2m[0], -g2m[1]), (x, z) => !pip(V, x, z) && !nearWall(V, x, z, 0.5));
           { const outW = (x, z) => !pip(V, x, z) && !nearWall(V, x, z, 0.45); const a0 = Math.atan2(-uz, -ux) + (r2() - 0.5) * 1.2; fieldZone(Math.cos(a0) * (Rr + 1.7), Math.sin(a0) * (Rr + 1.7), a0 + (r2() - 0.5) * 0.5, 4, 3, 0.62, outW); const a1 = a0 + (r2() < 0.5 ? 1 : -1) * (1.3 + r2() * 0.6); fieldZone(Math.cos(a1) * (Rr + 1.5), Math.sin(a1) * (Rr + 1.5), a1, 3, 3, 0.58, outW); }
+        } else if (!p.capital && (RACE === 'myrr' || RACE === 'umbral' || RACE === 'durn' || RACE === 'thalyr')) {
+          // villas con plano según la raza (como las planimetrías antiguas): Myrr = muralla poligonal con alcazaba y zoco, Umbral = empalizada en estrella con campamento,
+          // Durnkin = fortaleza en la roca con terrazas ladera abajo, Thalyr = sin muralla, calles curvas alrededor del gran árbol
+          planned = true; const ins0 = V => (x, z) => pip(V, x, z) && !nearWall(V, x, z, 0.2);
+          const polyV = (N, R, rf, cx, cz) => { const V = []; for (let k = 0; k < N; k++) { const a = k / N * 6.283 + (cx || 0) * 0 + R * 0; let r = rf(a, k);
+              const ox = cx || 0, oz = cz || 0; while (r > 0.6 && !(W2(ox + Math.cos(a) * r, oz + Math.sin(a) * r) > 0.17 && W2(ox + Math.cos(a) * (r + 0.25), oz + Math.sin(a) * (r + 0.25)) > 0.12 && steep(ox + Math.cos(a) * r, oz + Math.sin(a) * r, 0.2) < 0.22)) r -= 0.06; V.push([ox + Math.cos(a) * r, oz + Math.sin(a) * r]); } return V; };
+          const edgeTo = (V, dx, dz, not, cx, cz) => { let bk = 0, bv = -9; const N = V.length; for (let k = 0; k < N; k++) { if (not && not.includes(k)) continue; const mx = (V[k][0] + V[(k + 1) % N][0]) / 2 - (cx || 0), mz = (V[k][1] + V[(k + 1) % N][1]) / 2 - (cz || 0), c = (mx * dx + mz * dz) / (Math.hypot(mx, mz) || 1); if (c > bv) { bv = c; bk = k; } } return bk; };
+          // muralla sobre el polígono V: tramos, puertas en los lados de gates, torres en los vértices (tw(k) -> [nombre, escala] o null)
+          const wallUp = (V, gates, ws, tw, mat, cx, cz, R, main) => { const N = V.length; for (let k = 0; k < N; k++) { const [x0, z0] = V[k], [x1, z1] = V[(k + 1) % N], L = Math.hypot(x1 - x0, z1 - z0), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, rot = Math.atan2(-(z1 - z0), x1 - x0);
+              if (gates.includes(k)) { put('puerta', mx, mz, rot, ws, 1, mat); const sl = (L - ws * 1.1) / 2; if (sl > 0.08) { const ex = (x1 - x0) / L, ez = (z1 - z0) / L; put('muralla', x0 + ex * sl / 2, z0 + ez * sl / 2, rot, ws, sl / ws, mat); put('muralla', x1 - ex * sl / 2, z1 - ez * sl / 2, rot, ws, sl / ws, mat); }
+                if (k === main) { const ox = mx - (cx || 0), oz = mz - (cz || 0), l = Math.hypot(ox, oz) || 1; GATES.set(p.id, [gx + (mx + ox / l * 0.45) * 1.15 / SC, gy + (mz + oz / l * 0.45) * 1.15 / SC, gx + (cx || 0) * 1.15 / SC, gy + (cz || 0) * 1.15 / SC, R * 1.12 * 1.15 / SC]); } }
+              else put('muralla', mx, mz, rot, ws, L / ws * 1.04, mat);
+              const t = tw(k); if (t) { put(t[0], x0, z0, r2() * 6, t[1], 1, mat); placed.push([x0, z0, 0.2]); }
+              for (let s = 0; s <= 1; s += 0.12) placed.push([x0 + (x1 - x0) * s, z0 + (z1 - z0) * s, 0.1]); } };
+          const outF = (V, m) => (x, z) => !pip(V, x, z) && !nearWall(V, x, z, m || 0.45);
+          if (RACE === 'myrr') {
+            // ciudad del desierto: muralla poligonal casi rectangular con torres cuadradas, alcazaba amurallada en la esquina alta (o junto al mar), zoco de callejas
+            const N = 8, ph = r2() * 6.283, Rr = 2.1 + r2() * 0.4, el = 0.72 + r2() * 0.2;
+            const V = polyV(N, Rr, (a) => { const b = a + ph, sq = 1 / Math.max(Math.abs(Math.cos(b)), Math.abs(Math.sin(b)) / el); return Rr * Math.min(1.25, sq * 0.82) * (0.94 + r2() * 0.12); });
+            const g1 = edgeTo(V, ux, uz), g2 = edgeTo(V, -ux, -uz, [g1, (g1 + 1) % N, (g1 + N - 1) % N]), gates = [g1, g2];
+            wallUp(V, gates, 0.42, k => ['torre_baja', 0.36], undefined, 0, 0, Rr, g1);
+            // alcazaba: vértice más alto lejos de las puertas, con su propio recinto
+            let ak = -1, ah = -1e9; for (let k = 0; k < N; k++) { if (gates.includes(k) || gates.includes((k + N - 1) % N)) continue; const h = W2(V[k][0], V[k][1]) + (coast ? 0.3 * (V[k][0] * wx + V[k][1] * wz) / Rr : 0); if (h > ah) { ah = h; ak = k; } }
+            let AV = null; if (ak >= 0) { const c = [V[ak][0] * 0.72, V[ak][1] * 0.72], ar = 0.62, a0 = Math.atan2(c[1], c[0]) + Math.PI / 4; AV = [0, 1, 2, 3].map(i => [c[0] + Math.cos(a0 + i * Math.PI / 2) * ar, c[1] + Math.sin(a0 + i * Math.PI / 2) * ar]);
+              const ag = edgeTo(AV, -c[0], -c[1], null, c[0], c[1]); wallUp(AV, [ag], 0.34, () => ['torre_baja', 0.32], undefined, c[0], c[1], ar, -1); put('torreon', c[0], c[1], face(-c[0], -c[1]), 0.44); placed.push([c[0], c[1], 0.62]); }
+            const P = [(r2() - 0.5) * 0.4, (r2() - 0.5) * 0.4], ins = (x, z) => ins0(V)(x, z) && !(AV && (pip(AV, x, z) || nearWall(AV, x, z, 0.2)));
+            plaza(P[0], P[1]); bldNear('lonja', 1.5, P[0] + 0.45, P[1] + 0.25, r2() * 6, ins); bldNear('capilla', 1.2, P[0] - 0.4, P[1] - 0.3, r2() * 6, ins);
+            for (const nm of ['e_almacen', 'e_talleres', 'hospital5']) bldNear(nm, 1.4, (r2() - 0.5) * Rr, (r2() - 0.5) * Rr, r2() * 6, ins);
+            const mids = planStreets(V, gates, P, 0.36, 0.24);
+            // zoco: callejas cortas y quebradas que se meten entre las manzanas
+            for (let t = 0; t < 10; t++) { const a = r2() * 6.283, d = 0.4 + r2() * Rr * 0.5, s = [P[0] + Math.cos(a) * d, P[1] + Math.sin(a) * d]; if (!ins(s[0], s[1])) continue; const b = a + (r2() - 0.5) * 2, e = [s[0] + Math.cos(b) * 0.6, s[1] + Math.sin(b) * 0.6]; if (!ins(e[0], e[1])) continue; const c = [s, [(s[0] + e[0]) / 2 + (r2() - 0.5) * 0.2, (s[1] + e[1]) / 2 + (r2() - 0.5) * 0.2], e]; lay(c, 0.06); rows(c, 0.2, 0.34, 0.05, 0.05, ins); }
+            const g2m = mids[1] || mids[0], gl = Math.hypot(g2m[0], g2m[1]); for (const [nm, r] of [['cuartel5', 1.9], ['establo5', 1.9]]) bldNear(nm, r, g2m[0] / gl * (gl + 0.8) + (r2() - 0.5) * 0.8, g2m[1] / gl * (gl + 0.8) + (r2() - 0.5) * 0.8, face(-g2m[0], -g2m[1]), outF(V, 0.5));
+            { const a0 = Math.atan2(-uz, -ux) + (r2() - 0.5); fieldZone(Math.cos(a0) * (Rr + 1.6), Math.sin(a0) * (Rr + 1.6), a0, 4, 3, 0.55, outF(V)); }
+          } else if (RACE === 'umbral') {
+            // campamento de la Ceniza: empalizada en estrella con torres en las puntas, fortaleza negra al centro, chozas sin orden
+            const N = 14, Rr = 2.0 + r2() * 0.4, ph = r2() * 6.283;
+            const V = polyV(N, Rr, (a, k) => Rr * (k % 2 ? 0.74 : 1.06) * (0.95 + r2() * 0.1)).map(([x, z]) => [x * Math.cos(ph) - z * Math.sin(ph), x * Math.sin(ph) + z * Math.cos(ph)]);
+            const g1 = edgeTo(V, ux, uz), g2 = edgeTo(V, -ux, -uz, [g1, (g1 + 1) % N, (g1 + N - 1) % N]), gates = [g1, g2];
+            wallUp(V, gates, 0.36, k => k % 2 ? null : ['torre_baja', 0.3], woodM || undefined, 0, 0, Rr, g1);
+            put('torreon', 0, 0, r2() * 6, 0.5); placed.push([0, 0, 0.55]); for (let k = 0; k < 3; k++) { const a = k * 2.09 + r2(), x = Math.cos(a) * 0.55, z = Math.sin(a) * 0.55; put('torre', x, z, 0, 0.3); placed.push([x, z, 0.16]); }
+            const ins = ins0(V); for (const g of gates) { const m = [(V[g][0] + V[(g + 1) % N][0]) / 2, (V[g][1] + V[(g + 1) % N][1]) / 2]; const c = curve(m, [m[0] * 0.25, m[1] * 0.25], 0.18, 5); lay(c, 0.1); rows(c, 0.24, 0.34, 0.1, 0.1, ins); }
+            for (const nm of ['cuartel5', 'establo5', 'e_almacen', 'e_talleres']) bldNear(nm, 1.6, (r2() - 0.5) * Rr * 1.2, (r2() - 0.5) * Rr * 1.2, r2() * 6, ins);
+            for (let t = 0; t < 160; t++) { const x = (r2() - 0.5) * Rr * 2.2, z = (r2() - 0.5) * Rr * 2.2; if (!ins(x, z) || r2() < 0.3) continue; rowHouse(x, z, r2() * 6.283, 0.34); }
+          } else if (RACE === 'durn') {
+            // fortaleza enana en lo alto: recinto pequeño y macizo en la cima, casas en terrazas (arcos) ladera abajo, camino en zigzag hasta la puerta
+            let C = [0, 0], hb = -1e9; for (let t = 0; t < 60; t++) { const a = r2() * 6.283, d = r2() * 1.4, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!okLand(x, z, 0.5)) continue; const h = W2(x, z); if (h > hb) { hb = h; C = [x, z]; } }
+            let dx = 0, dz = 0; for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283, h = W2(C[0] + Math.cos(a) * 1.5, C[1] + Math.sin(a) * 1.5); dx -= Math.cos(a) * h; dz -= Math.sin(a) * h; } { const l = Math.hypot(dx, dz); if (l < 1e-3) { dx = ux; dz = uz; } else { dx /= l; dz /= l; } }
+            const R0 = 0.95, V = polyV(8, R0, () => R0 * (0.92 + r2() * 0.16), C[0], C[1]), g1 = edgeTo(V, dx, dz, null, C[0], C[1]);
+            wallUp(V, [g1], 0.46, () => ['torre', 0.36], undefined, C[0], C[1], 2.6, g1); put('torreon', C[0] - dx * 0.15, C[1] - dz * 0.15, face(dx, dz), 0.52); placed.push([C[0], C[1], 0.62]);
+            const da = Math.atan2(dz, dx), arcs = []; for (const [r, sp] of [[1.45, 1.1 + r2() * 0.5], [2.0, 1.2 + r2() * 0.6], [2.6, 0.9 + r2() * 0.7]]) { const pts = [], ph = r2() * 6, a0 = da + (r2() - 0.5) * 0.6; for (let k = 0; k <= 10; k++) { const a = a0 - sp + 2 * sp * k / 10, rr = r * (1 + 0.09 * Math.sin(a * 3 + ph) + 0.05 * Math.sin(a * 7 + ph * 2)); pts.push([C[0] + Math.cos(a) * rr, C[1] + Math.sin(a) * rr]); } arcs.push(pts); lay(pts, 0.1); rows(pts, 0.25, 0.37, 0.1, 0.1, (x, z) => outF(V, 0.35)(x, z) && okLand(x, z, 0.12) && r2() > 0.3); }
+            // escalera / zigzag que une las terrazas con la puerta
+            const zz = [[(V[g1][0] + V[(g1 + 1) % 8][0]) / 2, (V[g1][1] + V[(g1 + 1) % 8][1]) / 2]]; arcs.forEach((a, i) => zz.push(a[i % 2 ? 4 : 6])); lay(zz, 0.1);
+            for (const nm of ['e_talleres', 'e_almacen', 'cuartel5', 'establo5', 'hospital5']) bldNear(nm, 1.5, C[0] + dx * (1.7 + r2() * 1.2) + (r2() - 0.5) * 1.6, C[1] + dz * (1.7 + r2() * 1.2) + (r2() - 0.5) * 1.6, face(-dx, -dz), outF(V, 0.4));
+            { const a0 = da + (r2() - 0.5) * 0.8; fieldZone(C[0] + Math.cos(a0) * 3.9, C[1] + Math.sin(a0) * 3.9, a0, 3, 3, 0.55); }
+          } else {
+            // ciudad élfica: sin muralla, el gran árbol y el santuario al centro, calles en espiral y anillos curvos, casas sueltas entre árboles
+            const T = 'roble_a' in ASSET ? 'roble_a' : (ASSET.roble_b ? 'roble_b' : null); if (T) { put(T, 0, 0, r2() * 6, 1.45); } placed.push([0, 0, 0.6]);
+            bldNear('e_santuario', 1.2, 0.95, 0.2, face(-1, 0)); plaza(-0.7, 0.5);
+            const NS = 4, rot0 = r2() * 6.283, tw = r2() < 0.5 ? 1 : -1, arms = [];
+            for (let s = 0; s < NS; s++) { const pts = []; for (let k = 0; k <= 9; k++) { const t = k / 9, a = rot0 + s / NS * 6.283 + tw * t * 1.9, r = 0.7 + t * 2.3; pts.push([Math.cos(a) * r, Math.sin(a) * r]); } arms.push(pts); lay(pts, 0.09); }
+            for (const R of [1.35, 2.2]) { const pts = []; for (let k = 0; k <= 24; k++) { const a = k / 24 * 6.283, r = R * (1 + 0.06 * Math.sin(3 * a + rot0)); pts.push([Math.cos(a) * r, Math.sin(a) * r]); } lay(pts, 0.07); arms.push(pts); }
+            const okT = (x, z) => okLand(x, z, 0.12) && Math.hypot(x, z) > 0.75; let gi = 0;
+            for (const a of arms) { rows(a, 0.25, 0.36, 0.15, 0.1, (x, z) => okT(x, z) && r2() > 0.55); }
+            const TR = ['roble_a', 'roble_b', 'roble_c', 'alamo_a', 'alamo_b'].filter(n => ASSET[n]); for (let t = 0; t < 70 && TR.length; t++) { const a = r2() * 6.283, d = 0.9 + r2() * 2.4, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!free(x, z, 0.14) || !okLand(x, z, 0.1)) continue; put(TR[Math.floor(r2() * TR.length)], x, z, r2() * 6, 0.55 + r2() * 0.35); placed.push([x, z, 0.12]); gi++; }
+            for (const nm of ['lonja', 'e_almacen', 'e_talleres', 'hospital5', 'establo5']) bld(nm, 1.4, 1.2, 3.2);
+            { const a0 = r2() * 6.283; fieldZone(Math.cos(a0) * 3.9, Math.sin(a0) * 3.9, a0, 3, 3, 0.58); }
+          }
         } else if (p.capital) {
           // muralla con forma propia (polígono irregular), torres en las esquinas y puerta hacia el camino
           const N = 10, ph = r2() * 6, ph2 = r2() * 6, Rw = a => 1.55 * (1 + 0.16 * Math.sin(3 * a + ph) + 0.08 * Math.sin(5 * a + ph2));
