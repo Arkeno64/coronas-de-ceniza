@@ -10174,8 +10174,8 @@ function showMetrics(days) {
 // Para pasar a cobros reales: env 'production', el token del lado cliente del catálogo real y sus ids de precios.
 const PAY = {
   env: 'production',
-  // open: false = solo admins ven la compra. Pasar a true cuando Paddle apruebe la cuenta y el sitio (verificación + website approval).
-  open: false,
+  // open: true = todos los jugadores con cuenta ven la compra (Paddle aprobó la cuenta y valdmora.com el 2026-12-21). false = solo admins.
+  open: true,
   token: 'live_585f28ac7b214bf965ab3a82df0', // token público de Paddle.js (cuenta real); no es secreto
   packs: [
     { id: 'pri_01mad236g285kqsd7d0wcmjr6m', cr: 100, usd: '0.99' },
