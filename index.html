@@ -1128,6 +1128,7 @@ const TER = {
   costa:   { n: _t('Costa'), p: { oro: 4, grano: 3 }, def: 1.0, spd: 1.0, tint: [228, 212, 176] },
   ceniza:  { n: _t('Tierra de ceniza'), p: { hierro: 3, piedra: 1, grano: 2 }, def: 1.0, spd: 0.9, tint: [150, 136, 124] },
   nieve:   { n: _t('Tierra helada'), p: { piedra: 3, hierro: 2, grano: 3 }, def: 1.2, spd: 0.85, tint: [226, 232, 238] }, // la que dejan los Gigantes de Escarcha al conquistar (no existe al generar el mapa)
+  arrecife: { n: _t('Arrecife hundido'), p: { oro: 4, grano: 4 }, def: 1.15, spd: 0.9, tint: [112, 168, 160] }, // provincias submarinas de los tritones
   mar:     { n: _t('Mar'), p: {}, def: 1.0, spd: 1.0, tint: [120, 160, 180] },
 };
 
@@ -1184,6 +1185,12 @@ const layoutOf = s => { const l = (s >>> 0) & 0x3fffffff; return l >= 1e9 ? WORL
 const WRAP_L = 1e9 + 9e6 * 8;
 const isWrapSeed = s => ((s >>> 0) & 0x3fffffff) >= WRAP_L;
 const seedWithLayout = (rnd, type) => WRAP_L + Math.floor(rnd * 2e5) * 8 + Math.max(0, WORLD_TYPES.indexOf(type));
+// Arrecife hundido de los tritones (Emiliano 2026-12-21): las partidas con tritones llevan 4 provincias submarinas en medio del mar.
+// La marca va en la semilla (un tramo que ninguna partida anterior usa), así guardados y multijugador recuperan el mismo mapa.
+const REEF_L = WRAP_L + 2e5 * 8, REEF_N = 17700;
+const isReefSeed = s => ((s >>> 0) & 0x3fffffff) >= REEF_L;
+const reefSeed = s => { if (isReefSeed(s)) return s >>> 0; const l = (s >>> 0) & 0x3fffffff; return (((s >>> 0) & (HUGE_BIT | MIX_BIT)) | (REEF_L + (Math.floor((l >= 1e9 ? l - 1e9 : l) / 8) % REEF_N) * 8 + Math.max(0, WORLD_TYPES.indexOf(layoutOf(s))))) >>> 0; };
+const isReef = id => id >= 0 && id < SEEDS.length && SEEDS[id][3] === 'arrecife';
 const WORLD_PICK = WORLD_TYPES.filter(t => t !== 'globo'); // 'globo' quedó solo para las partidas que se crearon con él
 const HS = { thalyr: 0, eldwen: 0, aldric: 0, varn: 0, khardun: 0, durnhal: 0, myrr: 0, saltmar: 0, umbral: 0 };
 const L_ = (homes, regions, rifts, extra) => ({ homes: { ...HS, ...homes }, regions, rifts, arc: false, blobS: 1, names: [], ...extra });
@@ -1293,6 +1300,7 @@ const TPL = {
   bosque: [_t('Bosque de %'), _t('Umbría de %'), _t('Fronda de %'), '%', '%'],
   montana: [_t('Picos de %'), _t('Cumbres de %'), _t('Paso de %'), '%'],
   colina: [_t('Colinas de %'), _t('Lomas de %'), _t('Atalaya de %'), '%'],
+  arrecife: [_t('Arrecife de %'), _t('Jardín de coral de %'), _t('Fosa de %'), _t('Bajos de %')],
   costa: [_t('Puerto %'), 'Cabo %', _t('Bahía de %'), _t('Playas de %'), '%'],
   ceniza: [_t('Yermo de %'), _t('Brasas de %'), _t('Cenizas de %'), _t('Sima de %')],
 };
@@ -1342,7 +1350,26 @@ function landVal(x, y) {
   }
   return m;
 }
-let LANDCOMP = null;
+let LANDCOMP = null, REEF = null;
+// busca el punto de mar más lejano a toda costa y levanta ahí el arrecife: 4 provincias en cruz, todas con salida a mar abierto
+function placeReef(land) {
+  const S = 6, w = Math.floor(GW / S), h = Math.floor(GH / S), at = (x, y) => land[y * S * GW + x * S], shore = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (at(x, y) && !(x && at(x - 1, y) && x < w - 1 && at(x + 1, y) && y && at(x, y - 1) && y < h - 1 && at(x, y + 1))) shore.push(x, y);
+  let best = 0, bx = 0, by = 0; const m = Math.ceil(200 * RS / S), my = Math.ceil((WRAP ? 330 * MS : 200) * RS / S); // lejos de los hielos de los polos
+  const scan = my0 => { for (let y = my0; y < h - my0; y += 2) for (let x = m; x < w - m; x += 2) {
+    if (at(x, y)) continue; let d = 1e9;
+    for (let i = 0; i < shore.length; i += 2) { let dx = Math.abs(shore[i] - x); if (WRAP && dx > w / 2) dx = w - dx; const q = dx * dx + (shore[i + 1] - y) ** 2; if (q < d) { d = q; if (d <= best) break; } }
+    if (d > best) { best = d; bx = x; by = y; }
+  } };
+  scan(my); if (Math.sqrt(best) * S / RS < 230) { best = 0; scan(m); }
+  const r = Math.min(150, Math.sqrt(best) * S / RS - 50); if (r < 90) return null; // sin lugar: los tritones empiezan en la costa, como antes
+  const X = (bx * S + 0.5) / RS, Y = (by * S + 0.5) / RS, R = { x: X, y: Y, r }, q = mulberry32(WSEED + 31), a0 = q() * 1.57;
+  for (let y = Math.max(0, Math.floor((Y - r * 1.1) * RS)); y <= Math.min(GH - 1, (Y + r * 1.1) * RS); y++) for (let x = Math.max(0, Math.floor((X - r * 1.1) * RS)); x <= Math.min(GW - 1, (X + r * 1.1) * RS); x++) if (reefEdge(R, (x + 0.5) / RS, (y + 0.5) / RS) > 0) land[y * GW + x] = 1;
+  if (!SEEDS.some(s => s[3] === 'arrecife')) for (let i = 0; i < 4; i++) { const a = a0 + i * 1.571; SEEDS.push([null, Math.round(X + Math.cos(a) * r * 0.55), Math.round(Y + Math.sin(a) * r * 0.55), 'arrecife', 'neutral', 0, 0, 0, 0, 0, 0, null]); }
+  return R;
+}
+// cuánto falta hasta el borde del arrecife (positivo adentro), con contorno irregular
+const reefEdge = (R, x, y) => { const dx = x - R.x, dy = y - R.y; return R.r * (0.9 + (vnoise(x / 42 + 8, y / 42 + 3) - 0.5) * 0.36) - Math.hypot(dx, dy); };
 function genSeeds() {
   if (SEEDS.length) return;
   const rng = mulberry32(WSEED), D = 100, pts = [], TRIES = Math.round(50000 * MS * MS);
@@ -1391,6 +1418,7 @@ function landMask() {
     const v = (cv[i] * (1 - fx) + cv[i + 1] * fx) * (1 - fy) + (cv[i + cw] * (1 - fx) + cv[i + cw + 1] * fx) * fy;
     if (v > 0) land[py * GW + px] = 1;
   } }
+  REEF = isReefSeed(WSEED) ? placeReef(land) : null;
   let nc = 0; const st = [];
   for (let i = 0; i < GW * GH; i++) if (land[i] && lab[i] < 0) {
     lab[i] = nc; st.push(i);
@@ -1442,7 +1470,8 @@ function buildGeo() {
     const sizes = new Array(nc).fill(0); comp.forEach(c => sizes[c]++); const main = sizes.indexOf(Math.max(...sizes));
     SEEDS.forEach((s, i) => { s[8] = comp[i] === main ? 0 : 1; s[10] = comp[i]; }); }
   const sea = buildSea(ids, adj, N);
-  const geo = { ids, sids: sea.sids, coast: sea.coast, sea: sea.zones, adj: adj.map(s => [...s]) };
+  const vids = REEF ? ids.map(v => isReef(v) ? -1 : v) : ids; // lo que se dibuja como tierra: el arrecife se ve como mar
+  const geo = { ids, vids, sids: sea.sids, coast: sea.coast, sea: sea.zones, adj: adj.map(s => [...s]) };
   NL = N; SEAZ = sea.zones.map((z, k) => ({ id: N + k, name: z.name, x: z.x, y: z.y, lake: z.lake, sea: true, terrain: 'mar', owner: 'mar', b: { muro: 0, prod: 0 }, queue: [], siege: null, battle: 0 }));
   coastPull(geo, N);
   assignWorld(geo, area);
@@ -1459,7 +1488,7 @@ function coastPull(geo, N) {
     if (d < best[i]) { best[i] = d; bx[i] = x; by[i] = y; }
   }
   for (let i = 0; i < N; i++) {
-    if (!geo.coast[i] || best[i] > 1e17) continue;
+    if (!geo.coast[i] || best[i] > 1e17 || isReef(i)) continue;
     const s = SEEDS[i], d = Math.sqrt(best[i]), inset = 24;
     if (d <= inset) continue;
     const t = (d - inset) / d, nx = s[1] + (bx[i] - s[1]) * t, ny = s[2] + (by[i] - s[2]) * t;
@@ -1567,6 +1596,7 @@ function assignWorld(geo, area) {
     const ok = tk.filter(k => (!TRAITS[k].coast || geo.coast[i]) && !(k === 'caballos' && s[3] !== 'llanura') && !(k === 'pantano' && (s[3] === 'montana' || s[3] === 'ceniza')) && !(k === 'paso' && s[3] !== 'montana' && s[3] !== 'colina'));
     if (ok.length) s[11] = ok[Math.floor(rng() * ok.length)];
   });
+  SEEDS.forEach((s, i) => { if (s[3] === 'arrecife') { s[5] = s[6] = s[9] = 0; s[11] = null; delete DEPOSITS[i]; } }); // el arrecife no tiene ciudades neutrales, ruinas ni minas
   // el mapa se hornea con el bioma real; s[12] = 1 marca la ceniza con la que arranca Umbral (se pinta encima y puede retroceder)
   SEEDS.forEach(s => { if (typeof s[12] === 'string') { s[3] = s[12] === 'ceniza' ? 'llanura' : s[12]; s[12] = 1; } });
 }
@@ -1577,7 +1607,8 @@ function resetWorld(seed) {
   WSEED = seed >>> 0; setWorldSize(isHugeSeed(WSEED)); SEEDS.length = 0; LANDCOMP = null; for (const k in DEPOSITS) delete DEPOSITS[k];
   genShape(); GEO = buildGeo(); return GEO;
 }
-function provAt(x, y) { x = wmod(x); const px = Math.floor(x * RS), py = Math.floor(y * RS); if (px < 0 || py < 0 || px >= GW || py >= GH) return -1; return GEO.ids[py * GW + px]; }
+let PV_ART = false; // al hornear el mapa, el arrecife cuenta como agua (sin árboles, casas ni playas)
+function provAt(x, y) { x = wmod(x); const px = Math.floor(x * RS), py = Math.floor(y * RS); if (px < 0 || py < 0 || px >= GW || py >= GH) return -1; return (PV_ART ? GEO.vids : GEO.ids)[py * GW + px]; }
 
 // ---------- Estado ----------
 let GEO = null, state = null;
@@ -1697,7 +1728,7 @@ function realmsOut(player, pbs, n) {
   return BASE_FIDS.filter(f => !keep.has(f));
 }
 // Pueblos que se suman (Emiliano 2026-12-14): no reemplazan a ningún reino; toman 4 provincias neutrales lejos de las capitales.
-// Los tritones siempre en la costa, y si hay islas, en una isla en medio del mar.
+// Los tritones en su arrecife hundido; si el mapa no lo tiene (partidas viejas, mares chicos), siempre en la costa y mejor en una isla.
 function spawnPueblo(f) {
   let hs = 0; for (const ch of f + WSEED) hs = (hs * 31 + ch.charCodeAt(0)) | 0;
   const rng = mulberry32(hs), tri = RACE(f) === 'triton', land = i => i < NL && !state.provs[i].sea;
@@ -1709,8 +1740,9 @@ function spawnPueblo(f) {
   if (!cand.length) cand = state.provs.filter(p => free(p) && (!tri || p.coast) && room(p) >= 2);
   if (!cand.length) cand = state.provs.filter(p => free(p) && (!tri || p.coast));
   if (!cand.length) cand = state.provs.filter(p => p.owner === 'neutral' && land(p.id) && !p.capital && (!tri || p.coast));
-  if (!cand.length) return false;
-  cand.sort((a, b) => score(b) - score(a)); const cap = cand[Math.floor(rng() * Math.min(3, cand.length))];
+  const reef = tri ? state.provs.filter(p => isReef(p.id) && p.owner === 'neutral') : [];
+  if (!cand.length && !reef.length) return false;
+  cand.sort((a, b) => score(b) - score(a)); const cap = reef.length ? reef[Math.floor(rng() * reef.length)] : cand[Math.floor(rng() * Math.min(3, cand.length))];
   const mine = [cap.id];
   while (mine.length < 4) { let pick = -1, pd = 1e12; for (const m of mine) for (const n of GEO.adj[m]) if (land(n) && !mine.includes(n) && free(state.provs[n])) { const q = state.provs[n], d = Math.hypot(q.x - cap.x, q.y - cap.y); if (d < pd) { pd = d; pick = n; } } if (pick < 0) break; mine.push(pick); }
   state.armies = state.armies.filter(a => !(a.f === 'neutral' && mine.includes(a.at)));
@@ -1809,6 +1841,8 @@ function provProd(p) {
   if (rc === 'thalyr') out.madera *= 1.25;
   if (rc === 'troll') { out.madera *= 1.25; out.oro *= 0.8; }
   if (rc === 'triton') { if (p.coast) out.oro *= 1.25; out.hierro *= 0.7; }
+  // bajo el agua casi no hay madera ni hierro, y quien no es tritón saca la mitad
+  if (p.terrain === 'arrecife') { out.madera *= 0.3; out.hierro *= 0.3; if (rc !== 'triton') for (const k in out) out[k] *= 0.5; }
   if (f !== 'neutral') {
     const ct = capTagOf(f); if (ct === 'granero') out.grano *= 1.25; else if (ct === 'corazon') out.oro *= 1.1;
     out.grano *= 1 + (has(f, 'arado') ? 0.3 : 0) + (has(f, 'rotacion') ? 0.3 : 0);
@@ -2508,7 +2542,7 @@ function retreat(a) {
 // red de caminos (Emiliano 2026-12-08): cada ciudad se une con las 2 más cercanas por tierra (hasta 5 provincias); por camino se marcha un 50 % más rápido
 let ROADE = { sig: '', m: new Map(), pairs: [] }, ROADV = 0; // ROADV sube cuando cambia un dueño o una relación: así no se recalcula la firma en cada consulta
 // los caminos unen ciudades propias o de aliados; una ciudad conquistada tarda 2 días en hacer los suyos (p.roadAt)
-const hasRoad = p => isCity(p) && p.owner !== 'neutral' && !(p.roadAt > state.time);
+const hasRoad = p => isCity(p) && p.terrain !== 'arrecife' && p.owner !== 'neutral' && !(p.roadAt > state.time);
 const roadLink = (a, b) => a === b || (rel(a, b) || {}).st === 'alianza'; // un reino fuera de la partida no tiene relación
 function roadEdges() {
   if (ROADE.t === state.time && ROADE.st === state && ROADE.v === ROADV) return ROADE.m;
@@ -2906,7 +2940,7 @@ function battleStory(b, rec, p) {
   const h = Math.floor(b.t0 % 24);
   const when = h < 5 ? pick([_t('En plena noche'), _t('Antes del alba'), _t('Bajo las estrellas')]) : h < 8 ? pick([_t('Al alba'), _t('Con la primera luz'), _t('Entre la niebla de la madrugada')]) : h < 12 ? pick([_t('Por la mañana'), _t('Con el sol todavía bajo'), _t('Con el rocío aún en el pasto')]) : h < 15 ? pick([_t('A mediodía'), _t('Con el sol en lo alto')]) : h < 19 ? pick([_t('Por la tarde'), _t('Con el sol cayendo')]) : pick([_t('Al anochecer'), _t('Con las últimas luces'), _t('Ya de noche')]);
   const sky = pick(['', '', _t(' y bajo una lluvia fría'), _t(' y con viento del norte'), _t(' y entre la niebla'), _t(' y bajo un cielo plomizo')]);
-  const ter = { llanura: _t('en campo abierto'), bosque: _t('entre los árboles'), montana: _t('en los pasos de montaña'), colina: _t('sobre las lomas'), costa: _t('junto al mar'), ceniza: _t('sobre la tierra de ceniza') }[p.terrain] || '';
+  const ter = { llanura: _t('en campo abierto'), bosque: _t('entre los árboles'), montana: _t('en los pasos de montaña'), colina: _t('sobre las lomas'), costa: _t('junto al mar'), ceniza: _t('sobre la tierra de ceniza'), arrecife: _t('entre los corales') }[p.terrain] || '';
   const place = b.road ? `${_t("en el camino de ")}${p.name}` : `${ter}${_t(" de ")}${p.name}`;
   const atk = p.owner === lose ? win : p.owner === win ? lose : (W.start >= (Lz.start || 0) ? win : lose), def = atk === win ? lose : win;
   const nA = Math.round((b.f[atk] || {}).start || 0), nD = Math.round((b.f[def] || {}).start || 0);
@@ -3171,6 +3205,20 @@ function sagaEvent(kind, a, b, p) {
 const armyPow = u => (u.lan || 0) * 4 + (u.arq || 0) * 3.5 + (u.cab || 0) * 4.5 + (u.gua || 0) * 8 + (u.gal || 0) * 2 + (u.nav || 0) * 3 + (u.lev || 0) * 6 + (u.tra || 0) * 0.3 + (EXTRA_U.length ? xsum(u, T => T.pow || 4) : 0);
 function strength(f) { let s = 0; for (const a of state.armies) if (a.f === f) s += armyPow(a.u); return s; }
 function borders(a, b) { return state.provs.some(p => p.owner === a && GEO.adj[p.id].some(n => n < NL && P(n).owner === b)); }
+// Alcance por mar (Emiliano 2026-12-21): qué provincias costeras puede invadir un reino que sabe embarcar tropas, y desde cuál de las suyas
+const SEA_HOPS = 5; let SREACH = { s: null, m: new Map() };
+function seaReach(f) {
+  if (!has(f, 'embarque') && RACE(f) !== 'triton') return null;
+  if (SREACH.s !== state) SREACH = { s: state, m: new Map() };
+  const c = SREACH.m.get(f), t = Math.floor(state.time / 6); if (c && c.t === t) return c.r;
+  const from = new Map(), q = [], r = new Map();
+  for (const p of state.provs) if (p.owner === f && p.coast) for (const z of GEO.adj[p.id]) if (z >= NL && !from.has(z)) { from.set(z, [1, p.id]); q.push(z); }
+  for (let i = 0; i < q.length; i++) { const [h, src] = from.get(q[i]);
+    for (const n of GEO.adj[q[i]]) if (n < NL) { if (P(n).owner !== f && !r.has(n)) r.set(n, { h, src }); } else if (h < SEA_HOPS && !from.has(n)) { from.set(n, [h + 1, src]); q.push(n); } }
+  SREACH.m.set(f, { t, r }); return r;
+}
+const warsOf = f => FIDS.filter(g => g !== f && g !== 'umbral' && state.factions[g].alive && rel(f, g).st === 'guerra').length;
+const overseas = (a, b) => { const r = seaReach(a); if (r) for (const id of r.keys()) if (P(id).owner === b) return true; return false; };
 function declareWar(a, b) {
   if (locked(a, b)) return false;
   const r = rel(a, b); const wasAlly = r.st === 'alianza';
@@ -3227,12 +3275,12 @@ function diplomacyTick() {
       if (b === a || b === 'umbral' || !state.factions[b].alive) continue;
       const pl = isHuman(b) ? b : null;
       const r = rel(a, b), dur = state.time - r.since, PA0 = persOf(a);
-      if (r.st === 'guerra' && (b === pl || a < b) && dur >= (PA0.peace >= 0.4 ? 60 : PA0.peace < 0.1 ? 120 : 84)) {
+      if (r.st === 'guerra' && (b === pl || a < b) && dur >= (PA0.peace >= 0.4 ? 60 : PA0.peace < 0.1 ? 120 : 84) + (navalWar(a, b) ? 72 : 0)) {
         if (b === pl) { if (strength(a) < strength(pl) * (PA0.peace >= 0.4 ? 1 : 0.85) && state.time - (r.propT || -99) > 48 && Math.random() < Math.min(0.9, 0.35 * PA0.peace / 0.15) && (r.propT = state.time) && !state.proposals.some(p => p.from === a && p.to === b)) { state.proposals.push({ from: a, to: b, kind: 'paz', t: state.time }); addLog(`${F[a].name}${_t(" te ofrece la paz. Respóndele en la pestaña Reinos.")}`, 'me', b); } }
         else if (Math.random() < (PA0.peace + persOf(b).peace) / 4) makePeace(a, b);
-      } else if (r.st === 'paz' && day() >= (b === pl ? 6 : 4) + persOf(a).calma && dur >= 120 + 48 * persOf(a).calma && borders(a, b)) {
+      } else if (r.st === 'paz' && day() >= (b === pl ? 6 : 4) + persOf(a).calma && dur >= 120 + 48 * persOf(a).calma && (borders(a, b) || (!warsOf(a) && overseas(a, b)))) {
         const PA = persOf(a), late = freeLeft < 12, busyB = FIDS.some(g => g !== a && g !== b && g !== 'umbral' && state.factions[g].alive && rel(b, g).st === 'guerra');
-        let thr = PA.warTh * (late ? 0.8 : 1), pr = 0.035 * PA.agr * (late ? 3 : 1) * (kin(a, b) ? 0.3 : 1) * (b === pl ? difOf().pl : 0.5);
+        let thr = PA.warTh * (late ? 0.8 : 1), pr = 0.035 * PA.agr * (late ? 3 : 1) * (kin(a, b) ? 0.3 : 1) * (b === pl ? difOf().pl : 0.5) * (borders(a, b) ? 1 : 0.12); // por mar se lo piensan mucho más, y nunca con otra guerra abierta
         if (PA.vulture && busyB) { thr *= 0.75; pr *= 3; }
         if (PA.valc && P(VALCORONA).owner === b) { thr *= 0.85; pr *= 2; }
         if (objFoe(a, b)) { thr *= 0.85; pr *= 2.5; } // persigue su objetivo secreto
@@ -3510,20 +3558,80 @@ function aiThink(f) {
     else if (gal < tra / 2 && afford(fs.res, unitCost(f, 'gal', 1))) queueUnit(f, pt, 'gal', 1);
     else if (U.bru && Math.random() < 0.3 && canRecruit(pt, 'bru') && afford(fs.res, unitCost(f, 'bru', 2))) queueUnit(f, pt, 'bru', 2);
   }
-  if (!lf && canStudy(fs) && !busyCat(fs, 'embarque') && techState(f, 'embarque') === 'libre' && afford(fs.res, TECH.embarque.cost)) startResearch(f, 'embarque');
+  // el camino al mar: Caminos → Cartas náuticas → Embarque; urgente sin frontera por tierra, y desde el día 10 para todo reino con costa
+  if ((!lf || (d > 10 && Math.random() < 0.5)) && !has(f, 'embarque') && RACE(f) !== 'triton' && canStudy(fs) && mine.some(p => p.coast)) {
+    const k = ['caminos', 'naves', 'embarque'].find(x => techState(f, x) === 'libre'), c = k && techCost(f, k);
+    if (k && !busyCat(fs, k) && (Object.keys(c).every(r => fs.res[r] - c[r] >= 40) || autoBuyFor(f, c, 40)) && afford(fs.res, c)) startResearch(f, k);
+  }
   aiResearch(f);
   aiArmies(f);
 }
 function queuedPow(f) { let s = 0; for (const p of state.provs) if (p.owner === f) for (const q of p.queue) if (q.kind === 'unit') s += armyPow({ lan: 0, arq: 0, cab: 0, [q.t]: q.n }); return s; }
+// Invasiones navales de la IA (Emiliano 2026-12-21): junta varias tropas en un puerto de salida, las une y zarpa contra una provincia
+// que no puede alcanzar a pie. state.nav[reino] = { to, from, t, go }
+const navalWar = (a, b) => { const n = state.nav; return !!n && ((n[a] && P(n[a].to).owner === b) || (n[b] && P(n[b].to).owner === a)); };
+function aiNaval(f, mine, calm) {
+  const nav = state.nav || (state.nav = {}), P_ = persOf(f), care = P_.care || 1.6 - 0.35 * P_.agr, fs = state.factions[f];
+  const pow = a => power(a.u, null, 'atk', f) * vetMult(a), needOf = p => Math.max(0, defenseAt(p, f)) * care * 1.1 + 4, own = state.armies.filter(a => a.f === f && landN(a.u) >= 1);
+  let N = nav[f];
+  if (N) {
+    const T = P(N.to); N.ids = N.ids.filter(id => own.some(a => a.id === id));
+    if (!canAttack(f, T) || state.time - N.t > (N.go ? 240 : 72) || (!N.go && P(N.from).owner !== f)) { delete nav[f]; N = null; }
+    else if (N.go) {
+      if (!N.ids.length) { delete nav[f]; N = null; }
+      else for (const a of own) if (N.ids.includes(a.id) && a.at !== null && !a.path.length && a.at !== N.to) { if (P(a.at).sea || a.at === N.from) { if (!orderMove(a, N.to)) { delete nav[f]; return new Set(); } } else { delete nav[f]; return new Set(); } }
+    } else {
+      const here = own.filter(a => a.at === N.from && !a.path.length), going = own.filter(a => N.ids.includes(a.id) && !here.includes(a));
+      for (const a of going) if (a.at !== null && !a.path.length && !orderMove(a, N.from)) N.ids = N.ids.filter(id => id !== a.id);
+      if (!going.length || state.time - N.t > 48) {
+        const pw = here.reduce((s, a) => s + pow(a), 0), n = here.reduce((s, a) => s + landN(a.u), 0);
+        if (!here.length || pw < needOf(T) * 0.9) { delete nav[f]; N = null; }
+        else if (afford(fs.res, embCost(n, true))) {
+          here.sort((a, b) => count(b.u) - count(a.u)); const A = here[0];
+          for (const b of here.slice(1)) if (count(A.u) + count(b.u) <= armySize(f)) { mixXp(A, b); for (const k of UT) { A.u[k] += b.u[k]; b.u[k] = 0; } }
+          state.armies = state.armies.filter(a => a.f !== f || count(a.u) > 0);
+          if (orderMove(A, N.to)) { N.go = 1; N.t = state.time; N.ids = [A.id]; } else { delete nav[f]; N = null; }
+        }
+      }
+    }
+  }
+  const wait = state.navT || (state.navT = {}); // entre una expedición y otra pasan al menos 5 días
+  if (f !== 'umbral' && !N && !nav[f] && !calm && !tutHold() && !(wait[f] > state.time) && Math.random() < 0.25) {
+    const R = seaReach(f); if (!R) return new Set();
+    const V = P_.val, land = new Set(); for (const p of mine) for (const n of GEO.adj[p.id]) land.add(n);
+    const cand = [];
+    for (const [id, o] of R) { const p = P(id); if (p.owner === 'neutral' || land.has(id) || (p.owner === 'umbral' && !p.capital) || !(p.capital || isCity(p) || isReef(id)) || !canAttack(f, p) || !passable(f, P(id))) continue;
+      const D = needOf(p), val = (p.capital ? 1.5 * V.cap : 1) + (isCity(p) ? 0.5 : 0) + (id === VALCORONA ? V.valc || 0 : 0) + (isReef(id) ? 0.5 : 0) + objVal(f, p); cand.push({ id, src: o.src, need: D, sc: val / (D + 8) / (1 + 0.25 * o.h) }); }
+    cand.sort((a, b) => b.sc - a.sc);
+    const total = own.reduce((s, a) => s + pow(a), 0), free = own.filter(a => { if (a.at === null || a.path.length || P(a.at).owner !== f || armiesAt(a.at).some(b => hostile(f, b.f))) return false; return hostilePowerNear(P(a.at), f) < armyPow(a.u) * 0.3; });
+    for (const c of cand.slice(0, 5)) {
+      if (c.need > total * 0.75) continue;
+      const S = P(c.src), list = []; let got = 0;
+      for (const a of free.map(a => ({ a, d: pdist(P(a.at), S) })).sort((x, y) => x.d - y.d)) {
+        if (got >= c.need * 1.05) break; let A = a.a; const cap = P(A.at).capital;
+        if (A.at !== c.src && !findPath(f, A.at, c.src, A.u)) continue;
+        if (cap) { A = splitArmy(A, 0.65); if (!A) continue; } // la capital nunca queda vacía
+        list.push(A); got += pow(A);
+      }
+      if (got < c.need) continue;
+      wait[f] = state.time + 120; nav[f] = { to: c.id, from: c.src, t: state.time, go: 0, ids: list.map(a => a.id) };
+      for (const a of list) if (a.at !== c.src) orderMove(a, c.src);
+      break;
+    }
+  }
+  const B = nav[f]; if (!B) return new Set();
+  return new Set(state.armies.filter(a => a.f === f && (B.ids.includes(a.id) || (!B.go && a.at === B.from && !a.path.length))).map(a => a.id));
+}
 function aiArmies(f) {
   const mine = owned(f);
+  const navy = aiNaval(f, mine, day() / paceOf().t < persOf(f).calma);
   const dist = new Map(), qq = [];
   for (const p of mine) if (GEO.adj[p.id].some(n => n < NL && P(n).owner !== f)) { dist.set(p.id, 0); qq.push(p.id); }
   while (qq.length) { const id = qq.shift(); for (const n of GEO.adj[id]) if (n < NL && P(n).owner === f && !dist.has(n)) { dist.set(n, dist.get(id) + 1); qq.push(n); } }
   const port = mine.find(p => p.b.puerto);
   const claimed = new Map();
   for (const a of state.armies) if (a.f === f && a.path.length) { const d = a.path[a.path.length - 1]; claimed.set(d, (claimed.get(d) || 0) + armyPow(a.u)); }
-  const idle = state.armies.filter(a => a.f === f && a.at !== null && !a.path.length);
+  const idle = state.armies.filter(a => a.f === f && a.at !== null && !a.path.length && !navy.has(a.id));
   const P_ = persOf(f), d = day() / paceOf().t, V = P_.val;
   const calm = d < P_.calma;
   let ops = 0; for (const a of state.armies) if (a.f === f && a.path.length) { const t = P(a.path[a.path.length - 1]); if (t.owner !== f) ops++; }
@@ -3544,13 +3652,14 @@ function aiArmies(f) {
     }
     const sail = canSail(f, a.u);
     if (pw >= 8 && !calm && ops < maxOps) {
-      const prev = new Map([[S.id, 0]]), q = [S.id];
+      const prev = new Map([[S.id, 0]]), q = [S.id], wet = new Set(S.sea ? [S.id] : []), front = dist.size > 0, raid = RACE(f) === 'triton' || shipN(a.u) >= 0.5; // sin barcos, una tropa suelta solo cruza el mar por tierra neutral y si no le queda frontera en tierra: contra otro reino va la expedición (aiNaval)
       while (q.length) {
         const id = q.shift(), d = prev.get(id); if (d >= (sail ? 3.5 : 3)) continue;
         for (const n of GEO.adj[id]) {
           if (prev.has(n)) continue; const pr = P(n); if (!canEnter(f, a.u, pr) || !embarkOK(f, a.u, P(id), pr)) continue;
-          prev.set(n, d + (pr.sea ? 0.75 : 1));
+          prev.set(n, d + (pr.sea ? 0.75 : 1)); if (pr.sea || wet.has(id)) wet.add(n);
           if (canAttack(f, pr)) {
+            if (!raid && wet.has(n) && (pr.owner !== 'neutral' || front)) continue;
             const D = defenseAt(pr, f) - (claimed.get(n) || 0) * 0.8;
             const need = Math.max(0, D) * care + 3, fr = d === 0 ? frFor(n) : frFor(-1);
             if (pw * fr > need) { const val = (pr.capital ? V.cap : 1) + (pr.ruin ? 0.5 : 0) + (pr.owner === 'neutral' ? V.neu : 0) + (DEPOSITS[n] ? V.dep : 0) + (n === VALCORONA ? V.valc || 0 : 0) + (pr.owner === 'umbral' ? V.umbral || 0 : 0) + (pr.coast ? V.coast || 0 : 0) + objVal(f, pr); const sc = val / (Math.max(0, D) + 5) / (d + 1); if (!best || sc > best.sc) best = { id: n, sc, fr }; }
@@ -3869,6 +3978,7 @@ const snowDays = p => Math.ceil(snowLv(p) * SNOW_OUT / 24 - 1e-6);
 const snowNote = p => p.terrain === 'nieve' && !giantOf(p.owner) && p.ter0 ? `${_t(" (se deshiela: vuelve a ")}${TER[p.ter0].n.toLowerCase()}${_t(" en ")}${turnLen() ? fmtTurns(snowLv(p) * SNOW_OUT) : snowDays(p) + (snowDays(p) === 1 ? _t(' día') : _t(' días'))})` : '';
 function stepAsh(dt) {
   for (const p of state.provs) {
+    if (p.terrain === 'arrecife') { p.ash = p.snow = 0; continue; } // ni la ceniza ni la nieve bajan al fondo del mar
     if (p.ter0 === undefined) { const t = SEEDS[p.id] ? SEEDS[p.id][3] : 'llanura'; p.ter0 = t === 'ceniza' ? 'llanura' : t; p.ash = p.terrain === 'ceniza' ? 1 : 0; } // partidas guardadas antes de la ceniza viva
     const giant = giantOf(p.owner);
     if (p.snow === undefined) p.snow = giant ? 1 : 0; // las tierras de inicio de los gigantes ya arrancan heladas
@@ -5301,7 +5411,7 @@ function buildBorders() {
 // costa vectorial (Emiliano 2026-12-12: "los límites entre tierra y agua se ven borrosos"): contorno de la grilla con la tierra a la derecha, suavizado; la tierra se recorta con él
 let COAST = null, SEACV = null;
 function buildCoast() {
-  const ids = GEO.ids, V = GW + 1, land = (x, y) => x >= 0 && y >= 0 && x < GW && y < GH && ids[y * GW + x] >= 0;
+  const ids = GEO.vids, V = GW + 1, land = (x, y) => x >= 0 && y >= 0 && x < GW && y < GH && ids[y * GW + x] >= 0;
   const o1 = new Int32Array(V * (GH + 1)).fill(-1), o2 = new Int32Array(V * (GH + 1)).fill(-1), addE = (a, b) => { if (o1[a] < 0) o1[a] = b; else o2[a] = b; };
   for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { if (!land(x, y)) continue; const v = y * V + x;
     if (!land(x, y - 1)) addE(v, v + 1); if (!land(x + 1, y)) addE(v + 1, v + 1 + V); if (!land(x, y + 1)) addE(v + 1 + V, v + V); if (!land(x - 1, y)) addE(v + V, v); }
@@ -5671,8 +5781,9 @@ function drawBorders(k, vx0, vy0, vx1, vy1) {
   if (sel.length) { c.lineWidth = Math.max(1, 3 / Math.sqrt(k)); c.strokeStyle = '#f1c75b'; for (const e of sel) c.stroke(e.path); }
   c.restore();
 }
-function buildArt() {
-  const ids = GEO.ids, N = GW * GH;
+function buildArt() { PV_ART = true; try { buildArt0(); } finally { PV_ART = false; } }
+function buildArt0() {
+  const ids = GEO.vids, N = GW * GH;
   borderMask = new Uint8Array(N);
   for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
     const i = y * GW + x, a = ids[i]; if (a < 0) continue;
@@ -6310,7 +6421,7 @@ function groundScaled(k, im, px) { const key = k + '|' + px; GROUND.S = GROUND.S
   let cur = im, w = im.naturalWidth; while (w / 2 >= px) { w = Math.round(w / 2); const n = document.createElement('canvas'); n.width = n.height = w; const g = n.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(cur, 0, 0, w, w); cur = n; }
   c = document.createElement('canvas'); c.width = c.height = Math.max(8, px); const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.filter = 'blur(' + (px < 260 ? 0.6 : 0.35) + 'px)'; g.drawImage(cur, 0, 0, c.width, c.height); GROUND.S.set(key, c); return c; }
 function buildGround(zb, tx, ty, aq) {
-  const PX = 512, TS = PX / zb, ids = GEO.ids, pids = new Set(); let t;
+  const PX = 512, TS = PX / zb, ids = GEO.vids, pids = new Set(); let t;
   {
     {
       t = document.createElement('canvas'); t.width = t.height = PX; const g = t.getContext('2d');
@@ -10342,7 +10453,7 @@ function showNewGame0(st) {
     const pb = isP(pick) ? pick.slice(2) : null, real = pb || (pick === 'random' || !F[pick] ? PLAYABLE()[Math.floor(Math.random() * PLAYABLE().length)] : pick); // un pueblo se suma a los 8 reinos
     const go = () => { seedUsed = true; newGame(real, opt, pb ? [pb] : []); if (opt.obj && real !== 'umbral') objAssign(); state.gid = newGid(); if (tm) state.turnNo = 1; state.speed = 0; VIS = null; visKey = ''; showCapPick(real); if (pick === 'random') toast(`${_t("El destino te da ")}${F[real].name}`); else if (pb) toast(`${PUEBLOS[pb].people}${_t(" se suman a Valdmora")}`); };
     // si eligió otro tamaño de mapa, primero se genera un mundo de ese tamaño
-    rebuildWorld(newSeed(), go); // mapa nuevo con el tipo y tamaño elegidos
+    rebuildWorld(pb === 'triton' ? reefSeed(newSeed()) : newSeed(), go); // mapa nuevo con el tipo y tamaño elegidos
   });
 }
 // segundo paso: elegir cuál de tus 4 provincias es la capital
@@ -10699,6 +10810,7 @@ const MP = (() => {
     unadvertise();
     if (S.opt.mode === 'teams') { const ts = new Set(Object.values(H).map(h => h.team)); if (ts.size < 2) { $('#mpMsg').textContent = _t('Hace falta al menos un jugador en cada equipo.'); return; } }
     if (S.type === 'turns' && Object.values(H).some(h => !h.uid)) { $('#mpMsg').textContent = _t('En las partidas por turnos todos tienen que entrar con su cuenta. Hay invitados en la sala.'); return; }
+    if (H.triton && S.seed !== reefSeed(S.seed)) S.seed = reefSeed(S.seed); // con tritones en la sala, el mapa lleva su arrecife
     if (S.seed !== WSEED) { await new Promise(r => rebuildWorld(S.seed, r)); }
     newGameMP(H, S.opt, room.picks[myId].fac);
     if (S.type === 'turns') {
