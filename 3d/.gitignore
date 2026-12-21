@@ -1,0 +1,4 @@
+*.html
+!*/shell.html
+capital/capital-sintex.glb
+capital/capital-tex.json

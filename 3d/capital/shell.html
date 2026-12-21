@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Valdmora 3D: capital al máximo</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#9fbcd0;font-family:Georgia,serif}#gl{width:100%;height:100%;display:block;touch-action:none}
+#ui{position:fixed;left:12px;top:12px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 24px)}#ui button{background:rgba(32,26,18,.82);color:#f1e2bd;border:1px solid #b8964f;border-radius:6px;padding:7px 11px;font:14px Georgia,serif;cursor:pointer}
+#ui button:hover{background:rgba(60,46,26,.9)}#info{position:fixed;left:12px;bottom:12px;background:rgba(32,26,18,.82);color:#f1e2bd;border:1px solid #b8964f;border-radius:6px;padding:8px 12px;font:13px/1.45 Georgia,serif;max-width:430px}
+#wait[hidden]{display:none}#wait{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#2a2116;font:20px Georgia,serif;background:#9fbcd0}</style></head>
+<body><canvas id="gl"></canvas>
+<div id="ui"><button data-v="general">Vista general</button><button data-v="palacio">Palacio</button><button data-v="mercado">Mercado</button><button data-v="militar">Cuarteles y establos</button><button data-v="murallas">Doble muralla</button><button data-v="puerto">Puerto y superastillero</button><button data-v="coloso">Coloso de Bronce</button></div>
+<div id="info"><b>Capital de Aldric al máximo</b>: muralla nivel 5 + supermuralla, palacio, catedral, mercado 5, cuartel 5, supercuartel, establos 5, hospital 5, atalaya, astillero 5, superastillero, granjas y talleres 5, Coloso de Bronce.<br>Arrastrá para girar, rueda o pellizco para acercar, clic derecho o Shift para mover.</div>
+<div id="wait">Levantando la capital…</div>
+<script>/*THREE*/</script><script>/*JS*/</script></body></html>
