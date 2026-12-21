@@ -40,6 +40,7 @@ def body(height=1.8, muscle=0.6, sx=1.0, sy=1.0, legs=1.0, pose=None, female=Fal
     P = [Vector((V[i].x, -V[i].z, V[i].y)) for i in used]          # obj: y arriba, frente +z -> z arriba, frente -y
     J = {k: Vector((v.x, -v.z, v.y)) for k, v in J.items()}
     F = [[idx[i] for i in f] for f in _G['body']]
+    ZMIN0 = min(p.z for p in P); H00 = max(p.z for p in P) - ZMIN0   # alto en reposo: la escala no cambia al sentarse
     # zonas (en reposo)
     zn, zk, zh, za = J['neck'].z, J['l-knee'].z, J['pelvis'].z if 'pelvis' in J else J['l-upper-leg'].z, J['l-ankle'].z
     L = []
@@ -95,8 +96,26 @@ def body(height=1.8, muscle=0.6, sx=1.0, sy=1.0, legs=1.0, pose=None, female=Fal
                     a = min(1.0, (t + 0.15) / 0.95) * 2.6 * curl
                     P[i] = K + Quaternion(X, a * sgn) @ (p - K)
             hv = [P[i] for i in range(len(P)) if L[i] == 'hand' and P[i].x * sgn > 0]; J[side + '-fist'] = sum(hv, Vector()) / max(1, len(hv))
+    # piernas (jinetes): cadera y rodilla con pesos suaves, igual que los brazos
+    for side, sgn in (('r', -1), ('l', 1)):
+        if side + 'thigh' not in pose: continue
+        H, K, A = J[side + '-upper-leg'], J[side + '-knee'], J[side + '-ankle']
+        dk = (K - H); R1 = dk.normalized().rotation_difference(Vector(pose[side + 'thigh']).normalized())
+        K2 = H + R1 @ (K - H); A1 = H + R1 @ (A - H)
+        R2 = (A1 - K2).normalized().rotation_difference(Vector(pose[side + 'shin']).normalized())
+        for i, p in enumerate(P):
+            if p.z > H.z + 1.2 or L[i] in ('hand', 'fore', 'upper', 'head'): continue
+            ws = ss(-0.25, 0.35, p.x * sgn)
+            if ws <= 0: continue
+            t1 = (p - H).dot(dk.normalized()); w1 = ss(-0.9, 0.5, t1) * ws
+            q = H + R1 @ (p - H); q = p.lerp(q, w1)
+            t2 = (p - K).dot((A - K).normalized()); w2 = ss(-0.45, 0.45, t2) * w1
+            q2 = K2 + R2 @ (q - K2); P[i] = q.lerp(q2, w2)
+        for k in list(J):
+            if k.startswith(side + '-') and any(w in k for w in ('ankle', 'foot', 'toe')): J[k] = K2 + R2 @ ((H + R1 @ (J[k] - H)) - K2)
+        J[side + '-knee'] = K2
     # escala a metros, proporciones por raza (piernas más cortas para enanos)
-    zmin = min(p.z for p in P); H0 = max(p.z for p in P) - zmin; k = height / H0
+    zmin = ZMIN0; H0 = H00; k = height / H0
     def tr(p):
         z = (p.z - zmin) * k; zh2 = (J['l-upper-leg'].z - zmin) * k
         if legs != 1.0: z = z * legs if z < zh2 else zh2 * legs + (z - zh2)

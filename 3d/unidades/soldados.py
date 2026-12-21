@@ -11,7 +11,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 
 def lin(c): return tuple(((v / 255 + 0.055) / 1.055) ** 2.4 if v / 255 > 0.04045 else v / 255 / 12.92 for v in c)
 MATS = {}
-LOD0 = 30000   # triángulos por figura en el mapa
+LOD0 = int(os.environ.get('LOD', '12000'))   # triángulos por figura en el mapa
 BAKE = os.environ.get('BAKE', '0') == '1'   # detalle alto horneado en texturas (BAKE=0: modelo con materiales sueltos, más rápido)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import hornear, armadura as AR
 def mat(name, rgb, metal=0.0, rough=0.6, tex=None, double=False, emit=None):
@@ -145,11 +145,16 @@ RACE = {   # cuerpo MakeHuman: alto (m), musculatura, ancho, profundidad, largo 
     'troll': dict(h=2.15, mus=1.0, sx=1.38, sy=1.32, legs=0.85), 'gigante': dict(h=2.6, mus=1.0, sx=1.3, sy=1.25, legs=0.95),
     'hada': dict(h=1.78, mus=0.1, sx=0.9, sy=0.9, legs=1.05, fem=True), 'triton': dict(h=1.9, mus=0.8, sx=1.04, sy=1.0, legs=1.0),
     'centauro': dict(h=1.8, mus=0.85, sx=1.02, sy=1.0, legs=1.0)}
+HS = {'humano': 1.0, 'elfo': 1.0, 'enano': 0.72, 'muerto': 1.0, 'troll': 1.15, 'gigante': 1.3, 'hada': 0.95, 'triton': 1.0, 'centauro': 1.0}   # tamaño del caballo
+UNIT, MOUNT = 'lan', False
 IRIS = {'elfo': (70, 110, 60), 'hada': (90, 70, 140), 'troll': (190, 150, 30), 'gigante': (120, 170, 210), 'triton': (14, 20, 24), 'muerto': (10, 10, 10)}
 POSE = {'rup': (-0.25, -0.15, -1), 'rfore': (0.05, -1, 0.25), 'lup': (0.28, -0.15, -1), 'lfore': (-0.3, -1, 0.12)}
 def body(F, race, skinm, feet=False, off=(0, 0, 0), drop=()):
     """feet: pies descalzos (troll, tritón); off/drop: el centauro sube el torso y quita las piernas"""
-    R = RACE[race]; P, Fc, L, M = mh.body(R['h'], R['mus'], R['sx'], R['sy'], R['legs'], POSE, R.get('fem', False))
+    R = RACE[race]; pose = POSE
+    if MOUNT: pose = dict(POSE, rthigh=(-0.38, -1, -0.28), rshin=(-0.14, 0.18, -1), lthigh=(0.38, -1, -0.28), lshin=(0.14, 0.18, -1))
+    P, Fc, L, M = mh.body(R['h'], R['mus'], R['sx'], R['sy'], R['legs'], pose, R.get('fem', False))
+    if MOUNT: off = (0, 0, HS[race] * 1.46 + 0.075 - M['pelvis'].z - 0.07)   # pelvis sobre la silla
     o = Vector((0, 0, 0.07)) + Vector(off); P = [p + o for p in P]; M = {k: v + o for k, v in M.items()}
     b = bmesh.new(); vs = [b.verts.new(p) for p in P]
     for fc in Fc:
@@ -173,7 +178,7 @@ def body(F, race, skinm, feet=False, off=(0, 0, 0), drop=()):
     tv = [P[i] for i in range(len(P)) if L[i] == 'torso' and abs(P[i].z - J[2].z) < 0.05 and abs(P[i].x - J[2].x) < 0.05]; J['cy'] = min(p.y for p in tv) if tv else J[2].y - 0.12
     for sd, sg in (('r', -1), ('l', 1)):
         fv = [P[i] for i in range(len(P)) if L[i] == 'foot' and P[i].x * sg > 0]
-        J['foot' + sd] = (min(p.x for p in fv), max(p.x for p in fv), min(p.y for p in fv), max(p.y for p in fv))
+        J['foot' + sd] = (min(p.x for p in fv), max(p.x for p in fv), min(p.y for p in fv), max(p.y for p in fv)); J['fz' + sd] = min(p.z for p in fv) if MOUNT else 0.07
     hv = [P[i] for i in range(len(P)) if L[i] == 'head']; J['fy'] = min(p.y for p in hv); J['chin'] = min(p.z for p in hv if p.y < J['fy'] + 0.04)
     J['h'] = R['h'] / 1.8 * (0.8 if race == 'enano' else 1.0); J['w'] = R['sx']; J['t'] = R['sx']
     return J
@@ -199,7 +204,12 @@ def head(F, J, m, race):
         for sx in (-1, 1): F.cyl(c + Vector((sx * r * 0.78, 0.02, 0.0)), c + Vector((sx * r * 1.4, 0.07, r * 0.75)), r * 0.14, 0.004, m, 8)
 
 def spear(F, J, shaft, tip, L=2.25, kind='lanza'):
-    h = J[6]; b = Vector((h.x, h.y, 0.08)); top = Vector((h.x, h.y - 0.02, 0.08 + L * J['h'])); J['top'] = top
+    J['spear'] = (shaft, tip)
+    if UNIT in ('arq', 'amo', 'bal', 'cle'): return   # esas tropas llevan arco, ballesta o báculo (arma())
+    if UNIT == 'gua': kind, L = 'hacha', L * 1.05
+    if UNIT == 'exp': L *= 0.72
+    if UNIT in ('cab', 'cpe'): L *= 1.25
+    h = J[6]; b = Vector((h.x, h.y, 0.08 if not MOUNT else h.z - 0.75)); top = Vector((h.x, h.y - 0.02, 0.08 + L * J['h'])); J['top'] = top
     F.cyl(b, top, 0.018, 0.016, shaft, 8)
     if kind == 'lanza':
         b2 = bmesh.new(); pts = [(0, 0, 0), (0.035, 0, 0.06), (0.03, 0, 0.18), (0, 0, 0.32), (-0.03, 0, 0.18), (-0.035, 0, 0.06)]
@@ -230,6 +240,9 @@ def spear(F, J, shaft, tip, L=2.25, kind='lanza'):
 
 def shield(F, J, kind, face, rim, back, size=1.0):
     """kind: cometa (heater), redondo; la cara mira a -Y; textura por UV plana"""
+    J['shield'] = (face, rim, back)
+    if UNIT in ('arq', 'amo', 'bal', 'gua', 'cle'): return
+    if UNIT == 'exp': size *= 0.7; kind = 'redondo'
     c = J['gl'] + Vector((0.07, -0.125, 0.0)); b = bmesh.new(); uvl = b.loops.layers.uv.new('UVMap')
     if kind == 'redondo':
         n = 24; R0 = 0.27 * size; P = [(R0 * math.cos(2 * math.pi * i / n), R0 * math.sin(2 * math.pi * i / n)) for i in range(n)]; W2, H2 = R0, R0
@@ -434,17 +447,17 @@ def shoe(F, J, m, metal=None, cana=True):
     """bota: suela, empeine redondeado con puntera, caña hasta media pierna; con metal, escarpe de láminas encima"""
     suela = mat('Suela', (52, 40, 30), 0, 0.85, TX + 'cuero.jpg')
     for sd, ka in (('r', 12), ('l', 15)):
-        x0, x1, y0, y1 = J['foot' + sd]; A = J[ka]; cx = (x0 + x1) / 2; w = (x1 - x0) + 0.025; L = (y1 - y0) + 0.03; cy = (y0 + y1) / 2 - 0.004
-        F.box(Vector((cx, cy, 0.07 + 0.012)), (w * 1.04, L * 1.03, 0.024), suela, bev=0.6, smooth=True)                       # suela
-        F.box(Vector((cx, cy + 0.01, 0.07 + 0.05)), (w, L * 0.94, 0.075), m, bev=0.95, smooth=True)                        # empeine
-        F.sphere(Vector((cx, y0 + 0.02, 0.07 + 0.045)), (w * 0.5, 0.05, 0.04), metal or m, 12, 8)                           # puntera
+        x0, x1, y0, y1 = J['foot' + sd]; A = J[ka]; z0 = J.get('fz' + sd, 0.07); cx = (x0 + x1) / 2; w = (x1 - x0) + 0.025; L = (y1 - y0) + 0.03; cy = (y0 + y1) / 2 - 0.004
+        F.box(Vector((cx, cy, z0 + 0.012)), (w * 1.04, L * 1.03, 0.024), suela, bev=0.6, smooth=True)                       # suela
+        F.box(Vector((cx, cy + 0.01, z0 + 0.05)), (w, L * 0.94, 0.075), m, bev=0.95, smooth=True)                        # empeine
+        F.sphere(Vector((cx, y0 + 0.02, z0 + 0.045)), (w * 0.5, 0.05, 0.04), metal or m, 12, 8)                           # puntera
         if cana:
-            F.cyl(Vector((A.x, A.y + 0.01, 0.07 + 0.02)), Vector((A.x, A.y + 0.005, A.z + 0.2)), w * 0.55, w * 0.6, m, 14, sy=1.05)   # caña
+            F.cyl(Vector((A.x, A.y + 0.01, z0 + 0.02)), Vector((A.x, A.y + 0.005, A.z + 0.2)), w * 0.55, w * 0.6, m, 14, sy=1.05)   # caña
             F.cyl(Vector((A.x, A.y + 0.005, A.z + 0.17)), Vector((A.x, A.y + 0.004, A.z + 0.21)), w * 0.64, w * 0.66, m, 14, sy=1.05)  # vuelta
-        else: F.cyl(Vector((A.x, A.y + 0.01, 0.07 + 0.02)), Vector((A.x, A.y + 0.005, A.z + 0.06)), w * 0.55, w * 0.55, m, 14, sy=1.05)
+        else: F.cyl(Vector((A.x, A.y + 0.01, z0 + 0.02)), Vector((A.x, A.y + 0.005, A.z + 0.06)), w * 0.55, w * 0.55, m, 14, sy=1.05)
         if metal:
             for k in range(4):   # escarpe: láminas superpuestas de la puntera al tobillo
-                yy = y0 + 0.03 + k * (L * 0.2); F.box(Vector((cx, yy, 0.07 + 0.075 + k * 0.012)), (w * 1.06, L * 0.24, 0.05), metal, M=Rx(-18), bev=0.9, smooth=True)
+                yy = y0 + 0.03 + k * (L * 0.2); F.box(Vector((cx, yy, z0 + 0.075 + k * 0.012)), (w * 1.06, L * 0.24, 0.05), metal, M=Rx(-18), bev=0.9, smooth=True)
             F.cyl(Vector((A.x, A.y + 0.005, A.z - 0.04)), Vector((A.x, A.y + 0.005, A.z + 0.12)), w * 0.62, w * 0.6, metal, 14, sy=1.05)
 
 def fists(F, J):
@@ -465,8 +478,84 @@ def fists(F, J):
         F.cyl(W + side * sgn * 0.03 + Vector((0, 0, 0.01)), tb, 0.013, 0.011, m, 8); F.cyl(tb, G + dh * 0.025 + Vector((0, 0, 0.045)), 0.011, 0.009, m, 8)   # pulgar
         F.cyl(G + Vector((0, 0, -0.06)), G + Vector((0, 0, 0.06)), 0.017, 0.017, mat('Madera', (255, 255, 255), 0, 0.75, TX + 'madera.jpg'), 8) if sd == 'l' else None   # asa del escudo
 
-def build(f):
-    F = Fig('lan_' + f); peana(F, *((2.3, 0.42) if f == 'centauro' else (1.0, 0.0))); piel = mat('Piel', (214, 168, 136), 0, 0.55)
+
+# ---------- tropas: arma propia de cada tropa, caballo y tropas de tela (clérigos) ----------
+import montura
+REINO = {   # raza, color del reino, pelaje del caballo
+    'aldric': ('humano', (40, 76, 160), (120, 84, 52)), 'varn': ('humano', (110, 24, 24), (70, 48, 34)), 'thalyr': ('humano', (70, 92, 52), (150, 110, 70)),
+    'eldwen': ('elfo', (60, 92, 64), (225, 222, 214)), 'durnhal': ('enano', (60, 80, 48), (130, 100, 70)), 'khardun': ('enano', (140, 90, 40), (90, 70, 52)),
+    'myrr': ('humano', (52, 38, 70), (34, 30, 34)), 'saltmar': ('humano', (30, 56, 110), (160, 156, 150)), 'umbral': ('muerto', (34, 84, 86), (28, 26, 26)),
+    'troll': ('troll', (112, 86, 56), (70, 60, 48)), 'gigante': ('gigante', (70, 84, 100), (200, 204, 210)), 'hada': ('hada', (120, 168, 92), (236, 232, 240)),
+    'triton': ('triton', (176, 64, 58), (70, 120, 130)), 'centauro': ('centauro', (120, 80, 48), (150, 92, 54))}
+
+def bow(F, J, m, string):
+    """arco largo en la mano izquierda: dos palas curvas y la cuerda"""
+    G = J['gl']; up = Vector((0, 0, 1)); fw = Vector((0, -1, 0)); H = 0.75 * J['h']
+    pts = [G + up * (H * t) + fw * (0.12 * (1 - t * t) * J['h']) for t in [k / 8 - 1 for k in range(17)]]
+    for k in range(16): F.cyl(pts[k], pts[k + 1], 0.013 - 0.006 * abs(k - 8) / 8, 0.013 - 0.006 * abs(k + 1 - 8) / 8, m, 7)
+    F.cyl(pts[0], pts[-1], 0.002, 0.002, string, 4); F.cyl(G + up * 0.05, G - up * 0.05, 0.018, 0.018, mat('Cuero', (255, 255, 255), 0, 0.7, TX + 'cuero.jpg'), 8)
+
+def quiver(F, J, m, fletch):
+    """aljaba a la espalda con flechas"""
+    b = J[2] + Vector((-0.08 * J['w'], 0.16 * J['w'], -0.12)); t = b + Vector((0.14, 0.04, 0.46)) * J['h']
+    F.cyl(b, t, 0.045, 0.05, m, 12)
+    for k in range(6):
+        a = k * 1.05; o = Vector((math.cos(a) * 0.022, math.sin(a) * 0.022, 0)); tip = t + (t - b).normalized() * 0.1 + o
+        F.cyl(t + o, tip, 0.004, 0.004, mat('Madera', (255, 255, 255), 0, 0.75, TX + 'madera.jpg'), 4); F.box(tip, (0.004, 0.03, 0.05), fletch, bev=0)
+
+def crossbow(F, J, wood, metal, string):
+    """ballesta en la mano derecha, apoyada vertical: cureña, arco de acero, cuerda y estribo"""
+    G = J['gr']; F.cyl(G - Vector((0, 0, 0.18)), G + Vector((0, -0.02, 0.5)), 0.022, 0.018, wood, 8)
+    top = G + Vector((0, -0.02, 0.42)); w = 0.3 * J['h']
+    l = top + Vector((-w, 0.06, -0.04)); r = top + Vector((w, 0.06, -0.04))
+    F.cyl(l, top, 0.012, 0.016, metal, 7); F.cyl(top, r, 0.016, 0.012, metal, 7); F.cyl(l, r + Vector((0, 0, 0)), 0.002, 0.002, string, 4)
+    F.cyl(top + Vector((-0.03, 0, 0.04)), top + Vector((0.03, 0, 0.04)), 0.02, 0.02, metal, 8)   # estribo
+    F.box(J[0] + Vector((0.14 * J['w'], -0.06, 0.02)), (0.05, 0.04, 0.16), mat('Cuero', (255, 255, 255), 0, 0.7, TX + 'cuero.jpg'), bev=0.6, smooth=True)   # carcaj de virotes
+
+def staff(F, J, wood, metal, glow):
+    """báculo de clérigo: vara con sol de metal y luz"""
+    h = J[6]; b = Vector((h.x, h.y, 0.08 if not MOUNT else h.z - 0.6)); top = Vector((h.x, h.y - 0.02, b.z + 2.0 * J['h']))
+    F.cyl(b, top, 0.02, 0.016, wood, 8); F.sphere(top + Vector((0, 0, 0.07)), (0.045, 0.045, 0.045), glow, 10, 8)
+    for k in range(8):
+        a = k * math.pi / 4; F.cyl(top + Vector((math.cos(a) * 0.06, 0, 0.07 + math.sin(a) * 0.06)), top + Vector((math.cos(a) * 0.13, 0, 0.07 + math.sin(a) * 0.13)), 0.01, 0.002, metal, 5)
+
+def arma(F, J, f):
+    """lo que cambia de cada tropa sobre el vestido del reino"""
+    color = REINO[f][1]; shaft, tip = J.get('spear', (mat('Madera', (255, 255, 255), 0, 0.75, TX + 'madera.jpg'), acero()))
+    if UNIT in ('arq', 'amo'):
+        bow(F, J, mat('MaderaArco', (150, 110, 70), 0, 0.6, TX + 'madera.jpg'), mat('Cuerda', (220, 210, 190), 0, 0.8)); quiver(F, J, mat('Cuero', (255, 255, 255), 0, 0.7, TX + 'cuero.jpg'), cloth('Pluma' + f, color))
+    elif UNIT == 'bal': crossbow(F, J, mat('Madera', (255, 255, 255), 0, 0.75, TX + 'madera.jpg'), tip, mat('Cuerda', (220, 210, 190), 0, 0.8))
+    elif UNIT == 'cle': staff(F, J, shaft, oro, mat('LuzClerigo', (255, 220, 150), 0, 0.3, emit=(255, 200, 120)))
+    elif UNIT == 'gua': cape(F, J, cloth('CapaGuardia', (150, 120, 40)), 1.0, 1.15)   # Guardia del Pacto: capa dorada
+    if MOUNT:
+        race, col, coat = REINO[f]; s_ = HS[race]
+        cov = cloth('Gualdrapa' + f, col) if UNIT == 'cpe' else None
+        montura.horse(F, J[0].x, J[0].y + 0.04, s_, mat('Pelaje' + f, coat, 0, 0.7, TX + 'cuero.jpg'), mat('Crin' + f, tuple(int(c * 0.5) for c in coat), 0, 0.85, TX + 'pelo.jpg'),
+                      mat('Casco', (46, 36, 30), 0, 0.6), mat('Cuero', (255, 255, 255), 0, 0.7, TX + 'cuero.jpg'), cloth('Manta' + f, col), mat('Bocado', (60, 60, 64), 0.7, 0.5),
+                      barding=cov, chanfron=tip if UNIT == 'cpe' else None, hands=[J['gl']])
+
+def robe_build(F, f):
+    """clérigo o explorador de los reinos de tela: túnica larga o ropa de cuero, capucha del color del reino"""
+    race, col, _ = REINO[f]; pe = mat('PielElfo', (228, 196, 168), 0, 0.55) if race == 'elfo' else mat('HuesoOsc', (170, 162, 138), 0, 0.7) if race == 'muerto' else mat('Piel', (214, 168, 136), 0, 0.55)
+    J = body(F, race, pe); TOR, ARM, LEG = ('torso',), ('upper', 'fore'), ('thigh', 'shin')
+    if UNIT == 'cle':
+        R2 = cloth('Habito' + f, col); layer(F, TOR + ARM + LEG + ('neck',), 0.016, R2); skirt(F, J, R2, 1.05, 1.3, 0.2, oro)
+        layer(F, TOR, 0.03, cloth('Estola' + f, (225, 215, 190)), keep=lambda p: abs(p.x - J[0].x) < 0.05 and p.y < J[0].y, thick=0.004)   # estola
+        belt(F, J, mat('Soga', (170, 146, 100), 0, 0.9, TX + 'cuero.jpg'), oro); helm(F, J, 'capucha', cloth('Capucha' + f, col)); cape(F, J, cloth('Capa' + f, col), 1.0)
+        shoe(F, J, cuero)
+    else:
+        layer(F, TOR + ARM + ('thigh', 'neck'), 0.012, cloth('Tunica' + f, col)); layer(F, TOR, 0.028, mat('CueroExp', (150, 115, 80), 0, 0.7, TX + 'cuero.jpg'), zmin=J[1].z - 0.05, thick=0.01)
+        AR.bracers(F, J, cuero); shoe(F, J, cuero); layer(F, ('shin',), 0.01, cloth('Calza' + f, (60, 52, 44)), zmin=J[12].z + 0.2)
+        skirt(F, J, cloth('Tunica' + f, col), 0.32, 1.3, 0.19, cuero); belt(F, J, cuero, oro); helm(F, J, 'capucha', cloth('Capucha' + f, col)); cape(F, J, cloth('Capa' + f, col), 0.6)
+        spear(F, J, madera, acero()); shield(F, J, 'redondo', esc(f), cuero, madera)
+    if race == 'elfo': head(F, J, pe, 'elfo')
+    if race == 'enano': beard(F, J, mat('BarbaCastana', (92, 60, 38), 0, 0.85, TX + 'pelo.jpg'), 1, 0.9, oro, bc=(60, 38, 24))
+    return J
+
+def build(f, u='lan'):
+    global UNIT, MOUNT
+    UNIT = u; MOUNT = u in ('cab', 'amo', 'cpe') and f != 'centauro'
+    F = Fig(f + '_' + u); peana(F, *((2.3, 0.42) if f == 'centauro' else (2.3, 0.02) if MOUNT else (1.0, 0.0))); piel = mat('Piel', (214, 168, 136), 0, 0.55)
     ARM = ('upper', 'fore'); LEG = ('thigh', 'shin'); TOR = ('torso',)
     def plate(m, legs=True, arms=True, hands=True, feet=True, faulds=0, s=1.0):
         """arnés de placas con forma (armadura.py): peto, gola, hombreras, brazales y codales, quijotes, rodilleras, grebas"""
@@ -477,6 +566,8 @@ def build(f):
         o = layer(F, TOR + ARM + ('thigh', 'neck'), 0.012, m)
         if low and o: F.low.append(o)
     def boots(m, J): shoe(F, J, m)
+    if u in ('cle', 'exp') and REINO[f][0] in ('humano', 'elfo', 'enano', 'muerto'):
+        J = robe_build(F, f); arma(F, J, f); fists(F, J); return F.done()
     if f == 'aldric':
         J = body(F, 'humano', piel); A = acero('AceroAldric', (215, 222, 238)); R_ = mat('Remache', (70, 66, 60), 0.6, 0.55); mail(oscuro('MallaA'), True); shoe(F, J, cuero, A, cana=False)
         F.low.append(layer(F, LEG, 0.008, cloth('CalzasAldric', (40, 44, 58)))); F.low.append(F.skin); F.glove = A
@@ -484,7 +575,7 @@ def build(f):
         TA = cloth('TabardoAldric', (40, 76, 160)); layer(F, TOR, 0.062, TA, zmin=J[0].z + 0.08, zmax=J[2].z + 0.07, keep=lambda p: p.y < J[0].y + 0.02, thick=0.006)
         skirt(F, J, TA, 0.3, 1.3, 0.22, oro); decal(F, Vector((J[2].x, J['cy'] - 0.088, J[2].z - 0.07)), 0.15, 0.19, emblema('aldric')); belt(F, J, cuero, oro, 0.04)
         AR.armet(F, J, A, mat('Ranura', (10, 10, 12), 0, 0.9), cloth('PenachoAzul', (40, 76, 160)), cloth('Penacho', (230, 190, 60)), R_); spear(F, J, madera, A); shield(F, J, 'cometa', esc('aldric'), oro, madera)
-        tp = J['top']; F.sheet([[(tp.x, tp.y, tp.z - 0.06 - z), (tp.x - 0.18, tp.y + 0.03, tp.z - 0.08 - z * 0.7), (tp.x - 0.4, tp.y, tp.z - 0.1 - z * 0.4)] for z in (0, 0.12, 0.24)], cloth('Banderin', (40, 76, 160)), 0.006)
+        if 'top' in J: tp = J['top']; F.sheet([[(tp.x, tp.y, tp.z - 0.06 - z), (tp.x - 0.18, tp.y + 0.03, tp.z - 0.08 - z * 0.7), (tp.x - 0.4, tp.y, tp.z - 0.1 - z * 0.4)] for z in (0, 0.12, 0.24)], cloth('Banderin', (40, 76, 160)), 0.006)
     elif f == 'varn':
         J = body(F, 'humano', piel); A = acero('AceroVarn', (205, 175, 175)); mail(oscuro('MallaV'), True); F.low.append(layer(F, LEG, 0.008, cloth('CalzasVarn', (52, 30, 28)))); plate(A)
         skirt(F, J, cloth('FaldaVarn', (110, 24, 24)), 0.34, 1.3, 0.22, oro); belt(F, J, cuero, oro, 0.035)
@@ -631,21 +722,23 @@ def build(f):
         beard(F, J, mat('BarbaCentauro', (58, 40, 28), 0, 0.85, TX + 'pelo.jpg'), 0, -1.15, None)
         F.cyl(Vector((x0 - 0.27, y0 + 0.35, z0 - 0.2)), Vector((x0 + 0.27, y0 + 0.35, z0 - 0.2)), 0.04, 0.04, cuC, 10)               # cincha
         spear(F, J, madera, acero(), 2.4); shield(F, J, 'redondo', esc('centauro'), cuC, madera, 0.95)
-    fists(F, J)
+    arma(F, J, f); fists(F, J)
     return F.done()
 
 FIDS = ['aldric', 'varn', 'thalyr', 'eldwen', 'durnhal', 'khardun', 'myrr', 'saltmar', 'umbral', 'troll', 'gigante', 'hada', 'triton', 'centauro']
+UNITS = ['lan', 'arq', 'bal', 'cab', 'amo', 'cpe', 'gua', 'cle', 'exp']
 if os.environ.get('SOLO'): FIDS = os.environ['SOLO'].split(',')
-objs = []
-for i, f in enumerate(FIDS):
-    o = build(f); objs.append(o)
-PUE = {'troll', 'gigante', 'hada', 'triton', 'centauro'}   # pueblos antiguos: archivo aparte (pueblos.glb), así ninguno pasa el tope de 32 MiB
+if os.environ.get('UNITS'): UNITS = os.environ['UNITS'].split(',')
+DIR = os.path.dirname(os.path.abspath(OUT)) if OUT.endswith('.glb') else OUT; os.makedirs(DIR, exist_ok=True)
 def export(path, sel):
     if not sel: return
     bpy.ops.object.select_all(action='DESELECT')
     for o in sel: o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=True, export_yup=True, export_image_format='AUTO', export_vertex_color='ACTIVE')
-R2 = {'durnhal', 'khardun', 'myrr', 'saltmar', 'umbral'}   # segunda mitad de los reinos: soldados2.glb (cada archivo bajo el tope de 32 MiB en base64)
-DIR = os.path.dirname(os.path.abspath(OUT))
-export(OUT, [o for o in objs if o.name[4:] not in PUE | R2]); export(os.path.join(DIR, 'soldados2.glb'), [o for o in objs if o.name[4:] in R2])
-export(os.path.join(DIR, 'pueblos.glb'), [o for o in objs if o.name[4:] in PUE])
+for f in FIDS:   # tropas/<reino>.glb: objetos <reino>_<tropa>
+    objs = [build(f, u) for u in UNITS]
+    export(os.path.join(DIR, f + '.glb'), objs)
+    for o in objs: bpy.data.objects.remove(o)
+    for blk in (bpy.data.meshes, bpy.data.images):
+        for d in list(blk):
+            if d.users == 0: blk.remove(d)

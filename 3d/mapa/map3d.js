@@ -244,11 +244,14 @@
       const k3 = () => window.KIT3_GLB ? glbParse(window.KIT3_GLB, g3 => { if (g3) for (const o of g3.scene.children) ASSET[o.name] = packObj(o); after(); }) : after();
       if (window.KIT2_GLB) { const g0 = g; return glbParse(window.KIT2_GLB, g2 => { if (g2) for (const o of g2.scene.children) ASSET[o.name] = packObj(o); k3(); }); } k3();
       function after() {
-      if (!window.LANCER_GLB) return done();
-      glbParse(window.LANCER_GLB, g2 => { if (g2) { g2.scene.updateMatrixWorld(true); const L = {}; for (const o of g2.scene.children) if (/^lan_/.test(o.name)) L[o.name.slice(4)] = packObj(o); LANCER = Object.keys(L).length ? L : { aldric: packObj(g2.scene) }; }
-        const more = [window.SOLDADOS2_GLB, window.PUEBLOS_GLB].filter(Boolean);   // resto de los reinos y los pueblos antiguos, en archivos aparte
-        const next = () => { if (!more.length || !LANCER) return done(); glbParse(more.shift(), g3 => { if (g3) { g3.scene.updateMatrixWorld(true); for (const o of g3.scene.children) if (/^lan_/.test(o.name)) LANCER[o.name.slice(4)] = packObj(o); } next(); }); }; next(); }); } });   // un lancero propio por reino (soldados.glb)
-  }
+      // tropas: un archivo por facción (tropas/<f>.glb, objetos <f>_<tropa>); sólo se cargan las facciones de la partida
+      const UG = window.UNIT_GLB || {}; LANCER = {};
+      const need = new Set(); for (const f of Object.keys(F)) { const k = UG[f] ? f : F[f] && F[f].pid && UG[F[f].pid] ? F[f].pid : null; if (k) need.add(k); }
+      if (UG.aldric) need.add('aldric');   // respaldo para facciones sin modelo propio (gnomos)
+      const todo = [...need];
+      const next = () => { if (!todo.length) { if (!Object.keys(LANCER).length) LANCER = null; return done(); } const f = todo.shift();
+        glbParse(UG[f], g3 => { if (g3) { g3.scene.updateMatrixWorld(true); for (const o of g3.scene.children) { const m = /^([a-z]+)_([a-z]+)$/.exec(o.name); if (m) (LANCER[m[1]] = LANCER[m[1]] || {})[m[2]] = packObj(o); } } next(); }); };
+      next(); } });  }
   // texturas reales del suelo (Poly Haven, CC0, que mandó Emiliano): un arreglo de capas de 512x512
   let TEXARR = null;
   function loadTex(done) {
@@ -953,18 +956,28 @@
           ms.position.set((fx - NX / 2) * SC, hAt(fx, fy), (fy - NY / 2) * SC); ms.rotation.order = 'YXZ'; ms.userData = { face, mats, h }; scene.add(ms); groups.push(ms); window.__troops.push(ms); }
         window.__arm.push({ f: a.f, x: (gx - NX / 2) * SC, z: (gy - NY / 2) * SC, y: hAt(gx, gy) }); }
     } else if (LANCER) {
-      const byF = new Map(); window.__arm = [];
+      // cada ejército muestra de 3 a 6 figuras, repartidas entre sus tropas de tierra según cuántas tiene de cada una
+      const byK = new Map(); window.__arm = [];
+      const LAND = ['lan', 'arq', 'bal', 'cab', 'amo', 'cpe', 'gua', 'cle', 'exp'];
+      const lanK = f => LANCER[f] ? f : F[f] && F[f].pid && LANCER[F[f].pid] ? F[f].pid : null;   // reino propio, o el pueblo que lo reemplaza
       for (const a of state.armies) { if (a.at === null || a.f === 'neutral') continue; const p = P(a.at); if (!p) continue;
         const gx = p.x * RS / S + (p.capital ? 7.5 : p.city ? 5 : 1.5), gy = p.y * RS / S + (p.capital ? 5 : 3); if (gx < 1 || gy < 1 || gx >= NX - 1 || gy >= NY - 1) continue;
         const n = Math.max(3, Math.min(6, Math.ceil(count(a.u) / 3))), r3 = mulberry32(a.id * 7 + 1);
-        if (!byF.has(a.f)) byF.set(a.f, []);
-        for (let k = 0; k < n; k++) { const fx = gx + ((k % 3) - 1) * 0.5 / SC, fy = gy + (Math.floor(k / 3) - 0.5) * 0.6 / SC; byF.get(a.f).push([fx, fy, r3()]); } BAN.push(['g', a.f, gx - 0.75 / SC, gy - 0.45 / SC, Math.PI * 0.15]); (window.__arm = window.__arm || []).push({ f: a.f, x: (gx - NX / 2) * SC, z: (gy - NY / 2) * SC, y: hAt(gx, gy) }); }
-      const lanK = f => LANCER[f] ? f : F[f] && F[f].pid && LANCER[F[f].pid] ? F[f].pid : null;   // reino propio, o el pueblo que lo reemplaza
-      const lanMats = f => (LANCER[lanK(f)] || LANCER.aldric).mats.map(m => { if (f === 'aldric' || lanK(f)) return m; const c = new THREE.Color(...F[f].rgb.map(v => v / 255));
-        if (['TelaAzul', 'Banderin', 'TabardoAldric'].includes(m.name)) { const q = m.clone(); q.map = null; q.color = c.clone().multiplyScalar(0.9); return q; }
-        if (/^Escudo/.test(m.name)) { const q = m.clone(); q.map = null; q.color = c.clone().multiplyScalar(0.75); return q; } return m; });
+        const tot = LAND.reduce((s2, u) => s2 + (a.u[u] || 0), 0); let types = [];
+        if (tot > 0) { const q = LAND.map(u => [u, (a.u[u] || 0) / tot * n]).filter(x => x[1] > 0); q.forEach(x => { for (let i = 0; i < Math.floor(x[1]); i++) types.push(x[0]); });
+          q.sort((x, y) => (y[1] % 1) - (x[1] % 1)); for (const x of q) if (types.length < n) types.push(x[0]); }
+        while (types.length < n) types.push('lan');
+        types.sort((x, y) => LAND.indexOf(x) - LAND.indexOf(y));   // al frente los de a pie, atrás los jinetes
+        types.forEach((u, k) => { const row = Math.floor(k / 3), mnt = /^(cab|amo|cpe)$/.test(u);
+          const fx = gx + ((k % 3) - 1) * (mnt ? 0.62 : 0.5) / SC, fy = gy + (row - 0.5) * (mnt ? 0.95 : 0.6) / SC;
+          const key = a.f + '|' + u; if (!byK.has(key)) byK.set(key, []); byK.get(key).push([fx, fy, r3()]); });
+        BAN.push(['g', a.f, gx - 0.75 / SC, gy - 0.45 / SC, Math.PI * 0.15]); window.__arm.push({ f: a.f, x: (gx - NX / 2) * SC, z: (gy - NY / 2) * SC, y: hAt(gx, gy) }); }
+      const tintC = {}; const lanMats = (f, mdl) => mdl.mats.map(m => { if (lanK(f)) return m; const c = new THREE.Color(...F[f].rgb.map(v => v / 255));   // sin modelo propio: el de Aldric teñido
+        if (['TelaAzul', 'Banderin', 'TabardoAldric', 'MantaAldric', 'GualdrapaAldric', 'HabitoAldric', 'CapuchaAldric', 'TunicaAldric', 'CapaAldric', 'PenachoAzul'].includes(m.name)) { const q = m.clone(); q.map = null; q.color = c.clone().multiplyScalar(0.9); return q; }
+        if (/^(Escudo|Emblema)/.test(m.name)) { const q = m.clone(); q.map = null; q.color = c.clone().multiplyScalar(0.75); return q; } return m; });
       const LS = 0.3, m4b = new THREE.Matrix4(), qb = new THREE.Quaternion();
-      for (const [f, list] of byF) { const im = new THREE.InstancedMesh((LANCER[lanK(f)] || LANCER.aldric).geo, lanMats(f), list.length);
+      for (const [key, list] of byK) { const [f, u] = key.split('|'); const set = LANCER[lanK(f)] || LANCER.aldric; const mdl = set && (set[u] || set.lan); if (!mdl) continue;
+        const im = new THREE.InstancedMesh(mdl.geo, lanMats(f, mdl), list.length);
         list.forEach(([x, y, r], k) => { qb.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI * 0.15 + (r - 0.5) * 0.4); m4b.compose(new THREE.Vector3((x - NX / 2) * SC, hAt(x, y), (y - NY / 2) * SC), qb, new THREE.Vector3(LS, LS, LS)); im.setMatrixAt(k, m4b); });
         im.castShadow = true; im.receiveShadow = true; scene.add(im); groups.push(im); }
     } else {
