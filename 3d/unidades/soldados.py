@@ -80,6 +80,8 @@ class Fig:
         bpy.context.view_layer.objects.active = s.parts[0]; bpy.ops.object.join()
         ob = bpy.context.view_layer.objects.active; ob.name = s.name
         bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        nt = sum(len(p.vertices) - 2 for p in ob.data.polygons)
+        if nt > 16000: md = ob.modifiers.new('d', 'DECIMATE'); md.ratio = 16000 / nt; bpy.ops.object.modifier_apply(modifier='d')
         # UV por proyección de caja (las caras con UV propio, escudo, se respetan si ya tienen)
         b = bmesh.new(); b.from_mesh(ob.data); uvl = b.loops.layers.uv.active or b.loops.layers.uv.new('UVMap')
         for f in b.faces:
@@ -94,34 +96,46 @@ class Fig:
 RACE = {   # alto, ancho de hombros, cabeza, grosor de miembros
     'humano': dict(h=1.0, w=1.0, hd=1.0, t=1.0), 'elfo': dict(h=1.06, w=0.88, hd=0.92, t=0.82),
     'enano': dict(h=0.74, w=1.32, hd=1.18, t=1.35), 'muerto': dict(h=1.04, w=0.92, hd=0.95, t=0.72)}
-def body(F, race, skinm, legm, armm):
-    R = RACE[race]; h, w, t = R['h'], R['w'], R['t']; Z = lambda z: 0.07 + z * h
-    J = {}
-    pts = [(0, 0, Z(0.98)), (0, 0.01, Z(1.22)), (0, 0.0, Z(1.42)), (0, 0, Z(1.52)),        # 0 pelvis 1 vientre 2 pecho 3 cuello
-           (-0.19 * w, 0.0, Z(1.44)), (-0.23 * w, -0.04, Z(1.17)), (-0.22 * w, -0.15, Z(1.02)),   # 4-6 brazo derecho (lanza): hombro, codo, mano
-           (0.19 * w, 0.0, Z(1.44)), (0.24 * w, -0.05, Z(1.19)), (0.18 * w, -0.22, Z(1.12)),        # 7-9 brazo izquierdo (escudo)
-           (-0.1 * w, 0, Z(0.94)), (-0.11 * w, -0.03, Z(0.5)), (-0.11 * w, 0.02, Z(0.08)),         # 10-12 pierna derecha
-           (0.1 * w, 0, Z(0.94)), (0.12 * w, -0.02, Z(0.5)), (0.13 * w, 0.03, Z(0.08))]           # 13-15 pierna izquierda
-    E = [(0, 1), (1, 2), (2, 3), (2, 4), (4, 5), (5, 6), (2, 7), (7, 8), (8, 9), (0, 10), (10, 11), (11, 12), (0, 13), (13, 14), (14, 15)]
-    rad = [0.15 * w, 0.13 * w, 0.17 * w, 0.06, 0.075 * t, 0.062 * t, 0.05 * t, 0.075 * t, 0.062 * t, 0.05 * t, 0.085 * t, 0.065 * t, 0.05 * t, 0.085 * t, 0.065 * t, 0.05 * t]
-    rad = [(r, r * 0.9) for r in rad]
-    F.skin(pts, E, rad, skinm)
-    for i, p in enumerate(pts): J[i] = Vector(p)
-    # botas y guantes
-    for k in (12, 15):
-        F.box(J[k] + Vector((0, -0.05, -0.02)), (0.12 * t, 0.24 * t, 0.09), legm, bev=0.8, smooth=True)
-        F.cyl(J[k] + Vector((0, 0, 0.02)), J[k] + Vector((0, 0, 0.2 * h)), 0.062 * t, 0.07 * t, legm)
-    for k in (6, 9): F.sphere(J[k], (0.058 * t, 0.058 * t, 0.064 * t), armm, 12, 8)
-    J['head'] = J[3] + Vector((0, -0.01, 0.13 * R['hd'] * (1 if race != 'enano' else 0.95))); J['hr'] = 0.105 * R['hd']; J['h'] = h; J['w'] = w; J['t'] = t
+import sys as _s; _s.path.insert(0, HERE); import mh
+RACE = {   # cuerpo MakeHuman: alto (m), musculatura, ancho, profundidad, largo de piernas
+    'humano': dict(h=1.8, mus=0.7, sx=1.0, sy=1.0, legs=1.0), 'elfo': dict(h=1.9, mus=0.15, sx=0.9, sy=0.9, legs=1.05),
+    'enano': dict(h=1.5, mus=1.0, sx=1.28, sy=1.25, legs=0.62), 'muerto': dict(h=1.85, mus=-0.4, sx=0.78, sy=0.75, legs=1.0)}
+POSE = {'rup': (-0.25, -0.15, -1), 'rfore': (0.05, -1, 0.25), 'lup': (0.25, -0.2, -1), 'lfore': (-0.35, -1, 0.15)}
+def body(F, race, skinm):
+    R = RACE[race]; P, Fc, L, M = mh.body(R['h'], R['mus'], R['sx'], R['sy'], R['legs'], POSE)
+    P = [p + Vector((0, 0, 0.07)) for p in P]; M = {k: v + Vector((0, 0, 0.07)) for k, v in M.items()}
+    b = bmesh.new(); vs = [b.verts.new(p) for p in P]
+    for fc in Fc:
+        try: b.faces.new([vs[i] for i in fc])
+        except ValueError: pass
+    b.normal_update(); N = [v.normal.copy() for v in vs]; F.bm(b, skinm)
+    F.P, F.Fc, F.L, F.N = P, Fc, L, N
+    J = {0: M['pelvis'], 3: M['neck'], 4: M['r-shoulder'], 5: M['r-elbow'], 6: M['r-hand'], 7: M['l-shoulder'], 8: M['l-elbow'], 9: M['l-hand'],
+         10: M['r-upper-leg'], 11: M['r-knee'], 12: M['r-ankle'], 13: M['l-upper-leg'], 14: M['l-knee'], 15: M['l-ankle']}
+    J[1] = J[0].lerp(J[3], 0.35); J[2] = J[0].lerp(J[3], 0.72)
+    hc = (M['head'] + M['head-2']) / 2; J['head'] = hc + Vector((0, -0.01, 0)); J['hr'] = (M['head-2'] - M['head']).length * 0.62
+    hv = [P[i] for i in range(len(P)) if L[i] == 'head']; J['fy'] = min(p.y for p in hv); J['chin'] = min(p.z for p in hv if p.y < J['fy'] + 0.04)
+    J['h'] = R['h'] / 1.8 * (0.8 if race == 'enano' else 1.0); J['w'] = R['sx']; J['t'] = R['sx']
     return J
-
+def layer(F, parts, off, m, zmin=-9, zmax=9, thick=0.006, keep=None):
+    """ropa o armadura: las caras de la piel de esas zonas, empujadas hacia afuera"""
+    sel = [fc for fc in F.Fc if sum(F.L[i] in parts for i in fc) >= 3 and zmin <= F.P[fc[0]].z <= zmax and (keep is None or keep(F.P[fc[0]]))]
+    if not sel: return
+    b = bmesh.new(); mp = {}
+    for fc in sel:
+        q = []
+        for i in fc:
+            if i not in mp: mp[i] = b.verts.new(F.P[i] + F.N[i] * off)
+            q.append(mp[i])
+        try: b.faces.new(q)
+        except ValueError: pass
+    o = F.bm(b, m)
+    if thick: F.applymod(o, 'SOLIDIFY', thickness=thick, offset=-1)
+    return o
 def head(F, J, m, race):
-    c, r = J['head'], J['hr']; F.sphere(c, (r * 0.86, r * 0.95, r * 1.08), m, 18, 12)
-    F.sphere(c + Vector((0, -r * 0.85, -r * 0.05)), (r * 0.16, r * 0.2, r * 0.22), m, 8, 6)   # nariz
+    c, r = J['head'], J['hr']
     if race == 'elfo':
-        for sx in (-1, 1): F.cyl(c + Vector((sx * r * 0.8, 0.0, 0.0)), c + Vector((sx * r * 1.45, 0.05, r * 0.7)), r * 0.12, 0.004, m, 6)
-    eye = mat('Ojo', (20, 16, 12), 0, 0.4)
-    for sx in (-1, 1): F.sphere(c + Vector((sx * r * 0.33, -r * 0.83, r * 0.12)), (r * 0.09, r * 0.05, r * 0.07), eye, 8, 6)
+        for sx in (-1, 1): F.cyl(c + Vector((sx * r * 0.78, 0.02, 0.0)), c + Vector((sx * r * 1.4, 0.07, r * 0.75)), r * 0.14, 0.004, m, 8)
 
 def spear(F, J, shaft, tip, L=2.25, kind='lanza'):
     h = J[6]; b = Vector((h.x, h.y, 0.08)); top = Vector((h.x, h.y - 0.02, 0.08 + L * J['h'])); J['top'] = top
@@ -231,12 +245,12 @@ def helm(F, J, kind, m, extra=None):
             for k in range(3): F.cyl(base, base + Vector((sx * (0.08 + 0.04 * k), 0.08 + 0.05 * k, 0.1 + 0.04 * k)), 0.018, 0.002, m, 6)
 
 def beard(F, J, m, braids=0, length=1.0):
-    c, r = J['head'], J['hr']
-    F.sphere(c + Vector((0, -r * 0.72, -r * 0.65)), (r * 0.8, r * 0.5, r * 0.75 * length), m, 14, 10)
-    F.cyl(c + Vector((0, -r * 0.8, -r * 1.0)), c + Vector((0, -r * 0.95, -r * (1.3 + 0.9 * length))), r * 0.55, r * 0.08, m, 12)
-    F.sphere(c + Vector((0, -r * 0.98, -r * 0.18)), (r * 0.55, r * 0.18, r * 0.12), m, 10, 6)   # bigote
+    c, r = J['head'], J['hr']; fy, ch = J['fy'], J['chin']
+    F.sphere(Vector((c.x, fy + r * 0.32, ch + r * 0.12)), (r * 0.9, r * 0.5, r * 0.62), m, 14, 10)            # barba en las mejillas y el mentón
+    F.cyl(Vector((c.x, fy + r * 0.2, ch)), Vector((c.x, fy + r * 0.05, ch - r * (0.9 + 1.0 * length))), r * 0.75, r * 0.12, m, 12)
+    F.sphere(Vector((c.x, fy + r * 0.06, ch + r * 0.42)), (r * 0.42, r * 0.12, r * 0.09), m, 10, 6)          # bigote
     for k in range(braids):
-        x = (k - (braids - 1) / 2) * r * 0.32; F.cyl(c + Vector((x, -r * 0.9, -r * 1.0)), c + Vector((x * 1.2, -r * 1.0, -r * (1.6 + length))), r * 0.12, r * 0.06, m, 8)
+        x = (k - (braids - 1) / 2) * r * 0.3; F.cyl(Vector((c.x + x, fy + r * 0.12, ch - r * 0.3)), Vector((c.x + x * 1.2, fy + r * 0.05, ch - r * (1.1 + length))), r * 0.12, r * 0.06, m, 8)
 
 # ---------- materiales base ----------
 acero = lambda n='Acero', c=(185, 190, 200): mat(n, c, 0.85, 0.32, TX + 'acero.jpg')
@@ -251,55 +265,69 @@ def peana(F):
 def esc(n): return mat('Escudo_' + n, (255, 255, 255), 0.1, 0.55, ESC + n + '.jpg')
 
 def build(f):
-    F = Fig('lan_' + f); peana(F)
+    F = Fig('lan_' + f); peana(F); piel = mat('Piel', (214, 168, 136), 0, 0.55)
+    ARM = ('upper', 'fore'); LEG = ('thigh', 'shin'); TOR = ('torso',)
+    def plate(m, legs=True, arms=True, hands=True, feet=True):
+        layer(F, TOR, 0.03, m, thick=0.01)
+        if arms: layer(F, ('fore',), 0.02, m)
+        if hands: layer(F, ('hand',), 0.008, m, thick=0.004)
+        if legs: layer(F, ('shin',), 0.02, m); layer(F, ('thigh',), 0.018, m)
+        if feet: layer(F, ('foot',), 0.018, m)
+    def mail(m): layer(F, TOR + ARM + ('thigh', 'neck'), 0.012, m)
+    def boots(m, J): layer(F, ('foot', 'shin'), 0.02, m, zmax=J[12].z + 0.25)
     if f == 'aldric':
-        J = body(F, 'humano', oscuro('MallaA'), oscuro(), oscuro()); A = acero()
-        torso(F, J, A, 1.0, cloth('TabardoAldric', (40, 76, 160))); pauldrons(F, J, A); skirt(F, J, cloth('TabardoAldric', (40, 76, 160))); belt(F, J, cuero, oro)
-        for k, kk in ((10, 11), (13, 14)): F.cyl(J[kk], J[kk] + (J[k] - J[kk]) * 0.5, 0.07, 0.075, A, 12)
+        J = body(F, 'humano', piel); A = acero(); mail(oscuro('MallaA')); plate(A, arms=True)
+        layer(F, TOR, 0.045, cloth('TabardoAldric', (40, 76, 160)), zmax=J[2].z + 0.05, thick=0.008)
+        skirt(F, J, cloth('TabardoAldric', (40, 76, 160)), 0.42, 1.3, 0.2); pauldrons(F, J, A); belt(F, J, cuero, oro)
         helm(F, J, 'yelmo', A, cloth('Penacho', (230, 190, 60))); spear(F, J, madera, A); shield(F, J, 'cometa', esc('aldric'), oro, madera)
         tp = J['top']; F.sheet([[(tp.x, tp.y, tp.z - 0.06 - z), (tp.x - 0.18, tp.y + 0.03, tp.z - 0.08 - z * 0.7), (tp.x - 0.4, tp.y, tp.z - 0.1 - z * 0.4)] for z in (0, 0.12, 0.24)], cloth('Banderin', (40, 76, 160)), 0.006)
     elif f == 'varn':
-        J = body(F, 'humano', oscuro('MallaV'), oscuro(), oscuro()); A = acero('AceroVarn', (205, 175, 175))
-        torso(F, J, A, 1.05); pauldrons(F, J, A, 1.15); skirt(F, J, cloth('FaldaVarn', (110, 24, 24)), 0.46); belt(F, J, cuero, oro)
-        for k, kk in ((10, 11), (13, 14)): F.cyl(J[kk], J[kk] + (J[k] - J[kk]) * 0.55, 0.072, 0.078, A, 12)
+        J = body(F, 'humano', piel); A = acero('AceroVarn', (205, 175, 175)); mail(oscuro('MallaV')); plate(A)
+        skirt(F, J, cloth('FaldaVarn', (110, 24, 24)), 0.46, 1.3, 0.2); pauldrons(F, J, A, 1.15); belt(F, J, cuero, oro)
         helm(F, J, 'cresta', A, cloth('Crin', (150, 20, 20))); spear(F, J, madera, A); shield(F, J, 'cometa', esc('varn'), oscuro(), madera, 1.05)
         cape(F, J, cloth('CapaVarn', (95, 18, 18)), 0.85)
     elif f == 'thalyr':
-        J = body(F, 'humano', cloth('TunicaThalyr', (70, 92, 52)), cuero, cuero)
-        torso(F, J, mat('CueroVerde', (175, 195, 130), 0, 0.7, TX + 'cuero.jpg'), 0.95); pauldrons(F, J, cuero, 0.8); skirt(F, J, cloth('FaldaThalyr', (64, 86, 46)), 0.5, 1.4)
-        belt(F, J, cuero, oro); helm(F, J, 'capucha', cloth('CapuchaThalyr', (78, 104, 56))); head(F, J, piel, 'humano')
-        spear(F, J, madera, acero()); shield(F, J, 'cometa', esc('thalyr'), oro, madera); cape(F, J, cloth('CapaThalyr', (72, 98, 50)), 0.75)
+        J = body(F, 'humano', piel); T2 = cloth('TunicaThalyr', (70, 92, 52)); layer(F, TOR + ARM + ('thigh', 'neck'), 0.012, T2)
+        layer(F, TOR, 0.03, mat('CueroVerde', (175, 195, 130), 0, 0.7, TX + 'cuero.jpg'), zmin=J[1].z - 0.05, thick=0.01)
+        layer(F, ('fore',), 0.022, cuero); layer(F, ('hand',), 0.008, cuero, thick=0.004); boots(cuero, J); layer(F, ('shin', 'thigh'), 0.01, T2, zmin=J[12].z + 0.2)
+        skirt(F, J, cloth('FaldaThalyr', (64, 86, 46)), 0.5, 1.35, 0.2); pauldrons(F, J, cuero, 0.8); belt(F, J, cuero, oro)
+        helm(F, J, 'capucha', cloth('CapuchaThalyr', (78, 104, 56))); spear(F, J, madera, acero()); shield(F, J, 'cometa', esc('thalyr'), oro, madera)
+        cape(F, J, cloth('CapaThalyr', (72, 98, 50)), 0.75)
     elif f == 'eldwen':
-        J = body(F, 'elfo', cloth('TunicaEldwen', (64, 84, 50)), cuero, cuero)
-        torso(F, J, mat('CueroElfo', (215, 185, 130), 0, 0.7, TX + 'cuero.jpg'), 0.85); skirt(F, J, cloth('FaldaEldwen', (70, 96, 58)), 0.55, 1.5, 0.14)
-        belt(F, J, cuero, oro); head(F, J, mat('PielElfo', (232, 200, 170), 0, 0.6), 'elfo'); helm(F, J, 'capucha', cloth('CapuchaEldwen', (60, 92, 64)))
-        spear(F, J, madera, acero('AceroElfo', (200, 210, 200)), 2.35); shield(F, J, 'redondo', esc('eldwen'), oro, madera, 0.85); cape(F, J, cloth('CapaEldwen', (58, 96, 70)), 0.95, 1.1)
+        pe = mat('PielElfo', (228, 196, 168), 0, 0.55); J = body(F, 'elfo', pe); T2 = cloth('TunicaEldwen', (64, 84, 50))
+        layer(F, TOR + ARM + ('thigh', 'neck'), 0.012, T2); layer(F, TOR, 0.028, mat('CueroElfo', (215, 185, 130), 0, 0.7, TX + 'cuero.jpg'), zmin=J[1].z - 0.05, thick=0.01)
+        layer(F, ('fore',), 0.02, cuero); boots(cuero, J); layer(F, ('shin',), 0.01, T2, zmin=J[12].z + 0.2)
+        skirt(F, J, cloth('FaldaEldwen', (70, 96, 58)), 0.55, 1.45, 0.17); belt(F, J, cuero, oro); head(F, J, pe, 'elfo')
+        helm(F, J, 'capucha', cloth('CapuchaEldwen', (60, 92, 64))); spear(F, J, madera, acero('AceroElfo', (200, 210, 200)), 2.35)
+        shield(F, J, 'redondo', esc('eldwen'), oro, madera, 0.85); cape(F, J, cloth('CapaEldwen', (58, 96, 70)), 0.95, 1.1)
     elif f == 'durnhal':
-        J = body(F, 'enano', cloth('TunicaDurnhal', (60, 80, 48)), cuero, cuero); A = mat('BronceVerde', (150, 160, 110), 0.7, 0.4, TX + 'oro.jpg')
-        torso(F, J, mat('CueroDurnhal', (170, 180, 110), 0, 0.7, TX + 'cuero.jpg'), 1.0); pauldrons(F, J, A, 1.1); skirt(F, J, cloth('FaldaDurnhal', (56, 78, 46)), 0.35, 1.2)
-        belt(F, J, cuero, oro); head(F, J, piel, 'enano'); beard(F, J, mat('BarbaCastana', (120, 76, 40), 0, 0.9), 0, 0.8); helm(F, J, 'enano', A, oro)
+        J = body(F, 'enano', piel); A = mat('BronceVerde', (150, 160, 110), 0.7, 0.4, TX + 'oro.jpg'); T2 = cloth('TunicaDurnhal', (60, 80, 48))
+        layer(F, TOR + ARM + LEG + ('neck',), 0.014, T2); layer(F, TOR, 0.035, mat('CueroDurnhal', (170, 180, 110), 0, 0.7, TX + 'cuero.jpg'), thick=0.012)
+        layer(F, ('fore',), 0.026, A); layer(F, ('hand',), 0.01, cuero, thick=0.004); boots(cuero, J)
+        skirt(F, J, T2, 0.32, 1.2, 0.24); pauldrons(F, J, A, 1.2); belt(F, J, cuero, oro)
+        beard(F, J, mat('BarbaCastana', (120, 76, 40), 0, 0.9), 2, 0.9); helm(F, J, 'enano', A, oro)
         spear(F, J, madera, acero(), 1.9); shield(F, J, 'cometa', esc('durnhal'), oro, madera, 0.95)
     elif f == 'khardun':
-        J = body(F, 'enano', cloth('TunicaKhardun', (140, 90, 40)), cuero, cuero); A = mat('Bronce', (255, 255, 255), 1.0, 0.38, TX + 'oro.jpg')
-        torso(F, J, A, 1.05); pauldrons(F, J, A, 1.2); skirt(F, J, mat('CotaKhardun', (180, 130, 70), 0.6, 0.5, TX + 'acero_oscuro.jpg'), 0.34, 1.15)
-        belt(F, J, cuero, oro); head(F, J, piel, 'enano'); beard(F, J, mat('BarbaRoja', (130, 60, 30), 0, 0.9), 3, 1.1); helm(F, J, 'enano', A, oro)
+        J = body(F, 'enano', piel); A = mat('Bronce', (255, 255, 255), 1.0, 0.38, TX + 'oro.jpg'); mail(mat('CotaKhardun', (180, 130, 70), 0.6, 0.5, TX + 'acero_oscuro.jpg'))
+        plate(A, legs=False); boots(cuero, J); layer(F, ('shin', 'thigh'), 0.014, cloth('TunicaKhardun', (140, 90, 40)), zmin=J[12].z + 0.2)
+        skirt(F, J, mat('CotaKhardun', (180, 130, 70), 0.6, 0.5, TX + 'acero_oscuro.jpg'), 0.3, 1.15, 0.24); pauldrons(F, J, A, 1.3); belt(F, J, cuero, oro)
+        beard(F, J, mat('BarbaRoja', (130, 60, 30), 0, 0.9), 3, 1.1); helm(F, J, 'enano', A, oro)
         spear(F, J, madera, acero(), 2.0); shield(F, J, 'redondo', esc('khardun'), A, madera, 1.25)
     elif f == 'myrr':
-        J = body(F, 'humano', cloth('TunicaMyrr', (40, 30, 52)), oscuro(), oscuro()); A = oscuro('AceroMyrr', (90, 80, 110))
-        torso(F, J, A, 0.95); pauldrons(F, J, A, 0.9); skirt(F, J, cloth('TunicaMyrr', (40, 30, 52)), 0.85, 1.25, 0.17)
-        belt(F, J, cuero, oro); helm(F, J, 'capucha', cloth('CapuchaMyrr', (58, 40, 82)), mat('Sombra', (6, 4, 10), 0, 1))
+        J = body(F, 'humano', piel); A = oscuro('AceroMyrr', (150, 135, 175)); R2 = cloth('TunicaMyrr', (52, 38, 70))
+        layer(F, TOR + ARM + LEG + ('neck',), 0.014, R2); layer(F, TOR, 0.034, A, zmin=J[1].z, thick=0.01); layer(F, ('fore',), 0.024, A); layer(F, ('hand',), 0.008, oscuro(), thick=0.004); boots(oscuro(), J)
+        skirt(F, J, R2, 0.85, 1.25, 0.2); pauldrons(F, J, A, 0.9); belt(F, J, cuero, oro)
+        helm(F, J, 'capucha', cloth('CapuchaMyrr', (58, 40, 82)), mat('Sombra', (6, 4, 10), 0, 1))
         spear(F, J, oscuro(), A, 1.6, 'baculo'); shield(F, J, 'redondo', esc('myrr'), A, madera, 0.85); cape(F, J, cloth('CapaMyrr', (48, 32, 70)), 0.95)
     elif f == 'saltmar':
-        J = body(F, 'humano', oscuro('MallaS'), oscuro(), oscuro()); A = acero('AceroSaltmar', (130, 150, 185))
-        torso(F, J, A, 1.08); pauldrons(F, J, A, 1.35); skirt(F, J, A, 0.36, 1.25); belt(F, J, cuero, oro)
-        for k, kk in ((10, 11), (13, 14)): F.cyl(J[kk], J[kk] + (J[k] - J[kk]) * 0.6, 0.075, 0.08, A, 12)
+        J = body(F, 'humano', piel); A = acero('AceroSaltmar', (150, 170, 205)); mail(oscuro('MallaS')); plate(A)
+        layer(F, ('upper',), 0.026, A); skirt(F, J, A, 0.34, 1.25, 0.2); pauldrons(F, J, A, 1.4); belt(F, J, cuero, oro)
         helm(F, J, 'grande', A); F.sphere(J['head'] + Vector((0, 0.05, J['hr'] * 1.3)), (0.03, 0.08, 0.04), cloth('PenachoS', (40, 70, 150)), 8, 6)
         spear(F, J, madera, acero(), 2.0, 'hacha'); cape(F, J, cloth('CapaSaltmar', (30, 56, 110)), 0.95, 1.15)
     elif f == 'umbral':
-        J = body(F, 'muerto', mat('Hueso', (205, 200, 180), 0, 0.6), mat('HuesoOsc', (150, 144, 120), 0, 0.7), mat('Hueso', (205, 200, 180), 0, 0.6))
-        H = mat('Hueso', (205, 200, 180), 0, 0.6)
-        for k in range(5): F.cyl(J[2] + Vector((-0.15 * J['w'], -0.06, 0.08 - k * 0.07)), J[2] + Vector((0.15 * J['w'], -0.06, 0.08 - k * 0.07)), 0.014, 0.014, H, 6)   # costillas
-        pauldrons(F, J, H, 1.0); skirt(F, J, cloth('HarapoUmbral', (40, 70, 72)), 0.5, 1.5, 0.15); helm(F, J, 'calavera', H)
+        H = mat('Hueso', (205, 200, 180), 0, 0.6); J = body(F, 'muerto', mat('HuesoOsc', (170, 162, 138), 0, 0.7))
+        for k in range(5): F.cyl(J[2] + Vector((-0.13, -0.11, 0.06 - k * 0.06)), J[2] + Vector((0.13, -0.11, 0.06 - k * 0.06)), 0.012, 0.012, H, 6)
+        layer(F, ('fore', 'shin'), 0.012, H); pauldrons(F, J, H, 1.0); skirt(F, J, cloth('HarapoUmbral', (40, 70, 72)), 0.5, 1.5, 0.18); helm(F, J, 'calavera', H)
         spear(F, J, oscuro(), oscuro(), 2.2, 'puas'); shield(F, J, 'redondo', esc('umbral'), H, madera, 0.85); cape(F, J, cloth('CapaUmbral', (34, 84, 86)), 0.9, 1.1)
     return F.done()
 
