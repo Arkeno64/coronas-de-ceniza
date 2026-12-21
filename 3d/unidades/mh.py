@@ -71,7 +71,27 @@ def body(height=1.8, muscle=0.6, sx=1.0, sy=1.0, legs=1.0, pose=None):
             q = sh + R1 @ (p - sh); q = p.lerp(q, w1)
             t2 = (p - el).dot((ha - el).normalized()); w2 = ss(-0.35, 0.35, t2) * w1
             q2 = el2 + R2 @ (q - el2); P[i] = q.lerp(q2, w2)
-        J[side + '-elbow'] = el2; J[side + '-hand'] = el2 + R2 @ (ha1 - el2)
+        for k in list(J):   # articulaciones de la mano (dedos) siguen al antebrazo
+            if k.startswith(side + '-finger') or k.startswith(side + '-hand'): J[k] = el2 + R2 @ ((sh + R1 @ (J[k] - sh)) - el2)
+        J[side + '-elbow'] = el2
+        # puño: los dedos se cierran alrededor del asta / las correas
+        if pose.get('fist', False):
+            W = J[side + '-hand']; K = sum((J['%s-finger-%d-1' % (side, n)] for n in (2, 3, 4, 5)), Vector()) / 4
+            d = (K - W).normalized(); X = (J[side + '-finger-2-1'] - J[side + '-finger-5-1']).normalized(); X = (X - d * X.dot(d)).normalized()
+            curl = pose.get(side + 'curl', 1.0); t1 = J[side + '-finger-1-1']
+            fid = [k for k in J if k.startswith(side + '-finger-') and k.endswith('-1')]
+            for i, p in enumerate(P):
+                if L[i] != 'hand': continue
+                near = min(fid, key=lambda k: (p - J[k]).length)
+                if near.endswith('-1-1'):   # pulgar: se cierra sobre los dedos
+                    t = (p - t1).dot(d)
+                    if t > -0.05: P[i] = t1 + Quaternion(d, -sgn * 0.7 * curl) @ (p - t1)
+                    continue
+                t = (p - K).dot(d)
+                if t > -0.15:
+                    a = min(1.0, (t + 0.15) / 0.95) * 2.6 * curl
+                    P[i] = K + Quaternion(X, a * sgn) @ (p - K)
+            hv = [P[i] for i in range(len(P)) if L[i] == 'hand' and P[i].x * sgn > 0]; J[side + '-fist'] = sum(hv, Vector()) / max(1, len(hv))
     # escala a metros, proporciones por raza (piernas más cortas para enanos)
     zmin = min(p.z for p in P); H0 = max(p.z for p in P) - zmin; k = height / H0
     def tr(p):
