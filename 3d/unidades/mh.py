@@ -23,14 +23,15 @@ def _target(name):
         if ln[0] in '#\n': continue
         q = ln.split(); D[int(q[0])] = Vector(tuple(map(float, q[1:4])))
     return D
-_MUS = _target('universal-male-young-maxmuscle-averageweight'); _MALE = _target('caucasian-male-young')
+_MUS = _target('universal-male-young-maxmuscle-averageweight'); _MALE = _target('caucasian-male-young'); _FEM = _target('caucasian-female-young')
 
 def ss(a, b, x):
     t = max(0.0, min(1.0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
 
-def body(height=1.8, muscle=0.6, sx=1.0, sy=1.0, legs=1.0, pose=None):
+def body(height=1.8, muscle=0.6, sx=1.0, sy=1.0, legs=1.0, pose=None, female=False):
     """devuelve (verts, faces, label por vértice, joints) en metros, z arriba, frente -Y, pies en z=0"""
-    V = [v + _MALE.get(i, Vector()) + _MUS.get(i, Vector()) * muscle for i, v in enumerate(_V)]
+    G0 = _FEM if female else _MALE
+    V = [v + G0.get(i, Vector()) + _MUS.get(i, Vector()) * muscle for i, v in enumerate(_V)]
     J = {}
     for k, fs in _G.items():
         if k.startswith('joint-'):
@@ -46,6 +47,8 @@ def body(height=1.8, muscle=0.6, sx=1.0, sy=1.0, legs=1.0, pose=None):
         ax = abs(p.x); side = 'l' if p.x > 0 else 'r'
         sh, el, ha = J[side + '-shoulder'], J[side + '-elbow'], J[side + '-hand']
         if p.z > zn + 0.25: L.append('head'); continue
+        dfn = (ha - el).normalized()
+        if ax > abs(sh.x) * 0.92 and (p - ha).dot(dfn) > -0.1 and (p - ha).length < 2.4: L.append('hand'); continue   # dedos, aunque bajen de la cadera
         da = (el - sh).normalized(); t = (p - sh).dot(da)
         if ax > abs(sh.x) * 0.92 and t > -0.1 and p.z > zh + 1.0:
             df = (ha - el); tf = (p - el).dot(df.normalized())
