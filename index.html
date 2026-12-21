@@ -410,13 +410,27 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .ovmenu .mmbtn.prime b{color:#f6cf74;font-size:clamp(19px,1.75vw,25px)}
 .ovmenu .mmbtn.prime:hover,.ovmenu .mmbtn.prime:focus{background:linear-gradient(180deg,rgba(90,62,22,.95),rgba(40,26,10,.95));border-color:#f0c565;box-shadow:0 0 0 1px rgba(0,0,0,.6),0 0 30px rgba(240,180,70,.6),inset 0 0 18px rgba(240,180,70,.3)}
 .ovmenu .mmfoot{opacity:.45;font-size:12px;margin:0;text-align:left;color:#d9d2c2}
-.ovmenu .mmgames{border-top:1px solid rgba(232,192,106,.25);max-width:520px}
-.ovmenu .mmgames{margin-top:0;padding-top:10px;width:min(560px,calc(100vw - 48px))}.ovmenu .mmgames h4{font-family:'Cinzel',var(--f-title);font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:#f6cf74}
-.ovmenu .mmgrow{flex-wrap:wrap;overflow:visible}
-.mmmore{display:flex;flex-wrap:wrap;gap:6px;max-width:560px}
-.ovmenu .mmmore .mmbtn.mini{min-width:0;width:auto;align-items:center;padding:6px 12px;border:1px solid rgba(232,192,106,.28);border-radius:5px;background:rgba(10,12,18,.55)}
-.ovmenu .mmmore .mmbtn.mini b{font-size:13px;line-height:1.25;letter-spacing:.05em}.mmmore{row-gap:8px}
-.ovmenu .mmmore .mmbtn.mini:hover,.ovmenu .mmmore .mmbtn.mini:focus{border-color:rgba(232,192,106,.7);background:rgba(232,192,106,.14)}
+.ovmenu .mmplay{display:flex;flex-direction:column;align-items:flex-start;gap:clamp(4px,1vh,10px)}
+.ovmenu .mmplay .mmlist{margin-top:0}
+.ovmenu .mmhero{align-items:center;gap:14px;min-width:360px;padding:12px 26px 12px 30px}
+.ovmenu .mmhero .shield{width:34px;height:40px;flex:0 0 auto;display:inline-flex;box-shadow:0 2px 6px rgba(0,0,0,.6)}
+.ovmenu .mmhtx{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-width:0}
+.ovmenu .mmhero small{font-size:14px;color:#f3e7c8;opacity:.9;white-space:normal}
+.ovmenu .mmhero .mmdrop{margin-left:auto;padding:2px 8px;border-radius:4px;font-size:18px;line-height:1;color:rgba(243,231,200,.55)}.ovmenu .mmhero .mmdrop:hover{color:#ffc2b2;background:rgba(0,0,0,.35)}
+.ovmenu .mmgames{margin-top:0;padding-top:12px;border-top:1px solid rgba(232,192,106,.25);width:min(560px,calc(100vw - 48px))}
+.ovmenu .mmgames h4{font-family:'Cinzel',var(--f-title);font-size:14px;letter-spacing:.1em;text-transform:uppercase;color:#d9c08a;margin:0 0 8px}
+.ovmenu .mmgrow{flex-wrap:wrap;overflow:visible;gap:8px}
+.ovmenu .mmmeta{position:fixed;z-index:3;top:92px;right:24px;display:flex;gap:8px}
+.ovmenu .mmtab{flex-direction:column;align-items:center;gap:5px;min-width:0;width:84px;padding:10px 4px 8px;border:1px solid rgba(232,192,106,.4);border-radius:6px;background:linear-gradient(180deg,rgba(26,30,40,.9),rgba(12,14,20,.92));box-shadow:0 6px 20px rgba(0,0,0,.45)}
+.ovmenu .mmtab svg{width:24px;height:24px;fill:#e9c77a;color:#e9c77a}
+.ovmenu .mmtab b{font-size:12px!important;letter-spacing:.06em;color:#e6dcc4}
+.ovmenu .mmtab:hover,.ovmenu .mmtab:focus{border-color:#e9c77a;background:linear-gradient(180deg,rgba(60,48,26,.95),rgba(24,20,12,.95))}
+.ovmenu .mmsys{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-top:4px}
+.ovmenu .mmsys .mmbtn.mini{min-width:0;width:auto;align-items:center;gap:6px;padding:4px 8px;border-radius:4px}
+.ovmenu .mmsys .mmbtn.mini svg{width:15px;height:15px;fill:#bfb299;color:#bfb299}
+.ovmenu .mmsys .mmbtn.mini b{font-family:var(--f-body,'Alegreya Sans'),sans-serif;font-weight:500;font-size:14px;letter-spacing:.02em;text-transform:none;color:#cfc5ae}
+.ovmenu .mmsys .mmbtn.mini:hover b,.ovmenu .mmsys .mmbtn.mini:focus b{color:#f6e3b0}
+.ovmenu .mmadm{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px}.ovmenu .mmadm[hidden],.ovmenu .mmadmlist[hidden]{display:none}.ovmenu .mmadmlist{display:inline-flex;flex-wrap:wrap;gap:4px;padding-left:8px;border-left:1px solid rgba(232,192,106,.3)}
 .ovmenu #acctBox{position:absolute;z-index:3;top:20px;right:24px;max-width:min(380px,calc(100vw - 32px))}
 .ovmenu #acctBox .acct{margin:0;background:linear-gradient(180deg,rgba(26,30,40,.92),rgba(12,14,20,.92));border:1px solid rgba(232,192,106,.45);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.5);padding:8px 10px}
 .ovmenu #acctBox .acct.chip{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;text-align:left;gap:10px;padding:7px 10px}.ovmenu .acct.chip .ava{width:40px;height:40px;flex:0 0 auto;border:1px solid rgba(232,192,106,.5)}
@@ -432,7 +446,8 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 @media (max-width:760px){
  .ovmenu .card.mainmenu{padding:96px 18px calc(160px + env(safe-area-inset-bottom)) 30px;gap:22px} /* deja ver «Tus partidas» por encima de la firma y los escudos */
  .ovmenu .mmrail{left:14px}
- .ovmenu .mmlist .mmbtn{min-width:0;width:min(330px,calc(100vw - 60px))}.ovmenu .mmmore{max-width:calc(100vw - 48px)}.ovmenu .mmgames{width:calc(100vw - 48px)}.ovmenu .mmbtn.prime{margin-left:-10px;flex-wrap:wrap}
+ .ovmenu .mmlist .mmbtn,.ovmenu .mmhero{min-width:0;width:min(330px,calc(100vw - 60px))}.ovmenu .mmgames{width:calc(100vw - 48px)}
+ .ovmenu .mmmeta{position:static;display:grid;grid-template-columns:repeat(4,1fr);width:calc(100vw - 48px);gap:6px}.ovmenu .mmtab{width:auto}.ovmenu .mmbtn.prime{margin-left:-10px;flex-wrap:wrap}
  .ovmenu .mmbtn small{white-space:normal}
  .ovmenu .mmstage{right:auto;top:auto;bottom:0;transform:none;width:125vh;height:69.8vh;left:calc(100vw - .88 * 125vh);-webkit-mask-image:linear-gradient(transparent,#000 18%);mask-image:linear-gradient(transparent,#000 18%)}
  .ovmenu .mmshade{background:linear-gradient(90deg,rgba(6,8,12,.82),rgba(6,8,12,.35)),linear-gradient(0deg,rgba(6,8,12,.6),transparent 40%)}
@@ -9765,9 +9780,16 @@ let seedUsed = false;
 // ---------- Menú principal ----------
 function bootDone() { const b = document.getElementById('boot'); if (!b || b.classList.contains('out')) return; b.classList.add('out'); setTimeout(() => b.remove(), 700); }
 window.addEventListener('load', () => setTimeout(bootDone, 2500));
-// menú principal (Emiliano 2026-12-21: «tantas opciones que no puedo ver mis partidas»): arriba solo lo principal, después «Tus partidas»,
-// y el resto (ranking, logros, tienda, configuración…) en una fila de botones chicos debajo
-const MM_MAIN = new Set(['mpBackBtn', 'contBtn', 'startBtn', 'retoBtn', 'loginBtn']);
+// menú principal, arquitectura v198 (Emiliano 2026-12-21: «tantas opciones que no puedo ver mis partidas» y «generemos una mejor arquitectura»):
+// 1) JUGAR a la izquierda: Continuar (tarjeta con tu reino) + Nueva partida + Desafío, y debajo «Tus partidas»;
+// 2) TU REINO arriba a la derecha, bajo la cuenta: Ranking, Logros, Tienda, Historia (fichas con icono);
+// 3) SISTEMA abajo, chico: Configuración, Ayuda, Instalar; lo de admin va junto en «Admin».
+const MM_META = [['rankBtn', 'Ranking', 'i-crown'], ['achBtn', 'Logros', 'i-banner'], ['shopBtn', 'Tienda', 'i-cred'], ['loreBtn', 'Historia', 'i-book']];
+const MM_SYS = [['cfgBtn', 'Configuración', 'i-gear'], ['helpBtn', 'Ayuda', 'i-help'], ['instBtn', 'Instalar', 'i-play']];
+const MM_ADMIN = ['godBtn'];
+function mmHero(id, f, title, sub, drop) { // tarjeta «Continuar»: escudo del reino, nombre y en qué va
+  return `<button class="mmbtn prime mmhero" id="${id}"><span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span><span class="mmhtx"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${drop ? `<span class="mmdrop" role="button" tabindex="0" title="${esc(drop)}">×</span>` : '<span class="mmchev">›</span>'}</button>`;
+}
 function showStart() {
   bootDone(); window.MP_BACK = null;
   const ov = document.getElementById('overlay'), inMP = !!NET && playing, saved = inMP ? null : playing && state && !state.over ? state : load();
@@ -9796,9 +9818,11 @@ function showStart() {
   ov.innerHTML = `<div class="mmbg"><div class="mmstage">${MI.fondo ? `<img class="mmfondo" src="${MI.fondo}" alt="" draggable="false">` : ''}<span class="mmtorchglow"></span>${MI.fuego ? `<img class="mmflame" src="${MI.fuego}" alt="" draggable="false">` : ''}${MI.caballero ? `<img class="mmknight" src="${MI.caballero}" alt="" draggable="false">` : ''}</div><div class="mmshade"></div></div><div class="mmembers" aria-hidden="true">${emb}</div><i class="mmrail" aria-hidden="true"></i>
   <div class="card mainmenu" id="mainMenu">
     <div class="mmhead"><h1>${MI.logo ? `<img class="mmlogo" src="${MI.logo}" alt="Valdmora" draggable="false">` : `<span class="mml1">Valdmora<svg class="mmcrown"><use href="#i-crown"/></svg></span>`}</h1></div>
-    <nav class="mmlist">${items.filter(it => MM_MAIN.has(it[0])).map((it, i) => `<button class="mmbtn${i === 0 ? ' prime' : ''}" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b>${it[0] === 'contBtn' || it[0] === 'mpBackBtn' ? `<small>· ${esc(it[2])}</small>` : ''}${it[3] ? '<span class="mmchev">›</span>' : ''}</button>`).join('')}</nav>
+    <section class="mmplay">${inMP ? mmHero('mpBackBtn', state.player, 'Volver a la partida', `${fName(state.player)} · multijugador`, window.MP && window.MP.canQuit && window.MP.canQuit() ? 'Abandonar la partida' : '') : saved ? mmHero('contBtn', saved.player, 'Continuar', `${fName(saved.player)} · ${saved.opt && saved.opt.sp === 'turns' ? 'por turnos · ' : ''}${clockStr(saved.time)}`, 'Abandonar y borrar esta partida') : ''}
+    <nav class="mmlist">${items.filter(it => ['startBtn', 'retoBtn', 'loginBtn'].includes(it[0])).map(it => `<button class="mmbtn${!saved && !inMP && it[0] === 'startBtn' ? ' prime' : ''}" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b>${it[3] ? '<span class="mmchev">›</span>' : ''}</button>`).join('')}</nav></section>
     <div id="mmGames" class="mmgames" hidden></div>
-    <nav class="mmmore">${items.filter(it => !MM_MAIN.has(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</nav>
+    <nav class="mmmeta">${MM_META.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mmtab" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}</nav>
+    <nav class="mmsys">${MM_SYS.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mini" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}<span class="mmadm" hidden><button class="mmbtn mini" id="admBtn" title="Herramientas de administración"><svg><use href="#i-lock"/></svg><b>Admin</b></button><span class="mmadmlist" hidden>${items.filter(it => MM_ADMIN.includes(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</span></span></nav>
     <p class="mmfoot">Flechas para moverte · Enter para elegir</p></div>
   <div class="mmshields">${BASE_FIDS.filter(f => f !== 'umbral').map(f => `<button class="mmsh" data-f="${f}" title="${esc(F[f].name)}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}</div><div class="yfirma"><small class="ycopy">© 2026 Yumio Games</small><s class="ysep" aria-hidden="true"></s><a class="ylogo" href="https://yumiodesign.com" target="_blank" rel="noopener" aria-label="Yumio Games">yumio<em>games</em></a><s class="ysep" aria-hidden="true"></s><a class="yabout" href="/juego/">Sobre el juego</a></div><small class="vver" aria-label="Versión">${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
@@ -9808,7 +9832,7 @@ function showStart() {
     const box = ov.querySelector('#mmGames'); if (!box) return;
     const chip = (cls, f, title, sub, attrs) => `<button class="mmgame${cls}" ${attrs}><span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span><span><b>${esc(title)}</b><small>${esc(sub)}</small></span></button>`;
     const xDrop = (k, v) => `<span class="mmdrop" role="button" tabindex="0" title="Abandonar y borrar esta partida" data-${k}="${esc(v)}">×</span></button>`;
-    let html = saved && !inMP ? chip('', saved.player, fName(saved.player), 'Un jugador' + (saved.opt && saved.opt.sp === 'turns' ? ' por turnos' : '') + ' · ' + clockStr(saved.time), 'data-g="single"').replace('</button>', xDrop('drop-local', saved.gid || 'main')) : '';
+    let html = ''; // la partida de este dispositivo ya está en la tarjeta «Continuar»: acá van las demás
     let list = []; try { if (window.MP && window.MP.myGames) list = await window.MP.myGames(); } catch (e) { }
     // partidas guardadas en tu cuenta (Emiliano 2026-12-08): sigue en el celular lo que empezaste en la compu y al revés
     let cloud = []; try { if (window.ONLINE && window.ONLINE.cloudList && await window.ONLINE.ready()) cloud = await window.ONLINE.cloudList(); } catch (e) { }
@@ -9816,11 +9840,11 @@ function showStart() {
     cloud = cloud.filter(g => (F[g.faction] || PUEBLOS[g.faction]) && window.ONLINE.isNewer(g, saved) && !(window.ONLINE.isDropped && window.ONLINE.isDropped(g.gid)));
     const same = saved && cloud.find(g => g.gid === saved.gid);
     if (same) { // la misma partida avanzó en otro dispositivo: «Continuar» carga la de la nube
-      html = ''; const c = ov.querySelector('#contBtn'); if (c) { c.dataset.cloud = same.gid; const sm = c.querySelector('small'); if (sm) sm.textContent = `· ${fName(same.faction)} · ${clockStr(same.game_time || 0)} · desde tu ${same.device_name || 'otro dispositivo'}`; }
+      const c = ov.querySelector('#contBtn'); if (c) { c.dataset.cloud = same.gid; const sm = c.querySelector('small'); if (sm) sm.textContent = `${fName(same.faction)} · ${clockStr(same.game_time || 0)} · desde tu ${same.device_name || 'otro dispositivo'}`; }
     } else if (!saved && cloud.length && !inMP) { // sin partida en este dispositivo: «Continuar» con la más reciente de la nube
-      const g = cloud[0], nav = ov.querySelector('.mmlist'), b = document.createElement('button');
-      b.className = 'mmbtn prime'; b.id = 'contBtn'; b.dataset.cloud = g.gid; b.innerHTML = `<b>Continuar</b><small>· ${esc(fName(g.faction))} · ${esc(clockStr(g.game_time || 0))}</small>`;
-      nav.querySelectorAll('.mmbtn.prime').forEach(x => x.classList.remove('prime')); nav.prepend(b);
+      const g = cloud[0], play = ov.querySelector('.mmplay'), tmp = document.createElement('div');
+      tmp.innerHTML = mmHero('contBtn', g.faction, 'Continuar', `${fName(g.faction)} · ${clockStr(g.game_time || 0)}${g.device_name ? ' · desde tu ' + g.device_name : ''}`); const b = tmp.firstElementChild; b.dataset.cloud = g.gid;
+      play.querySelectorAll('.mmbtn.prime').forEach(x => x.classList.remove('prime')); play.prepend(b); cloud = cloud.slice(1);
       b.addEventListener('mouseenter', () => b.focus({ preventScroll: true })); b.addEventListener('click', () => { SND.play('click'); window.ONLINE.loadCloud(g.gid); });
       if (!ov.querySelector('#acctBox input:focus')) b.focus({ preventScroll: true });
     }
@@ -9841,6 +9865,10 @@ function showStart() {
   })();
   const on = (id, fn) => { const b = ov.querySelector('#' + id); if (b) b.addEventListener('click', () => { SND.play('click'); fn(); }); };
   on('mpBackBtn', () => { ov.hidden = true; renderAll(); });
+  // × de la tarjeta «Continuar»: abre la confirmación de abandonar
+  ov.querySelectorAll('.mmhero .mmdrop').forEach(x => x.addEventListener('click', ev => { ev.stopPropagation(); SND.play('click'); if (inMP) confirmAbandon(state, true); else confirmAbandon(saved, false); }));
+  on('admBtn', () => { const l = ov.querySelector('.mmadmlist'); if (l) l.hidden = !l.hidden; });
+  if (ov.querySelector('.mmadmlist button')) ov.querySelector('.mmadm').hidden = false;
   on('quitBtn', () => confirmAbandon(saved, false));
   on('mpQuitBtn', () => confirmAbandon(state, true));
   on('contBtn', () => {
@@ -9922,12 +9950,12 @@ const shopLoreHtml = k => SHOP_LORE[k] ? `<p class="shhi">${esc(SHOP_LORE[k][0])
 // can_3d() en Supabase dice si tu cuenta lo ve (admins y la lista beta3d); el admin la maneja desde «Acceso 3D».
 let CAN3D = null, CAN3D_U = null;
 function add3dBtns() {
-  const nav = document.querySelector('#mainMenu .mmmore'), O = window.ONLINE;
+  const nav = document.querySelector('#mainMenu .mmadmlist'), O = window.ONLINE;
   if (!nav || !O || !O.user || !O.sb) return;
   if (CAN3D_U !== O.user.id) { CAN3D_U = O.user.id; CAN3D = null; O.sb.rpc('can_3d').then(r => { CAN3D = !r.error && r.data === true; add3dBtns(); add3dToggle(); }, () => { CAN3D = false; }); return; }
   if (!CAN3D) return;
   const mk = (id, label, title, fn) => { if (nav.querySelector('#' + id)) return; const b = document.createElement('button'); b.className = 'mmbtn mini'; b.id = id; b.title = title;
-    b.innerHTML = `<b>${label}</b>`; nav.insertBefore(b, nav.querySelector('#cfgBtn') || null);
+    b.innerHTML = `<b>${label}</b>`; nav.appendChild(b); nav.parentNode.hidden = false;
     b.addEventListener('mouseenter', () => b.focus({ preventScroll: true })); b.addEventListener('click', () => { SND.play('click'); fn(); }); };
   mk('v3dBtn', 'Ver en 3D', 'Tu partida en el mapa 3D (prueba)', () => {
     if (playing && state && !NET && !state.over) save();
@@ -9985,11 +10013,11 @@ function show3dAccess() {
 // ---------- Métricas: tablero solo para cuentas admin (Emiliano 2026-12-20) ----------
 function addMetricsBtn() {
   add3dBtns();
-  const nav = document.querySelector('#mainMenu .mmmore');
+  const nav = document.querySelector('#mainMenu .mmadmlist');
   if (!nav || !window.ONLINE || !window.ONLINE.admin || nav.querySelector('#metBtn')) return;
   const b = document.createElement('button'); b.className = 'mmbtn mini'; b.id = 'metBtn'; b.title = 'Quién entra, cuánto juega y dónde se va';
   b.innerHTML = '<b>Métricas</b>';
-  const ref = nav.querySelector('#cfgBtn'); nav.insertBefore(b, ref || null);
+  nav.appendChild(b); nav.parentNode.hidden = false;
   b.addEventListener('mouseenter', () => b.focus({ preventScroll: true }));
   b.addEventListener('click', () => { SND.play('click'); showMetrics(); });
 }
