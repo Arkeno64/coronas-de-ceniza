@@ -90,7 +90,32 @@ class Fig:
             n = f.normal; ax = max(range(3), key=lambda i: abs(n[i])); k = 4.0
             for l in f.loops:
                 c = l.vert.co; u = (c.y, c.z) if ax == 0 else (c.x, c.z) if ax == 1 else (c.x, c.y); l[uvl].uv = (u[0] * k, u[1] * k)
-        tris = sum(len(f.verts) - 2 for f in b.faces); b.to_mesh(ob.data); b.free(); print('TRIS', s.name, tris); return ob
+        tris = sum(len(f.verts) - 2 for f in b.faces); b.to_mesh(ob.data); b.free()
+        bake_ao(ob, dist=0.18, n=14, dirt=True); print('TRIS', s.name, tris); return ob
+
+# oclusión ambiental + mugre de abajo (botas y ruedo de la ropa) en colores de vértice
+import random
+from mathutils.bvhtree import BVHTree
+def bake_ao(o, dist=0.18, n=14, dirt=True):
+    me = o.data; b = bmesh.new(); b.from_mesh(me); tree = BVHTree.FromBMesh(b); rnd = random.Random(5); dirs = []
+    while len(dirs) < n:
+        v = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(0, 1)))
+        if 0.05 < v.length <= 1: dirs.append(v.normalized())
+    col = me.color_attributes.new('Color', 'FLOAT_COLOR', 'CORNER'); cache = {}
+    for f in b.faces:
+        nrm = f.normal; rot = Vector((0, 0, 1)).rotation_difference(nrm)
+        for l in f.loops:
+            k = (l.vert.index, round(nrm.x, 1), round(nrm.y, 1), round(nrm.z, 1))
+            if k not in cache:
+                p = l.vert.co + nrm * 0.003; hit = 0
+                for d in dirs:
+                    r = tree.ray_cast(p, rot @ d, dist)
+                    if r[0] is not None: hit += 1 - (r[3] / dist) * 0.5
+                ao = 1 - 0.7 * hit / n
+                if dirt: z = l.vert.co.z; ao *= 0.72 + 0.28 * min(1, max(0, (z - 0.07) / 0.45))
+                cache[k] = max(0.3, min(1.0, ao))
+            col.data[l.index].color = (cache[k],) * 3 + (1,)
+    me.color_attributes.active_color = col; b.free()
 
 # ---------- cuerpo por raza ----------
 RACE = {   # alto, ancho de hombros, cabeza, grosor de miembros
@@ -253,12 +278,12 @@ def beard(F, J, m, braids=0, length=1.0):
         x = (k - (braids - 1) / 2) * r * 0.3; F.cyl(Vector((c.x + x, fy + r * 0.12, ch - r * 0.3)), Vector((c.x + x * 1.2, fy + r * 0.05, ch - r * (1.1 + length))), r * 0.12, r * 0.06, m, 8)
 
 # ---------- materiales base ----------
-acero = lambda n='Acero', c=(185, 190, 200): mat(n, c, 0.85, 0.32, TX + 'acero.jpg')
-oscuro = lambda n='AceroOscuro', c=(255, 255, 255): mat(n, c, 0.8, 0.45, TX + 'acero_oscuro.jpg')
+acero = lambda n='Acero', c=(185, 190, 200): mat(n, c, 0.72, 0.5, TX + 'acero.jpg')
+oscuro = lambda n='AceroOscuro', c=(255, 255, 255): mat(n, c, 0.6, 0.6, TX + 'acero_oscuro.jpg')
 tela = lambda n, c: mat(n, c, 0, 0.85, TX + 'tela_azul.jpg' if False else TX + 'tela_oro.jpg')
 cuero = mat('Cuero', (255, 255, 255), 0, 0.7, TX + 'cuero.jpg'); madera = mat('Madera', (255, 255, 255), 0, 0.75, TX + 'madera.jpg')
-oro = mat('Oro', (255, 255, 255), 1.0, 0.35, TX + 'oro.jpg'); piel = mat('Piel', (226, 180, 146), 0, 0.6)
-def cloth(n, c): return mat(n, c, 0, 0.88, TX + 'tela_gris.jpg')
+oro = mat('Oro', (255, 255, 255), 0.75, 0.45, TX + 'oro.jpg'); piel = mat('Piel', (226, 180, 146), 0, 0.6)
+def cloth(n, c): return mat(n, c, 0, 0.95, TX + 'tela_gris.jpg')
 def peana(F):
     F.cyl((0, 0, 0), (0, 0, 0.055), 0.4, 0.38, mat('Peana', (255, 255, 255), 0, 0.9, TX + 'peana.jpg'), 24, smooth=False)
     F.cyl((0, 0, 0.055), (0, 0, 0.07), 0.355, 0.35, mat('Tierra', (255, 255, 255), 0, 1, TX + 'tierra.jpg'), 24, smooth=False)
@@ -301,16 +326,16 @@ def build(f):
         helm(F, J, 'capucha', cloth('CapuchaEldwen', (60, 92, 64))); spear(F, J, madera, acero('AceroElfo', (200, 210, 200)), 2.35)
         shield(F, J, 'redondo', esc('eldwen'), oro, madera, 0.85); cape(F, J, cloth('CapaEldwen', (58, 96, 70)), 0.95, 1.1)
     elif f == 'durnhal':
-        J = body(F, 'enano', piel); A = mat('BronceVerde', (150, 160, 110), 0.7, 0.4, TX + 'oro.jpg'); T2 = cloth('TunicaDurnhal', (60, 80, 48))
+        J = body(F, 'enano', piel); A = mat('BronceVerde', (170, 180, 140), 0.5, 0.6, TX + 'oro.jpg'); T2 = cloth('TunicaDurnhal', (60, 80, 48))
         layer(F, TOR + ARM + LEG + ('neck',), 0.014, T2); layer(F, TOR, 0.035, mat('CueroDurnhal', (170, 180, 110), 0, 0.7, TX + 'cuero.jpg'), thick=0.012)
         layer(F, ('fore',), 0.026, A); layer(F, ('hand',), 0.01, cuero, thick=0.004); boots(cuero, J)
         skirt(F, J, T2, 0.32, 1.2, 0.24); pauldrons(F, J, A, 1.2); belt(F, J, cuero, oro)
         beard(F, J, mat('BarbaCastana', (120, 76, 40), 0, 0.9), 2, 0.9); helm(F, J, 'enano', A, oro)
         spear(F, J, madera, acero(), 1.9); shield(F, J, 'cometa', esc('durnhal'), oro, madera, 0.95)
     elif f == 'khardun':
-        J = body(F, 'enano', piel); A = mat('Bronce', (255, 255, 255), 1.0, 0.38, TX + 'oro.jpg'); mail(mat('CotaKhardun', (180, 130, 70), 0.6, 0.5, TX + 'acero_oscuro.jpg'))
+        J = body(F, 'enano', piel); A = mat('Bronce', (255, 255, 255), 0.75, 0.45, TX + 'oro.jpg'); mail(mat('CotaKhardun', (230, 190, 140), 0.45, 0.68, TX + 'acero_oscuro.jpg'))
         plate(A, legs=False); boots(cuero, J); layer(F, ('shin', 'thigh'), 0.014, cloth('TunicaKhardun', (140, 90, 40)), zmin=J[12].z + 0.2)
-        skirt(F, J, mat('CotaKhardun', (180, 130, 70), 0.6, 0.5, TX + 'acero_oscuro.jpg'), 0.3, 1.15, 0.24); pauldrons(F, J, A, 1.3); belt(F, J, cuero, oro)
+        skirt(F, J, mat('CotaKhardun', (230, 190, 140), 0.45, 0.68, TX + 'acero_oscuro.jpg'), 0.3, 1.15, 0.24); pauldrons(F, J, A, 1.3); belt(F, J, cuero, oro)
         beard(F, J, mat('BarbaRoja', (130, 60, 30), 0, 0.9), 3, 1.1); helm(F, J, 'enano', A, oro)
         spear(F, J, madera, acero(), 2.0); shield(F, J, 'redondo', esc('khardun'), A, madera, 1.25)
     elif f == 'myrr':
@@ -337,4 +362,4 @@ for i, f in enumerate(FIDS):
     o = build(f); objs.append(o)
 bpy.ops.object.select_all(action='DESELECT')
 for o in objs: o.select_set(True)
-bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', use_selection=True, export_apply=True, export_yup=True, export_image_format='JPEG')
+bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', use_selection=True, export_apply=True, export_yup=True, export_image_format='JPEG', export_vertex_color='ACTIVE')
