@@ -57,6 +57,7 @@
   // multifractal con crestas: las crestas altas se vuelven más rugosas (como montañas de verdad)
   const ridgeMF = (x, y, o) => { let s = 0, a = 0.5, f = 1, w = 1; for (let i = 0; i < o; i++) { let r = 1 - Math.abs(vn(x * f, y * f) * 2 - 1); r = r * r * w; s += a * r; w = Math.min(1, r * 1.8); f *= 2.07; a *= 0.52; } return s; };
   const BASEH = { llanura: 0.9, costa: 0.5, bosque: 1.3, colina: 1.4, montana: 1.7, ceniza: 1.2 };
+  const T3 = i => SEEDS[i][3] === 'arrecife' ? 'costa' : SEEDS[i][3]; // el arrecife hundido se ve, por ahora, como una isla baja de arena
   const TK = ['llanura', 'bosque', 'colina', 'montana', 'costa', 'ceniza'];
   const mix = (a, b, t) => a + (b - a) * t;
 
@@ -345,9 +346,9 @@
       for (let x = 0; x < NX; x++) { let s = 0, c = 0; for (let y = -r; y < NY; y++) { if (y + r < NY) { s += t[(y + r) * NX + x]; c++; } if (y - r - 1 >= 0) { s -= t[(y - r - 1) * NX + x]; c--; } if (y >= 0) o[y * NX + x] = s / c; } } return o; };
     const R = r => Math.max(1, Math.round(r / K));
     let hb = new Float32Array(N);
-    for (let i = 0; i < N; i++) hb[i] = idg[i] >= 0 ? BASEH[SEEDS[idg[i]][3]] || 1 : -3;
+    for (let i = 0; i < N; i++) hb[i] = idg[i] >= 0 ? BASEH[T3(idg[i])] || 1 : -3;
     hb = blur(blur(hb, R(6)), R(4));
-    const wts = TK.map(k => { const a = new Float32Array(N); for (let i = 0; i < N; i++) a[i] = idg[i] >= 0 && SEEDS[idg[i]][3] === k ? 1 : 0; return blur(blur(a, R(3)), R(2)); });
+    const wts = TK.map(k => { const a = new Float32Array(N); for (let i = 0; i < N; i++) a[i] = idg[i] >= 0 && T3(idg[i]) === k ? 1 : 0; return blur(blur(a, R(3)), R(2)); });
     const [pln, frs, hil, mtn, cst, ash] = wts;
     const mtnW = blur(mtn, R(8)); // estribaciones: el macizo se ensancha más allá de la provincia
     const H = new Float32Array(N);
