@@ -410,6 +410,12 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .ovmenu .mmbtn.prime:hover,.ovmenu .mmbtn.prime:focus{background:linear-gradient(180deg,rgba(90,62,22,.95),rgba(40,26,10,.95));border-color:#f0c565;box-shadow:0 0 0 1px rgba(0,0,0,.6),0 0 30px rgba(240,180,70,.6),inset 0 0 18px rgba(240,180,70,.3)}
 .ovmenu .mmfoot{opacity:.45;font-size:12px;margin:0;text-align:left;color:#d9d2c2}
 .ovmenu .mmgames{border-top:1px solid rgba(232,192,106,.25);max-width:520px}
+.ovmenu .mmgames{margin-top:0;padding-top:10px;width:min(560px,calc(100vw - 48px))}.ovmenu .mmgames h4{font-family:'Cinzel',var(--f-title);font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:#f6cf74}
+.ovmenu .mmgrow{flex-wrap:wrap;overflow:visible}
+.mmmore{display:flex;flex-wrap:wrap;gap:6px;max-width:560px}
+.ovmenu .mmmore .mmbtn.mini{min-width:0;width:auto;align-items:center;padding:6px 12px;border:1px solid rgba(232,192,106,.28);border-radius:5px;background:rgba(10,12,18,.55)}
+.ovmenu .mmmore .mmbtn.mini b{font-size:13px;line-height:1.25;letter-spacing:.05em}.mmmore{row-gap:8px}
+.ovmenu .mmmore .mmbtn.mini:hover,.ovmenu .mmmore .mmbtn.mini:focus{border-color:rgba(232,192,106,.7);background:rgba(232,192,106,.14)}
 .ovmenu #acctBox{position:absolute;z-index:3;top:20px;right:24px;max-width:min(380px,calc(100vw - 32px))}
 .ovmenu #acctBox .acct{margin:0;background:linear-gradient(180deg,rgba(26,30,40,.92),rgba(12,14,20,.92));border:1px solid rgba(232,192,106,.45);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.5);padding:8px 10px}
 .ovmenu #acctBox .acct.chip{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;text-align:left;gap:10px;padding:7px 10px}.ovmenu .acct.chip .ava{width:40px;height:40px;flex:0 0 auto;border:1px solid rgba(232,192,106,.5)}
@@ -425,7 +431,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 @media (max-width:760px){
  .ovmenu .card.mainmenu{padding:96px 18px calc(160px + env(safe-area-inset-bottom)) 30px;gap:22px} /* deja ver «Tus partidas» por encima de la firma y los escudos */
  .ovmenu .mmrail{left:14px}
- .ovmenu .mmbtn{min-width:0;width:min(330px,calc(100vw - 60px))}.ovmenu .mmbtn.prime{margin-left:-10px;flex-wrap:wrap}
+ .ovmenu .mmlist .mmbtn{min-width:0;width:min(330px,calc(100vw - 60px))}.ovmenu .mmmore{max-width:calc(100vw - 48px)}.ovmenu .mmgames{width:calc(100vw - 48px)}.ovmenu .mmbtn.prime{margin-left:-10px;flex-wrap:wrap}
  .ovmenu .mmbtn small{white-space:normal}
  .ovmenu .mmstage{right:auto;top:auto;bottom:0;transform:none;width:125vh;height:69.8vh;left:calc(100vw - .88 * 125vh);-webkit-mask-image:linear-gradient(transparent,#000 18%);mask-image:linear-gradient(transparent,#000 18%)}
  .ovmenu .mmshade{background:linear-gradient(90deg,rgba(6,8,12,.82),rgba(6,8,12,.35)),linear-gradient(0deg,rgba(6,8,12,.6),transparent 40%)}
@@ -9747,6 +9753,9 @@ let seedUsed = false;
 // ---------- Menú principal ----------
 function bootDone() { const b = document.getElementById('boot'); if (!b || b.classList.contains('out')) return; b.classList.add('out'); setTimeout(() => b.remove(), 700); }
 window.addEventListener('load', () => setTimeout(bootDone, 2500));
+// menú principal (Emiliano 2026-12-21: «tantas opciones que no puedo ver mis partidas»): arriba solo lo principal, después «Tus partidas»,
+// y el resto (ranking, logros, tienda, configuración…) en una fila de botones chicos debajo
+const MM_MAIN = new Set(['mpBackBtn', 'contBtn', 'startBtn', 'retoBtn', 'loginBtn']);
 function showStart() {
   bootDone(); window.MP_BACK = null;
   const ov = document.getElementById('overlay'), inMP = !!NET && playing, saved = inMP ? null : playing && state && !state.over ? state : load();
@@ -9775,8 +9784,9 @@ function showStart() {
   ov.innerHTML = `<div class="mmbg"><div class="mmstage">${MI.fondo ? `<img class="mmfondo" src="${MI.fondo}" alt="" draggable="false">` : ''}<span class="mmtorchglow"></span>${MI.fuego ? `<img class="mmflame" src="${MI.fuego}" alt="" draggable="false">` : ''}${MI.caballero ? `<img class="mmknight" src="${MI.caballero}" alt="" draggable="false">` : ''}</div><div class="mmshade"></div></div><div class="mmembers" aria-hidden="true">${emb}</div><i class="mmrail" aria-hidden="true"></i>
   <div class="card mainmenu" id="mainMenu">
     <div class="mmhead"><h1>${MI.logo ? `<img class="mmlogo" src="${MI.logo}" alt="Valdmora" draggable="false">` : `<span class="mml1">Valdmora<svg class="mmcrown"><use href="#i-crown"/></svg></span>`}</h1></div>
-    <nav class="mmlist">${items.map((it, i) => `<button class="mmbtn${i === 0 ? ' prime' : ''}" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b>${it[0] === 'contBtn' || it[0] === 'mpBackBtn' ? `<small>· ${esc(it[2])}</small>` : ''}${it[3] ? '<span class="mmchev">›</span>' : ''}</button>`).join('')}</nav>
+    <nav class="mmlist">${items.filter(it => MM_MAIN.has(it[0])).map((it, i) => `<button class="mmbtn${i === 0 ? ' prime' : ''}" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b>${it[0] === 'contBtn' || it[0] === 'mpBackBtn' ? `<small>· ${esc(it[2])}</small>` : ''}${it[3] ? '<span class="mmchev">›</span>' : ''}</button>`).join('')}</nav>
     <div id="mmGames" class="mmgames" hidden></div>
+    <nav class="mmmore">${items.filter(it => !MM_MAIN.has(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</nav>
     <p class="mmfoot">Flechas para moverte · Enter para elegir</p></div>
   <div class="mmshields">${BASE_FIDS.filter(f => f !== 'umbral').map(f => `<button class="mmsh" data-f="${f}" title="${esc(F[f].name)}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}</div><div class="yfirma"><small class="ycopy">© 2026 Yumio Games</small><s class="ysep" aria-hidden="true"></s><a class="ylogo" href="https://yumiodesign.com" target="_blank" rel="noopener" aria-label="Yumio Games">yumio<em>games</em></a><s class="ysep" aria-hidden="true"></s><a class="yabout" href="/juego/">Sobre el juego</a></div><small class="vver" aria-label="Versión">${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
@@ -9900,12 +9910,12 @@ const shopLoreHtml = k => SHOP_LORE[k] ? `<p class="shhi">${esc(SHOP_LORE[k][0])
 // can_3d() en Supabase dice si tu cuenta lo ve (admins y la lista beta3d); el admin la maneja desde «Acceso 3D».
 let CAN3D = null, CAN3D_U = null;
 function add3dBtns() {
-  const nav = document.querySelector('#mainMenu .mmlist'), O = window.ONLINE;
+  const nav = document.querySelector('#mainMenu .mmmore'), O = window.ONLINE;
   if (!nav || !O || !O.user || !O.sb) return;
   if (CAN3D_U !== O.user.id) { CAN3D_U = O.user.id; CAN3D = null; O.sb.rpc('can_3d').then(r => { CAN3D = !r.error && r.data === true; add3dBtns(); }, () => { CAN3D = false; }); return; }
   if (!CAN3D) return;
-  const mk = (id, label, title, fn) => { if (nav.querySelector('#' + id)) return; const b = document.createElement('button'); b.className = 'mmbtn'; b.id = id; b.title = title;
-    b.innerHTML = `<b>${label}</b><span class="mmchev">›</span>`; nav.insertBefore(b, nav.querySelector('#cfgBtn') || null);
+  const mk = (id, label, title, fn) => { if (nav.querySelector('#' + id)) return; const b = document.createElement('button'); b.className = 'mmbtn mini'; b.id = id; b.title = title;
+    b.innerHTML = `<b>${label}</b>`; nav.insertBefore(b, nav.querySelector('#cfgBtn') || null);
     b.addEventListener('mouseenter', () => b.focus({ preventScroll: true })); b.addEventListener('click', () => { SND.play('click'); fn(); }); };
   mk('v3dBtn', 'Ver en 3D', 'Tu partida en el mapa 3D (prueba)', () => {
     if (playing && state && !NET && !state.over) save();
@@ -9930,10 +9940,10 @@ function show3dAccess() {
 // ---------- Métricas: tablero solo para cuentas admin (Emiliano 2026-12-20) ----------
 function addMetricsBtn() {
   add3dBtns();
-  const nav = document.querySelector('#mainMenu .mmlist');
+  const nav = document.querySelector('#mainMenu .mmmore');
   if (!nav || !window.ONLINE || !window.ONLINE.admin || nav.querySelector('#metBtn')) return;
-  const b = document.createElement('button'); b.className = 'mmbtn'; b.id = 'metBtn'; b.title = 'Quién entra, cuánto juega y dónde se va';
-  b.innerHTML = '<b>Métricas</b><span class="mmchev">›</span>';
+  const b = document.createElement('button'); b.className = 'mmbtn mini'; b.id = 'metBtn'; b.title = 'Quién entra, cuánto juega y dónde se va';
+  b.innerHTML = '<b>Métricas</b>';
   const ref = nav.querySelector('#cfgBtn'); nav.insertBefore(b, ref || null);
   b.addEventListener('mouseenter', () => b.focus({ preventScroll: true }));
   b.addEventListener('click', () => { SND.play('click'); showMetrics(); });
