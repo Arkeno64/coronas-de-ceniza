@@ -12,9 +12,13 @@ button{font:inherit;background:transparent;color:var(--parch);border:1px solid r
 code{font-size:11px;white-space:normal;word-break:break-word}
 .metcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:8px 0 14px}.metcards div{background:rgba(0,0,0,.25);border:1px solid rgba(217,164,65,.25);border-radius:6px;padding:8px 10px}.metcards b{display:block;font-size:20px;color:var(--gold)}.metcards small{color:var(--parch-dim);font-size:12px}
 .metfun div{display:grid;grid-template-columns:180px 1fr 40px 44px;align-items:center;gap:8px;font-size:13px;margin:3px 0}.metfun i{display:block;height:12px;background:linear-gradient(90deg,#b8862e,#e0b35a);border-radius:3px}.metfun b{text-align:right}.metfun small{color:var(--parch-dim)}
+.online{background:rgba(0,0,0,.25);border:1px solid rgba(217,164,65,.35);border-radius:8px;padding:12px 14px;margin:4px 0 16px}.online h4{margin:0 0 6px}.online .big{font:600 40px Georgia,serif;color:#7fd17f;line-height:1}.online .big small{font:13px Inter,system-ui,sans-serif;color:var(--parch-dim);margin-left:8px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#7fd17f;margin-right:6px;box-shadow:0 0 6px #7fd17f}.dot.off{background:#6b6355;box-shadow:none}
+.bars{display:flex;align-items:flex-end;gap:2px;height:60px;margin:10px 0 2px}.bars i{flex:1;background:linear-gradient(0deg,#b8862e,#e0b35a);border-radius:2px 2px 0 0;min-height:1px}.barsx{display:flex;justify-content:space-between;font-size:11px;color:var(--parch-dim)}
 .metgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 16px}@media (max-width:560px){.metfun div{grid-template-columns:120px 1fr 32px 38px;font-size:12px}}
 </style></head><body><main>
 <div class="top"><h1>Métricas de Valdmora</h1><span id="who" class="hint"></span></div>
+<div class="online" id="online" hidden></div>
 <div class="tabs" id="tabs"></div><div id="metBody"><p class="hint">Cargando…</p></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -28,7 +32,7 @@ function tabs() {
   const t = document.getElementById('tabs');
   t.innerHTML = [1, 7, 14, 30, 90].map(d => `<button data-d="${d}" class="${d === days ? 'on' : ''}">${d === 1 ? 'Hoy' : d + ' días'}</button>`).join('') + '<button id="re">Actualizar</button>';
   t.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { days = +b.dataset.d; tabs(); load(); });
-  t.querySelector('#re').onclick = load;
+  t.querySelector('#re').onclick = () => { load(); loadOnline(); };
 }
 function login() {
   document.getElementById('tabs').innerHTML = '';
@@ -63,10 +67,29 @@ async function load() {
       <h4>Botones más usados</h4>${tbl(['Botón', 'Clics', 'Dispositivos'], (m.clics || []).map(x => [esc(x.k), x.n, x.d]))}
       <h4>Errores</h4>${tbl(['Error', 'Veces', 'Disp.', 'Versión'], (m.errores || []).map(x => [`<code>${esc(x.k)}</code>`, x.n, x.d, esc(x.ver || '')]))}`;
 }
+// En línea ahora (Emiliano 2026-12-21): función admin_online (supabase/en-linea.sql), se actualiza cada 30 s.
+const onl = document.getElementById('online'); let onlTimer = null;
+const hhmm = t => new Date(t).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+async function loadOnline() {
+  const r = await sb.rpc('admin_online');
+  onl.hidden = false;
+  if (r.error || !r.data) {
+    onl.innerHTML = /admin_online|function/.test((r.error || {}).message || '') ? '<p class="hint">Para ver quién está en línea falta correr supabase/en-linea.sql en Supabase.</p>' : `<p class="warnmsg">No se pudo leer quién está en línea: ${esc((r.error || {}).message || 'sin datos')}.</p>`;
+    return;
+  }
+  const o = r.data, L = o.lista || [], H = o.por_hora || [], mx = Math.max(1, ...H.map(x => x.n));
+  const row = x => [`<span class="dot"></span>${esc(x.quien)}${x.mio ? ' <small class="hint">(vos)</small>' : ''}`, esc(x.dt || '?'), x.jugando ? 'En partida' + (x.dia ? ` · día ${x.dia}` : '') : 'En el menú', (x.min ?? '–') + ' min', hhmm(x.at)];
+  onl.innerHTML = `<h4>En línea ahora</h4>
+    <div class="big">${o.en_linea}<small>${o.en_linea === 1 ? 'jugador' : 'jugadores'} · ${o.jugando} en partida · ${o.con_cuenta} con cuenta${o.tuyos ? (o.tuyos > 1 ? ` · sin contar tus ${o.tuyos} dispositivos` : ' · sin contar tu dispositivo') : ''}</small></div>
+    ${L.length ? `<table class="rank" style="margin-top:10px"><thead><tr><th>Quién</th><th>Equipo</th><th>Dónde</th><th>Sesión</th><th>Visto</th></tr></thead><tbody>${L.map(x => `<tr>${row(x).map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '<p class="hint"><span class="dot off"></span>Nadie jugando en este momento.</p>'}
+    <p class="hint" style="margin:8px 0 0">Últimas 24 h: ${o.unicos_24h} dispositivos distintos · pico de ${o.pico_24h} a la vez${o.pico_24h_a ? ' (' + hhmm(o.pico_24h_a) + ')' : ''}. Actualizado ${hhmm(o.ahora)}, se refresca solo cada 30 s.</p>
+    ${H.length ? `<div class="bars" title="Máximo a la vez por hora">${H.map(x => `<i style="height:${Math.round(x.n * 100 / mx)}%" title="${hhmm(x.h)}: ${x.n}"></i>`).join('')}</div><div class="barsx"><span>${hhmm(H[0].h)}</span><span>Máximo a la vez, por hora</span><span>${hhmm(H[H.length - 1].h)}</span></div>` : ''}`;
+}
+function startOnline() { loadOnline(); clearInterval(onlTimer); onlTimer = setInterval(() => { if (document.visibilityState !== 'hidden') loadOnline(); }, 30000); }
 (async () => {
   const { data } = await sb.auth.getSession();
   if (!data.session) return login();
   document.getElementById('who').textContent = data.session.user.email || '';
-  tabs(); load();
+  tabs(); load(); startOnline();
 })();
 </script></body></html>
