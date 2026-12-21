@@ -10,6 +10,8 @@
   let ocean = null, atmo = null, world = null, PAR = { tex: null, k: 0, cv: null }, RIV = [], veg = [], NX, NY, SC, renderer, scene, cam, sun, hemi, terrain, terrMat, water, waterMat, sky, groups = [], labels = [], polit = false, t0 = performance.now();
   const sunDir = new THREE.Vector3(0.5, 0.8, 0.3);
   const view = { tx: 0, tz: 0, dist: 120, yaw: 0.35, pitch: 0.95 };
+  // dentro del juego (iframe con ?embed): la ventana del juego, que tiene la partida en vivo
+  const EMB = (() => { try { const A = parent !== window && parent.V3DAPI; return /[?&]embed/.test(location.search) && A && A.state && A.state.provs ? A : null; } catch (e) { return null; } })();
   // ---------- ruido ----------
   const hash = (x, y) => { let h = (x * 374761393 + y * 668265263 + WSEED * 1442695) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const sm = t => t * t * (3 - 2 * t);
@@ -244,9 +246,14 @@
       const k3 = () => window.KIT3_GLB ? glbParse(window.KIT3_GLB, g3 => { if (g3) for (const o of g3.scene.children) ASSET[o.name] = packObj(o); after(); }) : after();
       if (window.KIT2_GLB) { const g0 = g; return glbParse(window.KIT2_GLB, g2 => { if (g2) for (const o of g2.scene.children) ASSET[o.name] = packObj(o); k3(); }); } k3();
       function after() {
-      if (!window.LANCER_GLB) return done();
-      glbParse(window.LANCER_GLB, g2 => { if (g2) { g2.scene.updateMatrixWorld(true); LANCER = packObj(g2.scene); } done(); }); } });
-  }
+      // tropas: un archivo por facción (tropas/<f>.glb, objetos <f>_<tropa>); sólo se cargan las facciones de la partida
+      const UG = window.UNIT_GLB || {}; LANCER = {};
+      const need = new Set(); for (const f of Object.keys(F)) { const k = UG[f] ? f : F[f] && F[f].pid && UG[F[f].pid] ? F[f].pid : null; if (k) need.add(k); }
+      if (UG.aldric) need.add('aldric');   // respaldo para facciones sin modelo propio (gnomos)
+      const todo = [...need];
+      const next = () => { if (!todo.length) { if (!Object.keys(LANCER).length) LANCER = null; return done(); } const f = todo.shift();
+        glbParse(UG[f], g3 => { if (g3) { g3.scene.updateMatrixWorld(true); for (const o of g3.scene.children) { const m = /^([a-z]+)_([a-z]+)$/.exec(o.name); if (m) (LANCER[m[1]] = LANCER[m[1]] || {})[m[2]] = packObj(o); } } next(); }); };
+      next(); } });  }
   // texturas reales del suelo (Poly Haven, CC0, que mandó Emiliano): un arreglo de capas de 512x512
   let TEXARR = null;
   function loadTex(done) {
@@ -950,18 +957,30 @@
           const pg = new THREE.PlaneGeometry(1, 1); pg.translate(0, 0.47, 0); const ms = new THREE.Mesh(pg, mats[0][0]); ms.customDepthMaterial = mats[0][1]; ms.castShadow = true;
           ms.position.set((fx - NX / 2) * SC, hAt(fx, fy), (fy - NY / 2) * SC); ms.rotation.order = 'YXZ'; ms.userData = { face, mats, h }; scene.add(ms); groups.push(ms); window.__troops.push(ms); }
         window.__arm.push({ f: a.f, x: (gx - NX / 2) * SC, z: (gy - NY / 2) * SC, y: hAt(gx, gy) }); }
+    } else if (EMB) {   // en el juego los ejércitos los dibuja la capa en vivo (liveSync)
     } else if (LANCER) {
-      const byF = new Map(); window.__arm = [];
+      // cada ejército muestra de 3 a 6 figuras, repartidas entre sus tropas de tierra según cuántas tiene de cada una
+      const byK = new Map(); window.__arm = [];
+      const LAND = ['lan', 'arq', 'bal', 'cab', 'amo', 'cpe', 'gua', 'cle', 'exp'];
+      const lanK = f => LANCER[f] ? f : F[f] && F[f].pid && LANCER[F[f].pid] ? F[f].pid : null;   // reino propio, o el pueblo que lo reemplaza
       for (const a of state.armies) { if (a.at === null || a.f === 'neutral') continue; const p = P(a.at); if (!p) continue;
         const gx = p.x * RS / S + (p.capital ? 7.5 : p.city ? 5 : 1.5), gy = p.y * RS / S + (p.capital ? 5 : 3); if (gx < 1 || gy < 1 || gx >= NX - 1 || gy >= NY - 1) continue;
         const n = Math.max(3, Math.min(6, Math.ceil(count(a.u) / 3))), r3 = mulberry32(a.id * 7 + 1);
-        if (!byF.has(a.f)) byF.set(a.f, []);
-        for (let k = 0; k < n; k++) { const fx = gx + ((k % 3) - 1) * 0.5 / SC, fy = gy + (Math.floor(k / 3) - 0.5) * 0.6 / SC; byF.get(a.f).push([fx, fy, r3()]); } BAN.push(['g', a.f, gx - 0.75 / SC, gy - 0.45 / SC, Math.PI * 0.15]); (window.__arm = window.__arm || []).push({ f: a.f, x: (gx - NX / 2) * SC, z: (gy - NY / 2) * SC, y: hAt(gx, gy) }); }
-      const lanMats = f => LANCER.mats.map(m => { if (f === 'aldric') return m; const c = new THREE.Color(...F[f].rgb.map(v => v / 255));
-        if (['TelaAzul', 'Banderin'].includes(m.name)) { const q = m.clone(); q.map = null; q.color = c.clone().multiplyScalar(0.9); return q; }
-        if (m.name === 'Escudo') { const q = m.clone(); q.map = null; q.color = c.clone().multiplyScalar(0.75); return q; } return m; });
+        const tot = LAND.reduce((s2, u) => s2 + (a.u[u] || 0), 0); let types = [];
+        if (tot > 0) { const q = LAND.map(u => [u, (a.u[u] || 0) / tot * n]).filter(x => x[1] > 0); q.forEach(x => { for (let i = 0; i < Math.floor(x[1]); i++) types.push(x[0]); });
+          q.sort((x, y) => (y[1] % 1) - (x[1] % 1)); for (const x of q) if (types.length < n) types.push(x[0]); }
+        while (types.length < n) types.push('lan');
+        types.sort((x, y) => LAND.indexOf(x) - LAND.indexOf(y));   // al frente los de a pie, atrás los jinetes
+        types.forEach((u, k) => { const row = Math.floor(k / 3), mnt = /^(cab|amo|cpe)$/.test(u);
+          const fx = gx + ((k % 3) - 1) * (mnt ? 0.62 : 0.5) / SC, fy = gy + (row - 0.5) * (mnt ? 0.95 : 0.6) / SC;
+          const key = a.f + '|' + u; if (!byK.has(key)) byK.set(key, []); byK.get(key).push([fx, fy, r3()]); });
+        BAN.push(['g', a.f, gx - 0.75 / SC, gy - 0.45 / SC, Math.PI * 0.15]); window.__arm.push({ f: a.f, x: (gx - NX / 2) * SC, z: (gy - NY / 2) * SC, y: hAt(gx, gy) }); }
+      const tintC = {}; const lanMats = (f, mdl) => mdl.mats.map(m => { if (lanK(f)) return m; const c = new THREE.Color(...F[f].rgb.map(v => v / 255));   // sin modelo propio: el de Aldric teñido
+        if (['TelaAzul', 'Banderin', 'TabardoAldric', 'MantaAldric', 'GualdrapaAldric', 'HabitoAldric', 'CapuchaAldric', 'TunicaAldric', 'CapaAldric', 'PenachoAzul'].includes(m.name)) { const q = m.clone(); q.map = null; q.color = c.clone().multiplyScalar(0.9); return q; }
+        if (/^(Escudo|Emblema)/.test(m.name)) { const q = m.clone(); q.map = null; q.color = c.clone().multiplyScalar(0.75); return q; } return m; });
       const LS = 0.3, m4b = new THREE.Matrix4(), qb = new THREE.Quaternion();
-      for (const [f, list] of byF) { const im = new THREE.InstancedMesh(LANCER.geo, lanMats(f), list.length);
+      for (const [key, list] of byK) { const [f, u] = key.split('|'); const set = LANCER[lanK(f)] || LANCER.aldric; const mdl = set && (set[u] || set.lan); if (!mdl) continue;
+        const im = new THREE.InstancedMesh(mdl.geo, lanMats(f, mdl), list.length);
         list.forEach(([x, y, r], k) => { qb.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI * 0.15 + (r - 0.5) * 0.4); m4b.compose(new THREE.Vector3((x - NX / 2) * SC, hAt(x, y), (y - NY / 2) * SC), qb, new THREE.Vector3(LS, LS, LS)); im.setMatrixAt(k, m4b); });
         im.castShadow = true; im.receiveShadow = true; scene.add(im); groups.push(im); }
     } else {
@@ -1185,16 +1204,27 @@
   function drawLabels() { const cv = $('lbl'), c = cv.getContext('2d'), w = Math.round(innerWidth * devicePixelRatio), h = Math.round(innerHeight * devicePixelRatio); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } c.clearRect(0, 0, w, h);
     if (GLOBE.value.w > 0.25) return; c.textAlign = 'center'; c.font = `${Math.round(13 * devicePixelRatio)}px "IM Fell English SC", Georgia, serif`; c.lineWidth = 3 * devicePixelRatio; c.strokeStyle = 'rgba(20,14,8,.85)'; c.fillStyle = '#f4e7c4';
     for (const L of labels) { const v = gBend(L.v.clone()).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue; const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h; const d = cam.position.distanceTo(L.v); if (d > 110 && !L.p.capital && !L.p.city) continue;
-      c.strokeText(L.p.name, x, y); c.fillText(L.p.name, x, y); } }
+      c.strokeText(L.p.name, x, y); c.fillText(L.p.name, x, y); }
+    if (EMB) drawArmyMarks(c, w, h); }
+  // marca de cada ejército (escudo con el color del reino y cuántas tropas lleva): se lee desde cualquier distancia, como en 2D
+  function drawArmyMarks(c, w, h) { const k = devicePixelRatio, sel = EMB.selArmy, grp = EMB.selGroup || []; LIVE.mk = [];
+    c.font = `bold ${Math.round(11 * k)}px Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (const a of LIVE.arms) { const v = gBend(new THREE.Vector3(a.x, a.y + 0.9, a.z)).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue;
+      const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h, on = a.id === sel || grp.includes(a.id), bw = 13 * k, bh = 15 * k;
+      LIVE.mk.push([a.id, x / k, y / k]);
+      c.beginPath(); c.moveTo(x - bw, y - bh); c.lineTo(x + bw, y - bh); c.lineTo(x + bw, y + bh * 0.25); c.quadraticCurveTo(x + bw, y + bh, x, y + bh * 1.25); c.quadraticCurveTo(x - bw, y + bh, x - bw, y + bh * 0.25); c.closePath();
+      c.fillStyle = a.col; c.fill(); c.lineWidth = (on ? 3 : 1.6) * k; c.strokeStyle = on ? '#f2c94c' : 'rgba(20,14,8,.9)'; c.stroke();
+      c.lineWidth = 3 * k; c.strokeStyle = 'rgba(20,14,8,.85)'; c.fillStyle = '#fff'; c.strokeText(a.n, x, y); c.fillText(a.n, x, y); }
+    c.textBaseline = 'alphabetic'; }
   // 60 cuadros por segundo mientras se mueve la cámara, 30 si no; la sombra se recalcula sólo al mover
   let lastF = 0, lastIn = performance.now(), GA = 0;
   ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchmove'].forEach(e => addEventListener(e, () => { lastIn = performance.now(); }, { passive: true, capture: true }));
   function loop() { requestAnimationFrame(loop); if (window.__spr) for (const ms of window.__spr) ms.rotation.set(-view.pitch * 0.8, view.yaw, 0); if (window.__troops) for (const ms of window.__troops) { const u = ms.userData; let r = ((view.yaw - u.face) % 6.283 + 9.425) % 6.283 - 3.1416, i = Math.abs(r) < 0.8 ? 0 : Math.abs(r) > 2.35 ? 2 : 1;
       const I = window.SPR_IMG['46-lanceros-' + i]; if (ms.material !== u.mats[i][0]) { ms.material = u.mats[i][0]; ms.customDepthMaterial = u.mats[i][1]; } ms.scale.set(u.h * I[1] / I[2] * (i === 1 && r < 0 ? -1 : 1), u.h, 1); ms.rotation.set(-view.pitch * 0.6, view.yaw, 0); } const now = performance.now(), act = now - lastIn < 1500; if (now - lastF < (act ? 16 : 33) - 3) return; lastF = now; renderer.shadowMap.needsUpdate = act || now - lastIn < 1600; const t = (now - t0) / 1000; waterMat.uniforms.t.value = t; terrMat.userData.uT.value = t; WIND.value = t;
     for (const g of groups) if (g.isGroup) g.children.forEach(o => { if (o.userData.flag) o.rotation.y = Math.sin(t * 2 + g.position.x) * 0.25; });
-    if ((++GA & 63) === 1) globeAll(); vegCull(); if (POST.on) { POST.rp.scene = scene; POST.rp.camera = cam; POST.fp.uniforms.tilt.value = 1 - ss(view.dist, 12, 45); POST.comp.render(); } else renderer.render(scene, cam); drawLabels(); }
+    if (EMB) liveSync(now); if ((++GA & 63) === 1) globeAll(); vegCull(); if (POST.on) { POST.rp.scene = scene; POST.rp.camera = cam; POST.fp.uniforms.tilt.value = 1 - ss(view.dist, 12, 45); POST.comp.render(); } else renderer.render(scene, cam); drawLabels(); }
   // partida real (valdmora.com/ver3d/?partida): toma la partida guardada del juego en este navegador
-  const GAME = (() => { if (!/[?&]partida/.test(location.search)) return null; try { const g = JSON.parse(localStorage.getItem('coronas-ceniza-v5')); return g && g.v === 5 && g.seed && g.provs ? g : null; } catch (e) { return null; } })();
+  const GAME = EMB ? JSON.parse(JSON.stringify(EMB.state)) : (() => { if (!/[?&]partida/.test(location.search)) return null; try { const g = JSON.parse(localStorage.getItem('coronas-ceniza-v5')); return g && g.v === 5 && g.seed && g.provs ? g : null; } catch (e) { return null; } })();
   if (GAME) window.CAPMAX = false; window.__game = !!GAME;
   function init(seed, st) {
     resetWorld(seed); if (st) { state = st; if (typeof syncPueblos === 'function') syncPueblos(); } else newGame('aldric', {});
@@ -1214,10 +1244,11 @@
   // ---------- controles: arrastrar mueve, clic derecho o Mayús gira, rueda acerca ----------
   let drag = null;
   addEventListener('contextmenu', e => e.preventDefault());
-  $('gl').addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, rot: e.button === 2 || e.shiftKey }; $('gl').setPointerCapture(e.pointerId); });
-  $('gl').addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
+  $('gl').addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, b: e.button, moved: false, rot: EMB ? e.button === 2 || e.button === 1 || e.altKey : e.button === 2 || e.shiftKey }; $('gl').setPointerCapture(e.pointerId); });
+  $('gl').addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; if (Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) > 6) drag.moved = true; if (!drag.moved) return;
     if (drag.rot) { view.yaw -= dx * 0.005; view.pitch += dy * 0.004; } else { const k = view.dist / 600; view.tx -= (dx * Math.cos(view.yaw) + dy * Math.sin(view.yaw)) * k; view.tz -= (-dx * Math.sin(view.yaw) + dy * Math.cos(view.yaw)) * k; }
     camUpdate(); });
+  $('gl').addEventListener('pointerup', e => { if (EMB && drag && !drag.moved) liveClick(e, drag.b); });
   addEventListener('pointerup', () => drag = null);
   $('gl').addEventListener('wheel', e => { e.preventDefault(); view.dist *= Math.exp(e.deltaY * 0.0012); camUpdate(); }, { passive: false });
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
@@ -1229,10 +1260,115 @@
   $('ras').addEventListener('click', () => { $('cerca').click(); view.ty = 0; view.dist = 12; view.pitch = 0.55; camUpdate(); });
   $('tropa').addEventListener('click', () => { const L = window.__arm || []; if (!L.length) return; const a = L.find(q => q.f === 'aldric' && !q.seen) || L.find(q => !q.seen) || (L.forEach(q => q.seen = false), L[0]); a.seen = true; view.tx = a.x; view.tz = a.z + 0.2; view.ty = a.y; view.dist = 3.2; view.pitch = 0.38; camUpdate(); });
   $('lejos').addEventListener('click', () => { view.ty = 0; view.tx = 0; view.tz = 0; view.dist = 160 * KW(); view.pitch = 1.05; camUpdate(); });
-  window.MAP3D = { stats() { renderer.info.autoReset = false; renderer.info.reset(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam); const r = Object.assign({}, renderer.info.render); renderer.info.autoReset = true; let ms = 0, vis = 0, inst = 0; scene.traverse(o => { if (o.isMesh) { ms++; if (o.isInstancedMesh) inst += o.count; } }); return JSON.stringify(r) + ' geo ' + renderer.info.memory.geometries + ' tex ' + renderer.info.memory.textures + ' meshes ' + ms + ' inst ' + inst; }, get scene() { return scene; }, info() { return JSON.stringify(renderer.info.render) + ' prog ' + renderer.info.programs.length; }, get veg() { return veg; }, view, camUpdate, setSun, init, get polit() { return polit; }, togglePolit() { $('pol').click(); },
+  // ---------- jugar en 3D (Emiliano 2026-12-21: «centrémonos en que el 3D sea jugable») ----------
+  // Dentro del juego el mapa 3D sigue a la partida en vivo: ejércitos que marchan, dueños de las provincias, selección y caminos.
+  // Los clics se convierten en coordenadas del mapa del juego y se los pasa al juego (click3d / rclick3d), que hace lo mismo que en 2D.
+  const LIVE = { pools: new Map(), last: 0, own: '', prev: new Map(), arms: [], rings: [], path: null, pathKey: '' };
+  const LANDU = ['lan', 'arq', 'bal', 'cab', 'amo', 'cpe', 'gua', 'cle', 'exp'];
+  function hW(fx, fy) { const { H } = terrain.geometry.userData, x = Math.max(0, Math.min(NX - 2, fx)), y = Math.max(0, Math.min(NY - 2, fy)), xi = x | 0, yi = y | 0, u = x - xi, v = y - yi, i = yi * NX + xi;
+    return HS * (H[i] * (1 - u) * (1 - v) + H[i + 1] * u * (1 - v) + H[i + NX] * (1 - u) * v + H[i + NX + 1] * u * v); }
+  const gOf = (x, y) => [x * RS / S, y * RS / S];                         // coordenadas del juego -> muestras del 3D
+  const wOf = (gx, gy) => [(gx - NX / 2) * SC, (gy - NY / 2) * SC];       // muestras -> mundo 3D
+  const yOf = (gx, gy) => Math.max(0.05, hW(gx, gy));
+  // dónde se para un ejército quieto: al costado de la ciudad, como en la vista previa
+  function armyG(a) {
+    if (a.at !== null) { const p = P(a.at); return [p.x * RS / S + (p.capital ? 7.5 : p.city ? 5 : 1.5), p.y * RS / S + (p.capital ? 5 : 3)]; }
+    const d = EMB.dpos(a); return gOf(d[0], d[1]);
+  }
+  const lanKey = f => LANCER && LANCER[f] ? f : F[f] && F[f].pid && LANCER && LANCER[F[f].pid] ? F[f].pid : null;
+  const tintNames = ['TelaAzul', 'Banderin', 'TabardoAldric', 'MantaAldric', 'GualdrapaAldric', 'HabitoAldric', 'CapuchaAldric', 'TunicaAldric', 'CapaAldric', 'PenachoAzul'];
+  function liveMats(f, mdl) { if (lanKey(f)) return mdl.mats; const rgb = (F[f] || EMB.F[f] || { rgb: [150, 150, 150] }).rgb, c = new THREE.Color(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
+    return mdl.mats.map(m => { if (tintNames.includes(m.name)) { const q = m.clone(); q.map = null; q.color = c.clone().multiplyScalar(0.9); return q; }
+      if (/^(Escudo|Emblema)/.test(m.name)) { const q = m.clone(); q.map = null; q.color = c.clone().multiplyScalar(0.75); return q; } return m; }); }
+  function pool(key, n) {
+    let p = LIVE.pools.get(key); if (p && p.cap >= n) return p;
+    if (p) { world.remove(p.im); p.im.dispose(); }
+    const [f, u] = key.split('|'), set = LANCER[lanKey(f)] || LANCER.aldric, mdl = set && (set[u] || set.lan); if (!mdl) return null;
+    const cap = Math.max(8, n + 6), im = new THREE.InstancedMesh(mdl.geo, liveMats(f, mdl), cap); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
+    (Array.isArray(im.material) ? im.material : [im.material]).forEach(globeMat); world.add(im); p = { im, cap }; LIVE.pools.set(key, p); return p;
+  }
+  const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), UPY = new THREE.Vector3(0, 1, 0), LS3 = 0.3;
+  function syncArmies() {
+    const lists = new Map(); LIVE.arms = [];
+    for (const a of EMB.state.armies) {
+      if (a.at === null && a.to == null) continue; if (!EMB.seeArmy(a)) continue;
+      const g = armyG(a); if (!g || !isFinite(g[0])) continue;
+      // hacia dónde mira: si marcha, hacia donde va; si no, de tres cuartos a la cámara
+      let face = Math.PI * 0.15; const pv = LIVE.prev.get(a.id);
+      if (a.at === null) { const q = P(a.to), dx = q.x * RS / S - g[0], dy = q.y * RS / S - g[1]; if (dx * dx + dy * dy > 1e-4) face = Math.atan2(dx, dy); else if (pv) face = pv.face; }
+      LIVE.prev.set(a.id, { face });
+      const tot = LANDU.reduce((s2, u) => s2 + (a.u[u] || 0), 0), n = Math.max(3, Math.min(6, Math.ceil(count(a.u) / 3))); let types = [];
+      if (tot > 0) { const qq = LANDU.map(u => [u, (a.u[u] || 0) / tot * n]).filter(x => x[1] > 0); qq.forEach(x => { for (let i = 0; i < Math.floor(x[1]); i++) types.push(x[0]); });
+        qq.sort((x, y) => (y[1] % 1) - (x[1] % 1)); for (const x of qq) if (types.length < n) types.push(x[0]); }
+      while (types.length < n) types.push('lan');
+      types.sort((x, y) => LANDU.indexOf(x) - LANDU.indexOf(y));
+      const r3 = mulberry32(a.id * 7 + 1), cs = Math.cos(face), sn = Math.sin(face), f = a.f === 'neutral' ? 'neutral' : a.f;
+      types.forEach((u, k) => { const row = Math.floor(k / 3), mnt = /^(cab|amo|cpe)$/.test(u), side = ((k % 3) - 1) * (mnt ? 0.62 : 0.5), fwd = -(row - 0.5) * (mnt ? 0.95 : 0.6);
+        const ox = side * cs + fwd * sn, oz = -side * sn + fwd * cs, gx = g[0] + ox / SC, gy = g[1] + oz / SC, key = f + '|' + u;
+        if (!lists.has(key)) lists.set(key, []); lists.get(key).push([gx, gy, face + (a.at === null ? 0 : (r3() - 0.5) * 0.4)]); });
+      const [wx, wz] = wOf(g[0], g[1]); const rgb = (F[a.f] || EMB.F[a.f] || { rgb: [140, 140, 140] }).rgb; LIVE.arms.push({ id: a.id, x: wx, z: wz, y: yOf(g[0], g[1]), n: count(a.u), col: `rgb(${rgb[0]},${rgb[1]},${rgb[2]})` });
+    }
+    for (const [key, p] of LIVE.pools) if (!lists.has(key)) p.im.count = 0;
+    for (const [key, list] of lists) { const p = pool(key, list.length); if (!p) continue; p.im.count = list.length;
+      list.forEach(([gx, gy, fc], k) => { const [x, z] = wOf(gx, gy); q4.setFromAxisAngle(UPY, fc); m4.compose(new THREE.Vector3(x, yOf(gx, gy), z), q4, new THREE.Vector3(LS3, LS3, LS3)); p.im.setMatrixAt(k, m4); });
+      p.im.instanceMatrix.needsUpdate = true; }
+  }
+  // anillo dorado bajo lo seleccionado y la ruta del ejército elegido
+  const ringGeo = new THREE.RingGeometry(0.62, 0.78, 48).rotateX(-Math.PI / 2), ringMat = new THREE.MeshBasicMaterial({ color: 0xf2c94c, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false });
+  const ringProv = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false });
+  function ring(i, x, y, z, r, mat) { let m = LIVE.rings[i]; if (!m) { m = new THREE.Mesh(ringGeo, ringMat); m.renderOrder = 5; m.frustumCulled = false; globeMat(ringMat); globeMat(ringProv); world.add(m); LIVE.rings[i] = m; }
+    m.material = mat; m.visible = true; m.position.set(x, y + 0.06, z); m.scale.setScalar(r); }
+  const pathMat = new THREE.MeshBasicMaterial({ color: 0xf2c94c, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+  function setPath(pts) {
+    const key = pts.map(p => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(';'); if (key === LIVE.pathKey) return; LIVE.pathKey = key;
+    if (LIVE.path) { world.remove(LIVE.path); LIVE.path.geometry.dispose(); LIVE.path = null; } if (pts.length < 2) return;
+    const dense = []; for (let i = 0; i < pts.length - 1; i++) { const [ax, ay] = pts[i], [bx, by] = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) * SC / 0.4)); for (let k = 0; k < n; k++) dense.push([ax + (bx - ax) * k / n, ay + (by - ay) * k / n]); }
+    dense.push(pts[pts.length - 1]); const pos = [], idx = [], wd = 0.09;
+    dense.forEach(([gx, gy], i) => { const j = Math.min(dense.length - 1, i + 1), h = Math.max(0, i - 1), dx = dense[j][0] - dense[h][0], dy = dense[j][1] - dense[h][1], l = Math.hypot(dx, dy) || 1, nx = -dy / l * wd / SC, ny = dx / l * wd / SC;
+      for (const sg of [1, -1]) { const x = gx + nx * sg, y = gy + ny * sg, [wx, wz] = wOf(x, y); pos.push(wx, yOf(x, y) + 0.08, wz); }
+      if (i) { const b = i * 2; idx.push(b - 2, b - 1, b, b - 1, b + 1, b); } });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+    globeMat(pathMat); LIVE.path = new THREE.Mesh(g, pathMat); LIVE.path.renderOrder = 6; LIVE.path.frustumCulled = false; world.add(LIVE.path);
+  }
+  function syncSel() {
+    let n = 0; const S2 = EMB.state, sel = S2.armies.find(a => a.id === EMB.selArmy), grp = (EMB.selGroup || []).map(id => S2.armies.find(a => a.id === id)).filter(Boolean);
+    for (const a of sel && !grp.includes(sel) ? [sel, ...grp] : grp.length ? grp : sel ? [sel] : []) { const r = LIVE.arms.find(q => q.id === a.id); if (r) ring(n++, r.x, r.y, r.z, 1.15, ringMat); }
+    if (!sel && EMB.selProv >= 0) { const p = P(EMB.selProv); if (p) { const gx = p.x * RS / S, gy = p.y * RS / S, [x, z] = wOf(gx, gy); ring(n++, x, yOf(gx, gy), z, p.capital ? 6 : p.city ? 4 : 2.5, ringProv); } }
+    for (let i = n; i < LIVE.rings.length; i++) LIVE.rings[i].visible = false;
+    // ruta: desde el ejército elegido por su camino y las órdenes encadenadas
+    const pts = []; if (sel && sel.f === S2.player) { pts.push(armyG(sel)); const ids = [...(sel.at === null && sel.to != null ? [sel.to] : []), ...(sel.path || []), ...(sel.ord || [])]; for (const id of ids) { const q = P(id); if (q) pts.push([q.x * RS / S, q.y * RS / S]); } }
+    setPath(pts);
+  }
+  function syncOwners() {
+    const S2 = EMB.state; let sig = ''; for (const p of S2.provs) sig += p.owner + ','; if (sig === LIVE.own) return; LIVE.own = sig;
+    S2.provs.forEach((p, i) => { if (state.provs[i]) { state.provs[i].owner = p.owner; state.provs[i].city = p.city; state.provs[i].capital = p.capital; } });
+    applyPolit();
+  }
+  function liveSync(now) { if (!terrain || now - LIVE.last < 120) return; LIVE.last = now; try { syncOwners(); syncArmies(); syncSel(); } catch (e) { if (!LIVE.err) { LIVE.err = 1; console.error(e); } } }
+  // clic: rayo desde la cámara hasta el suelo (en la vista cercana el mapa es plano), y el ejército más cercano en pantalla
+  const rc = new THREE.Raycaster(), v2 = new THREE.Vector2(), v3 = new THREE.Vector3();
+  function groundAt(cx, cy) {
+    if (GLOBE.value.w > 0.05) return null; const r = $('gl').getBoundingClientRect(); v2.set((cx - r.left) / r.width * 2 - 1, -(cy - r.top) / r.height * 2 + 1); rc.setFromCamera(v2, cam);
+    const o = rc.ray.origin, d = rc.ray.direction, ys = world ? world.scale.y : 1, step = Math.max(0.04, view.dist * 0.004), above = t => { const x = o.x + d.x * t, z = o.z + d.z * t; return o.y + d.y * t - yOf(x / SC + NX / 2, z / SC + NY / 2) * ys; };
+    let t0 = 0, t = step; const tmax = view.dist * 6; while (t < tmax && above(t) > 0) { t0 = t; t += step; } if (t >= tmax) return null;
+    for (let k = 0; k < 10; k++) { const m = (t0 + t) / 2; if (above(m) > 0) t0 = m; else t = m; }
+    const gx = (o.x + d.x * t) / SC + NX / 2, gy = (o.z + d.z * t) / SC + NY / 2; return [gx * S / RS, gy * S / RS];
+  }
+  function armyAt(cx, cy) { const r = $('gl').getBoundingClientRect(); let best = null, bd = 30;
+    for (const a of LIVE.arms) { v3.set(a.x, a.y + 0.35, a.z).project(cam); if (v3.z > 1) continue; const sx = (v3.x + 1) / 2 * r.width + r.left, sy = (1 - v3.y) / 2 * r.height + r.top, dd = Math.hypot(sx - cx, sy - cy); if (dd < bd) { bd = dd; best = a.id; } }
+    for (const [id, x, y] of LIVE.mk || []) { const dd = Math.hypot(x + r.left - cx, y + r.top - cy); if (dd < 22 && dd < bd + 8) { bd = dd; best = id; } }
+    return best; }
+  function liveClick(e, b) { const w = groundAt(e.clientX, e.clientY), id = armyAt(e.clientX, e.clientY); if (!w && id == null) return;
+    const g = w || [0, 0]; try { if (b === 2) EMB.rclick3d(g[0], g[1], id, e.shiftKey); else if (b === 0) EMB.click3d(g[0], g[1], id, e.shiftKey); } catch (err) { console.error(err); } LIVE.pathKey = ''; LIVE.last = 0; }
+  // el juego mueve la cámara (centrar en un ejército, en una provincia…)
+  function focus(x, y, d) { const [gx, gy] = gOf(x, y), [wx, wz] = wOf(gx, gy); view.tx = wx; view.tz = wz; view.ty = 0; if (d) view.dist = d; else if (view.dist > 60) view.dist = 34; camUpdate(); }
+  if (EMB) { addEventListener('keydown', e => { if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return; try { parent.document.dispatchEvent(new parent.KeyboardEvent('keydown', { key: e.key, code: e.code, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, bubbles: true })); } catch (err) { } });
+    document.documentElement.classList.add('embed'); }
+  window.MAP3D = { focus, groundAt, screenAt(x, y) { const [gx, gy] = gOf(x, y), [wx, wz] = wOf(gx, gy); v3.set(wx, yOf(gx, gy), wz).project(cam); const r = $('gl').getBoundingClientRect(); return [(v3.x + 1) / 2 * r.width + r.left, (1 - v3.y) / 2 * r.height + r.top]; }, screenOf(id) { const a = LIVE.arms.find(q => q.id === id); if (!a) return null; v3.set(a.x, a.y + 0.35, a.z).project(cam); const r = $('gl').getBoundingClientRect(); return [(v3.x + 1) / 2 * r.width + r.left, (1 - v3.y) / 2 * r.height + r.top]; }, get live() { return LIVE; }, stats() { renderer.info.autoReset = false; renderer.info.reset(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam); const r = Object.assign({}, renderer.info.render); renderer.info.autoReset = true; let ms = 0, vis = 0, inst = 0; scene.traverse(o => { if (o.isMesh) { ms++; if (o.isInstancedMesh) inst += o.count; } }); return JSON.stringify(r) + ' geo ' + renderer.info.memory.geometries + ' tex ' + renderer.info.memory.textures + ' meshes ' + ms + ' inst ' + inst; }, get scene() { return scene; }, info() { return JSON.stringify(renderer.info.render) + ' prog ' + renderer.info.programs.length; }, get veg() { return veg; }, view, camUpdate, setSun, init, get polit() { return polit; }, togglePolit() { $('pol').click(); },
     riv() { return RIV; }, g2w(x, y) { return { x: (x - NX / 2) * SC, z: (y - NY / 2) * SC }; },
     toWorld(p) { return { x: (p.x * RS / S - NX / 2) * SC, z: (p.y * RS / S - NY / 2) * SC }; },
     peak() { const { H } = terrain.geometry.userData; let m = 0, mi = 0; for (let i = 0; i < H.length; i++) if (H[i] > m) { m = H[i]; mi = i; } return { x: ((mi % NX) - NX / 2) * SC, z: (((mi / NX) | 0) - NY / 2) * SC, h: m * HS }; } };
+  if (EMB) { polit = true; $('bar').hidden = true; $('info').hidden = true; const hp = $('help'); if (hp) hp.hidden = true; }
   if (GAME) { $('cerca').textContent = 'Mi capital'; $('nuevo').hidden = $('grande').hidden = true; const a = document.createElement('a'); a.href = '/'; a.textContent = '← Volver al juego'; a.className = 'volver'; $('bar').prepend(a); }
   setTimeout(() => loadTex(() => loadAssets(() => { if (GAME) init(GAME.seed, GAME); else init((seedWithLayout(Math.random(), 'tres') | MIX_BIT) >>> 0); $('wait').hidden = true; if (!GAME && /[?&]partida/.test(location.search)) $('info').textContent = 'No encontré una partida guardada en este navegador: muestro un mapa de prueba.'; $('cerca').click(); loop(); })), 30);
 })();
