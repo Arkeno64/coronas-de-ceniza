@@ -1,0 +1,9 @@
+# Valdmora 3D (prueba para cuentas habilitadas): no indexar, modelos en caché y comprimidos
+Header set X-Robots-Tag "noindex, nofollow"
+AddType model/gltf-binary .glb
+<IfModule mod_deflate.c>
+AddOutputFilterByType DEFLATE model/gltf-binary text/html
+</IfModule>
+<FilesMatch "\.glb$">
+Header set Cache-Control "public, max-age=2592000, immutable"
+</FilesMatch>
