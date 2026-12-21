@@ -364,7 +364,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .mmbtn:focus::before,.mmbtn:hover::before{content:'❖';position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--gold);font-size:14px}
 .mmbtn:focus::after,.mmbtn:hover::after{content:'❖';position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--gold);font-size:14px}
 .langpick{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:999px;background:rgba(10,8,6,.55);border:1px solid rgba(233,211,162,.28);font:600 12px/1 ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif}.langpick::before{content:'';width:14px;height:14px;margin:0 4px 0 6px;opacity:.75;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e9d3a2' stroke-width='1.8'%3E%3Ccircle cx='12' cy='12' r='9.5'/%3E%3Cpath d='M2.5 12h19M12 2.5c2.8 3 2.8 16 0 19M12 2.5c-2.8 3-2.8 16 0 19'/%3E%3C/svg%3E")}.langpick .lp{appearance:none;border:0;background:transparent;color:#e9d3a2;opacity:.7;padding:6px 9px;border-radius:999px;cursor:pointer;font:inherit;letter-spacing:.04em}.langpick .lp:hover{opacity:1}.langpick .lp.on{background:#e9d3a2;color:#1d1610;opacity:1}.mmlang{margin-left:auto}.cfglang{margin:0 0 12px}
-.mmmeta .mmtab{width:auto;min-width:84px;padding-left:10px;padding-right:10px}.mmfoot{margin:2px 0 0;text-align:center;font-size:11px;opacity:.5}
+.mmfoot{margin:2px 0 0;text-align:center;font-size:11px;opacity:.5}
 .mainmenu #acctBox .acct{margin:0}.mainmenu #acctBox .acct.prof{padding:8px 10px}.mainmenu .mmbtn:focus{outline:none;box-shadow:0 0 0 1px var(--gold),0 0 14px rgba(232,192,106,.25)}
 .card.sub .subhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .drawerish h4{font-family:var(--f-title);font-weight:400;color:var(--gold);font-size:17px;margin:14px 0 6px}.drawerish h4:first-child{margin-top:0}
@@ -428,6 +428,9 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .ovmenu .mmtab svg{width:24px;height:24px;fill:#e9c77a;color:#e9c77a}
 .ovmenu .mmtab b{font-size:12px!important;letter-spacing:.06em;color:#e6dcc4}
 .ovmenu .mmtab:hover,.ovmenu .mmtab:focus{border-color:#e9c77a;background:linear-gradient(180deg,rgba(60,48,26,.95),rgba(24,20,12,.95))}
+/* v204: las fichas se ajustan al texto en los 3 idiomas (ACHIEVEMENTS, CONQUISTAS) */
+.ovmenu .mmmeta .mmtab{width:auto;min-width:84px;padding-left:10px;padding-right:10px}
+.ovmenu .mmmeta .mmtab b{white-space:nowrap;letter-spacing:.04em}
 .ovmenu .mmsys{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-top:4px}
 .ovmenu .mmsys .mmbtn.mini{min-width:0;width:auto;align-items:center;gap:6px;padding:4px 8px;border-radius:4px}
 .ovmenu .mmsys .mmbtn.mini svg{width:15px;height:15px;fill:#bfb299;color:#bfb299}
@@ -450,7 +453,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
  .ovmenu .card.mainmenu{padding:96px 18px calc(160px + env(safe-area-inset-bottom)) 30px;gap:22px} /* deja ver «Tus partidas» por encima de la firma y los escudos */
  .ovmenu .mmrail{left:14px}
  .ovmenu .mmlist .mmbtn,.ovmenu .mmhero{min-width:0;width:min(330px,calc(100vw - 60px))}.ovmenu .mmgames{width:calc(100vw - 48px)}
- .ovmenu .mmmeta{position:static;display:grid;grid-template-columns:repeat(4,1fr);width:calc(100vw - 48px);gap:6px}.ovmenu .mmtab{width:auto}.ovmenu .mmbtn.prime{margin-left:-10px;flex-wrap:wrap}
+ .ovmenu .mmmeta{position:static;display:grid;grid-template-columns:repeat(4,1fr);width:calc(100vw - 48px);gap:6px}.ovmenu .mmtab{width:auto}.ovmenu .mmmeta .mmtab{min-width:0;padding-left:3px;padding-right:3px}.ovmenu .mmmeta .mmtab b{font-size:clamp(8px,2.25vw,12px)!important;letter-spacing:.01em}
  .ovmenu .mmbtn small{white-space:normal}
  .ovmenu .mmstage{right:auto;top:auto;bottom:0;transform:none;width:125vh;height:69.8vh;left:calc(100vw - .88 * 125vh);-webkit-mask-image:linear-gradient(transparent,#000 18%);mask-image:linear-gradient(transparent,#000 18%)}
  .ovmenu .mmshade{background:linear-gradient(90deg,rgba(6,8,12,.82),rgba(6,8,12,.35)),linear-gradient(0deg,rgba(6,8,12,.6),transparent 40%)}
