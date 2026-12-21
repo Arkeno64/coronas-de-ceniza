@@ -246,8 +246,8 @@
       function after() {
       if (!window.LANCER_GLB) return done();
       glbParse(window.LANCER_GLB, g2 => { if (g2) { g2.scene.updateMatrixWorld(true); const L = {}; for (const o of g2.scene.children) if (/^lan_/.test(o.name)) L[o.name.slice(4)] = packObj(o); LANCER = Object.keys(L).length ? L : { aldric: packObj(g2.scene) }; }
-        if (!window.PUEBLOS_GLB || !LANCER) return done();   // lanceros de los pueblos antiguos (troll, gigante, hada, tritón, centauro)
-        glbParse(window.PUEBLOS_GLB, g3 => { if (g3) { g3.scene.updateMatrixWorld(true); for (const o of g3.scene.children) if (/^lan_/.test(o.name)) LANCER[o.name.slice(4)] = packObj(o); } done(); }); }); } });   // un lancero propio por reino (soldados.glb)
+        const more = [window.SOLDADOS2_GLB, window.PUEBLOS_GLB].filter(Boolean);   // resto de los reinos y los pueblos antiguos, en archivos aparte
+        const next = () => { if (!more.length || !LANCER) return done(); glbParse(more.shift(), g3 => { if (g3) { g3.scene.updateMatrixWorld(true); for (const o of g3.scene.children) if (/^lan_/.test(o.name)) LANCER[o.name.slice(4)] = packObj(o); } next(); }); }; next(); }); } });   // un lancero propio por reino (soldados.glb)
   }
   // texturas reales del suelo (Poly Haven, CC0, que mandó Emiliano): un arreglo de capas de 512x512
   let TEXARR = null;
