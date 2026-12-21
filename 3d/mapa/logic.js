@@ -5,7 +5,7 @@ let W = 3000, H = 2100, RS = 0.75, GW = W * RS, GH = H * RS, MS = 1;
 const HUGE_BIT = 0x80000000;
 const isHugeSeed = s => (s >>> 0) >= HUGE_BIT;
 const MIX_BIT = 0x40000000; // reinos en lugares al azar
-const isMixSeed = s => !!((s >>> 0) & MIX_BIT);
+const isMixSeed = s => !!((s >>> 0) & MIX_BIT) || isReefSeed(s);
 function setWorldSize(huge) { MS = huge ? Math.sqrt(3) : 1; RS = huge ? 0.55 : 0.75; W = Math.round(3000 * MS); H = Math.round(2100 * MS); GW = Math.round(W * RS); GH = Math.round(H * RS); }
 const UT = ['lan', 'arq', 'cab', 'gua', 'tra', 'gal', 'nav', 'lev'];
 const LANDU = ['lan', 'arq', 'cab', 'gua'], SHIPU = ['tra', 'gal', 'nav', 'lev'];
@@ -72,7 +72,7 @@ const PUEBLOS = {
   gnomo: { name: _t('Gremio de Tinkelhorn'), race: 'gnomo', people: _t('Gnomos del Engranaje'), rgb: [64, 160, 200], adv: _t('Investigación un 25 % más rápida y obras un 15 % más baratas. Tropas de tierra −1 de defensa.'), diff: _t('Se suman a los 8 reinos como un reino más, con 4 provincias propias lejos de las demás capitales.'), artF: 'durnhal', artR: 'durn' },
   hada: { name: _t('Corte de Brumalia'), race: 'hada', people: _t('Hadas del Rocío'), rgb: [170, 128, 220], adv: _t('Ejércitos un 20 % más rápidos; con niebla de guerra solo se los ve desde provincias vecinas. Tropas −20 % de defensa y murallas −30 %.'), diff: _t('Se suman a los 8 reinos como un reino más, con 4 provincias propias lejos de las demás capitales.'), artF: 'hada', artR: 'thalyr' },
   centauro: { name: _t('Tribus de Kethar'), race: 'centauro', people: _t('Centauros de la Estepa'), rgb: [210, 140, 70], adv: _t('Arqueros a caballo al precio de arqueros y ejércitos un 30 % más rápidos en llanuras. Murallas y obras de piedra un 30 % más caras.'), diff: _t('Se suman a los 8 reinos como un reino más, con 4 provincias propias lejos de las demás capitales.'), artF: 'centauro', artR: 'marcas' },
-  triton: { name: _t('Reino de Nerath'), race: 'triton', people: _t('Tritones de Nerath'), rgb: [220, 100, 90], adv: _t('Cruzan el mar nadando desde cualquier costa, sin barcos ni Embarque, más rápido que cualquier nave. +25 % de oro en provincias costeras. En tierra marchan un 15 % más lento, −20 % de ataque tierra adentro y −30 % de hierro. Su capital está hundida en un arrecife en medio del mar: solo se llega por agua.'), diff: _t('Se suman a los 8 reinos como un reino más, con 4 provincias propias lejos de las demás capitales.'), artF: 'triton', artR: 'myrr' },
+  triton: { name: _t('Reino de Nerath'), race: 'triton', people: _t('Tritones de Nerath'), rgb: [220, 100, 90], adv: _t('Cruzan el mar nadando desde cualquier costa, sin barcos ni Embarque, más rápido que cualquier nave, y entran y salen del agua sin perder tiempo. +25 % de oro en provincias costeras. En tierra marchan un 45 % más lento, −20 % de ataque tierra adentro y −30 % de hierro. Sus provincias en tierra firme dan un 30 % menos de prestigio. Su capital está hundida en un arrecife en medio del mar: solo se llega por agua, y hay más arrecifes repartidos por el mar para conquistar.'), diff: _t('Se suman a los 8 reinos como un reino más, con 4 provincias propias lejos de las demás capitales.'), artF: 'triton', artR: 'myrr' },
   gigante: { name: _t('Jarls de Hrimgard'), race: 'gigante', people: _t('Gigantes de Escarcha'), rgb: [120, 170, 210], adv: _t('Tropas +50 % de ataque y defensa. Tope de tropas al 60 %, reclutan un 30 % más lento y marchan un 20 % más lento. Lo que conquistan se vuelve tierra helada: defensa ×1,2 y frena a los demás, no a ellos.'), diff: _t('Se suman a los 8 reinos como un reino más, con 4 provincias propias lejos de las demás capitales.'), artF: 'gigante', artR: 'durn' },
 };
 // Pueblos publicados: solo los que ya tienen su arte propio (Emiliano 2026-12-12: "solo los trolls"). Los demás siguen definidos para partidas guardadas y se suman a medida que llegue su arte.
@@ -123,6 +123,8 @@ const U = {
   lev: { n: _t('Leviatán'), atk: 13, def: 13, cost: { madera: 90, hierro: 45, oro: 60 }, strong: 'nav', weak: 'gal', time: 32, spd: 1.5, cap: 4, special: true, d: _t('Buque insignia colosal: lleva 4 tropas. Solo en el superastillero de la capital.') },
   nav: { n: _t('Carracas'), atk: 7, def: 8, cost: { madera: 42, hierro: 22, oro: 24 }, strong: 'gal', weak: 'arq', time: 16, spd: 1.7, cap: 2, d: _t('Nave pesada y lenta. Necesita astillero de nivel 2.') },
 };
+const TRITON_DRY = 0.3; // parte del prestigio que pierden las provincias en tierra de los tritones
+const TRITON_LAND = 0.55; // en tierra, bastante lentos (Emiliano 2026-12-21)
 const TRITON_SPD = 3.4; // tritones nadando: más rápidos que cualquier barco (Emiliano 2026-12-14)
 const EMB_SPD = 1.0; // tropas embarcadas sin barcos (investigación Embarque): menos de la mitad que un transporte
 
@@ -169,7 +171,10 @@ const seedWithLayout = (rnd, type) => WRAP_L + Math.floor(rnd * 2e5) * 8 + Math.
 // La marca va en la semilla (un tramo que ninguna partida anterior usa), así guardados y multijugador recuperan el mismo mapa.
 const REEF_L = WRAP_L + 2e5 * 8, REEF_N = 17700;
 const isReefSeed = s => ((s >>> 0) & 0x3fffffff) >= REEF_L;
-const reefSeed = s => { if (isReefSeed(s)) return s >>> 0; const l = (s >>> 0) & 0x3fffffff; return (((s >>> 0) & (HUGE_BIT | MIX_BIT)) | (REEF_L + (Math.floor((l >= 1e9 ? l - 1e9 : l) / 8) % REEF_N) * 8 + Math.max(0, WORLD_TYPES.indexOf(layoutOf(s))))) >>> 0; };
+// Más arrecifes sueltos por el mar (Emiliano 2026-12-21): el tramo ya está lleno, así que la marca es no llevar MIX_BIT (las de v206 siempre lo llevan
+// y conservan su mapa con un solo arrecife); los reinos salen igual en lugares al azar.
+const manyReefs = s => isReefSeed(s) && !((s >>> 0) & MIX_BIT);
+const reefSeed = s => { if (isReefSeed(s)) return s >>> 0; const l = (s >>> 0) & 0x3fffffff; return (((s >>> 0) & HUGE_BIT) | (REEF_L + (Math.floor((l >= 1e9 ? l - 1e9 : l) / 8) % REEF_N) * 8 + Math.max(0, WORLD_TYPES.indexOf(layoutOf(s))))) >>> 0; };
 const isReef = id => id >= 0 && id < SEEDS.length && SEEDS[id][3] === 'arrecife';
 const WORLD_PICK = WORLD_TYPES.filter(t => t !== 'globo'); // 'globo' quedó solo para las partidas que se crearon con él
 const HS = { thalyr: 0, eldwen: 0, aldric: 0, varn: 0, khardun: 0, durnhal: 0, myrr: 0, saltmar: 0, umbral: 0 };
@@ -330,7 +335,7 @@ function landVal(x, y) {
   }
   return m;
 }
-let LANDCOMP = null, REEF = null;
+let LANDCOMP = null, REEF = null, REEFS = []; // REEF: el de los tritones; REEFS: ese y los sueltos
 // busca el punto de mar más lejano a toda costa y levanta ahí el arrecife: 4 provincias en cruz, todas con salida a mar abierto
 function placeReef(land) {
   const S = 6, w = Math.floor(GW / S), h = Math.floor(GH / S), at = (x, y) => land[y * S * GW + x * S], shore = [];
@@ -343,10 +348,25 @@ function placeReef(land) {
   } };
   scan(my); if (Math.sqrt(best) * S / RS < 230) { best = 0; scan(m); }
   const r = Math.min(150, Math.sqrt(best) * S / RS - 50); if (r < 90) return null; // sin lugar: los tritones empiezan en la costa, como antes
-  const X = (bx * S + 0.5) / RS, Y = (by * S + 0.5) / RS, R = { x: X, y: Y, r }, q = mulberry32(WSEED + 31), a0 = q() * 1.57;
-  for (let y = Math.max(0, Math.floor((Y - r * 1.1) * RS)); y <= Math.min(GH - 1, (Y + r * 1.1) * RS); y++) for (let x = Math.max(0, Math.floor((X - r * 1.1) * RS)); x <= Math.min(GW - 1, (X + r * 1.1) * RS); x++) if (reefEdge(R, (x + 0.5) / RS, (y + 0.5) / RS) > 0) land[y * GW + x] = 1;
-  if (!SEEDS.some(s => s[3] === 'arrecife')) for (let i = 0; i < 4; i++) { const a = a0 + i * 1.571; SEEDS.push([null, Math.round(X + Math.cos(a) * r * 0.55), Math.round(Y + Math.sin(a) * r * 0.55), 'arrecife', 'neutral', 0, 0, 0, 0, 0, 0, null]); }
+  const X = (bx * S + 0.5) / RS, Y = (by * S + 0.5) / RS, R = { x: X, y: Y, r, n: 4 }, q = mulberry32(WSEED + 31), a0 = q() * 1.57;
+  R.a = a0; REEFS = [R];
+  // arrecifes sueltos: de 1 o 2 provincias, neutrales, en lugares al azar lejos de las costas y entre sí; cuántos depende de la partida
+  if (manyReefs(WSEED)) { const want = Math.round((5 + q() * 5) * MS * MS), wx = v => WRAP && v > W / 2 ? W - v : v;
+    for (let t = 0; t < 500 && REEFS.length <= want; t++) {
+      const n = q() < 0.35 ? 2 : 1, rr = n === 2 ? 84 + q() * 10 : 56 + q() * 12, cx = m + Math.floor(q() * (w - 2 * m)), cy = my + Math.floor(q() * (h - 2 * my)), px = (cx * S + 0.5) / RS, py = (cy * S + 0.5) / RS, a = q() * 3.14;
+      if (at(cx, cy) || REEFS.some(o => Math.hypot(wx(Math.abs(o.x - px)), o.y - py) < o.r + rr + 70)) continue;
+      const lim = ((rr + 40) * RS / S) ** 2; let ok = true;
+      for (let i = 0; i < shore.length; i += 2) { let dx = Math.abs(shore[i] - cx); if (WRAP && dx > w / 2) dx = w - dx; if (dx * dx + (shore[i + 1] - cy) ** 2 < lim) { ok = false; break; } }
+      if (ok) REEFS.push({ x: px, y: py, r: rr, n, a });
+    } }
+  const fresh = !SEEDS.some(s => s[3] === 'arrecife');
+  for (const o of REEFS) markReef(land, o, fresh);
   return R;
+}
+function markReef(land, R, fresh) {
+  const { x: X, y: Y, r, a: a0, n } = R;
+  for (let y = Math.max(0, Math.floor((Y - r * 1.1) * RS)); y <= Math.min(GH - 1, (Y + r * 1.1) * RS); y++) for (let x = Math.max(0, Math.floor((X - r * 1.1) * RS)); x <= Math.min(GW - 1, (X + r * 1.1) * RS); x++) if (reefEdge(R, (x + 0.5) / RS, (y + 0.5) / RS) > 0) land[y * GW + x] = 1;
+  if (fresh) for (let i = 0; i < n; i++) { const a = a0 + i * 6.284 / n, k = n === 1 ? 0 : n === 2 ? 0.48 : 0.55; SEEDS.push([null, Math.round(X + Math.cos(a) * r * k), Math.round(Y + Math.sin(a) * r * k), 'arrecife', 'neutral', 0, 0, 0, 0, 0, 0, null]); }
 }
 // cuánto falta hasta el borde del arrecife (positivo adentro), con contorno irregular
 const reefEdge = (R, x, y) => { const dx = x - R.x, dy = y - R.y; return R.r * (0.9 + (vnoise(x / 42 + 8, y / 42 + 3) - 0.5) * 0.36) - Math.hypot(dx, dy); };
@@ -398,7 +418,7 @@ function landMask() {
     const v = (cv[i] * (1 - fx) + cv[i + 1] * fx) * (1 - fy) + (cv[i + cw] * (1 - fx) + cv[i + cw + 1] * fx) * fy;
     if (v > 0) land[py * GW + px] = 1;
   } }
-  REEF = isReefSeed(WSEED) ? placeReef(land) : null;
+  REEFS = []; REEF = isReefSeed(WSEED) ? placeReef(land) : null;
   let nc = 0; const st = [];
   for (let i = 0; i < GW * GH; i++) if (land[i] && lab[i] < 0) {
     lab[i] = nc; st.push(i);
@@ -720,7 +740,7 @@ function spawnPueblo(f) {
   if (!cand.length) cand = state.provs.filter(p => free(p) && (!tri || p.coast) && room(p) >= 2);
   if (!cand.length) cand = state.provs.filter(p => free(p) && (!tri || p.coast));
   if (!cand.length) cand = state.provs.filter(p => p.owner === 'neutral' && land(p.id) && !p.capital && (!tri || p.coast));
-  const reef = tri ? state.provs.filter(p => isReef(p.id) && p.owner === 'neutral') : [];
+  const reef = tri ? state.provs.filter(p => isReef(p.id) && p.owner === 'neutral' && Math.hypot(p.x - REEF.x, p.y - REEF.y) < REEF.r) : []; // solo el arrecife grande
   if (!cand.length && !reef.length) return false;
   cand.sort((a, b) => score(b) - score(a)); const cap = reef.length ? reef[Math.floor(rng() * reef.length)] : cand[Math.floor(rng() * Math.min(3, cand.length))];
   const mine = [cap.id];
@@ -1354,7 +1374,7 @@ function applyDamage(list, lost, sea = false) {
   }
   return tot * fr; // bajas causadas
 }
-const armySpeed = a => { const ks = LANDU.filter(k => a.u[k] > 0.01); return (ks.length ? Math.min(...ks.map(k => U[k].spd), 1.7) : 1) * (a.eng ? 0.8 : 1) * (RACE(a.f) === 'hada' ? 1.2 : RACE(a.f) === 'gigante' && !has(a.f, 'u_giav') ? 0.8 : RACE(a.f) === 'triton' ? 0.85 : 1); };
+const armySpeed = a => { const ks = LANDU.filter(k => a.u[k] > 0.01); return (ks.length ? Math.min(...ks.map(k => U[k].spd), 1.7) : 1) * (a.eng ? 0.8 : 1) * (RACE(a.f) === 'hada' ? 1.2 : RACE(a.f) === 'gigante' && !has(a.f, 'u_giav') ? 0.8 : RACE(a.f) === 'triton' ? TRITON_LAND : 1); };
 // exploradoras aladas de las hadas: si marchan solas, bosques y montañas no las frenan
 const terSpd = (a, B) => { const s = B.terrain === 'nieve' && RACE(a.f) === 'gigante' ? 1 : TER[B.terrain].spd; if (B.terrain === 'llanura' && RACE(a.f) === 'centauro') return s * 1.3; return s < 1 && RACE(a.f) === 'hada' && a.u.exp > 0.01 && LANDU.every(k => k === 'exp' || !(a.u[k] > 0.01)) ? 1 : s; };
 function seaSpeed(a) {
@@ -1431,7 +1451,7 @@ function stepOrders() {
 const embCost = (n, up) => up ? { grano: Math.ceil(3 * n), madera: Math.ceil(1.5 * n), oro: Math.ceil(1 * n) } : { grano: Math.ceil(1.5 * n), oro: Math.ceil(0.5 * n) };
 const embTime = (n, up) => (up ? 3 : 2) + (up ? 0.15 : 0.1) * n;
 function needsPrep(a) {
-  if (a.at === null || !a.path.length || landN(a.u) < 0.5) return null;
+  if (a.at === null || !a.path.length || landN(a.u) < 0.5 || RACE(a.f) === 'triton') return null; // los tritones entran y salen del agua sin preparación ni costo (Emiliano 2026-12-21)
   const here = P(a.at), nx = P(a.path[0]);
   if (!here.sea && nx.sea) return 'up';
   if (here.sea && !nx.sea) return 'down';
@@ -2566,7 +2586,7 @@ function aiNaval(f, mine, calm) {
       if (!going.length || state.time - N.t > 48) {
         const pw = here.reduce((s, a) => s + pow(a), 0), n = here.reduce((s, a) => s + landN(a.u), 0);
         if (!here.length || pw < needOf(T) * 0.9) { delete nav[f]; N = null; }
-        else if (afford(fs.res, embCost(n, true))) {
+        else if (RACE(f) === 'triton' || afford(fs.res, embCost(n, true))) {
           here.sort((a, b) => count(b.u) - count(a.u)); const A = here[0];
           for (const b of here.slice(1)) if (count(A.u) + count(b.u) <= armySize(f)) { mixXp(A, b); for (const k of UT) { A.u[k] += b.u[k]; b.u[k] = 0; } }
           state.armies = state.armies.filter(a => a.f !== f || count(a.u) > 0);
@@ -2673,12 +2693,14 @@ function aiArmies(f) {
 // Prestigio: lo que da puesto en el ranking y decide la partida desde el día 300
 function prestige(f) {
   if (!state.factions[f] || !state.factions[f].alive) return 0;
-  let v = 0;
-  for (const p of state.provs) if (p.owner === f) {
+  let v = 0, dry = 0; const tri = RACE(f) === 'triton';
+  for (const p of state.provs) if (p.owner === f) { const v0 = v;
     v += 10 + (p.city ? 12 : 0) + (isCity(p) && has(f, 'u_coro') ? 3 : 0) + (p.capital ? 25 : 0) + (p.id === VALCORONA ? 40 : 0) + (p.ruin ? 8 : 0);
     v += (p.pop || 0) * 0.8 + 60 * WONDERS.filter(k => p.b[k]).length + 30 * ((p.b.supermuro || 0) + (p.b.supercuartel || 0) + (p.b.superastillero || 0));
     v += 3 * ((p.b.prod || 0) + (p.b.mercado || 0) + (p.b.muro || 0) + (p.b.puerto || 0));
+    if (tri && p.terrain !== 'arrecife') dry += v - v0;
   }
+  v -= dry * TRITON_DRY; // la tierra firme les da menos prestigio: nadando ocupan costas muy rápido y ganaban casi una de cada tres partidas
   v += 10 * Object.keys(state.factions[f].tech || {}).length;
   v += strength(f) / 8;
   if (state.opt && state.opt.esc) v += ESC_CAP * Math.max(0, capsHeld(f) - 1); // escaramuza: cada capital ajena vale mucho
