@@ -1,7 +1,9 @@
 // Valdmora: avisos de Paddle (v202, Emiliano 2026-12-21). Paddle llama a esta función cuando se paga algo.
 // - transaction.completed: acredita los paquetes de créditos (price.custom_data.creditos × cantidad) y los pagos de Corona.
 // - subscription.*: guarda el estado de la membresía Corona (activa, atrasada, cancelada) y hasta cuándo dura.
-// Secreto: PADDLE_WEBHOOK_SECRET (la "secret key" del destino de notificaciones en Paddle > Notifications).
+// Secretos (la "secret key" de cada destino en Paddle > Notifications):
+//   PADDLE_WEBHOOK_SECRET_LIVE = cuenta real (vendors.paddle.com): acredita a cualquier jugador.
+//   PADDLE_WEBHOOK_SECRET      = sandbox (pruebas): solo acredita a admins, porque en sandbox se paga con tarjetas de prueba.
 // Desplegar sin verificación de JWT (Paddle no manda token de Supabase): verify_jwt = false.
 // El id del jugador viaja en custom_data.user_id (lo pone el juego al abrir el checkout).
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -25,12 +27,19 @@ const planOf = (cycle: any) => (cycle && cycle.interval === "year" ? "anio" : "m
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "metodo" }, 405);
-  const secret = Deno.env.get("PADDLE_WEBHOOK_SECRET");
-  if (!secret) return json({ error: "falta_PADDLE_WEBHOOK_SECRET" }, 503);
+  const live = Deno.env.get("PADDLE_WEBHOOK_SECRET_LIVE"), sandbox = Deno.env.get("PADDLE_WEBHOOK_SECRET");
+  if (!live && !sandbox) return json({ error: "falta_PADDLE_WEBHOOK_SECRET" }, 503);
   const body = await req.text();
-  if (!(await signed(req, body, secret))) return json({ error: "firma" }, 401);
+  const isLive = !!live && (await signed(req, body, live));
+  if (!isLive && !(sandbox && (await signed(req, body, sandbox)))) return json({ error: "firma" }, 401);
   const ev = JSON.parse(body), d = ev.data || {}, type: string = ev.event_type || "";
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  // aviso de sandbox: solo vale para admins (nadie puede sacar créditos gratis con tarjetas de prueba)
+  const allowed = async (u: string | null) => {
+    if (isLive || !u) return true;
+    const { data: a } = await db.from("admins").select("user_id").eq("user_id", u).maybeSingle();
+    return !!a;
+  };
   try {
     if (type === "transaction.completed") {
       let user = d.custom_data && UUID.test(d.custom_data.user_id || "") ? d.custom_data.user_id : null;
@@ -39,6 +48,7 @@ Deno.serve(async (req) => {
         user = s?.user_id || null;
       }
       if (!user) return json({ ok: true, skip: "sin_usuario" }); // 200 para que Paddle no reintente un aviso que nunca podremos usar
+      if (!(await allowed(user))) return json({ ok: true, skip: "sandbox_no_admin" });
       const out: unknown[] = [];
       for (const it of d.items || []) {
         const pr = it.price || {}, qty = Math.max(1, Number(it.quantity) || 1);
@@ -56,6 +66,11 @@ Deno.serve(async (req) => {
     }
     if (type.startsWith("subscription.")) {
       const user = d.custom_data && UUID.test(d.custom_data.user_id || "") ? d.custom_data.user_id : null;
+      if (!isLive) { // sandbox: solo suscripciones de admins (por usuario o por la suscripción ya guardada)
+        let u = user;
+        if (!u) { const { data: s } = await db.from("subscriptions").select("user_id").eq("sub_id", d.id).maybeSingle(); u = s?.user_id || null; }
+        if (!u || !(await allowed(u))) return json({ ok: true, skip: "sandbox_no_admin" });
+      }
       const cycle = d.billing_cycle || d.items?.[0]?.price?.billing_cycle;
       // cancelada: se termina ya (Paddle avisa "canceled" recién al final del período si se canceló a fin de mes)
       const ends = d.status === "canceled" ? (d.canceled_at || new Date().toISOString()) : (d.current_billing_period?.ends_at || null);

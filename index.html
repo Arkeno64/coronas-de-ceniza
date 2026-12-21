@@ -9983,19 +9983,22 @@ function showMetrics(days) {
 // acredita los créditos y la membresía Corona; aquí solo se abre el checkout y se vuelve a leer la billetera.
 // Para pasar a cobros reales: env 'production', el token del lado cliente del catálogo real y sus ids de precios.
 const PAY = {
-  env: 'sandbox',
-  token: 'test_f44f11372a6707cf2b64fa906b5', // token público de Paddle.js (sandbox); no es secreto
+  env: 'production',
+  // open: false = solo admins ven la compra. Pasar a true cuando Paddle apruebe la cuenta y el sitio (verificación + website approval).
+  open: false,
+  token: 'live_585f28ac7b214bf965ab3a82df0', // token público de Paddle.js (cuenta real); no es secreto
   packs: [
-    { id: 'pri_01macj3qqgcfz7a9h5nj6pa4j2', cr: 100, usd: '0.99' },
-    { id: 'pri_01macj3wq98fxg0e7wsxbmka9z', cr: 250, usd: '2.49' },
-    { id: 'pri_01machvz3tfgfae8vcede01z6w', cr: 500, usd: '4.99' },
-    { id: 'pri_01machwbjqdvbwncazdnq05w8w', cr: 1100, usd: '9.99', tag: '+10 %' },
-    { id: 'pri_01machwgt3kmqpjj90xcxndp2y', cr: 2400, usd: '19.99', tag: '+20 %' },
+    { id: 'pri_01mad236g285kqsd7d0wcmjr6m', cr: 100, usd: '0.99' },
+    { id: 'pri_01mad23mbpvh58qh8kkvm3r9aw', cr: 250, usd: '2.49' },
+    { id: 'pri_01mad23pexvqts0ayvkk2r3qb6', cr: 500, usd: '4.99' },
+    { id: 'pri_01mad23rj4rykqv67egejv79kk', cr: 1100, usd: '9.99', tag: '+10 %' },
+    { id: 'pri_01mad23tmxrct8fb0dzzn1z01m', cr: 2400, usd: '19.99', tag: '+20 %' },
   ],
-  corona: { mes: { id: 'pri_01machy0x1d673mhmxzd4sp2b6', usd: '2.99' }, anio: { id: 'pri_01machy5hn000av5c639azb4nj', usd: '24.99' } },
+  corona: { mes: { id: 'pri_01mad28d60p73w163xdxnh4sht', usd: '2.99' }, anio: { id: 'pri_01mad28yywr4wmcer6c61n11hx', usd: '24.99' } },
+  // catálogo de pruebas (sandbox-vendors.paddle.com), por si hay que volver a probar: env 'sandbox', token test_f44f11372a6707cf2b64fa906b5
 };
-// en sandbox (pagos de prueba) solo lo ven las cuentas admin; en producción, todos los que tienen cuenta
-const payOn = () => !!(window.ONLINE && window.ONLINE.user && (PAY.env === 'production' || window.ONLINE.admin));
+// mientras open es false (o en sandbox) solo lo ven las cuentas admin; abierto, todos los que tienen cuenta
+const payOn = () => !!(window.ONLINE && window.ONLINE.user && ((PAY.env === 'production' && PAY.open) || window.ONLINE.admin));
 let paddleP = null, payWait = null;
 function paddleReady() {
   if (paddleP) return paddleP;
