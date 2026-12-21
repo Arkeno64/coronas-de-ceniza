@@ -19,7 +19,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://valdmora.com/jogo/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://valdmora.com/game/"/>
   </url>
-  <url><loc>https://valdmora.com/privacidad.html</loc><lastmod>2026-12-13</lastmod></url>
-  <url><loc>https://valdmora.com/terminos.html</loc><lastmod>2026-12-21</lastmod></url>
-  <url><loc>https://valdmora.com/reembolsos.html</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://valdmora.com/pricing</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://valdmora.com/terms</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://valdmora.com/privacy</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://valdmora.com/refunds</loc><lastmod>2026-12-21</lastmod></url>
 </urlset>
