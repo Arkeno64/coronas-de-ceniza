@@ -9931,6 +9931,8 @@ function add3dBtns() {
 // Solo para cuentas con acceso al 3D. El 3D vive en un iframe (/ver3d/?embed) que lee la partida en vivo de esta ventana
 // y manda los clics a click3d / rclick3d; los paneles, la barra y las órdenes son los mismos del juego.
 const V3D = { on: false, fr: null, seed: null };
+// por ahora (Emiliano 2026-12-21) jugar en 3D es solo para su cuenta (la única admin); «Ver en 3D» del menú sigue para la lista beta3d
+const PLAY3D = () => !!(CAN3D && window.ONLINE && window.ONLINE.admin);
 const v3dWin = () => { try { return V3D.fr && V3D.fr.contentWindow && V3D.fr.contentWindow.MAP3D ? V3D.fr.contentWindow : null; } catch (e) { return null; } };
 const armyById = id => id == null ? null : state.armies.find(a => a.id === id) || null;
 // lo que el 3D lee de la partida (state y la selección son «let»: no están en window)
@@ -9939,7 +9941,7 @@ window.V3DAPI = { get state() { return state; }, get selArmy() { return selArmy;
 window.click3d = (wx, wy, aid, shift) => { clickAt(wx, wy, armyById(aid), shift); lastInput = performance.now(); };
 window.rclick3d = (wx, wy, aid, shift) => { orderAt(wx, wy, armyById(aid), shift); lastInput = performance.now(); };
 function v3dSet(on) {
-  if (on && (!CAN3D || NET)) return;
+  if (on && (!PLAY3D() || NET)) return;
   V3D.on = !!on; document.body.classList.toggle('v3d', V3D.on); const b = document.getElementById('z3d'); if (b) b.classList.toggle('on', V3D.on);
   if (!V3D.on) { if (V3D.fr) V3D.fr.hidden = true; needFrame = true; return; }
   if (V3D.fr && V3D.seed !== state.seed) { V3D.fr.remove(); V3D.fr = null; }
@@ -9949,7 +9951,7 @@ function v3dSet(on) {
 }
 function add3dToggle() {
   const g = document.querySelector('.zoomgrp'); if (!g) return; let b = document.getElementById('z3d');
-  if (!CAN3D || NET) { if (b) b.hidden = true; if (V3D.on) v3dSet(false); return; }
+  if (!PLAY3D() || NET) { if (b) b.hidden = true; if (V3D.on) v3dSet(false); return; }
   if (!b) { b = document.createElement('button'); b.id = 'z3d'; b.title = 'Jugar en 3D (prueba)'; b.setAttribute('aria-label', 'Jugar en 3D'); b.textContent = '3D'; g.appendChild(b); b.addEventListener('click', () => { SND.play('click'); v3dSet(!V3D.on); }); }
   b.hidden = false;
 }
