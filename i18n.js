@@ -1722,6 +1722,7 @@ window.I18N_DICT = {
 "<p class=\"hint\">No se pudo cargar el ranking global.</p>": ["<p class=\"hint\">Couldn't load the global ranking.</p>", "<p class=\"hint\">Não foi possível carregar o ranking global.</p>"],
 "<p class=\"hint\">Todavía no hay partidas terminadas. ¡Sé el primero!</p>": ["<p class=\"hint\">No finished games yet. Be the first!</p>", "<p class=\"hint\">Ainda não há partidas terminadas. Seja o primeiro!</p>"],
 " en el ranking.": [" in the ranking.", " no ranking."],
+"Mostrar jugadores con 0 puntos": ["Show players with 0 points", "Mostrar jogadores com 0 pontos"],
 " Todavía no apareces: termina una partida con tu cuenta.": [" You don't appear yet: finish a game with your account.", " Você ainda não aparece: termine uma partida com sua conta."],
 " Vas <b>": [" You're <b>", " Você está em <b>"],
 " Entra con tu cuenta para aparecer.": [" Sign in with your account to appear.", " Entre com sua conta para aparecer."],
