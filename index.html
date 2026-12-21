@@ -77,6 +77,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .frame::before{left:-4px}.frame::after{right:-4px}
 .stage{position:relative;height:100%;width:100%;overflow:hidden;background:#a3b8ad}
 #map{position:absolute;inset:0;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+#v3dFr{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#1d1610}#v3dFr[hidden]{display:none}body.v3d #map{visibility:hidden}#z3d{font-weight:800;font-size:12px;letter-spacing:.5px}#z3d.on{background:#c9a24a;color:#1d1610}
 /* barra superior */
 .topbar{position:absolute;left:0;right:0;top:0;display:flex;align-items:stretch;gap:10px;padding:8px max(10px,env(safe-area-inset-right,0px)) 0 max(10px,env(safe-area-inset-left,0px));pointer-events:none;z-index:5}
 .topbar>*{pointer-events:auto}
@@ -8639,8 +8640,12 @@ const groupArmies = () => state.armies.filter(x => x.f === state.player && selGr
 const isSel = a => a.id === selArmy || selGroup.includes(a.id);
 function click(sx, sy, shift = false) {
   if (!playing || state.over) return;
-  const a = armyAtScreen(sx, sy);
-  const [wx, wy] = toWorld(sx, sy), id = mineSelected() ? placeAt(wx, wy) : provAt(wx, wy);
+  const [wx, wy] = toWorld(sx, sy); clickAt(wx, wy, armyAtScreen(sx, sy), shift);
+}
+// el clic ya pasado a coordenadas del mapa (lo usa también la vista 3D)
+function clickAt(wx, wy, a, shift = false) {
+  if (!playing || state.over) return;
+  const id = mineSelected() ? placeAt(wx, wy) : provAt(wx, wy);
   const mineSel = state.armies.find(x => x.id === selArmy && x.f === state.player);
   if (a && a.f === state.player && !(mineSel && a.id === mineSel.id) && !selGroup.includes(a.id)) { selArmy = a.id; selGroup = []; pendingWar = null; renderPanel(); return; }
   if (a && mineSel && (a.id === mineSel.id || selGroup.includes(a.id)) && !selGroup.length) { selArmy = -1; renderPanel(); return; }
@@ -8688,6 +8693,13 @@ function sendTo(army, dest, chain = false) {
   else if (army.at !== null && !army.path.length) toast(`El ejército ya está en ${q.name}.`);
   else { toast(`En marcha hacia ${q.name} · llega en ${fmtH(etaOf(army))}`, 'me'); SND.play(q.sea || q.owner === state.player ? 'march' : 'attack'); selArmy = -1; selGroup = []; previewPath = null; }
   previewDest = -2; renderPanel();
+}
+// clic derecho con un ejército tuyo elegido: marchar hacia ahí (2D y 3D)
+function orderAt(wx, wy, a, shift = false) {
+  const mineSel = state && state.armies.find(x => x.id === selArmy && x.f === state.player);
+  if (!playing || state.over || !mineSel) return;
+  const dest = a ? (a.at !== null ? a.at : a.to) : placeAt(wx, wy);
+  if (dest >= 0) { if (selGroup.length) sendGroup(dest, shift || chainMode); else sendTo(mineSel, dest, shift || chainMode); }
 }
 cv.addEventListener('contextmenu', e => {
   e.preventDefault();
@@ -9912,7 +9924,7 @@ let CAN3D = null, CAN3D_U = null;
 function add3dBtns() {
   const nav = document.querySelector('#mainMenu .mmmore'), O = window.ONLINE;
   if (!nav || !O || !O.user || !O.sb) return;
-  if (CAN3D_U !== O.user.id) { CAN3D_U = O.user.id; CAN3D = null; O.sb.rpc('can_3d').then(r => { CAN3D = !r.error && r.data === true; add3dBtns(); }, () => { CAN3D = false; }); return; }
+  if (CAN3D_U !== O.user.id) { CAN3D_U = O.user.id; CAN3D = null; O.sb.rpc('can_3d').then(r => { CAN3D = !r.error && r.data === true; add3dBtns(); add3dToggle(); }, () => { CAN3D = false; }); return; }
   if (!CAN3D) return;
   const mk = (id, label, title, fn) => { if (nav.querySelector('#' + id)) return; const b = document.createElement('button'); b.className = 'mmbtn mini'; b.id = id; b.title = title;
     b.innerHTML = `<b>${label}</b>`; nav.insertBefore(b, nav.querySelector('#cfgBtn') || null);
@@ -9922,8 +9934,41 @@ function add3dBtns() {
     if (!load()) { alert('Primero empezá o continuá una partida: el mapa 3D muestra tu partida guardada en este navegador.'); return; }
     window.open('/ver3d/?partida', '_blank');
   });
+  add3dToggle();
   if (O.admin) mk('acc3dBtn', 'Acceso 3D', 'Quién puede ver el mapa 3D', () => show3dAccess());
 }
+// ---------- Jugar en 3D (Emiliano 2026-12-21: «centrémonos en que el 3D sea jugable»): el mapa 3D reemplaza al 2D dentro de la partida ----------
+// Solo para cuentas con acceso al 3D. El 3D vive en un iframe (/ver3d/?embed) que lee la partida en vivo de esta ventana
+// y manda los clics a click3d / rclick3d; los paneles, la barra y las órdenes son los mismos del juego.
+const V3D = { on: false, fr: null, seed: null };
+// por ahora (Emiliano 2026-12-21) jugar en 3D es solo para su cuenta (la única admin); «Ver en 3D» del menú sigue para la lista beta3d
+const PLAY3D = () => !!(CAN3D && window.ONLINE && window.ONLINE.admin);
+const v3dWin = () => { try { return V3D.fr && V3D.fr.contentWindow && V3D.fr.contentWindow.MAP3D ? V3D.fr.contentWindow : null; } catch (e) { return null; } };
+const armyById = id => id == null ? null : state.armies.find(a => a.id === id) || null;
+// lo que el 3D lee de la partida (state y la selección son «let»: no están en window)
+window.V3DAPI = { get state() { return state; }, get selArmy() { return selArmy; }, get selProv() { return selProv; }, get selGroup() { return selGroup; }, F, dpos: a => dpos(a), seeArmy: a => seeArmy(a),
+  click3d: (wx, wy, aid, shift) => window.click3d(wx, wy, aid, shift), rclick3d: (wx, wy, aid, shift) => window.rclick3d(wx, wy, aid, shift) };
+window.click3d = (wx, wy, aid, shift) => { clickAt(wx, wy, armyById(aid), shift); lastInput = performance.now(); };
+window.rclick3d = (wx, wy, aid, shift) => { orderAt(wx, wy, armyById(aid), shift); lastInput = performance.now(); };
+function v3dSet(on) {
+  if (on && (!PLAY3D() || NET)) return;
+  V3D.on = !!on; document.body.classList.toggle('v3d', V3D.on); const b = document.getElementById('z3d'); if (b) b.classList.toggle('on', V3D.on);
+  if (!V3D.on) { if (V3D.fr) V3D.fr.hidden = true; needFrame = true; return; }
+  if (V3D.fr && V3D.seed !== state.seed) { V3D.fr.remove(); V3D.fr = null; }
+  if (!V3D.fr) { const f = document.createElement('iframe'); f.id = 'v3dFr'; f.title = 'Mapa 3D'; f.src = '/ver3d/?embed'; V3D.seed = state.seed; V3D.fr = f; cv.after(f);
+    f.addEventListener('load', () => { const t = setInterval(() => { const w = v3dWin(); if (!w || !w.document.getElementById('wait').hidden) return; clearInterval(t); const a = armyById(selArmy), p = a ? null : P(selProv >= 0 ? selProv : (state.provs.find(q => q.capital && q.owner === state.player) || {}).id); if (a) { const [x, y] = dpos(a); w.MAP3D.focus(x, y, 20); } else if (p) w.MAP3D.focus(p.x, p.y, 34); }, 300); }); }
+  V3D.fr.hidden = false; toast('Vista 3D: arrastrá para mover, clic derecho o Alt + arrastrar para girar, la rueda acerca. Clic derecho con un ejército elegido: marchar.', 'me', false, 9000);
+}
+function add3dToggle() {
+  const g = document.querySelector('.zoomgrp'); if (!g) return; let b = document.getElementById('z3d');
+  if (!PLAY3D() || NET) { if (b) b.hidden = true; if (V3D.on) v3dSet(false); return; }
+  if (!b) { b = document.createElement('button'); b.id = 'z3d'; b.title = 'Jugar en 3D (prueba)'; b.setAttribute('aria-label', 'Jugar en 3D'); b.textContent = '3D'; g.appendChild(b); b.addEventListener('click', () => { SND.play('click'); v3dSet(!V3D.on); }); }
+  b.hidden = false;
+}
+// los botones de zoom y el centrado del juego mueven la cámara del 3D cuando está puesto
+['zin', 'zout', 'zfit'].forEach(id => { const b = document.getElementById(id); if (b) b.addEventListener('click', e => { const w = V3D.on && v3dWin(); if (!w) return; e.stopImmediatePropagation(); const v = w.MAP3D.view;
+  if (id === 'zin') v.dist /= 1.5; else if (id === 'zout') v.dist *= 1.5; else { v.tx = 0; v.tz = 0; v.dist = 290; v.pitch = 1.05; } w.MAP3D.camUpdate(); }, true); });
+{ const co = centerOn; centerOn = (x, y) => { co(x, y); const w = V3D.on && v3dWin(); if (w) w.MAP3D.focus(x, y); }; }
 function show3dAccess() {
   const ov = subScreen('Acceso 3D', `<div class="metpage"><p class="hint">Estas cuentas ven «Ver en 3D» en el menú (los admins siempre lo ven). Escribí el apodo tal como aparece en el ranking.</p>
     <div class="acc3d"><input id="a3Nick" maxlength="24" placeholder="Apodo del jugador"><button class="btn" id="a3Add">Habilitar</button></div><p class="hint" id="a3Msg"></p><div id="a3List"><p class="hint">Cargando…</p></div></div>`, 'metscr');
@@ -10403,7 +10448,7 @@ function frameBody(now) {
   fogAcc += dt; if (fogAcc > 0.4 && playing) { fogAcc = 0; updateFog(); }
   updateDisp(dt);
   emitSmoke(dt);
-  const covered = menuCovers(); if (!covered) { APOS = null; render(); }
+  if (V3D.on && (V3D.seed !== state.seed || NET || !playing)) v3dSet(playing && !NET); const covered = menuCovers(); if (!covered && !V3D.on) { APOS = null; render(); }
   uiAcc += dt; if (uiAcc > 0.5) { uiAcc = 0; if (playing) { renderBar(); if (!panelPress && performance.now() - selScrollT > 1500) renderSel(); if (tab === 'reinos' || tab === 'ejercitos' || tab === 'investigacion' || tab === 'ranking' || tab === 'provincias') { if (!panelPress) renderDrawer(); } renderLog(); } }
   miniAcc += dt; if (miniAcc > 0.2 && !covered) { miniAcc = 0; renderMini(); }
   saveAcc += dt; if (saveAcc > 5 && playing) { saveAcc = 0; save(); }
