@@ -245,7 +245,7 @@
       if (window.KIT2_GLB) { const g0 = g; return glbParse(window.KIT2_GLB, g2 => { if (g2) for (const o of g2.scene.children) ASSET[o.name] = packObj(o); k3(); }); } k3();
       function after() {
       if (!window.LANCER_GLB) return done();
-      glbParse(window.LANCER_GLB, g2 => { if (g2) { g2.scene.updateMatrixWorld(true); LANCER = packObj(g2.scene); } done(); }); } });
+      glbParse(window.LANCER_GLB, g2 => { if (g2) { g2.scene.updateMatrixWorld(true); const L = {}; for (const o of g2.scene.children) if (/^lan_/.test(o.name)) L[o.name.slice(4)] = packObj(o); LANCER = Object.keys(L).length ? L : { aldric: packObj(g2.scene) }; } done(); }); } });   // un lancero propio por reino (soldados.glb)
   }
   // texturas reales del suelo (Poly Haven, CC0, que mandó Emiliano): un arreglo de capas de 512x512
   let TEXARR = null;
@@ -957,11 +957,11 @@
         const n = Math.max(3, Math.min(6, Math.ceil(count(a.u) / 3))), r3 = mulberry32(a.id * 7 + 1);
         if (!byF.has(a.f)) byF.set(a.f, []);
         for (let k = 0; k < n; k++) { const fx = gx + ((k % 3) - 1) * 0.5 / SC, fy = gy + (Math.floor(k / 3) - 0.5) * 0.6 / SC; byF.get(a.f).push([fx, fy, r3()]); } BAN.push(['g', a.f, gx - 0.75 / SC, gy - 0.45 / SC, Math.PI * 0.15]); (window.__arm = window.__arm || []).push({ f: a.f, x: (gx - NX / 2) * SC, z: (gy - NY / 2) * SC, y: hAt(gx, gy) }); }
-      const lanMats = f => LANCER.mats.map(m => { if (f === 'aldric') return m; const c = new THREE.Color(...F[f].rgb.map(v => v / 255));
-        if (['TelaAzul', 'Banderin'].includes(m.name)) { const q = m.clone(); q.map = null; q.color = c.clone().multiplyScalar(0.9); return q; }
-        if (m.name === 'Escudo') { const q = m.clone(); q.map = null; q.color = c.clone().multiplyScalar(0.75); return q; } return m; });
+      const lanMats = f => (LANCER[f] || LANCER.aldric).mats.map(m => { if (f === 'aldric' || LANCER[f]) return m; const c = new THREE.Color(...F[f].rgb.map(v => v / 255));
+        if (['TelaAzul', 'Banderin', 'TabardoAldric'].includes(m.name)) { const q = m.clone(); q.map = null; q.color = c.clone().multiplyScalar(0.9); return q; }
+        if (/^Escudo/.test(m.name)) { const q = m.clone(); q.map = null; q.color = c.clone().multiplyScalar(0.75); return q; } return m; });
       const LS = 0.3, m4b = new THREE.Matrix4(), qb = new THREE.Quaternion();
-      for (const [f, list] of byF) { const im = new THREE.InstancedMesh(LANCER.geo, lanMats(f), list.length);
+      for (const [f, list] of byF) { const im = new THREE.InstancedMesh((LANCER[f] || LANCER.aldric).geo, lanMats(f), list.length);
         list.forEach(([x, y, r], k) => { qb.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI * 0.15 + (r - 0.5) * 0.4); m4b.compose(new THREE.Vector3((x - NX / 2) * SC, hAt(x, y), (y - NY / 2) * SC), qb, new THREE.Vector3(LS, LS, LS)); im.setMatrixAt(k, m4b); });
         im.castShadow = true; im.receiveShadow = true; scene.add(im); groups.push(im); }
     } else {
