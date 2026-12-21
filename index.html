@@ -28,7 +28,7 @@
 <meta name="twitter:description" content="Choose a realm, conquer provinces and claim the Salt Throne. Free, no download.">
 <meta name="twitter:image" content="https://valdmora.com/img/valdmora-compartir.jpg">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://valdmora.com/#web","url":"https://valdmora.com/","name":"Valdmora","inLanguage":["en","es","pt-BR"],"publisher":{"@id":"https://valdmora.com/#yumio"}},{"@type":"Organization","@id":"https://valdmora.com/#yumio","name":"Yumio Games","url":"https://yumiodesign.com"},{"@type":["VideoGame","WebApplication"],"@id":"https://valdmora.com/#game","name":"Valdmora","url":"https://valdmora.com/","description":"Medieval fantasy grand strategy game in your browser: choose a realm, conquer provinces, forge alliances and claim the Salt Throne, in real time or turn-based, solo or with friends.","image":"https://valdmora.com/img/valdmora-compartir.jpg","screenshot":"https://valdmora.com/img/valdmora-partida.webp","inLanguage":["en","es","pt-BR"],"genre":["Strategy","Grand strategy","Medieval fantasy"],"gamePlatform":["Web browser","PC","Mobile"],"applicationCategory":"GameApplication","operatingSystem":"Web, Windows, macOS, Linux, Android, iOS","playMode":["SinglePlayer","MultiPlayer"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","availability":"https://schema.org/InStock"},"author":{"@id":"https://valdmora.com/#yumio"},"publisher":{"@id":"https://valdmora.com/#yumio"}}]}</script>
-<script src="i18n.js"></script><script>var VALD_VER="v200";</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
+<script src="i18n.js"></script><script>var VALD_VER="v204";</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
 window.PWA = (() => {
   let prompt = null;
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -314,10 +314,10 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #rail button{position:relative}#rail button.nudge::after{content:"";position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:50%;background:#f1c75b;box-shadow:0 0 6px #f1c75b}
 .pfilters,.pall{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}.pall span{font-size:12.5px;color:var(--parch-dim);flex:1 1 100%}
 .ghost.small.on{box-shadow:inset 0 0 0 1px var(--gold);color:var(--gold)}
-#mpBar{position:absolute;left:50%;transform:translateX(-50%);top:72px;z-index:7;display:flex;gap:10px;align-items:center;padding:6px 12px;font-size:13px;max-width:calc(100% - 24px);flex-wrap:wrap;justify-content:center}
+#mpBar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:7;display:flex;gap:10px;align-items:center;padding:6px 12px;font-size:13px;max-width:calc(100% - 24px);flex-wrap:wrap;justify-content:center}
 #mpBar .gbtn{margin-left:8px;padding:3px 12px}#mpBar .good{color:#8fc36a;font-weight:700}#mpBar .warn{color:#e0715a}
 .mpdots{display:flex;gap:5px;flex-wrap:wrap}.mpdot{font-size:11.5px;padding:1px 7px;border-radius:9px;background:rgba(0,0,0,.35);border-left:3px solid var(--fc);opacity:.6}.mpdot.on{opacity:1}.mpdot.me{box-shadow:inset 0 0 0 1px var(--gold)}.mpdot.done{color:#8fc36a}
-@media (max-width:700px){#mpBar{top:112px;font-size:12px}}
+@media (max-width:700px){#mpBar{font-size:12px}}
 .card.mp{max-width:860px}.mpcols{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media (max-width:700px){.mpcols{grid-template-columns:1fr}}
 .mpbox{background:rgba(0,0,0,.18);border:1px solid rgba(201,162,74,.25);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
 .mprow{display:flex;flex-direction:column;gap:3px;font-size:13px}.mprow span{color:var(--parch-dim)}.mprow select,.mprow input{background:#1d1812;color:var(--parch);border:1px solid var(--gold-dim);border-radius:4px;padding:6px 8px;font:inherit}
@@ -364,7 +364,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .mmbtn:focus::before,.mmbtn:hover::before{content:'❖';position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--gold);font-size:14px}
 .mmbtn:focus::after,.mmbtn:hover::after{content:'❖';position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--gold);font-size:14px}
 .langpick{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:999px;background:rgba(10,8,6,.55);border:1px solid rgba(233,211,162,.28);font:600 12px/1 ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif}.langpick::before{content:'';width:14px;height:14px;margin:0 4px 0 6px;opacity:.75;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e9d3a2' stroke-width='1.8'%3E%3Ccircle cx='12' cy='12' r='9.5'/%3E%3Cpath d='M2.5 12h19M12 2.5c2.8 3 2.8 16 0 19M12 2.5c-2.8 3-2.8 16 0 19'/%3E%3C/svg%3E")}.langpick .lp{appearance:none;border:0;background:transparent;color:#e9d3a2;opacity:.7;padding:6px 9px;border-radius:999px;cursor:pointer;font:inherit;letter-spacing:.04em}.langpick .lp:hover{opacity:1}.langpick .lp.on{background:#e9d3a2;color:#1d1610;opacity:1}.mmlang{margin-left:auto}.cfglang{margin:0 0 12px}
-.mmmeta .mmtab{width:auto;min-width:84px;padding-left:10px;padding-right:10px}.mmfoot{margin:2px 0 0;text-align:center;font-size:11px;opacity:.5}
+.mmfoot{margin:2px 0 0;text-align:center;font-size:11px;opacity:.5}
 .mainmenu #acctBox .acct{margin:0}.mainmenu #acctBox .acct.prof{padding:8px 10px}.mainmenu .mmbtn:focus{outline:none;box-shadow:0 0 0 1px var(--gold),0 0 14px rgba(232,192,106,.25)}
 .card.sub .subhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .drawerish h4{font-family:var(--f-title);font-weight:400;color:var(--gold);font-size:17px;margin:14px 0 6px}.drawerish h4:first-child{margin-top:0}
@@ -428,6 +428,9 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .ovmenu .mmtab svg{width:24px;height:24px;fill:#e9c77a;color:#e9c77a}
 .ovmenu .mmtab b{font-size:12px!important;letter-spacing:.06em;color:#e6dcc4}
 .ovmenu .mmtab:hover,.ovmenu .mmtab:focus{border-color:#e9c77a;background:linear-gradient(180deg,rgba(60,48,26,.95),rgba(24,20,12,.95))}
+/* v204: las fichas se ajustan al texto en los 3 idiomas (ACHIEVEMENTS, CONQUISTAS) */
+.ovmenu .mmmeta .mmtab{width:auto;min-width:84px;padding-left:10px;padding-right:10px}
+.ovmenu .mmmeta .mmtab b{white-space:nowrap;letter-spacing:.04em}
 .ovmenu .mmsys{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-top:4px}
 .ovmenu .mmsys .mmbtn.mini{min-width:0;width:auto;align-items:center;gap:6px;padding:4px 8px;border-radius:4px}
 .ovmenu .mmsys .mmbtn.mini svg{width:15px;height:15px;fill:#bfb299;color:#bfb299}
@@ -450,7 +453,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
  .ovmenu .card.mainmenu{padding:96px 18px calc(160px + env(safe-area-inset-bottom)) 30px;gap:22px} /* deja ver «Tus partidas» por encima de la firma y los escudos */
  .ovmenu .mmrail{left:14px}
  .ovmenu .mmlist .mmbtn,.ovmenu .mmhero{min-width:0;width:min(330px,calc(100vw - 60px))}.ovmenu .mmgames{width:calc(100vw - 48px)}
- .ovmenu .mmmeta{position:static;display:grid;grid-template-columns:repeat(4,1fr);width:calc(100vw - 48px);gap:6px}.ovmenu .mmtab{width:auto}.ovmenu .mmbtn.prime{margin-left:-10px;flex-wrap:wrap}
+ .ovmenu .mmmeta{position:static;display:grid;grid-template-columns:repeat(4,1fr);width:calc(100vw - 48px);gap:6px}.ovmenu .mmtab{width:auto}.ovmenu .mmmeta .mmtab{min-width:0;padding-left:3px;padding-right:3px}.ovmenu .mmmeta .mmtab b{font-size:clamp(8px,2.25vw,12px)!important;letter-spacing:.01em}
  .ovmenu .mmbtn small{white-space:normal}
  .ovmenu .mmstage{right:auto;top:auto;bottom:0;transform:none;width:125vh;height:69.8vh;left:calc(100vw - .88 * 125vh);-webkit-mask-image:linear-gradient(transparent,#000 18%);mask-image:linear-gradient(transparent,#000 18%)}
  .ovmenu .mmshade{background:linear-gradient(90deg,rgba(6,8,12,.82),rgba(6,8,12,.35)),linear-gradient(0deg,rgba(6,8,12,.6),transparent 40%)}
@@ -538,7 +541,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 @keyframes frEmber{50%{box-shadow:inset 0 0 0 2px #ffd29a,0 0 0 2.5px #3a1a10,0 0 16px rgba(255,90,20,.95)}}
 .avagrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}.avapick{display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 4px;border-radius:8px;border:1px solid var(--iron-3);background:var(--iron);color:var(--parch-dim);font-size:12px}.avapick .ava{width:46px;height:46px}.avapick.on,.avapick:hover{border-color:var(--gold);color:var(--gold)}
 .bggrid{display:flex;flex-wrap:wrap;gap:8px}.bgpick{width:34px;height:34px;border-radius:50%;border:2px solid rgba(0,0,0,.6);box-shadow:inset 0 0 0 1px rgba(255,230,170,.4)}.bgpick.on{outline:3px solid var(--gold);outline-offset:2px}
-.rkname{display:flex;align-items:center}.rkpage{max-width:560px}.rktabs{display:flex;gap:6px;margin:8px 0 10px}.rktabs .ghost{margin-left:0;padding:6px 14px;font-size:13px}.rktabs .on{border-color:var(--gold);color:var(--gold)}.rkgap td{text-align:center;color:var(--parch-dim);padding:0}.rkfoot{margin-top:8px}
+.rkname{display:flex;align-items:center}.rkpage{max-width:560px}.rktabs{display:flex;gap:6px;margin:8px 0 10px}.rktabs .ghost{margin-left:0;padding:6px 14px;font-size:13px}.rktabs .on{border-color:var(--gold);color:var(--gold)}.rkgap td{text-align:center;color:var(--parch-dim);padding:0}.rkfoot{margin-top:8px}.rkzero{display:inline-flex;align-items:center;gap:8px;margin:0 0 10px;font-size:13px;color:var(--parch-dim);cursor:pointer;user-select:none}.rkzero input{position:absolute;opacity:0;pointer-events:none}.rkzero i{position:relative;width:34px;height:18px;border-radius:9px;background:rgba(0,0,0,.35);border:1px solid rgba(217,164,65,.4);transition:background .15s}.rkzero i::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--parch-dim);transition:transform .15s,background .15s}.rkzero input:checked+i{background:rgba(217,164,65,.35)}.rkzero input:checked+i::after{transform:translateX(16px);background:var(--gold)}.rkzero input:focus-visible+i{outline:2px solid var(--gold)}
 @media (max-width:560px){.acct.prof{grid-template-columns:auto 1fr}.pbtns{grid-column:1/-1;flex-direction:row}}
 
 /* ===== v23: interfaz ilustrada (barra de recursos, astrolabio, escudo colgante) ===== */
@@ -3915,6 +3918,7 @@ function stepSim(playerAI = false, move = true) {
 // humans: { facción: { name, uid, team } } · opt: { mode: 'pvp'|'coop'|'teams', fog, hidden, turns }
 function newGameMP(humans, opt, me) {
   const fs = Object.keys(humans);
+  if (opt && opt.noAI) opt = { ...opt, outFix: BASE_FIDS.filter(f => !humans[f] && f !== 'umbral') }; // sin IA (Emiliano 2026-12-21): solo los jugadores y Umbral; el resto del mapa, neutral
   newGame(me && humans[me] ? me : fs[0], humans.umbral ? { ...(opt || {}), umbAwake: true } : opt, fs.filter(f => PUEBLOS[f] && !F_BASE[f])); // un jugador con pueblo juega con ese pueblo como reino nuevo
   state.log = [];
   state.humans = humans; state.opt.teams = {};
@@ -4605,10 +4609,12 @@ const ONLINE = (() => {
     const before = wallet ? wallet.credits : null; await loadWallet(); lastGain = wallet && before != null ? Math.max(0, wallet.credits - before) : 0;
   }
   // ranking global (Emiliano 2026-12-14: también desde el menú principal, con tu puesto aunque no estés arriba)
-  async function globalRankHtml(view, top) {
+  async function globalRankHtml(view, top, zeros) {
     top = top || 15;
-    const { data, error } = await sb.from(view || 'leaderboard').select('*').limit(top > 15 ? 1000 : 15);
+    let { data, error } = await sb.from(view || 'leaderboard').select('*').limit(top > 15 ? 1000 : 15);
     if (error) return _t('<p class="hint">No se pudo cargar el ranking global.</p>');
+    // Emiliano 2026-12-21: interruptor para ver también a los jugadores con 0 puntos (cuentas sin partidas terminadas)
+    if (zeros) { const r = await sb.from('profiles').select('id, name, avatar, avatar_bg').order('created_at').limit(1000); if (!r.error) { const has = new Set(data.map(x => x.user_id)); data = data.concat((r.data || []).filter(p => !has.has(p.id)).map(p => ({ user_id: p.id, name: p.name, avatar: p.avatar, avatar_bg: p.avatar_bg, score: 0, wins: 0, games: 0 }))); } }
     if (!data.length) return _t('<p class="hint">Todavía no hay partidas terminadas. ¡Sé el primero!</p>');
     const mine = user ? data.findIndex(x => x.user_id === user.id) : -1;
     const rows = data.slice(0, top).map((x, i) => [x, i]); if (mine >= top) rows.push(null, [data[mine], mine]);
@@ -4676,7 +4682,7 @@ const ONLINE = (() => {
     get profile() { return profile; },
     nick, avaHtml, escH, guestNick,
     mpRankHtml: () => globalRankHtml('mp_leaderboard'),
-    rankPageHtml: view => globalRankHtml(view, 50),
+    rankPageHtml: (view, zeros) => globalRankHtml(view, 50, zeros),
   };
 })();
 window.ONLINE = ONLINE;
@@ -10130,14 +10136,16 @@ function subScreen(title, body, cls, back) {
   return ov;
 }
 // ranking global desde el menú (Emiliano 2026-12-14): pestañas Global y Multijugador, top 50 y tu puesto
+function rkZero() { try { return localStorage.getItem('valdmora-rk-zero') !== '0'; } catch (e) { return true; } }
 function showRanking() {
   const ov = subScreen(_t('Ranking'), `${_t("<div class=\"rkpage\"><p class=\"hint\">Cada partida terminada suma: <b>100 por victoria</b>, un punto por cada 10 de prestigio y uno por provincia al final.</p><div class=\"rktabs\"><button class=\"ghost small on\" data-v=\"leaderboard\">Global</button><button class=\"ghost small\" data-v=\"season_leaderboard\">Temporada de ")}${[_t("enero"),_t("febrero"),_t("marzo"),_t("abril"),_t("mayo"),_t("junio"),_t("julio"),_t("agosto"),_t("septiembre"),_t("octubre"),_t("noviembre"),_t("diciembre")][new Date(Date.now() - 3 * 3600e3).getUTCMonth()]}${_t("</button><button class=\"ghost small\" data-v=\"mp_leaderboard\">Multijugador</button></div><div id=\"rkBody\"><p class=\"hint\">Cargando ranking…</p></div></div>")}`, 'rkscreen');
   const load = async v => {
     const b = ov.querySelector('#rkBody'); if (!b) return; b.innerHTML = _t('<p class="hint">Cargando ranking…</p>');
-    let h; try { h = await window.ONLINE.rankPageHtml(v); } catch (e) { h = _t('<p class="hint">No se pudo cargar el ranking global.</p>'); }
+    let h; try { h = await window.ONLINE.rankPageHtml(v, rkZero()); } catch (e) { h = _t('<p class="hint">No se pudo cargar el ranking global.</p>'); }
     const b2 = ov.querySelector('#rkBody'); if (b2 && ov.querySelector(`.rktabs .on[data-v="${v}"]`)) b2.innerHTML = h;
   };
   ov.querySelectorAll('.rktabs button').forEach(t => t.addEventListener('click', () => { SND.play('click'); ov.querySelectorAll('.rktabs button').forEach(x => x.classList.toggle('on', x === t)); load(t.dataset.v); }));
+  { const tabs = ov.querySelector('.rktabs'); if (tabs) { tabs.insertAdjacentHTML('afterend', `<label class="rkzero"><input type="checkbox" ${rkZero() ? 'checked' : ''}><i></i><span>${_t('Mostrar jugadores con 0 puntos')}</span></label>`); ov.querySelector('.rkzero input').addEventListener('change', e => { SND.play('click'); try { localStorage.setItem('valdmora-rk-zero', e.target.checked ? '1' : '0'); } catch (er) { } const on = ov.querySelector('.rktabs .on'); load(on ? on.dataset.v : 'leaderboard'); }); } }
   (async () => { try { await window.ONLINE.ready(); } catch (e) { } load('leaderboard'); })();
 }
 function showConfig() {
@@ -10529,10 +10537,13 @@ const MP = (() => {
     ov.hidden = false;
     $('#mpType').addEventListener('change', e => { $('#mpTurnOpts').hidden = e.target.value !== 'turns'; });
     $('#mpBack').addEventListener('click', () => (window.MP_BACK || showStart)());
+    // Reinos de la IA sí / no (Emiliano 2026-12-21: una partida de 2 jugadores traía 8 reinos de la IA)
+    $('#mpMax').closest('label').insertAdjacentHTML('afterend', `<label class="mprow"><span>${_t('Reinos de la IA')}</span><select id="mpAI"><option value="si">${_t('Sí: los demás reinos los juega la IA')}</option><option value="no">${_t('No: solo los jugadores (y Umbral)')}</option></select></label>`);
     $('#mpCreate').addEventListener('click', () => {
       const type = $('#mpType').value;
       if (type === 'turns' && !O.user) { showMenu(_t('Para crear una partida por turnos tienes que entrar con tu cuenta (el juego tiene que saber quién eres cuando vuelvas).')); return; }
       const opt = { mode: $('#mpMode').value, max: +$('#mpMax').value, pub: $('#mpPub').checked, fog: $('#mpFog').checked, hidden: $('#mpHidden').checked, pace: $('#mpPace').value };
+      if ($('#mpAI').value === 'no') opt.noAI = true;
       if (type === 'turns') opt.turns = { order: $('#mpOrder').value, len: $('#mpLen').value, h: TURN_HOURS };
       setMapHuge($('#mpSize').value === 'huge'); setMapType($('#mpWorld').value);
       openRoom(newCode(), true, { opt, type, seed: newSeed() }); // cada sala, un mapa nuevo del tamaño elegido
@@ -10556,7 +10567,7 @@ const MP = (() => {
     const q = ($('#mpFind').value || '').trim().toLowerCase(), fm = $('#mpFindMode').value, ft = $('#mpFindType').value;
     const rows = roomsData.filter(r => (!q || r.code.toLowerCase().includes(q) || (r.host_name || '').toLowerCase().includes(q)) && (!fm || (r.opt && r.opt.mode) === fm) && (!ft || r.type === ft));
     if (!rows.length) { el.__html = null; el.innerHTML = `<p class="hint">${roomsData.length ? _t('Ninguna sala coincide con la búsqueda.') : _t('No hay salas abiertas ahora. ¡Crea una!')}</p>`; return; }
-    const html = `<div class="mprooms">${rows.map(r => { const o = r.opt || {}, full = r.players >= r.max_players; return `<div class="mproom"><b class="code">${E(r.code)}</b><div class="mprinfo"><span>${E(r.host_name || _t('Anfitrión'))} · ${E(MODES[o.mode] || '')}</span><small>${r.type === 'turns' ? `${_t("Por turnos")}${o.turns ? ', ' + (o.turns.order === 'cons' ? _t('consecutivos') : _t('simultáneos')) + _t(' de ') + TURN_LBL[o.turns.len] : ''}` : _t('En vivo')}${o.fog ? _t(' · niebla') : ''}${o.hidden ? _t(' · mapa oculto') : ''}</small></div><span class="mpcount${full ? ' full' : ''}">${r.players} / ${r.max_players}</span><button class="btn small" data-room="${E(r.code)}" ${full ? 'disabled' : ''}>${full ? _t('Llena') : _t('Entrar')}</button></div>`; }).join('')}</div>`;
+    const html = `<div class="mprooms">${rows.map(r => { const o = r.opt || {}, full = r.players >= r.max_players; return `<div class="mproom"><b class="code">${E(r.code)}</b><div class="mprinfo"><span>${E(r.host_name || _t('Anfitrión'))} · ${E(MODES[o.mode] || '')}</span><small>${r.type === 'turns' ? `${_t("Por turnos")}${o.turns ? ', ' + (o.turns.order === 'cons' ? _t('consecutivos') : _t('simultáneos')) + _t(' de ') + TURN_LBL[o.turns.len] : ''}` : _t('En vivo')}${o.noAI ? _t(' · sin IA') : ''}${o.fog ? _t(' · niebla') : ''}${o.hidden ? _t(' · mapa oculto') : ''}</small></div><span class="mpcount${full ? ' full' : ''}">${r.players} / ${r.max_players}</span><button class="btn small" data-room="${E(r.code)}" ${full ? 'disabled' : ''}>${full ? _t('Llena') : _t('Entrar')}</button></div>`; }).join('')}</div>`;
     if (el.__html === html) return; el.__html = html; el.innerHTML = html;
     el.querySelectorAll('[data-room]').forEach(b => b.addEventListener('click', () => openRoom(b.dataset.room, false)));
   }
@@ -10954,7 +10965,21 @@ const MP = (() => {
     }
     const html = `<div class="mpmain">${main}</div><div class="mpdots">${dots}${_t("</div><button class=\"ghost small\" id=\"mpLeaveG\" title=\"Salir de la partida\">Salir</button>")}`;
     if (bar._h !== html) { bar._h = html; bar.innerHTML = html; }
+    placeBar(bar);
   }
+  // Emiliano 2026-12-21: la barra va abajo, al centro; si está abierto el panel de la provincia o ejército, justo encima de él
+  function placeBar(bar) {
+    bar = bar || document.getElementById('mpBar'); if (!bar) return;
+    const sel = document.getElementById('sel'), bot = document.querySelector('.bottom');
+    let b = 14;
+    if (sel && bot && getComputedStyle(bot).display !== 'none' && sel.offsetHeight && sel.childElementCount) {
+      const r = sel.getBoundingClientRect(), st = (bar.offsetParent || document.body).getBoundingClientRect();
+      if (r.top < st.bottom) b = Math.max(14, Math.round(st.bottom - r.top + 8));
+    }
+    const v = b + 'px'; if (bar.style.bottom !== v) bar.style.bottom = v;
+  }
+  if (window.ResizeObserver) { const so = document.getElementById('sel'); if (so) new ResizeObserver(() => placeBar()).observe(so); }
+  window.addEventListener('resize', () => placeBar());
   const confirmLeave = () => !game || game.turns || !game.host || window.confirm(_t('Eres el anfitrión: si sales, la partida se detiene para todos. ¿Salir?'));
   function leave(quiet) {
     unadvertise();
