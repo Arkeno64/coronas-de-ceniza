@@ -3261,7 +3261,7 @@ const PUEBLOS = {
   gnomo: { name: _t('Gremio de Tinkelhorn'), race: 'gnomo', people: _t('Gnomos del Engranaje'), rgb: [64, 160, 200], adv: _t('Investigación un 25 % más rápida y obras un 15 % más baratas. Tropas de tierra −1 de defensa.'), diff: _t('Se suman a los 8 reinos como un reino más, con 4 provincias propias lejos de las demás capitales.'), artF: 'durnhal', artR: 'durn' },
   hada: { name: _t('Corte de Brumalia'), race: 'hada', people: _t('Hadas del Rocío'), rgb: [170, 128, 220], adv: _t('Ejércitos un 20 % más rápidos; con niebla de guerra solo se los ve desde provincias vecinas. Tropas −20 % de defensa y murallas −30 %.'), diff: _t('Se suman a los 8 reinos como un reino más, con 4 provincias propias lejos de las demás capitales.'), artF: 'hada', artR: 'thalyr' },
   centauro: { name: _t('Tribus de Kethar'), race: 'centauro', people: _t('Centauros de la Estepa'), rgb: [210, 140, 70], adv: _t('Arqueros a caballo al precio de arqueros y ejércitos un 30 % más rápidos en llanuras. Murallas y obras de piedra un 30 % más caras.'), diff: _t('Se suman a los 8 reinos como un reino más, con 4 provincias propias lejos de las demás capitales.'), artF: 'centauro', artR: 'marcas' },
-  triton: { name: _t('Reino de Nerath'), race: 'triton', people: _t('Tritones de Nerath'), rgb: [220, 100, 90], adv: _t('Cruzan el mar nadando desde cualquier costa, sin barcos ni Embarque, más rápido que cualquier nave. +25 % de oro en provincias costeras. En tierra marchan un 15 % más lento, −20 % de ataque tierra adentro y −30 % de hierro. Su capital está hundida en un arrecife en medio del mar: solo se llega por agua.'), diff: _t('Se suman a los 8 reinos como un reino más, con 4 provincias propias lejos de las demás capitales.'), artF: 'triton', artR: 'myrr' },
+  triton: { name: _t('Reino de Nerath'), race: 'triton', people: _t('Tritones de Nerath'), rgb: [220, 100, 90], adv: _t('Cruzan el mar nadando desde cualquier costa, sin barcos ni Embarque, más rápido que cualquier nave. +25 % de oro en provincias costeras. En tierra marchan un 45 % más lento, −20 % de ataque tierra adentro y −30 % de hierro. Su capital está hundida en un arrecife en medio del mar: solo se llega por agua.'), diff: _t('Se suman a los 8 reinos como un reino más, con 4 provincias propias lejos de las demás capitales.'), artF: 'triton', artR: 'myrr' },
   gigante: { name: _t('Jarls de Hrimgard'), race: 'gigante', people: _t('Gigantes de Escarcha'), rgb: [120, 170, 210], adv: _t('Tropas +50 % de ataque y defensa. Tope de tropas al 60 %, reclutan un 30 % más lento y marchan un 20 % más lento. Lo que conquistan se vuelve tierra helada: defensa ×1,2 y frena a los demás, no a ellos.'), diff: _t('Se suman a los 8 reinos como un reino más, con 4 provincias propias lejos de las demás capitales.'), artF: 'gigante', artR: 'durn' },
 };
 // Pueblos publicados: solo los que ya tienen su arte propio (Emiliano 2026-12-12: "solo los trolls"). Los demás siguen definidos para partidas guardadas y se suman a medida que llegue su arte.
@@ -3312,6 +3312,7 @@ const U = {
   lev: { n: _t('Leviatán'), atk: 13, def: 13, cost: { madera: 90, hierro: 45, oro: 60 }, strong: 'nav', weak: 'gal', time: 32, spd: 1.5, cap: 4, special: true, d: _t('Buque insignia colosal: lleva 4 tropas. Solo en el superastillero de la capital.') },
   nav: { n: _t('Carracas'), atk: 7, def: 8, cost: { madera: 42, hierro: 22, oro: 24 }, strong: 'gal', weak: 'arq', time: 16, spd: 1.7, cap: 2, d: _t('Nave pesada y lenta. Necesita astillero de nivel 2.') },
 };
+const TRITON_LAND = 0.55; // en tierra, bastante lentos (Emiliano 2026-12-21)
 const TRITON_SPD = 3.4; // tritones nadando: más rápidos que cualquier barco (Emiliano 2026-12-14)
 const EMB_SPD = 1.0; // tropas embarcadas sin barcos (investigación Embarque): menos de la mitad que un transporte
 
@@ -4543,7 +4544,7 @@ function applyDamage(list, lost, sea = false) {
   }
   return tot * fr; // bajas causadas
 }
-const armySpeed = a => { const ks = LANDU.filter(k => a.u[k] > 0.01); return (ks.length ? Math.min(...ks.map(k => U[k].spd), 1.7) : 1) * (a.eng ? 0.8 : 1) * (RACE(a.f) === 'hada' ? 1.2 : RACE(a.f) === 'gigante' && !has(a.f, 'u_giav') ? 0.8 : RACE(a.f) === 'triton' ? 0.85 : 1); };
+const armySpeed = a => { const ks = LANDU.filter(k => a.u[k] > 0.01); return (ks.length ? Math.min(...ks.map(k => U[k].spd), 1.7) : 1) * (a.eng ? 0.8 : 1) * (RACE(a.f) === 'hada' ? 1.2 : RACE(a.f) === 'gigante' && !has(a.f, 'u_giav') ? 0.8 : RACE(a.f) === 'triton' ? TRITON_LAND : 1); };
 // exploradoras aladas de las hadas: si marchan solas, bosques y montañas no las frenan
 const terSpd = (a, B) => { const s = B.terrain === 'nieve' && RACE(a.f) === 'gigante' ? 1 : TER[B.terrain].spd; if (B.terrain === 'llanura' && RACE(a.f) === 'centauro') return s * 1.3; return s < 1 && RACE(a.f) === 'hada' && a.u.exp > 0.01 && LANDU.every(k => k === 'exp' || !(a.u[k] > 0.01)) ? 1 : s; };
 function seaSpeed(a) {
