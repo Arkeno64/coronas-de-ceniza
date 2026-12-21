@@ -3554,8 +3554,8 @@ function genSeeds() {
     if (old.length && rng() < 0.2) { const n = old[Math.floor(rng() * old.length)]; used.add(n); return n; }
     for (let k = 0; k < 400; k++) {
       const a = SYL_A[Math.floor(rng() * SYL_A.length)], b = SYL_B[Math.floor(rng() * SYL_B.length)]; if (a.toLowerCase() === b) continue;
-      const core = a + b, t = TPL[ter][ter === 'arrecife' ? reefN++ % 4 : Math.floor(rng() * TPL[ter].length)], n = t.replace('%', core);
-      if (!used.has(n) && !used.has(core)) { used.add(n); used.add(core); return n; }
+      const core = a + b, t = TPL[ter][ter === 'arrecife' ? reefN % 4 : Math.floor(rng() * TPL[ter].length)], n = t.replace('%', core);
+      if (!used.has(n) && !used.has(core)) { if (ter === 'arrecife') reefN++; used.add(n); used.add(core); return n; }
     }
     return _t('Tierra ') + used.size;
   };
