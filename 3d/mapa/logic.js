@@ -638,11 +638,15 @@ function newGame(player, opt, pbs) {
   const out = (opt && opt.outFix) || realmsOut(player, Object.keys(pm), opt && opt.realms); // el desafío del día fija los rivales
   applyPueblos(pm, out);
   state = { v: 5, seed: WSEED, time: 0, speed: 1, player, opt: { fog: false, hidden: false, ...(opt || {}) }, seen: {}, provs: [], armies: [], factions: {}, rel: {}, log: [], proposals: [], asked: {}, over: null, nextId: 1, pers: null, timers: { ai: {}, dip: 6, spawn: 6, check: 1 } }; state.pers = assignPers();
+  // Umbral despierta de a poco (Emiliano 2026-12-20): si lo maneja la IA, empieza sin tierras; su rincón del mapa queda libre
+  const sleep = player !== 'umbral' && !(opt && (opt.umbAwake || opt.esc)); // la escaramuza dura 10 días: ahí Umbral sigue como antes
+  if (sleep) state.umb = { wake: UMB_WAKE * 24, woke: false, cap: null, next: 20 };
   SEEDS.forEach((s, i) => {
-    const [name, x, y, terrain, owner0, cap0, ruin, , island, city0] = s;
-    const gone = out.includes(owner0), owner = gone ? 'neutral' : owner0, cap = cap0 && !gone; // reino fuera de la partida: su tierra queda neutral
-    const city = (!!city0 && owner === 'neutral') || (gone && !!cap0); // y su capital, una ciudad neutral para conquistar
-    state.provs.push({ id: i, name, x, y, terrain: s[12] ? 'ceniza' : terrain, ter0: terrain, ash: s[12] ? 1 : 0, owner, capital: !!cap, city: !!city, ruin: !!ruin, island: !!island, coast: !!GEO.coast[i], trait: s[11] || null, b: { prod: cap ? 1 : 0, muro: cap ? 2 : city ? 1 : 0, cuartel: cap || (city && owner !== 'neutral') ? 1 : 0, mercado: 0, establo: cap ? 1 : 0, puerto: cap && GEO.coast[i] && RACE(owner) === 'myrr' ? 1 : 0 }, queue: [], siege: null, battle: 0 });
+    let [name, x, y, terrain, owner0, cap0, ruin, , island, city0] = s;
+    const zz = sleep && owner0 === 'umbral'; if (zz && cap0) name = genSeeds.nameFor(terrain);
+    const gone = out.includes(owner0), owner = gone || zz ? 'neutral' : owner0, cap = cap0 && !gone && !zz; // reino fuera de la partida: su tierra queda neutral
+    const city = (!!city0 && owner === 'neutral' && !zz) || (gone && !!cap0); // y su capital, una ciudad neutral para conquistar
+    state.provs.push({ id: i, name, x, y, terrain: s[12] && !zz ? 'ceniza' : terrain, ter0: terrain, ash: s[12] && !zz ? 1 : 0, owner, capital: !!cap, city: !!city, ruin: !!ruin, island: !!island, coast: !!GEO.coast[i], trait: s[11] || null, b: { prod: cap ? 1 : 0, muro: cap ? 2 : city ? 1 : 0, cuartel: cap || (city && owner !== 'neutral') ? 1 : 0, mercado: 0, establo: cap ? 1 : 0, puerto: cap && GEO.coast[i] && RACE(owner) === 'myrr' ? 1 : 0 }, queue: [], siege: null, battle: 0 });
     { const np = state.provs[state.provs.length - 1]; np.pop = popInit(np); }
     let u;
     if (owner === 'umbral') u = cap ? { lan: 8, arq: 4, cab: 2 } : { lan: 3, arq: 1, cab: 0 };
@@ -659,7 +663,7 @@ function newGame(player, opt, pbs) {
     state.rel[relKey(a, b)] = { st: um ? 'guerra' : 'paz', since: 0, op: um ? -100 : kin(a, b) ? 40 : 10 };
   }
   { const st = difOf().start; if (st !== 1 && state.factions[player]) for (const k in state.factions[player].res) state.factions[player].res[k] = Math.round(state.factions[player].res[k] * st); }
-  addLog(`Gobiernas ${F[player].name}. ${player === 'umbral' ? 'Cubre Valdmora de ceniza.' : 'La ceniza cae otra vez en el este.'}`, 'me');
+  addLog(`Gobiernas ${F[player].name}. ${player === 'umbral' ? 'Cubre Valdmora de ceniza.' : sleep ? `Algo se agita bajo la tierra. Nadie sabe dónde despertará Umbral, pero los presagios hablan del día ${UMB_WAKE + 1}.` : 'La ceniza cae otra vez en el este.'}`, 'me');
 }
 // Reinos en la partida (Emiliano 2026-12-14): 9 por defecto (10 si se suma un pueblo), mínimo 2. Siempre quedan tu reino y Umbral
 // como enemigo; si juegas con Umbral, el resto se sortea. Devuelve los reinos base que quedan fuera.
@@ -1594,6 +1598,7 @@ function stepCombat(dt) {
     // asedio: atacantes sin defensores
     const att = facs.find(f => f !== p.owner && canAttack(f, p) && list.some(a => a.f === f && landN(a.u) >= 0.5));
     if (!att) { p.siege = null; continue; }
+    if (att === 'umbral' && umbAsleep() && (p.umbRaid || 0) > state.time) { p.siege = null; continue; } // ya saqueada: la partida sigue de largo
     // primero hay que vencer a la milicia de la ciudad
     if (garOf(p) > 0.05) {
       const A = list.filter(a => a.f === att), uA = sumU(A), K = 0.065 * dt * rnd(0.85, 1.15);
@@ -1610,7 +1615,7 @@ function stepCombat(dt) {
     p.siege.left -= dt * sr.r;
     // el campamento de asedio come grano
     if (att !== 'neutral' && att !== 'umbral') { const R = state.factions[att].res, n = list.reduce((t, a) => t + (a.f === att ? count(a.u) : 0), 0); R.grano = Math.max(0, R.grano - SIEGE_FOOD * n * dt); }
-    if (p.siege.left <= 0) capture(p, att);
+    if (p.siege.left <= 0) { if (att === 'umbral' && umbAsleep()) umbRaid(p); else capture(p, att); }
   }
   // la milicia se repone (unos 4 días de vacío a lleno) cuando no hay enemigos en la provincia
   for (const p of state.provs) { if (p.gar == null || p.sea) continue; const m = garMax(p); if (p.gar < m && !(byProv.get(p.id) || []).some(a => hostile(a.f, p.owner))) p.gar = Math.min(m, p.gar + m * 0.01 * dt); }
@@ -1750,14 +1755,89 @@ function stepEconomy(dt) {
   }
 }
 function umbralSpawn() {
-  if (!state.factions.umbral.alive || day() < 2 || tutHold()) return;
+  if (!state.factions.umbral.alive) return;
+  if (umbAsleep()) return umbBands();
+  if (day() < 2 || tutHold()) return;
   const mine = owned('umbral'); if (!mine.length) return;
-  const cap = mine.find(p => p.id === UMBRAL_CAP) || mine[Math.floor(Math.random() * mine.length)];
+  const cap = mine.find(p => p.id === (state.umb ? state.umb.cap : UMBRAL_CAP)) || mine[Math.floor(Math.random() * mine.length)];
   const d = day(); const u = { lan: Math.min(6, 2 + Math.floor(d / 4)), arq: Math.min(4, 1 + Math.floor(d / 6)), cab: Math.min(2, Math.floor(d / 10)) };
   let a = state.armies.find(x => x.at === cap.id && x.f === 'umbral' && !x.path.length && count(x.u) < armySize('umbral')) || (armyRoom('umbral') ? newArmy('umbral', cap.id, zero()) : null);
   if (!a || troopsOf('umbral') >= troopCap('umbral')) return;
-  for (const k in u) a.u[k] += u[k] * 0.75 * (has('umbral', 'u_ceni') ? 1.5 : 1) * difAI('umbral').umb;
-  if (Math.floor(state.time / 8) % 9 === 0) addLog('Presagio: la ceniza oscurece el cielo del este. Umbral reúne más grauls.', 'bad', { umbral: 'me' });
+  for (const k in u) a.u[k] += u[k] * 0.75 * (has('umbral', 'u_ceni') ? 1.5 : 1) * difAI('umbral').umb * (umbFury() ? UMB_FURY_X : 1);
+  if (Math.floor(state.time / 8) % 9 === 0) addLog(`Presagio: la ceniza oscurece el cielo ${state.umb ? 'sobre ' + cap.name : 'del este'}. Umbral reúne más grauls.`, 'bad', { umbral: 'me' });
+}
+// ---------- Umbral despierta de a poco (Emiliano 2026-12-20) ----------
+// Si la IA maneja a Umbral, empieza sin tierras: desde el día 2 surgen partidas de grauls en aldeas libres al azar, vagan y saquean
+// (no conquistan). Al terminar el día 9 funda su fortaleza en una provincia libre al azar, con 3 provincias alrededor y un ejército
+// grande, y durante unos días sus refuerzos llegan dobles para que gane tierra rápido; después juega igual que siempre.
+// state.umb = { wake: hora del despertar, woke, at: hora en que despertó, cap: id de su capital, next: próxima partida }
+const UMB_WAKE = 9, UMB_FURY = 6, UMB_FURY_X = 2, UMB_BANDS = 5;
+const umbAsleep = () => !!(state && state.umb && !state.umb.woke);
+const umbFury = () => !!(state && state.umb && state.umb.woke && state.time < state.umb.at + UMB_FURY * 24);
+function umbBands() {
+  const U = state.umb;
+  if (state.time >= U.wake) return umbWake();
+  for (const a of state.armies) if (a.f === 'umbral') umbRoam(a);
+  if (tutHold() || state.time < U.next || armiesOf('umbral') >= UMB_BANDS) return;
+  U.next = state.time + 14 + Math.random() * 8;
+  // una aldea libre cualquiera, lejos de las capitales de los reinos
+  const nearCap = p => GEO.adj[p.id].some(n => n < NL && P(n).capital && P(n).owner !== 'neutral');
+  const cand = state.provs.filter(p => p.owner === 'neutral' && !p.capital && !nearCap(p) && !state.armies.some(a => a.at === p.id && a.f === 'umbral'));
+  if (!cand.length) return;
+  const p = cand[Math.floor(Math.random() * cand.length)], d = day(), k = difAI('umbral').umb;
+  const a = newArmy('umbral', p.id, { lan: Math.round((2 + d * 0.5) * k), arq: Math.round((1 + d * 0.3) * k), cab: d >= 5 ? 1 : 0 }); a.since = state.time;
+  addLog(state.opt.fog ? 'Presagio: una partida de grauls surge de la tierra en algún lugar de Valdmora.' : `Presagio: una partida de grauls surge de la tierra en ${p.name}.`, 'bad', { umbral: 'me' });
+}
+// las partidas no se quedan: tras pelear o saquear siguen a una provincia vecina (nunca a la capital de un reino)
+function umbRoam(a, now) {
+  if (a.at === null || a.path.length || a.at >= NL) return;
+  const fight = state.armies.some(b => b.at === a.at && b !== a && b.f !== 'umbral' && count(b.u) > 0.5) || (P(a.at).siege && P(a.at).siege.f === 'umbral');
+  if (!now && fight && state.time - (a.since ?? 0) < 36) return;
+  if (!now && !fight && state.time - (a.since ?? 0) < 6) return;
+  const ns = GEO.adj[a.at].filter(n => n < NL && n !== a.prev && !(P(n).capital && P(n).owner !== 'neutral') && (P(n).umbRaid || 0) <= state.time);
+  for (let t = 0; t < 3 && ns.length; t++) {
+    const n = ns.splice(Math.floor(Math.random() * ns.length), 1)[0];
+    if (orderMove(a, n)) { a.prev = a.at; a.since = state.time; return; }
+  }
+}
+function umbRaid(p) {
+  p.siege = null; p.umbRaid = state.time + 48; p.pop = Math.max(1, (p.pop ?? popInit(p)) * 0.85); state.dirty = true;
+  const old = p.owner;
+  if (old !== 'neutral' && state.factions[old]) {
+    const R = state.factions[old].res; for (const k of RES) R[k] = Math.round(R[k] * 0.92);
+    if (p.b.prod > 0 && Math.random() < 0.4) p.b.prod--;
+    addLog(`Una partida de grauls saquea ${p.name}: quema campos y se lleva provisiones.`, 'bad', { [old]: 'bad' });
+  }
+  for (const a of state.armies) if (a.f === 'umbral' && a.at === p.id) umbRoam(a, true);
+}
+function umbWake() {
+  const U = state.umb; U.woke = true; U.at = state.time;
+  const free = p => p.owner === 'neutral' && !p.capital && !p.ruin && p.trait !== 'bandidos';
+  // al azar en todo el mapa, pero sin pegarse a ningún reino: ni ella ni sus vecinas tocan tierra ocupada
+  const room = p => GEO.adj[p.id].filter(n => n < NL && free(P(n))).length;
+  const alone = p => !GEO.adj[p.id].some(n => n < NL && P(n).owner !== 'neutral');
+  // su rincón de siempre (el este) queda fuera: si no, despertaría siempre ahí, en la única tierra vacía
+  const home = p => SEEDS[p.id][4] === 'umbral' || GEO.adj[p.id].some(n => n < NL && SEEDS[n][4] === 'umbral');
+  let cand = state.provs.filter(p => free(p) && alone(p) && room(p) >= 3 && !home(p));
+  if (cand.length < 3) cand = state.provs.filter(p => free(p) && alone(p) && room(p) >= 2);
+  if (cand.length < 3) cand = state.provs.filter(p => free(p) && room(p) >= 1);
+  if (!cand.length) cand = state.provs.filter(p => p.owner === 'neutral' && !p.capital);
+  if (!cand.length) { addLog('Umbral no encuentra tierra libre donde despertar. La ceniza se apaga.', 'good'); return; }
+  const cap = cand[Math.floor(Math.random() * cand.length)], mine = [cap.id];
+  const ns = GEO.adj[cap.id].filter(n => n < NL && free(P(n))).sort(() => Math.random() - 0.5);
+  while (mine.length < 4 && ns.length) mine.push(ns.pop());
+  state.armies = state.armies.filter(a => !(a.f === 'neutral' && mine.includes(a.at)));
+  const was = cap.name, k = difAI('umbral').umb;
+  mine.forEach((id, i) => {
+    const p = P(id); p.owner = 'umbral'; p.siege = null; p.queue = []; p.wallDmg = 0; p.breach = false; delete p.conq; delete p.umbRaid;
+    if (i === 0) { p.capital = true; p.city = false; Object.assign(p.b, { prod: 1, muro: 2, cuartel: 1, establo: 1 }); p.name = CAP_NAMES.umbral; p.rn = 1; }
+    p.pop = popInit(p); p.gar = garMax(p);
+    const u = i === 0 ? { lan: 16, arq: 10, cab: 6 } : { lan: 6, arq: 3, cab: 2 };
+    for (let j = 0; j < (i === 0 ? 2 : 1); j++) newArmy('umbral', id, { lan: Math.round(u.lan * k), arq: Math.round(u.arq * k), cab: Math.round(u.cab * k) });
+  });
+  for (const a of state.armies) if (a.f === 'umbral') { delete a.prev; delete a.since; }
+  U.cap = cap.id; U.was = was; ROADV++; state.dirty = true;
+  addLog(`¡Umbral despierta! La Fortaleza de Umbral se alza en ${was} y la ceniza empieza a cubrir la tierra.`, 'bad', { umbral: 'good' });
 }
 
 // ---------- Batallas grandes y la saga del reino (Emiliano 2026-12-06) ----------
@@ -2511,15 +2591,19 @@ const ESC_DAY = 10, ESC_CAP = 60;
 const isEsc = () => !!(state && state.opt && state.opt.esc);
 // con tutorial o en escaramuza el reloj arranca a ×4: la primera marcha tarda un minuto y no cinco
 const startSpeed = () => (state.tut || isEsc()) ? 4 : 1;
-function quickGame() {
+// Desde Nueva partida (Emiliano 2026-12-21) la escaramuza se elige con reino y dificultad; «Otra escaramuza» repite esa elección
+let lastEsc = null;
+function quickGame(pick, dif) {
+  if (typeof pick !== 'string') { pick = lastEsc ? lastEsc.pick : 'random'; dif = lastEsc ? lastEsc.dif : null; }
   if (playing && !NET && state && !state.over) { state.speed = 0; save(); if (window.ONLINE && window.ONLINE.saveNow) window.ONLINE.saveNow(state); }
   if (NET && window.MP) window.MP.leave();
   let n = 0; try { n = +(localStorage.getItem('vm_esc_n') || 0); localStorage.setItem('vm_esc_n', String(n + 1)); } catch (e) { }
-  const pool = BASE_FIDS.filter(f => f !== 'umbral'), real = pool[Math.floor(Math.random() * pool.length)];
-  const opt = { fog: false, hidden: false, tut: false, obj: false, mode: 'single', sp: 'real', turnH: TURN_HOURS, pace: 'rapida', dif: n ? (lastDif || 'medio') : 'facil', realms: 4, esc: 1 };
+  const pool = BASE_FIDS.filter(f => f !== 'umbral'), real = pool.includes(pick) ? pick : pool[Math.floor(Math.random() * pool.length)];
+  lastEsc = { pick, dif };
+  const opt = { fog: false, hidden: false, tut: false, obj: false, mode: 'single', sp: 'real', turnH: TURN_HOURS, pace: 'rapida', dif: DIFS[dif] ? dif : n ? (lastDif || 'medio') : 'facil', realms: 4, esc: 1 };
   rebuildWorld(newSeed(), () => {
     seedUsed = true; newGame(real, opt, []); state.gid = newGid(); state.speed = 0; VIS = null; visKey = '';
-    showCapPick(real); toast(`Escaramuza con ${F[real].name}`);
+    showCapPick(real); toast(pool.includes(pick) ? `Escaramuza con ${F[real].name}` : `Escaramuza: el destino te da ${F[real].name}`);
   });
 }
 // ---------- Desafío del día (Emiliano 2026-12-20): el mismo mapa, reino y rivales para todos cada día ----------
@@ -2551,7 +2635,7 @@ function retoTopHtml(d) {
   const av = x => window.ONLINE && window.ONLINE.avaHtml ? window.ONLINE.avaHtml(x.avatar, x.avatar_bg, 'sm') : '';
   return `<table class="rank"><thead><tr><th>#</th><th>Jugador</th><th>Puntos</th><th></th></tr></thead><tbody>${d.top.map((x, i) => `<tr class="${x.me ? 'me' : ''}"><td>${i + 1}.º</td><td class="rkname">${av(x)}${esc(x.name || 'Anónimo')}</td><td><b>${x.score}</b></td><td>${x.win ? '★' : ''}</td></tr>`).join('')}</tbody></table>${d.mine && d.mine.rank > d.top.length ? `<p class="hint">Vas <b>${d.mine.rank}.º</b> de ${d.total} con ${d.mine.score} puntos.</p>` : ''}`;
 }
-function showReto() {
+function showReto(back) {
   const c = retoCfg(retoDay()), loc = retoLocal()[c.k], user = window.ONLINE && window.ONLINE.user;
   const ov = subScreen('Desafío del día', `<div class="retopage"><div class="retohead">${PORTRAIT[c.f] ? `<img class="retopic" src="${PORTRAIT[c.f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(c.f)}">${embSvg(c.f)}</span>`}
     <div><p class="lede">Hoy juegas con <b>${esc(F[c.f].name)}</b> contra ${c.foes.map(f => esc(F[f].name)).join(', ')} y la Hueste de Umbral.</p>
@@ -2559,7 +2643,7 @@ function showReto() {
     <p class="hint">El mismo mapa y los mismos rivales para todos. Cambia cada día a medianoche (hora de Argentina).</p></div></div>
     <div class="retostats"><div><b>${loc != null ? loc : '–'}</b><small>Tu mejor hoy</small></div><div><b id="retoStreak">${retoLocalStreak(c.k)}</b><small>Días seguidos</small></div><div><b id="retoCr">+${retoCredits(retoLocalStreak(c.k) + (loc != null ? 0 : 1))}</b><small>${user ? 'Créditos al terminar' : 'Créditos (con cuenta)'}</small></div></div>
     <div class="btns retogo"><button class="btn" id="retoGo">${loc != null ? 'Jugar otra vez' : 'Jugar el desafío'}</button></div>
-    <h4>Ranking de hoy</h4><div id="retoTop">${window.ONLINE ? '<p class="hint">Cargando…</p>' : '<p class="hint">El ranking del día funciona en valdmora.com.</p>'}</div></div>`, 'retoscr');
+    <h4>Ranking de hoy</h4><div id="retoTop">${window.ONLINE ? '<p class="hint">Cargando…</p>' : '<p class="hint">El ranking del día funciona en valdmora.com.</p>'}</div></div>`, 'retoscr', typeof back === 'function' ? back : null);
   ov.querySelector('#retoGo').addEventListener('click', () => { SND.play('click'); startReto(); });
   if (window.ONLINE) retoTop(c.k).then(d => {
     const el = ov.querySelector('#retoTop'); if (!el || !document.body.contains(el)) return; el.innerHTML = retoTopHtml(d);
@@ -2632,6 +2716,7 @@ function liveCatchUp(done) {
 let liveHiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { liveHiddenAt = Date.now(); return; }
+  if (bgRan) { liveHiddenAt = 0; return; } // el juego siguió corriendo en segundo plano: no hay nada que ponerse al día
   if (!liveHiddenAt || !playing || NET || !state || !state.opt || !state.opt.live || state.over || !document.getElementById('overlay').hidden) return;
   if (Date.now() - liveHiddenAt < LIVE_MIN_AWAY_H * 36e5) return;
   state.savedAt = liveHiddenAt; liveHiddenAt = 0; liveCatchUp();
@@ -2715,7 +2800,7 @@ function checkEnd() {
   const pl = state.player;
   for (const f of FIDS) {
     const fs = state.factions[f];
-    if (fs.alive && !owned(f).length) { fs.alive = false; state.armies = state.armies.filter(a => a.f !== f); addLog(`${F[f].name} ha caído. Su linaje se apaga.`, f === pl ? 'bad' : 'me'); sagaEvent('fall', f); }
+    if (fs.alive && !owned(f).length && !(f === 'umbral' && umbAsleep())) { fs.alive = false; state.armies = state.armies.filter(a => a.f !== f); addLog(`${F[f].name} ha caído. Su linaje se apaga.`, f === pl ? 'bad' : 'me'); sagaEvent('fall', f); }
   }
   if (!state.factions[pl].alive) return state.over = { win: false, why: 'Tu reino ha caído. Otros escribirán la crónica de Valdmora.' };
   const why = { conquista: 'Todas las capitales del mundo ondean tu estandarte. Victoria por conquista.', corona: `Te coronan en Valcorona. Gobiernas ${owned(pl).length} de ${NL} provincias. Victoria por la corona.`, ceniza: 'La ceniza cubre Valdmora. Nadie recuerda ya el Pacto.' };
@@ -2820,7 +2905,7 @@ function stepSim(playerAI = false, move = true) {
 // humans: { facción: { name, uid, team } } · opt: { mode: 'pvp'|'coop'|'teams', fog, hidden, turns }
 function newGameMP(humans, opt, me) {
   const fs = Object.keys(humans);
-  newGame(me && humans[me] ? me : fs[0], opt, fs.filter(f => PUEBLOS[f] && !F_BASE[f])); // un jugador con pueblo juega con ese pueblo como reino nuevo
+  newGame(me && humans[me] ? me : fs[0], humans.umbral ? { ...(opt || {}), umbAwake: true } : opt, fs.filter(f => PUEBLOS[f] && !F_BASE[f])); // un jugador con pueblo juega con ese pueblo como reino nuevo
   state.log = [];
   state.humans = humans; state.opt.teams = {};
   for (const f of fs) if (humans[f].team) state.opt.teams[f] = humans[f].team;
@@ -2855,7 +2940,7 @@ function endMP(winners, why, path) {
 function checkEndMP() {
   for (const f of FIDS) {
     const fs = state.factions[f];
-    if (fs.alive && !owned(f).length) { fs.alive = false; state.armies = state.armies.filter(a => a.f !== f); addLog(`${F[f].name} ha caído. Su linaje se apaga.`, 'me', { [f]: 'bad' }); sagaEvent('fall', f); }
+    if (fs.alive && !owned(f).length && !(f === 'umbral' && umbAsleep())) { fs.alive = false; state.armies = state.armies.filter(a => a.f !== f); addLog(`${F[f].name} ha caído. Su linaje se apaga.`, 'me', { [f]: 'bad' }); sagaEvent('fall', f); }
   }
   const hs = humanList();
   if (!hs.some(f => state.factions[f].alive)) return endMP([], 'Todos los reinos de los jugadores han caído. La IA escribe la crónica de Valdmora.', 'derrota');
