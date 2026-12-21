@@ -131,7 +131,7 @@ def body(F, race, skinm):
     P = [p + Vector((0, 0, 0.07)) for p in P]; M = {k: v + Vector((0, 0, 0.07)) for k, v in M.items()}
     b = bmesh.new(); vs = [b.verts.new(p) for p in P]
     for fc in Fc:
-        if sum(L[i] == 'hand' for i in fc) >= 3: continue   # las manos se modelan aparte, cerradas
+        if sum(L[i] in ('hand', 'foot') for i in fc) >= 3: continue   # manos y pies se modelan aparte (puños, botas)
         try: b.faces.new([vs[i] for i in fc])
         except ValueError: pass
     b.normal_update(); N = [v.normal.copy() for v in vs]; F.bm(b, skinm)
@@ -143,6 +143,9 @@ def body(F, race, skinm):
         d = (J[ki] - J[ke]).normalized(); J['d' + sd] = d; J['w' + sd] = J[ki].copy(); J['g' + sd] = J[ki] + d * 0.075; J[ki] = J['g' + sd]
     hc = (M['head'] + M['head-2']) / 2; J['head'] = hc + Vector((0, -0.01, 0)); J['hr'] = (M['head-2'] - M['head']).length * 0.62
     tv = [P[i] for i in range(len(P)) if L[i] == 'torso' and abs(P[i].z - J[2].z) < 0.05 and abs(P[i].x - J[2].x) < 0.05]; J['cy'] = min(p.y for p in tv) if tv else J[2].y - 0.12
+    for sd, sg in (('r', -1), ('l', 1)):
+        fv = [P[i] for i in range(len(P)) if L[i] == 'foot' and P[i].x * sg > 0]
+        J['foot' + sd] = (min(p.x for p in fv), max(p.x for p in fv), min(p.y for p in fv), max(p.y for p in fv))
     hv = [P[i] for i in range(len(P)) if L[i] == 'head']; J['fy'] = min(p.y for p in hv); J['chin'] = min(p.z for p in hv if p.y < J['fy'] + 0.04)
     J['h'] = R['h'] / 1.8 * (0.8 if race == 'enano' else 1.0); J['w'] = R['sx']; J['t'] = R['sx']
     return J
@@ -326,6 +329,21 @@ def lacing(F, J, m, y):
     for k in range(5):
         z = J[2].z + 0.02 - k * 0.05; F.cyl(Vector((J[2].x - 0.03, y, z)), Vector((J[2].x + 0.03, y, z - 0.035)), 0.004, 0.004, m, 5); F.cyl(Vector((J[2].x + 0.03, y, z)), Vector((J[2].x - 0.03, y, z - 0.035)), 0.004, 0.004, m, 5)
 
+def shoe(F, J, m, metal=None):
+    """bota: suela, empeine redondeado con puntera, caña hasta media pierna; con metal, escarpe de láminas encima"""
+    suela = mat('Suela', (52, 40, 30), 0, 0.85, TX + 'cuero.jpg')
+    for sd, ka in (('r', 12), ('l', 15)):
+        x0, x1, y0, y1 = J['foot' + sd]; A = J[ka]; cx = (x0 + x1) / 2; w = (x1 - x0) + 0.025; L = (y1 - y0) + 0.03; cy = (y0 + y1) / 2 - 0.004
+        F.box(Vector((cx, cy, 0.07 + 0.012)), (w * 1.04, L * 1.03, 0.024), suela, bev=0.6, smooth=True)                       # suela
+        F.box(Vector((cx, cy + 0.01, 0.07 + 0.05)), (w, L * 0.94, 0.075), m, bev=0.95, smooth=True)                        # empeine
+        F.sphere(Vector((cx, y0 + 0.02, 0.07 + 0.045)), (w * 0.5, 0.05, 0.04), m, 12, 8)                                    # puntera
+        F.cyl(Vector((A.x, A.y + 0.01, 0.07 + 0.02)), Vector((A.x, A.y + 0.005, A.z + 0.2)), w * 0.55, w * 0.6, m, 14, sy=1.05)   # caña
+        F.cyl(Vector((A.x, A.y + 0.005, A.z + 0.17)), Vector((A.x, A.y + 0.004, A.z + 0.21)), w * 0.64, w * 0.66, m, 14, sy=1.05)  # vuelta
+        if metal:
+            for k in range(4):   # escarpe: láminas superpuestas de la puntera al tobillo
+                yy = y0 + 0.03 + k * (L * 0.2); F.box(Vector((cx, yy, 0.07 + 0.075 + k * 0.012)), (w * 1.06, L * 0.24, 0.05), metal, M=Rx(-18), bev=0.9, smooth=True)
+            F.cyl(Vector((A.x, A.y + 0.005, A.z - 0.04)), Vector((A.x, A.y + 0.005, A.z + 0.12)), w * 0.62, w * 0.6, metal, 14, sy=1.05)
+
 def fists(F, J):
     """manos cerradas alrededor de un asta vertical (lanza a la derecha, asa del escudo a la izquierda)"""
     m = F.glove
@@ -352,9 +370,9 @@ def build(f):
         if arms: layer(F, ('fore',), 0.02, m)
         if hands: layer(F, ('hand',), 0.008, m, thick=0.004)
         if legs: layer(F, ('shin',), 0.02, m); layer(F, ('thigh',), 0.018, m)
-        if feet: layer(F, ('foot',), 0.018, m)
+        if feet: shoe(F, J, cuero, m)
     def mail(m): layer(F, TOR + ARM + ('thigh', 'neck'), 0.012, m)
-    def boots(m, J): layer(F, ('foot', 'shin'), 0.02, m, zmax=J[12].z + 0.25)
+    def boots(m, J): shoe(F, J, m)
     if f == 'aldric':
         J = body(F, 'humano', piel); A = acero(); mail(oscuro('MallaA')); plate(A, arms=True)
         layer(F, TOR, 0.045, cloth('TabardoAldric', (40, 76, 160)), zmax=J[2].z + 0.05, thick=0.008)
@@ -407,7 +425,7 @@ def build(f):
     elif f == 'umbral':
         H = mat('Hueso', (205, 200, 180), 0, 0.6); J = body(F, 'muerto', mat('HuesoOsc', (170, 162, 138), 0, 0.7))
         for k in range(5): F.cyl(J[2] + Vector((-0.13, -0.11, 0.06 - k * 0.06)), J[2] + Vector((0.13, -0.11, 0.06 - k * 0.06)), 0.012, 0.012, H, 6)
-        layer(F, ('fore', 'shin'), 0.012, H); pauldrons(F, J, H, 1.0); skirt(F, J, cloth('HarapoUmbral', (40, 70, 72)), 0.5, 1.5, 0.18); helm(F, J, 'calavera', H)
+        layer(F, ('fore', 'shin'), 0.012, H); shoe(F, J, cloth('Vendas', (120, 110, 90))); pauldrons(F, J, H, 1.0); skirt(F, J, cloth('HarapoUmbral', (40, 70, 72)), 0.5, 1.5, 0.18); helm(F, J, 'calavera', H)
         spear(F, J, oscuro(), oscuro(), 2.2, 'puas'); shield(F, J, 'redondo', esc('umbral'), H, madera, 0.85); cape(F, J, cloth('CapaUmbral', (34, 84, 86)), 0.9, 1.1)
     fists(F, J)
     return F.done()
