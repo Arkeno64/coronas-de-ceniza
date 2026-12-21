@@ -277,10 +277,10 @@ def helm(F, J, kind, m, extra=None):
         if kind == 'cresta' and extra:   # cresta roja de crin (Varn)
             for k in range(9): a = -0.9 + k * 0.23; F.sphere(c + Vector((0, math.sin(a) * r * 1.15, math.cos(a) * r * 1.2 + 0.02)), (0.018, 0.035, 0.05), extra, 8, 6, M=Rx(math.degrees(a)))
     elif kind == 'enano':   # yelmo de nasal con reborde y remaches
-        F.sphere(c + Vector((0, 0, r * 0.25)), (r * 1.12, r * 1.12, r * 1.0), m, 18, 10)
-        F.cyl(c + Vector((0, 0, r * 0.12)), c + Vector((0, 0, r * 0.28)), r * 1.16, r * 1.16, extra or m, 20)
+        F.sphere(c + Vector((0, 0, r * 0.1)), (r * 1.12, r * 1.12, r * 1.05), m, 18, 10)
+        F.cyl(c + Vector((0, 0, -r * 0.02)), c + Vector((0, 0, r * 0.14)), r * 1.16, r * 1.16, extra or m, 20)
         F.box(c + Vector((0, -r * 1.08, -r * 0.05)), (r * 0.16, r * 0.06, r * 0.6), m, bev=0.3)
-        F.sphere(c + Vector((0, 0, r * 1.22)), (r * 0.12, r * 0.12, r * 0.14), extra or m, 8, 6)
+        F.sphere(c + Vector((0, 0, r * 1.12)), (r * 0.12, r * 0.12, r * 0.14), extra or m, 8, 6)
     elif kind == 'capucha':
         F.sphere(c + Vector((0, 0.05 if not extra else 0.02, r * 0.12)), (r * 1.22, r * 1.15 if not extra else r * 1.25, r * 1.28), m, 18, 12)
         F.cyl(c + Vector((0, 0.08, r * 0.6)), c + Vector((0, 0.24, r * 1.25)), r * 0.7, 0.01, m, 10)   # pico de la capucha
@@ -294,13 +294,68 @@ def helm(F, J, kind, m, extra=None):
             base = c + Vector((sx * r * 0.7, 0.02, r * 0.8))
             for k in range(3): F.cyl(base, base + Vector((sx * (0.08 + 0.04 * k), 0.08 + 0.05 * k, 0.1 + 0.04 * k)), 0.018, 0.002, m, 6)
 
-def beard(F, J, m, braids=0, length=1.0):
+def beard(F, J, m, braids=0, length=1.0, rings=None, forks=1, bc=None):
+    """barba enana: patillas y mandíbula pegadas a la piel, un volumen que cae sobre el pecho con surcos
+    de mechones (puntas sueltas abajo), bigote caído que se funde en la barba, cejas pobladas y trenzas"""
     c, r = J['head'], J['hr']; fy, ch = J['fy'], J['chin']
-    F.sphere(Vector((c.x, fy + r * 0.32, ch + r * 0.12)), (r * 0.9, r * 0.5, r * 0.62), m, 14, 10)            # barba en las mejillas y el mentón
-    F.cyl(Vector((c.x, fy + r * 0.2, ch)), Vector((c.x, fy + r * 0.05, ch - r * (0.9 + 1.0 * length))), r * 0.75, r * 0.12, m, 12)
-    F.sphere(Vector((c.x, fy + r * 0.06, ch + r * 0.42)), (r * 0.42, r * 0.12, r * 0.09), m, 10, 6)          # bigote
+    hv = [F.P[i] for i in range(len(F.P)) if F.L[i] == 'head']
+    nose = min(hv, key=lambda p: p.y); nz = nose.z; mz = ch + (nz - ch) * 0.42   # punta de la nariz, boca
+    def sm(a, b, x): t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
+    # 1) piel de la barba: bajo la boca al centro, sube por las mejillas hasta las patillas
+    zl = lambda p: mz - r * 0.05 + (nz + r * 0.25 - mz) * sm(r * 0.3, r * 0.75, abs(p.x - c.x))
+    layer(F, ('head',), 0.01, m, keep=lambda p: p.y < c.y + r * 0.35 and p.z < zl(p), thick=0.006)
+    # 2) volumen: rejilla (anillos t de arriba a abajo × ángulo th alrededor de la cara)
+    rnd = random.Random(11); NT, NA = 15, 44; A0 = math.radians(112)
+    K = 13; ph = [rnd.uniform(-0.25, 0.25) for _ in range(K + 2)]; amp = [rnd.uniform(0.6, 1.0) for _ in range(K + 2)]
+    lk = [rnd.uniform(0.75, 1.15) for _ in range(K + 2)]
+    Lb = r * (1.55 + 1.0 * length)                     # largo bajo el mentón
+    yb = min(J['cy'] - 0.05, fy + r * 0.1)             # frente del pecho (la barba descansa encima)
+    b = bmesh.new(); V = []
+    for i in range(NT + 1):
+        t = i / NT; row = []
+        for j in range(NA + 1):
+            u = j / NA; th = -A0 + 2 * A0 * u; s = abs(th) / A0
+            g = (th / (2 * A0) + 0.5) * K; gi = int(g); gf = g - gi          # mechón y posición dentro de él
+            crest = math.sin(math.pi * gf) ** 0.7 * amp[gi]                  # cresta del mechón
+            ztop = ch + r * 0.12 + (nz + r * 0.2 - ch) * sm(0.25, 0.85, s)   # borde de arriba: mentón -> patillas
+            zbot = ch - Lb * (1 - 0.55 * s * s) * lk[gi] - r * 0.35 * crest * (1 - s)   # puntas sueltas
+            if forks > 1: zbot += r * 0.45 * math.exp(-(th / 0.22) ** 2)            # barba partida (dos puntas)
+            z = ztop + (zbot - ztop) * t ** 0.9
+            w = r * (1.05 - 0.55 * t ** 1.3 * (1 - 0.3 * s)) ; dep = r * (1.02 + 0.05 * math.sin(math.pi * t))
+            x = c.x + math.sin(th) * w * (1 + 0.15 * math.sin(math.pi * t))
+            y = c.y - math.cos(th) * dep
+            fr = sm(0.0, 0.35, t) * (1 - s * 0.8)                       # baja sobre el pecho: va hacia adelante
+            y = y * (1 - fr) + min(y, yb - r * 0.25 * math.cos(th)) * fr
+            off = r * (0.05 + 0.1 * crest) * (0.4 + 0.6 * sm(0, 0.3, t)) * (1 - 0.5 * t ** 3)
+            nx, ny = math.sin(th), -math.cos(th); x += nx * off; y += ny * off
+            x += math.sin(math.pi * t) * r * 0.06 * ph[gi] * 4 * (1 - s)   # los mechones se ondulan
+            row.append(b.verts.new((x, y, z)))
+        V.append(row)
+    for i in range(NT):
+        for j in range(NA): b.faces.new((V[i][j], V[i][j + 1], V[i + 1][j + 1], V[i + 1][j]))
+    VC = [[v.co.copy() for v in row] for row in V]
+    o = F.bm(b, m); F.applymod(o, 'SOLIDIFY', thickness=r * 0.18, offset=1)
+    # 3) bigote: dos mechones gruesos que salen bajo la nariz y caen sobre la barba
+    for sx in (-1, 1):
+        p0 = Vector((c.x + sx * r * 0.05, nose.y + r * 0.1, nz - r * 0.2)); p1 = Vector((c.x + sx * r * 0.36, nose.y + r * 0.16, mz + r * 0.02))
+        p2 = Vector((c.x + sx * r * 0.44, nose.y + r * 0.2, mz - r * 0.4)); p3 = Vector((c.x + sx * r * 0.38, nose.y + r * 0.12, mz - r * 0.8))
+        F.cyl(p0, p1, r * 0.13, r * 0.15, m, 10); F.cyl(p1, p2, r * 0.15, r * 0.11, m, 10); F.cyl(p2, p3 + Vector((0, r * 0.08, 0)), r * 0.11, r * 0.07, m, 8)
+        # cejas pobladas
+        e0 = Vector((c.x + sx * r * 0.12, nose.y + r * 0.2, nz + r * 0.42)); e1 = Vector((c.x + sx * r * 0.62, nose.y + r * 0.38, nz + r * 0.5))
+        F.cyl(e0, e1, r * 0.09, r * 0.04, m, 8)
+    # 4) trenzas: cuentas que salen del frente de la barba y cuelgan más abajo, con anillos
+    mb = mat(m.name + 'Trenza', bc, 0, 0.8, TX + 'pelo.jpg') if bc else m
     for k in range(braids):
-        x = (k - (braids - 1) / 2) * r * 0.3; F.cyl(Vector((c.x + x, fy + r * 0.12, ch - r * 0.3)), Vector((c.x + x * 1.2, fy + r * 0.05, ch - r * (1.1 + length))), r * 0.12, r * 0.06, m, 8)
+        x = (k - (braids - 1) / 2) * r * 0.42 if braids > 1 else 0.0
+        zt = ch - Lb * 0.5; col = [VC[i][NA // 2 + round(x / r * 6)] for i in range(NT + 1)]
+        yf = min(p.y for p in col if abs(p.z - zt) < r * 0.5) if any(abs(p.z - zt) < r * 0.5 for p in col) else yb - r * 0.4
+        top = Vector((c.x + x, yf - r * 0.3, zt))
+        n = 6 + (k % 2)
+        for q in range(n):
+            p = top + Vector((((q % 2) - 0.5) * r * 0.09, 0, -q * r * 0.15)); F.sphere(p, (r * 0.13, r * 0.1, r * 0.12), mb, 10, 6)
+        F.cyl(top + Vector((0, 0, -n * r * 0.15 + r * 0.05)), top + Vector((0, 0, -n * r * 0.15 - r * 0.2)), r * 0.08, r * 0.01, mb, 8)   # punta suelta
+        if rings:
+            for q in (1, n - 2): F.cyl(top + Vector((0, 0, -q * r * 0.15 + 0.008)), top + Vector((0, 0, -q * r * 0.15 - 0.014)), r * 0.125, r * 0.125, rings, 12)
 
 # ---------- materiales base ----------
 acero = lambda n='Acero', c=(185, 190, 200): mat(n, c, 0.72, 0.5, TX + 'acero.jpg')
@@ -403,13 +458,13 @@ def build(f):
         layer(F, TOR + ARM + LEG + ('neck',), 0.014, T2); layer(F, TOR, 0.035, mat('CueroDurnhal', (170, 180, 110), 0, 0.7, TX + 'cuero.jpg'), thick=0.012)
         layer(F, ('fore',), 0.026, A); layer(F, ('hand',), 0.01, cuero, thick=0.004); boots(cuero, J)
         skirt(F, J, T2, 0.32, 1.2, 0.24, oro); pauldrons(F, J, A, 1.2); belt(F, J, cuero, oro)
-        beard(F, J, mat('BarbaCastana', (120, 76, 40), 0, 0.9), 2, 0.9); helm(F, J, 'enano', A, oro)
+        beard(F, J, mat('BarbaRubia', (196, 150, 84), 0, 0.85, TX + 'pelo.jpg'), 1, 0.85, oro, bc=(140, 100, 52)); helm(F, J, 'enano', A, oro)
         spear(F, J, madera, acero(), 1.9); shield(F, J, 'cometa', esc('durnhal'), oro, madera, 0.95)
     elif f == 'khardun':
         J = body(F, 'enano', piel); A = mat('Bronce', (255, 255, 255), 0.75, 0.45, TX + 'oro.jpg'); mail(mat('CotaKhardun', (230, 190, 140), 0.45, 0.68, TX + 'acero_oscuro.jpg'))
         plate(A, legs=False); boots(cuero, J); layer(F, ('shin', 'thigh'), 0.014, cloth('TunicaKhardun', (140, 90, 40)), zmin=J[12].z + 0.2)
         skirt(F, J, mat('CotaKhardun', (230, 190, 140), 0.45, 0.68, TX + 'acero_oscuro.jpg'), 0.3, 1.15, 0.24); pauldrons(F, J, A, 1.3); belt(F, J, cuero, oro)
-        beard(F, J, mat('BarbaRoja', (130, 60, 30), 0, 0.9), 3, 1.1); helm(F, J, 'enano', A, oro)
+        beard(F, J, mat('BarbaCastana', (92, 60, 38), 0, 0.85, TX + 'pelo.jpg'), 3, 1.15, oro, forks=2, bc=(60, 38, 24)); helm(F, J, 'enano', A, oro)
         spear(F, J, madera, acero(), 2.0); shield(F, J, 'redondo', esc('khardun'), A, madera, 1.25)
     elif f == 'myrr':
         J = body(F, 'humano', piel); A = oscuro('AceroMyrr', (150, 135, 175)); R2 = cloth('TunicaMyrr', (52, 38, 70))
