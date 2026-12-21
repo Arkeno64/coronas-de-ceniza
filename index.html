@@ -3679,6 +3679,7 @@ function liveCatchUp(done) {
 let liveHiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { liveHiddenAt = Date.now(); return; }
+  if (bgRan) { liveHiddenAt = 0; return; } // el juego siguió corriendo en segundo plano: no hay nada que ponerse al día
   if (!liveHiddenAt || !playing || NET || !state || !state.opt || !state.opt.live || state.over || !document.getElementById('overlay').hidden) return;
   if (Date.now() - liveHiddenAt < LIVE_MIN_AWAY_H * 36e5) return;
   state.savedAt = liveHiddenAt; liveHiddenAt = 0; liveCatchUp();
@@ -10337,17 +10338,7 @@ function frame(now) {
 function frameBody(now) {
   APOS = null;
   const dt = Math.min(0.25, (now - last) / 1000); last = now;
-  const ovHidden = document.getElementById('overlay').hidden;
-  if (NET && NET.tick) NET.tick(dt);
-  if (NET && NET.noSim) { if (playing && !state.over && state.speed > 0) { const hrs = dt * state.speed / SEC_PER_HOUR; stepMove(hrs); state.time += hrs; } }
-  else if (playing && !state.over && state.speed > 0 && (ovHidden || (NET && NET.role === 'host'))) {
-    const hrs = dt * state.speed / SEC_PER_HOUR;
-    stepMove(hrs);
-    acc += hrs; let n = 0;
-    while (acc >= STEP && n < 100) { stepSim(false, false); acc -= STEP; n++; }
-    if (state.dirty) { state.dirty = false; const sg = tintSig(); if (sg !== lastTintSig) { lastTintSig = sg; tintDirty = true; } }
-  }
-  spTurnTick();
+  simTick(dt, true);
   if (playing && state.over && !endShown) { endShown = true; showEnd(); }
   if (!state.over) endShown = false;
   fogAcc += dt; if (fogAcc > 0.4 && playing) { fogAcc = 0; updateFog(); }
@@ -10358,6 +10349,44 @@ function frameBody(now) {
   miniAcc += dt; if (miniAcc > 0.2 && !covered) { miniAcc = 0; renderMini(); }
   saveAcc += dt; if (saveAcc > 5 && playing) { saveAcc = 0; save(); }
 }
+// la simulación de un cuadro (sin dibujar); también la usa el reloj de fondo cuando la pestaña está oculta
+function simTick(dt, net) {
+  const ovHidden = document.getElementById('overlay').hidden;
+  if (net && NET && NET.tick) NET.tick(dt);
+  if (NET && NET.noSim) { if (playing && !state.over && state.speed > 0) { const hrs = dt * state.speed / SEC_PER_HOUR; stepMove(hrs); state.time += hrs; } }
+  else if (playing && !state.over && state.speed > 0 && (ovHidden || (NET && NET.role === 'host'))) {
+    const hrs = dt * state.speed / SEC_PER_HOUR;
+    stepMove(hrs);
+    acc += hrs; let n = 0;
+    while (acc >= STEP && n < 100) { stepSim(false, false); acc -= STEP; n++; }
+    if (state.dirty) { state.dirty = false; const sg = tintSig(); if (sg !== lastTintSig) { lastTintSig = sg; tintDirty = true; } }
+  }
+  spTurnTick();
+}
+// Emiliano 2026-12-21: con la pestaña oculta (otra ventana encima, minimizada u otra pestaña) el navegador deja de llamar a
+// requestAnimationFrame y el juego quedaba en pausa. Este reloj de fondo sigue la simulación con el tiempo real que pasó
+// (el navegador lo despierta cada 1 s, o cada 1 min si la pestaña lleva más de 5 min oculta). Avanza en trozos de 0,25 s,
+// como un cuadro normal, para que turnos, batallas y avisos caigan igual que en primer plano. No dibuja nada.
+let bgLast = 0, bgRan = false, bgSave = 0;
+function bgRun() {
+  const now = performance.now(), sec = bgLast ? Math.min(1800, (now - bgLast) / 1000) : 0; bgLast = now;
+  if (!(sec > 0) || !playing || typeof state === 'undefined' || !state || state.over) return;
+  try {
+    if (NET && NET.tick) NET.tick(sec); // la red una sola vez con todo el tiempo (una foto del mundo, no 240 seguidas)
+    let left = sec;
+    while (left > 1e-6) {
+      if (state.over || (state.speed <= 0 && !NET)) break;
+      const d = Math.min(0.25, left); left -= d; simTick(d, false); bgRan = true;
+    }
+    bgSave += sec; if (bgSave > 20) { bgSave = 0; save(); }
+  } catch (e) { console.error(e); }
+  last = performance.now(); // al volver, el primer cuadro no repite el tiempo ya simulado
+}
+setInterval(() => { if (document.visibilityState === 'hidden') bgRun(); }, 1000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { bgLast = performance.now(); bgRan = false; bgSave = 0; return; }
+  if (bgLast) { bgRun(); bgLast = 0; try { if (playing) { renderAll(); updateFog(true); } } catch (e) { } }
+});
 
 function start(data) {
   const loading = document.getElementById('loading');
