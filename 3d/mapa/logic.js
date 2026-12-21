@@ -2567,7 +2567,7 @@ function aiNaval(f, mine, calm) {
       if (!going.length || state.time - N.t > 48) {
         const pw = here.reduce((s, a) => s + pow(a), 0), n = here.reduce((s, a) => s + landN(a.u), 0);
         if (!here.length || pw < needOf(T) * 0.9) { delete nav[f]; N = null; }
-        else if (afford(fs.res, embCost(n, true))) {
+        else if (RACE(f) === 'triton' || afford(fs.res, embCost(n, true))) {
           here.sort((a, b) => count(b.u) - count(a.u)); const A = here[0];
           for (const b of here.slice(1)) if (count(A.u) + count(b.u) <= armySize(f)) { mixXp(A, b); for (const k of UT) { A.u[k] += b.u[k]; b.u[k] = 0; } }
           state.armies = state.armies.filter(a => a.f !== f || count(a.u) > 0);
