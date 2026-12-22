@@ -688,7 +688,7 @@ function newGame(player, opt, pbs) {
   const pm = {}; for (const pb of pbs || []) if (PUEBLOS[pb]) pm[pb] = pb;
   const out = (opt && opt.outFix) || realmsOut(player, Object.keys(pm), opt && opt.realms); // el desafío del día fija los rivales
   applyPueblos(pm, out);
-  state = { v: 5, seed: WSEED, time: 0, speed: 1, player, opt: { fog: false, hidden: false, ...(opt || {}) }, seen: {}, provs: [], armies: [], factions: {}, rel: {}, log: [], proposals: [], asked: {}, over: null, nextId: 1, pers: null, timers: { ai: {}, dip: 6, spawn: 6, check: 1 } }; state.pers = assignPers();
+  state = { v: 5, sto2: 1, seed: WSEED, time: 0, speed: 1, player, opt: { fog: false, hidden: false, ...(opt || {}) }, seen: {}, provs: [], armies: [], factions: {}, rel: {}, log: [], proposals: [], asked: {}, over: null, nextId: 1, pers: null, timers: { ai: {}, dip: 6, spawn: 6, check: 1 } }; state.pers = assignPers();
   // Umbral despierta de a poco (Emiliano 2026-12-20): si lo maneja la IA, empieza sin tierras; su rincón del mapa queda libre
   const sleep = player !== 'umbral' && !(opt && (opt.umbAwake || opt.esc)); // la escaramuza dura 10 días: ahí Umbral sigue como antes
   if (sleep) state.umb = { wake: UMB_WAKE * 24, woke: false, cap: null, next: 20 };
@@ -884,7 +884,7 @@ function popCap(p) {
   if (p.trait === 'fertil') c += 3; if (p.trait === 'santuario') c += 2; if (p.trait === 'arido') c -= 2; if (p.trait === 'pantano') c -= 1;
   return Math.max(2, c);
 }
-const popGrowth = p => { const P0 = p.pop ?? popInit(p), cap = popCap(p); if (P0 >= cap) return 0; return (0.03 * P0 * (1 - P0 / cap) + 0.02) * (p.trait === 'fertil' ? 1.5 : 1) * (p.owner !== 'neutral' && hasWonder(p.owner, 'santua') ? 1.6 : 1) * (p.owner !== 'neutral' && has(p.owner, 'u_sauc') ? 1.6 : 1) * (p.owner !== 'neutral' && has(p.owner, 'rotacion') ? 1.25 : 1) * (p.siege ? 0 : 1) * (p.owner !== 'neutral' && state.factions[p.owner] && state.factions[p.owner].res.grano <= 0 ? 0 : 1); };
+const popGrowth = p => { const P0 = p.pop ?? popInit(p), cap = popCap(p); if (P0 >= cap) return 0; return (0.03 * P0 * (1 - P0 / cap) + 0.02) * (p.trait === 'fertil' ? 1.5 : 1) * (p.owner !== 'neutral' && hasWonder(p.owner, 'santua') ? 1.6 : 1) * (p.owner !== 'neutral' && has(p.owner, 'u_sauc') ? 1.6 : 1) * (p.owner !== 'neutral' && has(p.owner, 'rotacion') ? 1.25 : 1) * (decOn(p.owner, 'fiesta') ? 2 : 1) * (p.siege ? 0 : 1) * (p.owner !== 'neutral' && state.factions[p.owner] && state.factions[p.owner].res.grano <= 0 ? 0 : 1); };
 const popSpeed = p => Math.max(0.5, Math.min(2.2, 0.4 + (p.pop ?? popInit(p)) / 12));
 const popNeed = (t, n) => POP_COST[t] * n;
 const popOk = (p, t, n) => (p.pop ?? popInit(p)) - popNeed(t, n) >= 1 - 1e-9;
@@ -909,7 +909,7 @@ const BLD = {
   muro:    { n: _t('Murallas'), max: 5, d: _t('Más defensa y asedios más largos. Dos provincias tuyas vecinas con murallas comparten el muro y resisten más'), cost: l => ({ piedra: 150 + 150 * l, madera: 40 + 30 * l, oro: 30 + 30 * l }), time: l => 20 + 14 * l },
   cuartel: { n: _t('Cuartel'), max: 5, city: true, d: _t('Permite reclutar lanceros y arqueros. Solo en ciudades. Cada nivel extra entrena las tropas de tierra un 10 % más rápido'), cost: l => l ? ({ madera: 30 + 20 * l, piedra: 25 * l, oro: 25 + 20 * l }) : ({ madera: 35, oro: 25 }), time: l => 12 + 8 * l },
   establo: { n: _t('Establos'), max: 5, city: true, need: 'cuartel', d: _t('Permite reclutar caballería. Cada nivel extra entrena la caballería un 10 % más rápido'), cost: l => l ? ({ madera: 35 + 20 * l, piedra: 20 * l, oro: 35 + 20 * l, grano: 25 + 12 * l }) : ({ madera: 40, oro: 35, grano: 25 }), time: l => 16 + 8 * l },
-  almacen: { n: _t('Almacenes'), max: 5, city: true, d: _t('+1.000 de capacidad de cada recurso por nivel. Solo en ciudades'), cost: l => ({ madera: 64 + 40 * l, piedra: 40 + 32 * l, oro: 24 + 24 * l }), time: l => 14 + 10 * l },
+  almacen: { n: _t('Almacenes'), max: 5, city: true, d: _t('Cada nivel sube la capacidad de todos los recursos. Solo en ciudades'), cost: l => ({ madera: 64 + 40 * l, piedra: 40 + 32 * l, oro: 24 + 24 * l }), time: l => 14 + 10 * l },
   atalaya: { n: _t('Atalaya'), max: 1, fog: true, d: _t('Torre de vigía: con niebla de guerra ves a 3 provincias de distancia'), cost: () => ({ madera: 100, piedra: 80, oro: 40 }), time: () => 20 },
   puerto:  { n: _t('Astillero'), max: 5, coast: true, d: _t('Construye barcos: transportes y galeras. Nivel 2: carracas. Desde el nivel 3, cada nivel bota los barcos un 10 % más rápido'), cost: l => ({ madera: 52 + 40 * l, oro: 32 + 26 * l }), time: l => 18 + 10 * l },
   ciudad:  { n: _t('Fundar ciudad'), max: 1, village: true, d: _t('La aldea crece a ciudad: más oro y grano, permite mercado y establos. Necesita 10 mil habitantes'), cost: () => ({ madera: 175, oro: 150, grano: 125, piedra: 75 }), time: () => 36 },
@@ -1107,6 +1107,53 @@ function aiTrade(f) {
   }
 }
 
+// ---------- Decretos ----------
+// Gasto repetible para el grano y el oro que sobran: cada decreto dura 5 días y cuesta según la población del reino.
+// fs.dec = { decreto: hora en que termina } · fs.decA = { decreto: 1 } si se renueva solo
+const DECREE = {
+  fiesta:    { n: _t('Fiesta de la cosecha'), res: 'grano', x: 24, d: _t('La población crece el doble de rápido y las tropas se entrenan un 25 % más rápido') },
+  raciones:  { n: _t('Raciones de campaña'), res: 'grano', x: 28, d: _t('Los ejércitos marchan un 20 % más rápido por tierra y pierden la mitad de moral lejos de casa') },
+  jornales:  { n: _t('Jornales dobles'), res: 'oro', x: 24, d: _t('Las obras y las investigaciones avanzan un 25 % más rápido') },
+  soldada:   { n: _t('Paga doble'), res: 'oro', x: 28, d: _t('Tus tropas atacan un 10 % mejor') },
+};
+const DEC_BIG = 600; // cuanto más grande el reino, más cuesta por habitante: sin esto agrandaban al que ya iba ganando (simulaciones 2026-12-22)
+const DEC_FULL = 0.9; // nunca más que el 90 % del almacén: si no, no se podría juntar
+const DEC_H = 120, DEC_MIN = 15, DEC_RENEW = 24; // 5 días; se cobra como si el reino tuviera al menos 15 mil habitantes; se puede renovar el último día
+const decOn = (f, k) => { const fs = state && state.factions[f]; return !!(fs && fs.dec && fs.dec[k] > state.time); };
+const decLeft = (f, k) => decOn(f, k) ? state.factions[f].dec[k] - state.time : 0;
+function decCost(f, k) {
+  let pop = 0; for (const p of state.provs) if (p.owner === f) pop += p.pop ?? popInit(p);
+  const D = DECREE[k]; return { [D.res]: Math.round(Math.min(resCap(f) * DEC_FULL, D.x * Math.max(DEC_MIN, pop) * (1 + pop / DEC_BIG) * paceOf().inc) / 10) * 10 };
+}
+function decree(f, k) {
+  const fs = state.factions[f]; if (!DECREE[k] || !fs || !fs.alive || (f === 'umbral' && !isHuman(f)) || decLeft(f, k) > DEC_RENEW) return false;
+  const c = decCost(f, k); if (!afford(fs.res, c)) return false;
+  pay(fs.res, c); (fs.dec || (fs.dec = {}))[k] = state.time + decLeft(f, k) + DEC_H; return true;
+}
+// al terminar, renueva los que el jugador dejó en automático (si no alcanza, espera a juntar) o avisa
+function stepDecrees() {
+  for (const f of FIDS) {
+    const fs = state.factions[f]; if (!fs || !fs.alive || !(fs.dec || fs.decA)) continue;
+    for (const k in DECREE) {
+      const end = fs.dec && fs.dec[k]; if (end > state.time) continue;
+      if (end) delete fs.dec[k];
+      if (fs.decA && fs.decA[k] && isHuman(f) && decree(f, k)) continue;
+      if (end && isHuman(f)) addLog(`${_t('Terminó el decreto: ')}${DECREE[k].n}.`, '', f);
+    }
+  }
+}
+// la IA proclama con lo que le sobra: los de guerra, solo si está en guerra con otro reino
+const DEC_SPARE = 1500;
+function aiDecree(f, mine) {
+  if (f === 'umbral') return;
+  const R = state.factions[f].res, war = FIDS.some(g => g !== f && g !== 'umbral' && state.factions[g].alive && hostile(f, g));
+  for (const k of war ? ['soldada', 'raciones', 'jornales', 'fiesta'] : ['jornales', 'fiesta']) {
+    if (decOn(f, k)) continue;
+    if (k === 'jornales' && !state.factions[f].study && !mine.some(p => p.queue.some(q => q.kind === 'build'))) continue;
+    const c = decCost(f, k), r = DECREE[k].res; if (R[r] - c[r] >= Math.min(DEC_SPARE, resCap(f) * 0.08)) decree(f, k);
+  }
+}
+
 // ---------- Investigación ----------
 const TECH = {
   arado:    { n: _t('Arado de hierro'), br: 'eco', tier: 1, cost: { oro: 40, hierro: 20 }, t: 16, d: _t('+30 % de grano. Abre granjas y talleres nivel 4') },
@@ -1172,7 +1219,7 @@ for (const k in TRITON_TECH) for (const q of ['n', 'd']) { const base = TECH[k][
 // las investigaciones cuestan caro: mucho oro y una buena parte de otros recursos
 for (const k in TECH) { const T = TECH[k], c = T.cost; for (const r in c) c[r] = Math.round(c[r] * (r === 'oro' ? 7 : 6) / 5) * 5; if (!c.grano) c.grano = 80 * T.tier; }
 // cada investigación terminada encarece las siguientes un 50 %
-const techCost = (f, k) => { const n = Object.keys((state.factions[f] && state.factions[f].tech) || {}).length, c = {}; for (const r in TECH[k].cost) c[r] = Math.round(TECH[k].cost[r] * (1 + 0.5 * n) / 5) * 5; return c; };
+const techCost = (f, k) => { const n = Object.keys((state.factions[f] && state.factions[f].tech) || {}).length, c = {}; const top = Math.floor(resCap(f) * 0.9 / 5) * 5; for (const r in TECH[k].cost) c[r] = Math.min(top, Math.round(TECH[k].cost[r] * (1 + 0.5 * n) / 5) * 5); return c; }; // nunca más que el almacén: si no, un reino chico no podría juntarlo
 // investigación lenta (Emiliano 2026-12-03): 4 veces más larga, y cada investigación terminada alarga las siguientes un 15 %
 for (const k in TECH) TECH[k].t = Math.round(TECH[k].t * 1.4 * 4);
 const techTime = (f, k) => Math.round(paceOf().t * TECH[k].t * (1 + 0.15 * techN(f)) * (RACE(f) === 'troll' ? 1.2 : RACE(f) === 'gnomo' ? 0.8 : 1));
@@ -1236,7 +1283,7 @@ function stepResearch(dt) {
   for (const f of FIDS) {
     const fs = state.factions[f]; if (!fs.alive) continue;
     for (const sl of ['study', 'study2', 'study3']) { if (!fs[sl]) continue;
-    fs[sl].left -= dt * (hasWonder(f, 'biblio') ? 1.35 : 1);
+    fs[sl].left -= dt * (hasWonder(f, 'biblio') ? 1.35 : 1) * (decOn(f, 'jornales') ? 1.25 : 1);
     if (fs[sl].left <= 0) { const k = fs[sl].k; fs.tech[k] = true; (fs.techT = fs.techT || {})[k] = state.time; fs[sl] = null; if (isHuman(f)) { const nx = techAdvice(f); addLog(`${_t("Investigación terminada: ")}${techTx(f, k).n}. ${techTx(f, k).d}.${nx ? `${_t(" Sugerencia: sigue con ")}${techTx(f, nx.k).n}.` : ''}`, 'good', f); } } }
     if (!fs.study || (!fs.study2 && fs.study3)) { const L = studies(fs); fs.study = L[0] || null; fs.study2 = L[1] || null; fs.study3 = L[2] || null; }
   }
@@ -1286,6 +1333,7 @@ function power(us, them, stat, f, sea = false) {
     p += us[k] * statOf(k, stat, f) * m * (sea ? (isShip(k) ? 1 : wet) : (isShip(k) ? 0.25 : 1));
   }
   if (sea && f && state && state.factions[f] && has(f, 'u_levi')) p *= 1.25;
+  if (stat === 'atk' && f && decOn(f, 'soldada')) p *= 1.1;
   return p;
 }
 // vecinas propias que también tienen murallas: comparten el muro
@@ -1595,7 +1643,7 @@ function stepMove(dt) {
       continue;
     }
     const A = P(a.from), B = P(a.to), L = pdist(A, B) || 1;
-    const v = A.sea || B.sea ? MARCH * seaSpeed(a) : MARCH * armySpeed(a) * terSpd(a, B) * (B.trait === 'pantano' ? 0.7 : 1) * (has(a.f, 'caminos') ? 1.25 : 1) * (onRoad(a.from, a.to) ? ROAD_SPD : 1) * (has(a.f, 'u_send') ? (B.terrain === 'bosque' ? 1.5 : 1.25) : 1);
+    const v = A.sea || B.sea ? MARCH * seaSpeed(a) : MARCH * armySpeed(a) * terSpd(a, B) * (B.trait === 'pantano' ? 0.7 : 1) * (has(a.f, 'caminos') ? 1.25 : 1) * (decOn(a.f, 'raciones') ? 1.2 : 1) * (onRoad(a.from, a.to) ? ROAD_SPD : 1) * (has(a.f, 'u_send') ? (B.terrain === 'bosque' ? 1.5 : 1.25) : 1);
     a.prog += v * dt / L;
     if (!B.sea && wallBlocks(a.f, B, a.from)) { if (a.prog >= WALL_STOP) { a.prog = WALL_STOP; a.atWall = B.id; } continue; } // frenado ante la muralla
     a.atWall = null;
@@ -1635,6 +1683,7 @@ function stepMorale(dt) {
     else d = -0.012 * (hops - 2);             // cuanto más lejos, peor
     if (far > 900 * MS) d -= 0.008 * Math.min(3, (far - 900 * MS) / 300); // muy lejos de la capital
     if (has(a.f, 'intend')) d = d < 0 ? d * 0.7 : d;
+    if (d < 0 && decOn(a.f, 'raciones')) d *= 0.5;
     if (d < 0 && vetLvl(a) >= 5) d *= 0.75; // los veteranos aguantan mejor
     if (d < 0 && a.at !== null && P(a.at).owner !== a.f && P(a.at).owner !== 'neutral' && has(P(a.at).owner, 'u_velo')) d *= 2;
     a.mor = Math.max(0.3, Math.min(1, a.mor + d * dt));
@@ -1775,9 +1824,9 @@ function mergeIdle() {
   if (state.armies.some(a => a.merged)) { state.armies = state.armies.filter(a => !a.merged || count(a.u) > 0); state.mergedFlag = true; }
 }
 // ingresos de todos los reinos en una sola pasada por las provincias (antes una pasada por reino en cada paso)
-// tope de almacén por recurso (Emiliano 2026-12-10): 3.000 + 1.000 por ciudad + 1.000 por nivel de Almacenes; lo que pasa del tope se pierde de a poco (la mitad del exceso por hora)
-const STORE_BASE = 3000, STORE_PER_CITY = 1000, STORE_PER_LVL = 1000;
-const resCap = f => { if (f === 'umbral' || f === 'neutral') return 1e9; let n = 0, l = 0; for (const p of state.provs) if (p.owner === f && isCity(p)) { n++; l += p.b.almacen || 0; } return STORE_BASE + STORE_PER_CITY * n + STORE_PER_LVL * l; };
+// tope de almacén por recurso (Emiliano 2026-12-22: la mitad que antes, sobraba lugar): 3.000 + 500 por ciudad + 500 por nivel de Almacenes; las partidas empezadas antes siguen con 1.000; lo que pasa del tope se pierde de a poco (la mitad del exceso por hora)
+const STORE_BASE = 3000, storePer = () => state.sto2 ? 500 : 1000;
+const resCap = f => { if (f === 'umbral' || f === 'neutral') return 1e9; let n = 0, l = 0; for (const p of state.provs) if (p.owner === f && isCity(p)) { n++; l += p.b.almacen || 0; } return STORE_BASE + storePer() * (n + l); };
 const resFull = f => { const fs = state.factions[f], c = resCap(f); let m = 0; for (const k of RES) m = Math.max(m, fs.res[k] / c); return m; };
 function incomeAll() {
   const out = {}, pi0 = paceOf().inc, pi = {}; for (const f of FIDS) pi[f] = pi0 * difAI(f).inc; // la dificultad también cambia lo que producen las IA (no se aplicaba)
@@ -1787,6 +1836,7 @@ function incomeAll() {
   return out;
 }
 function stepEconomy(dt) {
+  stepDecrees();
   if (state.god && state.god.fast && !NET && typeof godCan === 'function' && godCan()) godFast();
   const INC = incomeAll();
   for (const f of FIDS) {
@@ -1805,7 +1855,7 @@ function stepEconomy(dt) {
     if (p.roadAt && p.roadAt <= state.time) { p.roadAt = 0; if (isHuman(p.owner)) addLog(`${_t("Caminos terminados en ")}${p.name}${_t(": ya está unida a tu red.")}`, 'good', p.owner); }
     const q = p.queue[0]; if (!q || p.owner === 'neutral') continue;
     if (p.roadAt > state.time) continue; // primero los caminos
-    q.left -= dt * popSpeed(p);
+    q.left -= dt * popSpeed(p) * (decOn(p.owner, q.kind === 'unit' ? 'fiesta' : 'jornales') ? 1.25 : 1);
     if (q.left <= 0) {
       if (q.kind === 'unit') {
         const lim = armySize(p.owner);
@@ -2560,6 +2610,7 @@ function aiThink(f) {
   const P_ = persOf(f), d = day();
   aiTrade(f);
   if (f !== 'umbral' || Math.random() < 0.4) aiBuild(f, fs, mine);
+  aiDecree(f, mine);
   // ejército deseado: crece con los días y con la amenaza de los vecinos
   let threat = 0; for (const g of FIDS) if (g !== f && state.factions[g].alive && hostile(f, g) && borders(f, g)) threat = Math.max(threat, strength(g));
   const want = (40 + d * 14 + mine.length * 3) * P_.ejer + threat * 0.7;
@@ -3164,6 +3215,8 @@ function runCmd(f, c) {
     case 'prop': return !!F[c.t] && c.t !== f && playerPropose(c.t, c.kind, f);
     case 'ans': { const i = state.proposals.findIndex(p => p.from === c.from && (p.to || state.player) === f && p.kind === c.kind); if (i < 0) return false; answerProposal(i, !!c.y, f); return true; }
     case 'tech': return startResearch(f, c.t);
+    case 'dec': return decree(f, c.t);
+    case 'deca': { if (!DECREE[c.t]) return false; (state.factions[f].decA || (state.factions[f].decA = {}))[c.t] = c.on ? 1 : 0; return true; }
     case 'trade': return trade(f, c.from, c.to, c.n);
     case 'cap': {
       if (!state.capWait || !state.capWait.includes(f)) return false;
