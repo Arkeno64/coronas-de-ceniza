@@ -4607,6 +4607,21 @@ const METR = (() => {
     if (s && s !== lastScr) { lastScr = s; ev('scr', { s }); }
   }
   // ---- la partida: se mira cada 5 s qué cambió (sin tocar la simulación) ----
+  // cómo va la partida y qué ordenó el jugador desde el aviso anterior (Emiliano 2026-12-22: ver si mueve unidades, funda ciudades y avanza).
+  // Solo cuentan las órdenes propias (cmd), no lo que hace la gestión automática de las provincias
+  let did = {};
+  function order(c) {
+    const k = c.k === 'move' || c.k === 'retreat' ? 'mov' : c.k === 'build' ? (c.b === 'ciudad' ? 'fun' : 'obr') : c.k === 'rec' ? 'rec' : c.k === 'war' ? 'gue' : c.k === 'tech' ? 'tec' : 'otr';
+    did[k] = (did[k] || 0) + 1;
+  }
+  function snap(st) {
+    try {
+      const f = st.player, mine = owned(f), ar = st.armies.filter(a => a.f === f);
+      return { h: Math.floor(st.time), p: mine.length, c: mine.filter(isCity).length, t: Math.round(troopsOf(f)), a: ar.length, mv: ar.filter(a => a.at === null || (a.path && a.path.length)).length,
+        ob: mine.reduce((n, p) => n + p.queue.filter(q => q.kind === 'build').length, 0), fu: mine.reduce((n, p) => n + p.queue.filter(q => q.k === 'ciudad').length, 0), re: Math.round(troopsQueued(f)),
+        w: FIDS.filter(g => g !== f && st.factions[g] && st.factions[g].alive && rel(f, g).st === 'guerra').length, pr: Math.round(prestige(f)) };
+    } catch (e) { return null; }
+  }
   const DAYS = [2, 3, 5, 7, 10, 15, 20, 30, 50, 75, 100, 150, 200, 300];
   let gid = null, visMs = 0, lastT = Date.now(), pingAt = Date.now();
   const gameInfo = st => { const o = st.opt || {}; return { f: st.player, mode: o.mode || 'single', sp: o.sp || 'real', pace: o.pace || null, size: typeof NL !== 'undefined' ? NL : null, realms: o.realms || null, diff: o.dif || null, turns: o.turns ? 1 : 0, world: (typeof layoutOf === 'function' && st.seed != null) ? layoutOf(st.seed) : null, tut: st.tut ? 1 : 0, obj: st.obj ? 1 : 0, fog: o.fog ? 1 : 0, esc: o.esc ? 1 : 0, reto: o.reto || null }; };
@@ -4618,8 +4633,8 @@ const METR = (() => {
     if (pl && st && st.gid && st.factions && st.factions[st.player]) {
       const m = st.mt = st.mt || {}; // lo que ya se avisó de esta partida (se guarda con la partida)
       if (st.gid !== gid) {
-        gid = st.gid;
-        ev(m.s ? 'game_load' : 'game_start', { ...gameInfo(st), d: Math.floor(st.time / 24) + 1 }); m.s = 1;
+        gid = st.gid; did = {};
+        ev(m.s ? 'game_load' : 'game_start', { ...gameInfo(st), d: Math.floor(st.time / 24) + 1, s: snap(st) }); m.s = 1;
       }
       if (vis && !st.over && dt < 30000) m.ms = (m.ms || 0) + dt; // minutos jugados con la pestaña a la vista
       const day = Math.floor(st.time / 24) + 1, gm = Math.round((m.ms || 0) / 60000);
@@ -4635,13 +4650,13 @@ const METR = (() => {
       }
       if (st.over && !m.e) { m.e = 1; ev('game_end', { win: !!st.over.win, path: st.over.path || null, d: day, gm, n: typeof owned === 'function' ? owned(st.player).length : null, ...gameInfo(st) }); flush(); }
     } else if (!pl) gid = null;
-    if (now - pingAt >= 60000 && vis) { pingAt = now; ev('ping', { m: Math.round(visMs / 60000), g: pl ? 1 : 0, gm: st && st.mt ? Math.round((st.mt.ms || 0) / 60000) : 0, d: st && pl ? Math.floor(st.time / 24) + 1 : null }); }
+    if (now - pingAt >= 60000 && vis) { pingAt = now; ev('ping', { m: Math.round(visMs / 60000), g: pl ? 1 : 0, gm: st && st.mt ? Math.round((st.mt.ms || 0) / 60000) : 0, d: st && pl ? Math.floor(st.time / 24) + 1 : null, ...(st && pl ? { s: snap(st), o: did } : {}) }); did = {}; }
   }
   if (on) setInterval(watch, 5000);
   const bye = () => { if (document.visibilityState === 'hidden') { ev('hide', { m: Math.round(visMs / 60000) }); flush(true); } };
   document.addEventListener('visibilitychange', bye);
   window.addEventListener('pagehide', () => flush(true));
-  return { ev, flush, set token(t) { token = t || null; }, get dev() { return dev; }, get sess() { return sess; } };
+  return { ev, flush, order, set token(t) { token = t || null; }, get dev() { return dev; }, get sess() { return sess; } };
 })();
 window.METR = METR;
 // ---------- Online (Supabase): login con Google o correo, perfil con avatar, guardado en la nube y ranking global ----------
@@ -5523,6 +5538,7 @@ function cmd(c) {
   const r = runCmd(state.player, c);
   if (r && state.tut && !state.tut.done) tutCmd(c);
   if (NET && NET.onCmd) NET.onCmd(c, r);
+  if (r && window.METR) METR.order(c);
   return r;
 }
 

@@ -14,6 +14,9 @@ code{font-size:11px;white-space:normal;word-break:break-word}
 .metfun div{display:grid;grid-template-columns:180px 1fr 40px 44px;align-items:center;gap:8px;font-size:13px;margin:3px 0}.metfun i{display:block;height:12px;background:linear-gradient(90deg,#b8862e,#e0b35a);border-radius:3px}.metfun b{text-align:right}.metfun small{color:var(--parch-dim)}
 .online{background:rgba(0,0,0,.25);border:1px solid rgba(217,164,65,.35);border-radius:8px;padding:12px 14px;margin:4px 0 16px}.online h4{margin:0 0 6px}.now{display:flex;flex-wrap:wrap;gap:10px 32px}.now b{display:block;font:600 40px Georgia,serif;color:#7fd17f;line-height:1}.now span{font-size:13px;color:var(--parch-dim)}
 .vos{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px;background:var(--gold);color:#16130f;font-size:11px;font-weight:600}.scroll{overflow-x:auto}
+.pl{cursor:pointer}.pl:hover td,.pl.open td{background:rgba(217,164,65,.08)}.pl button{border:0;padding:0;color:inherit;text-align:left}.pl button::after{content:' ▸';color:var(--gold)}.pl.open button::after{content:' ▾'}
+.det{padding:6px 4px 12px}.est{display:inline-block;padding:3px 10px;border-radius:12px;font-weight:600;font-size:13px;border:1px solid currentColor}.est.si{color:#7fd17f}.est.no{color:#e0b35a}.est.mal{color:#e08a6a}.est.gris{color:var(--parch-dim)}
+.metcards em{font-style:normal;font-size:12px;margin-left:5px}.metcards em.up{color:#7fd17f}.metcards em.dn{color:#e08a6a}@media (max-width:560px){.online .rank tr>:nth-child(6){display:none}.online .rank{font-size:12px}}.hechos{margin:4px 0;padding:0;list-style:none;font-size:13px}.hechos li{padding:2px 0}.hechos small{color:var(--parch-dim);margin-right:8px}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#7fd17f;margin-right:6px;box-shadow:0 0 6px #7fd17f}.dot.off{background:#6b6355;box-shadow:none}
 .bars{display:flex;align-items:flex-end;gap:2px;height:60px;margin:10px 0 2px}.bars i{flex:1;background:linear-gradient(0deg,#b8862e,#e0b35a);border-radius:2px 2px 0 0;min-height:1px}.barsx{display:flex;justify-content:space-between;font-size:11px;color:var(--parch-dim)}
 .metgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 16px}@media (max-width:560px){.metfun div{grid-template-columns:120px 1fr 32px 38px;font-size:12px}}
@@ -35,7 +38,7 @@ function tabs() {
   const t = document.getElementById('tabs');
   t.innerHTML = [1, 7, 14, 30, 90].map(d => `<button data-d="${d}" class="${d === days ? 'on' : ''}">${d === 1 ? 'Hoy' : d + ' días'}</button>`).join('') + '<button id="re">Actualizar</button>';
   t.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { days = +b.dataset.d; tabs(); load(); });
-  t.querySelector('#re').onclick = () => { load(); loadOnline(); };
+  t.querySelector('#re').onclick = () => { load(); loadOnline(); verJugador(); };
 }
 function login() {
   document.getElementById('tabs').innerHTML = '';
@@ -76,6 +79,52 @@ const hhmm = t => new Date(t).toLocaleTimeString('es', { hour: '2-digit', minute
 const PAIS = (() => { try { return new Intl.DisplayNames(['es'], { type: 'region' }); } catch (e) { return null; } })();
 const pais = c => { if (!/^[A-Z]{2}$/.test(c || '')) return '–'; let n = c; try { n = PAIS.of(c) || c; } catch (e) { } return `${String.fromCodePoint(...[...c].map(x => 127397 + x.charCodeAt(0)))} ${esc(n)}`; };
 const equipo = x => esc([{ compu: 'Computadora', celular: 'Celular', tableta: 'Tablet' }[x.dt] || x.dt, x.dt === 'tableta' && x.so === 'Mac' ? 'iPad' : x.so, x.nav].filter(Boolean).join(' · ') || '–');
+// ---- la partida de un jugador (Emiliano 2026-12-22): función admin_player (supabase/jugador.sql) ----
+let abierto = null, det = ''; // dispositivo abierto y su detalle ya dibujado
+const VENT = 10; // minutos que se miran para decir si avanza
+const HECHO = { game_start: () => 'Empezó la partida', game_load: () => 'Retomó la partida', day: d => `Llegó al día ${d.d}`, tut: d => `Completó la misión ${d.i} del tutorial`, tut_end: d => d.skip ? 'Saltó el tutorial' : 'Completó el tutorial', conq1: () => 'Conquistó su primera provincia', city: d => `Pasó a tener ${d.n} ciudades`, city_lost: d => `Perdió una ciudad (le quedan ${d.n})`, game_end: d => d.win ? 'Ganó la partida' : 'Perdió la partida' };
+const ORD = { mov: ['movimiento de tropas', 'movimientos de tropas'], fun: ['ciudad mandada a fundar', 'ciudades mandadas a fundar'], obr: ['obra', 'obras'], rec: ['reclutamiento', 'reclutamientos'], tec: ['investigación', 'investigaciones'], gue: ['guerra declarada', 'guerras declaradas'], otr: ['otra orden', 'otras órdenes'] };
+function detalle(r) {
+  if (!r.inicio) return '<p class="hint">Todavía no empezó ninguna partida en este dispositivo.</p>';
+  const now = +new Date(r.ahora), P = (r.pings || []).filter(p => p.s), ini = r.inicio, H = r.historia || {};
+  const cab = `${esc(REINO[ini.f] || ini.f || '?')} · ${ini.esc ? 'Escaramuza' : ini.reto ? 'Desafío del día' : ini.mode && ini.mode !== 'single' ? 'Multijugador' : 'Un jugador'}`;
+  const pie = `<p class="hint">Primera visita: ${esc(new Date(H.primera).toLocaleDateString('es'))} · ${H.sesiones} ${H.sesiones === 1 ? 'sesión' : 'sesiones'} · ${H.partidas} ${H.partidas === 1 ? 'partida empezada' : 'partidas empezadas'} · ${H.terminadas} ${H.terminadas === 1 ? 'terminada' : 'terminadas'}</p>`;
+  const hechos = (r.hechos || []).length ? `<h4>Qué fue pasando</h4><ul class="hechos">${r.hechos.map(x => `<li><small>${hhmm(x.at)}</small>${esc((HECHO[x.ev] || (() => x.ev))(x.data || {}))}</li>`).join('')}</ul>` : '';
+  const pts = (ini.s ? [{ at: r.desde, s: ini.s }] : []).concat(P);
+  if (!pts.length) return `<p><b>${cab}</b></p><p class="hint">${ini.ver ? `Juega con la ${esc(ini.ver)}: esa versión` : 'Su versión del juego'} no manda ciudades ni tropas. Se ven cuando cargue la última versión.</p>${hechos}${pie}`;
+  const z = pts[pts.length - 1], s = z.s, rec = pts.filter(p => now - new Date(p.at) <= VENT * 60000), desde = rec.length > 1 ? rec[0] : pts[Math.max(0, pts.length - 2)], a = desde.s;
+  const ult = (r.pings || [])[(r.pings || []).length - 1], fuera = ult && ult.g === 0, fin = (r.hechos || []).find(x => x.ev === 'game_end' && !(Math.floor(s.h / 24) + 1 > (x.data || {}).d)); // si siguió jugando después del final, no cuenta como terminada
+  const O = {}; for (const p of P) if (now - new Date(p.at) <= VENT * 60000) for (const k in p.o || {}) O[k] = (O[k] || 0) + p.o[k];
+  const nOrd = Object.values(O).reduce((x, y) => x + y, 0), min = Math.max(1, Math.round((new Date(z.at) - new Date(desde.at)) / 60000));
+  const [cl, est, por] = fin ? ['gris', 'Partida terminada', fin.data && fin.data.win ? 'La ganó.' : 'La perdió.']
+    : fuera ? ['gris', 'En el menú', 'Salió de la partida; estos son sus últimos números.']
+    : !rec.length ? ['gris', 'Sin datos recientes', `El último dato es de las ${hhmm(z.at)}.`]
+    : pts.length < 2 ? ['gris', 'Recién empieza', 'En un minuto se ve si avanza.']
+    : s.p < a.p || s.c < a.c ? ['mal', 'Perdiendo terreno', `Tiene menos provincias o ciudades que hace ${min} min.`]
+    : s.p > a.p || s.c > a.c ? ['si', 'Avanzando', `Sumó provincias o ciudades en los últimos ${min} min.`]
+    : nOrd ? ['si', 'Activo, todavía sin crecer', `Da órdenes, pero no sumó provincias ni ciudades en los últimos ${min} min.`]
+    : s.h === a.h ? ['no', 'En pausa', `El reloj de la partida no se movió en los últimos ${min} min.`]
+    : ['no', 'Quieto', `No dio ninguna orden en los últimos ${min} min.`];
+  const df = k => { const d = s[k] - a[k]; return d ? `<em class="${d > 0 ? 'up' : 'dn'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</em>` : ''; };
+  const card = (v, t, d = '') => `<div><b>${v ?? '–'}${d}</b><small>${t}</small></div>`;
+  return `<p><span class="est ${cl}">${est}</span> ${por}</p><p><b>${cab}</b> · día ${Math.floor(s.h / 24) + 1}</p>
+    <div class="metcards">${card(s.c, 'Ciudades', df('c'))}${card(s.p, 'Provincias', df('p'))}${card(s.t, 'Tropas', df('t'))}${card(s.a, 'Ejércitos')}${card(s.mv, 'Ejércitos en marcha')}${card(s.fu, 'Ciudades fundándose')}${card(s.ob, 'Obras en curso')}${card(s.re, 'Tropas entrenándose')}${card(s.w, 'Guerras')}${card(s.pr, 'Prestigio', df('pr'))}</div>
+    <p>Órdenes en los últimos ${VENT} min: ${nOrd ? Object.keys(ORD).filter(k => O[k]).map(k => `<b>${O[k]}</b> ${ORD[k][O[k] === 1 ? 0 : 1]}`).join(' · ') : 'ninguna'}.</p>
+    ${hechos}${pie}<p class="hint">Datos de las ${hhmm(z.at)}; el juego los manda una vez por minuto.</p>`;
+}
+async function verJugador() {
+  const dev = abierto; if (!dev) return;
+  const r = await sb.rpc('admin_player', { p_dev: dev }); if (dev !== abierto) return;
+  det = r.error || !r.data ? (/admin_player|function/.test((r.error || {}).message || '') ? '<p class="hint">Para ver la partida falta correr supabase/jugador.sql en Supabase.</p>' : `<p class="warnmsg">No se pudo leer la partida: ${esc((r.error || {}).message || 'sin datos')}.</p>`) : detalle(r.data);
+  const c = onl.querySelector('.det'); if (c) c.innerHTML = det;
+}
+onl.addEventListener('click', e => {
+  const t = e.target.closest('tr.pl'); if (!t) return;
+  const cerrar = abierto === t.dataset.dev; abierto = cerrar ? null : t.dataset.dev; det = '<p class="hint">Cargando…</p>';
+  onl.querySelectorAll('.pl').forEach(x => { x.classList.toggle('open', x.dataset.dev === abierto); x.querySelector('button').setAttribute('aria-expanded', x.dataset.dev === abierto); });
+  const d = onl.querySelector('.detrow'); if (d) d.remove();
+  if (abierto) { t.insertAdjacentHTML('afterend', `<tr class="detrow"><td colspan="6"><div class="det">${det}</div></td></tr>`); verJugador(); }
+});
 async function loadOnline() {
   const r = await sb.rpc('admin_online');
   onl.hidden = false;
@@ -85,15 +134,16 @@ async function loadOnline() {
   }
   const o = r.data, L = o.lista || [], H = o.por_hora || [], mx = Math.max(1, ...H.map(x => x.n));
   document.title = `(${o.en_linea}) Métricas · Valdmora`;
-  const row = x => [`<span class="dot"></span>${esc(x.quien)}${x.mio ? '<span class="vos">Vos</span>' : ''}`, pais(x.pais), equipo(x), x.jugando ? 'En partida' + (x.dia ? ` · día ${x.dia}` : '') : 'En el menú', (x.min ?? '–') + ' min', hhmm(x.at)];
+  const row = x => [`<span class="dot"></span>${x.dev ? `<button aria-expanded="${x.dev === abierto}" title="Ver su partida">${esc(x.quien)}</button>` : esc(x.quien)}${x.mio ? '<span class="vos">Vos</span>' : ''}`, pais(x.pais), equipo(x), x.jugando ? 'En partida' + (x.dia ? ` · día ${x.dia}` : '') : 'En el menú', (x.min ?? '–') + ' min', hhmm(x.at)];
   onl.innerHTML = `<h4>En línea ahora</h4>
     <div class="now"><div><b>${o.en_linea}</b><span>${o.en_linea === 1 ? 'jugador en línea' : 'jugadores en línea'}</span></div><div><b>${o.jugando}</b><span>jugando una partida</span></div><div><b>${o.con_cuenta}</b><span>con cuenta</span></div></div>
     ${o.tuyos ? `<p class="hint">Sin contar ${o.tuyos > 1 ? `tus ${o.tuyos} dispositivos` : 'tu dispositivo'}.</p>` : ''}
-    ${L.length ? `<div class="scroll"><table class="rank" style="margin-top:10px"><thead><tr><th>Quién</th><th>País</th><th>Dispositivo</th><th>Dónde</th><th>Sesión</th><th>Visto</th></tr></thead><tbody>${L.map(x => `<tr>${row(x).map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="hint"><span class="dot off"></span>Nadie jugando en este momento.</p>'}
+    ${L.length ? `<div class="scroll"><table class="rank" style="margin-top:10px"><thead><tr><th>Quién</th><th>País</th><th>Dispositivo</th><th>Dónde</th><th>Sesión</th><th>Visto</th></tr></thead><tbody>${L.map(x => `<tr${x.dev ? ` class="pl${x.dev === abierto ? ' open' : ''}" data-dev="${esc(x.dev)}"` : ''}>${row(x).map(c => `<td>${c}</td>`).join('')}</tr>${x.dev && x.dev === abierto ? `<tr class="detrow"><td colspan="6"><div class="det">${det}</div></td></tr>` : ''}`).join('')}</tbody></table></div>` : '<p class="hint"><span class="dot off"></span>Nadie jugando en este momento.</p>'}
     <p class="hint" style="margin:8px 0 0">Últimas 24 h: ${o.unicos_24h} dispositivos distintos · pico de ${o.pico_24h} a la vez${o.pico_24h_a ? ' (' + hhmm(o.pico_24h_a) + ')' : ''}. Actualizado ${hhmm(o.ahora)}, se refresca solo cada 30 s.</p>
     ${H.length ? `<div class="bars" title="Máximo a la vez por hora">${H.map(x => `<i style="height:${Math.round(x.n * 100 / mx)}%" title="${hhmm(x.h)}: ${x.n}"></i>`).join('')}</div><div class="barsx"><span>${hhmm(H[0].h)}</span><span>Máximo a la vez, por hora</span><span>${hhmm(H[H.length - 1].h)}</span></div>` : ''}`;
 }
-function startOnline() { loadOnline(); clearInterval(onlTimer); onlTimer = setInterval(() => { if (document.visibilityState !== 'hidden') loadOnline(); }, 30000); }
+// (si el jugador abierto se fue de la lista, su detalle se cierra con ella)
+function startOnline() { loadOnline(); clearInterval(onlTimer); onlTimer = setInterval(() => { if (document.visibilityState !== 'hidden') { loadOnline(); verJugador(); } }, 30000); }
 (async () => {
   const { data } = await sb.auth.getSession();
   if (!data.session) return login();
