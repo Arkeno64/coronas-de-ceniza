@@ -4581,7 +4581,8 @@ const METR = (() => {
     // con la sesión vencida el servidor rechaza el token: se manda como invitado
     send(token).then(r => { if (!r.ok && token) return send(null); }).catch(() => { });
   }
-  const devType = () => /iPad|Tablet/i.test(navigator.userAgent) ? 'tableta' : /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'celular' : 'compu';
+  // el iPad se presenta como Mac: se lo reconoce porque tiene pantalla táctil
+  const devType = () => /iPad|Tablet/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? 'tableta' : /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'celular' : 'compu';
   // ---- al abrir ----
   if (on) {
     let ref = ''; try { ref = document.referrer ? new URL(document.referrer).hostname : ''; if (ref === location.hostname) ref = ''; } catch (e) { }
