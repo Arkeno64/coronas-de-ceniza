@@ -29,7 +29,7 @@
 <meta name="twitter:image" content="https://valdmora.com/img/valdmora-compartir.jpg">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://valdmora.com/#web","url":"https://valdmora.com/","name":"Valdmora","inLanguage":["en","es","pt-BR"],"publisher":{"@id":"https://valdmora.com/#yumio"}},{"@type":"Organization","@id":"https://valdmora.com/#yumio","name":"Yumio Games","url":"https://yumiodesign.com"},{"@type":["VideoGame","WebApplication"],"@id":"https://valdmora.com/#game","name":"Valdmora","url":"https://valdmora.com/","description":"Medieval fantasy grand strategy game in your browser: choose a realm, conquer provinces, forge alliances and claim the Salt Throne, in real time or turn-based, solo or with friends.","image":"https://valdmora.com/img/valdmora-compartir.jpg","screenshot":"https://valdmora.com/img/valdmora-partida.webp","inLanguage":["en","es","pt-BR"],"genre":["Strategy","Grand strategy","Medieval fantasy"],"gamePlatform":["Web browser","PC","Mobile"],"applicationCategory":"GameApplication","operatingSystem":"Web, Windows, macOS, Linux, Android, iOS","playMode":["SinglePlayer","MultiPlayer"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","availability":"https://schema.org/InStock"},"author":{"@id":"https://valdmora.com/#yumio"},"publisher":{"@id":"https://valdmora.com/#yumio"}}]}</script>
 <!-- con la versión en la dirección, el navegador no usa el diccionario viejo (se guarda 7 días) -->
-<script>var VALD_VER="v226";</script><script>document.write('<script src="i18n.js?' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
+<script>var VALD_VER="v227";</script><script>document.write('<script src="i18n.js?' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
 window.PWA = (() => {
   let prompt = null;
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -294,7 +294,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .cqb b{font-family:var(--f-title);font-weight:400;font-size:15px;color:var(--gold)}.cqb span{display:flex;flex-wrap:wrap;gap:2px 6px}.cqb.sack{background:linear-gradient(#4a3a1c,#2a1f0e)}.cqb.raze{background:linear-gradient(#4e2219,#2a100b)}.cqb:hover:not(:disabled){filter:brightness(1.2)}.cqb:disabled{opacity:.4;cursor:not-allowed}
 @media (max-width:640px){#conqBox{top:auto;bottom:calc(150px + env(safe-area-inset-bottom,0px))}.cqb{padding:5px}.cqb b{font-size:13px}}
 #obj{position:absolute;left:150px;top:84px;z-index:5;display:flex;align-items:center;justify-content:center;width:38px;height:34px;padding:0;border:0;cursor:pointer;color:var(--gold)}#obj .ic{width:20px;height:20px}#obj:hover{filter:brightness(1.2)}#obj.done{color:#8fc36a}#obj .od{position:absolute;top:3px;right:4px;width:7px;height:7px;border-radius:50%;background:#f1c75b;box-shadow:0 0 6px #f1c75b}#obj.done .od{background:#8fc36a;box-shadow:0 0 6px #8fc36a}
-.objmodal{max-width:480px;text-align:left}.objmodal h1{display:flex;align-items:center;gap:10px;font-size:clamp(22px,5vw,32px);line-height:1.1}.objmodal h1 .ic{width:30px;height:30px;color:var(--gold)}.objmodal .ot{font-size:19px;font-weight:700;color:var(--gold);margin:6px 0 4px}.objmodal .pbar{display:block;height:7px;margin:8px 0 4px;background:rgba(0,0,0,.45);border-radius:4px;overflow:hidden}.objmodal .pbar i{display:block;height:100%;background:linear-gradient(90deg,#b98a3a,#f1c75b)}.objmodal.done .pbar i{background:linear-gradient(90deg,#5d8c3c,#8fc36a)}.objmodal p{margin:6px 0}.umbmodal{border-color:#7a2a20}.umbmodal h1 .ic{color:#d0503a}.umbmodal .ot{color:#e07a5a}.objmodal .hint{font-size:13px}
+.objmodal{max-width:480px;text-align:left}.objmodal h1{display:flex;align-items:center;gap:10px;font-size:clamp(22px,5vw,32px);line-height:1.1}.objmodal h1 .ic{width:30px;height:30px;color:var(--gold)}.objmodal .ot{font-size:19px;font-weight:700;color:var(--gold);margin:6px 0 4px}.objmodal .pbar{display:block;height:7px;margin:8px 0 4px;background:rgba(0,0,0,.45);border-radius:4px;overflow:hidden}.objmodal .pbar i{display:block;height:100%;background:linear-gradient(90deg,#b98a3a,#f1c75b)}.objmodal.done .pbar i{background:linear-gradient(90deg,#5d8c3c,#8fc36a)}.objmodal p{margin:6px 0}.invmodal{position:relative;font-family:'Alegreya Sans',sans-serif}.invmodal h1{padding-right:34px}.invmodal{gap:12px}.invmodal p,.invmodal .ot{margin:0}.invmodal p{font-size:16px;line-height:1.4}.invmodal .acctform button{flex:1 0 auto}.invmodal .hint{font-style:normal;font-size:14px}.invmodal .hint:empty{display:none}.invmodal .btns{justify-content:center}.overlay .invx{position:absolute;top:10px;right:10px;width:40px;height:40px;padding:0;border:0;background:none;color:var(--parch-dim);font-size:28px;line-height:1;cursor:pointer}.overlay .invx:hover{color:var(--parch)}@media (max-width:480px),(max-height:480px){.invmodal{padding:16px}.invmodal p{font-size:15px}}.umbmodal{border-color:#7a2a20}.umbmodal h1 .ic{color:#d0503a}.umbmodal .ot{color:#e07a5a}.objmodal .hint{font-size:13px}
 .tutpulse{animation:tutPulse 1.1s ease-in-out infinite;position:relative;z-index:2}@keyframes tutPulse{0%,100%{box-shadow:0 0 0 2px rgba(241,199,91,.95),0 0 6px 2px rgba(241,199,91,.55)}50%{box-shadow:0 0 0 3px rgba(255,226,140,1),0 0 18px 6px rgba(241,199,91,.85)}}
 .toast.tip{border-left-color:#7fb3d0;max-width:340px}.toast.tip b{color:var(--gold)}
 .objend{text-align:left;margin:10px 0 4px;max-width:620px;font-size:13px}.objend h3{font-size:14px;margin:0 0 6px;color:var(--gold)}.objend li{margin:3px 0;list-style:none}.objend .shield{display:inline-block;width:12px;height:15px;vertical-align:-2px;margin-right:5px}.objend .ok{color:#8fc36a}
@@ -4702,6 +4702,7 @@ const credIco = () => COSIMG.credito ? `<img class="credimg" src="${COSIMG.credi
 const ONLINE = (() => {
   const cfg = window.CORONAS_CFG || {};
   if (!window.supabase || !cfg.url || !cfg.key) return null;
+  const CAME_BACK = /[?&]code=/.test(location.search); // esta pestaña vuelve de Google o del enlace del correo (supabase-js borra el código enseguida)
   const sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'pkce' } });
   let rankCache = null, rankView = null, rankAt = 0, user = null, profile = null, stats = null, lastCloud = 0, cloudMeta = null, sentResult = false, ready = false, wallet = null, lastGain = 0;
   // partidas en la nube (Emiliano 2026-12-08): una fila por partida (gid), para seguir en el celular o en la compu
@@ -4766,9 +4767,101 @@ const ONLINE = (() => {
     if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT' || (ev === 'INITIAL_SESSION' && uid && (!user || user.id !== uid))) setTimeout(async () => {
       if (ev === 'SIGNED_IN' && user && user.id === uid && ready) return;
       await refreshUser(); if (user) setGuest(false);
+      if (joining || movedAway) return; // la partida del invitado ya sigue (acá o en la otra pestaña): no taparla con el menú
       const ov = document.getElementById('overlay'); if (!playing || ov.hidden === false) showStart();
     }, 0);
   });
+
+  // ---------- De invitado a cuenta sin perder la partida (Emiliano 2026-12-22) ----------
+  // Entrar con Google o con el enlace del correo recarga el juego. Antes de salir se guarda la partida y se anota cuál era
+  // (vm_join); al volver con la cuenta se retoma sola y se sube a la nube.
+  const JOINK = 'vm_join', JOINGO = 'vm_join_go', TAB = Math.random().toString(36).slice(2), BORN = Date.now();
+  let joining = false, movedAway = false;
+  const readJ = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+  const invEv = (a, d, x) => { if (window.METR) METR.ev('inv', { a, d, ...x }); };
+  // devuelve false si el navegador no pudo guardar la partida (sin espacio o con el guardado bloqueado)
+  function joinArm(d, how) {
+    if (!playing || NET || !state || state.over) return true;
+    save();
+    try {
+      if (!(localStorage.getItem(SAVE) || '').includes(`"savedAt":${state.savedAt}`)) return false;
+      localStorage.setItem(JOINK, JSON.stringify({ gid: state.gid, d, how, t: Date.now() })); return true;
+    } catch (e) { return false; }
+  }
+  async function joinResume(ov) {
+    if (!CAME_BACK || !user || playing || joining || typeof state === 'undefined' || !state) return false; // sin state, el mapa todavía se está armando: start() vuelve a llamar
+    const j = readJ(JOINK); if (!j) return false;
+    try { localStorage.removeItem(JOINK); } catch (e) { }
+    if (Date.now() - j.t > 864e5) return false;
+    joining = true;
+    // con el enlace del correo, la pestaña de antes puede seguir abierta: guarda lo último y se detiene
+    try { localStorage.setItem(JOINGO, JSON.stringify({ gid: j.gid, tab: TAB, t: Date.now() })); } catch (e) { }
+    await new Promise(r => setTimeout(r, 500));
+    const s = load(); if (playing || !s || s.gid !== j.gid || s.over) { joining = false; return false; }
+    // si la partida venía de otra cuenta, en esta todavía no existe: se sube como nueva
+    try { const { data, error } = await sb.from('saves').select('gid').eq('user_id', user.id).eq('gid', s.gid).maybeSingle(); if (!error && !data) delete s.cloudAt; } catch (e) { }
+    const go = async () => {
+      state = s; playing = true; selArmy = -1; tintDirty = true; lastLogLen = -1; camHome(); renderAll();
+      ov.classList.remove('ovmenu');
+      ov.innerHTML = `<div class="card objmodal invmodal"><h1>${ico('crown')}${_t('¡Tu cuenta está lista!')}</h1><div class="ot">${escH(fName(s.player))} · ${escH(clockStr(s.time))}</div><p id="invSt">${_t('Guardando tu partida en tu cuenta…')}</p><div class="btns"><button class="btn" id="invGo">${_t('Seguir jugando')}</button></div></div>`;
+      ov.hidden = false;
+      ov.querySelector('#invGo').addEventListener('click', () => { SND.play('click'); joining = false; ov.hidden = true; ov.innerHTML = ''; renderAll(); if (liveHours(s)) liveCatchUp(); });
+      const c0 = s.cloudAt; let ok = false;
+      for (let i = 0; i < 4 && !ok; i++) { try { await saveCloud(s, true); } catch (e) { } for (let k = 0; k < 8 && !ok; k++) { ok = s.cloudAt !== c0; if (!ok) await new Promise(r => setTimeout(r, 250)); } }
+      const p = document.getElementById('invSt'), msg = ok ? _t('Tu partida ya está guardada en tu cuenta. Sigue justo donde estabas.') : _t('Tu partida sigue en este navegador. Se guardará en tu cuenta en cuanto haya conexión.');
+      if (p) p.textContent = msg; else toast(msg, ok ? 'good' : 'bad');
+      const age = Date.parse(user && user.last_sign_in_at) - Date.parse(user && user.created_at);
+      invEv('ok', j.d, { how: j.how, nuevo: age < 72e5 ? 1 : 0, nube: ok ? 1 : 0 }); if (window.METR) METR.flush();
+    };
+    if (s.seed !== WSEED) rebuildWorld(s.seed, go); else go();
+    return true;
+  }
+  // la partida siguió en otra pestaña: esta deja de simular y de guardar, para no pisar el avance
+  function joinMoved(g) {
+    if (!g || g.tab === TAB || g.t < BORN || movedAway || joining || NET || (playing && state && state.gid !== g.gid)) return;
+    if (playing && Date.now() - g.t < 3000) save();
+    movedAway = true; playing = false; if (state) state.speed = 0;
+    const ov = document.getElementById('overlay'); ov.classList.remove('ovmenu');
+    ov.innerHTML = `<div class="card objmodal invmodal"><h1>${ico('crown')}${_t('Tu partida sigue en la otra pestaña')}</h1><p>${_t('Entraste con tu cuenta y tu partida continúa allí. Puedes cerrar esta pestaña.')}</p><div class="btns"><button class="ghost" id="invHere">${_t('Seguir en esta pestaña')}</button></div></div>`;
+    ov.hidden = false; ov.querySelector('#invHere').addEventListener('click', () => location.reload());
+  }
+  window.addEventListener('storage', e => { if (e.key === JOINGO) joinMoved(readJ(JOINGO)); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') joinMoved(readJ(JOINGO)); }); // el celular congela las pestañas: se mira al volver
+  // invitado de verdad: sin cuenta y sin una sesión guardada que no se pudo leer por falta de red
+  const pureGuest = () => { if (!ready || user || navigator.onLine === false) return false; try { return !Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k) && localStorage.getItem(k)); } catch (e) { return true; } };
+  // invitación a crear la cuenta: pausa la partida, se puede cerrar y seguir jugando
+  function invite(d) {
+    const ov = document.getElementById('overlay'), day = Math.floor(state.time / 24) + 1;
+    ov.innerHTML = `<div class="card objmodal invmodal"><button class="invx" id="invX" aria-label="${_t('Cerrar')}">×</button><h1>${ico('crown')}${_t('No pierdas tu reino')}</h1>
+      <div class="ot">${_t('Vas por el día')} ${day}</div>
+      <p>${_t('Juegas como invitado: esta partida está solo en este navegador. Si borras sus datos o cambias de dispositivo, la pierdes.')}</p>
+      <p>${_t('Crea tu cuenta gratis y sigue justo donde estás, aquí o en otro dispositivo.')}</p>
+      <button class="gbtn-google" id="invG"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>${_t('Crear cuenta con Google')}</button>
+      <div class="orline"><span>${_t('o con tu correo')}</span></div>
+      <form id="invF" class="acctform"><input id="invMail" type="email" required placeholder="${_t('tu@correo.com')}" autocomplete="email"><button class="ghost" type="submit">${_t('Enviarme un enlace')}</button></form>
+      <p id="invMsg" class="hint" role="status"></p>
+      <div class="btns"><button class="ghost" id="invNo">${_t('Seguir jugando sin cuenta')}</button></div></div>`;
+    ov.hidden = false; ov.scrollTop = 0; invEv('show', d); SND.play('turn');
+    let sent = false; const q = x => ov.querySelector(x), msg = t => { const m = q('#invMsg'); if (m) m.textContent = t; };
+    const noSave = () => msg(_t('Este navegador no deja guardar la partida, así que podrías perderla al entrar. Libera espacio o sal del modo privado y prueba de nuevo.'));
+    const close = () => { document.removeEventListener('keydown', esc1, true); if (!sent) invEv('skip', d); SND.play('click'); ov.hidden = true; ov.innerHTML = ''; renderBar(); };
+    const esc1 = e => { if (!q('#invNo')) { document.removeEventListener('keydown', esc1, true); return; } if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    document.addEventListener('keydown', esc1, true);
+    q('#invX').addEventListener('click', close); q('#invNo').addEventListener('click', close);
+    q('#invG').addEventListener('click', async () => {
+      if (!joinArm(d, 'google')) { noSave(); return; }
+      msg(_t('Abriendo Google…')); invEv('google', d); if (window.METR) METR.flush(true);
+      const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
+      if (error) msg(_t('No se pudo entrar con Google: ') + error.message);
+    });
+    q('#invF').addEventListener('submit', async e => {
+      e.preventDefault(); const mail = q('#invMail').value.trim(); if (!joinArm(d, 'correo')) { noSave(); return; }
+      msg(_t('Enviando…')); invEv('mail', d);
+      const { error } = await sb.auth.signInWithOtp({ email: mail, options: { emailRedirectTo: location.origin + location.pathname } });
+      if (error) { msg(_t('No se pudo enviar: ') + error.message); return; }
+      sent = true; msg(_t('Listo: abre el enlace del correo en este mismo navegador. Mientras llega, puedes seguir jugando.')); const b = q('#invNo'); if (b) b.textContent = _t('Seguir jugando');
+    });
+  }
 
   // ---------- Pantalla de acceso ----------
   function loginHtml() {
@@ -4777,12 +4870,12 @@ const ONLINE = (() => {
   function showLogin(ov) {
     ov.innerHTML = loginHtml(); ov.hidden = false;
     $('#gBtn').addEventListener('click', async () => {
-      $('#acctMsg').textContent = _t('Abriendo Google…');
+      joinArm(0, 'google'); $('#acctMsg').textContent = _t('Abriendo Google…');
       const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
       if (error) $('#acctMsg').textContent = _t('No se pudo entrar con Google: ') + error.message;
     });
     $('#acctForm').addEventListener('submit', async e => {
-      e.preventDefault(); const mail = $('#acctMail').value.trim(); $('#acctMsg').textContent = _t('Enviando…');
+      e.preventDefault(); const mail = $('#acctMail').value.trim(); joinArm(0, 'correo'); $('#acctMsg').textContent = _t('Enviando…');
       const { error } = await sb.auth.signInWithOtp({ email: mail, options: { emailRedirectTo: location.origin + location.pathname } });
       $('#acctMsg').textContent = error ? _t('No se pudo enviar: ') + error.message : _t('Listo: revisa tu correo y abre el enlace para entrar.');
     });
@@ -4992,6 +5085,7 @@ const ONLINE = (() => {
   return {
     async onStart(ov) {
       if (!ready) await refreshUser();
+      if (joining || movedAway || await joinResume(ov)) return;
       if (!user && !isGuest()) { if (!playing) { showLogin(ov); if (turnoPend) { const m = ov.querySelector('.lede'); if (m) m.insertAdjacentHTML('beforebegin', `${_t("<p class=\"hint warnmsg\">Te toca jugar en tu partida por turnos: entra con tu cuenta para seguir.</p>")}`); } if (salaPend) { const m = ov.querySelector('.lede'); if (m) m.insertAdjacentHTML('beforebegin', `${_t("<p class=\"hint warnmsg\">Te invitaron a la sala <b>")}${escH(salaPend)}${_t("</b>: entra con tu cuenta o juega sin cuenta para unirte.</p>")}`); } return; } }
       if (turnoPend && user && window.MP && !playing) { const id = turnoPend; turnoPend = null; try { history.replaceState(null, '', location.pathname); } catch (e) { } window.MP.resumeTurns(id); return; }
       if (salaPend && window.MP && !playing) { const c = salaPend; salaPend = null; try { history.replaceState(null, '', location.pathname); } catch (e) { } window.MP.joinCode(c); return; }
@@ -5000,6 +5094,7 @@ const ONLINE = (() => {
       const box = document.createElement('div'); box.id = 'acctBox'; if (ov.classList.contains('ovmenu')) ov.appendChild(box); else { const nav = card.querySelector('.mmlist'); if (nav) nav.after(box); else card.insertBefore(box, card.children[1] || null); } paintProfile();
     },
     login(ov) { setGuest(false); showLogin(ov); },
+    pureGuest, invite,
     onSave(st) { saveCloud(st, false); },
     saveNow(st) { return saveCloud(st, true); },
     cloudList: listCloud, loadCloud, dropCloud, isDropped,
@@ -9389,6 +9484,14 @@ function umbNotice() {
   }));
   SND.play('turn');
 }
+// a quien juega como invitado se le ofrece crear su cuenta los días 6, 20 y 50 de la partida (Emiliano 2026-12-22)
+const INV_DAYS = [6, 20, 50];
+function invNotice() {
+  const O = window.ONLINE, ov = document.getElementById('overlay'); if (!O || !playing || NET || !state || state.over || !ov || !ov.hidden || document.visibilityState === 'hidden') return;
+  const day = Math.floor(state.time / 24) + 1, d = INV_DAYS.filter(x => day >= x).pop(); if (!d || (state.inv || 0) >= d) return;
+  if ((state.capWait && state.capWait.length) || !O.pureGuest()) return; // sale aunque siga el tutorial: a quien recién empieza es a quien más le sirve
+  state.inv = d; O.invite(d);
+}
 function objAct(a) {
   const o = state.obj && state.obj[state.player]; if (!o) return;
   if (a === 'open') { objOpenModal(); return; }
@@ -9516,7 +9619,7 @@ function renderBar() {
   document.querySelectorAll('#speed button').forEach(b => b.classList.toggle('on', +b.dataset.s === state.speed));
   spBar();
   { const r = ranking(), i = r.findIndex(x => x.f === me); const rb = document.getElementById('rankBadge'); if (rb) rb.innerHTML = `<span class="star">★</span><b>${i + 1}.º</b>${isEsc() ? `${_t("<em class=\"escd\">Día ")}${Math.min(ESC_DAY, Math.floor(state.time / 24) + 1)}/${ESC_DAY}</em>` : ''}<small>${r[i] ? r[i].pts : 0}${_t(" prestigio · 1.º ")}${esc(F[r[0].f].name.split(' ').pop())}</small>`;  // las notificaciones van siempre debajo del ranking
-    tutRender(); objRender(); umbNotice(); tutPulse(); tipsCheck(); conqRender(); const tu = document.getElementById('tut'), ob = document.getElementById('obj');
+    tutRender(); objRender(); umbNotice(); invNotice(); tutPulse(); tipsCheck(); conqRender(); const tu = document.getElementById('tut'), ob = document.getElementById('obj');
     if (tu && !tu.hidden && tu.offsetParent && rb && rb.offsetHeight) { const t = Math.round(rb.getBoundingClientRect().bottom - tu.offsetParent.getBoundingClientRect().top + 8) + 'px'; if (tu.style.top !== t) tu.style.top = t; }
     if (ob && !ob.hidden && ob.offsetParent && rb && rb.offsetHeight) { const R = rb.getBoundingClientRect(), Q = ob.offsetParent.getBoundingClientRect(), t = Math.round(R.top - Q.top + (R.height - ob.offsetHeight) / 2) + 'px', l = Math.round(R.right - Q.left + 20) + 'px'; if (ob.style.top !== t) ob.style.top = t; if (ob.style.left !== l) ob.style.left = l; }
     const above = tu && !tu.hidden && tu.offsetHeight ? tu : rb;
