@@ -1,23 +1,77 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url><loc>https://valdmora.com/</loc><lastmod>2026-12-21</lastmod></url>
-  <url><loc>https://valdmora.com/game/</loc><lastmod>2026-12-21</lastmod>
+  <url><loc>https://valdmora.com/game/</loc><lastmod>2026-12-22</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://valdmora.com/game/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://valdmora.com/juego/"/>
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://valdmora.com/jogo/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://valdmora.com/game/"/>
   </url>
-  <url><loc>https://valdmora.com/juego/</loc><lastmod>2026-12-21</lastmod>
+  <url><loc>https://valdmora.com/juego/</loc><lastmod>2026-12-22</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://valdmora.com/game/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://valdmora.com/juego/"/>
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://valdmora.com/jogo/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://valdmora.com/game/"/>
   </url>
-  <url><loc>https://valdmora.com/jogo/</loc><lastmod>2026-12-21</lastmod>
+  <url><loc>https://valdmora.com/jogo/</loc><lastmod>2026-12-22</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://valdmora.com/game/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://valdmora.com/juego/"/>
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://valdmora.com/jogo/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://valdmora.com/game/"/>
+  </url>
+  <url><loc>https://valdmora.com/game/realms/</loc><lastmod>2026-12-22</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://valdmora.com/game/realms/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://valdmora.com/juego/reinos/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://valdmora.com/jogo/reinos/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://valdmora.com/game/realms/"/>
+  </url>
+  <url><loc>https://valdmora.com/juego/reinos/</loc><lastmod>2026-12-22</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://valdmora.com/game/realms/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://valdmora.com/juego/reinos/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://valdmora.com/jogo/reinos/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://valdmora.com/game/realms/"/>
+  </url>
+  <url><loc>https://valdmora.com/jogo/reinos/</loc><lastmod>2026-12-22</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://valdmora.com/game/realms/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://valdmora.com/juego/reinos/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://valdmora.com/jogo/reinos/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://valdmora.com/game/realms/"/>
+  </url>
+  <url><loc>https://valdmora.com/game/guide/</loc><lastmod>2026-12-22</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://valdmora.com/game/guide/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://valdmora.com/juego/guia/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://valdmora.com/jogo/guia/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://valdmora.com/game/guide/"/>
+  </url>
+  <url><loc>https://valdmora.com/juego/guia/</loc><lastmod>2026-12-22</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://valdmora.com/game/guide/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://valdmora.com/juego/guia/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://valdmora.com/jogo/guia/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://valdmora.com/game/guide/"/>
+  </url>
+  <url><loc>https://valdmora.com/jogo/guia/</loc><lastmod>2026-12-22</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://valdmora.com/game/guide/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://valdmora.com/juego/guia/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://valdmora.com/jogo/guia/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://valdmora.com/game/guide/"/>
+  </url>
+  <url><loc>https://valdmora.com/game/multiplayer/</loc><lastmod>2026-12-22</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://valdmora.com/game/multiplayer/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://valdmora.com/juego/multijugador/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://valdmora.com/jogo/multijogador/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://valdmora.com/game/multiplayer/"/>
+  </url>
+  <url><loc>https://valdmora.com/juego/multijugador/</loc><lastmod>2026-12-22</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://valdmora.com/game/multiplayer/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://valdmora.com/juego/multijugador/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://valdmora.com/jogo/multijogador/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://valdmora.com/game/multiplayer/"/>
+  </url>
+  <url><loc>https://valdmora.com/jogo/multijogador/</loc><lastmod>2026-12-22</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://valdmora.com/game/multiplayer/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://valdmora.com/juego/multijugador/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://valdmora.com/jogo/multijogador/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://valdmora.com/game/multiplayer/"/>
   </url>
   <url><loc>https://valdmora.com/pricing</loc><lastmod>2026-12-21</lastmod></url>
   <url><loc>https://valdmora.com/terms</loc><lastmod>2026-12-21</lastmod></url>
