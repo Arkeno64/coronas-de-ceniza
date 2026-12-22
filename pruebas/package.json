@@ -1,0 +1,7 @@
+{
+  "name": "valdmora-pruebas",
+  "private": true,
+  "description": "Prueba automática de Valdmora: juega una partida corta en compu y en celular",
+  "scripts": { "test": "node jugar.cjs" },
+  "dependencies": { "@supabase/supabase-js": "2.45.4" }
+}
