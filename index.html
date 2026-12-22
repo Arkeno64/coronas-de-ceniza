@@ -876,7 +876,7 @@ a.ylogo:hover{color:#fff}
 @media (max-width:760px){.ovmenu .yfirma{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 114px);gap:8px;font-size:10.5px}.ovmenu .yfirma .ylogo{font-size:15px}.vver{left:max(30px,env(safe-area-inset-left));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 140px)} /* encima de la firma, sin pisar el © */}
 
 [data-act=mergehere] svg,[data-act=merge] svg{transform:rotate(180deg)}
-.metpage{max-width:820px}.metpage .rktabs{flex-wrap:wrap}.metpage .rktabs .ghost{white-space:nowrap;padding:6px 10px}.metcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:8px 0 14px}.metcards div{background:rgba(0,0,0,.25);border:1px solid rgba(217,164,65,.25);border-radius:6px;padding:8px 10px}.metcards b{display:block;font-size:20px;color:var(--gold,#d9a441)}.metcards small{color:var(--parch-dim);font-size:12px}.metfun div{display:grid;grid-template-columns:180px 1fr 40px 44px;align-items:center;gap:8px;font-size:13px;margin:3px 0}.metfun i{display:block;height:12px;background:linear-gradient(90deg,#b8862e,#e0b35a);border-radius:3px}.metfun b{text-align:right}.metfun small{color:var(--parch-dim)}.mettbl{margin-bottom:14px}.mettbl code{font-size:11px;white-space:normal;word-break:break-word}.metgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 16px}@media (max-width:560px){.metfun div{grid-template-columns:120px 1fr 32px 38px;font-size:12px}}
+.metpage{max-width:820px}.mettbl{margin-bottom:14px}.mettbl code{font-size:11px;white-space:normal;word-break:break-word}
 .retopage{max-width:620px}.retohead{display:flex;gap:14px;align-items:flex-start}.retohead .retopic{width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid rgba(217,164,65,.5);flex:none}.retohead p{margin:4px 0}.retostats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.retostats div{background:rgba(0,0,0,.25);border:1px solid rgba(217,164,65,.25);border-radius:6px;padding:8px 10px;text-align:center}.retostats b{display:block;font-size:22px;color:var(--gold,#d9a441)}.retostats small{color:var(--parch-dim);font-size:12px}.retogo{justify-content:flex-start;margin:6px 0 10px}.retoend{border-top:1px solid rgba(217,164,65,.3);margin-top:10px;padding-top:8px}.retoend h3{margin:0 0 4px}.retoend .rank{margin-top:6px}@media (max-width:560px){.retohead .retopic{width:64px;height:64px}}
 .livecard{max-width:520px}.livebar{height:10px;background:rgba(0,0,0,.35);border-radius:5px;overflow:hidden;margin:12px 0}.livebar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#b8862e,#e0b35a);transition:width .2s}.livecard td.neg{color:#e0715a}.livecard td.pos{color:#8fc36a}.livenews{margin:4px 0 8px;padding-left:18px;font-size:13px}.livenews li{margin:3px 0}.livenews li.bad{color:#e8a08a}
 .achpage{max-width:760px}.achdyn{font-family:var(--f-title,Georgia,serif);font-size:20px;color:#fff3d6;margin:4px 0 6px}.achdyn small{display:block;font-family:inherit;font-size:12px;color:var(--parch-dim);font-style:italic}.achgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:8px}.ach{position:relative;background:rgba(0,0,0,.25);border:1px solid rgba(217,164,65,.18);border-radius:6px;padding:8px 40px 8px 10px;opacity:.6}.ach.on{opacity:1;border-color:rgba(217,164,65,.6);background:rgba(217,164,65,.12)}.ach b{display:block;font-size:14px}.ach small{color:var(--parch-dim);font-size:12px}.ach i{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--gold,#d9a441);font-weight:600}
@@ -4442,7 +4442,7 @@ var NEW_ART = true;
 
 // ---------- Métricas (Emiliano 2026-12-20: "necesito que empecemos a medir todo en el juego") ----------
 // Eventos anónimos (cuentas e invitados) a la tabla events de Supabase: solo se pueden insertar, nadie los lee
-// salvo el admin desde «Métricas» (función admin_metrics). Sin Supabase o sin red, no hace nada.
+// salvo el admin desde valdmora.com/dashboard (función admin_metrics). Sin Supabase o sin red, no hace nada.
 const METR = (() => {
   const cfg = window.CORONAS_CFG || {}, on = !!(cfg.url && cfg.key) && !/^file:/.test(location.protocol);
   const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
@@ -4590,7 +4590,7 @@ const ONLINE = (() => {
   async function refreshUser() {
     const { data } = await sb.auth.getUser(); user = data.user || null; profile = null; cloudMeta = null; stats = null; wallet = null;
     if (user) {
-      loadWallet().then(() => { if (typeof addMetricsBtn === 'function') addMetricsBtn(); if (typeof achSync === 'function') achSync(true); const b = $('#acctBox'); if (b && ready && profile && !b.querySelector('input:focus')) paintProfile(); if (window.onWallet) window.onWallet(); });
+      loadWallet().then(() => { if (typeof add3dBtns === 'function') add3dBtns(); if (typeof achSync === 'function') achSync(true); const b = $('#acctBox'); if (b && ready && profile && !b.querySelector('input:focus')) paintProfile(); if (window.onWallet) window.onWallet(); });
       const [pr, sv, st] = await Promise.all([
         sb.from('profiles').select('name, avatar, avatar_bg').eq('id', user.id).maybeSingle(),
         sb.from('saves').select(META).eq('user_id', user.id).order('updated_at', { ascending: false }).limit(MAX_CLOUD_CORONA),
@@ -10180,7 +10180,7 @@ function showStart() {
   const btns = [...ov.querySelectorAll('.mmbtn')];
   btns.forEach(b => b.addEventListener('mouseenter', () => b.focus({ preventScroll: true })));
   setTimeout(() => { if (ov.querySelector('#mainMenu') && !ov.querySelector('#acctBox input:focus')) btns[0].focus({ preventScroll: true }); }, 30);
-  addMetricsBtn();
+  add3dBtns();
   if (window.ONLINE) window.ONLINE.onStart(ov);
 }
 document.addEventListener('keydown', e => {
@@ -10298,47 +10298,6 @@ function show3dAccess() {
     const r = await sb.rpc('beta3d_set', { p_name: v, p_user: null, p_on: true });
     msg(r.error ? (/no_encontrado/.test(r.error.message) ? 'No hay ningún jugador con ese apodo.' : /ambiguo/.test(r.error.message) ? 'Hay varios jugadores con ese apodo.' : 'No se pudo: ' + r.error.message) : `Listo: ${r.data} ya ve el mapa 3D.`); if (!r.error) ov.querySelector('#a3Nick').value = ''; paint(); });
   paint();
-}
-// ---------- Métricas: tablero solo para cuentas admin (Emiliano 2026-12-20) ----------
-function addMetricsBtn() {
-  add3dBtns();
-  const nav = document.querySelector('#mainMenu .mmadmlist');
-  if (!nav || !window.ONLINE || !window.ONLINE.admin || nav.querySelector('#metBtn')) return;
-  const b = document.createElement('button'); b.className = 'mmbtn mini'; b.id = 'metBtn'; b.title = 'Quién entra, cuánto juega y dónde se va';
-  b.innerHTML = '<b>Métricas</b>';
-  nav.appendChild(b); nav.parentNode.hidden = false;
-  b.addEventListener('mouseenter', () => b.focus({ preventScroll: true }));
-  b.addEventListener('click', () => { SND.play('click'); showMetrics(); });
-}
-function showMetrics(days) {
-  days = days || 14;
-  const ov = subScreen('Métricas', `<div class="metpage"><div class="rktabs">${[1, 7, 14, 30, 90].map(d => `<button class="ghost small${d === days ? ' on' : ''}" data-d="${d}">${d === 1 ? 'Hoy' : d + _t(' días')}</button>`).join('')}</div><div id="metBody"><p class="hint">Cargando…</p></div></div>`, 'metscr');
-  ov.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => { SND.play('click'); showMetrics(+b.dataset.d); }));
-  (async () => {
-    const body = ov.querySelector('#metBody');
-    let r; try { r = await window.ONLINE.sb.rpc('admin_metrics', { p_days: days }); } catch (e) { r = { error: e }; }
-    if (!document.body.contains(body)) return;
-    if (r.error || !r.data) { body.innerHTML = `<p class="hint warnmsg">No se pudieron leer las métricas${r.error && /admin_metrics|function/.test(r.error.message || '') ? ': falta correr supabase/metricas.sql en Supabase' : ''}.</p>`; return; }
-    const m = r.data, s = m.resumen || {}, n = x => x == null ? '–' : x;
-    const pct = (a, b) => b ? Math.round(a * 100 / b) + ' %' : '–';
-    const tbl = (head, rows) => `<table class="rank mettbl"><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${head.length}" class="hint">Sin datos todavía</td></tr>`}</tbody></table>`;
-    const kv = (o, lab) => tbl([lab, 'Cantidad'], (o || []).map(x => [esc(x.k ?? '?'), n(x.n)]));
-    const top = (m.embudo || [])[0] ? m.embudo[0].n : 0;
-    const R = m.retencion || {};
-    body.innerHTML = `<p class="hint">Sin contar tus dispositivos. Desde ${esc(new Date(m.desde).toLocaleDateString('es'))}.</p>
-      <div class="metcards">${[['Dispositivos', s.dispositivos], ['Nuevos', s.nuevos], ['Con cuenta', s.cuentas], ['Sesiones', s.sesiones], ['Min. por sesión', s.min_prom], ['Mediana min.', s.min_mediana], ['Partidas', s.partidas], ['Terminadas', s.terminadas], ['Vuelven al día 1', pct(R.d1, R.n)], ['Vuelven al día 7', pct(R.d7, R.n)]].map(([k, v]) => `<div><b>${n(v)}</b><small>${k}</small></div>`).join('')}</div>
-      <h4>Embudo de los nuevos</h4><div class="metfun">${(m.embudo || []).map(x => `<div><span>${esc(x.paso)}</span><i style="width:${top ? Math.max(1, x.n * 100 / top) : 0}%"></i><b>${x.n}</b><small>${pct(x.n, top)}</small></div>`).join('')}</div>
-      <h4>Dónde termina la primera sesión</h4>${kv(m.se_fueron_en, 'Último evento')}
-      <h4>Por día</h4>${tbl(['Día', 'Activos', 'Nuevos', 'Sesiones', 'Min. prom.', 'Partidas', 'Terminadas'], (m.diario || []).map(d => [esc(String(d.dia).slice(5)), d.act, d.nuevos, d.sesiones, n(d.min_prom), d.partidas, d.terminadas]))}
-      <h4>Cohortes (día de la primera visita)</h4>${tbl(['Día', 'Nuevos', 'Día 1', 'Día 7', 'Volvió alguna vez'], (m.cohortes || []).map(c => [esc(String(c.dia).slice(5)), c.n, `${c.d1} (${pct(c.d1, c.n)})`, `${c.d7} (${pct(c.d7, c.n)})`, `${c.volvio} (${pct(c.volvio, c.n)})`]))}
-      <div class="metgrid"><div><h4>Dispositivo</h4>${kv(Object.entries(m.dispositivo || {}).map(([k, v]) => ({ k, n: v })), 'Tipo')}</div>
-      <div><h4>Sesiones</h4>${kv([{ k: 'Con cuenta', n: (m.invitado_vs_cuenta || {}).cuenta }, { k: 'Invitado', n: (m.invitado_vs_cuenta || {}).invitado }], 'Tipo')}</div>
-      <div><h4>De dónde vienen</h4>${kv(m.origen, 'Origen')}</div><div><h4>Reinos elegidos</h4>${kv((m.reinos || []).map(x => ({ k: F[x.k] ? F[x.k].name : x.k, n: x.n })), 'Reino')}</div></div>
-      <h4>Cómo terminan las partidas</h4>${tbl(['Final', 'Partidas', 'Día prom.', 'Min. prom.'], (m.finales || []).map(x => [esc(x.k), x.n, n(x.dia), n(x.min)]))}
-      <h4>Pantallas</h4>${tbl(['Pantalla', 'Veces', 'Dispositivos'], (m.pantallas || []).map(x => [esc(x.k), x.n, x.d]))}
-      <h4>Botones más usados</h4>${tbl(['Botón', 'Clics', 'Dispositivos'], (m.clics || []).map(x => [esc(x.k), x.n, x.d]))}
-      <h4>Errores</h4>${tbl(['Error', 'Veces', 'Disp.', 'Versión'], (m.errores || []).map(x => [`<code>${esc(x.k)}</code>`, x.n, x.d, esc(x.ver || '')]))}`;
-  })();
 }
 // ---------- Compras con Paddle (v202, Emiliano 2026-12-21) ----------
 // Paddle es el vendedor (merchant of record): cobra, factura e impuestos. El webhook supabase/functions/paddle-webhook
