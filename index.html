@@ -7408,7 +7408,7 @@ function artPal(im) {
   ART_PAL.set(im.src, out); return out;
 }
 // tierra alrededor de la ciudad, en coordenadas del lienzo de la ciudad (para no pintar suelo ni orillas sobre el mar)
-function czLandClip(p, r) {
+function czLandClip(p, r) { // p: centro del dibujo
   if (typeof COAST === 'undefined' || !COAST || !COAST.rpaths) return null;
   const cp = new Path2D(), M = new DOMMatrix([1, 0, 0, 1, -p.x, -p.y]); let any = false;
   for (const q of COAST.rpaths) if (q.x1 >= p.x - r && q.x0 <= p.x + r && q.y1 >= p.y - r && q.y0 <= p.y + r) { cp.addPath(q.p, M); any = true; }
@@ -7422,12 +7422,55 @@ function harborSea(p, h) {
   if (typeof baseImg !== 'undefined' && baseImg && GEO && GEO.ids) {
     const ids = GEO.ids, d = baseImg.data, at = (x, y) => { let gx = Math.round(x * RS), gy = Math.round(y * RS); if (WRAP) gx = ((gx % GW) + GW) % GW; return gx < 0 || gy < 0 || gx >= GW || gy >= GH ? -2 : gy * GW + gx; };
     const ca = Math.cos(h.a), sa = Math.sin(h.a); let r = 0, g = 0, b = 0, c = 0;
-    for (let s = 3; s <= 20 && c < 40; s += 1.5) for (let o = -8; o <= 8; o += 2) { const x = h.x + ca * s - sa * o, y = h.y + sa * s + ca * o, i = at(x, y); if (i < 0 || ids[i] >= 0) continue;
-      let deep = true; for (let k = 0; k < 8 && deep; k++) { const j = at(x + Math.cos(k * 0.785) * 4.2, y + Math.sin(k * 0.785) * 4.2); if (j >= 0 && ids[j] >= 0) deep = false; } if (!deep) continue;
+    for (let s = 7; s <= 26 && c < 40; s += 1.5) for (let o = -8; o <= 8; o += 2) { const x = h.x + ca * s - sa * o, y = h.y + sa * s + ca * o, i = at(x, y); if (i < 0 || ids[i] >= 0) continue;
+      let deep = true; for (let k = 0; k < 8 && deep; k++) { const j = at(x + Math.cos(k * 0.785) * 4.2, y + Math.sin(k * 0.785) * 4.2); if (j >= 0 && ids[j] >= 0) deep = false; } if (!deep || d[i * 4] > d[i * 4 + 2]) continue; // la cara de los acantilados se pinta sobre el mar: no cuenta
       r += d[i * 4]; g += d[i * 4 + 1]; b += d[i * 4 + 2]; c++; }
     if (c) out = [Math.round(r / c), Math.round(g / c), Math.round(b / c)];
   }
   HSEA.set(key, out); return out;
+}
+// Nada terrestre sobre el agua (Emiliano 2026-12-22): la ciudad se corre tierra adentro lo justo y su muralla se recorta siguiendo la orilla.
+// Coordenadas «de suelo»: x igual que el mapa, y dividida por CY. Las de los tritones quedan como estaban: ellos sí viven en el agua.
+const CSITE = new Map(), CSN = 96;
+function wetAt(x, y) { x = wmod(x); const px = Math.floor(x * RS), py = Math.floor(y * RS); return px < 0 || py < 0 || px >= GW || py >= GH || GEO.vids[py * GW + px] < 0; }
+const shoreDist = (x, y, a, max, st) => { const c = Math.cos(a), s = Math.sin(a) * CY; for (let r = st; r <= max; r += st) if (wetAt(x + c * r, y + s * r)) return r - st; return 1e9; }; // hasta el agua, en esa dirección
+const artFit = (a, r) => r * Math.hypot(Math.cos(a) / 0.5, Math.sin(a) / 0.36); // ancho de edificio central que entra si el agua está a r
+function citySite(p) {
+  const R = cityR(p) * CITY_SCALE, sup = !!p.b.supermuro, sea = isReef(p.id) || AF(artOwner(p)) === 'triton', key = R + '|' + sup + '|' + sea + '|' + !!p.capital + '|' + WSEED, old = CSITE.get(p.id);
+  if (old && old.key === key) return old;
+  const RO = R * (sup ? 1.35 : 1.02), out = { key, x: p.x, y: p.y - 2, lim: null, art: 1e9 }, disc = [];
+  for (let k = 0; k < 6; k++) for (let i = 0; i < 20; i++) { const r = RO * Math.sqrt((k + 0.5) / 6), a = (i + (k % 2) / 2) / 20 * 6.283; disc.push([Math.cos(a) * r, Math.sin(a) * r * CY]); }
+  const rim = []; for (let i = 0; i < 48; i++) { const a = i / 48 * 6.283; rim.push([Math.cos(a) * RO * 1.1, Math.sin(a) * RO * 1.1 * CY]); }
+  if (!sea && disc.concat(rim).some(([x, y]) => wetAt(out.x + x, out.y + y))) {
+    const need = R * (p.capital ? 1.2 : 0.7); let best = 1e9, bx = out.x, by = out.y;
+    for (let d = 0; d <= R * 0.62; d += 3) for (let i = 0; i < (d ? 20 : 1); i++) {
+      const a = i / 20 * 6.283, x = p.x + Math.cos(a) * d, y = p.y - 2 + Math.sin(a) * d * CY; if (wetAt(x, y)) continue;
+      let c = d / R * 0.22; if (c >= best) continue;
+      for (const [u, v] of disc) { if (wetAt(x + u, y + v)) c += 1 / disc.length; else if (provAt(x + u, y + v) !== p.id) c += 0.1 / disc.length; }
+      if (c >= best) continue;
+      let fit = need; for (let q = 0; q < 24; q++) { const b = q / 24 * 6.283; fit = Math.min(fit, artFit(b, shoreDist(x, y, b, need * 0.55, 2) - 1.5)); }
+      c += (need - fit) / need * 1.2; if (c < best) { best = c; bx = x; by = y; }
+    }
+    out.x = bx; out.y = by; out.lim = new Float64Array(CSN);
+    for (let i = 0; i < CSN; i++) { const a = i / CSN * 6.283185; out.lim[i] = shoreDist(bx, by, a, RO * 1.3, 0.7); out.art = Math.min(out.art, Math.max(9, artFit(a, out.lim[i] - 1.5))); }
+  }
+  CSITE.set(p.id, out); return out;
+}
+// recorta el recinto donde pisaría el agua: el muro corre a m unidades de la orilla, en tramos rectos
+function czCoast(pts, lim, m) {
+  if (!lim) return pts;
+  const L = i => { const l = Math.min(lim[(i + CSN - 1) % CSN], lim[i % CSN], lim[(i + 1) % CSN]); return Math.max(l * 0.6, l - m); }, cut = [], r = [];
+  for (let i = 0; i < CSN; i++) { const q = czPolyRad(pts, i / CSN * 6.283185), l = L(i); cut.push(q > l); r.push(Math.min(q, l)); }
+  if (!cut.some(Boolean)) return pts;
+  const at = i => { const a = (i % CSN) / CSN * 6.283185; return [Math.cos(a) * r[i % CSN], Math.sin(a) * r[i % CSN]]; }, add = [];
+  const s0 = cut.indexOf(false);
+  if (s0 < 0) return czSimplify(r.map((_, i) => at(i)), 0.7);
+  for (let i = 1; i <= CSN; i++) { if (!cut[(s0 + i) % CSN]) continue; let j = i; while (cut[(s0 + j + 1) % CSN]) j++;
+    const run = []; for (let k = i; k <= j; k++) run.push(at(s0 + k));
+    const rec = (a, b) => { let bi = -1, bd = 0.7; for (let k = a + 1; k < b; k++) { const d = czSegDist(run[k][0], run[k][1], run[a][0], run[a][1], run[b][0], run[b][1]); if (d > bd) { bd = d; bi = k; } } if (bi >= 0) { rec(a, bi); add.push(run[bi]); rec(bi, b); } };
+    add.push(run[0]); if (run.length > 1) { rec(0, run.length - 1); add.push(run[run.length - 1]); } i = j; }
+  const ang = q => (Math.atan2(q[1], q[0]) + 6.283185) % 6.283185, keep = pts.filter(q => { const i = Math.round(ang(q) / 6.283185 * CSN); return Math.hypot(q[0], q[1]) <= L(i) && !cut[i % CSN] && add.every(o => Math.hypot(o[0] - q[0], o[1] - q[1]) > 2.5); });
+  const all = keep.concat(add).sort((a, b) => ang(a) - ang(b)); return all.length >= 4 ? all : czSimplify(r.map((_, i) => at(i)), 0.7);
 }
 function citySprite(p) {
   const lv = cityLevel(p), key = p.id + '|' + Math.round(lv * 2) + '|' + p.b.muro + '|' + p.owner + '|' + (p.b.supermuro ? 1 : 0) + '|' + (p.capital ? 1 : 0) + '|' + (p.breach ? 1 : 0) + '|' + (p.b.almacen ? 1 : 0);
@@ -7450,25 +7493,32 @@ function citySprite(p) {
   // contorno de la muralla: estilo del pueblo; las ciudades libres son irregulares
   const mwS = W_ > 0 && mwLeft === 0 && typeof MWIMG !== 'undefined' ? czStyle(p, race, mulberry32(p.id * 31 + 7)) : null, mwL = sup ? 's' : String(Math.min(5, Math.max(1, W_)));
   const MT = 6.6, MRY = 0.265; // ancho en el mapa de una pieza de la lámina
-  const hb = p.coast && !isReef(p.id) ? harborPos(p) : null, hd = hb ? Math.hypot(hb.x - p.x, hb.y - p.y) : 1e9, seaA = hd < R * 1.7 ? hb.a : null;
+  const site = citySite(p), dry = (x, y, m) => { for (let i = 0; i < 8; i++) if (wetAt(site.x + x + Math.cos(i * 0.785) * m, site.y + (y + Math.sin(i * 0.785) * m) * CY)) return false; return true; };
+  const hb = p.coast && !isReef(p.id) ? harborPos(p) : null, hd = hb ? Math.hypot(hb.x - site.x, (hb.y - site.y) / CY) : 1e9, seaA = hd < R * 1.7 ? hb.ga : null;
   const raw = RACE(seedF(p.id)) || (neutral ? '' : RACE(p.owner)), kind = neutral && rng() < 0.4 ? 'irr' : CITY_SHAPE[raw] || CITY_SHAPE[race] || 'burgo';
-  const outline = czFit(czShape(kind, R * 0.92, rng, seaA), R * 0.92, R * 1.1), n = outline.length;
+  const shape = czFit(czShape(kind, R * 0.92, rng, seaA), R * 0.92, R * 1.1);
+  let outline = czCoast(shape, site.lim, sup ? 8.5 : 2.4);
   if (mwS) { top += MT * 0.9; bot += MT * 0.4; Mx += MT * 0.5; }
   c = document.createElement('canvas'); c.width = Math.ceil(Mx * 2 * CPX); c.height = Math.ceil((top + bot) * CPX);
   const g = c.getContext('2d'); g.setTransform(CPX, 0, 0, CPX, Mx * CPX, top * CPX);
   // puerto: si el mar está cerca, una dársena abierta hacia el agua
   let port = null;
-  if (seaA != null) { const pr = czPolyRad(outline, seaA) * 0.8 || R * 0.74; port = { x: Math.cos(seaA) * pr, y: Math.sin(seaA) * pr, r: R * (race === 'myrr' ? 0.4 : 0.32), a: seaA, d: hd, pr, h: hb }; }
-  const inPort = (x, y, m) => port && Math.hypot(x - port.x, (y - port.y) * 1.1) < port.r + (m || 0);
+  if (seaA != null) { const r = R * (race === 'myrr' ? 0.4 : 0.32), pr = site.lim ? Math.max(czPolyRad(outline, seaA) * 0.8, Math.min(R * 1.2, site.art) * (p.capital ? 0.45 : 0.25) + r * 0.9) : czPolyRad(outline, seaA) * 0.8 || R * 0.74; port = { x: Math.cos(seaA) * pr, y: Math.sin(seaA) * pr, r, a: seaA, d: hd, pr, h: hb, mx: hb.x - site.x + Math.cos(seaA) * 6, my: (hb.y - site.y) / CY + Math.sin(seaA) * 6 }; }
+  const inPort = (x, y, m) => port && (Math.hypot(x - port.x, (y - port.y) * 1.1) < port.r + (m || 0) || czSegDist(x, y, port.x, port.y, port.mx, port.my) < port.r * 0.72 + (m || 0)); // la dársena y su boca hasta el mar
+  const openPort = pts => { if (!port) return pts; const o = []; pts.forEach((A, i) => { const B = pts[(i + 1) % pts.length], K = Math.ceil(Math.hypot(B[0] - A[0], B[1] - A[1]) / 0.5); o.push(A); let w = inPort(A[0], A[1], 0.2); // el muro se corta justo en los bordes de la boca
+    for (let k = 1; k < K; k++) { const q = [A[0] + (B[0] - A[0]) * k / K, A[1] + (B[1] - A[1]) * k / K], v = inPort(q[0], q[1], 0.2); if (v !== w) { o.push(q); w = v; } } }); return o; };
+  outline = openPort(outline); const n = outline.length;
   // puertas: 2 a 4, la de abajo siempre se ve
   const nG = 2 + Math.floor(rng() * 3), gates = new Set();
-  let low = 0; for (let i = 0; i < n; i++) { const A = outline[i], B = outline[(i + 1) % n], my = (A[1] + B[1]) / 2; if (my > (outline[low][1] + outline[(low + 1) % n][1]) / 2) low = i; }
-  gates.add(low); while (gates.size < Math.min(nG, n - 1)) gates.add(Math.floor(rng() * n));
+  const mid = i => { const A = outline[i], B = outline[(i + 1) % n]; return [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2, Math.hypot(B[0] - A[0], B[1] - A[1])]; };
+  let cand = outline.map((_, i) => i).filter(i => { const [x, y, l] = mid(i), h = Math.hypot(x, y) || 1; return l > 2.5 && !inPort(x, y, 0.4) && !(site.lim && !dry(x + x / h * 6, y + y / h * 6, 2)); }); // ninguna puerta da al agua
+  if (!cand.length) cand = outline.map((_, i) => i);
+  gates.add(cand.reduce((a, b) => mid(b)[1] > mid(a)[1] ? b : a)); while (gates.size < Math.min(nG, cand.length)) gates.add(cand[Math.floor(rng() * cand.length)]);
   const gatePts = [...gates].map(i => { const A = outline[i], B = outline[(i + 1) % n]; return [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]; });
   const onStreet = (x, y) => gatePts.some(([gx, gy]) => czSegDist(x, y, 0, 0, gx * 1.2, gy * 1.2) < 0.75);
   const bs0 = czLeft === 0 && typeof CZIMG !== 'undefined';
   // suelo de la ciudad
-  const gr0 = ST.ground, landClip = czLandClip(p, R * 2);
+  const gr0 = ST.ground, landClip = czLandClip(site, R * 2);
   g.save(); if (landClip) g.clip(landClip); // el suelo de la ciudad no se derrama sobre el mar
   g.fillStyle = `rgba(${gr0},${ILU ? 0.5 : 0.85})`; g.beginPath(); outline.forEach(([x, y], i) => { const k = 1.05; i ? g.lineTo(x * k, y * k * CY) : g.moveTo(x * k, y * k * CY); }); g.closePath(); g.fill();
   { const q = g.createRadialGradient(0, 0, R * 0.6, 0, 0, R * 1.25); q.addColorStop(0, `rgba(${gr0},${ILU ? 0.22 : 0.45})`); q.addColorStop(1, `rgba(${gr0},0)`); g.save(); g.scale(1, CY); g.fillStyle = q; g.beginPath(); g.arc(0, 0, R * 1.25, 0, 7); g.fill(); g.restore(); }
@@ -7480,7 +7530,8 @@ function citySprite(p) {
   // y lleva la misma textura pintada del mapa, alineada al mundo; la boca llega hasta el mar de verdad, la orilla solo se pinta sobre tierra
   if (port) {
     const prng = mulberry32(p.id * 977 + 13), NP = 22, ph1 = prng() * 6.28, ph2 = prng() * 6.28, C = [port.x, port.y * CY];
-    let ux = port.h.x - p.x + Math.cos(port.a) * 8 - C[0], uy = port.h.y - p.y + Math.sin(port.a) * 7 - C[1]; const L = Math.hypot(ux, uy) || 1; ux /= L; uy /= L;
+    let ux = port.h.x - site.x + Math.cos(port.a) * 8 - C[0], uy = port.h.y - site.y + Math.sin(port.a) * 7 - C[1], L = Math.hypot(ux, uy) || 1; ux /= L; uy /= L;
+    if (ux * Math.cos(port.a) + uy * Math.sin(port.a) < 0.3) { ux = Math.cos(port.a); uy = Math.sin(port.a); L = 4; } // la dársena ya toca el mar
     const pts = [];
     for (let i = 0; i < NP; i++) {
       const t = i / NP * 6.283, rel = Math.cos(t); // rel 1 = hacia el mar
@@ -7496,7 +7547,7 @@ function citySprite(p) {
     g.fillStyle = `rgb(${harborSea(p, port.h)})`; blob(1); g.fill();
     const tx = ILU && typeof GROUND !== 'undefined' && GROUND.img.ilu_mar;
     if (tx && tx.complete && tx.naturalWidth) { const WU = WRAP ? W / Math.max(1, Math.round(W / 320)) : 320, s = WU / tx.naturalWidth, pat = g.createPattern(tx, 'repeat');
-      if (pat) { pat.setTransform(new DOMMatrix([s, 0, 0, s, -p.x, -p.y])); g.save(); blob(1); g.clip(); g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.9; g.fillStyle = pat; g.fillRect(C[0] - L - 20, C[1] - L - 20, 2 * L + 40, 2 * L + 40); g.restore(); } }
+      if (pat) { pat.setTransform(new DOMMatrix([s, 0, 0, s, -site.x, -site.y])); g.save(); blob(1); g.clip(); g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.9; g.fillStyle = pat; g.fillRect(C[0] - L - 20, C[1] - L - 20, 2 * L + 40, 2 * L + 40); g.restore(); } }
     g.save(); if (landClip) g.clip(landClip); g.lineWidth = 0.22; g.strokeStyle = 'rgba(52,40,26,0.55)'; blob(1); g.stroke(); g.restore();
     // muelles
     g.strokeStyle = '#7a5434'; g.lineWidth = 0.4; g.lineCap = 'butt';
@@ -7509,9 +7560,9 @@ function citySprite(p) {
   const take = (x, y, w, d) => { for (let u = x - w / 2; u <= x + w / 2; u += cell) for (let v = y - d / 2; v <= y + d / 2; v += cell) occ.add(occKey(u, v)); };
   // las ciudades que fundan los tritones no llevan el monumento terrestre (Emiliano 2026-12-21): al centro va su plaza con la fuente de coral, rodeada de casas caracola
   const merCity = !p.capital && !art && AF(artOwner(p)) === 'triton', MW = Math.min(11, R * 0.34 + 3);
-  const CQ = cen ? Math.min(26, R * 0.5 + 6) / 135 : 0, CB = cen ? cen.v[5] * CQ : 0; // escala del centro pintado y ancho de su pie
+  const CQ = cen ? Math.min(Math.min(26, R * 0.5 + 6) / 135, site.art / cen.v[5]) : 0, CB = cen ? cen.v[5] * CQ : 0; // escala del centro pintado y ancho de su pie
   const LM = cen ? CB * 0.5 : merCity ? MW * 0.46 : R * (p.capital ? 0.42 : 0.2) + 1.2; // espacio del monumento
-  if (art) { const W = R * (p.capital ? 1.2 : 0.95); take(0, -W * 0.05, W * 0.95, W * 0.75); } else if (cen) take(0, 0, CB * 1.04, CB * 0.9); else take(0, 0, LM * 2.1, LM * 1.9);
+  if (art) { const W = Math.min(site.art, R * (p.capital ? 1.2 : 0.95)); take(0, -W * 0.05, W * 0.95, W * 0.75); } else if (cen) take(0, 0, CB * 1.04, CB * 0.9); else take(0, 0, LM * 2.1, LM * 1.9);
   const flat = race === 'myrr' || race === 'umbral', palette = ST.roofs, hue = 0.9 + rng() * 0.2;
   const inner = outline.map(([x, y]) => [x * 0.9, y * 0.9]);
   const tries = Math.round(R * R * 6), HS = 1.45;
@@ -7547,7 +7598,7 @@ function citySprite(p) {
   // casas fuera de los muros en las ciudades grandes (arrabales)
   if (lv >= 3) for (let i = 0; i < R * 6; i++) {
     const gp = gatePts[Math.floor(rng() * gatePts.length)], gl = Math.hypot(gp[0], gp[1]) || 1, t = 1.05 + rng() * 0.3, side = (rng() < 0.5 ? -1 : 1) * (1.2 + rng() * 1.6), x = gp[0] * t - gp[1] / gl * side, y = gp[1] * t + gp[0] / gl * side, a = Math.atan2(y, x);
-    if (czInPoly(x, y, outline) || inPort(x, y, 1.5) || (port && Math.cos(a - port.a) > 0.6)) continue;
+    if (czInPoly(x, y, outline) || inPort(x, y, 1.5) || (port && Math.cos(a - port.a) > 0.6) || !dry(x, y, 4)) continue;
     const w = (1 + rng() * 0.6) * 1.3, d = (0.8 + rng() * 0.4) * 1.3; if (!free(x, y, w + 0.2, d + 0.2)) continue; take(x, y, w, d);
     if (bs) { const k = ['choza', 'choza2', 'colonos', 'huerto', 'granja', 'quinta'][Math.floor(rng() * 6)], W = k === 'quinta' || k === 'granja' ? 5 : 3.9; if (!free(x, y, W * 0.8, W * 0.6)) continue; take(x, y, W * 0.86, W * 0.7); spr(k, x, y, W); continue; }
     const col = palette[Math.floor(rng() * palette.length)];
@@ -7557,7 +7608,7 @@ function citySprite(p) {
   const nT = isReef(p.id) ? 0 : Math.round(R * (race === 'thalyr' ? 0.9 : race === 'umbral' ? 0 : 0.25));
   for (let i = 0; i < nT; i++) { const x = (rng() * 2 - 1) * R, y = (rng() * 2 - 1) * R; if (!czInPoly(x, y, inner) || inPort(x, y, 0.5) || !free(x, y, 0.8, 0.8)) continue; take(x, y, 0.8, 0.8); const r = 0.55 + rng() * 0.4; add(y, () => czTree(g, x, y, r, rng)); }
   // monumento: las capitales (y las grandes ciudades thalyr y myrr) usan las ilustraciones de Emiliano; las demás, el dibujado
-  if (art) { const im = art, W = R * (p.capital ? 1.2 : 0.95), H = W * im.height / im.width, fy = W * 0.26;
+  if (art) { const im = art, W = Math.min(site.art, R * (p.capital ? 1.2 : 0.95)), H = W * im.height / im.width, fy = W * 0.26;
     add(fy / CY, () => { g.fillStyle = 'rgba(34,24,14,0.25)'; g.beginPath(); g.ellipse(W * 0.06, fy - H * 0.12, W * 0.52, W * 0.22, 0, 0, 7); g.fill(); g.drawImage(im, -W / 2, fy - H, W, H); }); }
   else if (cen) { const [sx, sy, sw, sh, ax] = cen.v, by = CB * 0.26;
     add(CB * 0.2, () => { g.fillStyle = 'rgba(34,24,14,0.22)'; g.beginPath(); g.ellipse(CB * 0.05, 0.02 * CB, CB * 0.52, CB * 0.27, 0, 0, 7); g.fill(); g.drawImage(cen.im, sx, sy, sw, sh, -ax * CQ, by - sh * CQ, sw * CQ, sh * CQ); }); }
@@ -7637,9 +7688,10 @@ function citySprite(p) {
 
   else if (W_ > 0) ring(outline, 1.3 + W_ * 0.32, 0.8 + W_ * 0.1, race === 'thalyr' && W_ < 3, W_, false, gates);
   if (sup) { // supermuralla: segundo cinturón más alto con torres cuadradas y foso
-    const out2 = outline.map(([x, y]) => [x * 1.3, y * 1.3]); // supermuralla: más alta y más gruesa (Emiliano 2026-12-08)
-    g.save(); g.lineJoin = 'round'; g.strokeStyle = 'rgba(70,104,118,0.85)'; g.lineWidth = 2.6; g.beginPath(); out2.forEach(([x, y], i) => { const k = 1.07; i ? g.lineTo(x * k, y * k * CY) : g.moveTo(x * k, y * k * CY); }); g.closePath(); g.stroke(); g.strokeStyle = 'rgba(140,180,190,0.6)'; g.lineWidth = 0.5; g.stroke(); g.restore();
-    if (mwS) ringF(out2, 's', gates, true); else ring(out2, 3.7, 2.3, false, 5, true, gates);
+    const out2 = openPort(czCoast(shape.map(([x, y]) => [x * 1.3, y * 1.3]), site.lim, 2.4)), sg = new Set(); // supermuralla: más alta y más gruesa (Emiliano 2026-12-08)
+    for (const [gx, gy] of gatePts) { let bi = 0, bd = 1e9; out2.forEach((A, i) => { const B = out2[(i + 1) % out2.length], x = (A[0] + B[0]) / 2, y = (A[1] + B[1]) / 2, d = Math.abs(Math.atan2(x * gy - y * gx, x * gx + y * gy)); if (d < bd && Math.hypot(B[0] - A[0], B[1] - A[1]) > 2.5) { bd = d; bi = i; } }); sg.add(bi); } // sus puertas, frente a las de adentro
+    g.save(); if (landClip) g.clip(landClip); g.lineJoin = 'round'; g.strokeStyle = 'rgba(70,104,118,0.85)'; g.lineWidth = 2.6; g.beginPath(); out2.forEach(([x, y], i) => { const k = 1.07, B = out2[(i + 1) % out2.length]; if (inPort((x + B[0]) / 2, (y + B[1]) / 2, 0.4)) return; g.moveTo(x * k, y * k * CY); g.lineTo(B[0] * k, B[1] * k * CY); }); g.stroke(); g.strokeStyle = 'rgba(140,180,190,0.6)'; g.lineWidth = 0.5; g.stroke(); g.restore();
+    if (mwS) ringF(out2, 's', sg, true); else ring(out2, 3.7, 2.3, false, 5, true, sg);
   }
   // pintar de atrás hacia adelante
   items.sort((a, b) => a.y - b.y);
@@ -7666,22 +7718,31 @@ function buildHamlets() {
 // Astillero en el mapa (Emiliano 2026-12-04): muelles, grada con un casco a medio armar y grúa, en la orilla más cercana
 const HARBOR = new Map();
 function harborPos(p) {
-  if (HARBOR.has(p.id)) return HARBOR.get(p.id);
-  let best = null;
+  const city = isCity(p), o = city ? citySite(p) : p, key = city ? o.key : '', old = HARBOR.get(p.id); if (old && old.key === key) return old;
   // orilla más cercana; entre las casi igual de cercanas se prefiere el mar abajo o a un costado (el astillero ilustrado no queda tapado por la ciudad)
-  const hit = [];
-  for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283; for (let r = 10; r <= 150; r += 6) { if (landVal(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r * 0.9) <= 0) { hit.push({ a, r }); break; } } }
-  if (hit.length) { const rmin = Math.min(...hit.map(o => o.r)); best = hit.filter(o => o.r <= rmin + 10).sort((u, v) => (Math.sin(v.a) - Math.sin(u.a)) * 30 + (u.r - v.r))[0]; }
-  const out = best ? { x: p.x + Math.cos(best.a) * (best.r - 4), y: p.y + Math.sin(best.a) * (best.r - 4) * 0.9, a: best.a } : { x: p.x + 18, y: p.y + 10, a: 0 };
-  const near = isCity(p) ? cityR(p) + 6 : 10, d = Math.hypot(out.x - p.x, out.y - p.y);
-  if (d < near) { out.x = p.x + Math.cos(out.a) * near; out.y = p.y + Math.sin(out.a) * near * 0.9; }
+  const hit = []; for (let i = 0; i < 48; i++) { const ga = i / 48 * 6.283185, r = shoreDist(o.x, o.y, ga, 180, 1); if (r < 1e9) hit.push({ ga, r }); }
+  const rmin = Math.min(...hit.map(q => q.r)), best = hit.filter(q => q.r <= rmin + 10).sort((u, v) => (Math.sin(v.ga) - Math.sin(u.ga)) * 30 + (u.r - v.r))[0] || { ga: 0, r: 18 };
+  const out = { key, ga: best.ga, a: Math.atan2(Math.sin(best.ga) * CY, Math.cos(best.ga)), x: o.x + Math.cos(best.ga) * best.r, y: o.y + Math.sin(best.ga) * best.r * CY };
   HARBOR.set(p.id, out); return out;
+}
+// lugar del astillero (Emiliano 2026-12-08: siempre sobre el agua): pegado a la orilla; en las ciudades, al lado de la boca del puerto y lejos de la ficha del ejército
+const YARD = new Map();
+function yardPos(p, h, w) {
+  const key = h.key + '|' + w + '|' + h.x, old = YARD.get(p.id); if (old && old.key === key) return old;
+  let at = h; if (isCity(p)) { const o = citySite(p), gap = cityR(p) * CITY_SCALE * 0.26 + w * 0.6; let best = 1e9;
+    for (let i = 1; i <= 40; i++) for (const sg of [1, -1]) { const ga = h.ga + sg * i * 0.05, r = shoreDist(o.x, o.y, ga, 180, 1); if (r > 1e8) continue; const x = o.x + Math.cos(ga) * r, y = o.y + Math.sin(ga) * r * CY, d = Math.hypot(x - h.x, y - h.y);
+      if (d < gap || d >= best || (Math.abs(x - p.x) < 15 && Math.abs(y - p.y - 15) < 11)) continue; best = d; at = { x, y, a: Math.atan2(Math.sin(ga) * CY, Math.cos(ga)) }; } }
+  const dx = Math.cos(at.a), dy = Math.sin(at.a); let x = at.x + dx * w * 0.3, y = at.y + dy * w * 0.25;
+  for (let i = 0; i < 12 && !wetAt(x, y); i++) { x += dx; y += dy; }
+  if (!wetAt(x, y)) { x = at.x + dx * 1.2; y = at.y + dy * 1.2; } // charco angosto: justo en su orilla
+  const out = { key, x, y, a: at.a }; YARD.set(p.id, out); return out;
 }
 // astilleros ilustrados por reino (lámina de Emiliano 2026-12-08): astillero (niveles 1-5) y súper astillero
 const AYI = {}; let ayLeft = 0;
 if (typeof AYIMG !== 'undefined') for (const key in AYIMG) { const im = new Image(); ayLeft++; im.onload = im.onerror = () => { ayLeft--; needFrame = true; }; im.src = AYIMG[key]; AYI[key] = im; }
 function shipyardArt(c, p, k, h, lv, sup) {
   // 3 vistas por reino (lámina 2, sin agua): frente si el mar queda abajo, lado (espejada) si queda a un costado, atrás si queda arriba
+  h = yardPos(p, h, sup ? 9 : 6.2 + lv * 0.3);
   const dx = Math.cos(h.a), dy = Math.sin(h.a), view = dy < -0.45 ? 'atras' : Math.abs(dx) > 0.62 ? 'lado' : 'frente';
   const sty = czStyle(p, cityRace(p), mulberry32(p.id * 31 + 7)), im = AYI[sty + '-' + (sup ? 'superastillero' : 'astillero') + '-' + view];
   if (!im || !im.complete || !im.naturalWidth) return false;
@@ -7689,13 +7750,7 @@ function shipyardArt(c, p, k, h, lv, sup) {
   // tamaño de un edificio más de la ciudad (Emiliano 2026-12-08: "mucho más chico"); de lejos no se dibuja
   if (k < 0.9) return true;
   const z = 1, w = (sup ? 9 : 6.2 + lv * 0.3) * (view === 'frente' ? 1 : 0.86), hh = w * im.naturalHeight / im.naturalWidth;
-  // sin el agua, la pieza se apoya en la orilla: se corre hacia tierra lo justo para que el borde cortado toque el mar
-  // siempre sobre el agua (Emiliano 2026-12-08): desde la orilla se corre hacia el mar hasta pisar agua
-  let cx = h.x + dx * w * 0.3, cy = h.y + dy * w * 0.25;
-  for (let i = 0; i < 24 && landVal(cx, cy) > -0.02; i++) { cx += dx * 2.5; cy += dy * 2.2; }
-  // debajo de la ciudad va la ficha del ejército: si hay agua a un costado, se corre ahí
-  if (isCity(p) && cy > p.y - 2 && Math.abs(cx - p.x) < 16) { const sg = Math.abs(dx) > 0.15 ? Math.sign(dx) : p.id % 2 ? 1 : -1;
-    for (const o of [sg, -sg]) { const x2 = p.x + o * 17; if (landVal(x2, cy) <= 0 || landVal(x2, cy + 3) <= 0) { cx = x2; if (landVal(x2, cy) > 0) cy += 3; break; } } }
+  const cx = h.x, cy = h.y;
   c.save(); c.translate(cx, cy); if (flip) c.scale(-1, 1); c.drawImage(im, -w / 2, -hh * 0.62, w, hh); c.restore();
   if (p.owner !== 'neutral') { const u = w / 26, fx = cx + (flip ? 1 : -1) * w * 0.34, fy = cy - hh * 0.22; c.strokeStyle = '#3a2a1a'; c.lineWidth = 0.5 * u; c.beginPath(); c.moveTo(fx, fy); c.lineTo(fx, fy - 7 * u); c.stroke(); c.fillStyle = fcol(p.owner); c.fillRect(fx, fy - 7 * u, 3.6 * u, 2.4 * u); }
   return true;
@@ -7716,7 +7771,7 @@ function ruralPlan(p) {
   for (const name of want) {
     for (let tr = 0; tr < 40; tr++) {
       const a = -Math.PI * 1.15 + rng() * Math.PI * 1.3 - (rng() < 0.5 ? 0 : 0), r = 11 + rng() * 15, x = p.x + Math.cos(a) * r * 1.3, y = p.y - 4 + Math.sin(a) * r * 0.8;
-      if (provAt(x, y) !== p.id || (landVal(x, y) <= 0.02 && !isReef(p.id)) || items.some(o => Math.hypot(o.x - x, (o.y - y) * 1.3) < 7.5)) continue;
+      if (provAt(x, y) !== p.id || (!isReef(p.id) && [-3.5, 0, 3.5].some(u => wetAt(x + u, y - 1) || wetAt(x + u, y + 2))) || items.some(o => Math.hypot(o.x - x, (o.y - y) * 1.3) < 7.5)) continue;
       // mismo tamaño que los edificios dentro de las ciudades (Emiliano 2026-12-09: "del mismo tamaño que la ciudad")
       items.push({ x, y, name, w: name === 'torre' ? 4.6 : name === 'fortin' ? 6.6 : /^(casa|choza|quinta)/.test(name) ? 3.7 + rng() * 0.6 : 5.2 + rng() * 0.8 }); break;
     }
@@ -8092,12 +8147,12 @@ function renderOver(k, s, lw, lod, isc, pol) {
   for (const p of state.provs) {
     if (p.x < vx0 - 60 || p.x > vx1 + 60 || p.y < vy0 - 30 || p.y > vy1 + 30) continue;
     if (!known(p.id)) continue;
-    const mini = k >= 0.9 && (p.city || p.capital), cs = 0.95;
+    const mini = k >= 0.9 && (p.city || p.capital), cs = 0.95, site = mini ? citySite(p) : null, lx = mini ? site.x : p.x; // lx: el nombre va sobre el dibujo de la ciudad
     if (k >= 0.9 && !p.city && !p.capital) ruralBuildings(ctx, p);
     const yard = (p.b.puerto || p.b.superastillero) && k >= 0.45, yardBack = yard && !AYI['aldric-astillero-frente'] && harborPos(p).y < p.y - 2;
     if (yardBack) shipyardMini(ctx, p, k);
     if (p.capital && p.owner === state.player && k >= 0.45) capAura(ctx, p, k, mini);
-    if (mini) cityMini(ctx, p, p.x, p.y - 2);
+    if (mini) cityMini(ctx, p, site.x, site.y);
     else if (p.capital) capIcon(ctx, p, p.x, p.y - 2, Math.pow(k, 0.4) / k * 1.15);
     else if (p.city) town(ctx, p.x, p.y - 2, Math.pow(k, 0.4) / k * 1.45, p.owner === 'neutral' ? '#d8c7a0' : '#efe3c6', p.id);
     if (yard && !yardBack) shipyardMini(ctx, p, k);
@@ -8105,19 +8160,19 @@ function renderOver(k, s, lw, lod, isc, pol) {
     if (!p.capital && !(showAll || (showCity && p.city))) continue;
     // vista previa: 4 niveles de texto (mares en el decorado; capital en cinta; ciudades y provincias con recursos; menores más chicas y apagadas)
     const tier = !NEWART ? 0 : p.capital ? 1 : (p.city || DEPOSITS[p.id] || p.owner === state.player) ? 2 : 3;
-    const fz = tier === 1 ? fsz * 1.3 : tier === 3 ? fsz * 0.85 : p.capital ? fsz * 1.18 : p.city ? fsz * 1.06 : fsz, ly = mini ? p.y - 2 - cityR(p) * CITY_SCALE * (p.capital ? 0.8 : 0.7) - 8 * Math.pow(k, 0.4) / k : p.y - (p.capital ? 22 : p.city ? 17 : 14) * Math.pow(k, 0.4) / k * 1.0;
+    const fz = tier === 1 ? fsz * 1.3 : tier === 3 ? fsz * 0.85 : p.capital ? fsz * 1.18 : p.city ? fsz * 1.06 : fsz, ly = mini ? site.y - cityR(p) * CITY_SCALE * (p.capital ? 0.8 : 0.7) - 8 * Math.pow(k, 0.4) / k : p.y - (p.capital ? 22 : p.city ? 17 : 14) * Math.pow(k, 0.4) / k * 1.0;
     ctx.font = `${fz}px "IM Fell English SC", Georgia, serif`;
-    if (tier === 1) capRibbon(ctx, p, p.x, ly, fz);
-    else if (tier === 2 && ILU) label(ctx, p.name, p.x, ly, fz * 1.06, '$px "IM Fell English SC", Georgia, serif', 0.3, 'rgba(28,17,8,0.92)', '#f4e7c6');
-    else if (tier === 3 && ILU) label(ctx, p.name, p.x, ly, fz, '$px "IM Fell English SC", Georgia, serif', 0.28, 'rgba(28,17,8,0.8)', '#e6d6b0');
-    else if (tier === 2) label(ctx, p.name, p.x, ly, fz, '$px "IM Fell English SC", Georgia, serif', 0.34, 'rgba(250,242,222,0.96)', '#1e140a');
-    else if (tier === 3) label(ctx, p.name, p.x, ly, fz, '$px "IM Fell English SC", Georgia, serif', 0.3, 'shadow:rgba(42,33,24,0.55)', '#3b2e20');
-    else label(ctx, p.name, p.x, ly, fz, '$px "IM Fell English SC", Georgia, serif', 0.3, 'rgba(238,226,198,0.92)', '#2a1d10');
-    { const wk = WONDERS.find(k => p.b[k]); if (wk) wonderMark(ctx, p.x + ctx.measureText(p.name).width / 2 + fz * 0.9, ly - fz * 0.05, fz * 0.7); }
-    if (p.auto && p.owner === state.player) autoMark(ctx, p.x + ctx.measureText(p.name).width / 2 + fz * (WONDERS.some(k => p.b[k]) ? 2.2 : 0.95), ly - fz * 0.05, fz * 0.62); // provincia en gestión automática
-    if (p.capital && p.owner !== 'neutral') capStar(ctx, p.x - ctx.measureText(p.name).width / 2 - fz * (tier === 1 ? 1.55 : 0.85), ly - fz * 0.05, fz * (tier === 1 ? 0.9 : 0.75), fcol(p.owner), p.owner === state.player);
-    if (p.ruin) { label(ctx, _t('ruinas del Pacto'), p.x, ly + fz * 0.95, fz * 0.78, 'italic $px "IM Fell English", Georgia, serif', 0.32, 'rgba(238,226,198,0.92)', '#2a1d10'); }
-    if (p.owner === state.player && p.queue.length) { const q = p.queue[0]; const w = 24 / Math.pow(k, 0.6), bx = p.x - w / 2, by = ly - fz * 0.95; ctx.fillStyle = 'rgba(42,29,16,0.8)'; ctx.fillRect(bx, by, w, 3.2 / Math.pow(k, 0.6)); ctx.fillStyle = '#f1c75b'; ctx.fillRect(bx, by, w * (1 - q.left / q.total), 3.2 / Math.pow(k, 0.6)); }
+    if (tier === 1) capRibbon(ctx, p, lx, ly, fz);
+    else if (tier === 2 && ILU) label(ctx, p.name, lx, ly, fz * 1.06, '$px "IM Fell English SC", Georgia, serif', 0.3, 'rgba(28,17,8,0.92)', '#f4e7c6');
+    else if (tier === 3 && ILU) label(ctx, p.name, lx, ly, fz, '$px "IM Fell English SC", Georgia, serif', 0.28, 'rgba(28,17,8,0.8)', '#e6d6b0');
+    else if (tier === 2) label(ctx, p.name, lx, ly, fz, '$px "IM Fell English SC", Georgia, serif', 0.34, 'rgba(250,242,222,0.96)', '#1e140a');
+    else if (tier === 3) label(ctx, p.name, lx, ly, fz, '$px "IM Fell English SC", Georgia, serif', 0.3, 'shadow:rgba(42,33,24,0.55)', '#3b2e20');
+    else label(ctx, p.name, lx, ly, fz, '$px "IM Fell English SC", Georgia, serif', 0.3, 'rgba(238,226,198,0.92)', '#2a1d10');
+    { const wk = WONDERS.find(k => p.b[k]); if (wk) wonderMark(ctx, lx + ctx.measureText(p.name).width / 2 + fz * 0.9, ly - fz * 0.05, fz * 0.7); }
+    if (p.auto && p.owner === state.player) autoMark(ctx, lx + ctx.measureText(p.name).width / 2 + fz * (WONDERS.some(k => p.b[k]) ? 2.2 : 0.95), ly - fz * 0.05, fz * 0.62); // provincia en gestión automática
+    if (p.capital && p.owner !== 'neutral') capStar(ctx, lx - ctx.measureText(p.name).width / 2 - fz * (tier === 1 ? 1.55 : 0.85), ly - fz * 0.05, fz * (tier === 1 ? 0.9 : 0.75), fcol(p.owner), p.owner === state.player);
+    if (p.ruin) { label(ctx, _t('ruinas del Pacto'), lx, ly + fz * 0.95, fz * 0.78, 'italic $px "IM Fell English", Georgia, serif', 0.32, 'rgba(238,226,198,0.92)', '#2a1d10'); }
+    if (p.owner === state.player && p.queue.length) { const q = p.queue[0]; const w = 24 / Math.pow(k, 0.6), bx = lx - w / 2, by = ly - fz * 0.95; ctx.fillStyle = 'rgba(42,29,16,0.8)'; ctx.fillRect(bx, by, w, 3.2 / Math.pow(k, 0.6)); ctx.fillStyle = '#f1c75b'; ctx.fillRect(bx, by, w * (1 - q.left / q.total), 3.2 / Math.pow(k, 0.6)); }
     if (p.siege && canSee(p.id)) { const w = 30 / Math.pow(k, 0.6), bx = p.x - w / 2, by = p.y + 34 / Math.pow(k, 0.6); ctx.fillStyle = 'rgba(42,29,16,0.85)'; ctx.fillRect(bx, by, w, 4 / Math.pow(k, 0.6)); ctx.fillStyle = fcol(p.siege.f === 'umbral' ? 'umbral' : p.siege.f); ctx.fillStyle = p.siege.f === 'umbral' ? '#c0392b' : fcol(p.siege.f); ctx.fillRect(bx, by, w * (1 - p.siege.left / p.siege.total), 4 / Math.pow(k, 0.6)); }
   }
   // nombres de los reinos sobre su territorio, en el mapa lejano
@@ -8443,7 +8498,7 @@ function estelaMark(a, d, moving, dt, x, y) { // x, y: lugar en el camino, sin l
   if (q && l < 1) return;
   if (l > 40) d.tr.length = 0; // salto (carga, embarque): se empieza de nuevo
   d.trS += l;
-  const cerca = [a.from, a.to].some(id => { const p = id !== null && P(id); return p && !p.sea && (p.capital || p.city) && Math.hypot(wdx(x - p.x), (y - p.y) * 1.4) < cityR(p) * CITY_SCALE * 0.8; });
+  const cerca = [a.from, a.to].some(id => { const p = id !== null && P(id); const o = p && !p.sea && (p.capital || p.city) && citySite(p); return o && Math.hypot(wdx(x - o.x), (y - o.y) * 1.4) < cityR(p) * CITY_SCALE * 0.8; });
   d.tr.push({ x, y, s: d.trS, no: cerca || onWater(x, y) }); // ni sobre las ciudades ni sobre el agua
   if (d.tr.length > 160) d.tr.shift();
 }
@@ -10413,7 +10468,7 @@ function genShow() {
 function genHide() { if (!genEl) return; const el = genEl, wait = Math.max(0, 2600 - (performance.now() - genAt)); setTimeout(() => { clearInterval(genTick); el.classList.add('out'); setTimeout(() => { if (el.classList.contains('out')) { el.remove(); if (genEl === el) genEl = null; } }, 700); }, wait); }
 function rebuildWorld(seed, then) {
   genShow();
-  setTimeout(() => { resetWorld(seed); CITY_CACHE.clear(); HARBOR.clear(); RURAL.clear(); TT.clear(); TT_KEY = ''; TGRID = null; buildArt(); DISP.clear(); resize(); tintDirty = true; document.getElementById('loading').hidden = true; then && then(); genHide(); }, 60);
+  setTimeout(() => { resetWorld(seed); CITY_CACHE.clear(); HARBOR.clear(); CSITE.clear(); YARD.clear(); RURAL.clear(); TT.clear(); TT_KEY = ''; TGRID = null; buildArt(); DISP.clear(); resize(); tintDirty = true; document.getElementById('loading').hidden = true; then && then(); genHide(); }, 60);
 }
 // tamaño de mapa elegido (se recuerda): el bit alto de la semilla marca el mapa enorme
 let mapHuge = (() => { try { return localStorage.getItem('coronas-mapsize') === 'enorme'; } catch (e) { return false; } })();
@@ -10813,7 +10868,7 @@ function auraPaint(c, id, x, y, R, now) {
 }
 function capAura(ctx, p, k, mini) {
   const id = window.ONLINE ? cosVal(window.ONLINE.eq, 'aura') : null; if (!id || !Object.hasOwn(AURAS, id)) return;
-  auraPaint(ctx, id, p.x, p.y, mini ? cityR(p) * CITY_SCALE * 1.75 : 34 * Math.pow(k, 0.4) / k, performance.now() / 1000);
+  const o = mini ? citySite(p) : p; auraPaint(ctx, id, o.x, o.y, mini ? cityR(p) * CITY_SCALE * 1.75 : 34 * Math.pow(k, 0.4) / k, performance.now() / 1000);
 }
 // muestras de la Tienda, pintadas con las mismas funciones que el mapa
 const COS_PREV = {};
@@ -10831,7 +10886,7 @@ function cosPrev(kind, id) {
 function capBanner(ctx, p, k, mini) {
   const eq = window.ONLINE && window.ONLINE.eq, id = eq && /^estandarte:([a-z]+)$/.test(eq.estandarte || '') ? eq.estandarte.slice(11) : null; if (!id) return;
   const [r, g, b] = F[p.owner].rgb, mix = v => Math.round(v + (255 - v) * 0.45), img = bannerImg(id, `rgb(${mix(r)},${mix(g)},${mix(b)})`); if (!img) return;
-  const h = 34 * Math.pow(k, 0.4) / k * 2.1, w = h * img.width / img.height, x = p.x + (mini ? cityR(p) * CITY_SCALE * 0.75 : 14 * Math.pow(k, 0.4) / k), y = p.y - h * 0.95;
+  const h = 34 * Math.pow(k, 0.4) / k * 2.1, w = h * img.width / img.height, o = mini ? citySite(p) : p, x = o.x + (mini ? cityR(p) * CITY_SCALE * 0.75 : 14 * Math.pow(k, 0.4) / k), y = o.y - h * 0.95;
   ctx.drawImage(img, x, y, w, h);
 }
 function subScreen(title, body, cls, back) {
