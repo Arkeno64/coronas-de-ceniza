@@ -4578,7 +4578,8 @@ var NEW_ART = true;
 // Eventos anónimos (cuentas e invitados) a la tabla events de Supabase: solo se pueden insertar, nadie los lee
 // salvo el admin desde valdmora.com/dashboard (función admin_metrics). Sin Supabase o sin red, no hace nada.
 const METR = (() => {
-  const cfg = window.CORONAS_CFG || {}, on = !!(cfg.url && cfg.key) && !/^file:/.test(location.protocol);
+  // los navegadores automáticos (pruebas con Playwright, robots) no cuentan como jugadores
+  const cfg = window.CORONAS_CFG || {}, on = !!(cfg.url && cfg.key) && !/^file:/.test(location.protocol) && !navigator.webdriver;
   const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
   const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
   let dev = LS('coronas-dev'); if (!dev) { dev = Math.random().toString(36).slice(2, 10); LS('coronas-dev', dev); }
