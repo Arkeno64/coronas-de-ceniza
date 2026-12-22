@@ -29,7 +29,7 @@
 <meta name="twitter:image" content="https://valdmora.com/img/valdmora-compartir.jpg">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://valdmora.com/#web","url":"https://valdmora.com/","name":"Valdmora","inLanguage":["en","es","pt-BR"],"publisher":{"@id":"https://valdmora.com/#yumio"}},{"@type":"Organization","@id":"https://valdmora.com/#yumio","name":"Yumio Games","url":"https://yumiodesign.com"},{"@type":["VideoGame","WebApplication"],"@id":"https://valdmora.com/#game","name":"Valdmora","url":"https://valdmora.com/","description":"Medieval fantasy grand strategy game in your browser: choose a realm, conquer provinces, forge alliances and claim the Salt Throne, in real time or turn-based, solo or with friends.","image":"https://valdmora.com/img/valdmora-compartir.jpg","screenshot":"https://valdmora.com/img/valdmora-partida.webp","inLanguage":["en","es","pt-BR"],"genre":["Strategy","Grand strategy","Medieval fantasy"],"gamePlatform":["Web browser","PC","Mobile"],"applicationCategory":"GameApplication","operatingSystem":"Web, Windows, macOS, Linux, Android, iOS","playMode":["SinglePlayer","MultiPlayer"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","availability":"https://schema.org/InStock"},"author":{"@id":"https://valdmora.com/#yumio"},"publisher":{"@id":"https://valdmora.com/#yumio"}}]}</script>
 <!-- con la versión en la dirección, el navegador no usa el diccionario viejo (se guarda 7 días) -->
-<script>var VALD_VER="v218";</script><script>document.write('<script src="i18n.js?' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
+<script>var VALD_VER="v220";</script><script>document.write('<script src="i18n.js?' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
 window.PWA = (() => {
   let prompt = null;
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -7176,10 +7176,26 @@ const REEFSUELO = "data:image/webp;base64,UklGRmhyAABXRUJQVlA4IFxyAACQ3AGdASoAAg
 const CAPART_IMG = {};
 // reino cuyo arte lleva la provincia: el dueño original del mapa; las tierras neutrales que toma un pueblo sumado (hadas, trolls...) llevan el arte del pueblo
 const artOwner = p => { if (isReef(p.id)) return 'triton'; const s = seedF(p.id); return s && s !== 'neutral' ? s : (p.owner !== 'neutral' && F[p.owner] && F[p.owner].extra ? p.owner : s || p.owner); };
+// centro de las ciudades comunes (láminas de Emiliano 2026-12-22): 8 variantes por reino y pueblo, en img/centros/<reino>.webp
+// cada variante: [x, y, ancho, alto, centro del pie, ancho del pie]
+const CENTRO_POS = {"centauro":[[0,0,134,109,67,134],[136,0,128,97,64,128],[266,0,117,134,58,117],[385,0,133,102,66,132],[0,136,120,115,60,119],[122,136,110,134,55,110],[234,136,135,123,66,130],[371,136,119,121,60,119]],"gigante":[[0,0,133,134,66,131],[135,0,128,132,64,127],[265,0,109,140,55,108],[376,0,127,117,64,125],[0,142,126,118,62,122],[128,142,125,128,62,125],[255,142,119,137,60,118],[376,142,128,116,64,127]],"triton":[[0,0,129,109,64,129],[131,0,129,117,64,129],[262,0,125,130,62,125],[389,0,125,119,62,125],[0,132,124,115,62,124],[126,132,129,106,64,125],[257,132,128,116,64,128],[387,132,128,109,64,128]],"aldric":[[0,0,126,141,63,126],[128,0,121,135,60,121],[251,0,103,136,52,102],[356,0,135,129,68,135],[0,143,138,134,69,138],[140,143,105,129,52,105],[247,143,149,122,74,149],[398,143,97,116,48,97]],"varn":[[0,0,112,133,56,112],[114,0,132,120,66,132],[248,0,119,127,60,119],[369,0,119,108,60,119],[0,135,123,133,62,121],[125,135,128,129,64,128],[255,135,145,127,72,145],[402,135,107,116,54,107]],"thalyr":[[0,0,72,138,36,71],[74,0,95,125,48,94],[171,0,113,134,56,113],[286,0,108,127,54,108],[0,140,119,133,60,118],[121,140,96,129,48,95],[219,140,106,130,54,105],[327,140,97,139,48,97]],"eldwen":[[0,0,129,133,64,112],[131,0,130,100,66,129],[263,0,123,128,62,123],[388,0,98,135,49,98],[0,137,124,101,62,124],[126,137,133,112,66,133],[261,137,119,127,58,113],[382,137,129,130,63,112]],"khardun":[[0,0,148,128,74,147],[150,0,105,129,52,105],[257,0,148,127,74,146],[407,0,104,133,52,103],[0,135,126,131,64,125],[128,135,130,131,66,129],[260,135,129,100,65,128],[391,135,136,112,68,135]],"durnhal":[[0,0,134,137,67,134],[136,0,111,106,56,111],[249,0,127,118,64,126],[378,0,130,104,66,129],[0,139,126,139,63,126],[128,139,122,119,61,122],[252,139,138,124,69,138],[392,139,126,131,63,126]],"myrr":[[0,0,125,118,62,125],[127,0,133,120,66,133],[262,0,83,133,42,83],[347,0,125,111,62,125],[0,135,97,132,48,97],[99,135,117,104,58,117],[218,135,126,120,63,126],[346,135,116,108,58,116]],"saltmar":[[0,0,127,134,64,127],[129,0,126,138,64,123],[257,0,94,140,47,94],[353,0,104,124,52,104],[0,142,82,140,41,82],[84,142,134,116,67,134],[220,142,108,118,54,108],[330,142,117,117,59,116]],"umbral":[[0,0,82,142,41,82],[84,0,135,102,68,135],[221,0,132,119,66,131],[355,0,125,114,62,125],[0,144,121,122,60,121],[123,144,119,134,60,119],[244,144,130,96,65,128],[376,144,117,135,58,117]],"troll":[[0,0,130,129,65,130],[132,0,134,129,67,134],[268,0,130,106,65,130],[400,0,99,135,50,99],[0,137,129,113,64,129],[131,137,131,133,66,131],[264,137,135,111,68,135],[401,137,133,98,66,133]],"hada":[[0,0,117,129,58,117],[119,0,117,127,58,117],[238,0,128,135,63,88],[368,0,124,125,62,124],[0,137,115,129,58,115],[117,137,127,113,64,127],[246,137,91,143,46,91],[339,137,121,131,61,108]]};
+const CENTRO_IMG = {};
+// reino que le da el centro a la ciudad: el de su arte; las ciudades libres, uno de los dos reinos de su estilo
+function centroFac(p) {
+  const f = isReef(p.id) ? 'triton' : AF(artOwner(p)); if (CENTRO_POS[f]) return f;
+  const o = { marcas: ['aldric', 'varn'], thalyr: ['thalyr', 'eldwen'], durn: ['khardun', 'durnhal'], myrr: ['myrr', 'saltmar'], umbral: ['umbral'] }[cityRace(p)] || ['aldric']; return o[p.id % o.length];
+}
+// null si no hay lámina (se dibuja el centro anterior), false mientras se descarga
+function centroArt(p) {
+  const f = centroFac(p); let im = CENTRO_IMG[f];
+  if (!im) { im = CENTRO_IMG[f] = new Image(); im.onload = () => { needFrame = true; }; im.onerror = () => { im.bad = true; needFrame = true; }; im.src = `img/centros/${f}.webp`; }
+  if (im.bad) return null; if (!im.complete || !im.naturalWidth) return false;
+  return { im, v: CENTRO_POS[f][(p.id * 5 + (WSEED >>> 0) % 8) % 8] }; // provincias seguidas nunca repiten
+}
 function capArt(p, race, lv) {
   if (typeof CAPART === 'undefined') return null;
   const f0 = AF(artOwner(p));
-  let k = p.capital ? (isReef(p.id) ? 'triton-reef' : f0) : (lv >= 5 && (race === 'thalyr' || race === 'myrr') && p.id % 2 === 0 && f0 !== 'triton' ? race + '2' : null);
+  const k = p.capital ? (isReef(p.id) ? 'triton-reef' : f0) : null;
   if (!k || !CAPART[k]) return null;
   let im = CAPART_IMG[k]; if (!im) { im = CAPART_IMG[k] = new Image(); im.onload = () => { needFrame = true; }; im.src = CAPART[k]; }
   return im.complete && im.naturalWidth ? im : false;
@@ -7196,7 +7212,7 @@ const MWI = {}; let mwLeft = 0;
 if (typeof MWIMG !== 'undefined') { const im = new Image(); mwLeft = 1; im.onload = im.onerror = () => { mwLeft = 0; CITY_CACHE.clear(); needFrame = true; }; im.src = MWIMG.atlas; for (const k in MWIMG.pos) { const [x, y, w, h] = MWIMG.pos[k]; MWI[k] = { im, x, y, w, h }; } }
 function czStyle(p, race, rng) {
   const f0 = AF(artOwner(p)), m = { aldric: 'aldric', varn: 'varn', thalyr: 'eldwen', eldwen: 'eldwen', khardun: 'khardun', durnhal: 'khardun', myrr: 'myrr', saltmar: 'myrr', umbral: 'umbral' };
-  return m[f0] || { marcas: rng() < 0.5 ? 'aldric' : 'varn', thalyr: 'eldwen', durn: 'khardun', myrr: 'myrr', umbral: 'umbral' }[race] || 'aldric';
+  return m[f0] || { marcas: centroFac(p), thalyr: 'eldwen', durn: 'khardun', myrr: 'myrr', umbral: 'umbral' }[race] || 'aldric';
 }
 // colores de muralla por estilo y nivel (sacados de las láminas de murallas)
 function czWallStyle(bs, lvl) {
@@ -7268,6 +7284,7 @@ function citySprite(p) {
   for (const k of CITY_CACHE.keys()) if (k.startsWith(p.id + '|')) CITY_CACHE.delete(k);
   const R = cityR(p) * CITY_SCALE, rng = mulberry32(p.id * 977 + 13 + WSEED), race = cityRace(p), neutral = p.owner === 'neutral';
   const art = capArt(p, race, lv); if (art === false) { cityBudget++; return null; } // la ilustración todavía está cargando
+  const cen = p.capital ? null : centroArt(p); if (cen === false) { cityBudget++; return null; }
   let ST = CITY_STYLE[race] || CITY_STYLE.marcas, st = ST.stone; const ink = race === 'umbral' ? '#0c0808' : 'rgba(46,32,20,0.85)';
   if (art) { const pal = artPal(art); if (pal) { const k0 = artOwner(p), CONE = { varn: '#a8402e', thalyr: '#3f6f8a', eldwen: '#6a5636', khardun: '#4e4038', saltmar: '#2f7f86' }; ST = Object.assign({}, ST, { stone: pal.st, cone: CONE[k0] || ST.cone }); st = ST.stone; } } // murallas con la piedra y los techos del edificio central
   const own = neutral ? '#d8ccb0' : `rgb(${F[p.owner].rgb})`;
@@ -7338,8 +7355,9 @@ function citySprite(p) {
   const take = (x, y, w, d) => { for (let u = x - w / 2; u <= x + w / 2; u += cell) for (let v = y - d / 2; v <= y + d / 2; v += cell) occ.add(occKey(u, v)); };
   // las ciudades que fundan los tritones no llevan el monumento terrestre (Emiliano 2026-12-21): al centro va su plaza con la fuente de coral, rodeada de casas caracola
   const merCity = !p.capital && !art && AF(artOwner(p)) === 'triton', MW = Math.min(11, R * 0.34 + 3);
-  const LM = merCity ? MW * 0.46 : R * (p.capital ? 0.42 : 0.2) + 1.2; // espacio del monumento
-  if (art) { const W = R * (p.capital ? 1.2 : 0.95); take(0, -W * 0.05, W * 0.95, W * 0.75); } else take(0, 0, LM * 2.1, LM * 1.9);
+  const CQ = cen ? Math.min(26, R * 0.5 + 6) / 135 : 0, CB = cen ? cen.v[5] * CQ : 0; // escala del centro pintado y ancho de su pie
+  const LM = cen ? CB * 0.5 : merCity ? MW * 0.46 : R * (p.capital ? 0.42 : 0.2) + 1.2; // espacio del monumento
+  if (art) { const W = R * (p.capital ? 1.2 : 0.95); take(0, -W * 0.05, W * 0.95, W * 0.75); } else if (cen) take(0, 0, CB * 1.04, CB * 0.9); else take(0, 0, LM * 2.1, LM * 1.9);
   const flat = race === 'myrr' || race === 'umbral', palette = ST.roofs, hue = 0.9 + rng() * 0.2;
   const inner = outline.map(([x, y]) => [x * 0.9, y * 0.9]);
   const tries = Math.round(R * R * 6), HS = 1.45;
@@ -7387,6 +7405,8 @@ function citySprite(p) {
   // monumento: las capitales (y las grandes ciudades thalyr y myrr) usan las ilustraciones de Emiliano; las demás, el dibujado
   if (art) { const im = art, W = R * (p.capital ? 1.2 : 0.95), H = W * im.height / im.width, fy = W * 0.26;
     add(fy / CY, () => { g.fillStyle = 'rgba(34,24,14,0.25)'; g.beginPath(); g.ellipse(W * 0.06, fy - H * 0.12, W * 0.52, W * 0.22, 0, 0, 7); g.fill(); g.drawImage(im, -W / 2, fy - H, W, H); }); }
+  else if (cen) { const [sx, sy, sw, sh, ax] = cen.v, by = CB * 0.26;
+    add(CB * 0.2, () => { g.fillStyle = 'rgba(34,24,14,0.22)'; g.beginPath(); g.ellipse(CB * 0.05, 0.02 * CB, CB * 0.52, CB * 0.27, 0, 0, 7); g.fill(); g.drawImage(cen.im, sx, sy, sw, sh, -ax * CQ, by - sh * CQ, sw * CQ, sh * CQ); }); }
   else if (merCity && spr('plaza', 0, 0, MW)) { /* plaza de los tritones */ }
   else czLandmark(g, race, !!p.capital, p.capital ? R * 0.36 : R * 0.2 + 1.4, st, ST, rng, own, ink, items);
   // barcos en la dársena
@@ -7961,7 +7981,7 @@ function renderOver(k, s, lw, lod, isc, pol) {
   }
   // ejércitos: fichas de lejos, tropas con estandarte de cerca
   const R = 11 * Math.pow(k, 0.3) / k, now = performance.now() / 1000, form = k >= 1.6;
-  drawFx(k, 0);
+  drawEstelas(k); drawFx(k, 0);
   const sorted = ARM.slice().sort((a, b) => dpos(a)[1] - dpos(b)[1]);
   for (const a of sorted) {
     const [x, y] = dpos(a); if (x < vx0 || x > vx1 || y < vy0 || y > vy1) continue;
@@ -8253,20 +8273,67 @@ function countPill(a, x, y, R, mine) {
 }
 // ---------- Partículas: polvo, chispas, flechas, caídos ----------
 const FX = [];
-// estela de marcha (cosmético): brasas, hojas o nieve en lugar del polvo, solo en tus ejércitos
-const ESTELA = { brasas: ['255,150,60', '255,96,36', '255,206,110'], hojas: ['196,120,44', '122,150,58', '214,164,62'], nieve: ['255,255,255', '222,238,252', '236,246,255'] };
+// estela de marcha (cosmético): brasas, hojas o nieve que quedan un momento sobre el camino que el ejército acaba de hacer.
+// Cada ejército guarda por dónde pasó (d.tr) y se dibuja desde ahí: sigue las curvas, no depende del zoom ni de la velocidad
+// y todo se mide contra el disco de la tropa, para que sea chico y no compita con tropas, ciudades ni nombres.
+const ESTELA = { brasas: ['255,170,60', '255,106,30', '220,58,22'], hojas: ['214,96,30', '240,184,64', '186,54,30'], nieve: ['255,255,255', '232,244,253', '244,250,255'] };
 function estelaOf(f) { const e = f === state.player && window.ONLINE ? cosVal(window.ONLINE.eq, 'estela') : null; return e && Object.hasOwn(ESTELA, e) ? e : null; }
-function estelaFx(st, d, r) {
-  // nace detrás del disco de la tropa (D = su radio en el mapa), no debajo, y queda flotando en el camino recorrido
-  const R = Math.random, cs = ESTELA[st], D = r, q = D * (0.95 + R() * 1.5), w = (R() - 0.5) * D * 0.9, m = Math.hypot(d.hx, d.hy) || 1, ux = d.hx / m, uy = d.hy / m;
-  return { k: 'trail', st, c: cs[R() * cs.length | 0], a: R() * 6.3, x: d.x - ux * q - uy * w, y: d.y - uy * q * 0.8 + ux * w * 0.6 + D * 0.12, vx: (R() - 0.5) * D * 0.25, vy: (st === 'brasas' ? -0.15 - R() * 0.3 : R() * 0.12 - 0.02) * D, r: D * (0.13 + R() * 0.08), t: 0, life: 1.6 + R() * 1.4 };
+function estelaMark(a, d, moving, dt, x, y) { // x, y: lugar en el camino, sin los corrimientos de pantalla (que cambian con el zoom)
+  const st = estelaOf(a.f);
+  if (!st) { d.tr = null; return; }
+  if (!moving) { if (d.tr && (d.trA -= dt / 2.5) <= 0) d.tr = null; return; } // al llegar se borra de a poco
+  d.trX = d.x - x; d.trY = d.y - y; // el dibujo se corre igual que la tropa
+  if (!d.tr) { d.tr = []; d.trS = 0; }
+  d.trA = 1;
+  const q = d.tr[d.tr.length - 1], l = q ? Math.hypot(wdx(x - q.x), y - q.y) : 0;
+  if (q && l < 1) return;
+  if (l > 40) d.tr.length = 0; // salto (carga, embarque): se empieza de nuevo
+  d.trS += l;
+  const cerca = [a.from, a.to].some(id => { const p = id !== null && P(id); return p && !p.sea && (p.capital || p.city) && Math.hypot(wdx(x - p.x), (y - p.y) * 1.4) < cityR(p) * CITY_SCALE * 0.8; });
+  d.tr.push({ x, y, s: d.trS, no: cerca || onWater(x, y) }); // ni sobre las ciudades ni sobre el agua
+  if (d.tr.length > 160) d.tr.shift();
 }
-function estelaDot(c, p, u) {
-  const o = 1 - u * u;
-  if (p.st === 'hojas') { c.save(); c.translate(p.x + Math.sin(u * 7 + p.a) * p.r * 0.5, p.y); c.rotate(p.a + u * 4); c.beginPath(); c.moveTo(-p.r, 0); c.quadraticCurveTo(0, -p.r * 0.75, p.r, 0); c.quadraticCurveTo(0, p.r * 0.75, -p.r, 0); c.fillStyle = `rgba(${p.c},${0.95 * o})`; c.fill(); c.lineWidth = p.r * 0.12; c.strokeStyle = `rgba(50,32,12,${0.6 * o})`; c.stroke(); c.restore(); return; }
-  const r = p.st === 'brasas' ? p.r * 0.42 * (1 - u * 0.5) : p.r * 0.5;
-  c.beginPath(); c.arc(p.x, p.y, r * 2.3, 0, 7); c.fillStyle = `rgba(${p.c},${(p.st === 'brasas' ? 0.28 : 0.35) * o})`; c.fill();
-  c.beginPath(); c.arc(p.x, p.y, r, 0, 7); c.fillStyle = `rgba(${p.c},${0.95 * o})`; c.fill();
+// pts: puntos del camino con su distancia recorrida (s); R: radio del disco de la tropa; end: distancia a la que está el ejército
+function estelaPaint(c, st, pts, end, R, now, alpha) {
+  const cs = ESTELA[st], len = R * 5, step = Math.pow(2, Math.round(Math.log2(R * 0.24))), rnd = (i, n) => { const v = Math.sin(i * n) * 43758.5453; return v - Math.floor(v); };
+  let j = pts.length - 1;
+  for (let i = Math.floor((end - R * 0.7) / step); i * step > end - len && j > 0; i--) {
+    const at = i * step; while (j > 0 && pts[j - 1].s > at) j--;
+    if (j <= 0) break;
+    const A = pts[j - 1], B = pts[j]; if (A.no || B.no) continue;
+    const t = Math.max(0, Math.min(1, (at - A.s) / (B.s - A.s || 1))), L = Math.hypot(B.x - A.x, B.y - A.y) || 1, nx = -(B.y - A.y) / L, ny = (B.x - A.x) / L;
+    const u = (end - at) / len, o = alpha * Math.pow(1 - u, 0.8), r1 = rnd(i, 12.9898), r2 = rnd(i, 78.233), r3 = rnd(i, 37.719), w = (r1 - 0.5) * R * (0.7 + u * 0.35);
+    let x = A.x + (B.x - A.x) * t + nx * w, y = A.y + (B.y - A.y) * t + ny * w * 0.75;
+    if (st === 'hojas') {
+      if (r3 > 0.72) continue; // salteadas, como caídas
+      const r = R * (0.14 + r2 * 0.07), g = r1 * 6.3 + Math.sin(now * 1.3 + i) * 0.22;
+      c.save(); c.translate(x, y); c.rotate(g); c.scale(1, 0.8);
+      c.beginPath(); c.moveTo(-r, 0); c.quadraticCurveTo(0, -r * 0.8, r, 0); c.quadraticCurveTo(0, r * 0.8, -r, 0);
+      c.fillStyle = `rgba(${cs[Math.floor(r2 * 2.99)]},${o * 0.95})`; c.fill(); c.lineWidth = r * 0.2; c.strokeStyle = `rgba(52,26,8,${o * 0.85})`; c.stroke(); c.restore();
+    } else if (st === 'brasas') {
+      // un rastro de tierra tiznada con brasitas de distinto tamaño; algunas se levantan como chispas
+      c.beginPath(); c.ellipse(x, y, R * (0.16 + r3 * 0.12), R * (0.06 + r2 * 0.05), (r1 - 0.5) * 1.2, 0, 7); c.fillStyle = `rgba(44,22,12,${o * 0.16})`; c.fill();
+      for (let m = 0; m < 3; m++) {
+        const a1 = rnd(i * 3 + m, 45.164), a2 = rnd(i * 3 + m, 94.673), sube = m === 2 && a1 > 0.45 ? (now * 0.45 + a2) % 1 : 0;
+        const f = 0.6 + 0.4 * Math.sin(now * (2.5 + a1 * 4) + i * 1.7 + m * 2), r = R * (0.018 + a2 * a2 * 0.042) * (1 - sube * 0.4), oo = Math.min(1, o * 1.25) * f * (1 - sube);
+        const ex = x + (a1 - 0.5) * R * 0.5 + sube * Math.sin(now * 2 + i) * R * 0.08, ey = y + (a2 - 0.5) * R * 0.22 - sube * R * 0.8;
+        c.beginPath(); c.arc(ex, ey, r * 2.4, 0, 7); c.fillStyle = `rgba(${cs[1]},${oo * 0.25})`; c.fill();
+        c.beginPath(); c.arc(ex, ey, r, 0, 7); c.fillStyle = `rgba(${cs[Math.min(2, Math.floor(u * 2 + a1 * 1.2))]},${oo})`; c.fill();
+      }
+    } else {
+      const r = R * (0.05 + r2 * 0.04);
+      c.beginPath(); c.ellipse(x, y, R * (0.2 + r3 * 0.12), R * (0.12 + r3 * 0.06), 0, 0, 7); c.fillStyle = `rgba(${cs[2]},${o * 0.18})`; c.fill(); // escarcha en el suelo
+      c.beginPath(); c.arc(x + Math.sin(now * 0.9 + i) * r * 0.6, y, r, 0, 7); c.fillStyle = `rgba(${cs[i & 1]},${o * (0.75 + 0.25 * Math.sin(now * 2 + i * 2.1))})`; c.fill();
+    }
+  }
+}
+function drawEstelas(k) {
+  const now = performance.now() / 1000;
+  for (const a of state.armies) {
+    const d = DISP.get(a.id), st = d && d.tr && d.tr.length > 1 && estelaOf(a.f); if (!st) continue;
+    const q = d.tr[d.tr.length - 1], R = (k >= 1.6 ? 21 * Math.pow(k, 0.45) : 13 * Math.pow(k, 0.3)) / k;
+    ctx.save(); ctx.translate(d.trX, d.trY); estelaPaint(ctx, st, d.tr, q.s, R, now, d.trA); ctx.restore();
+  }
 }
 function fx(o) { if (FX.length < 900) FX.push(o); }
 function stepFx(dt) {
@@ -8279,10 +8346,9 @@ function stepFx(dt) {
 function drawFx(k, pass) {
   const c = ctx;
   for (const p of FX) {
-    if ((p.k === 'dust' || p.k === 'trail' || p.k === 'fall' || p.k === 'chim') !== (pass === 0)) continue;
+    if ((p.k === 'dust' || p.k === 'fall' || p.k === 'chim') !== (pass === 0)) continue;
     const u = p.t / p.life;
     if (p.k === 'dust') { c.beginPath(); c.arc(p.x, p.y, p.r * (0.6 + u * 1.6), 0, 7); c.fillStyle = p.sea ? `rgba(226,242,238,${0.3 * (1 - u)})` : `rgba(150,124,88,${0.32 * (1 - u)})`; c.fill(); }
-    else if (p.k === 'trail') estelaDot(c, p, u);
     else if (p.k === 'smoke') { c.beginPath(); c.arc(p.x, p.y, p.r * (0.6 + u * 2), 0, 7); c.fillStyle = `rgba(70,60,56,${0.3 * (1 - u)})`; c.fill(); }
     else if (p.k === 'chim') { c.beginPath(); c.arc(p.x, p.y, p.r * (0.7 + u * 2.2), 0, 7); c.fillStyle = `rgba(120,112,104,${0.35 * (1 - u)})`; c.fill(); }
     else if (p.k === 'spark') { c.beginPath(); c.arc(p.x, p.y, p.r * (1 - u * 0.7), 0, 7); c.fillStyle = `rgba(255,${200 - u * 120 | 0},90,${1 - u})`; c.fill(); }
@@ -8638,7 +8704,7 @@ function updateDisp(dt) {
   const vx0 = cam.x - 40, vy0 = cam.y - 40, vx1 = cam.x + viewW / cam.z + 40, vy1 = cam.y + viewH / cam.z + 40;
   for (const a of state.armies) {
     alive.add(a.id);
-    let [tx, ty, rhx, rhy] = armyPos(a); ty += off;
+    let [tx, ty, rhx, rhy] = armyPos(a); const px = tx, py = ty; ty += off;
     // ejércitos que marchan por el mismo camino se separan un poco para que se vean todos
     if (a.at === null && !a.meet && !(afloat(a) && seaRoute(a.from, a.to))) { const A = P(a.from), B = P(a.to), L = pdist(A, B) || 1, o = ((a.id % 3) - 1) * 9 * Math.pow(cam.z, 0.3) / cam.z; tx += -(B.y - A.y) / L * o; ty += wdx(B.x - A.x) / L * o; }
     if (a.at !== null) { const p = P(a.at); tx = p.x + (tx - p.x) * spread; ty = p.y + 15 + (ty - p.y - 15) * spread; }
@@ -8662,12 +8728,13 @@ function updateDisp(dt) {
     const scr = dist * cam.z;
     d.moving = moving || dist > 0.05;
     if (d.moving) d.walk += Math.max(scr * 0.55, moving && state.speed > 0 && playing ? dt * 7 : 0);
+    if (d.tr || estelaOf(a.f)) estelaMark(a, d, moving, dt, px, py);
     // polvo detrás de la marcha
     const vis = d.x > vx0 && d.x < vx1 && d.y > vy0 && d.y < vy1;
     if (moving && vis && playing && state.speed > 0) {
       const wet = onWater(d.x, d.y); // en el agua, estela de espuma en vez de polvo
-      const est = wet ? null : estelaOf(a.f); d.dust += dt * (est ? 16 : form ? 9 : 5);
-      while (d.dust > 1) { d.dust--; const r = (form ? fs * 0.22 : 3.2 / Math.sqrt(cam.z)); if (est) fx(estelaFx(est, d, form ? fs * 1.3 : 46 / cam.z)); else fx({ k: 'dust', sea: wet, x: d.x - d.hx * r * 2.5 + (Math.random() - 0.5) * r * 2, y: d.y + r * 1.4 + (Math.random() - 0.5) * r, vx: -d.hx * r * 1.5 + (Math.random() - 0.5) * r, vy: -r * 0.6, r, t: 0, life: 0.9 + Math.random() * 0.6 }); }
+      const est = !wet && d.tr; d.dust += est ? 0 : dt * (form ? 9 : 5);
+      while (d.dust > 1) { d.dust--; const r = (form ? fs * 0.22 : 3.2 / Math.sqrt(cam.z)); fx({ k: 'dust', sea: wet, x: d.x - d.hx * r * 2.5 + (Math.random() - 0.5) * r * 2, y: d.y + r * 1.4 + (Math.random() - 0.5) * r, vx: -d.hx * r * 1.5 + (Math.random() - 0.5) * r, vy: -r * 0.6, r, t: 0, life: 0.9 + Math.random() * 0.6 }); }
     }
     // bajas: destello y un caído que se desvanece
     if (n < d.n - 0.999) {
@@ -10574,7 +10641,11 @@ function cosPrev(kind, id) {
   const key = kind + id; if (COS_PREV[key]) return COS_PREV[key];
   const cv = document.createElement('canvas'); cv.width = 300; cv.height = 184; const c = cv.getContext('2d');
   if (kind === 'aura') auraPaint(c, id, 150, 118, 128, 1.2);
-  else for (let i = 0; i < 46; i++) { const t = i / 46, cs = ESTELA[id], j = n => { const v = Math.sin(i * n) * 43758.5; return v - Math.floor(v); }; estelaDot(c, { st: id, c: cs[i % 3], a: i * 1.7, x: 14 + t * 210, y: 132 + (j(12.9) - 0.5) * 60 - (id === 'brasas' ? (1 - t) * 26 : 0), r: 6 + j(7.7) * 5 }, (1 - t) * 0.8); }
+  else { // un camino con curva que termina en la tropa
+    const pts = []; let l = 0;
+    for (let i = 0; i <= 80; i++) { const t = i / 80, x = 4 + t * 222, y = 128 + Math.sin(t * 5.2) * 24, q = pts[i - 1]; if (q) l += Math.hypot(x - q.x, y - q.y); pts.push({ x, y, s: l }); }
+    estelaPaint(c, id, pts, l, 44, 1.2, 1);
+  }
   return (COS_PREV[key] = cv.toDataURL());
 }
 function capBanner(ctx, p, k, mini) {
