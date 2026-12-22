@@ -7,7 +7,8 @@ language plpgsql stable security definer set search_path = public as $$
 declare out jsonb;
 begin
   if not public.is_admin() then raise exception 'solo_admin'; end if;
-  with adm as (select distinct dev from events where user_id in (select user_id from admins)),
+  with adm as ( -- mis_dev(): ver soy-yo.sql
+    select dev from mis_dev()),
   r as (select * from events where at >= now() - interval '24 hours'),
   last as (select distinct on (dev) dev, sess, at, ev, user_id from r order by dev, at desc),
   onl as (select * from last where at >= now() - interval '3 minutes' and ev <> 'hide'),

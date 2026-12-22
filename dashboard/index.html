@@ -90,6 +90,7 @@ const PAIS = (() => { try { return new Intl.DisplayNames(['es'], { type: 'region
 const pais = c => { if (!/^[A-Z]{2}$/.test(c || '')) return '–'; let n = c; try { n = PAIS.of(c) || c; } catch (e) { } return `${String.fromCodePoint(...[...c].map(x => 127397 + x.charCodeAt(0)))} ${esc(n)}`; };
 const equipo = x => esc([{ compu: 'Computadora', celular: 'Celular', tableta: 'Tablet' }[x.dt] || x.dt, x.dt === 'tableta' && x.so === 'Mac' ? 'iPad' : x.so, x.nav].filter(Boolean).join(' · ') || '–');
 // ---- la partida de un jugador (Emiliano 2026-12-22): función admin_player (supabase/jugador.sql) ----
+let mios = new Set(); // dispositivos propios que están en la lista
 let abierto = null, det = ''; // dispositivo abierto y su detalle ya dibujado
 const VENT = 10; // minutos que se miran para decir si avanza
 const HECHO = { game_start: () => 'Empezó la partida', game_load: () => 'Retomó la partida', day: d => `Llegó al día ${d.d}`, tut: d => `Completó la misión ${d.i} del tutorial`, tut_end: d => d.skip ? 'Saltó el tutorial' : 'Completó el tutorial', conq1: () => 'Conquistó su primera provincia', city: d => `Pasó a tener ${d.n} ciudades`, city_lost: d => `Perdió una ciudad (le quedan ${d.n})`, game_end: d => d.win ? 'Ganó la partida' : 'Perdió la partida' };
@@ -126,8 +127,15 @@ async function verJugador() {
   const dev = abierto; if (!dev) return;
   const r = await sb.rpc('admin_player', { p_dev: dev }); if (dev !== abierto) return;
   det = r.error || !r.data ? (/admin_player|function/.test((r.error || {}).message || '') ? '<p class="hint">Para ver la partida falta correr supabase/jugador.sql en Supabase.</p>' : `<p class="warnmsg">No se pudo leer la partida: ${esc((r.error || {}).message || 'sin datos')}.</p>`) : detalle(r.data);
+  if (r.data) det += r.data.mano ? '<button data-yo="0">No soy yo</button>' : mios.has(dev) ? '' : '<button data-yo="1">Soy yo</button> <span class="hint">Marca este navegador como tuyo y lo saca de las métricas.</span>';
   const c = onl.querySelector('.det'); if (c) c.innerHTML = det;
 }
+onl.addEventListener('click', async e => {
+  const yo = e.target.closest('[data-yo]'); if (!yo) return;
+  yo.disabled = true; const r = await sb.rpc('admin_dev_set', { p_dev: abierto, p_on: yo.dataset.yo === '1' });
+  if (r.error) { yo.disabled = false; yo.insertAdjacentHTML('afterend', ` <span class="warnmsg">${/admin_dev_set|function/.test(r.error.message || '') ? 'Falta correr supabase/soy-yo.sql en Supabase.' : 'No se pudo guardar: ' + esc(r.error.message)}</span>`); return; }
+  await loadOnline(); verJugador(); load();
+});
 onl.addEventListener('click', e => {
   const t = e.target.closest('tr.pl'); if (!t) return;
   const cerrar = abierto === t.dataset.dev; abierto = cerrar ? null : t.dataset.dev; det = '<p class="hint">Cargando…</p>';
@@ -144,6 +152,7 @@ async function loadOnline() {
   }
   const o = r.data, L = o.lista || [], H = o.por_hora || [], mx = Math.max(1, ...H.map(x => x.n));
   document.title = `(${o.en_linea}) Métricas · Valdmora`;
+  mios = new Set(L.filter(x => x.mio).map(x => x.dev));
   const row = x => [`<span class="dot"></span>${x.dev ? `<button aria-expanded="${x.dev === abierto}" title="Ver su partida">${esc(x.quien)}</button>` : esc(x.quien)}${x.mio ? '<span class="vos">Vos</span>' : ''}`, pais(x.pais), equipo(x), x.jugando ? 'En partida' + (x.dia ? ` · día ${x.dia}` : '') : 'En el menú', (x.min ?? '–') + ' min', hhmm(x.at)];
   onl.innerHTML = `<h4>En línea ahora</h4>
     <div class="now"><div><b>${o.en_linea}</b><span>${o.en_linea === 1 ? 'jugador en línea' : 'jugadores en línea'}</span></div><div><b>${o.jugando}</b><span>jugando una partida</span></div><div><b>${o.con_cuenta}</b><span>con cuenta</span></div></div>

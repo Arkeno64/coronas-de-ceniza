@@ -30,7 +30,8 @@ declare since timestamptz := now() - make_interval(days => greatest(1, least(p_d
 begin
   if not public.is_admin() then raise exception 'solo_admin'; end if;
   -- se excluyen los dispositivos de los admins para no medirse a uno mismo
-  with adm as (select distinct dev from events where user_id in (select user_id from admins)),
+  with adm as ( -- mis_dev(): ver soy-yo.sql
+    select dev from mis_dev()),
   e as (select * from events where at >= since and dev not in (select dev from adm)),
   allx as (select * from events where dev not in (select dev from adm)),
   firsts as (select dev, min(at) f from allx group by dev),
