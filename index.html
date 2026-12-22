@@ -661,8 +661,48 @@ img.bimg{border-radius:50%;object-fit:cover;filter:drop-shadow(0 2px 3px rgba(0,
 @media (hover:none){.navbtn{width:34px;height:34px}}
 
 /* taller de la provincia: pestañas, cola y tarjetas */
-.cmds.wk{display:block;max-width:none;flex:0 1 560px;min-width:360px;overflow:visible;touch-action:auto}
-.cwork{display:flex;flex-direction:column;gap:6px;height:100%;max-height:236px}
+.cmds.wk{display:block;max-width:none;min-width:0;overflow:visible;touch-action:auto;padding:0}
+.cwork{display:flex;flex-direction:column;gap:8px}
+/* obras y tropas a la vista, en orden fijo y sin scroll (Emiliano 2026-12-22) */
+#sel:has(.cmds.wk){display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto 1fr;gap:8px 12px}
+#sel:has(.cmds.wk) .portrait{grid-row:1/3}
+.pvh{display:flex;align-items:center;gap:8px}.pvh .pnav{flex:none}.pvh p{flex:1;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pvdef{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 9px;border-radius:6px;font-size:13px;font-weight:700;color:#fff3d6;background:#5a4a2a;box-shadow:inset 0 0 0 1px rgba(255,230,170,.3);flex:none;cursor:help}.pvdef .ic{width:15px;height:15px}
+.pvdef.lv0{background:#7a2a1c}.pvdef.lv1{background:#7a5420}.pvdef.lv3,.pvdef.lv4{background:#2f5a34}
+.pvh .gbtn{flex:none}.pvh .gbtn i{display:none}.pvr{display:flex;align-items:center;gap:6px 12px;flex:none;min-width:0}.pvr .pvdef{display:none}.pvh .cwaw{margin-left:0}
+.pvq{display:flex;gap:6px 12px;align-items:center;min-width:0}.pvq .cwq{flex:1;min-width:0}.pvr .stack,.pvr .here{flex-wrap:nowrap;flex:none}.cwtabs .cwqty{display:flex;gap:3px;margin:0 0 0 auto}.cwtabs .cwqty button{min-width:29px;height:30px;padding:0 3px;font-size:13px}
+.trow{display:flex;gap:10px;align-items:flex-start}
+.tlb{width:64px;flex:none;padding-top:4px;font-size:14px;font-weight:700;color:var(--gold);line-height:1.15}
+.tlb .cwqty{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin:5px 0 0}.tlb .cwqty button{min-width:0;height:22px;padding:0 2px}
+.wts{display:grid;grid-template-columns:repeat(auto-fill,minmax(55px,1fr));gap:5px 3px;flex:1;min-width:0}
+.trow .hint{margin:4px 0}
+.wt2{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;padding:3px 0 1px;border:0;border-radius:7px;background:none;color:var(--parch);font-family:inherit;cursor:pointer;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.wt2 .im{position:relative;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#120e0a;box-shadow:0 0 0 2px var(--gold),0 2px 6px #000;transition:box-shadow .12s,transform .12s}
+.wt2 .im img,.wt2 .im img.bimg{width:44px;height:44px;margin:0;border-radius:50%;object-fit:cover;display:block}.wt2 .im>.ic{width:26px;height:26px;color:var(--gold)}
+.wt2 .nm{max-width:calc(100% + 8px);margin:0 -4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:600;line-height:1.1}
+.wt2 .tm{font-size:11.5px;line-height:1;min-height:11.5px;color:#d2bd92;white-space:nowrap}
+.wt2 .lv,.wt2 .lk{position:absolute;display:grid;place-items:center;background:#1c1610;border-radius:9px}
+.wt2 .lv{right:-6px;top:-4px;min-width:18px;height:18px;padding:0 4px;box-shadow:0 0 0 1px var(--gold);color:var(--gold);font-size:11.5px;font-weight:700}
+.wt2 .lk{right:-4px;bottom:-3px;width:18px;height:18px;box-shadow:0 0 0 1px #8a7450}.wt2 .lk svg{width:11px;height:11px;fill:#d8bf8a}
+.wt2 .ms{position:absolute;left:-6px;bottom:-4px;display:flex;padding:2px 3px;border-radius:9px;background:#6a2015;box-shadow:0 0 0 1px #f08a70}.wt2 .ms .ic{width:12px;height:12px;color:#ffe0d4}
+.wt2[data-act]:hover .im{transform:translateY(-1px);box-shadow:0 0 0 3px #fff0c0,0 0 14px rgba(232,192,106,.7)}.wt2[data-act]:active .im{transform:translateY(1px)}
+.wt2.no .im{box-shadow:0 0 0 1.5px #7a6540,0 2px 6px #000}.wt2.no .im img{filter:saturate(.55) brightness(.72)}
+.wt2.max .im{box-shadow:0 0 0 2px #8a7450,0 2px 6px #000}
+.wt2.que .im{box-shadow:0 0 0 2px #7fc05a,0 0 10px rgba(127,192,90,.5)}.wt2.que .tm{color:#a5dc84}
+.wt2.lock .im{box-shadow:0 0 0 1px #57493a}.wt2.lock .im img{filter:grayscale(1) brightness(.6)}.wt2.lock .nm{color:#a8977a}
+.wt2.lock.has .im img{filter:saturate(.7) brightness(.8)}.wt2.lock.has .nm{color:#d0be96}
+.wt2.dmg .im{box-shadow:0 0 0 2px #d0663f,0 2px 6px #000}.wt2.dmg .tm{color:#f0a080}
+@media (min-width:761px) and (min-height:521px){.cwork .cwtabs{display:none}}
+@media (min-width:761px) and (max-width:1420px){.wts{grid-template-columns:repeat(auto-fill,minmax(51px,1fr));gap:5px 2px}}
+@media (max-width:760px),(max-height:520px){
+  #sel:has(.cmds.wk){display:flex;flex-direction:column;gap:6px}#sel .cmds.wk{max-width:none;flex:none;width:100%}#sel:has(.cmds.wk) .sinfo{flex:none;gap:6px}
+  .cwork{gap:7px}.trow.off,.tlb{display:none}.cwtab{padding:0 8px}.cwtabs{gap:5px}
+  .wts{grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:7px 1px}.wt2 .tm:empty{display:none}
+  .pvh{gap:6px}.pvh .pnav{flex:1;min-width:0;gap:6px}.pvh .pnav span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pvh .navn,.pvh>.pvdef,.pvh p,.pvh .gbtn span{display:none}.pvh .gbtn i{display:inline;font-style:normal;font-weight:700}.pvh .gbtn{min-width:34px;height:30px;padding:0}
+  .pvh:has(.sg){flex-wrap:wrap}.pvh p.sg{display:block;order:9;flex:1 0 100%}
+  .pvq{flex-direction:column;align-items:stretch}.pvq .cwq{flex:none}.pvq.nq .cwq{display:none}.pvr{overflow-x:auto;scrollbar-width:none;gap:5px;flex:none}.pvr .pvdef{display:inline-flex}
+}
+@media (max-width:760px) and (min-height:521px){#sel:has(.cmds.wk){max-height:62vh}}
 .cwtabs{display:flex;gap:6px;align-items:center}
 .cwtab,.cwauto{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:6px;border:1px solid var(--gold-dim);background:linear-gradient(#3a2e22,#1c1610);color:var(--parch);font:700 13px/1 inherit;cursor:pointer}
 .cwtab .ic,.cwauto .ic{width:16px;height:16px}
@@ -687,10 +727,8 @@ img.bimg{border-radius:50%;object-fit:cover;filter:drop-shadow(0 2px 3px rgba(0,
 .cwqt i{position:absolute;left:0;bottom:0;height:3px;border-radius:2px;background:linear-gradient(90deg,#c99a3c,#f1c75b)}
 .cwqt::after{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:2px;background:rgba(255,255,255,.08)}
 .cwx{width:22px;height:22px;flex:none;border-radius:4px;border:1px solid rgba(224,113,90,.45);background:rgba(80,20,14,.5);color:#f0b0a0;font-size:12px;cursor:pointer}.cwx:hover{background:#8a2a1c;color:#fff}
-.cwbody{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;min-height:0;flex:1}
 .cwqty{display:flex;align-items:center;gap:4px;font-size:12px;color:#c9b48a;margin-bottom:6px}
 .cwqty button{min-width:34px;height:24px;border-radius:5px;border:1px solid var(--gold-dim);background:linear-gradient(#3a2e22,#1c1610);color:var(--parch);font:700 12px/1 inherit;cursor:pointer}.cwqty button.on{border-color:var(--gold);color:#1d1610;background:linear-gradient(#f1c75b,#c99a3c)}
-.cwgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:6px}
 #htip{position:fixed;z-index:400;width:300px;max-width:calc(100vw - 16px);pointer-events:none;background:rgba(18,14,10,.97);border:1px solid var(--gold-dim);border-radius:7px;padding:10px 12px;font-size:13px;line-height:1.35;color:var(--parch);box-shadow:0 8px 26px rgba(0,0,0,.6);animation:htin .12s ease-out}
 @keyframes htin{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
 #htip .ic{width:14px;height:14px;vertical-align:-2px;margin-right:2px}
@@ -700,25 +738,7 @@ img.bimg{border-radius:50%;object-fit:cover;filter:drop-shadow(0 2px 3px rgba(0,
 .ht-t{width:100%;border-collapse:collapse;font-size:12.5px;margin:2px 0 6px}.ht-t td,.ht-t th{padding:2px 4px;border-top:1px solid rgba(255,255,255,.07);text-align:right;white-space:nowrap}.ht-t td:first-child{text-align:left;white-space:normal;opacity:.85;padding-left:0}.ht-t th{font-weight:600;font-size:11px;opacity:.6;border-top:0}.ht-t td.ht-nx{color:#9fd67a;font-weight:600}
 .ht-cost{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding-top:6px;border-top:1px solid var(--gold-dim);font-size:12.5px}.ht-cost>span:first-child{opacity:.7;margin-right:2px}.ht-time{margin-left:auto;opacity:.85}
 .ht-warn{margin-top:5px;font-size:12px;color:#e0715a}
-.wcard,.pa{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-.wcard{display:flex;align-items:center;gap:8px;min-height:62px;padding:5px 7px 5px 5px;border-radius:7px;border:1px solid #000;background:linear-gradient(#4a3c2b,#231c15);box-shadow:inset 0 0 0 1px var(--gold-dim);color:var(--parch);text-align:left;cursor:pointer;transition:transform .12s,box-shadow .12s}
-.wcard:hover:not(:disabled){box-shadow:inset 0 0 0 1px var(--gold),0 0 10px rgba(232,192,106,.3);transform:translateY(-1px)}
-.wcard:active:not(:disabled){transform:translateY(1px)}
-.wcard:disabled{cursor:not-allowed}.wcard:disabled:not(.lock) .wimg{filter:grayscale(.5) brightness(.75)}
-.wcard.lock{opacity:.55;background:linear-gradient(#2e261d,#1a1510)}
-.wcard.wonder{background:linear-gradient(#5a4520,#2a1d0c);box-shadow:inset 0 0 0 1px #f1c75b}
-.wimg{position:relative;width:50px;height:50px;flex:none;display:grid;place-items:center;border-radius:6px;overflow:hidden;background:rgba(0,0,0,.3)}
-.wimg img.bimg{width:50px;height:50px}.wimg .ic{width:28px;height:28px;color:var(--gold)}
-.wimg .uart{width:50px;height:50px;margin:0}.wimg .uart img.uimg{width:100%;height:100%;object-fit:cover}
-.wq{position:absolute;right:2px;bottom:2px;padding:0 4px;border-radius:4px;background:rgba(0,0,0,.75);color:var(--gold);font-size:11px}
-.wtx{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
-.wn{font-size:13px;font-weight:700;line-height:1.1}.wn small{font-weight:500;color:#c9b48a;font-size:11px}
-.wc{display:flex;flex-wrap:wrap;gap:0 6px;font-size:11px}.wc .cst .ic{width:12px;height:12px}
-.wt{display:flex;align-items:center;gap:3px;font-size:11px;color:#c9b48a}.wt .ic{width:11px;height:11px}
-.wl{font-size:11px;color:#e0a080;line-height:1.15}
-@media (max-width:760px){.cmds.wk{min-width:0;flex:none;width:100%}.cwork{max-height:none}.cwgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.wcard{min-height:58px}.wimg,.wimg img.bimg,.wimg .uart{width:42px;height:42px}.cwbody{max-height:34vh}}
-.wst{display:inline-flex;align-items:center;gap:2px}.wst .ic{width:11px;height:11px;color:#c9b48a}
-#sel:has(.cmds.wk) .portrait{width:72px}
+.pa{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 /* escena de la provincia (bioma, recurso, ciudad o capital) con el emblema de su casa */
 .portrait.scene,#sel:has(.cmds.wk) .portrait.scene{width:116px}
 .portrait.scene{overflow:hidden;justify-content:space-between;padding:10px 6px 9px;gap:0;background:color-mix(in srgb,var(--fc) 45%,#17110b)}
@@ -9362,9 +9382,9 @@ const tutCap = () => owned(state.player).find(p => p.capital) || owned(state.pla
 // orden (Emiliano 2026-12-20, que los jugadores vuelvan): primero la conquista con el ejército que ya tienes, para que haya acción en los primeros minutos
 const TUT = [
   { k: 'conq', t: () => state.tut.target >= 0 ? `${_t("Conquista ")}${P(state.tut.target).name}` : _t('Conquista una aldea'), h: () => _t('Pulsa Mostrar: se elige el ejército más cercano que puede ganar. Haz clic en la aldea para marchar, vence a su guarnición y espera a que termine el asedio.'), rw: { oro: 100, madera: 60, piedra: 40 } },
-  { k: 'rec', t: () => _t('Recluta tus primeras tropas'), h: () => _t('En el panel de tu capital pulsa Reclutar y elige una tropa. Las tropas tardan unas horas en salir.'), rw: { oro: 60, madera: 40 } },
+  { k: 'rec', t: () => _t('Recluta tus primeras tropas'), h: () => _t('En el panel de tu capital elige una tropa en la fila Tropas (en el celular, pestaña Reclutar). Las tropas tardan unas horas en salir.'), rw: { oro: 60, madera: 40 } },
   { k: 'split', t: () => _t('Divide tu ejército'), h: () => _t('Selecciona el ejército de tu capital y pulsa Dividir: una mitad defiende y la otra puede salir a conquistar.'), rw: { grano: 40, hierro: 40 } },
-  { k: 'build', t: () => (tutCap() || {}).b?.mercado ? _t('Mejora tu mercado') : _t('Construye un mercado'), h: () => _t('En tu capital pulsa Construir y elige Mercado: +3 de oro cada 6 h por nivel. Los mercados solo van en ciudades.'), rw: { oro: 150, madera: 100 } },
+  { k: 'build', t: () => (tutCap() || {}).b?.mercado ? _t('Mejora tu mercado') : _t('Construye un mercado'), h: () => _t('En tu capital elige Mercado en la fila Obras: +3 de oro cada 6 h por nivel. Los mercados solo van en ciudades.'), rw: { oro: 150, madera: 100 } },
   { k: 'tech', t: () => _t('Empieza una investigación'), h: () => { const a = techAdvice(state.player); return `${_t("Abre Investigación (la probeta, a la derecha).")}${a ? `${_t(" El erudito recomienda <b>")}${esc(TECH[a.k].n)}</b>: ${esc(a.why)}.` : ''}`; }, rw: { grano: 60, hierro: 60 } },
   { k: 'obj', t: () => state.obj && state.obj[state.player] ? _t('Conoce tu objetivo secreto') : _t('Conoce cómo se gana'), h: () => state.obj && state.obj[state.player] ? `${_t("Pulsa Mostrar para ver tu objetivo secreto. Si lo cumples, ganas desde el día ")}${OBJ_DAY}${_t(". Cada reino tiene el suyo y no sabes cuál es. Después lo tienes siempre en el pergamino junto al ranking.")}` : _t('Pulsa Mostrar: el ranking muestra los caminos a la victoria y cuánto te falta para cada uno.'), rw: { oro: 80, grano: 60 } },
 ];
@@ -9506,7 +9526,7 @@ function tutPulse() {
   const T = state && state.tut, st = T && !T.done && TUT[T.i];
   let el = null;
   if (playing && st && !T.min && !T.ask && !NET && !(state.capWait && state.capWait.length)) {
-    const q = s => document.querySelector(s);
+    const q = s => [...document.querySelectorAll(s)].find(e => e.offsetParent); // solo lo que se ve: en el celular la otra pestaña está oculta
     if (st.k === 'rec') el = q('#sel [data-act="rec"]:not([disabled])') || q('[data-act="rec"]:not([disabled])') || q('[data-act="ctab"][data-t="rec"]:not([disabled])');
     else if (st.k === 'build') el = q('[data-act="build"][data-k="mercado"]:not([disabled])') || q('[data-act="ctab"][data-t="build"]');
     else if (st.k === 'split') el = q('button[data-act="split"]:not([disabled])');
@@ -9662,6 +9682,13 @@ function defHtml(p) {
     <span>${ico('atk')}${_t("Guarnición ")}${Math.round(di.gar)}</span>${di.milMax ? `<span>${ico('def')}${_t("Milicia ")}${Math.round(di.mil)}/${Math.round(di.milMax)}</span>` : ''}
     <span>${ico('cat')}${_t("Asedio ")}${fmtH(di.siegeH)}${att && di.eng ? `${_t(" (con ")}${di.eng}${_t(" máquinas)")}` : ''}</span></div>`;
 }
+// tu provincia: la defensa en una etiqueta; murallas, guarnición y asedio van en la ficha al pasar el ratón y en Ver detalles
+function defPill(p) {
+  if (p.sea) return '';
+  const di = defInfo(p, null), L = [_t('Débil'), _t('Media'), _t('Fuerte'), _t('Muy fuerte'), _t('Inexpugnable')];
+  const tip = [_t('Defensa ') + di.lvl, di.walls ? _t('Murallas ') + di.walls : _t('Sin murallas'), _t('Guarnición ') + Math.round(di.gar), di.milMax ? `${_t('Milicia ')}${Math.round(di.mil)}/${Math.round(di.milMax)}` : '', _t('Asedio ') + fmtH(di.siegeH)].filter(Boolean).join(' · ');
+  return `<span class="pvdef lv${L.indexOf(di.lvl)}" title="${esc(tip)}">${ico('def')}×${di.mult.toFixed(2)}</span>`;
+}
 // navegar entre tus provincias con ‹ › (como en Call of War): capital, luego ciudades, luego el resto por nombre
 function navList() { const me = state.player; return owned(me).slice().sort((a, b) => (b.capital - a.capital) || (isCity(b) - isCity(a)) || a.name.localeCompare(b.name, 'es')); }
 function provNav(d) {
@@ -9681,12 +9708,14 @@ function recLock(p, k) {
   if (k === 'cab') return _t('Necesita establos');
   return U[k].d ? U[k].d.split(_t('. Pide '))[1] ? _t('Pide ') + U[k].d.split(_t('. Pide '))[1].replace(/\.$/, '') : _t('No disponible aquí') : _t('No disponible aquí');
 }
-function wcard(o) { // o: {act, data, img, name, sub, cost, time, info, lock, on, wonder, qty, tip}
-  return `<button class="wcard${o.lock ? ' lock' : ''}${o.wonder ? ' wonder' : ''}" ${o.act && !o.lock && o.on ? `data-act="${o.act}" ${o.data}` : 'disabled'} ${o.tip ? `data-tip="${o.tip}"` : `title="${esc(o.info || '')}"`}>
-    <span class="wimg">${o.img}${o.qty ? `<b class="wq">×${o.qty}</b>` : ''}</span>
-    <span class="wtx"><span class="wn">${o.name}${o.sub ? ` <small>${o.sub}</small>` : ''}</span>
-    ${o.lock ? `<span class="wl">${esc(o.lock)}</span>` : `<span class="wc">${o.cost}</span><span class="wt">${ico('clock')}${o.time}</span>`}</span></button>`;
+// nombres cortos para que cada medallón entre en su columna
+const BSH = { prod: _t('Granjas'), ciudad: _t('Ciudad'), supermuro: _t('S. muralla'), supercuartel: _t('S. cuartel'), superastillero: _t('S. astill.'), biblio: _t('Biblioteca'), santua: _t('Santuario'), coloso: _t('Coloso'), bastion: _t('Bastión') };
+const USH = { gua: _t('Guardia'), exp: _t('Explorad.'), bal: _t('Ballestas'), amo: _t('Arq. a cab.'), tra: _t('Transp.') };
+const LKI = '<span class="lk"><svg viewBox="0 0 24 24"><path d="M6 10V7a6 6 0 0 1 12 0v3h2v12H4V10zm3 0h6V7a3 3 0 0 0-6 0z"/></svg></span>';
+function wtile(o) { // o: {cls, act, data, img, name, full, badge, time, miss, lock, tip}. Sin data-act no hace nada: al tocarlo muestra su ficha
+  return `<button class="wt2${o.cls ? ' ' + o.cls : ''}"${o.act ? ` data-act="${o.act}" ${o.data}` : ' aria-disabled="true"'} data-tip="${o.tip}" aria-label="${esc(o.full)}"><span class="im">${o.img}${o.badge ? `<span class="lv">${o.badge}</span>` : ''}${o.miss && o.miss.length ? `<span class="ms">${o.miss.map(r => ico(r)).join('')}</span>` : ''}${o.lock ? LKI : ''}</span><span class="nm">${o.name}</span><span class="tm">${o.time || ''}</span></button>`;
 }
+const missRes = (have, c) => RES.filter(k => (c[k] || 0) > have[k]);
 // ---------- Fichas al pasar el ratón (Emiliano 2026-12-10): qué es, efecto, características y costo, con 0,7 s de retraso; en táctil, mantener pulsado ----------
 const fN = (x, d = 1) => { const r = Math.round(x * 10 ** d) / 10 ** d; return r.toLocaleString('es-ES', { maximumFractionDigits: d }); };
 const pctS = x => (x > 0 ? '+' : x < 0 ? '−' : '') + fN(Math.abs(x) * 100, 0) + ' %';
@@ -9770,7 +9799,8 @@ const HT = { el: null, key: '', src: null, t: 0, iv: 0, x: 0, y: 0, touch: 0, ea
 function htHtml(key) { const [t, pid, k, n] = key.split(':'), p = state && state.provs ? P(+pid) : null; if (!p || p.owner !== state.player) return ''; return t === 'b' ? bldTipHtml(p, k) : unitTipHtml(p, k, n); }
 function htPlace(src) {
   const el = HT.el, r = src.getBoundingClientRect(), vw = innerWidth, vh = innerHeight, w = el.offsetWidth, h = el.offsetHeight, m = 8;
-  let x, y;
+  let x, y; const pn = src.classList.contains('wt2') && src.closest('#sel'), pt = pn ? pn.getBoundingClientRect().top - h - m : -1;
+  if (pt >= m) { el.style.left = Math.round(Math.max(m, Math.min(vw - w - m, r.left + r.width / 2 - w / 2))) + 'px'; el.style.top = Math.round(pt) + 'px'; return; }
   if (r.right + m + w <= vw) x = r.right + m; else if (r.left - m - w >= 0) x = r.left - m - w; else x = Math.max(m, Math.min(vw - w - m, r.left + r.width / 2 - w / 2));
   if (x === r.right + m || x === r.left - m - w) y = Math.max(m, Math.min(vh - h - m, r.top + r.height / 2 - h / 2));
   else y = r.top - m - h >= 0 ? r.top - m - h : Math.min(vh - h - m, r.bottom + m);
@@ -9807,6 +9837,8 @@ const htUp = () => { if (HT.touch) { clearTimeout(HT.touch); HT.touch = 0; } };
 document.addEventListener('pointerup', htUp, true); document.addEventListener('pointercancel', htUp, true);
 // la pulsación larga muestra la ficha y no construye ni recluta
 document.addEventListener('click', e => { if (HT.eat) { HT.eat = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+// tocar un medallón que no se puede usar todavía muestra qué le falta
+document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#sel .wt2:not([data-act])'); if (t) { clearTimeout(HT.t); HT.wait = ''; htShow(t); } });
 document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('[data-tip]')) e.preventDefault(); }, true);
 document.addEventListener('wheel', () => { if (HT.key) htHide(); }, { passive: true, capture: true });
 // barra de la gestión automática: enfoque, reserva y qué está haciendo
@@ -9827,42 +9859,42 @@ function cityWork(p) {
   const canAnyRec = recAll.some(k => canRecruit(p, k));
   if (!canAnyRec && cityTab === 'rec') cityTab = 'build';
   // obras
-  const avail = [], locked = [];
+  const obras = []; let nOk = 0;
   for (const k of Object.keys(BLD)) {
     const c = buildCost(p, k), B = BLD[k], lv = bLvl(p, k), dm = p.dmg && p.dmg[k];
-    const base = { img: bIco(k, dm || lv + 1), name: B.n, sub: dm ? `${_t("Reparar → ")}${dm}` : B.max > 1 ? (lv ? `${lv} → ${lv + 1}` : _t('nivel 1')) : '', info: B.d, wonder: B.wonder || B.capSuper, tip: `b:${p.id}:${k}` };
-    if (!c && dm) { locked.push(wcard({ ...base, lock: _t('Elige primero: Capturar, Saquear o Arrasar') })); continue; }
+    const base = { img: bIco(k, dm || Math.max(1, c ? lv + 1 : lv)), name: BSH[k] || B.n, full: B.n, badge: lv && B.max > 1 ? lv : '', tip: `b:${p.id}:${k}` };
+    if (!c && dm) { obras.push(wtile({ ...base, cls: 'dmg', time: _t('dañado') })); continue; }
     if (!c) {
       let why = '';
-      if (B.capSuper && p.capital && !p.b[k]) { why = superBlock(p, k); if (!why || why.startsWith(_t('Ya elegiste')) || (k === 'superastillero' && !p.coast)) why = ''; }
+      if (lv >= B.max) why = '';
+      else if (B.capSuper && p.capital && !p.b[k]) { why = superBlock(p, k); if (!why || why.startsWith(_t('Ya elegiste')) || (k === 'superastillero' && !p.coast)) why = ''; }
       else if (B.wonder && isCity(p) && !p.b[k]) { why = wonderBlock(p, k); if (why === _t('Esta ciudad ya tiene una maravilla') || why === _t('Ya tienes esta maravilla en otra ciudad')) why = ''; else if (why) why = why.split('(')[0].trim(); }
       else if (B.techReq && isCity(p) && !has(me, B.techReq) && TECH[B.techReq]) why = _t('Pide la investigación ') + TECH[B.techReq].n;
       else if (lvlTech(me, k, bLvl(p, k) + 1) && (!B.city || isCity(p)) && (!B.coast || p.coast) && (!B.need || p.b[B.need] || p.capital)) why = `${_t("Nivel ")}${bLvl(p, k) + 1}${_t(": pide ")}${TECH[lvlTech(me, k, bLvl(p, k) + 1)].n}`;
       else if (k === 'ciudad' && !isCity(p)) why = cityRoom(me) && (p.pop ?? popInit(p)) < CITY_POP ? `${_t("Faltan habitantes (")}${(p.pop ?? popInit(p)).toFixed(1)}${_t(" de ")}${CITY_POP}${_t(" mil)")}` : `${_t("Límite: ")}${cityCount(me)}${_t(" de ")}${cityCap(me)}${_t(" ciudades")}`;
-      if (why) locked.push(wcard({ ...base, sub: '', lock: why }));
+      if (why) obras.push(wtile({ ...base, cls: 'lock' + (lv ? ' has' : ''), lock: true }));
+      else if (lv > 0 && k !== 'ciudad') obras.push(wtile({ ...base, cls: 'max', time: B.max > 1 ? _t('máx.') : '' }));
       continue;
     }
-    const q = queuedBuild(p, k), ok = afford(fs.res, c) && !q;
-    avail.push({ ok, h: wcard({ ...base, act: 'build', data: `data-k="${k}"`, on: ok, cost: q ? _t('En cola') : costHtml(c, fs.res), time: fmtH(buildTime(p, k) / ps) }) });
+    const q = queuedBuild(p, k), ok = afford(fs.res, c) && !q; if (ok) nOk++;
+    obras.push(wtile({ ...base, act: ok ? 'build' : '', data: `data-k="${k}"`, cls: q ? 'que' : (ok ? '' : 'no') + (dm ? ' dmg' : ''), time: q ? _t('en cola') : fmtH(buildTime(p, k) / ps), miss: q ? [] : missRes(fs.res, c) }));
   }
-  avail.sort((a, b) => b.ok - a.ok);
   // reclutas
   const recs = [];
   for (const k of recAll) {
     if (U[k].special && !canRecruit(p, k)) continue;
     const lock = recLock(p, k), mx = lock ? 0 : maxRec(p, k), n = recQty === 'max' ? Math.max(1, mx) : recQty;
-    const c = unitCost(me, k, n), ok = !lock && afford(fs.res, c) && popOk(p, k, n);
-    const img = `<span class="uart${isShip(k) ? ' sea' : ''}${uImg(me, k) ? ' pic' : ''}">${uImg(me, k) ? `<img class="uimg" src="${uImg(me, k)}" alt="">` : ico(k)}</span>`;
-    recs.push(wcard({ act: 'rec', data: `data-t="${k}" data-n="${n}"`, img, name: U[k].n, sub: `<span class="wst">${ico('atk')}${+statOf(k, 'atk', me).toFixed(1)} ${ico('def')}${+statOf(k, 'def', me).toFixed(1)}</span>`, cost: costHtml(c, fs.res) + popHtml(p, k, n), time: fmtH(unitTime(k, n, me, p) / ps), info: unitInfo(k, me), lock, on: ok, qty: lock ? 0 : n, tip: `u:${p.id}:${k}:${n}` }));
+    const c = unitCost(me, k, n), pop = popOk(p, k, n), ok = !lock && afford(fs.res, c) && pop;
+    recs.push(wtile({ act: ok ? 'rec' : '', data: `data-t="${k}" data-n="${n}"`, cls: lock ? 'lock' : ok ? '' : 'no', img: uImg(me, k) ? `<img src="${uImg(me, k)}" alt="">` : ico(k), name: USH[k] || U[k].n, full: U[k].n, badge: !lock && n > 1 ? '×' + n : '', time: lock ? '' : fmtH(unitTime(k, n, me, p) / ps), miss: lock ? [] : missRes(fs.res, c).concat(pop ? [] : ['pop']), lock: !!lock, tip: `u:${p.id}:${k}:${n}` }));
   }
   // cola
   const queue = p.queue.length ? `<div class="cwq">${p.queue.map((q, i) => { const nm = q.kind === 'unit' ? `${U[q.t].n} ×${q.n}` : q.rep ? `${BLD[q.k].n}${_t(": reparar → ")}${q.rep}` : `${BLD[q.k].n}${BLD[q.k].max > 1 ? ' ' + (bLvl(p, q.k) + 1) : ''}`; const pc = i === 0 ? Math.round((1 - q.left / q.total) * 100) : 0;
     return `<div class="cwqi${i ? ' wait' : ''}"><span class="cwqic">${q.kind === 'unit' ? ico(q.t) : bIco(q.k, bLvl(p, q.k) + 1)}</span><span class="cwqt"><b>${nm}</b><small>${i === 0 ? fmtH(q.left) : _t('en espera')}</small><i style="width:${pc}%"></i></span><button class="cwx" data-act="unq" data-i="${i}${_t("\" title=\"Cancelar y recuperar los recursos\">✕</button></div>")}`; }).join('')}</div>` : `${_t("<div class=\"cwq empty\">Cola vacía: elige una obra o una tropa.</div>")}`;
-  const tabs = `<div class="cwtabs"><button class="cwtab${cityTab === 'build' ? ' on' : ''}" data-act="ctab" data-t="build">${ico('hammer')}${_t("Construir <small>")}${avail.filter(a => a.ok).length}</small></button><button class="cwtab${cityTab === 'rec' ? ' on' : ''}" data-act="ctab" data-t="rec" ${canAnyRec ? '' : _t('disabled title="Esta provincia no tiene cuartel ni astillero"')}>${ico('lan')}${_t("Reclutar</button>\n    ")}${autoBtn(p)}</div>`;
-  let body;
-  if (cityTab === 'rec') body = `${_t("<div class=\"cwqty\">Cantidad ")}${[1, 5, 10].map(n => `<button class="${recQty === n ? 'on' : ''}" data-act="rqty" data-n="${n}">${n}</button>`).join('')}<button class="${recQty === 'max' ? 'on' : ''}${_t("\" data-act=\"rqty\" data-n=\"max\">Máx</button></div><div class=\"cwgrid\">")}${recs.join('')}</div>`;
-  else body = `<div class="cwgrid">${avail.map(a => a.h).join('')}${locked.join('')}</div>${!canAnyRec ? `<p class="hint">${isCity(p) ? _t('Construye un cuartel para reclutar aquí') : `${_t("Solo las ciudades tienen cuartel (1 ciudad cada ")}${PROV_PER_CITY}${_t(" provincias)")}`}${p.coast && !p.b.puerto ? _t(', o un astillero para botar barcos') : ''}.</p>` : ''}`;
-  return `<div class="cwork">${conqHtml(p)}${tabs}${queue}<div class="cwbody">${body}</div></div>`;
+  const qty = `<div class="cwqty">${[1, 5, 10, 'max'].map(n => `<button class="${recQty === n ? 'on' : ''}" data-act="rqty" data-n="${n}">${n === 'max' ? _t('Máx') : n}</button>`).join('')}</div>`;
+  // en el celular se alterna con pestañas; en la compu se ven las dos filas
+  const tabs = `<div class="cwtabs"><button class="cwtab${cityTab === 'build' ? ' on' : ''}" data-act="ctab" data-t="build">${ico('hammer')}${_t('Construir')} <small>${nOk}</small></button><button class="cwtab${cityTab === 'rec' ? ' on' : ''}" data-act="ctab" data-t="rec" ${canAnyRec ? '' : _t('disabled title="Esta provincia no tiene cuartel ni astillero"')}>${ico('lan')}${_t('Reclutar')}</button>${cityTab === 'rec' ? qty : ''}</div>`;
+  const noRec = `<p class="hint">${isCity(p) ? _t('Construye un cuartel para reclutar aquí') : `${_t("Solo las ciudades tienen cuartel (1 ciudad cada ")}${PROV_PER_CITY}${_t(" provincias)")}`}${p.coast && !p.b.puerto ? _t(', o un astillero para botar barcos') : ''}.</p>`;
+  return { queue, html: `<div class="cwork">${conqHtml(p)}${tabs}<div class="trow${cityTab === 'build' ? '' : ' off'}"><span class="tlb">${_t('Obras')}</span><div class="wts">${obras.join('')}</div></div><div class="trow${cityTab === 'rec' || !canAnyRec ? '' : ' off'}"><span class="tlb">${_t('Tropas')}${canAnyRec ? qty : ''}</span>${canAnyRec ? `<div class="wts">${recs.join('')}</div>` : noRec}</div></div>` };
 }
 // ciudad recién tomada: Capturar, Saquear o Arrasar (solo números)
 const gainHtml = c => RES.filter(k => c[k] > 0).map(k => `<span class="cst">${ico(k)}+${Math.round(c[k])}</span>`).join('');
@@ -9921,13 +9953,19 @@ function renderSel() {
     portrait = sceneHtml(p);
     const here = armiesAt(p.id).filter(seeArmy);
     const nav = navList();
-    info = `<div class="ttl"><h2 class="pnav">${nav.length > 1 ? `<button class="navbtn" data-act="pnav" data-d="-1" title="Provincia anterior (←)">‹</button>` : ''}<span>${esc(p.name)}</span>${nav.length > 1 ? `<button class="navbtn" data-act="pnav" data-d="1" title="Provincia siguiente (→)">›</button><small class="navn">${nav.indexOf(p) >= 0 ? nav.indexOf(p) + 1 + ' / ' + nav.length : nav.length + _t(' tuyas')}</small>` : ''}</h2><p>${TER[p.terrain].n}${ashNote(p)}${snowNote(p)}${regOf(p.id) >= 0 ? ' · ' + esc(cap1(state.regs.names[regOf(p.id)])) : ''}${p.capital ? _t(' · capital') : p.city ? _t(' · ciudad') : ''}${p.roadAt > state.time ? `${_t(" · <b style=\"color:#e8c06a\">caminos en ")}${fmtH(p.roadAt - state.time)}</b>` : ''}${p.ruin ? _t(' · ruinas del Pacto') : ''}${dep ? ' · ' + DEP_N[dep] : ''}${p.trait ? ` · <b style="color:${TRAIT_COL(p.trait)}" title="${esc(TRAITS[p.trait].d)}">${esc(TRAITS[p.trait].n)}</b> (${esc(TRAITS[p.trait].d)})` : ''}${p.coast ? _t(' · costa') : ''}${p.siege ? `${_t(" · <b class=\"warn\">asediada por ")}${esc(fname(p.siege.f))}${_t(", cae en ")}${fmtH(p.siege.left / (p.siege.r || 1))}</b>${p.siege.eng ? ` · ${p.siege.eng}${_t(" máquinas")}` : ''}${p.siege.sup === 'lejos' ? _t(' · suministro lejano') : p.siege.sup === 'hambre' ? _t(' · sin grano') : ''}` : ''}</p></div>
-      ${worthHtml(p, mine)}${defHtml(p)}${_t("\n      <div class=\"stack\"><div class=\"stk pop\" title=\"Población: ")}${(p.pop ?? 0).toFixed(1)}${_t(" mil de un máximo de ")}${popCap(p)}${_t(" mil · crece ")}${(popGrowth(p) * 24).toFixed(1)}${_t(" mil por día · obras y reclutas a velocidad ×")}${popSpeed(p).toFixed(2)}${_t(" · cada unidad consume población\">")}${ico('pop')}<b>${(p.pop ?? 0).toFixed(1)}<small>/${popCap(p)}</small></b></div>${RES.filter(k => pr[k] >= 0.5).map(k => `<div class="stk prod" title="${RES_N[k]}${_t(" por día\">")}${ico(k)}<b>+${Math.round(pr[k] * 4)}</b></div>`).join('')}
+    const head = `<h2 class="pnav">${nav.length > 1 ? `<button class="navbtn" data-act="pnav" data-d="-1" title="Provincia anterior (←)">‹</button>` : ''}<span>${esc(p.name)}</span>${nav.length > 1 ? `<button class="navbtn" data-act="pnav" data-d="1" title="Provincia siguiente (→)">›</button><small class="navn">${nav.indexOf(p) >= 0 ? nav.indexOf(p) + 1 + ' / ' + nav.length : nav.length + _t(' tuyas')}</small>` : ''}</h2>`;
+    const siegeT = `${p.siege ? `${_t(" · <b class=\"warn\">asediada por ")}${esc(fname(p.siege.f))}${_t(", cae en ")}${fmtH(p.siege.left / (p.siege.r || 1))}</b>${p.siege.eng ? ` · ${p.siege.eng}${_t(" máquinas")}` : ''}${p.siege.sup === 'lejos' ? _t(' · suministro lejano') : p.siege.sup === 'hambre' ? _t(' · sin grano') : ''}` : ''}`, sub = `${TER[p.terrain].n}${ashNote(p)}${snowNote(p)}${regOf(p.id) >= 0 ? ' · ' + esc(cap1(state.regs.names[regOf(p.id)])) : ''}${p.capital ? _t(' · capital') : p.city ? _t(' · ciudad') : ''}${p.roadAt > state.time ? `${_t(" · <b style=\"color:#e8c06a\">caminos en ")}${fmtH(p.roadAt - state.time)}</b>` : ''}${p.ruin ? _t(' · ruinas del Pacto') : ''}${dep ? ' · ' + DEP_N[dep] : ''}${p.trait ? ` · <b style="color:${TRAIT_COL(p.trait)}" title="${esc(TRAITS[p.trait].d)}">${esc(TRAITS[p.trait].n)}</b> (${esc(TRAITS[p.trait].d)})` : ''}${p.coast ? _t(' · costa') : ''}${siegeT}`;
+    const stack = `${_t("\n      <div class=\"stack\"><div class=\"stk pop\" title=\"Población: ")}${(p.pop ?? 0).toFixed(1)}${_t(" mil de un máximo de ")}${popCap(p)}${_t(" mil · crece ")}${(popGrowth(p) * 24).toFixed(1)}${_t(" mil por día · obras y reclutas a velocidad ×")}${popSpeed(p).toFixed(2)}${_t(" · cada unidad consume población\">")}${ico('pop')}<b>${(p.pop ?? 0).toFixed(1)}<small>/${popCap(p)}</small></b></div>${RES.filter(k => pr[k] >= 0.5).map(k => `<div class="stk prod" title="${RES_N[k]}${_t(" por día\">")}${ico(k)}<b>+${Math.round(pr[k] * 4)}</b></div>`).join('')}`, hereH = `${here.length ? `<div class="here">${here.map(x => `<button class="chipbtn" ${x.f === me ? `data-act="selarmy" data-id="${x.id}"` : 'disabled'} style="--fc:${rgb(x.f)}">${ico(dominant(x.u))}${Math.ceil(count(x.u))} ${x.f === 'neutral' ? _t('neutrales') : esc(F[x.f].name.split(' ').pop())}</button>`).join('')}</div>` : ''}`;
+    if (mine) { // tu provincia: una línea de datos, la cola y las dos filas de medallones
+      const w = cityWork(p), subS = siegeT.replace(/^ · /, '') + (siegeT ? ' · ' : '') + sub.slice(0, sub.length - siegeT.length).replace(/<\/b> \([^)]*\)/, '</b>');
+      info = `<div class="ttl pvh">${head}<p${siegeT ? ' class="sg"' : ''} title="${esc(subS.replace(/<[^>]*>/g, ''))}">${subS}</p>${defPill(p)}<button class="gbtn small" data-det="${p.id}" title="${_t('Detalles')}"><i>i</i><span>${_t('Detalles')}</span></button>${autoBtn(p)}</div><div class="pvq${p.queue.length ? '' : ' nq'}">${w.queue}<div class="pvr">${defPill(p)}${stack}</div>${hereH}</div></div>`;
+      cmds = w.html;
+    } else
+    info = `<div class="ttl">${head}<p>${sub}</p></div>
+      ${worthHtml(p, mine)}${defHtml(p)}${stack}
       ${Object.keys(BLD).filter(k => k !== 'ciudad' && bLvl(p, k) > 0).map(k => `<div class="stk bld" title="${BLD[k].n}">${bIco(k, bLvl(p, k))}${BLD[k].max > 1 ? `<b>${p.b[k]}</b>` : ''}</div>`).join('')}</div>
-      ${here.length ? `<div class="here">${here.map(x => `<button class="chipbtn" ${x.f === me ? `data-act="selarmy" data-id="${x.id}"` : 'disabled'} style="--fc:${rgb(x.f)}">${ico(dominant(x.u))}${Math.ceil(count(x.u))} ${x.f === 'neutral' ? _t('neutrales') : esc(F[x.f].name.split(' ').pop())}</button>`).join('')}</div>` : ''}
-      ${false && mine && p.queue.length ? `<div class="queue">${p.queue.map((q, i) => `<button class="qslot" data-act="unq" data-i="${i}" title="${q.kind === 'unit' ? q.n + ' ' + U[q.t].n.toLowerCase() : _t('Obra')} · ${i === 0 ? _t('listo en ') + fmtH(q.left) : _t('en cola')}${_t(" · clic para cancelar\" style=\"--p:")}${i === 0 ? (1 - q.left / q.total) * 360 : 0}deg">${(q.kind === 'unit' ? ico(q.t) : bIco(q.k, bLvl(p, q.k) + 1))}${q.kind === 'unit' ? `<b>${q.n}</b>` : ''}</button>`).join('')}<span class="qtime">${fmtH(p.queue[0].left)}</span></div>` : ''}
+      ${hereH}
       ${!mine && p.owner !== 'neutral' ? `${_t("<p class=\"hint\">Relación: <span class=\"pill ")}${rel(me, p.owner).st}">${rel(me, p.owner).st}${_t("</span>. Elige un ejército y haz clic aquí para atacar.</p>")}` : ''}${p.owner === 'neutral' ? _t('<p class="hint">Neutral: envía un ejército para tomarla.</p>') : ''}`;
-    if (mine) cmds = cityWork(p);
   } else {
     const idle = state.armies.filter(x => x.f === me);
     portrait = `<div class="portrait" style="--fc:${rgb(me)}">${ico('crown', 'big')}</div>`;
