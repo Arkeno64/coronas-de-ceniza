@@ -2082,6 +2082,7 @@ window.I18N_DICT = {
 "Garganta Negra": ["Black Gorge", "Garganta Negra"],
 "Brasas Rotas": ["Broken Embers", "Brasas Partidas"],
 "· valor ": ["· value ", "· valor "],
+"Ir al menú principal": ["Go to main menu", "Ir ao menu principal"],
 "Provincias conquistadas": ["Provinces taken", "Províncias conquistadas"],
 "Provincias perdidas": ["Provinces lost", "Províncias perdidas"],
 "Batallas ganadas": ["Battles won", "Batalhas vencidas"],

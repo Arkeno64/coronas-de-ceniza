@@ -10194,7 +10194,7 @@ function mmHero(id, f, title, sub, drop) { // tarjeta «Continuar»: escudo del 
 }
 function showStart() {
   bootDone(); window.MP_BACK = null;
-  const ov = document.getElementById('overlay'), inMP = !!NET && playing, saved = inMP ? null : playing && state && !state.over ? state : load();
+  const ov = document.getElementById('overlay'), inMP = !!NET && playing, saved0 = inMP ? null : playing && state && !state.over ? state : load(), saved = saved0 && saved0.over && saved0.opt.reto ? null : saved0; // un desafío terminado no se ofrece para continuar
   if (saved && saved === state && window.ONLINE && window.ONLINE.saveNow) { save(); window.ONLINE.saveNow(state); } // al abrir el menú se sube la partida
   const items = [
     inMP && ['mpBackBtn', _t('Volver a la partida'), _t('Tu partida multijugador sigue en curso')],
@@ -10906,17 +10906,19 @@ function showEnd() {
   const ov = document.getElementById('overlay'), o = state.over;
   if (o.winners) o.win = o.winners.includes(state.player);
   if (NET && NET.onEnd) NET.onEnd();
-  const again = !NET && !!(state.won && state.won.length), canGoOn = !!(o.win && o.path && !NET && !o.winners); // solo en solitario
-  ov.innerHTML = `<div class="card endcard ${o.win ? 'win' : 'lose'}"><h1>${o.win ? _t('Victoria') : _t('Derrota')}</h1><p class="lede">${esc(o.why)}</p><p class="hint">${clockStr(state.time)} · ${esc(F[state.player].name)}</p>${endStatsHtml()}${objEndHtml()}<div class="btns">${canGoOn ? _t('<button class="btn" id="goOnBtn">Seguir jugando</button>') : ''}<button class="${canGoOn ? 'ghost' : 'btn'}${_t("\" id=\"againBtn\">Nueva partida</button>")}${!NET && isEsc() ? `<button class="btn" id="escAgain">${state.opt.reto ? _t('Desafío del día') : _t('Otra escaramuza')}</button>` : ''}${_t("<button class=\"ghost\" id=\"lookBtn\">Ver el mapa</button></div></div>")}`;
+  const again = !NET && !!(state.won && state.won.length), reto = !NET && !!(state.opt && state.opt.reto), canGoOn = !!(o.win && o.path && !NET && !o.winners && !reto); // solo en solitario; el desafío del día termina y ofrece solo menú o partida nueva (Emiliano 2026-12-22)
+  ov.innerHTML = `<div class="card endcard ${o.win ? 'win' : 'lose'}"><h1>${o.win ? _t('Victoria') : _t('Derrota')}</h1><p class="lede">${esc(o.why)}</p><p class="hint">${clockStr(state.time)} · ${esc(F[state.player].name)}</p>${endStatsHtml()}${objEndHtml()}<div class="btns">${reto ? `<button class="ghost" id="menuBtn2">${_t('Ir al menú principal')}</button><button class="btn" id="retoNew">${_t('Nueva partida')}</button></div></div>` : `${canGoOn ? _t('<button class="btn" id="goOnBtn">Seguir jugando</button>') : ''}<button class="${canGoOn ? 'ghost' : 'btn'}${_t("\" id=\"againBtn\">Nueva partida</button>")}${!NET && isEsc() ? `<button class="btn" id="escAgain">${_t('Otra escaramuza')}</button>` : ''}${_t("<button class=\"ghost\" id=\"lookBtn\">Ver el mapa</button></div></div>")}`}`;
   ov.hidden = false; save();
   if (canGoOn) ov.querySelector('#goOnBtn').addEventListener('click', () => {
     state.won = [...(state.won || []), o.path]; state.over = null; state.gid = newGid(); // nueva partida en la nube: la ganada ya se anotó
     addLog(`${_t("Victoria por ")}${PATH_N[o.path] || o.path}${_t(". La partida sigue.")}`, 'me'); ov.hidden = true; save(); renderAll();
   });
-  ov.querySelector('#againBtn').addEventListener('click', () => { playing = false; if (NET && NET.leave) NET.leave(); newGame('aldric'); state.speed = 0; showStart(); });
-  ov.querySelector('#lookBtn').addEventListener('click', () => ov.hidden = true);
+  if (reto) { const out = go => { SND.play('click'); playing = false; state.speed = 0; showStart(); if (go) go(); };
+    ov.querySelector('#menuBtn2').addEventListener('click', () => out()); ov.querySelector('#retoNew').addEventListener('click', () => out(showNewGame)); }
+  else { ov.querySelector('#againBtn').addEventListener('click', () => { playing = false; if (NET && NET.leave) NET.leave(); newGame('aldric'); state.speed = 0; showStart(); });
+  ov.querySelector('#lookBtn').addEventListener('click', () => ov.hidden = true); }
   achEnd(); retoEnd(ov);
-  { const eb = ov.querySelector('#escAgain'); if (eb) eb.addEventListener('click', () => { SND.play('click'); playing = false; state.speed = 0; const r = state.opt && state.opt.reto; showStart(); if (r) showReto(); else quickGame(); }); } // el menú tapa el mapa mientras se genera el nuevo
+  { const eb = ov.querySelector('#escAgain'); if (eb) eb.addEventListener('click', () => { SND.play('click'); playing = false; state.speed = 0; showStart(); quickGame(); }); } // el menú tapa el mapa mientras se genera el nuevo
   if (window.ONLINE) { if (!again) window.ONLINE.onEnd(state, ov); else if (window.ONLINE.dropCloud) window.ONLINE.dropCloud(state.gid); } // el resultado se anota una sola vez por partida
 }
 function renderAll() { syncPueblos(); renderBar(); renderPanel(); renderLog(); }
