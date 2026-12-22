@@ -4537,7 +4537,7 @@ COSIMG['marco-corona'] = 'data:image/webp;base64,UklGRig3AABXRUJQVlA4WAoAAAAQAAA
 // arte de la Tienda del 2026-12-22: va en archivos sueltos (img/tienda), se baja solo cuando hace falta
 for (const k of ['avatar-fenix', 'avatar-oso', 'avatar-serpiente', 'avatar-buho', 'avatar-corona', 'avatar-dama', 'marco-hielo', 'marco-raices', 'marco-coral']) COSIMG[k] = `img/tienda/${k}.webp`;
 // galas por facción (tropas y barcos): 'gala:aldric' se equipa en el lugar 'gala_aldric', así cada facción recuerda la suya. Sumar acá cada facción cuando llegue su arte.
-const GALAS = ['aldric', 'varn', 'thalyr', 'eldwen', 'khardun', 'durnhal', 'myrr', 'saltmar', 'umbral', 'troll', 'hada'], GALA_U = ['lan', 'arq', 'cab', 'tra', 'gal', 'nav', 'bru', 'lev'];
+const GALAS = ['aldric', 'varn', 'thalyr', 'eldwen', 'khardun', 'durnhal', 'myrr', 'saltmar', 'umbral', 'troll', 'hada', 'centauro', 'triton', 'gigante'], GALA_U = ['lan', 'arq', 'cab', 'tra', 'gal', 'nav', 'bru', 'lev'];
 const slotOf = it => it.kind === 'gala' ? 'gala_' + it.id.slice(5) : it.kind;
 // cosméticos del nombre (Emiliano 2026-12-22, artículos permanentes): color y título bajo el nombre, en el ranking, el perfil y las salas
 const TITULOS = { murallas: _t('Rompemurallas'), hierro: _t('Mano de Hierro'), pacto: _t('Voz del Pacto'), tregua: _t('Sin tregua ni cuartel'), mares: _t('Terror de los Mares'), rinde: _t('Mi muralla no se rinde'), sal: _t('Sangre de la Sal'), reino: _t('Donde piso, crece el reino'), coronas: _t('Tres coronas, un solo trono'), ceniza: _t('Ni la ceniza me detuvo'), trono: _t('El Trono de Sal es mío') };
