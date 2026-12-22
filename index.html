@@ -7955,7 +7955,7 @@ function renderOver(k, s, lw, lod, isc, pol) {
   }
   // ejércitos: fichas de lejos, tropas con estandarte de cerca
   const R = 11 * Math.pow(k, 0.3) / k, now = performance.now() / 1000, form = k >= 1.6;
-  drawFx(k, 0);
+  drawEstelas(k); drawFx(k, 0);
   const sorted = ARM.slice().sort((a, b) => dpos(a)[1] - dpos(b)[1]);
   for (const a of sorted) {
     const [x, y] = dpos(a); if (x < vx0 || x > vx1 || y < vy0 || y > vy1) continue;
@@ -8247,20 +8247,67 @@ function countPill(a, x, y, R, mine) {
 }
 // ---------- Partículas: polvo, chispas, flechas, caídos ----------
 const FX = [];
-// estela de marcha (cosmético): brasas, hojas o nieve en lugar del polvo, solo en tus ejércitos
-const ESTELA = { brasas: ['255,150,60', '255,96,36', '255,206,110'], hojas: ['196,120,44', '122,150,58', '214,164,62'], nieve: ['255,255,255', '222,238,252', '236,246,255'] };
+// estela de marcha (cosmético): brasas, hojas o nieve que quedan un momento sobre el camino que el ejército acaba de hacer.
+// Cada ejército guarda por dónde pasó (d.tr) y se dibuja desde ahí: sigue las curvas, no depende del zoom ni de la velocidad
+// y todo se mide contra el disco de la tropa, para que sea chico y no compita con tropas, ciudades ni nombres.
+const ESTELA = { brasas: ['255,170,60', '255,106,30', '220,58,22'], hojas: ['214,96,30', '240,184,64', '186,54,30'], nieve: ['255,255,255', '232,244,253', '244,250,255'] };
 function estelaOf(f) { const e = f === state.player && window.ONLINE ? cosVal(window.ONLINE.eq, 'estela') : null; return e && Object.hasOwn(ESTELA, e) ? e : null; }
-function estelaFx(st, d, r) {
-  // nace detrás del disco de la tropa (D = su radio en el mapa), no debajo, y queda flotando en el camino recorrido
-  const R = Math.random, cs = ESTELA[st], D = r, q = D * (0.95 + R() * 1.5), w = (R() - 0.5) * D * 0.9, m = Math.hypot(d.hx, d.hy) || 1, ux = d.hx / m, uy = d.hy / m;
-  return { k: 'trail', st, c: cs[R() * cs.length | 0], a: R() * 6.3, x: d.x - ux * q - uy * w, y: d.y - uy * q * 0.8 + ux * w * 0.6 + D * 0.12, vx: (R() - 0.5) * D * 0.25, vy: (st === 'brasas' ? -0.15 - R() * 0.3 : R() * 0.12 - 0.02) * D, r: D * (0.13 + R() * 0.08), t: 0, life: 1.6 + R() * 1.4 };
+function estelaMark(a, d, moving, dt, x, y) { // x, y: lugar en el camino, sin los corrimientos de pantalla (que cambian con el zoom)
+  const st = estelaOf(a.f);
+  if (!st) { d.tr = null; return; }
+  if (!moving) { if (d.tr && (d.trA -= dt / 2.5) <= 0) d.tr = null; return; } // al llegar se borra de a poco
+  d.trX = d.x - x; d.trY = d.y - y; // el dibujo se corre igual que la tropa
+  if (!d.tr) { d.tr = []; d.trS = 0; }
+  d.trA = 1;
+  const q = d.tr[d.tr.length - 1], l = q ? Math.hypot(wdx(x - q.x), y - q.y) : 0;
+  if (q && l < 1) return;
+  if (l > 40) d.tr.length = 0; // salto (carga, embarque): se empieza de nuevo
+  d.trS += l;
+  const cerca = [a.from, a.to].some(id => { const p = id !== null && P(id); return p && !p.sea && (p.capital || p.city) && Math.hypot(wdx(x - p.x), (y - p.y) * 1.4) < cityR(p) * CITY_SCALE * 0.8; });
+  d.tr.push({ x, y, s: d.trS, no: cerca || onWater(x, y) }); // ni sobre las ciudades ni sobre el agua
+  if (d.tr.length > 160) d.tr.shift();
 }
-function estelaDot(c, p, u) {
-  const o = 1 - u * u;
-  if (p.st === 'hojas') { c.save(); c.translate(p.x + Math.sin(u * 7 + p.a) * p.r * 0.5, p.y); c.rotate(p.a + u * 4); c.beginPath(); c.moveTo(-p.r, 0); c.quadraticCurveTo(0, -p.r * 0.75, p.r, 0); c.quadraticCurveTo(0, p.r * 0.75, -p.r, 0); c.fillStyle = `rgba(${p.c},${0.95 * o})`; c.fill(); c.lineWidth = p.r * 0.12; c.strokeStyle = `rgba(50,32,12,${0.6 * o})`; c.stroke(); c.restore(); return; }
-  const r = p.st === 'brasas' ? p.r * 0.42 * (1 - u * 0.5) : p.r * 0.5;
-  c.beginPath(); c.arc(p.x, p.y, r * 2.3, 0, 7); c.fillStyle = `rgba(${p.c},${(p.st === 'brasas' ? 0.28 : 0.35) * o})`; c.fill();
-  c.beginPath(); c.arc(p.x, p.y, r, 0, 7); c.fillStyle = `rgba(${p.c},${0.95 * o})`; c.fill();
+// pts: puntos del camino con su distancia recorrida (s); R: radio del disco de la tropa; end: distancia a la que está el ejército
+function estelaPaint(c, st, pts, end, R, now, alpha) {
+  const cs = ESTELA[st], len = R * 5, step = Math.pow(2, Math.round(Math.log2(R * 0.24))), rnd = (i, n) => { const v = Math.sin(i * n) * 43758.5453; return v - Math.floor(v); };
+  let j = pts.length - 1;
+  for (let i = Math.floor((end - R * 0.7) / step); i * step > end - len && j > 0; i--) {
+    const at = i * step; while (j > 0 && pts[j - 1].s > at) j--;
+    if (j <= 0) break;
+    const A = pts[j - 1], B = pts[j]; if (A.no || B.no) continue;
+    const t = Math.max(0, Math.min(1, (at - A.s) / (B.s - A.s || 1))), L = Math.hypot(B.x - A.x, B.y - A.y) || 1, nx = -(B.y - A.y) / L, ny = (B.x - A.x) / L;
+    const u = (end - at) / len, o = alpha * Math.pow(1 - u, 0.8), r1 = rnd(i, 12.9898), r2 = rnd(i, 78.233), r3 = rnd(i, 37.719), w = (r1 - 0.5) * R * (0.7 + u * 0.35);
+    let x = A.x + (B.x - A.x) * t + nx * w, y = A.y + (B.y - A.y) * t + ny * w * 0.75;
+    if (st === 'hojas') {
+      if (r3 > 0.72) continue; // salteadas, como caídas
+      const r = R * (0.14 + r2 * 0.07), g = r1 * 6.3 + Math.sin(now * 1.3 + i) * 0.22;
+      c.save(); c.translate(x, y); c.rotate(g); c.scale(1, 0.8);
+      c.beginPath(); c.moveTo(-r, 0); c.quadraticCurveTo(0, -r * 0.8, r, 0); c.quadraticCurveTo(0, r * 0.8, -r, 0);
+      c.fillStyle = `rgba(${cs[Math.floor(r2 * 2.99)]},${o * 0.95})`; c.fill(); c.lineWidth = r * 0.2; c.strokeStyle = `rgba(52,26,8,${o * 0.85})`; c.stroke(); c.restore();
+    } else if (st === 'brasas') {
+      // un rastro de tierra tiznada con brasitas de distinto tamaño; algunas se levantan como chispas
+      c.beginPath(); c.ellipse(x, y, R * (0.16 + r3 * 0.12), R * (0.06 + r2 * 0.05), (r1 - 0.5) * 1.2, 0, 7); c.fillStyle = `rgba(44,22,12,${o * 0.16})`; c.fill();
+      for (let m = 0; m < 3; m++) {
+        const a1 = rnd(i * 3 + m, 45.164), a2 = rnd(i * 3 + m, 94.673), sube = m === 2 && a1 > 0.45 ? (now * 0.45 + a2) % 1 : 0;
+        const f = 0.6 + 0.4 * Math.sin(now * (2.5 + a1 * 4) + i * 1.7 + m * 2), r = R * (0.018 + a2 * a2 * 0.042) * (1 - sube * 0.4), oo = Math.min(1, o * 1.25) * f * (1 - sube);
+        const ex = x + (a1 - 0.5) * R * 0.5 + sube * Math.sin(now * 2 + i) * R * 0.08, ey = y + (a2 - 0.5) * R * 0.22 - sube * R * 0.8;
+        c.beginPath(); c.arc(ex, ey, r * 2.4, 0, 7); c.fillStyle = `rgba(${cs[1]},${oo * 0.25})`; c.fill();
+        c.beginPath(); c.arc(ex, ey, r, 0, 7); c.fillStyle = `rgba(${cs[Math.min(2, Math.floor(u * 2 + a1 * 1.2))]},${oo})`; c.fill();
+      }
+    } else {
+      const r = R * (0.05 + r2 * 0.04);
+      c.beginPath(); c.ellipse(x, y, R * (0.2 + r3 * 0.12), R * (0.12 + r3 * 0.06), 0, 0, 7); c.fillStyle = `rgba(${cs[2]},${o * 0.18})`; c.fill(); // escarcha en el suelo
+      c.beginPath(); c.arc(x + Math.sin(now * 0.9 + i) * r * 0.6, y, r, 0, 7); c.fillStyle = `rgba(${cs[i & 1]},${o * (0.75 + 0.25 * Math.sin(now * 2 + i * 2.1))})`; c.fill();
+    }
+  }
+}
+function drawEstelas(k) {
+  const now = performance.now() / 1000;
+  for (const a of state.armies) {
+    const d = DISP.get(a.id), st = d && d.tr && d.tr.length > 1 && estelaOf(a.f); if (!st) continue;
+    const q = d.tr[d.tr.length - 1], R = (k >= 1.6 ? 21 * Math.pow(k, 0.45) : 13 * Math.pow(k, 0.3)) / k;
+    ctx.save(); ctx.translate(d.trX, d.trY); estelaPaint(ctx, st, d.tr, q.s, R, now, d.trA); ctx.restore();
+  }
 }
 function fx(o) { if (FX.length < 900) FX.push(o); }
 function stepFx(dt) {
@@ -8273,10 +8320,9 @@ function stepFx(dt) {
 function drawFx(k, pass) {
   const c = ctx;
   for (const p of FX) {
-    if ((p.k === 'dust' || p.k === 'trail' || p.k === 'fall' || p.k === 'chim') !== (pass === 0)) continue;
+    if ((p.k === 'dust' || p.k === 'fall' || p.k === 'chim') !== (pass === 0)) continue;
     const u = p.t / p.life;
     if (p.k === 'dust') { c.beginPath(); c.arc(p.x, p.y, p.r * (0.6 + u * 1.6), 0, 7); c.fillStyle = p.sea ? `rgba(226,242,238,${0.3 * (1 - u)})` : `rgba(150,124,88,${0.32 * (1 - u)})`; c.fill(); }
-    else if (p.k === 'trail') estelaDot(c, p, u);
     else if (p.k === 'smoke') { c.beginPath(); c.arc(p.x, p.y, p.r * (0.6 + u * 2), 0, 7); c.fillStyle = `rgba(70,60,56,${0.3 * (1 - u)})`; c.fill(); }
     else if (p.k === 'chim') { c.beginPath(); c.arc(p.x, p.y, p.r * (0.7 + u * 2.2), 0, 7); c.fillStyle = `rgba(120,112,104,${0.35 * (1 - u)})`; c.fill(); }
     else if (p.k === 'spark') { c.beginPath(); c.arc(p.x, p.y, p.r * (1 - u * 0.7), 0, 7); c.fillStyle = `rgba(255,${200 - u * 120 | 0},90,${1 - u})`; c.fill(); }
@@ -8632,7 +8678,7 @@ function updateDisp(dt) {
   const vx0 = cam.x - 40, vy0 = cam.y - 40, vx1 = cam.x + viewW / cam.z + 40, vy1 = cam.y + viewH / cam.z + 40;
   for (const a of state.armies) {
     alive.add(a.id);
-    let [tx, ty, rhx, rhy] = armyPos(a); ty += off;
+    let [tx, ty, rhx, rhy] = armyPos(a); const px = tx, py = ty; ty += off;
     // ejércitos que marchan por el mismo camino se separan un poco para que se vean todos
     if (a.at === null && !a.meet && !(afloat(a) && seaRoute(a.from, a.to))) { const A = P(a.from), B = P(a.to), L = pdist(A, B) || 1, o = ((a.id % 3) - 1) * 9 * Math.pow(cam.z, 0.3) / cam.z; tx += -(B.y - A.y) / L * o; ty += wdx(B.x - A.x) / L * o; }
     if (a.at !== null) { const p = P(a.at); tx = p.x + (tx - p.x) * spread; ty = p.y + 15 + (ty - p.y - 15) * spread; }
@@ -8656,12 +8702,13 @@ function updateDisp(dt) {
     const scr = dist * cam.z;
     d.moving = moving || dist > 0.05;
     if (d.moving) d.walk += Math.max(scr * 0.55, moving && state.speed > 0 && playing ? dt * 7 : 0);
+    if (d.tr || estelaOf(a.f)) estelaMark(a, d, moving, dt, px, py);
     // polvo detrás de la marcha
     const vis = d.x > vx0 && d.x < vx1 && d.y > vy0 && d.y < vy1;
     if (moving && vis && playing && state.speed > 0) {
       const wet = onWater(d.x, d.y); // en el agua, estela de espuma en vez de polvo
-      const est = wet ? null : estelaOf(a.f); d.dust += dt * (est ? 16 : form ? 9 : 5);
-      while (d.dust > 1) { d.dust--; const r = (form ? fs * 0.22 : 3.2 / Math.sqrt(cam.z)); if (est) fx(estelaFx(est, d, form ? fs * 1.3 : 46 / cam.z)); else fx({ k: 'dust', sea: wet, x: d.x - d.hx * r * 2.5 + (Math.random() - 0.5) * r * 2, y: d.y + r * 1.4 + (Math.random() - 0.5) * r, vx: -d.hx * r * 1.5 + (Math.random() - 0.5) * r, vy: -r * 0.6, r, t: 0, life: 0.9 + Math.random() * 0.6 }); }
+      const est = !wet && d.tr; d.dust += est ? 0 : dt * (form ? 9 : 5);
+      while (d.dust > 1) { d.dust--; const r = (form ? fs * 0.22 : 3.2 / Math.sqrt(cam.z)); fx({ k: 'dust', sea: wet, x: d.x - d.hx * r * 2.5 + (Math.random() - 0.5) * r * 2, y: d.y + r * 1.4 + (Math.random() - 0.5) * r, vx: -d.hx * r * 1.5 + (Math.random() - 0.5) * r, vy: -r * 0.6, r, t: 0, life: 0.9 + Math.random() * 0.6 }); }
     }
     // bajas: destello y un caído que se desvanece
     if (n < d.n - 0.999) {
@@ -10568,7 +10615,11 @@ function cosPrev(kind, id) {
   const key = kind + id; if (COS_PREV[key]) return COS_PREV[key];
   const cv = document.createElement('canvas'); cv.width = 300; cv.height = 184; const c = cv.getContext('2d');
   if (kind === 'aura') auraPaint(c, id, 150, 118, 128, 1.2);
-  else for (let i = 0; i < 46; i++) { const t = i / 46, cs = ESTELA[id], j = n => { const v = Math.sin(i * n) * 43758.5; return v - Math.floor(v); }; estelaDot(c, { st: id, c: cs[i % 3], a: i * 1.7, x: 14 + t * 210, y: 132 + (j(12.9) - 0.5) * 60 - (id === 'brasas' ? (1 - t) * 26 : 0), r: 6 + j(7.7) * 5 }, (1 - t) * 0.8); }
+  else { // un camino con curva que termina en la tropa
+    const pts = []; let l = 0;
+    for (let i = 0; i <= 80; i++) { const t = i / 80, x = 4 + t * 222, y = 128 + Math.sin(t * 5.2) * 24, q = pts[i - 1]; if (q) l += Math.hypot(x - q.x, y - q.y); pts.push({ x, y, s: l }); }
+    estelaPaint(c, id, pts, l, 44, 1.2, 1);
+  }
   return (COS_PREV[key] = cv.toDataURL());
 }
 function capBanner(ctx, p, k, mini) {
