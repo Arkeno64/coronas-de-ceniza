@@ -29,7 +29,7 @@
 <meta name="twitter:image" content="https://valdmora.com/img/valdmora-compartir.jpg">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://valdmora.com/#web","url":"https://valdmora.com/","name":"Valdmora","inLanguage":["en","es","pt-BR"],"publisher":{"@id":"https://valdmora.com/#yumio"}},{"@type":"Organization","@id":"https://valdmora.com/#yumio","name":"Yumio Games","url":"https://yumiodesign.com"},{"@type":["VideoGame","WebApplication"],"@id":"https://valdmora.com/#game","name":"Valdmora","url":"https://valdmora.com/","description":"Medieval fantasy grand strategy game in your browser: choose a realm, conquer provinces, forge alliances and claim the Salt Throne, in real time or turn-based, solo or with friends.","image":"https://valdmora.com/img/valdmora-compartir.jpg","screenshot":"https://valdmora.com/img/valdmora-partida.webp","inLanguage":["en","es","pt-BR"],"genre":["Strategy","Grand strategy","Medieval fantasy"],"gamePlatform":["Web browser","PC","Mobile"],"applicationCategory":"GameApplication","operatingSystem":"Web, Windows, macOS, Linux, Android, iOS","playMode":["SinglePlayer","MultiPlayer"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","availability":"https://schema.org/InStock"},"author":{"@id":"https://valdmora.com/#yumio"},"publisher":{"@id":"https://valdmora.com/#yumio"}}]}</script>
 <!-- con la versión en la dirección, el navegador no usa el diccionario viejo (se guarda 7 días) -->
-<script>var VALD_VER="v216";</script><script>document.write('<script src="i18n.js?' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
+<script>var VALD_VER="v217";</script><script>document.write('<script src="i18n.js?' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
 window.PWA = (() => {
   let prompt = null;
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -146,6 +146,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .gbtn:disabled{opacity:.4;cursor:not-allowed}
 .proposal{background:rgba(232,192,106,.12);border:1px solid var(--gold);border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:8px}
 .mpick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.decr{display:flex;gap:10px;padding:9px 10px;margin:0 0 7px;border:1px solid var(--gold-dim);border-radius:6px;background:linear-gradient(#2b2319,#1a150f)}.decr.on{border-color:var(--gold)}.decic{flex:none;width:26px;color:var(--gold)}.decic .ic{width:24px;height:24px}.decin{flex:1;min-width:0}.decin .pill{margin-left:8px;text-transform:none}.decin p{margin:3px 0 7px;font-size:13px;color:var(--parch-dim)}.decin .btns{align-items:center}.decau{display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
 .mres{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border:1px solid var(--gold-dim);border-radius:6px;background:linear-gradient(#332a20,#1a150f);color:var(--c)}
 .mres b{color:#fff3d6;font-size:14px}.mres span{font-size:11px;color:var(--parch-dim)}
 .mres.on{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold),0 0 10px rgba(232,192,106,.35)}
@@ -1012,7 +1013,7 @@ a.ylogo:hover{color:#fff}
     <button data-tab="reinos" title="Reinos y diplomacia" aria-label="Reinos"><svg class="ic"><use href="#i-crown"/></svg><span id="rbadge" class="badge" hidden>0</span></button>
     <button data-tab="investigacion" title="Investigación" aria-label="Investigación"><svg class="ic"><use href="#i-flask"/></svg></button>
     <button data-tab="ejercitos" title="Tus ejércitos" aria-label="Ejércitos"><svg class="ic"><use href="#i-banner"/></svg></button>
-    <button data-tab="mercado" title="Mercado" aria-label="Mercado"><svg class="ic"><use href="#i-scales"/></svg></button>
+    <button data-tab="mercado" title="Mercado y decretos" aria-label="Mercado y decretos"><svg class="ic"><use href="#i-scales"/></svg></button>
     <button data-tab="cronica" title="Crónica" aria-label="Crónica"><svg class="ic"><use href="#i-scroll"/></svg></button>
     <button data-tab="ayuda" title="Cómo jugar" aria-label="Cómo jugar"><svg class="ic"><use href="#i-help"/></svg></button>
     <button data-tab="opciones" title="Perfil, sonido y vista del mapa" aria-label="Perfil y opciones"><svg class="ic"><use href="#i-user"/></svg></button>
@@ -1723,7 +1724,7 @@ function newGame(player, opt, pbs) {
   const pm = {}; for (const pb of pbs || []) if (PUEBLOS[pb]) pm[pb] = pb;
   const out = (opt && opt.outFix) || realmsOut(player, Object.keys(pm), opt && opt.realms); // el desafío del día fija los rivales
   applyPueblos(pm, out);
-  state = { v: 5, seed: WSEED, time: 0, speed: 1, player, opt: { fog: false, hidden: false, ...(opt || {}) }, seen: {}, provs: [], armies: [], factions: {}, rel: {}, log: [], proposals: [], asked: {}, over: null, nextId: 1, pers: null, timers: { ai: {}, dip: 6, spawn: 6, check: 1 } }; state.pers = assignPers();
+  state = { v: 5, sto2: 1, seed: WSEED, time: 0, speed: 1, player, opt: { fog: false, hidden: false, ...(opt || {}) }, seen: {}, provs: [], armies: [], factions: {}, rel: {}, log: [], proposals: [], asked: {}, over: null, nextId: 1, pers: null, timers: { ai: {}, dip: 6, spawn: 6, check: 1 } }; state.pers = assignPers();
   // Umbral despierta de a poco (Emiliano 2026-12-20): si lo maneja la IA, empieza sin tierras; su rincón del mapa queda libre
   const sleep = player !== 'umbral' && !(opt && (opt.umbAwake || opt.esc)); // la escaramuza dura 10 días: ahí Umbral sigue como antes
   if (sleep) state.umb = { wake: UMB_WAKE * 24, woke: false, cap: null, next: 20 };
@@ -1919,7 +1920,7 @@ function popCap(p) {
   if (p.trait === 'fertil') c += 3; if (p.trait === 'santuario') c += 2; if (p.trait === 'arido') c -= 2; if (p.trait === 'pantano') c -= 1;
   return Math.max(2, c);
 }
-const popGrowth = p => { const P0 = p.pop ?? popInit(p), cap = popCap(p); if (P0 >= cap) return 0; return (0.03 * P0 * (1 - P0 / cap) + 0.02) * (p.trait === 'fertil' ? 1.5 : 1) * (p.owner !== 'neutral' && hasWonder(p.owner, 'santua') ? 1.6 : 1) * (p.owner !== 'neutral' && has(p.owner, 'u_sauc') ? 1.6 : 1) * (p.owner !== 'neutral' && has(p.owner, 'rotacion') ? 1.25 : 1) * (p.siege ? 0 : 1) * (p.owner !== 'neutral' && state.factions[p.owner] && state.factions[p.owner].res.grano <= 0 ? 0 : 1); };
+const popGrowth = p => { const P0 = p.pop ?? popInit(p), cap = popCap(p); if (P0 >= cap) return 0; return (0.03 * P0 * (1 - P0 / cap) + 0.02) * (p.trait === 'fertil' ? 1.5 : 1) * (p.owner !== 'neutral' && hasWonder(p.owner, 'santua') ? 1.6 : 1) * (p.owner !== 'neutral' && has(p.owner, 'u_sauc') ? 1.6 : 1) * (p.owner !== 'neutral' && has(p.owner, 'rotacion') ? 1.25 : 1) * (decOn(p.owner, 'fiesta') ? 2 : 1) * (p.siege ? 0 : 1) * (p.owner !== 'neutral' && state.factions[p.owner] && state.factions[p.owner].res.grano <= 0 ? 0 : 1); };
 const popSpeed = p => Math.max(0.5, Math.min(2.2, 0.4 + (p.pop ?? popInit(p)) / 12));
 const popNeed = (t, n) => POP_COST[t] * n;
 const popOk = (p, t, n) => (p.pop ?? popInit(p)) - popNeed(t, n) >= 1 - 1e-9;
@@ -1944,7 +1945,7 @@ const BLD = {
   muro:    { n: _t('Murallas'), max: 5, d: _t('Más defensa y asedios más largos. Dos provincias tuyas vecinas con murallas comparten el muro y resisten más'), cost: l => ({ piedra: 150 + 150 * l, madera: 40 + 30 * l, oro: 30 + 30 * l }), time: l => 20 + 14 * l },
   cuartel: { n: _t('Cuartel'), max: 5, city: true, d: _t('Permite reclutar lanceros y arqueros. Solo en ciudades. Cada nivel extra entrena las tropas de tierra un 10 % más rápido'), cost: l => l ? ({ madera: 30 + 20 * l, piedra: 25 * l, oro: 25 + 20 * l }) : ({ madera: 35, oro: 25 }), time: l => 12 + 8 * l },
   establo: { n: _t('Establos'), max: 5, city: true, need: 'cuartel', d: _t('Permite reclutar caballería. Cada nivel extra entrena la caballería un 10 % más rápido'), cost: l => l ? ({ madera: 35 + 20 * l, piedra: 20 * l, oro: 35 + 20 * l, grano: 25 + 12 * l }) : ({ madera: 40, oro: 35, grano: 25 }), time: l => 16 + 8 * l },
-  almacen: { n: _t('Almacenes'), max: 5, city: true, d: _t('+1.000 de capacidad de cada recurso por nivel. Solo en ciudades'), cost: l => ({ madera: 64 + 40 * l, piedra: 40 + 32 * l, oro: 24 + 24 * l }), time: l => 14 + 10 * l },
+  almacen: { n: _t('Almacenes'), max: 5, city: true, d: _t('Cada nivel sube la capacidad de todos los recursos. Solo en ciudades'), cost: l => ({ madera: 64 + 40 * l, piedra: 40 + 32 * l, oro: 24 + 24 * l }), time: l => 14 + 10 * l },
   atalaya: { n: _t('Atalaya'), max: 1, fog: true, d: _t('Torre de vigía: con niebla de guerra ves a 3 provincias de distancia'), cost: () => ({ madera: 100, piedra: 80, oro: 40 }), time: () => 20 },
   puerto:  { n: _t('Astillero'), max: 5, coast: true, d: _t('Construye barcos: transportes y galeras. Nivel 2: carracas. Desde el nivel 3, cada nivel bota los barcos un 10 % más rápido'), cost: l => ({ madera: 52 + 40 * l, oro: 32 + 26 * l }), time: l => 18 + 10 * l },
   ciudad:  { n: _t('Fundar ciudad'), max: 1, village: true, d: _t('La aldea crece a ciudad: más oro y grano, permite mercado y establos. Necesita 10 mil habitantes'), cost: () => ({ madera: 175, oro: 150, grano: 125, piedra: 75 }), time: () => 36 },
@@ -2142,6 +2143,53 @@ function aiTrade(f) {
   }
 }
 
+// ---------- Decretos ----------
+// Gasto repetible para el grano y el oro que sobran: cada decreto dura 5 días y cuesta según la población del reino.
+// fs.dec = { decreto: hora en que termina } · fs.decA = { decreto: 1 } si se renueva solo
+const DECREE = {
+  fiesta:    { n: _t('Fiesta de la cosecha'), res: 'grano', x: 24, d: _t('La población crece el doble de rápido y las tropas se entrenan un 25 % más rápido') },
+  raciones:  { n: _t('Raciones de campaña'), res: 'grano', x: 28, d: _t('Los ejércitos marchan un 20 % más rápido por tierra y pierden la mitad de moral lejos de casa') },
+  jornales:  { n: _t('Jornales dobles'), res: 'oro', x: 24, d: _t('Las obras y las investigaciones avanzan un 25 % más rápido') },
+  soldada:   { n: _t('Paga doble'), res: 'oro', x: 28, d: _t('Tus tropas atacan un 10 % mejor') },
+};
+const DEC_BIG = 600; // cuanto más grande el reino, más cuesta por habitante: sin esto agrandaban al que ya iba ganando (simulaciones 2026-12-22)
+const DEC_FULL = 0.9; // nunca más que el 90 % del almacén: si no, no se podría juntar
+const DEC_H = 120, DEC_MIN = 15, DEC_RENEW = 24; // 5 días; se cobra como si el reino tuviera al menos 15 mil habitantes; se puede renovar el último día
+const decOn = (f, k) => { const fs = state && state.factions[f]; return !!(fs && fs.dec && fs.dec[k] > state.time); };
+const decLeft = (f, k) => decOn(f, k) ? state.factions[f].dec[k] - state.time : 0;
+function decCost(f, k) {
+  let pop = 0; for (const p of state.provs) if (p.owner === f) pop += p.pop ?? popInit(p);
+  const D = DECREE[k]; return { [D.res]: Math.round(Math.min(resCap(f) * DEC_FULL, D.x * Math.max(DEC_MIN, pop) * (1 + pop / DEC_BIG) * paceOf().inc) / 10) * 10 };
+}
+function decree(f, k) {
+  const fs = state.factions[f]; if (!DECREE[k] || !fs || !fs.alive || (f === 'umbral' && !isHuman(f)) || decLeft(f, k) > DEC_RENEW) return false;
+  const c = decCost(f, k); if (!afford(fs.res, c)) return false;
+  pay(fs.res, c); (fs.dec || (fs.dec = {}))[k] = state.time + decLeft(f, k) + DEC_H; return true;
+}
+// al terminar, renueva los que el jugador dejó en automático (si no alcanza, espera a juntar) o avisa
+function stepDecrees() {
+  for (const f of FIDS) {
+    const fs = state.factions[f]; if (!fs || !fs.alive || !(fs.dec || fs.decA)) continue;
+    for (const k in DECREE) {
+      const end = fs.dec && fs.dec[k]; if (end > state.time) continue;
+      if (end) delete fs.dec[k];
+      if (fs.decA && fs.decA[k] && isHuman(f) && decree(f, k)) continue;
+      if (end && isHuman(f)) addLog(`${_t('Terminó el decreto: ')}${DECREE[k].n}.`, '', f);
+    }
+  }
+}
+// la IA proclama con lo que le sobra: los de guerra, solo si está en guerra con otro reino
+const DEC_SPARE = 1500;
+function aiDecree(f, mine) {
+  if (f === 'umbral') return;
+  const R = state.factions[f].res, war = FIDS.some(g => g !== f && g !== 'umbral' && state.factions[g].alive && hostile(f, g));
+  for (const k of war ? ['soldada', 'raciones', 'jornales', 'fiesta'] : ['jornales', 'fiesta']) {
+    if (decOn(f, k)) continue;
+    if (k === 'jornales' && !state.factions[f].study && !mine.some(p => p.queue.some(q => q.kind === 'build'))) continue;
+    const c = decCost(f, k), r = DECREE[k].res; if (R[r] - c[r] >= Math.min(DEC_SPARE, resCap(f) * 0.08)) decree(f, k);
+  }
+}
+
 // ---------- Investigación ----------
 const TECH = {
   arado:    { n: _t('Arado de hierro'), br: 'eco', tier: 1, cost: { oro: 40, hierro: 20 }, t: 16, d: _t('+30 % de grano. Abre granjas y talleres nivel 4') },
@@ -2207,7 +2255,7 @@ for (const k in TRITON_TECH) for (const q of ['n', 'd']) { const base = TECH[k][
 // las investigaciones cuestan caro: mucho oro y una buena parte de otros recursos
 for (const k in TECH) { const T = TECH[k], c = T.cost; for (const r in c) c[r] = Math.round(c[r] * (r === 'oro' ? 7 : 6) / 5) * 5; if (!c.grano) c.grano = 80 * T.tier; }
 // cada investigación terminada encarece las siguientes un 50 %
-const techCost = (f, k) => { const n = Object.keys((state.factions[f] && state.factions[f].tech) || {}).length, c = {}; for (const r in TECH[k].cost) c[r] = Math.round(TECH[k].cost[r] * (1 + 0.5 * n) / 5) * 5; return c; };
+const techCost = (f, k) => { const n = Object.keys((state.factions[f] && state.factions[f].tech) || {}).length, c = {}; const top = Math.floor(resCap(f) * 0.9 / 5) * 5; for (const r in TECH[k].cost) c[r] = Math.min(top, Math.round(TECH[k].cost[r] * (1 + 0.5 * n) / 5) * 5); return c; }; // nunca más que el almacén: si no, un reino chico no podría juntarlo
 // investigación lenta (Emiliano 2026-12-03): 4 veces más larga, y cada investigación terminada alarga las siguientes un 15 %
 for (const k in TECH) TECH[k].t = Math.round(TECH[k].t * 1.4 * 4);
 const techTime = (f, k) => Math.round(paceOf().t * TECH[k].t * (1 + 0.15 * techN(f)) * (RACE(f) === 'troll' ? 1.2 : RACE(f) === 'gnomo' ? 0.8 : 1));
@@ -2271,7 +2319,7 @@ function stepResearch(dt) {
   for (const f of FIDS) {
     const fs = state.factions[f]; if (!fs.alive) continue;
     for (const sl of ['study', 'study2', 'study3']) { if (!fs[sl]) continue;
-    fs[sl].left -= dt * (hasWonder(f, 'biblio') ? 1.35 : 1);
+    fs[sl].left -= dt * (hasWonder(f, 'biblio') ? 1.35 : 1) * (decOn(f, 'jornales') ? 1.25 : 1);
     if (fs[sl].left <= 0) { const k = fs[sl].k; fs.tech[k] = true; (fs.techT = fs.techT || {})[k] = state.time; fs[sl] = null; if (isHuman(f)) { const nx = techAdvice(f); addLog(`${_t("Investigación terminada: ")}${techTx(f, k).n}. ${techTx(f, k).d}.${nx ? `${_t(" Sugerencia: sigue con ")}${techTx(f, nx.k).n}.` : ''}`, 'good', f); } } }
     if (!fs.study || (!fs.study2 && fs.study3)) { const L = studies(fs); fs.study = L[0] || null; fs.study2 = L[1] || null; fs.study3 = L[2] || null; }
   }
@@ -2321,6 +2369,7 @@ function power(us, them, stat, f, sea = false) {
     p += us[k] * statOf(k, stat, f) * m * (sea ? (isShip(k) ? 1 : wet) : (isShip(k) ? 0.25 : 1));
   }
   if (sea && f && state && state.factions[f] && has(f, 'u_levi')) p *= 1.25;
+  if (stat === 'atk' && f && decOn(f, 'soldada')) p *= 1.1;
   return p;
 }
 // vecinas propias que también tienen murallas: comparten el muro
@@ -2630,7 +2679,7 @@ function stepMove(dt) {
       continue;
     }
     const A = P(a.from), B = P(a.to), L = pdist(A, B) || 1;
-    const v = A.sea || B.sea ? MARCH * seaSpeed(a) : MARCH * armySpeed(a) * terSpd(a, B) * (B.trait === 'pantano' ? 0.7 : 1) * (has(a.f, 'caminos') ? 1.25 : 1) * (onRoad(a.from, a.to) ? ROAD_SPD : 1) * (has(a.f, 'u_send') ? (B.terrain === 'bosque' ? 1.5 : 1.25) : 1);
+    const v = A.sea || B.sea ? MARCH * seaSpeed(a) : MARCH * armySpeed(a) * terSpd(a, B) * (B.trait === 'pantano' ? 0.7 : 1) * (has(a.f, 'caminos') ? 1.25 : 1) * (decOn(a.f, 'raciones') ? 1.2 : 1) * (onRoad(a.from, a.to) ? ROAD_SPD : 1) * (has(a.f, 'u_send') ? (B.terrain === 'bosque' ? 1.5 : 1.25) : 1);
     a.prog += v * dt / L;
     if (!B.sea && wallBlocks(a.f, B, a.from)) { if (a.prog >= WALL_STOP) { a.prog = WALL_STOP; a.atWall = B.id; } continue; } // frenado ante la muralla
     a.atWall = null;
@@ -2670,6 +2719,7 @@ function stepMorale(dt) {
     else d = -0.012 * (hops - 2);             // cuanto más lejos, peor
     if (far > 900 * MS) d -= 0.008 * Math.min(3, (far - 900 * MS) / 300); // muy lejos de la capital
     if (has(a.f, 'intend')) d = d < 0 ? d * 0.7 : d;
+    if (d < 0 && decOn(a.f, 'raciones')) d *= 0.5;
     if (d < 0 && vetLvl(a) >= 5) d *= 0.75; // los veteranos aguantan mejor
     if (d < 0 && a.at !== null && P(a.at).owner !== a.f && P(a.at).owner !== 'neutral' && has(P(a.at).owner, 'u_velo')) d *= 2;
     a.mor = Math.max(0.3, Math.min(1, a.mor + d * dt));
@@ -2810,9 +2860,9 @@ function mergeIdle() {
   if (state.armies.some(a => a.merged)) { state.armies = state.armies.filter(a => !a.merged || count(a.u) > 0); state.mergedFlag = true; }
 }
 // ingresos de todos los reinos en una sola pasada por las provincias (antes una pasada por reino en cada paso)
-// tope de almacén por recurso (Emiliano 2026-12-10): 3.000 + 1.000 por ciudad + 1.000 por nivel de Almacenes; lo que pasa del tope se pierde de a poco (la mitad del exceso por hora)
-const STORE_BASE = 3000, STORE_PER_CITY = 1000, STORE_PER_LVL = 1000;
-const resCap = f => { if (f === 'umbral' || f === 'neutral') return 1e9; let n = 0, l = 0; for (const p of state.provs) if (p.owner === f && isCity(p)) { n++; l += p.b.almacen || 0; } return STORE_BASE + STORE_PER_CITY * n + STORE_PER_LVL * l; };
+// tope de almacén por recurso (Emiliano 2026-12-22: la mitad que antes, sobraba lugar): 3.000 + 500 por ciudad + 500 por nivel de Almacenes; las partidas empezadas antes siguen con 1.000; lo que pasa del tope se pierde de a poco (la mitad del exceso por hora)
+const STORE_BASE = 3000, storePer = () => state.sto2 ? 500 : 1000;
+const resCap = f => { if (f === 'umbral' || f === 'neutral') return 1e9; let n = 0, l = 0; for (const p of state.provs) if (p.owner === f && isCity(p)) { n++; l += p.b.almacen || 0; } return STORE_BASE + storePer() * (n + l); };
 const resFull = f => { const fs = state.factions[f], c = resCap(f); let m = 0; for (const k of RES) m = Math.max(m, fs.res[k] / c); return m; };
 function incomeAll() {
   const out = {}, pi0 = paceOf().inc, pi = {}; for (const f of FIDS) pi[f] = pi0 * difAI(f).inc; // la dificultad también cambia lo que producen las IA (no se aplicaba)
@@ -2822,6 +2872,7 @@ function incomeAll() {
   return out;
 }
 function stepEconomy(dt) {
+  stepDecrees();
   if (state.god && state.god.fast && !NET && typeof godCan === 'function' && godCan()) godFast();
   const INC = incomeAll();
   for (const f of FIDS) {
@@ -2840,7 +2891,7 @@ function stepEconomy(dt) {
     if (p.roadAt && p.roadAt <= state.time) { p.roadAt = 0; if (isHuman(p.owner)) addLog(`${_t("Caminos terminados en ")}${p.name}${_t(": ya está unida a tu red.")}`, 'good', p.owner); }
     const q = p.queue[0]; if (!q || p.owner === 'neutral') continue;
     if (p.roadAt > state.time) continue; // primero los caminos
-    q.left -= dt * popSpeed(p);
+    q.left -= dt * popSpeed(p) * (decOn(p.owner, q.kind === 'unit' ? 'fiesta' : 'jornales') ? 1.25 : 1);
     if (q.left <= 0) {
       if (q.kind === 'unit') {
         const lim = armySize(p.owner);
@@ -3619,6 +3670,7 @@ function aiThink(f) {
   const P_ = persOf(f), d = day();
   aiTrade(f);
   if (f !== 'umbral' || Math.random() < 0.4) aiBuild(f, fs, mine);
+  aiDecree(f, mine);
   // ejército deseado: crece con los días y con la amenaza de los vecinos
   let threat = 0; for (const g of FIDS) if (g !== f && state.factions[g].alive && hostile(f, g) && borders(f, g)) threat = Math.max(threat, strength(g));
   const want = (40 + d * 14 + mine.length * 3) * P_.ejer + threat * 0.7;
@@ -4225,6 +4277,8 @@ function runCmd(f, c) {
     case 'prop': return !!F[c.t] && c.t !== f && playerPropose(c.t, c.kind, f);
     case 'ans': { const i = state.proposals.findIndex(p => p.from === c.from && (p.to || state.player) === f && p.kind === c.kind); if (i < 0) return false; answerProposal(i, !!c.y, f); return true; }
     case 'tech': return startResearch(f, c.t);
+    case 'dec': return decree(f, c.t);
+    case 'deca': { if (!DECREE[c.t]) return false; (state.factions[f].decA || (state.factions[f].decA = {}))[c.t] = c.on ? 1 : 0; return true; }
     case 'trade': return trade(f, c.from, c.to, c.n);
     case 'cap': {
       if (!state.capWait || !state.capWait.includes(f)) return false;
@@ -9261,7 +9315,7 @@ const TIPS = {
   guerra: g => `${_t("Estás en guerra con ")}${F[g].name}${_t(". En Reinos puedes buscar aliados o, más adelante, proponer la paz.")}`,
   hambre: () => _t('Te queda grano para menos de un día y tus tropas comen cada hora. Sube la producción o compra grano en el mercado.'),
   umbral: () => _t('La Hueste de Umbral está en tu frontera. No negocia, y si llega al 35 % del mapa pierden todos los reinos.'),
-  lleno: () => _t('Tu almacén está lleno y lo que sobra se pierde. Gasta en obras y tropas o construye Almacenes.'),
+  lleno: () => _t('Tu almacén está lleno y lo que sobra se pierde. Gasta en obras, tropas o decretos (en Mercado), o construye Almacenes.'),
 };
 let TIP_T = -1, TIP_SEEN = null;
 function tipsCheck() {
@@ -9311,7 +9365,7 @@ const unitsTxt = u => UT.filter(k => u[k] >= 0.5).map(k => Math.ceil(u[k]) + ' '
 function etaOf(a) {
   if (a.at !== null && !a.path.length) return 0;
   const prep = a.emb ? a.emb.left : 0;
-  const leg = (A, B) => A.sea || B.sea ? MARCH * seaSpeed(a) : MARCH * armySpeed(a) * terSpd(a, B) * (B.trait === 'pantano' ? 0.7 : 1) * (has(a.f, 'caminos') ? 1.25 : 1) * (has(a.f, 'u_send') ? (B.terrain === 'bosque' ? 1.5 : 1.25) : 1) * (onRoad(A.id, B.id) ? ROAD_SPD : 1);
+  const leg = (A, B) => A.sea || B.sea ? MARCH * seaSpeed(a) : MARCH * armySpeed(a) * terSpd(a, B) * (B.trait === 'pantano' ? 0.7 : 1) * (has(a.f, 'caminos') ? 1.25 : 1) * (decOn(a.f, 'raciones') ? 1.2 : 1) * (has(a.f, 'u_send') ? (B.terrain === 'bosque' ? 1.5 : 1.25) : 1) * (onRoad(A.id, B.id) ? ROAD_SPD : 1);
   let pts = [], h = 0;
   if (a.at === null) { const A = P(a.from), B = P(a.to); h += pdist(A, B) * (1 - a.prog) / leg(A, B); pts = [a.to, ...a.path]; } else pts = [a.at, ...a.path];
   for (let i = 0; i < pts.length - 1; i++) { const A = P(pts[i]), B = P(pts[i + 1]); h += pdist(A, B) / leg(A, B); }
@@ -9325,7 +9379,7 @@ function renderBar() {
   const troops = Math.round(state.armies.filter(a => a.f === me).reduce((s, a) => s + count(a.u), 0));
   const tile = (art, lbl, val, inc, tip, c) => `<div class="rt" title="${tip}" style="--c:${c}">${RESIMG[art] ? `<span class="art med"><img src="${RESIMG[art]}" alt=""></span>` : `<span class="art med svg"><svg><use href="#a-${art}"/></svg></span>`}<span class="lbl">${lbl}</span><span class="val">${val}${typeof inc === 'string' ? `<i>${inc}</i>` : inc === null ? '' : `<i class="${inc < 0 ? 'neg' : ''}">${inc >= 0 ? '+' : ''}${Math.round(inc * 4)}${_t("/día</i>")}`}</span></div>`;
   const RORD = ['oro', 'grano', 'madera', 'hierro', 'piedra'];
-  const rcap = resCap(me), resHtml = RORD.map(k => tile(k, RES_N[k], Math.floor(fs.res[k]), fs.res[k] >= rcap - 1 ? 'lleno' : inc[k], `${RES_N[k]}: ${inc[k] >= 0 ? '+' : ''}${Math.round(inc[k] * 4)}${_t(" por día. Almacén: ")}${Math.floor(fs.res[k])}${_t(" de ")}${rcap}${_t(" (3.000 + 1.000 por ciudad + 1.000 por nivel de Almacenes); lo que sobra se pierde.")}`, RES_C[k])).join('') + tile('tropas', _t('Tropas'), `${troops}/${troopCap(me)}`, `${armiesOf(me)}/${armyCap(me)}${_t(" ejérc.")}`, `${_t("Tropas de todo el reino: ")}${troops}${_t(" de ")}${troopCap(me)}${has(me, 'mando') ? '' : _t(' (+25 con Estado mayor)')}${_t("; +5 por ciudad aparte de la capital; +10 por cada capital conquistada, -10 si pierdes la tuya")}${capBonus(me) ? `${_t(" (ahora ")}${capBonus(me) > 0 ? '+' : ''}${capBonus(me)})` : ''}${_t(". Ejércitos: ")}${armiesOf(me)}${_t(" de ")}${armyCap(me)}${_t(" (5 + 2 por ciudad).")}`, '#b0453a');
+  const rcap = resCap(me), resHtml = RORD.map(k => tile(k, RES_N[k], Math.floor(fs.res[k]), fs.res[k] >= rcap - 1 ? 'lleno' : inc[k], `${RES_N[k]}: ${inc[k] >= 0 ? '+' : ''}${Math.round(inc[k] * 4)}${_t(" por día. Almacén: ")}${Math.floor(fs.res[k])}${_t(" de ")}${rcap}${_t(" (sube con cada ciudad y cada nivel de Almacenes); lo que sobra se pierde.")}`, RES_C[k])).join('') + tile('tropas', _t('Tropas'), `${troops}/${troopCap(me)}`, `${armiesOf(me)}/${armyCap(me)}${_t(" ejérc.")}`, `${_t("Tropas de todo el reino: ")}${troops}${_t(" de ")}${troopCap(me)}${has(me, 'mando') ? '' : _t(' (+25 con Estado mayor)')}${_t("; +5 por ciudad aparte de la capital; +10 por cada capital conquistada, -10 si pierdes la tuya")}${capBonus(me) ? `${_t(" (ahora ")}${capBonus(me) > 0 ? '+' : ''}${capBonus(me)})` : ''}${_t(". Ejércitos: ")}${armiesOf(me)}${_t(" de ")}${armyCap(me)}${_t(" (5 + 2 por ciudad).")}`, '#b0453a');
   const resEl = document.getElementById('res'); if (resEl.__h !== resHtml) { resEl.__h = resHtml; resEl.innerHTML = resHtml; }
   const d = Math.floor(state.time / 24) + 1, h = Math.floor(state.time % 24);
   document.getElementById('clock').innerHTML = `${_t("<b>Día ")}${d}</b><span>${String(h).padStart(2, '0')}:00 · ${h >= 6 && h < 20 ? _t('día') : _t('noche')}</span>`;
@@ -9444,7 +9498,7 @@ function bldFx(p, k) { // filas [qué, ahora, después]
   if (k === 'establo') rows.unshift(lv ? [_t('Tiempo de caballería'), t10(lv, 1), t10(nx, 1)] : [_t('Desbloquea'), '—', _t('Caballería')]);
   if (k === 'hospital') rows.unshift(lv ? [_t('Tiempo de clérigos'), t10(lv, 1), t10(nx, 1)] : [_t('Desbloquea'), '—', _t('Clérigos')]);
   if (k === 'puerto') rows.unshift(lv === 0 ? [_t('Desbloquea'), '—', _t('Transportes y galeras')] : lv === 1 ? [_t('Desbloquea'), '—', _t('Carracas')] : [_t('Tiempo de barcos'), t10(lv, 2), t10(nx, 2)]);
-  if (k === 'almacen') { const c = resCap(me); rows.unshift([_t('Capacidad de cada recurso'), fN(c, 0), fN(c + STORE_PER_LVL, 0)]); }
+  if (k === 'almacen') { const c = resCap(me); rows.unshift([_t('Capacidad de cada recurso'), fN(c, 0), fN(c + storePer(), 0)]); }
   if (k === 'atalaya') rows.unshift([_t('Visión con niebla'), `${p.capital ? 2 : 1}${_t(" prov.")}`, `${ATALAYA_R}${_t(" prov.")}`]);
   if (k === 'supermuro') rows.unshift([_t('Defensa extra'), '—', '+60 %'], [_t('Duración del asedio'), '×' + fN(siegeBase(p)), '×' + fN(siegeBase(p) * 2)]);
   if (k === 'supercuartel') rows.unshift([_t('Desbloquea'), '—', U.gua.n]);
@@ -9861,7 +9915,7 @@ function renderDrawer() {
   document.querySelectorAll('#rail button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   drawer.hidden = !tab; document.body.classList.toggle('dopen', !!tab); if (!tab) document.body.classList.remove('tfull');
   if (!tab) return;
-  const titles = { provincias: _t('Tus provincias'), ranking: _t('Ranking y victoria'), investigacion: _t('Investigación'), reinos: _t('Reinos del Pacto'), mercado: _t('Mercado de Puerto Salén'), cronica: _t('Crónica'), ejercitos: _t('Tus ejércitos'), ayuda: _t('Cómo jugar'), opciones: _t('Perfil y opciones') };
+  const titles = { provincias: _t('Tus provincias'), ranking: _t('Ranking y victoria'), investigacion: _t('Investigación'), reinos: _t('Reinos del Pacto'), mercado: _t('Mercado y decretos'), cronica: _t('Crónica'), ejercitos: _t('Tus ejércitos'), ayuda: _t('Cómo jugar'), opciones: _t('Perfil y opciones') };
   document.getElementById('drawerTitle').textContent = titles[tab];
   const keepTop = drawerBody.dataset.tab === tab ? drawerBody.scrollTop : 0; drawerBody.dataset.tab = tab;
   document.body.classList.toggle('tfull', tab === 'investigacion');
@@ -9970,14 +10024,26 @@ function realmsHtml() {
 let mFrom = 'oro', mTo = 'grano', mAmt = 0;
 const mRate = () => has(state.player, 'u_banc') ? 1 : has(state.player, 'banca') ? 2 : TRADE;
 function mktMax() { const r = state.factions[state.player].res, k = mRate(); return mFrom === mTo ? 0 : Math.floor(Math.floor(r[mFrom]) / k) * k; }
-function mktLbl(n) { const k = mRate(); return `${_t("Dar <b>")}${n}</b> ${RES_N[mFrom].toLowerCase()} → recibir <b>${n / k}</b> ${RES_N[mTo].toLowerCase()}`; }
+function mktLbl(n) { const k = mRate(); return `${_t("Dar <b>")}${n}</b> ${RES_N[mFrom].toLowerCase()}${_t(' → recibir ')}<b>${n / k}</b> ${RES_N[mTo].toLowerCase()}`; }
+const DEC_ICO = { fiesta: 'grano', raciones: 'banner', jornales: 'hammer', soldada: 'atk' };
+function decreesHtml() {
+  const me = state.player, fs = state.factions[me];
+  return `<p class="hint">${_t('Cada decreto dura ')}${fmtH(DEC_H)}${_t(' y cuesta más cuanto más grande es tu reino.')}</p>${Object.keys(DECREE).map(k => {
+    const D = DECREE[k], on = decOn(me, k), c = decCost(me, k), can = decLeft(me, k) <= DEC_RENEW, ok = can && afford(fs.res, c), rep = !!(fs.decA && fs.decA[k]);
+    return `<div class="decr${on ? ' on' : ''}"><span class="decic">${ico(DEC_ICO[k])}</span><div class="decin"><b>${D.n}</b>${on ? `<span class="pill">${_t('quedan ')}${fmtH(decLeft(me, k))}</span>` : ''}<p>${D.d}.</p>
+      <div class="btns"><button class="gbtn${ok ? ' gold' : ''}" data-act="dec" data-k="${k}" ${ok ? '' : 'disabled'} title="${can ? ok ? '' : _t('Faltan recursos') : _t('Ya está en vigor: se puede renovar el último día')}">${on ? _t('Renovar') : _t('Proclamar')} ${costHtml(c, fs.res)}</button><label class="decau"><input type="checkbox" data-act="deca" data-k="${k}" ${rep ? 'checked' : ''}> ${_t('Renovar solo')}</label></div></div></div>`;
+  }).join('')}`;
+}
+let mktTab = 'mercado';
 function marketHtml() {
   const r = state.factions[state.player].res, k = mRate(), max = mktMax();
   const pick = (name, cur) => `<div class="mpick">${RES.map(k => `<button class="mres ${k === cur ? 'on' : ''}" data-act="mpick" data-w="${name}" data-k="${k}" style="--c:${RES_C[k]}">${ico(k)}<b>${Math.floor(r[k])}</b><span>${RES_N[k]}</span></button>`).join('')}</div>`;
   mAmt = Math.max(0, Math.min(max, mAmt - mAmt % k)); if (!mAmt && max) mAmt = Math.min(max, k * 10);
   const off = max < k;
-  return `${_t("<p class=\"hint\">Los mercaderes cambian ")}${k}${_t(" de un recurso por 1 de otro.</p>\n  <h4>Entregas</h4>")}${pick('from', mFrom)}${_t("<h4>Recibes</h4>")}${pick('to', mTo)}
-  <div class="btns col">${[15, 30, 60].map(n => `<button class="gbtn gold" data-act="trade" data-n="${n}" ${mFrom === mTo || r[mFrom] < n ? 'disabled' : ''}${_t(">Dar ")}${n} ${RES_N[mFrom].toLowerCase()} → recibir ${Math.floor(n / k)} ${RES_N[mTo].toLowerCase()}</button>`).join('')}${_t("</div>\n  <h4>Otra cantidad</h4><div class=\"mslide")}${off ? ' off' : ''}">
+  const tabs = `<div class="pfilters">${[['mercado', _t('Mercado')], ['decretos', _t('Decretos')]].map(([k, n]) => `<button class="gbtn${mktTab === k ? ' gold' : ''}" data-act="mkttab" data-k="${k}">${n}</button>`).join('')}</div>`;
+  if (mktTab === 'decretos') return tabs + decreesHtml();
+  return `${tabs}${_t("<p class=\"hint\">Los mercaderes cambian ")}${k}${_t(" de un recurso por 1 de otro.</p>\n  <h4>Entregas</h4>")}${pick('from', mFrom)}${_t("<h4>Recibes</h4>")}${pick('to', mTo)}
+  <div class="btns col">${[15, 30, 60].map(n => `<button class="gbtn gold" data-act="trade" data-n="${n}" ${mFrom === mTo || r[mFrom] < n ? 'disabled' : ''}${_t(">Dar ")}${n} ${RES_N[mFrom].toLowerCase()}${_t(' → recibir ')}${Math.floor(n / k)} ${RES_N[mTo].toLowerCase()}</button>`).join('')}${_t("</div>\n  <h4>Otra cantidad</h4><div class=\"mslide")}${off ? ' off' : ''}">
   <div class="mrow"><button class="gbtn mstep" data-act="mstep" data-d="-1" ${off ? 'disabled' : ''} aria-label="Menos">−</button>
   <input type="range" id="mAmt" min="${k}" max="${Math.max(k, max)}" step="${k}" value="${Math.max(k, mAmt)}" style="--p:${max > k ? (mAmt - k) / (max - k) * 100 : 100}%" ${off ? 'disabled' : ''}${_t(" aria-label=\"Cantidad a entregar\">\n  <button class=\"gbtn mstep\" data-act=\"mstep\" data-d=\"1\" ")}${off ? 'disabled' : ''}${_t(" aria-label=\"Más\">+</button></div>\n  <div class=\"mrow mq\">")}${[25, 50, 100].map(p => `<button class="gbtn" data-act="mpct" data-p="${p}" ${off ? 'disabled' : ''}>${p === 100 ? _t('Todo') : p + ' %'}</button>`).join('')}</div>
   <button class="gbtn gold mgo" data-act="trade" data-n="${mAmt}" id="mGo" ${off ? 'disabled' : ''}>${off ? `${_t("No tienes suficiente ")}${RES_N[mFrom].toLowerCase()}` : mktLbl(mAmt)}</button></div>`;
@@ -10032,7 +10098,7 @@ document.addEventListener('click', ev => {
   if (act === 'rename' && a) { const h = b.closest('h2'); if (!h || h.querySelector('input')) return; const inp = document.createElement('input'); inp.className = 'aninp'; inp.maxLength = 32; inp.value = armyName(a); h.innerHTML = ''; h.appendChild(inp); inp.focus(); inp.select();
     let done = false; const fin = ok => { if (done) return; done = true; inp.classList.remove('aninp'); if (ok && inp.value.trim() && inp.value.trim() !== a.name) cmd({ k: 'rename', a: a.id, n: inp.value }); renderPanel(); };
     inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') fin(true); if (e.key === 'Escape') fin(false); }); inp.addEventListener('blur', () => fin(true)); return; }
-  SND.play(act === 'rec' ? 'recruit' : act === 'build' || act === 'eng' ? 'build' : act === 'tech' ? 'research' : act === 'trade' ? 'coin' : act === 'war' || act === 'warmove' ? 'war' : act === 'selarmy' ? 'select' : 'click');
+  SND.play(act === 'rec' ? 'recruit' : act === 'build' || act === 'eng' ? 'build' : act === 'tech' ? 'research' : act === 'trade' || act === 'dec' ? 'coin' : act === 'war' || act === 'warmove' ? 'war' : act === 'selarmy' ? 'select' : 'click');
   if (act === 'rec') cmd({ k: 'rec', p: bp.id, t: b.dataset.t, n: +b.dataset.n });
   if (act === 'build') cmd({ k: 'build', p: bp.id, b: b.dataset.k });
   if (act === 'unq') cmd({ k: 'unq', p: bp.id, i: +b.dataset.i });
@@ -10066,6 +10132,9 @@ document.addEventListener('click', ev => {
   if (act === 'mstep') { mktSet(mAmt + (+b.dataset.d) * mRate() * (mktMax() >= mRate() * 200 ? 10 : mktMax() >= mRate() * 40 ? 5 : 1)); return; }
   if (act === 'mpct') { mktSet(mktMax() * (+b.dataset.p) / 100); return; }
   if (act === 'tech') { if (cmd({ k: 'tech', t: b.dataset.k })) toast(`${_t("Tus eruditos empiezan a estudiar ")}${TECH[b.dataset.k].n}.`, 'me'); }
+  if (act === 'mkttab') mktTab = b.dataset.k;
+  if (act === 'dec') { if (cmd({ k: 'dec', t: b.dataset.k })) toast(`${_t('Decreto proclamado: ')}${DECREE[b.dataset.k].n}.`, 'me'); }
+  if (act === 'deca') cmd({ k: 'deca', t: b.dataset.k, on: b.checked });
   if (act === 'trade') { const got = cmd({ k: 'trade', from: mFrom, to: mTo, n: +b.dataset.n }); if (got) toast(`${_t("Cambias ")}${+b.dataset.n}${_t(" de ")}${RES_N[mFrom].toLowerCase()}${_t(" por ")}${got}${_t(" de ")}${RES_N[mTo].toLowerCase()}${_t(" en el mercado.")}`, 'me'); }
   renderPanel(); renderBar(); renderLog();
 });
