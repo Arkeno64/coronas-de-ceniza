@@ -719,6 +719,15 @@ img.bimg{border-radius:50%;object-fit:cover;filter:drop-shadow(0 2px 3px rgba(0,
 @media (max-width:760px){.cmds.wk{min-width:0;flex:none;width:100%}.cwork{max-height:none}.cwgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.wcard{min-height:58px}.wimg,.wimg img.bimg,.wimg .uart{width:42px;height:42px}.cwbody{max-height:34vh}}
 .wst{display:inline-flex;align-items:center;gap:2px}.wst .ic{width:11px;height:11px;color:#c9b48a}
 #sel:has(.cmds.wk) .portrait{width:72px}
+/* escena de la provincia (bioma, recurso, ciudad o capital) con el emblema de su casa */
+.portrait.scene,#sel:has(.cmds.wk) .portrait.scene{width:116px}
+.portrait.scene{overflow:hidden;justify-content:space-between;padding:10px 6px 9px;gap:0;background:color-mix(in srgb,var(--fc) 45%,#17110b)}
+.portrait.scene::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 2px var(--gold-dim),inset 0 0 14px rgba(0,0,0,.55);background:linear-gradient(180deg,transparent 58%,rgba(14,9,5,.72) 80%,rgba(14,9,5,.94))}
+.portrait.scene .scbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 45%}
+.portrait.scene .scres{position:absolute;z-index:1;left:50%;bottom:34px;width:84px;height:62px;transform:translateX(-50%);object-fit:contain;object-position:50% 100%;filter:drop-shadow(0 2px 3px rgba(0,0,0,.65))}
+.portrait.scene .scemb{position:relative;z-index:1;width:46px;height:50px;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(0,0,0,.75))}
+.portrait.scene .shield.scemb{width:34px;height:42px}
+.portrait.scene .plabel{position:relative;z-index:1;margin-top:auto;max-width:104px;font-size:17px;text-shadow:0 1px 2px #000,0 0 6px #000}
 .chtabs{display:flex;gap:6px;margin:0 0 10px}.chtabs button{flex:1;padding:7px 8px;border-radius:6px;border:1px solid rgba(212,169,90,.35);background:rgba(30,24,18,.6);color:var(--parch,#e9dcbc);font:600 13px var(--f-title,serif);cursor:pointer}.chtabs button.on{background:linear-gradient(180deg,#e8c06a,#a07a3c);color:#24190e;border-color:#e8c06a}
 .saga{background:linear-gradient(180deg,#efe2bf,#e2cf9f);color:#2c1f12;border-radius:6px;padding:14px 16px 10px;box-shadow:inset 0 0 30px rgba(120,80,30,.35),0 2px 8px rgba(0,0,0,.4);font-family:'IM Fell English',Georgia,serif}
 .saga .sg-h{display:flex;gap:10px;align-items:center;border-bottom:1px solid rgba(90,60,30,.35);padding-bottom:8px;margin-bottom:10px}.saga h3{margin:0;font:700 18px 'IM Fell English SC',Georgia,serif;color:#3a2412}.saga .sg-h p{margin:2px 0 0;font-size:13px;font-style:italic;color:#5a3d20}
@@ -2007,6 +2016,16 @@ function wonderBlock(p, k) {
 const BLD_COST_X = 3, BLD_TIME_X = 1.6;
 for (const k in BLD) { const b = BLD[k], c0 = b.cost, t0 = b.time; b.cost = l => { const c = c0(l); for (const r in c) c[r] = Math.round(c[r] * BLD_COST_X / 5) * 5; return c; }; b.time = l => t0(l) * BLD_TIME_X; }
 const isCity = p => p.city || p.capital;
+// cuadro de la provincia en el panel: img/prov/<bioma>-<campo|ciudad|capital>.webp, el yacimiento encima (img/prov/r-<recurso>.webp) y el emblema de la casa
+const SCENE_TER = ['llanura', 'bosque', 'montana', 'colina', 'costa', 'ceniza', 'nieve', 'arrecife'];
+function sceneHtml(p) {
+  const f = p.owner, dep = DEPOSITS[p.id], kind = p.capital ? 'capital' : isCity(p) ? 'ciudad' : 'campo';
+  const bg = SCENE_TER.includes(p.terrain) ? `<img class="scbg" src="img/prov/${p.terrain}-${kind}.webp" alt="" onerror="this.remove()" draggable="false">` : '';
+  const res = dep ? `<img class="scres" src="img/prov/r-${dep}.webp" alt="" title="${esc(DEP_N[dep])}" onerror="this.remove()" draggable="false">` : '';
+  const sh = f !== 'neutral' && typeof MENUIMG !== 'undefined' && MENUIMG['sh-' + (F[f].pid || f)];
+  const emb = f === 'neutral' ? '' : sh ? `<img class="scemb" src="${sh}" alt="" title="${esc(F[f].name)}" draggable="false">` : `<span class="shield scemb" title="${esc(F[f].name)}" style="background:${rgb(f)}">${embSvg(f)}</span>`;
+  return `<div class="portrait scene" style="--fc:${rgb(f)}">${bg}${res}${emb}<span class="plabel">${f === 'neutral' ? _t('Neutral') : esc(F[f].name.split(' ').pop())}</span></div>`;
+}
 // súper obras: solo en la capital propia con al menos 4 provincias tuyas alrededor; supercuartel y superastillero se excluyen
 const capRing = p => GEO.adj[p.id].filter(n => n < NL && P(n).owner === p.owner).length;
 function superBlock(p, k) {
@@ -9779,7 +9798,7 @@ function renderSel() {
   } else if (selProv >= 0) {
     const p = P(selProv), mine = p.owner === me, pr = provProd(p), dep = DEPOSITS[p.id];
     if (!known(p.id)) { selEl.innerHTML = `<div class="portrait" style="--fc:#3a3026">${ico('help', 'big')}${_t("<span class=\"plabel\">?</span></div><div class=\"sinfo\"><div class=\"ttl\"><h2>Tierra sin explorar</h2><p>Nadie de tu reino ha llegado hasta aquí. Envía un ejército cerca o construye una atalaya para descubrirla.</p></div></div><div class=\"cmds\"></div>")}`; selEl.dataset.k = 'u' + p.id; return; }
-    portrait = `<div class="portrait terr t-${p.terrain}" style="--fc:${rgb(p.owner)}">${ico(p.capital ? 'castle' : 't-' + p.terrain, 'big')}<span class="plabel">${p.owner === 'neutral' ? _t('Neutral') : esc(F[p.owner].name.split(' ').pop())}</span></div>`;
+    portrait = sceneHtml(p);
     const here = armiesAt(p.id).filter(seeArmy);
     const nav = navList();
     info = `<div class="ttl"><h2 class="pnav">${nav.length > 1 ? `<button class="navbtn" data-act="pnav" data-d="-1" title="Provincia anterior (←)">‹</button>` : ''}<span>${esc(p.name)}</span>${nav.length > 1 ? `<button class="navbtn" data-act="pnav" data-d="1" title="Provincia siguiente (→)">›</button><small class="navn">${nav.indexOf(p) >= 0 ? nav.indexOf(p) + 1 + ' / ' + nav.length : nav.length + _t(' tuyas')}</small>` : ''}</h2><p>${TER[p.terrain].n}${ashNote(p)}${snowNote(p)}${regOf(p.id) >= 0 ? ' · ' + esc(cap1(state.regs.names[regOf(p.id)])) : ''}${p.capital ? _t(' · capital') : p.city ? _t(' · ciudad') : ''}${p.roadAt > state.time ? `${_t(" · <b style=\"color:#e8c06a\">caminos en ")}${fmtH(p.roadAt - state.time)}</b>` : ''}${p.ruin ? _t(' · ruinas del Pacto') : ''}${dep ? ' · ' + DEP_N[dep] : ''}${p.trait ? ` · <b style="color:${TRAIT_COL(p.trait)}" title="${esc(TRAITS[p.trait].d)}">${esc(TRAITS[p.trait].n)}</b> (${esc(TRAITS[p.trait].d)})` : ''}${p.coast ? _t(' · costa') : ''}${p.siege ? `${_t(" · <b class=\"warn\">asediada por ")}${esc(fname(p.siege.f))}${_t(", cae en ")}${fmtH(p.siege.left / (p.siege.r || 1))}</b>${p.siege.eng ? ` · ${p.siege.eng}${_t(" máquinas")}` : ''}${p.siege.sup === 'lejos' ? _t(' · suministro lejano') : p.siege.sup === 'hambre' ? _t(' · sin grano') : ''}` : ''}</p></div>
