@@ -1588,7 +1588,7 @@ window.I18N_DICT = {
 "Completa el tutorial": ["Complete the tutorial", "Complete o tutorial"],
 "Primera victoria": ["First victory", "Primeira vitória"],
 "Gana una partida": ["Win a game", "Vença uma partida"],
-"Escaramuzero": ["Skirmisher", "Escaramuceiro"],
+"Escaramuzador": ["Skirmisher", "Escaramuceiro"],
 "Gana una escaramuza": ["Win a skirmish", "Vença uma escaramuça"],
 "Retador": ["Challenger", "Desafiante"],
 "Termina un desafío del día": ["Finish a daily challenge", "Termine um desafio do dia"],
