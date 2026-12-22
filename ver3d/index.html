@@ -4043,7 +4043,7 @@ function provProd(p) {
     if (has(f, 'u_banc')) out.oro *= 1.4;
     if (p.terrain === 'bosque' && has(f, 'u_hapo')) { out.grano *= 1.3; out.oro *= 1.3; }
     if (has(f, 'u_ceru')) { out.oro *= 1.2; if (p.terrain === 'llanura') out.grano *= 1.2; }
-    if (p.coast && has(f, 'u_tipe')) out.oro += 0.5;
+    if ((p.coast || p.terrain === 'arrecife') && has(f, 'u_tipe')) out.oro += 0.5;
     if ((p.terrain === 'montana' || p.terrain === 'nieve') && has(f, 'u_gisa')) { out.piedra *= 1.5; out.hierro *= 1.5; }
   }
   if (p.siege) for (const k in out) out[k] *= 0.5;
@@ -4332,14 +4332,24 @@ const TECH = {
   u_haen:   { n: _t('Encantamiento'), br: 'uni', pb: 'hada', tier: 3, reqN: 5, cost: { oro: 180, madera: 80 }, t: 48, d: _t('Al empezar cada batalla, los ejércitos enemigos pierden 25 puntos de moral') },
   u_ceru:   { n: _t('Rutas de la Estepa'), br: 'uni', pb: 'centauro', tier: 1, cost: { oro: 50, grano: 40 }, t: 20, d: _t('+20 % de oro, y +20 % de grano en llanuras') },
   u_ceest:  { n: _t('Estampida'), br: 'uni', pb: 'centauro', tier: 3, reqN: 5, cost: { oro: 180, hierro: 80 }, t: 48, d: _t('Caballería, arqueros a caballo y caballeros +3 de ataque') },
-  u_tipe:   { n: _t('Perlas de Nerath'), br: 'uni', pb: 'triton', tier: 1, cost: { oro: 40, madera: 40 }, t: 20, d: _t('+2 de oro por día en cada provincia costera tuya') },
-  u_timar:  { n: _t('Marea Alta'), br: 'uni', pb: 'triton', tier: 3, reqN: 5, cost: { oro: 180, piedra: 80 }, t: 48, d: _t('Tus provincias costeras defienden un 40 % más') },
+  u_tipe:   { n: _t('Perlas de Nerath'), br: 'uni', pb: 'triton', tier: 1, cost: { oro: 40, madera: 40 }, t: 20, d: _t('+2 de oro por día en cada provincia costera o de arrecife tuya') },
+  u_timar:  { n: _t('Marea Alta'), br: 'uni', pb: 'triton', tier: 3, reqN: 5, cost: { oro: 180, piedra: 80 }, t: 48, d: _t('Tus arrecifes y provincias costeras defienden un 40 % más') },
   u_gisa:   { n: _t('Sangre Helada'), br: 'uni', pb: 'gigante', tier: 1, cost: { oro: 50, hierro: 30 }, t: 20, d: _t('+50 % de piedra y hierro en tus montañas y tierras heladas') },
   u_giav:   { n: _t('Avalancha'), br: 'uni', pb: 'gigante', tier: 3, reqN: 5, cost: { oro: 170, piedra: 100 }, t: 48, d: _t('Asedios el doble de rápidos y tus ejércitos dejan de marchar más lento') },
   u_ecli:   { n: _t('Eclipse'), br: 'uni', only: 'umbral', tier: 3, reqN: 5, cost: { oro: 160, hierro: 80 }, t: 48, d: _t('Todas tus tropas +20 % de ataque y defensa') },
   mando:    { n: _t('Estado mayor'), br: 'log', tier: 3, req: ['intend'], cost: { oro: 120, grano: 60 }, t: 40, d: _t('Tu reino puede tener hasta 100 tropas en total (en vez de 75)') },
   levas:    { n: _t('Levas reales'), br: 'log', tier: 3, req: ['intend', 'naves'], cost: { oro: 130, grano: 80 }, t: 40, d: _t('Reclutamiento un 40 % más rápido') },
 };
+// los tritones leen el árbol a su manera (Emiliano 2026-12-22): ya nadan sin barcos, así que Embarque pasa a ser pelear en el agua, y las de tierra firme tienen su versión marina
+const TRITON_TECH = {
+  arado:    { n: _t('Huertos de algas'), d: TECH.arado.d },
+  aserr:    { n: _t('Maderas de naufragio'), d: TECH.aserr.d },
+  herr:     { n: _t('Arneses de hipocampo'), d: TECH.herr.d },
+  naves:    { n: _t('Corrientes marinas'), d: _t('Tus tropas nadan un 20 % más rápido, tus barcos también, y galeras +2 de ataque. Abre astillero nivel 3 a 5') },
+  embarque: { n: _t('Guerra bajo las olas'), d: _t('En el mar tus tropas pelean al 60 % de su fuerza en vez del 20 %') },
+};
+const techTx = (f, k) => (f && RACE(f) === 'triton' && TRITON_TECH[k]) || TECH[k];
+for (const k in TRITON_TECH) for (const q of ['n', 'd']) { const base = TECH[k][q]; Object.defineProperty(TECH[k], q, { enumerable: true, get: () => state && state.player && RACE(state.player) === 'triton' ? TRITON_TECH[k][q] : base }); }
 // las investigaciones cuestan caro: mucho oro y una buena parte de otros recursos
 for (const k in TECH) { const T = TECH[k], c = T.cost; for (const r in c) c[r] = Math.round(c[r] * (r === 'oro' ? 7 : 6) / 5) * 5; if (!c.grano) c.grano = 80 * T.tier; }
 // cada investigación terminada encarece las siguientes un 50 %
@@ -4392,12 +4402,12 @@ function techAdvice(f) {
   if (atWar && threat >= 5) { add('picas', 2.6, _t('hay enemigos en tu frontera: lanceros más duros')); add('arco', 2, _t('estás en guerra: más daño a distancia')); add('herr', 1.8, _t('estás en guerra: caballería más letal')); add('veter', 2.4, _t('estás en guerra: todas tus tropas pelean mejor')); }
   if (walls) add('ingen', 2.3, _t('tus vecinos tienen murallas: asedios más cortos'));
   if (building >= 2) add('mamp', 2.2, _t('estás construyendo mucho: obras más rápidas y baratas'));
-  if (coastal && noFront) { add('naves', 3, _t('no tienes frontera por tierra: el mar es tu camino')); add('embarque', 3, _t('sin frontera por tierra, tus tropas podrán cruzar el mar')); }
+  if (coastal && noFront) { add('naves', 3, _t('no tienes frontera por tierra: el mar es tu camino')); RACE(f) === 'triton' ? add('embarque', 2.6, _t('tus tropas nadan, pero en el agua los barcos enemigos les ganan')) : add('embarque', 3, _t('sin frontera por tierra, tus tropas podrán cruzar el mar')); }
   if (mine.length >= 10) add('caminos', 1.8, _t('tu reino es grande: ejércitos más rápidos'));
   // edificios que ya llegaron al nivel que permite tu investigación (solo en la sugerencia al jugador: en la IA alejaba las investigaciones militares y bajaba las batallas ~25 % en el simulador)
   const stuck = {}; if (isHuman(f)) for (const p of mine) for (const b in LVL_TECH) { const t = lvlTech(f, b, bLvl(p, b) + 1); if (t && bLvl(p, b) > 0 && (!BLD[b].city || isCity(p))) stuck[t] = (stuck[t] || 0) + 1; }
   for (const t in stuck) add(t, Math.min(3, 1.5 + 0.3 * stuck[t]), _t('tus edificios ya no pueden subir de nivel sin ella'));
-  for (const k of opts) if (TECH[k].only) add(k, TECH[k].tier === 1 ? 2.2 : 2.8, _t('es la investigación única de tu reino: un beneficio que nadie más tiene'));
+  for (const k of opts) if (TECH[k].only || (TECH[k].pb && isHuman(f))) add(k, TECH[k].tier === 1 ? 2.2 : 2.8, _t('es la investigación única de tu reino: un beneficio que nadie más tiene'));
   if (army > 250) add('intend', 2, _t('tienes un ejército grande: menos mantenimiento'));
   if (army > 200) add('levas', 1.6, _t('reclutas mucho: reclutamiento más rápido'));
   const best = opts.sort((a, b) => sc[b] - sc[a])[0];
@@ -4408,7 +4418,7 @@ function stepResearch(dt) {
     const fs = state.factions[f]; if (!fs.alive) continue;
     for (const sl of ['study', 'study2', 'study3']) { if (!fs[sl]) continue;
     fs[sl].left -= dt * (hasWonder(f, 'biblio') ? 1.35 : 1);
-    if (fs[sl].left <= 0) { const k = fs[sl].k; fs.tech[k] = true; (fs.techT = fs.techT || {})[k] = state.time; fs[sl] = null; if (isHuman(f)) { const nx = techAdvice(f); addLog(`${_t("Investigación terminada: ")}${TECH[k].n}. ${TECH[k].d}.${nx ? `${_t(" Sugerencia: sigue con ")}${TECH[nx.k].n}.` : ''}`, 'good', f); } } }
+    if (fs[sl].left <= 0) { const k = fs[sl].k; fs.tech[k] = true; (fs.techT = fs.techT || {})[k] = state.time; fs[sl] = null; if (isHuman(f)) { const nx = techAdvice(f); addLog(`${_t("Investigación terminada: ")}${techTx(f, k).n}. ${techTx(f, k).d}.${nx ? `${_t(" Sugerencia: sigue con ")}${techTx(f, nx.k).n}.` : ''}`, 'good', f); } } }
     if (!fs.study || (!fs.study2 && fs.study3)) { const L = studies(fs); fs.study = L[0] || null; fs.study2 = L[1] || null; fs.study3 = L[2] || null; }
   }
 }
@@ -4449,12 +4459,12 @@ function statOf(t, stat, f) {
 }
 // en el mar pelean los barcos (las tropas a bordo poco); en tierra, los barcos apenas apoyan
 function power(us, them, stat, f, sea = false) {
-  const tot = them ? count(them) : 0; let p = 0;
+  const tot = them ? count(them) : 0, wet = f && RACE(f) === 'triton' && state && has(f, 'embarque') ? 0.6 : 0.2; let p = 0; // tritones con Guerra bajo las olas
   for (const k of UT) {
     if (!us[k]) continue;
     let m = 1;
     if (tot) m += 0.5 * (them[U[k].strong] || 0) / tot - 0.3 * (them[U[k].weak] || 0) / tot;
-    p += us[k] * statOf(k, stat, f) * m * (sea ? (isShip(k) ? 1 : 0.2) : (isShip(k) ? 0.25 : 1));
+    p += us[k] * statOf(k, stat, f) * m * (sea ? (isShip(k) ? 1 : wet) : (isShip(k) ? 0.25 : 1));
   }
   if (sea && f && state && state.factions[f] && has(f, 'u_levi')) p *= 1.25;
   return p;
@@ -4468,7 +4478,7 @@ function defMult(q, f = q.owner) {
   if (RACE(q.owner) === 'thalyr' && q.terrain === 'bosque') m *= 1.25;
   m *= 1 + (RACE(q.owner) === 'durn' ? 0.27 : RACE(q.owner) === 'hada' ? 0.126 : 0.18) * q.b.muro * (q.b.muro && hasWonder(q.owner, 'bastion') ? 1.25 : 1) * (has(q.owner, 'u_runa') ? 1.5 : 1);
   if (has(q.owner, 'u_velo')) m *= 1.35;
-  if (q.coast && has(q.owner, 'u_timar')) m *= 1.4;
+  if ((q.coast || q.terrain === 'arrecife') && has(q.owner, 'u_timar')) m *= 1.4;
   if (q.b.muro) m *= 1 + 0.1 * wallLinks(q);
   if (q.capital) m *= 1.15 * (capTagOf(q.owner) === 'fortaleza' ? 1.3 : 1);
   if (q.b.supermuro) m *= 1.6;
@@ -5747,8 +5757,8 @@ function aiThink(f) {
     else if (gal < tra / 2 && afford(fs.res, unitCost(f, 'gal', 1))) queueUnit(f, pt, 'gal', 1);
     else if (U.bru && Math.random() < 0.3 && canRecruit(pt, 'bru') && afford(fs.res, unitCost(f, 'bru', 2))) queueUnit(f, pt, 'bru', 2);
   }
-  // el camino al mar: Caminos → Cartas náuticas → Embarque; urgente sin frontera por tierra, y desde el día 10 para todo reino con costa
-  if ((!lf || (d > 10 && Math.random() < 0.5)) && !has(f, 'embarque') && RACE(f) !== 'triton' && canStudy(fs) && mine.some(p => p.coast)) {
+  // el camino al mar: Caminos → Cartas náuticas → Embarque; urgente sin frontera por tierra, y desde el día 10 para todo reino con costa (a los tritones les da Guerra bajo las olas)
+  if ((RACE(f) !== 'triton' && !lf || (d > 10 && Math.random() < 0.5)) && !has(f, 'embarque') && canStudy(fs) && mine.some(p => p.coast)) {
     const k = ['caminos', 'naves', 'embarque'].find(x => techState(f, x) === 'libre'), c = k && techCost(f, k);
     if (k && !busyCat(fs, k) && (Object.keys(c).every(r => fs.res[r] - c[r] >= 40) || autoBuyFor(f, c, 40)) && afford(fs.res, c)) startResearch(f, k);
   }
