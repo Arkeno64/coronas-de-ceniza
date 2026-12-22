@@ -2477,6 +2477,8 @@ window.I18N_DICT = {
 "Instalar el juego": ["Install the game", "Instalar o jogo"],
 "Como app en tu celular o tu compu, con su icono y para jugar sin conexión": ["As an app on your phone or computer, with its own icon and playable offline", "Como app no seu celular ou computador, com ícone próprio e para jogar sem conexão"],
 "Iniciar sesión": ["Sign in", "Entrar"],
+"Crear cuenta / Iniciar sesión": ["Create account / Sign in", "Criar conta / Entrar"],
+"Tu apodo": ["Your nickname", "Seu apelido"],
 "Con Google o con tu correo: guarda partidas y suma al ranking": ["With Google or your email: saves games and counts toward the ranking", "Com Google ou seu e-mail: salva partidas e soma no ranking"],
 "Las cuentas funcionan en valdmora.com": ["Accounts work on valdmora.com", "As contas funcionam em valdmora.com"],
 "</nav>\n    <div id=\"mmGames\" class=\"mmgames\" hidden></div>\n    <p class=\"mmfoot\">Flechas para moverte · Enter para elegir</p></div>\n  <div class=\"mmshields\">": ["</nav>\n    <div id=\"mmGames\" class=\"mmgames\" hidden></div>\n    <p class=\"mmfoot\">Arrows to move · Enter to choose</p></div>\n  <div class=\"mmshields\">", "</nav>\n    <div id=\"mmGames\" class=\"mmgames\" hidden></div>\n    <p class=\"mmfoot\">Setas para mover · Enter para escolher</p></div>\n  <div class=\"mmshields\">"],
