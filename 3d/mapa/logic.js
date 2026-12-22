@@ -688,7 +688,7 @@ function newGame(player, opt, pbs) {
   const pm = {}; for (const pb of pbs || []) if (PUEBLOS[pb]) pm[pb] = pb;
   const out = (opt && opt.outFix) || realmsOut(player, Object.keys(pm), opt && opt.realms); // el desafío del día fija los rivales
   applyPueblos(pm, out);
-  state = { v: 5, seed: WSEED, time: 0, speed: 1, player, opt: { fog: false, hidden: false, ...(opt || {}) }, seen: {}, provs: [], armies: [], factions: {}, rel: {}, log: [], proposals: [], asked: {}, over: null, nextId: 1, pers: null, timers: { ai: {}, dip: 6, spawn: 6, check: 1 } }; state.pers = assignPers();
+  state = { v: 5, sto2: 1, seed: WSEED, time: 0, speed: 1, player, opt: { fog: false, hidden: false, ...(opt || {}) }, seen: {}, provs: [], armies: [], factions: {}, rel: {}, log: [], proposals: [], asked: {}, over: null, nextId: 1, pers: null, timers: { ai: {}, dip: 6, spawn: 6, check: 1 } }; state.pers = assignPers();
   // Umbral despierta de a poco (Emiliano 2026-12-20): si lo maneja la IA, empieza sin tierras; su rincón del mapa queda libre
   const sleep = player !== 'umbral' && !(opt && (opt.umbAwake || opt.esc)); // la escaramuza dura 10 días: ahí Umbral sigue como antes
   if (sleep) state.umb = { wake: UMB_WAKE * 24, woke: false, cap: null, next: 20 };
@@ -909,7 +909,7 @@ const BLD = {
   muro:    { n: _t('Murallas'), max: 5, d: _t('Más defensa y asedios más largos. Dos provincias tuyas vecinas con murallas comparten el muro y resisten más'), cost: l => ({ piedra: 150 + 150 * l, madera: 40 + 30 * l, oro: 30 + 30 * l }), time: l => 20 + 14 * l },
   cuartel: { n: _t('Cuartel'), max: 5, city: true, d: _t('Permite reclutar lanceros y arqueros. Solo en ciudades. Cada nivel extra entrena las tropas de tierra un 10 % más rápido'), cost: l => l ? ({ madera: 30 + 20 * l, piedra: 25 * l, oro: 25 + 20 * l }) : ({ madera: 35, oro: 25 }), time: l => 12 + 8 * l },
   establo: { n: _t('Establos'), max: 5, city: true, need: 'cuartel', d: _t('Permite reclutar caballería. Cada nivel extra entrena la caballería un 10 % más rápido'), cost: l => l ? ({ madera: 35 + 20 * l, piedra: 20 * l, oro: 35 + 20 * l, grano: 25 + 12 * l }) : ({ madera: 40, oro: 35, grano: 25 }), time: l => 16 + 8 * l },
-  almacen: { n: _t('Almacenes'), max: 5, city: true, d: _t('+1.000 de capacidad de cada recurso por nivel. Solo en ciudades'), cost: l => ({ madera: 64 + 40 * l, piedra: 40 + 32 * l, oro: 24 + 24 * l }), time: l => 14 + 10 * l },
+  almacen: { n: _t('Almacenes'), max: 5, city: true, d: _t('Cada nivel sube la capacidad de todos los recursos. Solo en ciudades'), cost: l => ({ madera: 64 + 40 * l, piedra: 40 + 32 * l, oro: 24 + 24 * l }), time: l => 14 + 10 * l },
   atalaya: { n: _t('Atalaya'), max: 1, fog: true, d: _t('Torre de vigía: con niebla de guerra ves a 3 provincias de distancia'), cost: () => ({ madera: 100, piedra: 80, oro: 40 }), time: () => 20 },
   puerto:  { n: _t('Astillero'), max: 5, coast: true, d: _t('Construye barcos: transportes y galeras. Nivel 2: carracas. Desde el nivel 3, cada nivel bota los barcos un 10 % más rápido'), cost: l => ({ madera: 52 + 40 * l, oro: 32 + 26 * l }), time: l => 18 + 10 * l },
   ciudad:  { n: _t('Fundar ciudad'), max: 1, village: true, d: _t('La aldea crece a ciudad: más oro y grano, permite mercado y establos. Necesita 10 mil habitantes'), cost: () => ({ madera: 175, oro: 150, grano: 125, piedra: 75 }), time: () => 36 },
@@ -1111,18 +1111,19 @@ function aiTrade(f) {
 // Gasto repetible para el grano y el oro que sobran: cada decreto dura 5 días y cuesta según la población del reino.
 // fs.dec = { decreto: hora en que termina } · fs.decA = { decreto: 1 } si se renueva solo
 const DECREE = {
-  fiesta:    { n: _t('Fiesta de la cosecha'), res: 'grano', x: 6, d: _t('La población crece el doble de rápido y las tropas se entrenan un 25 % más rápido') },
-  raciones:  { n: _t('Raciones de campaña'), res: 'grano', x: 7, d: _t('Los ejércitos marchan un 20 % más rápido por tierra y pierden la mitad de moral lejos de casa') },
-  jornales:  { n: _t('Jornales dobles'), res: 'oro', x: 6, d: _t('Las obras y las investigaciones avanzan un 25 % más rápido') },
-  soldada:   { n: _t('Paga doble'), res: 'oro', x: 7, d: _t('Tus tropas atacan un 10 % mejor') },
+  fiesta:    { n: _t('Fiesta de la cosecha'), res: 'grano', x: 24, d: _t('La población crece el doble de rápido y las tropas se entrenan un 25 % más rápido') },
+  raciones:  { n: _t('Raciones de campaña'), res: 'grano', x: 28, d: _t('Los ejércitos marchan un 20 % más rápido por tierra y pierden la mitad de moral lejos de casa') },
+  jornales:  { n: _t('Jornales dobles'), res: 'oro', x: 24, d: _t('Las obras y las investigaciones avanzan un 25 % más rápido') },
+  soldada:   { n: _t('Paga doble'), res: 'oro', x: 28, d: _t('Tus tropas atacan un 10 % mejor') },
 };
 const DEC_BIG = 600; // cuanto más grande el reino, más cuesta por habitante: sin esto agrandaban al que ya iba ganando (simulaciones 2026-12-22)
+const DEC_FULL = 0.9; // nunca más que el 90 % del almacén: si no, no se podría juntar
 const DEC_H = 120, DEC_MIN = 15, DEC_RENEW = 24; // 5 días; se cobra como si el reino tuviera al menos 15 mil habitantes; se puede renovar el último día
 const decOn = (f, k) => { const fs = state && state.factions[f]; return !!(fs && fs.dec && fs.dec[k] > state.time); };
 const decLeft = (f, k) => decOn(f, k) ? state.factions[f].dec[k] - state.time : 0;
 function decCost(f, k) {
   let pop = 0; for (const p of state.provs) if (p.owner === f) pop += p.pop ?? popInit(p);
-  const D = DECREE[k]; return { [D.res]: Math.round(D.x * Math.max(DEC_MIN, pop) * (1 + pop / DEC_BIG) * paceOf().inc / 10) * 10 };
+  const D = DECREE[k]; return { [D.res]: Math.round(Math.min(resCap(f) * DEC_FULL, D.x * Math.max(DEC_MIN, pop) * (1 + pop / DEC_BIG) * paceOf().inc) / 10) * 10 };
 }
 function decree(f, k) {
   const fs = state.factions[f]; if (!DECREE[k] || !fs || !fs.alive || (f === 'umbral' && !isHuman(f)) || decLeft(f, k) > DEC_RENEW) return false;
@@ -1149,7 +1150,7 @@ function aiDecree(f, mine) {
   for (const k of war ? ['soldada', 'raciones', 'jornales', 'fiesta'] : ['jornales', 'fiesta']) {
     if (decOn(f, k)) continue;
     if (k === 'jornales' && !state.factions[f].study && !mine.some(p => p.queue.some(q => q.kind === 'build'))) continue;
-    const c = decCost(f, k), r = DECREE[k].res; if (R[r] - c[r] >= DEC_SPARE) decree(f, k);
+    const c = decCost(f, k), r = DECREE[k].res; if (R[r] - c[r] >= Math.min(DEC_SPARE, resCap(f) * 0.08)) decree(f, k);
   }
 }
 
@@ -1218,7 +1219,7 @@ for (const k in TRITON_TECH) for (const q of ['n', 'd']) { const base = TECH[k][
 // las investigaciones cuestan caro: mucho oro y una buena parte de otros recursos
 for (const k in TECH) { const T = TECH[k], c = T.cost; for (const r in c) c[r] = Math.round(c[r] * (r === 'oro' ? 7 : 6) / 5) * 5; if (!c.grano) c.grano = 80 * T.tier; }
 // cada investigación terminada encarece las siguientes un 50 %
-const techCost = (f, k) => { const n = Object.keys((state.factions[f] && state.factions[f].tech) || {}).length, c = {}; for (const r in TECH[k].cost) c[r] = Math.round(TECH[k].cost[r] * (1 + 0.5 * n) / 5) * 5; return c; };
+const techCost = (f, k) => { const n = Object.keys((state.factions[f] && state.factions[f].tech) || {}).length, c = {}; const top = Math.floor(resCap(f) * 0.9 / 5) * 5; for (const r in TECH[k].cost) c[r] = Math.min(top, Math.round(TECH[k].cost[r] * (1 + 0.5 * n) / 5) * 5); return c; }; // nunca más que el almacén: si no, un reino chico no podría juntarlo
 // investigación lenta (Emiliano 2026-12-03): 4 veces más larga, y cada investigación terminada alarga las siguientes un 15 %
 for (const k in TECH) TECH[k].t = Math.round(TECH[k].t * 1.4 * 4);
 const techTime = (f, k) => Math.round(paceOf().t * TECH[k].t * (1 + 0.15 * techN(f)) * (RACE(f) === 'troll' ? 1.2 : RACE(f) === 'gnomo' ? 0.8 : 1));
@@ -1823,9 +1824,9 @@ function mergeIdle() {
   if (state.armies.some(a => a.merged)) { state.armies = state.armies.filter(a => !a.merged || count(a.u) > 0); state.mergedFlag = true; }
 }
 // ingresos de todos los reinos en una sola pasada por las provincias (antes una pasada por reino en cada paso)
-// tope de almacén por recurso (Emiliano 2026-12-10): 3.000 + 1.000 por ciudad + 1.000 por nivel de Almacenes; lo que pasa del tope se pierde de a poco (la mitad del exceso por hora)
-const STORE_BASE = 3000, STORE_PER_CITY = 1000, STORE_PER_LVL = 1000;
-const resCap = f => { if (f === 'umbral' || f === 'neutral') return 1e9; let n = 0, l = 0; for (const p of state.provs) if (p.owner === f && isCity(p)) { n++; l += p.b.almacen || 0; } return STORE_BASE + STORE_PER_CITY * n + STORE_PER_LVL * l; };
+// tope de almacén por recurso (Emiliano 2026-12-22: la mitad que antes, sobraba lugar): 3.000 + 500 por ciudad + 500 por nivel de Almacenes; las partidas empezadas antes siguen con 1.000; lo que pasa del tope se pierde de a poco (la mitad del exceso por hora)
+const STORE_BASE = 3000, storePer = () => state.sto2 ? 500 : 1000;
+const resCap = f => { if (f === 'umbral' || f === 'neutral') return 1e9; let n = 0, l = 0; for (const p of state.provs) if (p.owner === f && isCity(p)) { n++; l += p.b.almacen || 0; } return STORE_BASE + storePer() * (n + l); };
 const resFull = f => { const fs = state.factions[f], c = resCap(f); let m = 0; for (const k of RES) m = Math.max(m, fs.res[k] / c); return m; };
 function incomeAll() {
   const out = {}, pi0 = paceOf().inc, pi = {}; for (const f of FIDS) pi[f] = pi0 * difAI(f).inc; // la dificultad también cambia lo que producen las IA (no se aplicaba)
