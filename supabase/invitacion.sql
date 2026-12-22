@@ -7,7 +7,8 @@ language plpgsql stable security definer set search_path = public as $$
 declare since timestamptz := now() - make_interval(days => greatest(1, least(p_days, 180))); out jsonb;
 begin
   if not public.is_admin() then raise exception 'solo_admin'; end if;
-  with adm as (select distinct dev from events where user_id in (select user_id from admins)),
+  with adm as ( -- mis_dev(): ver soy-yo.sql
+    select dev from mis_dev()),
   i as (select dev, data->>'a' a, data->>'d' d, data->>'nuevo' nuevo, data->>'nube' nube
         from events where ev = 'inv' and at >= since and dev not in (select dev from adm))
   select jsonb_agg(jsonb_build_object('d', g.d,
