@@ -62,6 +62,7 @@ async function load() {
     body.innerHTML = `<p class="hint">Sin contar tus dispositivos. Desde ${esc(new Date(m.desde).toLocaleDateString('es'))}.</p>
       <div class="metcards">${[['Dispositivos', s.dispositivos], ['Nuevos', s.nuevos], ['Con cuenta', s.cuentas], ['Sesiones', s.sesiones], ['Min. por sesión', s.min_prom], ['Mediana min.', s.min_mediana], ['Partidas', s.partidas], ['Terminadas', s.terminadas], ['Vuelven al día 1', pct(R.d1, R.n)], ['Vuelven al día 7', pct(R.d7, R.n)]].map(([k, v]) => `<div><b>${n(v)}</b><small>${k}</small></div>`).join('')}</div>
       <h4>Embudo de los nuevos</h4><div class="metfun">${(m.embudo || []).map(x => `<div><span>${esc(x.paso)}</span><i style="width:${top ? Math.max(1, x.n * 100 / top) : 0}%"></i><b>${x.n}</b><small>${pct(x.n, top)}</small></div>`).join('')}</div>
+      <h4>Invitación a crear cuenta</h4><div id="inv"><p class="hint">Cargando…</p></div>
       <h4>Dónde termina la primera sesión</h4>${kv(m.se_fueron_en, 'Último evento')}
       <h4>Por día</h4>${tbl(['Día', 'Activos', 'Nuevos', 'Sesiones', 'Min. prom.', 'Partidas', 'Terminadas'], (m.diario || []).map(d => [esc(String(d.dia).slice(5)), d.act, d.nuevos, d.sesiones, n(d.min_prom), d.partidas, d.terminadas]))}
       <h4>Cohortes (día de la primera visita)</h4>${tbl(['Día', 'Nuevos', 'Día 1', 'Día 7', 'Volvió alguna vez'], (m.cohortes || []).map(c => [esc(String(c.dia).slice(5)), c.n, `${c.d1} (${pct(c.d1, c.n)})`, `${c.d7} (${pct(c.d7, c.n)})`, `${c.volvio} (${pct(c.volvio, c.n)})`]))}
@@ -72,6 +73,15 @@ async function load() {
       <h4>Pantallas</h4>${tbl(['Pantalla', 'Veces', 'Dispositivos'], (m.pantallas || []).map(x => [esc(x.k), x.n, x.d]))}
       <h4>Botones más usados</h4>${tbl(['Botón', 'Clics', 'Dispositivos'], (m.clics || []).map(x => [esc(x.k), x.n, x.d]))}
       <h4>Errores</h4>${tbl(['Error', 'Veces', 'Disp.', 'Versión'], (m.errores || []).map(x => [`<code>${esc(x.k)}</code>`, x.n, x.d, esc(x.ver || '')]))}`;
+    loadInvite(tbl, pct);
+}
+// Invitación a los invitados (Emiliano 2026-12-22: "Medir esta interacción"): función admin_invite (supabase/invitacion.sql)
+async function loadInvite(tbl, pct) {
+  const forDays = days, r = await sb.rpc('admin_invite', { p_days: forDays }), el = document.getElementById('inv');
+  if (!el || forDays !== days) return;
+  if (r.error || !r.data) { el.innerHTML = /admin_invite|function/.test((r.error || {}).message || '') ? '<p class="hint">Para ver estos números falta correr supabase/invitacion.sql en Supabase.</p>' : `<p class="warnmsg">No se pudo leer la invitación: ${esc((r.error || {}).message || 'sin datos')}.</p>`; return; }
+  const c = (a, b) => `${a}${b ? ` <small class="hint">${pct(a, b)}</small>` : ''}`;
+  el.innerHTML = `<p class="hint">Dispositivos de invitados, según el día de la partida en que apareció. Los porcentajes son sobre los que la vieron.</p><div class="scroll">${tbl(['Día', 'La vieron', 'La cerraron', 'Tocaron crear', 'Google / correo', 'Crearon cuenta', 'Ya tenían cuenta', 'Partida guardada'], r.data.map(x => [x.d, x.vieron, c(x.cerraron, x.vieron), c(x.tocaron, x.vieron), `${x.google} / ${x.correo}`, `<b>${c(x.crearon, x.vieron)}</b>`, x.entraron, x.guardadas]))}</div>`;
 }
 // En línea ahora (Emiliano 2026-12-21): función admin_online (supabase/en-linea-origen.sql), se actualiza cada 30 s.
 const onl = document.getElementById('online'); let onlTimer = null;
