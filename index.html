@@ -881,9 +881,12 @@ a.ylogo:hover{color:#fff}
 .livecard{max-width:520px}.livebar{height:10px;background:rgba(0,0,0,.35);border-radius:5px;overflow:hidden;margin:12px 0}.livebar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#b8862e,#e0b35a);transition:width .2s}.livecard td.neg{color:#e0715a}.livecard td.pos{color:#8fc36a}.livenews{margin:4px 0 8px;padding-left:18px;font-size:13px}.livenews li{margin:3px 0}.livenews li.bad{color:#e8a08a}
 .achpage{max-width:760px}.achdyn{font-family:var(--f-title,Georgia,serif);font-size:20px;color:#fff3d6;margin:4px 0 6px}.achdyn small{display:block;font-family:inherit;font-size:12px;color:var(--parch-dim);font-style:italic}.achgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:8px;margin-top:8px}.ach{position:relative;background:rgba(0,0,0,.25);border:1px solid rgba(217,164,65,.18);border-radius:6px;padding:10px 44px 10px 74px;min-height:72px}.achm{position:absolute;left:10px;top:50%;width:54px;height:54px;margin-top:-27px}.achm img{display:block;width:100%;height:100%;border-radius:50%}.ach:not(.on) .achm>img:first-child{filter:grayscale(1) brightness(.8)}.achm .achl{position:absolute;right:-4px;bottom:-4px;width:22px;height:22px;filter:grayscale(1)}.ach:not(.on) b,.ach:not(.on) i{opacity:.75}.ach.on{border-color:rgba(217,164,65,.6);background:rgba(217,164,65,.12)}.ach b{display:block;font-size:14px}.ach small{color:var(--parch-dim);font-size:12px}.ach i{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--gold,#d9a441);font-weight:600}
 /* pantallas de victoria y derrota: el Trono de Sal de fondo (Gemini de Emiliano, 2026-12-22) y el texto abajo */
-.overlay:has(.endcard){align-items:stretch;padding:0;background:#0b0807 center top/cover no-repeat}.overlay:has(.endcard.win){background-image:url(img/fin/victoria.webp)}.overlay:has(.endcard.lose){background-image:url(img/fin/derrota.webp)}
-.card.endcard{max-width:none;margin-top:auto;border:0;border-radius:0;align-items:center;text-align:center;gap:10px;padding:90px max(20px,env(safe-area-inset-left,0px)) max(28px,env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,rgba(9,7,6,.72) 90px,rgba(9,7,6,.94))}
-.endcard>*{max-width:880px}.endcard h1{font-size:clamp(38px,6vw,68px);line-height:1;margin:0;text-shadow:0 2px 14px #000}.endcard.lose h1{color:#d9d3c8}.endcard .btns{justify-content:center;margin-top:6px}.endcard .objend{max-width:880px;margin:4px 0}.objend summary{cursor:pointer;font-size:14px;color:var(--gold);padding:8px 0;text-align:center}.objend summary:focus-visible{outline:2px solid var(--gold)}.endcard .objend ul{margin:0;padding:0;columns:2;column-gap:28px}.endcard .objend li{break-inside:avoid}
+.overlay:has(.endcard){align-items:stretch;padding:38vh 0 0;background:#0b0807 center top/cover no-repeat}.overlay:has(.endcard.win){background-image:url(img/fin/victoria.webp)}.overlay:has(.endcard.lose){background-image:url(img/fin/derrota.webp)}
+.card.endcard{max-width:none;margin-top:auto;border:0;border-radius:0;align-items:center;text-align:center;gap:10px;padding:90px max(20px,env(safe-area-inset-left,0px)) 0;background:linear-gradient(transparent,rgba(9,7,6,.72) 90px,rgba(9,7,6,.94) 260px)}
+.endcard>*{max-width:880px}.endcard h1{font-size:clamp(38px,6vw,68px);line-height:1;margin:0;text-shadow:0 2px 14px #000}.endcard.lose h1{color:#d9d3c8}.endcard .btns{order:9;position:sticky;bottom:0;width:100%;max-width:none;justify-content:center;margin:6px 0 0;padding:18px 0 max(16px,env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,rgba(9,7,6,.96) 40%)}
+.endst{display:grid;grid-template-columns:repeat(6,1fr);gap:10px 26px;margin:8px 0 0}.endst div{display:flex;flex-direction:column-reverse;justify-content:flex-end}.endst dt{font-size:13px;line-height:1.25;color:var(--parch-dim)}.endst dd{margin:0;font:600 30px/1.1 var(--f-title,Georgia,serif);color:#fff3d6;font-variant-numeric:tabular-nums}
+.endcard .endbat{width:100%;max-width:1120px;margin-top:18px}.endbat h2{font:600 22px/1.2 var(--f-title,Georgia,serif);color:var(--gold);margin:0 0 12px}.endbat>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,360px));justify-content:center;gap:20px;text-align:left}.endbat h3{margin:0;font:600 17px/1.25 var(--f-title,Georgia,serif);color:#fff3d6}.endbat small{font-size:12.5px;color:var(--parch-dim)}.endbat .win small{color:#a5cf80}.endbat .loss small{color:#e39a86}.endbat p{margin:6px 0 0;font:italic 15px/1.5 var(--f-italic,Georgia,serif);color:var(--parch)}
+@media (max-width:760px){.endst{grid-template-columns:repeat(2,1fr);gap:12px 20px}.endbat>div{grid-template-columns:1fr}.endst{width:100%}.endcard .endbat{max-width:min(520px,100%)}}.endcard .objend{max-width:880px;margin:4px 0}.objend summary{cursor:pointer;font-size:14px;color:var(--gold);padding:8px 0;text-align:center}.objend summary:focus-visible{outline:2px solid var(--gold)}.endcard .objend ul{margin:0;padding:0;columns:2;column-gap:28px}.endcard .objend li{break-inside:avoid}
 @media (max-width:760px){.overlay:has(.endcard){background-size:auto 72vh}.endcard .objend ul{columns:1}}
 .acc3d{display:flex;gap:8px;margin:10px 0}.acc3d input{flex:1;min-width:0}
 </style>
@@ -1309,7 +1312,7 @@ function segDist(x, y, f) {
   return [Math.hypot(x - ax - u * dx, y - ay - u * dy), u];
 }
 const faultNear = (x, y, t) => { let best = 1e9; for (const f of FAULTS) if (f.t === t) { const [d] = segDist(x, y, f); if (d / f.w < best) best = d / f.w; } return best; };
-const OLD_NAMES = { 'Bosque Lirio': 'bosque', 'Velo Gris': 'bosque', 'Fuentenieve': 'bosque', 'Robledal': 'bosque', 'Picos Hondos': 'montana', 'Hornoviejo': 'montana', 'Cumbre Helada': 'montana', 'Dientes de Lobo': 'montana', 'Colinas de Brasa': 'colina', 'Pasos Grises': 'colina', 'El Yermo': 'colina', 'Campos de Oro': 'llanura', 'Vado del Ciervo': 'llanura', 'Lindemar': 'llanura', 'Valle de Orn': 'llanura', 'Marjal de Juncos': 'llanura', 'Tres Torres': 'llanura', 'Bahía Turquesa': 'costa', 'Cabo Corsario': 'costa', 'Dunas de Nácar': 'costa', 'Ciénaga Ámbar': 'costa', 'Llanos de Ceniza': 'ceniza', 'Garganta Negra': 'ceniza', 'Brasas Rotas': 'ceniza' };
+const OLD_NAMES = { [_t('Bosque Lirio')]: 'bosque', [_t('Velo Gris')]: 'bosque', [_t('Fuentenieve')]: 'bosque', [_t('Robledal')]: 'bosque', [_t('Picos Hondos')]: 'montana', [_t('Hornoviejo')]: 'montana', [_t('Cumbre Helada')]: 'montana', [_t('Dientes de Lobo')]: 'montana', [_t('Colinas de Brasa')]: 'colina', [_t('Pasos Grises')]: 'colina', [_t('El Yermo')]: 'colina', [_t('Campos de Oro')]: 'llanura', [_t('Vado del Ciervo')]: 'llanura', [_t('Lindemar')]: 'llanura', [_t('Valle de Orn')]: 'llanura', [_t('Marjal de Juncos')]: 'llanura', [_t('Tres Torres')]: 'llanura', [_t('Bahía Turquesa')]: 'costa', [_t('Cabo Corsario')]: 'costa', [_t('Dunas de Nácar')]: 'costa', [_t('Ciénaga Ámbar')]: 'costa', [_t('Llanos de Ceniza')]: 'ceniza', [_t('Garganta Negra')]: 'ceniza', [_t('Brasas Rotas')]: 'ceniza' };
 const SYL_A = ['Val', 'Mor', 'Ar', 'Bel', 'Cal', 'Dor', 'El', 'Fen', 'Gal', 'Har', 'Ist', 'Kel', 'Lor', 'Mar', 'Nor', 'Os', 'Pel', 'Ros', 'Sar', 'Tor', 'Ul', 'Ver', 'Yr', 'Bran', 'Cor', 'Drav', 'Eld', 'Gor', 'Hal', 'Lin', 'Mir', 'Ner', 'Ost', 'Rav', 'Sil', 'Tal', 'Wen', 'Aes', 'Thar', 'Bri'];
 const SYL_B = ['dor', 'mar', 'wen', 'gard', 'hal', 'ford', 'mere', 'rin', 'oth', 'ias', 'orn', 'ath', 'eth', 'ion', 'os', 'ham', 'dun', 'vel', 'wick', 'aran', 'ost', 'hen'];
 const TPL = {
@@ -1318,7 +1321,7 @@ const TPL = {
   montana: [_t('Picos de %'), _t('Cumbres de %'), _t('Paso de %'), '%'],
   colina: [_t('Colinas de %'), _t('Lomas de %'), _t('Atalaya de %'), '%'],
   arrecife: [_t('Arrecife de %'), _t('Jardín de coral de %'), _t('Fosa de %'), _t('Bajos de %')],
-  costa: [_t('Puerto %'), 'Cabo %', _t('Bahía de %'), _t('Playas de %'), '%'],
+  costa: [_t('Puerto %'), _t('Cabo %'), _t('Bahía de %'), _t('Playas de %'), '%'],
   ceniza: [_t('Yermo de %'), _t('Brasas de %'), _t('Cenizas de %'), _t('Sima de %')],
 };
 const SEEDS = [];            // [name, x, y, terrain, owner, cap, ruin, island, islandFlag, city]
@@ -2588,7 +2591,7 @@ function retreat(a) {
   if (a.meet) { const b = state.armies.find(x => x.id === a.meet); if (b) b.meet = null; a.meet = null; [a.from, a.to] = [a.to, a.from]; a.prog = 1 - a.prog; a.path = []; }
   else { const t = retreatTarget(a); if (t < 0) return false; a.path = [t]; a.emb = null; depart(a); }
   a.ord = []; a.noMeet = state.time + 3;
-  if (hot) { if (!has(a.f, 'u_trfu')) for (const k of UT) a.u[k] *= RACE(a.f) === 'centauro' ? 0.95 : 0.9; a.mor = Math.max(0.3, (a.mor ?? 1) - 0.2); }
+  if (hot) { if (!has(a.f, 'u_trfu')) tally(a.f, 'dead', count(a.u) * (RACE(a.f) === 'centauro' ? 0.05 : 0.1)); if (!has(a.f, 'u_trfu')) for (const k of UT) a.u[k] *= RACE(a.f) === 'centauro' ? 0.95 : 0.9; a.mor = Math.max(0.3, (a.mor ?? 1) - 0.2); }
   return true;
 }
 // red de caminos (Emiliano 2026-12-08): cada ciudad se une con las 2 más cercanas por tierra (hasta 5 provincias); por camino se marcha un 50 % más rápido
@@ -2692,7 +2695,7 @@ function stepCombat(dt) {
       const sB = (fb === p.owner ? power(uB, uA, 'def', fb) * defMult(p) : power(uB, uA, 'atk', fb, sea) * (fa === p.owner ? 1 : defMult(p, fb) * 0.5 + 0.5)) * vetOf(B) * (RACE(fb) === 'triton' && !p.coast && !sea ? 0.8 : 1);
       const K = 0.065 * dt * rnd(0.85, 1.15), mA = 0.4 + 0.6 * moraleOf(A), mB = 0.4 + 0.6 * moraleOf(B);
       const eA = fa !== p.owner && p.b.muro ? 1 + 0.1 * engAt(pid, fa) * (has(fa, 'u_mart') ? 2 : 1) : 1, eB = fb !== p.owner && p.b.muro ? 1 + 0.1 * engAt(pid, fb) * (has(fb, 'u_mart') ? 2 : 1) : 1;
-      const kB = applyDamage(B, sA * mA * eA * K, sea), kA = applyDamage(A, sB * mB * eB * K, sea); giveXp(A, kB); giveXp(B, kA); if (state.obj) { objKill(fa, fb, kB); objKill(fb, fa, kA); }
+      const kB = applyDamage(B, sA * mA * eA * K, sea), kA = applyDamage(A, sB * mB * eB * K, sea); giveXp(A, kB); giveXp(B, kA); tally(fa, 'dead', kA || 0); tally(fa, 'kill', kB || 0); tally(fb, 'dead', kB || 0); tally(fb, 'kill', kA || 0); if (state.obj) { objKill(fa, fb, kB); objKill(fb, fa, kA); }
       fought = true;
       battleTick('p' + pid, p, fa, fb, (kA || 0) + (kB || 0), count(uA) + count(uB), p.x, p.y, false, A.concat(B));
       if (!p.battle || state.time - p.battle > 6) {
@@ -2710,7 +2713,7 @@ function stepCombat(dt) {
       const A = list.filter(a => a.f === att), uA = sumU(A), K = 0.065 * dt * rnd(0.85, 1.15);
       const sA = power(uA, null, 'atk', att, false) * vetOf(A) * (0.4 + 0.6 * moraleOf(A)) * (p.b.muro ? 1 + 0.1 * engAt(pid, att) : 1);
       const kA = applyDamage(A, garOf(p) * GAR_ATK * defMult(p) * K) || 0, kG = Math.min(p.gar, sA * K / GAR_DEF);
-      p.gar = Math.max(0, garOf(p) - kG); giveXp(A, kG); if (state.obj) objKill(att, p.owner, kG); p.siege = null;
+      p.gar = Math.max(0, garOf(p) - kG); giveXp(A, kG); tally(att, 'dead', kA); tally(att, 'kill', kG); tally(p.owner, 'kill', kA); if (state.obj) objKill(att, p.owner, kG); p.siege = null;
       battleTick('p' + pid, p, att, p.owner, kA + kG, count(uA) + garOf(p), p.x, p.y, false, A);
       if (!p.battle || state.time - p.battle > 6) addLog(`${_t("La milicia de ")}${p.name}${_t(" resiste a ")}${fname(att)}.`, 'me', [att, p.owner]);
       p.battle = state.time; continue;
@@ -2733,7 +2736,7 @@ function stepCombat(dt) {
     done.add(a.id); done.add(b.id);
     if (a.ench !== b.id) { a.ench = b.id; b.ench = a.id; if (has(a.f, 'u_haen')) b.mor = Math.max(0.3, (b.mor ?? 1) - 0.25); if (has(b.f, 'u_haen')) a.mor = Math.max(0.3, (a.mor ?? 1) - 0.25); }
     const K = 0.065 * dt * rnd(0.85, 1.15), sA = power(a.u, b.u, 'atk', a.f) * vetOf([a]) * (0.4 + 0.6 * (a.mor ?? 1)), sB = power(b.u, a.u, 'atk', b.f) * vetOf([b]) * (0.4 + 0.6 * (b.mor ?? 1));
-    const kB = applyDamage([b], sA * K) || 0, kA = applyDamage([a], sB * K) || 0; giveXp([a], kB); giveXp([b], kA); if (state.obj) { objKill(a.f, b.f, kB); objKill(b.f, a.f, kA); }
+    const kB = applyDamage([b], sA * K) || 0, kA = applyDamage([a], sB * K) || 0; giveXp([a], kB); giveXp([b], kA); tally(a.f, 'dead', kA); tally(a.f, 'kill', kB); tally(b.f, 'dead', kB); tally(b.f, 'kill', kA); if (state.obj) { objKill(a.f, b.f, kB); objKill(b.f, a.f, kA); }
     const A = P(a.from), B = P(a.to), near = (a.from < a.to ? a.prog : 1 - a.prog) < 0.5 ? P(Math.min(a.from, a.to)) : P(Math.max(a.from, a.to));
     const [x, y] = armyPos(a);
     battleTick('m' + Math.min(a.id, b.id) + '-' + Math.max(a.id, b.id), near.sea ? (A.sea ? B : A) : near, a.f, b.f, kA + kB, count(a.u) + count(b.u), x, y, true, [a, b]);
@@ -2742,7 +2745,7 @@ function stepCombat(dt) {
     if (a.at === null) continue;
     const q = P(a.at);
     // sin barcos suficientes en alta mar, las tropas que sobran se ahogan
-    if (q.sea && !canSail(a.f, a.u)) { const cap = capOf(a.u), L = landN(a.u); if (L > cap) for (const k of LANDU) a.u[k] *= cap / L; }
+    if (q.sea && !canSail(a.f, a.u)) { const cap = capOf(a.u), L = landN(a.u); if (L > cap) { tally(a.f, 'dead', L - cap); for (const k of LANDU) a.u[k] *= cap / L; } }
     // barcos solos en costa ajena vuelven al mar
     else if (!q.sea && landN(a.u) < 0.5 && !a.path.length && q.owner !== a.f && rel(a.f, q.owner).st !== 'alianza') { const z = GEO.adj[q.id].find(n => n >= NL); if (z !== undefined) a.path = [z]; }
   }
@@ -2784,7 +2787,7 @@ function capture(p, f) {
     }
     return;
   }
-  const old = p.owner; p.owner = f; ROADV++; if (old !== 'neutral' && old !== f) { const r = rel(f, old); if (r.st === 'guerra') { r.tk = state.time; r.net = (r.net || 0) + (f < old ? 1 : -1); } } p.siege = null; p.queue = []; p.pop = Math.max(1, (p.pop ?? popInit(p)) * 0.75); p.b.muro = Math.max(0, p.b.muro - 1); p.wallDmg = wallMax(p); p.breach = p.b.muro > 0; p.b.prod = Math.max(0, p.b.prod - 1); state.dirty = true;
+  const old = p.owner; p.owner = f; ROADV++; if (old !== f) { tally(f, 'take', 1); tally(old, 'lost', 1); } if (old !== 'neutral' && old !== f) { const r = rel(f, old); if (r.st === 'guerra') { r.tk = state.time; r.net = (r.net || 0) + (f < old ? 1 : -1); } } p.siege = null; p.queue = []; p.pop = Math.max(1, (p.pop ?? popInit(p)) * 0.75); p.b.muro = Math.max(0, p.b.muro - 1); p.wallDmg = wallMax(p); p.breach = p.b.muro > 0; p.b.prod = Math.max(0, p.b.prod - 1); state.dirty = true;
   if (isCity(p) && old !== 'neutral') { p.roadAt = state.time + 48; if (isHuman(f)) addLog(`${_t("Construyendo los caminos de ")}${p.name}${_t(": 2 días antes de cualquier otra obra.")}`, '', f); }
   addLog(`${F[f].name}${_t(" toma ")}${p.name}${old === 'neutral' ? '' : _t(' de ') + F[old].name}.`, '', { [f]: 'good', [old]: 'bad' }); sagaEvent('take', f, old, p); objTake(f, old);
   if (p.capital && old !== 'neutral') addLog(`${_t("¡Cae la capital ")}${p.name}${_t("! El estandarte de ")}${F[old].name}${_t(" arde.")}`, 'me', { [f]: 'good', [old]: 'bad' });
@@ -2948,27 +2951,50 @@ function umbWake() {
 
 // ---------- Batallas grandes y la saga del reino (Emiliano 2026-12-06) ----------
 // cada batalla acumula bajas; si fue grande queda marcada en el mapa con nombre y entra en la crónica
+// cuentas de cada reino para la pantalla final (Emiliano 2026-12-22): provincias tomadas y perdidas, batallas, bajas propias y del enemigo
+function tally(f, k, n) {
+  if (!f || f === 'neutral' || !n) return;
+  const S = tallies(), t = S.f[f] || (S.f[f] = {}); t[k] = (t[k] || 0) + n;
+}
+function tallies() {
+  if (!state.cnt) { state.cnt = { t0: state.time, f: {} }; // partidas empezadas antes de esta versión: al menos sus batallas recordadas
+    for (const b of state.battles || []) if (b.lose.length) { tally(b.win, 'bw', 1); for (const f of b.lose) tally(f, 'bl', 1); } }
+  return state.cnt;
+}
+// las batallas más épicas de un reino: las más sangrientas, y pesan más si fue por una capital, si cayó un general o si se ganó en inferioridad
+function epicBattles(f, n = 3) {
+  const sc = b => { const p = P(b.p); return b.dead * (1 + (p.capital ? 0.5 : p.city ? 0.2 : 0) + (Object.keys(b.fell || {}).length ? 0.3 : 0) + (b.under ? 0.4 : 0)); };
+  const mine = (state.battles || []).filter(b => b.story && b.lose.length && (b.win === f || b.lose.includes(f))).sort((a, b) => sc(b) - sc(a));
+  return mine.concat(((state.cnt || {}).sm || {})[f] || []).slice(0, n).sort((a, b) => a.t - b.t);
+}
 const BIG_BATTLE = 12; // bajas totales para que una batalla quede en la historia
 function battleTick(key, p, fa, fb, dead, size, x, y, road, armies) {
   const B = state.btl || (state.btl = {}); let b = B[key];
   if (!b) b = B[key] = { p: p.id, t0: state.time, f: {}, dead: 0, max: 0, x, y, road, gens: {} };
   b.t1 = state.time; b.dead += dead; b.max = Math.max(b.max, size); b.x = x; b.y = y;
-  for (const a of armies) { const g = b.f[a.f] || (b.f[a.f] = { n: 0, start: 0 }); const c = count(a.u); g.n = c; if (!g.start) { g.start = c; g.u = Object.keys(a.u).filter(k => a.u[k] >= 0.5).sort((x, y) => a.u[y] - a.u[x])[0]; } if (a.gen && a.f !== 'neutral') { b.gens[a.f] = a.gen; (b.aid || (b.aid = {}))[a.id] = a.f; } }
+  for (const f of new Set(armies.map(a => a.f))) if (b.f[f]) b.f[f].n = 0;
+  for (const a of armies) { const g = b.f[a.f] || (b.f[a.f] = { n: 0, start: 0 }); const c = count(a.u); g.n += c; // suma todos los ejércitos del bando, también los refuerzos
+    const ar = g.ar || (g.ar = {}); if (!(a.id in ar)) { ar[a.id] = 1; g.start += c; }
+    if (!g.u) { g.u = Object.keys(a.u).filter(k => a.u[k] >= 0.5).sort((x, y) => a.u[y] - a.u[x])[0]; } if (a.gen && a.f !== 'neutral') { b.gens[a.f] = a.gen; (b.aid || (b.aid = {}))[a.id] = a.f; } }
 }
-function closeBattles() {
-  const B = state.btl; if (!B) return;
+function closeBattles(all) { // all: al terminar la partida se cierra también la que está en curso
+  tallies(); const B = state.btl; if (!B) return;
   for (const k in B) {
-    const b = B[k]; if (state.time - b.t1 < 1.5) continue;
+    const b = B[k]; if (!all && state.time - b.t1 < 1.5) continue;
     delete B[k]; (state.btlDead || (state.btlDead = [])).push(Math.round(b.dead));
-    const fell = battleFell(b); if (b.dead < BIG_BATTLE) { smallFell(b, fell); continue; }
     const p = P(b.p), fs = Object.keys(b.f);
     // ganador: quien conserva más de su fuerza inicial
     const left = f => b.f[f].n / Math.max(1, b.f[f].start);
-    const win = fs.slice().sort((x, y) => left(y) - left(x))[0], lose = fs.filter(f => f !== win);
+    const win = fs.slice().sort((x, y) => left(y) - left(x))[0], H = humanList(), lose = fs.filter(f => f !== win).sort((x, y) => H.includes(y) - H.includes(x) || b.f[y].start - b.f[x].start); // la crónica habla primero del jugador
+    if (lose.length && b.dead >= 1) { tally(win, 'bw', 1); for (const f of lose) if (win === 'neutral' || f === 'neutral' || hostile(f, win)) tally(f, 'bl', 1); }
+    const fell = battleFell(b); const big = b.dead >= BIG_BATTLE; if (!big) smallFell(b, fell);
+    if (!big && !(b.dead >= 5 && lose.length && fs.some(f => H.includes(f)))) continue;
     const nm = battleName(p, b.road);
-    const rec = { id: (state.btlN = (state.btlN || 0) + 1), name: nm, p: p.id, x: b.x, y: b.y, t: b.t0, dead: Math.round(b.dead), win, lose, gens: b.gens, fell, size: Math.round(b.max) };
+    const rec = { id: big ? (state.btlN = (state.btlN || 0) + 1) : 0, name: nm, p: p.id, x: b.x, y: b.y, t: b.t0, dead: Math.round(b.dead), win, lose, gens: b.gens, fell, size: Math.round(b.max) };
+    if (lose.length && b.f[win].start < 0.8 * Math.max(...lose.map(f => b.f[f].start))) rec.under = 1; // ganó con menos hombres
     try { rec.story = battleStory(b, rec, p); } catch (e) { rec.story = ''; }
-    (state.battles || (state.battles = [])).push(rec); if (state.battles.length > 80) state.battles.shift();
+    if (!big) { const sm = tallies().sm || (tallies().sm = {}); for (const f of fs) if (H.includes(f)) sm[f] = (sm[f] || []).concat(rec).sort((x, y) => y.dead - x.dead).slice(0, 3); continue; } // combates medianos del jugador: solo para el final de la partida
+    (state.battles || (state.battles = [])).push(rec); if (state.battles.length > 80) { const i = state.battles.findIndex(b => !H.some(h => b.win === h || b.lose.includes(h))); state.battles.splice(Math.max(0, i), 1); } // primero se olvidan las ajenas
     addLog(`${nm}: ${fname(win)}${_t(" vence a ")}${lose.map(fname).join(_t(' y '))}${_t(". Caen ")}${rec.dead}${_t(" hombres.")}`, 'me', fs);
     if (lose.length) for (const h of humanList()) if (fs.includes(h)) sagaBattle(h, rec); // batalla de un solo bando: sin capítulo (antes tiraba error)
   }
@@ -2993,25 +3019,26 @@ function battleStory(b, rec, p) {
   const when = h < 5 ? pick([_t('En plena noche'), _t('Antes del alba'), _t('Bajo las estrellas')]) : h < 8 ? pick([_t('Al alba'), _t('Con la primera luz'), _t('Entre la niebla de la madrugada')]) : h < 12 ? pick([_t('Por la mañana'), _t('Con el sol todavía bajo'), _t('Con el rocío aún en el pasto')]) : h < 15 ? pick([_t('A mediodía'), _t('Con el sol en lo alto')]) : h < 19 ? pick([_t('Por la tarde'), _t('Con el sol cayendo')]) : pick([_t('Al anochecer'), _t('Con las últimas luces'), _t('Ya de noche')]);
   const sky = pick(['', '', _t(' y bajo una lluvia fría'), _t(' y con viento del norte'), _t(' y entre la niebla'), _t(' y bajo un cielo plomizo')]);
   const ter = { llanura: _t('en campo abierto'), bosque: _t('entre los árboles'), montana: _t('en los pasos de montaña'), colina: _t('sobre las lomas'), costa: _t('junto al mar'), ceniza: _t('sobre la tierra de ceniza'), arrecife: _t('entre los corales') }[p.terrain] || '';
-  const place = b.road ? `${_t("en el camino de ")}${p.name}` : `${ter}${_t(" de ")}${p.name}`;
+  const place = b.road ? `${_t("en el camino de ")}${p.name}` : `${ter}${_t(", en ")}${p.name}`;
   const atk = p.owner === lose ? win : p.owner === win ? lose : (W.start >= (Lz.start || 0) ? win : lose), def = atk === win ? lose : win;
   const nA = Math.round((b.f[atk] || {}).start || 0), nD = Math.round((b.f[def] || {}).start || 0);
-  const s1 = `${when}${_t(" del ")}${dayS(b.t0)}${sky}, ${who(atk)} ${pick(who(atk).startsWith('los ') ? [_t('cayeron sobre'), _t('marcharon contra'), _t('salieron al encuentro de')] : [_t('cayó sobre'), _t('marchó contra'), _t('salió al encuentro de')])} ${who(def) === nm(def) ? nm(def) : `${nm(def)}${_t(", que mandaba ")}${who(def)},`} ${place}. Eran ${nA}${_t(" contra ")}${nD}.`;
+  const s1 = `${when}${_t(" del día ")}${Math.floor(b.t0 / 24) + 1}${sky}, ${who(atk)} ${pick(who(atk) === _t('los señores libres') ? [_t('cayeron sobre'), _t('marcharon contra'), _t('salieron al encuentro de')] : [_t('cayó sobre'), _t('marchó contra'), _t('salió al encuentro de')])} ${who(def) === nm(def) ? nm(def) : `${nm(def)}${_t(", que mandaba ")}${who(def)},`} ${place}${_t(". Eran ")}${nA}${_t(" contra ")}${nD}.`;
   const UV = { lan: f => `${_t("los lanceros de ")}${nm(f)} ${pick([_t('cerraron filas y aguantaron la carga'), _t('clavaron las picas en el barro y no cedieron')])}`, arq: f => `${_t("los arqueros de ")}${nm(f)} ${pick([_t('oscurecieron el cielo con sus flechas'), _t('tiraron hasta vaciar las aljabas')])}`,
     cab: f => `${_t("la caballería de ")}${nm(f)} ${pick([_t('cargó por el flanco'), _t('rompió la línea en una sola carga')])}`, cat: f => `${_t("las catapultas de ")}${nm(f)} ${pick([_t('abrieron huecos en las filas'), _t('llovieron piedras sobre el enemigo')])}` };
   const uw = UV[W.u], ul = UV[Lz.u];
   const s2 = uw ? `${cap(uw(win))}${ul && Lz.u !== W.u ? `${_t(", aunque ")}${ul(lose)}${_t(" al principio")}` : ''}.` : ul ? `${cap(ul(lose))}${_t(", pero no alcanzó para frenarlos.")}` : '';
   const dur = b.t1 - b.t0, s3 = dur < 3 ? _t('Todo se decidió en pocas horas.') : dur < 12 ? `${_t("La lucha duró ")}${Math.round(dur)}${_t(" horas.")}` : dur < 30 ? _t('Se combatió un día entero.') : `${_t("Se combatió durante ")}${Math.round(dur / 24)}${_t(" días.")}`;
   const lw = W.n / Math.max(1, W.start), ll = (Lz.n || 0) / Math.max(1, Lz.start || 1);
-  const s4 = lw > 0.7 ? `${_t("Fue una victoria aplastante de ")}${nm(win)}.` : lw < 0.35 ? `${cap(nm(win))} ${nm(win).startsWith('los ') ? _t('ganaron') : _t('ganó')}${_t(", pero a un precio terrible: ")}${Math.round(W.n) <= 1 ? _t('le quedó un solo hombre') : `${_t("le quedaron ")}${Math.round(W.n)}${_t(" hombres")}`}.` : `${cap(nm(win))} ${nm(win).startsWith('los ') ? _t('se quedaron') : _t('se quedó')}${_t(" con el campo.")}`;
-  const s5 = ll < 0.05 ? `De ${nm(lose)}${_t(" no quedó nadie para contarlo.")}` : `${_t("Los restos de ")}${nm(lose)} ${pick([_t('huyeron en desorden'), _t('se retiraron como pudieron'), _t('escaparon dejando atrás sus estandartes')])}.`;
-  return [s1, s2, s3, s4, s5, `${_t("Cayeron ")}${rec.dead}${_t(" hombres.")}`].filter(Boolean).join(' ');
+  const s4 = lw > 0.7 ? `${_t("Fue una victoria aplastante de ")}${nm(win)}.` : lw < 0.35 ? `${cap(nm(win))} ${win === 'neutral' ? _t('ganaron') : _t('ganó')}${_t(", pero a un precio terrible: ")}${Math.round(W.n) <= 1 ? _t('le quedó un solo hombre') : `${_t("le quedaron ")}${Math.round(W.n)}${_t(" hombres")}`}.` : `${cap(nm(win))} ${win === 'neutral' ? _t('se quedaron') : _t('se quedó')}${_t(" con el campo.")}`;
+  const ot = rec.lose.slice(1), s6 = ot.length ? `${_t("También perdieron allí: ")}${ot.map(nm).join(_t(' y '))}.` : '';
+  const s5 = ll < 0.05 ? `${_t("De ")}${nm(lose)}${_t(" no quedó nadie para contarlo.")}` : `${_t("Los restos de ")}${nm(lose)} ${pick([_t('huyeron en desorden'), _t('se retiraron como pudieron'), _t('escaparon dejando atrás sus estandartes')])}.`;
+  return [s1, s2, s3, s4, s5, s6, `${_t("Cayeron ")}${rec.dead}${_t(" hombres.")}`].filter(Boolean).join(' ').replace(/\b([Dd])e os /g, '$1os ');
 }
 function battleName(p, road) {
   const used = (state.battles || []).filter(b => b.p === p.id).length;
-  const base = road ? `${_t("el camino de ")}${p.name}` : p.name;
-  if (used === 0) return `${_t("Batalla de ")}${base}`;
-  return `${[_t('Segunda'), _t('Tercera'), _t('Cuarta'), _t('Quinta'), _t('Sexta')][used - 1] || _t('Otra')}${_t(" batalla de ")}${base}`;
+  const base = road ? `${_t("el camino de ")}${p.name}` : p.name, fix = s => s.replace(/ de el camino/, ' del camino').replace(/ de o caminho/, ' do caminho');
+  if (used === 0) return fix(`${_t("Batalla de ")}${base}`);
+  return fix(`${[_t('Segunda'), _t('Tercera'), _t('Cuarta'), _t('Quinta'), _t('Sexta')][used - 1] || _t('Otra')}${_t(" batalla de ")}${base}`);
 }
 // nombres inventados según el pueblo de cada reino
 const NAMES = {
@@ -3050,7 +3077,7 @@ const dayS = t => `${_t("día ")}${Math.floor(t / 24) + 1}`;
 // cada reino humano tiene un elenco: monarca, heredero, generales con historial, rivales enemigos, agravios pendientes
 // y una guerra abierta es un arco (capítulo) que empieza con una causa y termina con un epílogo que cuenta lo que dejó.
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX'];
-const SEAS = [['primavera', 1], ['verano', 0], [_t('otoño'), 0], ['invierno', 0]]; // [nombre, femenino]
+const SEAS = [[_t('primavera'), 1], [_t('verano'), 0], [_t('otoño'), 0], [_t('invierno'), 0]]; // [nombre, femenino]
 const seasOf = t => SEAS[Math.floor(t / 24 / 30) % 4];
 const shortF = f => F[f].name.replace(/^(Casa |Clanes de |Clan |Liga de |Hermandad de |Hueste de |Thalyr de )/, '');
 const first = n => (n || '').split(' ')[0];
@@ -3103,7 +3130,7 @@ function arcEpilogue(f, foe, why) {
   if (A.taken.length) s += `${_t(" El reino ganó ")}${list(A.taken)}.`;
   if (A.lost.length) s += ` ${A.taken.length ? _t('Pero perdió') : _t('Perdió')} ${list(A.lost)}.`;
   if (hero && A.heroes[hero] >= 2) s += `${_t(" El gran nombre de la guerra fue ")}${genS(hero)}.`;
-  if (A.fallen.length) s += ` ${cap1(list(A.fallen))} no ${A.fallen.length === 1 ? _t('volvió') : _t('volvieron')}.`;
+  if (A.fallen.length) s += ` ${cap1(list(A.fallen))} ${A.fallen.length === 1 ? _t('no volvió') : _t('no volvieron')}.`;
   const net = A.taken.length - A.lost.length + (A.w - A.l) * 0.5;
   if (net >= 2 && !c.ruler.apodo) { c.ruler.apodo = c.ruler.w ? pick([_t('la Conquistadora'), _t('la Victoriosa'), _t('la Grande')]) : pick([_t('el Conquistador'), _t('el Victorioso'), _t('el Grande')]); s += `${_t(" Desde entonces el pueblo llama a ")}${c.ruler.name} «${c.ruler.apodo}».`; }
   else if (net <= -2 && !c.ruler.apodo) { c.ruler.apodo = c.ruler.w ? pick([_t('la Desdichada'), _t('la Breve'), _t('la Vencida')]) : pick([_t('el Desdichado'), _t('el Breve'), _t('el Vencido')]); s += `${_t(" A sus espaldas, el pueblo empezó a llamar a ")}${c.ruler.name} «${c.ruler.apodo}».`; }
@@ -3180,7 +3207,7 @@ function sagaTick() {
       const war = Object.keys(c.arcs).filter(o => state.factions[o] && state.factions[o].alive);
       const opts = war.length ? [] : [`${_t("Fueron días tranquilos en ")}${F[f].name}. ${cap1(R)}${_t(" recorrió las aldeas del reino")}${cap ? `${_t(" y volvió a ")}${cap.name}${_t(" con la cosecha asegurada")}` : ''}.`,
         `${_t("La paz trajo graneros llenos y mercados ruidosos")}${cap ? `${_t(" en ")}${cap.name}` : ''}. ${cap1(R)} ${pick([_t('mandó reparar las murallas viejas'), _t('celebró un torneo que duró una semana'), _t('recibió embajadas de reinos lejanos')])}.`,
-        `${_t("En el consejo de ")}${R}${_t(" se discutía ")}${pick([_t('hacia dónde crecer'), _t('si la paz era una oportunidad o una trampa'), _t('cómo llenar las arcas vacías')])}, y ${pick([_t('nadie se ponía de acuerdo'), _t('la voz de ') + c.heir.name + _t(' empezaba a pesar'), _t('las discusiones duraban hasta el alba')])}.`,
+        `${_t("En el consejo de ")}${R}${_t(" se discutía ")}${pick([_t('hacia dónde crecer'), _t('si la paz era una oportunidad o una trampa'), _t('cómo llenar las arcas vacías')])}${_t(", y ")}${pick([_t('nadie se ponía de acuerdo'), _t('la voz de ') + c.heir.name + _t(' empezaba a pesar'), _t('las discusiones duraban hasta el alba')])}.`,
         `${_t("Mientras el reino descansaba, ")}${c.heir.name}, ${c.heir.rel}${_t(" de ")}${R}, ${pick([_t('aprendía el oficio de las armas'), _t('pasaba más tiempo en las tabernas que en el consejo'), _t('estudiaba los viejos mapas de la frontera'), _t('empezaba a tener partidarios propios en la corte')])}.`];
       if (war.length) { const o = pick(war), A = c.arcs[o], d = Math.round((state.time - A.t0) / 24);
         opts.push(`${_t("La guerra contra ")}${foeS(o)}${_t(" ya llevaba ")}${d}${_t(" días")}${A.w + A.l ? '' : _t(' sin una batalla de verdad')}. ${cap1(R)} ${pick([_t('pasaba las noches en vela sobre los mapas'), _t('mandó fundir las campanas para hacer espadas'), _t('no recibía a nadie que hablara de paz')])}.`,
@@ -3246,7 +3273,7 @@ function sagaEvent(kind, a, b, p) {
     if (kind === 'wonder' && a === f) saga(f, `${W()}${_t(" se terminó ")}${p}${_t(". Se recordaría por siempre como obra de ")}${rulerN(f)}${c.ruler.apodo ? ` «${c.ruler.apodo}»` : ''}.`, 'win');
     if (kind === 'fall' && a !== f) {
       const A = arcOf(f, a), r = chars(a).ruler;
-      if (A) arcEpilogue(f, a, `${W()}${_t(" cayó la última tierra de ")}${F[a].name}, y ${r.w ? _t('la') : _t('el')} ${(RULER_T[RACE(a)] || RULER_T.marcas)[r.w ? 1 : 0]} ${r.name} ${pick([_t('desapareció en el exilio'), _t('murió entre las ruinas de su palacio'), _t('fue visto por última vez cruzando el mar')])}.`);
+      if (A) arcEpilogue(f, a, `${W()}${_t(" cayó la última tierra de ")}${F[a].name}${_t(", y ")}${r.w ? _t('la') : _t('el')} ${(RULER_T[RACE(a)] || RULER_T.marcas)[r.w ? 1 : 0]} ${r.name} ${pick([_t('desapareció en el exilio'), _t('murió entre las ruinas de su palacio'), _t('fue visto por última vez cruzando el mar')])}.`);
       else if (c.rival === a || borders(f, a) || (c.grudge[a] || []).length) saga(f, `${W()}${_t(" llegaron noticias: ")}${F[a].name}${_t(" había dejado de existir.")}${c.rival === a ? _t(' El viejo rival del reino ya no era más que un recuerdo.') : ''}`, 'arc');
       if (c.rival === a) c.rival = null;
     }
@@ -3311,7 +3338,7 @@ function playerPropose(f, kind, from = state.player) {
     state.proposals = state.proposals.filter(p => !(p.from === from && p.to === f));
     state.proposals.push({ from, to: f, kind, t: state.time });
     addLog(`${F[from].name}${_t(" te ofrece ")}${kind === 'paz' ? _t('la paz') : _t('una alianza')}${_t(". Respóndele en la pestaña Reinos.")}`, 'me', f);
-    addLog(`${_t("Enviaste tu propuesta de ")}${kind === 'paz' ? 'paz' : 'alianza'} a ${F[f].name}.`, 'me', from); return null;
+    addLog(`${_t("Enviaste tu propuesta de ")}${kind === 'paz' ? _t('paz') : _t('alianza')}${_t(" a ")}${F[f].name}.`, 'me', from); return null;
   }
   if (kind === 'paz') { if (evalPeace(f, from)) { makePeace(from, f); return true; } addLog(`${F[f].name}${_t(" rechaza tu propuesta de paz.")}`, 'bad', from); return false; }
   if (kind === 'alianza') { if (evalAlliance(f, from)) { makeAlliance(from, f); return true; } addLog(`${F[f].name}${_t(" rechaza tu alianza. Todavía no confía en ti.")}`, 'bad', from); return false; }
@@ -4311,7 +4338,7 @@ function objTitleRaw(f, o) {
   if (!o) return '';
   if (o.pv) return objTitleRaw(f, { ...o, pv: 0 }) + `${_t(" y tener ")}${o.pv}${_t(" provincias")}`;
   switch (o.k) {
-    case 'destruir': return `Destruir a ${objName(o.t)}`;
+    case 'destruir': return `${_t("Destruir a ")}${objName(o.t)}`;
     case 'origen': { const t3 = objThird(o); return `${_t("Conquistar las tierras de origen de ")}${t3 ? `${objName(o.a)}, ${objName(o.b)}${_t(" y ")}${objName(t3)}` : `${objName(o.a)}${_t(" y ")}${objName(o.b)}`}`; }
     case 'capitales': return `${_t("Tener ")}${o.n}${_t(" capitales ajenas")}`;
     case 'region': return `${_t("Dominar ")}${state.regs.names[o.r]}${_t(" y ")}${o.extra}${_t(" provincias más fuera de ella")}`;
@@ -8869,7 +8896,7 @@ function provTip(id, sx, sy) {
   const pr = provProd(p), dep = DEPOSITS[id], see = canSee(id), di = defInfo(p, p.owner === state.player ? null : state.player), n = worthStars(p), w = worthParts(p);
   const own = p.owner === 'neutral' ? _t('Neutral') : F[p.owner].name;
   tip.innerHTML = `<div class="pc-h">${p.owner !== 'neutral' ? `<span class="shield" style="background:${rgb(p.owner)}">${embSvg(p.owner)}</span>` : ''}<div><b>${esc(p.name)}</b><small>${esc(own)} · ${TER[p.terrain].n}${p.capital ? _t(' · capital') : p.city ? _t(' · ciudad') : ''}${p.roadAt > state.time ? `${_t(" · caminos en ")}${fmtH(p.roadAt - state.time)}` : ''}${p.coast ? _t(' · costa') : ''}</small></div></div>
-    <div class="pc-val v${n}"><b>${valLab(n)}</b> · valor ${w.total}</div>
+    <div class="pc-val v${n}"><b>${valLab(n)}</b> ${_t("· valor ")}${w.total}</div>
     <div class="pc-res">${RES.map(k => `<span title="${RES_N[k]}${_t(" por día\">")}${ico(k)}${Math.round(pr[k] * 4)}</span>`).join('')}<span title="Población (miles)">${ico('pop')}${(p.pop ?? 0).toFixed(1)}</span></div>
     <div class="pc-row">${ico('def')}${_t("Defensa ")}${di.lvl} ×${di.mult.toFixed(2)}${di.walls ? `${_t(" · murallas ")}${di.walls}` : ''}${see ? `${_t(" · guarnición ")}${Math.round(di.gar)}` : _t(' · guarnición sin ver')}${see && di.milMax ? `${_t(" · milicia ")}${Math.round(di.mil)}/${Math.round(di.milMax)}` : ''}</div>
     ${dep || p.trait ? `<div class="pc-row">${dep ? esc(DEP_N[dep]) : ''}${dep && p.trait ? ' · ' : ''}${p.trait ? `<span style="color:${(TRAITS[p.trait].good ? '#8fc36a' : '#e0715a')}">${esc(TRAITS[p.trait].n)}</span>` : ''}</div>` : ''}
@@ -8913,7 +8940,7 @@ function showProvDetail(id) {
   el.innerHTML = `${_t("<div class=\"frame pdcard\" role=\"dialog\" aria-label=\"Detalle de ")}${esc(p.name)}">
     <button class="pdx" data-x aria-label="Cerrar">✕</button>
     <div class="pd-h">${p.owner !== 'neutral' ? `<span class="shield big" style="background:${rgb(p.owner)}">${embSvg(p.owner)}</span>` : ''}<div><h2>${esc(p.name)}</h2><p>${p.owner === 'neutral' ? _t('Neutral') : esc(F[p.owner].name)}${mine ? _t(' (tuya)') : p.owner !== 'neutral' ? `${_t(" · relación: ")}${rel(me, p.owner).st}` : ''} · ${TER[p.terrain].n}${ashNote(p)}${snowNote(p)}${p.capital ? _t(' · capital') : p.city ? _t(' · ciudad') : _t(' · aldea')}${p.coast ? _t(' · costa') : _t(' · interior')}${p.island ? _t(' · isla') : ''}${p.ruin ? _t(' · ruinas del Pacto') : ''}</p></div></div>
-    <div class="pd-val v${n}"><b>${valLab(n)}</b> · valor ${w.total}${_t("<small>producción ")}${w.prod}${_t(" · población ")}${w.pop}${w.seat ? ` · ${p.capital ? _t('capital') : _t('ciudad')} ${w.seat}` : ''}${w.won ? `${_t(" · maravilla ")}${w.won}` : ''}${w.bld ? `${_t(" · edificios ")}${w.bld}` : ''}${_t("</small></div>\n    <div class=\"pd-grid\">\n      <section><h3>Recursos por día</h3><table>")}${RES.map(k => row(`${ico(k)} ${RES_N[k]}`, `<b>+${Math.round(pr[k] * 4)}</b><small>${why(k)}</small>`)).join('')}${_t("</table><p class=\"hint\">Si cambia de dueño, el bono del pueblo cambia por el del nuevo reino.</p></section>\n      <section><h3>Población</h3><table>")}${row(_t('Habitantes'), `<b>${(p.pop ?? 0).toFixed(1)}${_t(" mil</b> de ")}${popCap(p)}${_t(" mil")}`)}${row(_t('Crecimiento'), `${(popGrowth(p) * 24).toFixed(1)}${_t(" mil por día")}`)}${row(_t('Velocidad de obras y reclutas'), `×${popSpeed(p).toFixed(2)}`)}${!isCity(p) ? row(_t('Fundar ciudad'), (p.pop ?? 0) >= CITY_POP ? _t('tiene habitantes suficientes') : `${_t("necesita ")}${CITY_POP}${_t(" mil")}`) : ''}${_t("</table>\n        <h3>Defensa</h3><table>")}${row(_t('Nivel'), `<b>${di.lvl}</b> ×${di.mult.toFixed(2)}`)}${row(_t('Terreno'), `×${di.terr.toFixed(2)}${p.trait === 'paso' ? _t(' · paso estratégico') : ''}`)}${row(_t('Murallas'), di.walls ? `${_t("nivel ")}${di.walls} · ${di.breach ? _t('derribadas') : Math.round(di.whp) + '/' + Math.round(di.wmax)}`+`${di.links ? ` · ${di.links}${_t(" vecinas compartidas")}` : ''}${di.superm ? _t(' · supermuralla') : ''}` : _t('ninguna'))}${row(_t('Guarnición'), see ? Math.round(di.gar) : _t('no la ves (niebla)'))}${di.milMax ? row(_t('Milicia'), see ? `${Math.round(di.mil)}${_t(" de ")}${Math.round(di.milMax)}` : '?') : ''}${row(mine ? _t('Un asedio tardaría') : _t('Tu asedio tardaría'), fmtH(di.siegeH))}${p.siege ? row(_t('Asedio en curso'), `${esc(fname(p.siege.f))}${_t(" · cae en ")}${fmtH(p.siege.left / (p.siege.r || 1))}`) : ''}${_t("</table></section>\n      <section><h3>Edificios</h3><div class=\"pd-blds\">")}${blds.map(k => { const l = bLvl(p, k); return `<div class="pd-b${l ? '' : ' off'}" title="${esc(BLD[k].d)}">${bIco(k, Math.max(1, l))}<span>${BLD[k].n}</span><b>${BLD[k].max > 1 ? `${l}/${BLD[k].max}` : l ? _t('sí') : 'no'}</b></div>`; }).join('')}</div>
+    <div class="pd-val v${n}"><b>${valLab(n)}</b> ${_t("· valor ")}${w.total}${_t("<small>producción ")}${w.prod}${_t(" · población ")}${w.pop}${w.seat ? ` · ${p.capital ? _t('capital') : _t('ciudad')} ${w.seat}` : ''}${w.won ? `${_t(" · maravilla ")}${w.won}` : ''}${w.bld ? `${_t(" · edificios ")}${w.bld}` : ''}${_t("</small></div>\n    <div class=\"pd-grid\">\n      <section><h3>Recursos por día</h3><table>")}${RES.map(k => row(`${ico(k)} ${RES_N[k]}`, `<b>+${Math.round(pr[k] * 4)}</b><small>${why(k)}</small>`)).join('')}${_t("</table><p class=\"hint\">Si cambia de dueño, el bono del pueblo cambia por el del nuevo reino.</p></section>\n      <section><h3>Población</h3><table>")}${row(_t('Habitantes'), `<b>${(p.pop ?? 0).toFixed(1)}${_t(" mil</b> de ")}${popCap(p)}${_t(" mil")}`)}${row(_t('Crecimiento'), `${(popGrowth(p) * 24).toFixed(1)}${_t(" mil por día")}`)}${row(_t('Velocidad de obras y reclutas'), `×${popSpeed(p).toFixed(2)}`)}${!isCity(p) ? row(_t('Fundar ciudad'), (p.pop ?? 0) >= CITY_POP ? _t('tiene habitantes suficientes') : `${_t("necesita ")}${CITY_POP}${_t(" mil")}`) : ''}${_t("</table>\n        <h3>Defensa</h3><table>")}${row(_t('Nivel'), `<b>${di.lvl}</b> ×${di.mult.toFixed(2)}`)}${row(_t('Terreno'), `×${di.terr.toFixed(2)}${p.trait === 'paso' ? _t(' · paso estratégico') : ''}`)}${row(_t('Murallas'), di.walls ? `${_t("nivel ")}${di.walls} · ${di.breach ? _t('derribadas') : Math.round(di.whp) + '/' + Math.round(di.wmax)}`+`${di.links ? ` · ${di.links}${_t(" vecinas compartidas")}` : ''}${di.superm ? _t(' · supermuralla') : ''}` : _t('ninguna'))}${row(_t('Guarnición'), see ? Math.round(di.gar) : _t('no la ves (niebla)'))}${di.milMax ? row(_t('Milicia'), see ? `${Math.round(di.mil)}${_t(" de ")}${Math.round(di.milMax)}` : '?') : ''}${row(mine ? _t('Un asedio tardaría') : _t('Tu asedio tardaría'), fmtH(di.siegeH))}${p.siege ? row(_t('Asedio en curso'), `${esc(fname(p.siege.f))}${_t(" · cae en ")}${fmtH(p.siege.left / (p.siege.r || 1))}`) : ''}${_t("</table></section>\n      <section><h3>Edificios</h3><div class=\"pd-blds\">")}${blds.map(k => { const l = bLvl(p, k); return `<div class="pd-b${l ? '' : ' off'}" title="${esc(BLD[k].d)}">${bIco(k, Math.max(1, l))}<span>${BLD[k].n}</span><b>${BLD[k].max > 1 ? `${l}/${BLD[k].max}` : l ? _t('sí') : 'no'}</b></div>`; }).join('')}</div>
         ${mine && p.queue.length ? `${_t("<h3>En cola</h3><p>")}${p.queue.map(q => q.kind === 'unit' ? `${q.n} ${U[q.t].n.toLowerCase()}` : BLD[q.k].n).join(', ')}${_t(" · lo primero listo en ")}${fmtH(p.queue[0].left)}</p>` : ''}${_t("</section>\n      <section><h3>Rasgos</h3><table>")}${row(_t('Yacimiento'), dep ? `${esc(DEP_N[dep])}: +${DEP_V[dep] * 4}${_t(" de ")}${RES_N[dep].toLowerCase()}${_t(" por día")}` : _t('ninguno'))}${row(_t('Rasgo'), p.trait ? `<span style="color:${(TRAITS[p.trait].good ? '#8fc36a' : '#e0715a')}">${esc(TRAITS[p.trait].n)}</span>: ${esc(TRAITS[p.trait].d)}` : _t('ninguno'))}${seas ? row(_t('Mares'), seas) : ''}${_t("</table>\n        <h3>Tropas aquí</h3><p>")}${!see ? _t('No ves lo que pasa en esta provincia.') : here.length ? here.map(a => `${a.f === 'neutral' ? _t('Neutrales') : esc(F[a.f].name)}: ${UT.filter(k => a.u[k] >= 0.5).map(k => Math.ceil(a.u[k]) + ' ' + U[k].n.toLowerCase()).join(', ')}`).join('<br>') : _t('Ninguna.')}${_t("</p>\n        <h3>Vecinas</h3><div class=\"pd-nb\">")}${nb}${_t("</div></section>\n    </div>\n    <div class=\"btns\"><button class=\"gbtn\" data-x>Cerrar</button><button class=\"gbtn gold\" id=\"pdGo\">Ir a la provincia</button></div></div>")}`;
   el.hidden = false;
   el.querySelector('#pdGo').addEventListener('click', () => { el.hidden = true; selProv = id; selArmy = -1; centerOn(p.x, p.y); tintDirty = true; renderPanel(); });
@@ -9358,7 +9385,7 @@ function worthHtml(p, mine) {
   const why = [w.prod ? `${_t("producción ")}${w.prod}` : '', w.pop ? `${_t("población ")}${w.pop}` : '', w.seat ? (p.capital ? _t('capital') : _t('ciudad')) + ' ' + w.seat : '', w.won ? _t('maravilla ') + w.won : '', w.bld ? _t('edificios ') + w.bld : ''].filter(Boolean).join(' · ');
   const di = mine ? null : defInfo(p, state.player), hard = di ? [_t('Débil'), _t('Media'), _t('Fuerte'), _t('Muy fuerte'), _t('Inexpugnable')].indexOf(di.lvl) : 0;
   const verdict = mine ? '' : n >= 4 && hard <= 1 ? _t('<b class="good">Objetivo ideal: vale mucho y está poco defendida.</b>') : n >= 4 ? _t('<b>Vale mucho, pero prepárate para un asedio.</b>') : n <= 2 && hard >= 2 ? _t('<b class="warn">Cuesta más de lo que vale.</b>') : '';
-  return `<div class="worthbox v${n}" title="Valor ${w.total}: ${esc(why)}${_t(". Comparado con todas las provincias del mapa.\"><span><b>")}${lab}</b> · valor ${w.total}</span><button class="gbtn small" data-det="${p.id}${_t("\">Ver detalles</button><small>")}${esc(why)}</small>${verdict ? `<small>${verdict}</small>` : ''}</div>`;
+  return `<div class="worthbox v${n}" title="Valor ${w.total}: ${esc(why)}${_t(". Comparado con todas las provincias del mapa.\"><span><b>")}${lab}</b> ${_t("· valor ")}${w.total}</span><button class="gbtn small" data-det="${p.id}${_t("\">Ver detalles</button><small>")}${esc(why)}</small>${verdict ? `<small>${verdict}</small>` : ''}</div>`;
 }
 function defHtml(p) {
   if (p.sea) return '';
@@ -9917,7 +9944,7 @@ function rankHtml() {
   const d = Math.floor(state.time / 24) + 1;
   h += `${_t("<h4>Tus caminos a la victoria</h4>")}${state.won && state.won.length ? `${_t("<p class=\"hint\">Ya ganaste por: ")}${state.won.map(w => PATH_N[w] || w).join(', ')} ✓</p>` : ''}
   ${bar(caps.filter(p => p.owner === me).length, caps.length, _t('Conquista: toma todas las capitales'))}
-  ${me === 'umbral' ? bar(owned(me).length, Math.ceil(N * UMBRAL_PCT), _t('Ceniza: domina el 35 % del mapa')) : bar(owned(me).length, Math.ceil(N * coronaPct(me)), `${_t("Corona: Valcorona ")}${P(VALCORONA).owner === me ? '✓' : '✗'} y el ${Math.round(coronaPct(me) * 100)}${_t(" % de las provincias")}`)}
+  ${me === 'umbral' ? bar(owned(me).length, Math.ceil(N * UMBRAL_PCT), _t('Ceniza: domina el 35 % del mapa')) : bar(owned(me).length, Math.ceil(N * coronaPct(me)), `${_t("Corona: Valcorona ")}${P(VALCORONA).owner === me ? '✓' : '✗'}${_t(" y el ")}${Math.round(coronaPct(me) * 100)}${_t(" % de las provincias")}`)}
   ${bar(Math.min(paceOf().end, d), paceOf().end, `${_t("Prestigio (último recurso): desde el día ")}${paceOf().end}${_t(", ser el primero con un ")}${prestigeLeadPct()}${_t(" % más que el segundo (vas ")}${r.findIndex(x => x.f === me) + 1}.º)`)}
   ${objRankHtml()}
   ${window.ONLINE ? _t('<div id="globalRank"><p class="hint">Cargando ranking global…</p></div>') : ''}${_t("\n  <p class=\"hint\">Si la Hueste de Umbral llega al 35 % del mapa, pierden todos. El prestigio suma provincias, ciudades, capitales, Valcorona, edificios, investigaciones y ejército. Desde el día ")}${Math.ceil(paceOf().end * PRESTIGE_HUNT)}${_t(" los demás reinos van a por el primero del ranking.</p>")}`;
@@ -10791,12 +10818,21 @@ function tutAsk(done) {
   ov.querySelector('#tutNo').addEventListener('click', () => fin(false));
 }
 const PATH_N = { conquista: 'conquista', corona: _t('la corona'), prestigio: 'prestigio', objetivo: 'objetivo', ceniza: 'ceniza', escaramuza: 'escaramuza' };
+// resumen de la partida: las cuentas del reino y sus batallas más épicas, con el relato que quedó en la saga
+function endStatsHtml() {
+  const f = state.player, S = tallies(), c = S.f[f] || {}, n = k => Math.round(c[k] || 0).toLocaleString(), bat = epicBattles(f);
+  const T = [[_t('Provincias conquistadas'), 'take'], [_t('Provincias perdidas'), 'lost'], [_t('Batallas ganadas'), 'bw'], [_t('Batallas perdidas'), 'bl'], [_t('Tropas perdidas'), 'dead'], [_t('Enemigos caídos'), 'kill']];
+  return `<dl class="endst">${T.map(([t, k]) => `<div><dt>${t}</dt><dd>${n(k)}</dd></div>`).join('')}</dl>${S.t0 > 24 ? `<p class="hint">${_t('Cuentas desde el ')}${dayS(S.t0)}.</p>` : ''}`
+    + (bat.length ? `<section class="endbat"><h2>${_t('Batallas para la historia')}</h2><div>${bat.map(b => `<article class="${b.win === f ? 'win' : 'loss'}"><h3>${esc(b.name)}</h3><small>${cap1(dayS(b.t))} · ${b.win === f ? _t('victoria') : _t('derrota')} · ${b.dead}${_t(' muertos')}</small><p>${esc(b.story)}</p></article>`).join('')}</div></section>` : '');
+}
 function showEnd() {
+  document.getElementById('overlay').scrollTop = 0;
+  if (!NET) try { closeBattles(true); } catch (e) { }
   const ov = document.getElementById('overlay'), o = state.over;
   if (o.winners) o.win = o.winners.includes(state.player);
   if (NET && NET.onEnd) NET.onEnd();
   const again = !NET && !!(state.won && state.won.length), canGoOn = !!(o.win && o.path && !NET && !o.winners); // solo en solitario
-  ov.innerHTML = `<div class="card endcard ${o.win ? 'win' : 'lose'}"><h1>${o.win ? _t('Victoria') : _t('Derrota')}</h1><p class="lede">${esc(o.why)}</p><p class="hint">${clockStr(state.time)} · ${esc(F[state.player].name)}</p>${objEndHtml()}<div class="btns">${canGoOn ? _t('<button class="btn" id="goOnBtn">Seguir jugando</button>') : ''}<button class="${canGoOn ? 'ghost' : 'btn'}${_t("\" id=\"againBtn\">Nueva partida</button>")}${!NET && isEsc() ? `<button class="btn" id="escAgain">${state.opt.reto ? _t('Desafío del día') : _t('Otra escaramuza')}</button>` : ''}${_t("<button class=\"ghost\" id=\"lookBtn\">Ver el mapa</button></div></div>")}`;
+  ov.innerHTML = `<div class="card endcard ${o.win ? 'win' : 'lose'}"><h1>${o.win ? _t('Victoria') : _t('Derrota')}</h1><p class="lede">${esc(o.why)}</p><p class="hint">${clockStr(state.time)} · ${esc(F[state.player].name)}</p>${endStatsHtml()}${objEndHtml()}<div class="btns">${canGoOn ? _t('<button class="btn" id="goOnBtn">Seguir jugando</button>') : ''}<button class="${canGoOn ? 'ghost' : 'btn'}${_t("\" id=\"againBtn\">Nueva partida</button>")}${!NET && isEsc() ? `<button class="btn" id="escAgain">${state.opt.reto ? _t('Desafío del día') : _t('Otra escaramuza')}</button>` : ''}${_t("<button class=\"ghost\" id=\"lookBtn\">Ver el mapa</button></div></div>")}`;
   ov.hidden = false; save();
   if (canGoOn) ov.querySelector('#goOnBtn').addEventListener('click', () => {
     state.won = [...(state.won || []), o.path]; state.over = null; state.gid = newGid(); // nueva partida en la nube: la ganada ya se anotó
