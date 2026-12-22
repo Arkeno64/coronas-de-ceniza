@@ -12,7 +12,7 @@ button{font:inherit;background:transparent;color:var(--parch);border:1px solid r
 code{font-size:11px;white-space:normal;word-break:break-word}
 .metcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:8px 0 14px}.metcards div{background:rgba(0,0,0,.25);border:1px solid rgba(217,164,65,.25);border-radius:6px;padding:8px 10px}.metcards b{display:block;font-size:20px;color:var(--gold)}.metcards small{color:var(--parch-dim);font-size:12px}
 .metfun div{display:grid;grid-template-columns:180px 1fr 40px 44px;align-items:center;gap:8px;font-size:13px;margin:3px 0}.metfun i{display:block;height:12px;background:linear-gradient(90deg,#b8862e,#e0b35a);border-radius:3px}.metfun b{text-align:right}.metfun small{color:var(--parch-dim)}
-.online{background:rgba(0,0,0,.25);border:1px solid rgba(217,164,65,.35);border-radius:8px;padding:12px 14px;margin:4px 0 16px}.online h4{margin:0 0 6px}.online .big{font:600 40px Georgia,serif;color:#7fd17f;line-height:1}.online .big small{font:13px Inter,system-ui,sans-serif;color:var(--parch-dim);margin-left:8px}
+.online{background:rgba(0,0,0,.25);border:1px solid rgba(217,164,65,.35);border-radius:8px;padding:12px 14px;margin:4px 0 16px}.online h4{margin:0 0 6px}.now{display:flex;flex-wrap:wrap;gap:10px 32px}.now b{display:block;font:600 40px Georgia,serif;color:#7fd17f;line-height:1}.now span{font-size:13px;color:var(--parch-dim)}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#7fd17f;margin-right:6px;box-shadow:0 0 6px #7fd17f}.dot.off{background:#6b6355;box-shadow:none}
 .bars{display:flex;align-items:flex-end;gap:2px;height:60px;margin:10px 0 2px}.bars i{flex:1;background:linear-gradient(0deg,#b8862e,#e0b35a);border-radius:2px 2px 0 0;min-height:1px}.barsx{display:flex;justify-content:space-between;font-size:11px;color:var(--parch-dim)}
 .metgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 16px}@media (max-width:560px){.metfun div{grid-template-columns:120px 1fr 32px 38px;font-size:12px}}
@@ -26,6 +26,8 @@ code{font-size:11px;white-space:normal;word-break:break-word}
 // Tablero de métricas (Emiliano 2026-12-20): solo cuentas de la tabla admins. La función admin_metrics lo valida en el servidor.
 const sb = supabase.createClient("https://dloylftqbuwdsntinblf.supabase.co", "sb_publishable_PsJV9Lq--5pfUuK_gotfXA_7o3z2hQr", { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'pkce' } });
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// nombres de los reinos y pueblos (los mismos de F y PUEBLOS en el juego)
+const REINO = { aldric: 'Casa Aldric', varn: 'Casa Varn', thalyr: 'Thalyr de Silvaren', eldwen: 'Thalyr de Eldwen', khardun: 'Clanes de Khar-Dun', durnhal: 'Clan Durnhal', myrr: 'Liga de Myrr', saltmar: 'Hermandad de Saltmar', umbral: 'Hueste de Umbral', troll: 'Clanes de Grumvald', gnomo: 'Gremio de Tinkelhorn', hada: 'Corte de Brumalia', centauro: 'Tribus de Kethar', triton: 'Reino de Nerath', gigante: 'Jarls de Hrimgard' };
 const body = document.getElementById('metBody');
 let days = +(new URLSearchParams(location.search).get('d') || 14);
 function tabs() {
@@ -61,7 +63,7 @@ async function load() {
       <h4>Cohortes (día de la primera visita)</h4>${tbl(['Día', 'Nuevos', 'Día 1', 'Día 7', 'Volvió alguna vez'], (m.cohortes || []).map(c => [esc(String(c.dia).slice(5)), c.n, `${c.d1} (${pct(c.d1, c.n)})`, `${c.d7} (${pct(c.d7, c.n)})`, `${c.volvio} (${pct(c.volvio, c.n)})`]))}
       <div class="metgrid"><div><h4>Dispositivo</h4>${kv(Object.entries(m.dispositivo || {}).map(([k, v]) => ({ k, n: v })), 'Tipo')}</div>
       <div><h4>Sesiones</h4>${kv([{ k: 'Con cuenta', n: (m.invitado_vs_cuenta || {}).cuenta }, { k: 'Invitado', n: (m.invitado_vs_cuenta || {}).invitado }], 'Tipo')}</div>
-      <div><h4>De dónde vienen</h4>${kv(m.origen, 'Origen')}</div><div><h4>Reinos elegidos</h4>${kv((m.reinos || []).map(x => ({ k: x.k, n: x.n })), 'Reino')}</div></div>
+      <div><h4>De dónde vienen</h4>${kv(m.origen, 'Origen')}</div><div><h4>Reinos elegidos</h4>${kv((m.reinos || []).map(x => ({ k: REINO[x.k] || x.k, n: x.n })), 'Reino')}</div></div>
       <h4>Cómo terminan las partidas</h4>${tbl(['Final', 'Partidas', 'Día prom.', 'Min. prom.'], (m.finales || []).map(x => [esc(x.k), x.n, n(x.dia), n(x.min)]))}
       <h4>Pantallas</h4>${tbl(['Pantalla', 'Veces', 'Dispositivos'], (m.pantallas || []).map(x => [esc(x.k), x.n, x.d]))}
       <h4>Botones más usados</h4>${tbl(['Botón', 'Clics', 'Dispositivos'], (m.clics || []).map(x => [esc(x.k), x.n, x.d]))}
@@ -78,9 +80,11 @@ async function loadOnline() {
     return;
   }
   const o = r.data, L = o.lista || [], H = o.por_hora || [], mx = Math.max(1, ...H.map(x => x.n));
+  document.title = `(${o.en_linea}) Métricas · Valdmora`;
   const row = x => [`<span class="dot"></span>${esc(x.quien)}${x.mio ? ' <small class="hint">(vos)</small>' : ''}`, esc(x.dt || '?'), x.jugando ? 'En partida' + (x.dia ? ` · día ${x.dia}` : '') : 'En el menú', (x.min ?? '–') + ' min', hhmm(x.at)];
   onl.innerHTML = `<h4>En línea ahora</h4>
-    <div class="big">${o.en_linea}<small>${o.en_linea === 1 ? 'jugador' : 'jugadores'} · ${o.jugando} en partida · ${o.con_cuenta} con cuenta${o.tuyos ? (o.tuyos > 1 ? ` · sin contar tus ${o.tuyos} dispositivos` : ' · sin contar tu dispositivo') : ''}</small></div>
+    <div class="now"><div><b>${o.en_linea}</b><span>${o.en_linea === 1 ? 'jugador en línea' : 'jugadores en línea'}</span></div><div><b>${o.jugando}</b><span>jugando una partida</span></div><div><b>${o.con_cuenta}</b><span>con cuenta</span></div></div>
+    ${o.tuyos ? `<p class="hint">Sin contar ${o.tuyos > 1 ? `tus ${o.tuyos} dispositivos` : 'tu dispositivo'}.</p>` : ''}
     ${L.length ? `<table class="rank" style="margin-top:10px"><thead><tr><th>Quién</th><th>Equipo</th><th>Dónde</th><th>Sesión</th><th>Visto</th></tr></thead><tbody>${L.map(x => `<tr>${row(x).map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '<p class="hint"><span class="dot off"></span>Nadie jugando en este momento.</p>'}
     <p class="hint" style="margin:8px 0 0">Últimas 24 h: ${o.unicos_24h} dispositivos distintos · pico de ${o.pico_24h} a la vez${o.pico_24h_a ? ' (' + hhmm(o.pico_24h_a) + ')' : ''}. Actualizado ${hhmm(o.ahora)}, se refresca solo cada 30 s.</p>
     ${H.length ? `<div class="bars" title="Máximo a la vez por hora">${H.map(x => `<i style="height:${Math.round(x.n * 100 / mx)}%" title="${hhmm(x.h)}: ${x.n}"></i>`).join('')}</div><div class="barsx"><span>${hhmm(H[0].h)}</span><span>Máximo a la vez, por hora</span><span>${hhmm(H[H.length - 1].h)}</span></div>` : ''}`;
