@@ -2,6 +2,10 @@
 # www.valdmora.com, valdmora.online (con o sin www) y la dirección vieja
 # corone.emilianomaza.com redirigen allí (301, conservando la ruta).
 RewriteEngine On
+
+# Guías internas de Claude: están en el repositorio pero no se sirven en la web.
+RewriteRule ^\.claude(/|$) - [F,L]
+
 RewriteCond %{HTTP_HOST} ^www\.valdmora\.com$ [NC,OR]
 RewriteCond %{HTTP_HOST} ^(www\.)?valdmora\.online$ [NC,OR]
 RewriteCond %{HTTP_HOST} ^corone\.emilianomaza\.com$ [NC]
