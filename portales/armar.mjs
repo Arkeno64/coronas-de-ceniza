@@ -40,7 +40,8 @@ if (portal === 'itch') {
 } else {
   cambiar('métricas', /<script>window\.CORONAS_CFG=\{.*?\};<\/script>/, '');
   css += '#loginBtn,.kcard.locked,.klock{display:none!important}.ylogo{pointer-events:none!important}';
-  cambiar('SDK', '<script src="i18n.js"></script>', '<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script><script src="i18n.js"></script>');
+  const I18N = `<script>document.write('<script src="i18n.js?' + VALD_VER + '"><\\/script>')</script>`;
+  cambiar('SDK', I18N, '<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>' + I18N);
   fin = `<script>
 (async () => {
   const S = window.CrazyGames && window.CrazyGames.SDK; if (!S) return;
