@@ -8050,16 +8050,17 @@ function markCv(k) {
     needFrame = true;
   }; im.src = src; return null;
 }
+// chicas y algo apagadas a propósito: no compiten con tropas y ciudades (Emiliano 2026-12-22)
 // dibuja el medallón con un aro de color; devuelve false si todavía no cargó (queda el símbolo dibujado)
 function drawMark(c, k, x, y, s, ring) {
   const cv = markCv(k); if (!cv) return false;
   const t = c.getTransform(), px = Math.hypot(t.a, t.b) * s * 2;
-  c.save(); c.beginPath(); c.arc(x, y, s * 1.2, 0, 7); c.fillStyle = 'rgba(24,16,8,0.9)'; c.fill();
+  c.save(); c.globalAlpha *= 0.88; c.beginPath(); c.arc(x, y, s * 1.18, 0, 7); c.fillStyle = 'rgba(24,16,8,0.6)'; c.fill();
   c.beginPath(); c.arc(x, y, s * 1.12, 0, 7); c.fillStyle = ring; c.fill();
   c.imageSmoothingQuality = 'high'; c.drawImage(mipFor(cv, px), x - s, y - s, s * 2, s * 2); c.restore(); return true;
 }
 function traitIcon(c, k, x, y, s) {
-  if (drawMark(c, k, x, y, s * 1.4, TRAITS[k].good ? '#6fae4e' : '#d0492f')) return;
+  if (drawMark(c, k, x, y, s * 0.8, TRAITS[k].good ? '#6fae4e' : '#d0492f')) return;
   c.save(); c.translate(x, y);
   c.beginPath(); c.arc(0, 0, s, 0, 7); c.fillStyle = 'rgba(250,240,214,0.95)'; c.fill(); c.lineWidth = s * 0.2; c.strokeStyle = TRAIT_COL(k); c.stroke();
   c.strokeStyle = c.fillStyle = TRAIT_COL(k); c.lineWidth = s * 0.14; c.lineCap = 'round'; c.lineJoin = 'round';
@@ -8089,7 +8090,7 @@ function capStar(c, x, y, r, col, mine) {
   c.restore();
 }
 function wonderMark(c, x, y, r) { // pequeño templo dorado
-  if (drawMark(c, 'maravilla', x, y, r * 1.2, '#f1c75b')) return;
+  if (drawMark(c, 'maravilla', x, y, r * 0.85, '#f1c75b')) return;
   c.save(); c.translate(x, y); c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.arc(r * 0.1, r * 0.12, r, 0, 7); c.fill();
   c.beginPath(); c.arc(0, 0, r, 0, 7); c.fillStyle = '#2a1d10'; c.fill(); c.lineWidth = r * 0.14; c.strokeStyle = '#f1c75b'; c.stroke();
   c.fillStyle = '#f1c75b'; c.beginPath(); c.moveTo(-r * 0.6, -r * 0.2); c.lineTo(0, -r * 0.62); c.lineTo(r * 0.6, -r * 0.2); c.closePath(); c.fill();
@@ -8097,7 +8098,7 @@ function wonderMark(c, x, y, r) { // pequeño templo dorado
   c.fillRect(-r * 0.62, r * 0.42, r * 1.24, r * 0.14); c.restore();
 }
 function depositIcon(c, r, x, y, s) {
-  if (drawMark(c, r, x, y, s * 1.32, RES_C[r])) return;
+  if (drawMark(c, r, x, y, s * 0.75, RES_C[r])) return;
   c.save(); c.translate(x, y);
   c.beginPath(); c.arc(0, 0, s, 0, 7); c.fillStyle = 'rgba(250,240,214,0.95)'; c.fill(); c.lineWidth = s * 0.16; c.strokeStyle = RES_C[r] === '#f0cf6a' ? '#b8902e' : RES_C[r]; c.stroke();
   c.strokeStyle = '#3a2816'; c.fillStyle = RES_C[r]; c.lineWidth = s * 0.12; c.lineCap = 'round';
@@ -8900,7 +8901,7 @@ function noPathWhy(a, dest) {
 }
 const noSeaWhy = a => !canSail(state.player, a.u) ? _t(': para cruzar el mar hacen falta transportes (astillero) o la investigación Embarque de tropas') : boardsShips(a.u) && a.at !== null && !hasYard(state.player, P(a.at)) ? _t(': las tropas con barcos embarcan en un astillero propio o aliado') : '';
 function traitAt(sx, sy) {
-  const k = cam.z; if (k < 0.75) return -1; const s = 13 * Math.pow(k, 0.35) / k; // radio de traitIcon
+  const k = cam.z; if (k < 0.75) return -1; const s = 10 * Math.pow(k, 0.35) / k; // un poco más que el radio de traitIcon, para acertarle fácil
   for (const p of state.provs) { if (!p.trait) continue; const tx = p.x - (p.city || p.capital ? 30 : 24), ty = p.y - 3; if (Math.hypot(camRel(tx) * k - sx, (ty - cam.y) * k - sy) < s * k + 3) return p.id; }
   return -1;
 }
