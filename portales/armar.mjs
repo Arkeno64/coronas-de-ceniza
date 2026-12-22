@@ -6,7 +6,7 @@
 // (guardado local, sin ranking, tienda ni multijugador), así que alcanza con sacar etiquetas y ajustar detalles.
 //   itch:  conserva las métricas anónimas (source=itch) y el enlace a valdmora.com.
 //   crazy: sin métricas ni enlaces, con el SDK de CrazyGames (inicio y pausa de juego, silenciar).
-import { readFileSync, writeFileSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync, cpSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -66,4 +66,5 @@ cambiar('cierre', /<\/body><\/html>\s*$/, `${fin}</body></html>\n`);
 rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
 writeFileSync(join(dir, 'index.html'), html);
 for (const f of ['i18n.js', 'snd.js', 'favicon.png', 'apple-touch-icon.png']) copyFileSync(join(raiz, f), join(dir, f));
+for (const d of ['img/tienda', 'img/gala']) cpSync(join(raiz, d), join(dir, d), { recursive: true }); // arte de la Tienda
 console.log(`${portal}: listo en ${dir} (${(html.length / 1e6).toFixed(1)} MB de index.html)`);
