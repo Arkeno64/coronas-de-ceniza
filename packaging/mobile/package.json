@@ -2,14 +2,15 @@
   "name": "valdmora-mobile",
   "version": "1.0.0",
   "private": true,
-  "description": "Valdmora para Android (Capacitor). iOS queda preparado para más adelante.",
+  "description": "Valdmora para Android e iOS (Capacitor).",
   "scripts": {
     "prepare-web": "node ../prepare.mjs www",
     "icons": "capacitor-assets generate --iconBackgroundColor '#1d1610' --iconBackgroundColorDark '#1d1610' --splashBackgroundColor '#1d1610' --splashBackgroundColorDark '#1d1610'",
     "sync": "npm run prepare-web && cap sync",
     "android:add": "npm run prepare-web && cap add android && node scripts/android-patch.mjs && npm run icons -- --android",
-    "ios:add": "npm run prepare-web && cap add ios && npm run icons -- --ios",
-    "android:sync": "npm run prepare-web && cap sync android && node scripts/android-patch.mjs"
+    "ios:add": "npm run prepare-web && cap add ios && node scripts/ios-patch.mjs && npm run icons -- --ios",
+    "android:sync": "npm run prepare-web && cap sync android && node scripts/android-patch.mjs",
+    "ios:sync": "npm run prepare-web && cap sync ios && node scripts/ios-patch.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.0",
