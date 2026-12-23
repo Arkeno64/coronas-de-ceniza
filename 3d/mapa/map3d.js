@@ -575,9 +575,15 @@
         c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x + (r() - 0.5) * 8, y + L * 0.33, x + (r() - 0.5) * 8, y + L * 0.66, x + (r() - 0.5) * 6, y + L); c.stroke();
         for (const dx of [-128, 128]) { c.beginPath(); c.moveTo(x + dx, y); c.lineTo(x + dx, y + L); c.stroke(); } }
       const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; })();
+    // agua pintada por Gemini (Emiliano 2026-12-23: «que se note que es agua en serio»): textura sin costuras que corre a lo largo del cauce
+    const RAGUA = window.TEXB && TEXB.agua_rio ? (() => { const t = new THREE.TextureLoader().load(TEXB.agua_rio); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.42, 0.42); t.anisotropy = 8; return t; })() : null;
     const hMx = (sx, sy) => Math.max(hAt(sx, sy), hAt(Math.floor(sx), Math.floor(sy)), hAt(Math.ceil(sx), Math.floor(sy)), hAt(Math.floor(sx), Math.ceil(sy)), hAt(Math.ceil(sx), Math.ceil(sy)));   // el punto más alto de la celda: la cinta nunca queda bajo el terreno
-    const rmat = new THREE.MeshStandardMaterial({ map: rtex, vertexColors: true, color: 0xffffff, emissive: 0x0b2a36, roughness: 0.3, metalness: 0.0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-    rmat.userData.flow = true; window.__rtex = rtex;
+    const rmat = new THREE.MeshStandardMaterial({ map: RAGUA || rtex, vertexColors: true, color: 0xffffff, emissive: RAGUA ? 0x04141a : 0x0b2a36, roughness: RAGUA ? 0.32 : 0.3, metalness: 0.0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    if (RAGUA) rmat.onBeforeCompile = sh => {   // color del vértice: r = espuma de orilla, g = hondura (el centro más oscuro)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `float lum = dot(diffuseColor.rgb, vec3(0.333));
+        diffuseColor.rgb = clamp((diffuseColor.rgb - lum) * 1.35 + (lum - 0.42) * 1.5 + 0.42, 0.0, 1.0) * vec3(0.62, 0.8, 0.86) * mix(1.0, 0.62, vColor.g);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.9, 0.88), clamp(vColor.r * (0.2 + lum * 1.4), 0.0, 1.0));`); };
+    rmat.userData.flow = true; window.__rtex = RAGUA || rtex;
     const RIVD = [];   // cauces guardados para los canales bajo las ciudades
     for (const pts1 of RIV) { let pts0 = pts1.slice(); while (pts0.length > 3 && hAt(...pts0[pts0.length - 2]) < 0.07) pts0.pop();   // hasta entrar al mar: la boca queda bajo el agua del mar
       let pts = pts0; for (let it = 0; it < 3; it++) { const q2 = [pts[0]]; for (let k = 0; k < pts.length - 1; k++) { const [a, b] = [pts[k], pts[k + 1]]; q2.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } q2.push(pts[pts.length - 1]); pts = q2; }
@@ -591,7 +597,7 @@
         const hc = HC[k];   // agua plana de orilla a orilla: la barranca la recorta con una línea limpia
         for (const sg of AC) { const px = x - ty * w * sg, py = y + tx * w * sg;
           pos.push((px - NX / 2) * SC, hc, (py - NY / 2) * SC); uvs.push((sg + 1) * 0.5 * Math.max(0.5, w * SC * 0.9), along * 0.55);
-          const e = Math.abs(sg), deep = 1 - e; col.push(0.09 + 0.45 * e ** 6, 0.28 + 0.4 * e ** 6, 0.38 + 0.34 * e ** 6); }
+          const e = Math.abs(sg), deep = 1 - e; if (RAGUA) col.push(e ** 14 * 0.8, deep * Math.min(1, w * SC * 0.6), 0); else col.push(0.09 + 0.45 * e ** 6, 0.28 + 0.4 * e ** 6, 0.38 + 0.34 * e ** 6); }
         if (k) { const o = (k - 1) * 5; for (let c = 0; c < 4; c++) idx.push(o + c, o + c + 1, o + 5 + c, o + c + 1, o + 6 + c, o + 5 + c); } });
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals();
       const m = new THREE.Mesh(g, rmat); m.receiveShadow = true; scene.add(m); groups.push(m); RIVD.push({ pts, T, W: pts.map((_, k) => Wd[k] * Math.min(1, 0.35 + k / 6)), HC, m }); }
