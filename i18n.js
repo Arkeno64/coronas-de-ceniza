@@ -818,7 +818,11 @@ window.I18N_DICT = {
 "No se pudo crear la partida: ": ["Couldn't create the game: ", "Não foi possível criar a partida: "],
 " abandonó la partida: la IA toma ": [" abandoned the game: the AI takes ", " abandonou a partida: a IA assume "],
 "Todos eligieron su capital. ¡Comienza la partida!": ["Everyone chose their capital. The game begins!", "Todos escolheram sua capital. A partida começa!"],
-"El anfitrión salió de la partida. El mundo queda en pausa.": ["The host left the game. The world is paused.", "O anfitrião saiu da partida. O mundo fica em pausa."],
+"El anfitrión salió. Otro jugador toma su lugar…": ["The host left. Another player is taking over…", "O anfitrião saiu. Outro jogador assume o lugar…"],
+"El anfitrión salió: ahora diriges tú la partida y el mundo sigue.": ["The host left: you now run the game and the world goes on.", "O anfitrião saiu: agora você conduz a partida e o mundo continua."],
+"Retomaste la partida en vivo donde había quedado.": ["You resumed the live game where it left off.", "Você retomou a partida ao vivo de onde parou."],
+"Esa partida ya empezó: no se puede entrar.": ["That game has already started: you can't join.", "Essa partida já começou: não dá para entrar."],
+"volver a entrar": ["rejoin", "voltar a entrar"],
 "No se pudo abrir la partida: ": ["Couldn't open the game: ", "Não foi possível abrir a partida: "],
 "No eres parte de esa partida.": ["You're not part of that game.", "Você não faz parte dessa partida."],
 "Abandonaste esa partida: una IA juega tu reino.": ["You abandoned that game: an AI plays your realm.", "Você abandonou essa partida: uma IA joga com seu reino."],
@@ -831,8 +835,8 @@ window.I18N_DICT = {
 "Turno de ": ["Turn of ", "Turno de "],
 "Comienza el turno ": ["Turn begins: ", "Começa o turno "],
 "<b>En vivo · sala ": ["<b>Live · room ", "<b>Ao vivo · sala "],
-" · eres el anfitrión: no cierres esta pestaña": [" · you're the host: don't close this tab", " · você é o anfitrião: não feche esta aba"],
-" · <span class=\"warn\">sin anfitrión</span>": [" · <span class=\"warn\">no host</span>", " · <span class=\"warn\">sem anfitrião</span>"],
+" · eres el anfitrión": [" · you are the host", " · você é o anfitrião"],
+" · <span class=\"warn\">cambiando de anfitrión…</span>": [" · <span class=\"warn\">changing host…</span>", " · <span class=\"warn\">trocando de anfitrião…</span>"],
 "<b>Partida terminada</b>": ["<b>Game over</b>", "<b>Partida terminada</b>"],
 "<b>Turno ": ["<b>Turn ", "<b>Turno "],
 "<span class=\"good\">te toca</span>": ["<span class=\"good\">your turn</span>", "<span class=\"good\">sua vez</span>"],
@@ -843,7 +847,7 @@ window.I18N_DICT = {
 "da tus órdenes": ["give your orders", "dê suas ordens"],
 " <button class=\"gbtn gold\" id=\"mpEnd\">Terminar turno</button>": [" <button class=\"gbtn gold\" id=\"mpEnd\">End turn</button>", " <button class=\"gbtn gold\" id=\"mpEnd\">Encerrar turno</button>"],
 "</div><button class=\"ghost small\" id=\"mpLeaveG\" title=\"Salir de la partida\">Salir</button>": ["</div><button class=\"ghost small\" id=\"mpLeaveG\" title=\"Leave the game\">Leave</button>", "</div><button class=\"ghost small\" id=\"mpLeaveG\" title=\"Sair da partida\">Sair</button>"],
-"Eres el anfitrión: si sales, la partida se detiene para todos. ¿Salir?": ["You're the host: if you leave, the game stops for everyone. Leave?", "Você é o anfitrião: se sair, a partida para para todos. Sair?"],
+"No hay otro jugador conectado: la partida queda en pausa hasta que vuelvas. ¿Salir?": ["No other player is connected: the game stays paused until you come back. Leave?", "Não há outro jogador conectado: a partida fica em pausa até você voltar. Sair?"],
 "Santuario de la Llama": ["Shrine of the Flame", "Santuário da Chama"],
 "Maravilla: la población de todo el reino crece un 60 % más rápido. Pide granjas y talleres nivel 4 en la ciudad y Rotación de cultivos": ["Wonder: population across the realm grows 60 % faster. Needs level 4 farms and workshops in the city and Crop rotation", "Maravilha: a população de todo o reino cresce 60 % mais rápido. Pede fazendas e oficinas nível 4 na cidade e Rotação de culturas"],
 "Coloso de Bronce": ["Bronze Colossus", "Colosso de Bronze"],
@@ -2503,7 +2507,7 @@ window.I18N_DICT = {
 "<p>Las cuentas, el ranking y el guardado en la nube funcionan en la versión web del juego.</p><p><a href=\"https://valdmora.com\" target=\"_blank\" rel=\"noopener\">Abrir valdmora.com</a></p>": ["<p>Accounts, the ranking and cloud saves work in the web version of the game.</p><p><a href=\"https://valdmora.com\" target=\"_blank\" rel=\"noopener\">Open valdmora.com</a></p>", "<p>As contas, o ranking e o salvamento na nuvem funcionam na versão web do jogo.</p><p><a href=\"https://valdmora.com\" target=\"_blank\" rel=\"noopener\">Abrir valdmora.com</a></p>"],
 "tu reino": ["your realm", "seu reino"],
 "<p class=\"lede\">Eres el anfitrión de esta partida en vivo con <b>": ["<p class=\"lede\">You're the host of this live game with <b>", "<p class=\"lede\">Você é o anfitrião desta partida ao vivo com <b>"],
-"</b>.</p><p>Si la abandonas, el mundo se detiene para todos los jugadores.</p>": ["</b>.</p><p>If you abandon it, the world stops for every player.</p>", "</b>.</p><p>Se você abandoná-la, o mundo para para todos os jogadores.</p>"],
+"</b>.</p><p>Otro jugador seguirá como anfitrión y una IA gobernará tu reino. No podrás volver a entrar.</p>": ["</b>.</p><p>Another player will carry on as host and an AI will rule your realm. You won't be able to rejoin.</p>", "</b>.</p><p>Outro jogador seguirá como anfitrião e uma IA governará seu reino. Você não poderá voltar a entrar.</p>"],
 "<p class=\"lede\">Vas a dejar la partida multijugador con <b>": ["<p class=\"lede\">You're about to leave the multiplayer game with <b>", "<p class=\"lede\">Você vai sair da partida multijogador com <b>"],
 "</b>.</p><p>Una IA seguirá gobernando tu reino para que los demás puedan terminar la partida, y ya no aparecerá en «Tus partidas». No podrás volver a entrar.</p>": ["</b>.</p><p>An AI will keep ruling your realm so the others can finish the game, and it will no longer appear in «Your games». You won't be able to come back in.</p>", "</b>.</p><p>Uma IA continuará governando seu reino para que os outros possam terminar a partida, e ela não aparecerá mais em «Suas partidas». Você não poderá voltar a entrar.</p>"],
 "<p class=\"lede\">Vas a abandonar tu partida con <b>": ["<p class=\"lede\">You're about to abandon your game with <b>", "<p class=\"lede\">Você vai abandonar sua partida com <b>"],
@@ -2711,7 +2715,9 @@ window.I18N_DICT = {
   window.LANG = L;
   document.documentElement.lang = L === 'pt' ? 'pt-BR' : L;
   var IX = L === 'en' ? 0 : L === 'pt' ? 1 : -1;
-  window._t = function (s) { if (IX < 0) return s; var r = window.I18N_DICT[s]; return r === undefined ? s : r[IX]; };
+  // _tSeen (resultado → español) deja rehacer en otro idioma un texto ya armado: lo usan las partidas multijugador
+  var SEEN = window._tSeen = new Map();
+  window._t = function (s) { var r = s; if (IX >= 0) { var d = window.I18N_DICT[s]; if (d !== undefined) r = d[IX]; } if (SEEN.get(r) !== s) SEEN.set(r, s); return r; };
   // terminaciones de género del español (casad-a/-o): en inglés no van
   window._sx = function (w) { return L === 'en' ? '' : (w ? 'a' : 'o'); };
   // pronombre de objeto (la/lo): «nadie lo temía», «la historia lo recordaría»
