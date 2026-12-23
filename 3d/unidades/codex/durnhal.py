@@ -536,7 +536,7 @@ def arms(unit,parents,pivots):
   sleeve='skin' if species in ('troll','triton') else ('bone' if species=='undead' else ('mail' if unit in ('lan','gua') else 'cloth'))
   limb(sh,el,[(0,.077),(.16,.085),(.33,.08),(.52,.075),(.72,.07),(1,.06)],sleeve,.05)
   if unit in ('lan','bal','gua') and species not in ('troll','triton'):
-   armor='steelF' if unit=='gua' or species=='fairy' else ('bronze' if species=='dwarf' else 'leather')
+   armor='steelF' if unit=='gua' or species=='fairy' else ('steelF' if F=='durnhal' else ('bronze' if species=='dwarf' else 'leather'))
    axis=(el-sh).normalized();u=axis.cross(Vector((0,1,0))).normalized();v=axis.cross(u).normalized()
    rows=[]
    for t,r in [(-.22,.036),(-.10,.073),(.04,.099),(.23,.105),(.43,.095)]:
