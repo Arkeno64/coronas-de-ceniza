@@ -1709,7 +1709,7 @@ const wallMax = p => WALL_HP * (p.b.muro || 0);
 const wallHp = p => Math.max(0, wallMax(p) - (p.wallDmg || 0));
 const walledUp = p => !p.sea && p.owner !== 'neutral' && (p.b.muro || 0) > 0 && !p.breach;
 // ¿la muralla de q frena a f al entrar desde 'from'?
-const wallBlocks = (f, q, from) => walledUp(q) && f !== q.owner && rel(f, q.owner).st !== 'alianza' && !(from != null && from < NL && P(from).owner === q.owner);
+const wallBlocks = (f, q, from) => walledUp(q) && f !== q.owner && rel(f, q.owner).st !== 'alianza' && (isCity(q) || !(from != null && from < NL && P(from).owner === q.owner)); // la muralla de una ciudad la rodea: frena se venga de donde se venga
 const owned = f => state.provs.filter(p => p.owner === f);
 const count = u => u.lan + u.arq + u.cab + (u.gua || 0) + (u.tra || 0) + (u.gal || 0) + (u.nav || 0) + (u.lev || 0) + (EXTRA_U.length ? xsum(u, () => 1) : 0);
 const landN = u => u.lan + u.arq + u.cab + (u.gua || 0) + (EXTRA_U.length ? xsum(u, (T, k) => isShip(k) ? 0 : 1) : 0);
