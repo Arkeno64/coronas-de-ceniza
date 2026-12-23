@@ -114,26 +114,70 @@ def tha_casa(kind, seed):
 
 # ================= DURNKIN (enanos): piedra maciza, escalonado, puertas de bronce, fuego de fragua =================
 def dwarf_statue(b, x, y, h, a=0.0):
-    b.add(box((x, y, 0.15), (0.5, 0.5, 0.3), rot=a, bev=0.1), 'sillar2')
-    b.add(prism((x, y, 0.3), (x, y, 0.3 + h * 0.55), 0.22, 6, r2=0.17), 'mampo'); b.add(box((x, y, 0.3 + h * 0.62), (0.26, 0.26, 0.24), rot=a, bev=0.2), 'mampo')
-    b.add(prism((x, y, 0.3 + h * 0.5), (x, y, 0.3 + h * 0.3), 0.15, 6, r2=0.05), 'bronce2')                 # barba
-    b.add(prism((x + 0.25 * math.cos(a), y + 0.25 * math.sin(a), 0.3), (x + 0.25 * math.cos(a), y + 0.25 * math.sin(a), 0.3 + h * 0.75), 0.03, 4), 'bronce')   # martillo
-    b.add(box((x + 0.25 * math.cos(a), y + 0.25 * math.sin(a), 0.3 + h * 0.75), (0.16, 0.1, 0.1), rot=a, bev=0.1), 'bronce')
+    """guardián enano de piedra: peana con runas, cuerpo ancho, casco con cuernos cortos, barba trenzada de bronce, hacha apoyada"""
+    sb = Sub(); s = h / 1.5
+    sb.add(talud((0, 0, 0.18 * s), (0.62 * s, 0.62 * s, 0.36 * s), 1.1, ax='x'), 'sillar2'); sb.add(box((0, 0, 0.37 * s), (0.66 * s, 0.66 * s, 0.04 * s), bev=0.2), 'orom')
+    sb.add(prism((0, 0, 0.39 * s), (0, 0, 0.95 * s), 0.27 * s, 8, r2=0.24 * s), 'mampo')                                       # cuerpo y faldón
+    sb.add(box((0, 0, 1.0 * s), (0.62 * s, 0.34 * s, 0.16 * s), bev=0.3), 'mampo')                                            # hombros
+    for sx in (-1, 1): sb.add(prism((sx * 0.3 * s, 0, 1.0 * s), (sx * 0.34 * s, -0.12 * s, 0.62 * s), 0.08 * s, 6), 'mampo')   # brazos
+    sb.add(box((0, 0, 1.17 * s), (0.26 * s, 0.26 * s, 0.22 * s), bev=0.2), 'mampo')                                            # cabeza
+    sb.add(prism((0, 0, 1.25 * s), (0, 0, 1.38 * s), 0.17 * s, 8, r2=0.08 * s), 'bronce')                                       # yelmo
+    for sx in (-1, 1): sb.add(prism((sx * 0.14 * s, 0, 1.28 * s), (sx * 0.26 * s, 0, 1.42 * s), 0.04 * s, 5, r2=0.01 * s), 'hueso')
+    sb.add(prism((0, -0.14 * s, 1.1 * s), (0, -0.16 * s, 0.7 * s), 0.13 * s, 6, r2=0.03 * s), 'bronce2')                     # barba
+    for sx in (-1, 1): sb.add(prism((sx * 0.07 * s, -0.17 * s, 0.85 * s), (sx * 0.06 * s, -0.17 * s, 0.6 * s), 0.025 * s, 4), 'orom')
+    sb.add(prism((0, -0.3 * s, 0.4 * s), (0, -0.3 * s, 1.15 * s), 0.025 * s, 6), 'madera')                                     # hacha
+    sb.add(box((0.1 * s, -0.3 * s, 1.09 * s), (0.2 * s, 0.03 * s, 0.26 * s), bev=0.2), 'hierro')
+    sb.into(b, x, y, 0, a)
 def runes(b, y, z, w):
     for i in range(int(w / 0.18)): b.add(box((-w / 2 + 0.09 + i * 0.18, y, z), (0.07, 0.02, 0.1 if i % 2 else 0.06), bev=0), 'orom')
+def banda_runas(b, w, y, z, h=0.18):
+    """friso de sillar oscuro con runas de oro"""
+    b.add(box((0, y, z), (w, 0.06, h), bev=0.1), 'sillar2')
+    for i in range(int(w / 0.16)):
+        x = -w / 2 + 0.08 + i * 0.16; k = i % 3
+        b.add(box((x, y - 0.035, z), (0.02, 0.01, h * 0.6), bev=0), 'orom')
+        if k: b.add(box((x + 0.03 * (1 if k == 1 else -1), y - 0.035, z + h * 0.12 * (1 if k == 1 else -1)), (0.06, 0.01, 0.02), rot=0, bev=0), 'orom')
+def brasero(b, x, y, z, r=0.16):
+    b.add(prism((x, y, z), (x, y, z + r * 1.2), r * 0.35, 6, r2=r * 0.25), 'bronce2'); b.add(prism((x, y, z + r * 1.2), (x, y, z + r * 1.7), r * 0.6, 8, r2=r), 'bronce')
+    b.add(prism((x, y, z + r * 1.6), (x, y, z + r * 2.3), r * 0.75, 6, r2=0.02), 'fuego')
+def portal_enano(b, y, w, h, z0=0.0):
+    """gran puerta enana: marco de dinteles escalonados (sin arco), hojas de bronce con remaches y bandas de runas"""
+    for k in range(3):
+        b.add(box((0, y - 0.05 * k, z0 + h + 0.12 + k * 0.14), (w + 0.5 - k * 0.12 + 0.0, 0.2, 0.16), bev=0.12), 'sillar2')
+        for sx in (-1, 1): b.add(talud((sx * (w / 2 + 0.16 + 0.06 * k), y - 0.05 * k, z0 + h / 2), (0.24, 0.2, h + 0.1), 1.06, ax='x'), 'sillar2')
+    b.add(box((0, y + 0.05, z0 + h / 2), (w, 0.04, h), bev=0), 'oscuro')
+    for sx in (-1, 1):
+        b.add(box((sx * w / 4, y - 0.02, z0 + h / 2), (w / 2 - 0.02, 0.06, h - 0.02), bev=0.05), 'bronce')
+        for z in (0.2, 0.5, 0.8): b.add(box((sx * w / 4, y - 0.055, z0 + h * z), (w / 2 - 0.1, 0.012, 0.05), bev=0), 'bronce2')
+        for zz in range(4):
+            for xx in (-1, 1): b.add(box((sx * w / 4 + xx * (w / 4 - 0.08), y - 0.06, z0 + h * (0.12 + zz * 0.25)), (0.04, 0.02, 0.04), bev=0.3), 'orom')
+    b.add(prism((0, y - 0.06, z0 + h * 0.55), (0, y - 0.09, z0 + h * 0.55), 0.12, 8, bev=0), 'orom')
+    banda_runas(b, w + 0.4, y - 0.12, z0 + h + 0.58, 0.16)
+# ================= DURNKIN: salón tallado en la montaña: roca detrás, fachada en talud con contrafuertes, gran puerta, guardianes, terrazas escalonadas con braseros =================
 def dur_palacio():
-    b = B()
-    for i, (s, h) in enumerate(((4.4, 1.6), (3.5, 1.4), (2.5, 1.3), (1.5, 1.2))):
-        z = sum(hh for _, hh in ((4.4, 1.6), (3.5, 1.4), (2.5, 1.3), (1.5, 1.2))[:i])
-        b.add(box((0, 0, z + h / 2), (s, s, h), bev=0.04), 'mampo'); b.add(box((0, 0, z + h), (s + 0.15, s + 0.15, 0.12), bev=0.15), 'sillar2')
-        for sx in (-1, 1):
-            for sy in (-1, 1): b.add(box((sx * (s / 2 - 0.12), sy * (s / 2 - 0.12), z + h / 2), (0.34, 0.34, h + 0.05), bev=0.08), 'sillar2')
-        runes(b, -s / 2 - 0.02, z + h - 0.2, s * 0.7)
-    b.add(box((0, -2.2, 0.9), (1.4, 0.3, 1.8), bev=0.05), 'sillar2'); b.add(box((0, -2.33, 0.75), (0.95, 0.06, 1.45), bev=0.05), 'bronce')   # gran puerta
-    b.add(box((0, -2.37, 0.75), (0.04, 0.03, 1.4), bev=0), 'bronce2'); b.add(prism((0, -2.37, 1.48), (0, -2.37, 1.5), 0.47, 8, bev=0), 'bronce2')
-    for sx in (-1, 1): dwarf_statue(b, sx * 1.25, -2.6, 1.5, math.pi / 2)
-    for sx in (-1, 1): b.add(box((sx * 0.5, 0.4, 6.0), (0.45, 0.45, 1.3), bev=0.1), 'mampo'); b.add(box((sx * 0.5, 0.4, 6.68), (0.3, 0.3, 0.06), bev=0), 'fuego')   # chimeneas con fuego
-    b.add(box((0, 0, 5.9), (0.9, 0.9, 0.2), bev=0.1), 'bronce')
+    b = B(); W = 4.4
+    rr = random.Random(47)
+    for k in range(22):   # la montaña donde se talla: peñas apiladas en gradas, más altas atrás
+        t = k / 21; x = rr.uniform(-2.6, 2.6) * (1 - 0.35 * t); y = 0.9 + t * 1.4 + rr.uniform(-0.2, 0.2); z = t * 3.2 + rr.uniform(-0.2, 0.3)
+        r = rr.uniform(0.55, 0.95) * (1.15 - 0.3 * t); b.add(blob((x, y, z), r, 40 + k, 2, rr.uniform(0.75, 1.05)), 'rocad' if k % 3 else 'rocam')
+    b.add(talud((0, -0.4, 0.15), (W + 0.6, 2.6, 0.3), 1.04), 'sillar2')                                         # escalón de base
+    for k in range(4): b.add(box((0, -1.9 - k * 0.16, 0.24 - k * 0.07), (1.8 + k * 0.2, 0.16, 0.12), bev=0.1), 'sillar2')   # escalinata
+    b.add(talud((0, -0.4, 1.3), (W, 2.0, 2.2), 1.12), 'mampo')                                                  # fachada en talud
+    for x in (-2.0, -1.0, 1.0, 2.0):
+        b.add(talud((x, -1.36, 1.25), (0.36, 0.26, 2.5), 1.35), 'sillar2'); b.add(prism((x, -1.36, 2.5), (x, -1.36, 2.72), 0.2, 4, r2=0.04, bev=0), 'sillar2')   # contrafuertes con remate en punta
+    portal_enano(b, -1.42, 1.0, 1.4, 0.3)
+    for sx in (-1, 1): dwarf_statue(b, sx * 1.5, -1.75, 1.7, 0.0)
+    b.add(box((0, -0.4, 2.45), (W + 0.12, 2.1, 0.1), bev=0.15), 'sillar2')
+    for i in range(int(W / 0.4)):
+        x = -W / 2 + 0.2 + i * 0.4; b.add(box((x, -1.42, 2.62), (0.22, 0.18, 0.24), bev=0.08), 'sillar2'); b.add(prism((x, -1.42, 2.74), (x, -1.42, 2.86), 0.13, 4, r2=0.02, bev=0), 'sillar2')
+    # segunda terraza y gran salón superior
+    b.add(talud((0, 0.1, 3.1), (3.2, 1.8, 1.3), 1.1), 'mampo'); b.add(box((0, 0.1, 3.78), (3.3, 1.9, 0.08), bev=0.15), 'sillar2')
+    banda_runas(b, 2.4, -0.84, 3.2, 0.2)
+    for x in (-0.9, 0, 0.9): b.add(box((x, -0.83, 2.95), (0.22, 0.04, 0.42), bev=0), 'oscuro'); b.add(prism((x, -0.86, 3.18), (x, -0.86, 3.24), 0.11, 4, r2=0.01, bev=0), 'sillar2')
+    b.add(talud((0, 0.3, 4.3), (2.0, 1.2, 1.0), 1.12), 'mampo'); b.add(box((0, 0.3, 4.83), (2.1, 1.3, 0.08), bev=0.15), 'sillar2')
+    b.add(prism((0, 0.3, 4.87), (0, 0.3, 5.5), 0.95, 4, r2=0.35, bev=0), 'bronce'); b.add(box((0, 0.3, 5.56), (0.5, 0.5, 0.12), bev=0.2), 'orom')   # techo de bronce piramidal
+    for sx in (-1, 1): b.add(box((sx * 0.75, 0.7, 5.6), (0.36, 0.36, 1.6), bev=0.1), 'mampo'); b.add(box((sx * 0.75, 0.7, 6.44), (0.46, 0.46, 0.08), bev=0.2), 'sillar2'); b.add(box((sx * 0.75, 0.7, 6.5), (0.24, 0.24, 0.06), bev=0), 'fuego')
+    for x, y, z in ((-2.05, -1.25, 2.55), (2.05, -1.25, 2.55), (-1.5, -0.75, 3.82), (1.5, -0.75, 3.82)): brasero(b, x, y, z, 0.16)
     return done(b, 'c_dur_palacio')
 def dur_templo():
     b = B(); b.add(prism((0, 0, 0), (0, 0, 0.2), 1.9, 8), 'sillar2')
