@@ -645,7 +645,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .invite{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0 8px}.invite input{flex:1;min-width:180px;padding:6px 8px;background:#120d08;border:1px solid var(--gold-dim);border-radius:4px;color:var(--parch);font-size:13px}
 .mmgames{margin-top:12px;border-top:1px solid rgba(201,160,88,.35);padding-top:8px}.mmgames h4{margin:0 0 6px;font-family:var(--f-title);color:var(--gold);font-size:14px;letter-spacing:.04em}.mmgrow{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
 .mmgame{flex:0 0 auto;display:flex;align-items:center;gap:8px;max-width:230px;padding:5px 10px 5px 6px;border-radius:6px;border:1px solid var(--gold-dim);background:linear-gradient(#2e251a,#17110b);color:var(--parch);text-align:left;cursor:pointer}.mmgame:hover{border-color:var(--gold)}.mmgame .shield{width:20px;height:24px;flex:0 0 auto}.mmgame b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mmgame small{display:block;font-size:11px;color:var(--parch-dim);white-space:nowrap}.mmgame.turn{border-color:#f1c75b;box-shadow:0 0 8px rgba(241,199,91,.45)}.mmgame.turn small{color:#f1c75b}
-.mmgame.cloud{border-color:#7fa6c9}.mmgame.cloud>span:nth-child(2){min-width:0}.mmgame.cloud small{overflow:hidden;text-overflow:ellipsis}.mmgame.cloud small{color:#a9c4dc}.mmgame .mmdrop{flex:0 0 auto;margin-left:4px;padding:0 5px;border-radius:4px;font-size:13px;line-height:18px;color:var(--parch-dim)}.mmgame .mmdrop:hover{color:#fff;background:rgba(160,40,30,.7)}
+.mmgame.cloud{border-color:#7fa6c9}.mmgame>span:nth-child(2){min-width:0}.mmgame small{overflow:hidden;text-overflow:ellipsis}.mmgame.cloud small{color:#a9c4dc}.mmgame .mmdrop{flex:0 0 auto;margin-left:4px;padding:0 5px;border-radius:4px;font-size:13px;line-height:18px;color:var(--parch-dim)}.mmgame .mmdrop:hover{color:#fff;background:rgba(160,40,30,.7)}
 .syncask .btns{flex-wrap:wrap}
 .mygames{display:flex;flex-direction:column;gap:6px}.mygame{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:6px;border:1px solid var(--gold-dim);background:linear-gradient(#2e251a,#17110b);color:var(--parch);text-align:left;cursor:pointer}.mygame .shield{width:24px;height:29px;flex:0 0 auto}.mygame .mgi{flex:1;min-width:0}.mygame b{display:block}.mygame small{display:block;font-size:12px;color:var(--parch-dim)}.mygame .mgtag{font-family:var(--f-title);font-size:13px;color:var(--gold)}.mygame.turn{border-color:#f1c75b;box-shadow:0 0 8px rgba(241,199,91,.4)}.mygame.turn .mgtag{color:#24190b;background:linear-gradient(#f0cf7c,#b98a3a);padding:3px 8px;border-radius:4px}
 img.bimg{border-radius:50%;object-fit:cover;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}.tile.bt img.bimg{width:46px;height:46px}
@@ -4770,7 +4770,10 @@ const ONLINE = (() => {
       if (ev === 'SIGNED_IN' && user && user.id === uid && ready) return;
       await refreshUser(); if (user) setGuest(false);
       if (joining || movedAway) return; // la partida del invitado ya sigue (acá o en la otra pestaña): no taparla con el menú
-      const ov = document.getElementById('overlay'); if (!playing || ov.hidden === false) showStart();
+      const ov = document.getElementById('overlay');
+      // la sesión guardada puede terminar de cargar cuando ya se abrió otra pantalla (la sala de un enlace, Nueva partida): no volver al menú
+      if (ev !== 'SIGNED_OUT' && !ov.hidden && ov.childElementCount && !ov.querySelector('#startBtn, #guestBtn')) return;
+      if (!playing || ov.hidden === false) showStart();
     }, 0);
   });
 
@@ -10555,7 +10558,7 @@ function showStart() {
     }
     const ago = t => { const m = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 60000)); return m < 1 ? _t('recién') : m < 60 ? `${_t("hace ")}${m} min` : m < 1440 ? `${_t("hace ")}${Math.round(m / 60)} h` : `${_t("hace ")}${Math.round(m / 1440)} d`; };
     html += cloud.slice(0, 5).map(g => chip(' cloud', g.faction, fName(g.faction) + (g.sp === 'turns' ? _t(' (turnos)') : ''), `${_t("Nube")}${g.device_name ? ' · ' + g.device_name : ''}${_t(" · día ")}${Math.floor((g.game_time || 0) / 24) + 1} · ${ago(g.updated_at)}`, `data-cg="${esc(g.gid)}"`).replace('</button>', `${_t("<span class=\"mmdrop\" role=\"button\" tabindex=\"0\" title=\"Borrar esta partida de tu cuenta\" data-drop=\"")}${esc(g.gid)}">×</span></button>`)).join('');
-    html += list.map(({ g, fac, myTurn }) => chip(myTurn ? ' turn' : '', fac, F[fac].name, `${_t("Sala ")}${g.code}${_t(" · turno ")}${g.turn + 1} · ${myTurn ? _t('te toca') : _t('esperando')}`, `data-g="${esc(g.id)}"`).replace('</button>', window.MP.abandon ? xDrop('drop-mp', g.id) : '</button>')).join('');
+    html += list.map(({ g, fac, myTurn }) => chip(myTurn ? ' turn' : '', fac, fName(fac), `${_t("Sala ")}${g.code}${g.status === 'over' ? '' : _t(" · turno ") + (g.turn + 1)} · ${g.status === 'over' ? _t('Ver el final') : myTurn ? _t('te toca') : _t('esperando')}`, `data-g="${esc(g.id)}"`).replace('</button>', window.MP.abandon && g.status !== 'over' ? xDrop('drop-mp', g.id) : '</button>')).join('');
     if (!html) return;
     box.innerHTML = `${_t("<h4>Tus partidas</h4><div class=\"mmgrow\">")}${html}</div>`; box.hidden = false;
     // × en cada partida (Emiliano 2026-12-09): primer toque pregunta, el segundo la abandona y la borra
@@ -11346,7 +11349,23 @@ const MP = (() => {
   const MODES = { pvp: _t('Todos contra todos'), coop: _t('Cooperativo contra la IA'), teams: _t('Equipos contra equipos') };
   let barAcc = 0, myId = null, ch = null, room = null, lobby = null, game = null, snapAcc = 0, pollAcc = 0, lastSnapAt = 0;
   const sb = () => O.sb;
-  const me = () => ({ id: myId, name: (O.user ? O.nick() : guestName()) || _t('Jugador'), uid: O.user ? O.user.id : null, ava: O.profile ? O.profile.avatar : 'yelmo', bg: O.profile ? O.profile.avatar_bg : null, um: !!(O.has && O.has('reino:umbral')), pb: myPueblos(), eq: O.eq || null, co: !!O.corona });
+  // la foto del mundo viaja comprimida si todos los navegadores de la sala saben abrirla (Supabase corta los mensajes de más de 256 KB)
+  const ZIP = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
+  async function zip(o) { const b = new Uint8Array(await new Response(new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); let t = ''; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(t); }
+  const unzip = async z => JSON.parse(await new Response(new Blob([Uint8Array.from(atob(z), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+  let snapBusy = false, snapN = 0, snapSeen = 0;
+  function sendSnap() {
+    const o = packSnap(state), c = ch, all = room ? Object.values(room.people) : [];
+    if (!ZIP || !all.every(p => p.z)) { c.send({ type: 'broadcast', event: 'snap', payload: o }); return; }
+    if (snapBusy) return; snapBusy = true; const n = ++snapN;
+    zip(o).then(z => { if (ch === c) c.send({ type: 'broadcast', event: 'snap', payload: { n, z } }); }).catch(() => { }).then(() => { snapBusy = false; });
+  }
+  function gotSnap(p) {
+    const g = game; if (!g || !g.live || g.host) return;
+    if (!p.z) { applySnap(p); return; }
+    unzip(p.z).then(o => { if (game === g && p.n > snapSeen) { snapSeen = p.n; applySnap(o); } }).catch(e => console.error(e));
+  }
+  const me = () => ({ id: myId, name: (O.user ? O.nick() : guestName()) || _t('Jugador'), uid: O.user ? O.user.id : null, ava: O.profile ? O.profile.avatar : 'yelmo', bg: O.profile ? O.profile.avatar_bg : null, z: ZIP, um: !!(O.has && O.has('reino:umbral')), pb: myPueblos(), eq: O.eq || null, co: !!O.corona });
   const canUmbral = id => id === myId ? facOk('umbral') : !!(room && room.people[id] && room.people[id].um);
   const canPueblo = (id, pb) => !!PUEBLOS[pb] && (id === myId ? facOk('p:' + pb) : !!(room && room.people[id] && (room.people[id].pb || []).includes(pb)));
   let gname = null; const guestName = () => (O.guestNick && O.guestNick()) || gname || (gname = _t('Invitado ') + Math.floor(100 + Math.random() * 900));
@@ -11414,12 +11433,14 @@ const MP = (() => {
   async function myGames() {
     if (O && O.ready) await O.ready();
     if (!O || !O.user) return [];
-    const { data } = await sb().from('mp_games').select('id, code, opt, turn, status, active, deadline, updated_at, players').eq('status', 'playing').order('updated_at', { ascending: false }).limit(30);
+    const { data } = await sb().from('mp_games').select('id, code, opt, turn, status, active, deadline, updated_at, players').in('status', ['playing', 'over']).order('updated_at', { ascending: false }).limit(30);
     const mine = (data || []).map(g => ({ g, fac: Object.keys(g.players || {}).find(f => g.players[f].uid === O.user.id) })).filter(x => x.fac && !g_left(x.g, x.fac));
-    const simIds = mine.filter(x => !x.g.active).map(x => x.g.id);
+    const simIds = mine.filter(x => !x.g.active || x.g.status === 'over').map(x => x.g.id);
     let sent = {};
     if (simIds.length) { const { data: od } = await sb().from('mp_orders').select('game_id, turn, faction, done').in('game_id', simIds); (od || []).forEach(o => { const x = mine.find(m => m.g.id === o.game_id); if (x && o.turn === x.g.turn && o.faction === x.fac && o.done) sent[o.game_id] = true; }); }
-    mine.forEach(x => { x.myTurn = x.g.active ? x.g.active === x.fac : !sent[x.g.id]; });
+    // una partida que terminó mientras no estabas sigue en la lista hasta que veas el final (queda anotado como orden del último turno)
+    for (let i = mine.length - 1; i >= 0; i--) if (mine[i].g.status === 'over' && sent[mine[i].g.id]) mine.splice(i, 1);
+    mine.forEach(x => { x.myTurn = x.g.status === 'over' || (x.g.active ? x.g.active === x.fac : !sent[x.g.id]); });
     mine.sort((a, b) => (b.myTurn - a.myTurn) || (Date.parse(a.g.deadline || 0) - Date.parse(b.g.deadline || 0)));
     return mine;
   }
@@ -11431,23 +11452,25 @@ const MP = (() => {
     const el = $('#mpMine'); if (!el) return;
     const list = await myGames(); if (!document.body.contains(el)) return;
     if (!list.length) { el.innerHTML = ''; return; }
-    el.innerHTML = `${_t("<div class=\"mpbox mymine\"><h3>Mis partidas por turnos</h3><div class=\"mygames\">")}${list.map(({ g, fac, myTurn }) => `<button class="mygame${myTurn ? ' turn' : ''}" data-id="${g.id}"><span class="shield" style="background:${rgb(fac)}">${embSvg(fac)}</span><span class="mgi"><b>${E(F[fac].name)}${_t("</b><small>Sala ")}${E(g.code)} · ${E(MODES[g.opt.mode])}${_t(" · turno ")}${g.turn + 1} · ${Object.keys(g.players).length}${_t(" jugadores</small><small>")}${g.active ? (myTurn ? _t('Es tu turno') : `${_t("Juega ")}${E((g.players[g.active] && g.players[g.active].name) || F[g.active].name)}`) : (myTurn ? _t('Turno simultáneo: faltan tus órdenes') : _t('Órdenes enviadas, esperando a los demás'))} · ${leftStr(g.deadline)}</small></span><span class="mgtag">${myTurn ? _t('Jugar turno') : 'Ver'}</span></button>`).join('')}</div></div>`;
+    el.innerHTML = `${_t("<div class=\"mpbox mymine\"><h3>Mis partidas por turnos</h3><div class=\"mygames\">")}${list.map(({ g, fac, myTurn }) => `<button class="mygame${myTurn ? ' turn' : ''}" data-id="${g.id}"><span class="shield" style="background:${rgb(fac)}">${embSvg(fac)}</span><span class="mgi"><b>${E(fName(fac))}${_t("</b><small>Sala ")}${E(g.code)} · ${E(MODES[g.opt.mode])}${_t(" · turno ")}${g.turn + 1} · ${Object.keys(g.players).length}${_t(" jugadores</small><small>")}${g.status === 'over' ? _t('La partida terminó: mira cómo acabó') : g.active ? (myTurn ? _t('Es tu turno') : `${_t("Juega ")}${E((g.players[g.active] && g.players[g.active].name) || fName(g.active))}`) : (myTurn ? _t('Turno simultáneo: faltan tus órdenes') : _t('Órdenes enviadas, esperando a los demás'))}${g.status === 'over' ? '' : ' · ' + leftStr(g.deadline)}</small></span><span class="mgtag">${g.status === 'over' ? _t('Ver el final') : myTurn ? _t('Jugar turno') : _t('Ver')}</span></button>`).join('')}</div></div>`;
     el.querySelectorAll('.mygame').forEach(b => b.addEventListener('click', () => resumeTurns(b.dataset.id)));
   }
 
   // ---------- Sala (presencia en vivo) ----------
+  // el invitado conserva su id en la pestaña: si recarga la página en medio de una partida en vivo, vuelve a su reino
+  const pid = () => { if (O.user) return O.user.id; let g = null; try { g = sessionStorage.getItem('vm_mpid'); if (!g) { g = 'g' + Math.random().toString(36).slice(2, 10); sessionStorage.setItem('vm_mpid', g); } } catch (e) { } return g || 'g' + Math.random().toString(36).slice(2, 10); };
   function openRoom(code, host, setup) {
     leave(true);
-    myId = myId || (O.user ? O.user.id : 'g' + Math.random().toString(36).slice(2, 10));
+    myId = myId || pid();
     room = { code, host, hostId: host ? myId : null, setup: setup || null, picks: {}, people: {} };
     if (host) room.picks[myId] = { fac: 'aldric', team: 'A' };
     ch = sb().channel('coronas-' + code, { config: { broadcast: { self: false }, presence: { key: myId } } });
     ch.on('presence', { event: 'sync' }, onPresence);
     ch.on('broadcast', { event: 'lobby' }, ({ payload }) => { if (room && !room.host) { room.setup = payload.setup; room.picks = payload.picks; room.hostId = payload.hostId; paintRoom(); } });
     ch.on('broadcast', { event: 'pick' }, ({ payload }) => { if (room && room.host) { setPick(payload.id, payload.fac, payload.team, payload.pb); } });
-    ch.on('broadcast', { event: 'hello' }, () => { if (room && room.host) pushLobby(); });
-    ch.on('broadcast', { event: 'start' }, ({ payload }) => { if (room && !room.host) startFromLobby(payload); });
-    ch.on('broadcast', { event: 'snap' }, ({ payload }) => { if (game && game.live && !game.host) applySnap(payload); });
+    ch.on('broadcast', { event: 'hello' }, ({ payload }) => { if (room && room.host && !rejoin(payload && payload.id)) pushLobby(); });
+    ch.on('broadcast', { event: 'start' }, ({ payload }) => { if (room && !room.host && !game && (!payload.to || payload.to === myId)) startFromLobby(payload); });
+    ch.on('broadcast', { event: 'snap' }, ({ payload }) => { gotSnap(payload); });
     ch.on('broadcast', { event: 'cmd' }, ({ payload }) => { if (game && game.live && game.host) hostCmd(payload); });
     ch.on('broadcast', { event: 'turn' }, () => { if (game && game.turns) pollAcc = 99; });
     ch.on('broadcast', { event: 'quit' }, ({ payload }) => { if (game && game.live && game.host) hostQuit(payload); });
@@ -11455,7 +11478,7 @@ const MP = (() => {
     ch.subscribe(async st => {
       if (st !== 'SUBSCRIBED') return;
       await ch.track({ ...me(), host: !!host, t: Date.now() });
-      if (host) pushLobby(); else ch.send({ type: 'broadcast', event: 'hello', payload: {} });
+      if (host) pushLobby(); else ch.send({ type: 'broadcast', event: 'hello', payload: { id: myId } });
     });
     paintRoom();
   }
@@ -11530,27 +11553,36 @@ const MP = (() => {
     newGameMP(H, S.opt, room.picks[myId].fac);
     if (S.type === 'turns') {
       const order = Object.keys(H);
-      const row = { code: room.code, host: O.user.id, opt: S.opt, players: H, turn: 0, active: S.opt.turns.order === 'cons' ? order[0] : null, deadline: new Date(Date.now() + TURN_LEN[S.opt.turns.len] * 1000).toISOString(), state: packFull(state), status: 'playing', updated_at: new Date().toISOString() };
-      const { data, error } = await sb().from('mp_games').insert(row).select('id').single();
+      const id = crypto.randomUUID(); // el id se pone acá: pedirlo de vuelta con .select() lo rechaza la política de lectura, que todavía no ve la fila nueva
+      const row = { id, code: room.code, host: O.user.id, opt: S.opt, players: H, turn: 0, active: S.opt.turns.order === 'cons' ? order[0] : null, deadline: new Date(Date.now() + TURN_LEN[S.opt.turns.len] * 1000).toISOString(), state: packFull(state), status: 'playing', updated_at: new Date().toISOString() };
+      const { error } = await sb().from('mp_games').insert(row);
       if (error) { $('#mpMsg').textContent = _t('No se pudo crear la partida: ') + error.message; return; }
-      ch.send({ type: 'broadcast', event: 'start', payload: { type: 'turns', id: data.id } }); mailTurn(data.id);
-      await resumeTurns(data.id);
+      ch.send({ type: 'broadcast', event: 'start', payload: { type: 'turns', id } }); mailTurn(id);
+      await resumeTurns(id);
     } else {
       ch.send({ type: 'broadcast', event: 'start', payload: { type: 'live', seed: S.seed, humans: H, opt: S.opt } });
       beginLive(true);
     }
   }
+  // en vivo: si un jugador de la partida recargó la página, el anfitrión le vuelve a mandar cómo empezó y la próxima foto del mundo lo pone al día
+  function rejoin(id) {
+    if (!id || !game || !game.live || !state.humans || !Object.values(state.humans).some(h => h.pid === id)) return false;
+    ch.send({ type: 'broadcast', event: 'start', payload: { type: 'live', to: id, seed: state.seed, humans: state.humans, opt: room.setup.opt, hostId: myId } });
+    return true;
+  }
   async function startFromLobby(p) {
     if (p.type === 'turns') { await resumeTurns(p.id); return; }
+    if (p.to && p.hostId) room.hostId = p.hostId;
     if (p.seed !== WSEED) await new Promise(r => rebuildWorld(p.seed, r));
     const myFac = Object.keys(p.humans).find(f => p.humans[f].pid === myId);
-    newGameMP(p.humans, p.opt, myFac); room.hostId = Object.values(p.humans).find(h => h.pid === room.hostId) ? room.hostId : room.hostId;
+    newGameMP(p.humans, p.opt, myFac); if (p.to) state.capWait = []; // si todavía falta elegir capital, lo dice la próxima foto
     beginLive(false);
   }
 
   // ---------- En vivo ----------
   function beginLive(host) {
-    game = { live: true, host, capAt: Date.now() };
+    game = { live: true, host, capAt: Date.now() }; snapSeen = 0;
+    if (!host) try { history.replaceState(null, '', location.pathname + '?sala=' + encodeURIComponent(room.code)); } catch (e) { } // al recargar vuelve solo a la partida
     state.speed = 0; playing = true; selArmy = -1; selGroup = []; tintDirty = true; lastLogLen = -1; VIS = null; visKey = '';
     NET = {
       role: host ? 'host' : 'client', noSim: !host,
@@ -11609,7 +11641,7 @@ const MP = (() => {
   function capPickMP() {
     if (!state.capWait || !state.capWait.includes(state.player)) { document.getElementById('overlay').hidden = true; renderAll(); return; }
     showCapPick(state.player, (id, tag) => {
-      cmd({ k: 'cap', p: id, tag });
+      cmd({ k: 'cap', p: id, tag }); if (game) game.capMine = Date.now();
       const cap = owned(state.player).find(p => p.capital); if (cap) { selProv = cap.id; camHome(); }
       document.getElementById('overlay').hidden = true; tintDirty = true; updateFog(true); renderAll();
     });
@@ -11622,7 +11654,7 @@ const MP = (() => {
         state.speed = 0;
         if (Date.now() - game.capAt > 90000) for (const f of state.capWait.slice()) { const o = capOptions(f)[0]; runCmd(f, { k: 'cap', p: o.p.id, tag: o.tag }); }
       } else if (game.capAt) { game.capAt = 0; state.speed = 1; addLog(_t('Todos eligieron su capital. ¡Comienza la partida!'), 'good'); }
-      snapAcc += dt; if (snapAcc >= 1) { snapAcc = 0; ch.send({ type: 'broadcast', event: 'snap', payload: packSnap(state) }); }
+      snapAcc += dt; if (snapAcc >= 1) { snapAcc = 0; sendSnap(); }
     }
     if (game.turns) turnTick(dt);
     barAcc += dt; if (barAcc > 1) { barAcc = 0; paintBar(); }
@@ -11636,13 +11668,13 @@ const MP = (() => {
   const R3 = (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1000) / 1000 : v;
   function packSnap(st) {
     const o = { ...st }; delete o.seen;
-    o.provs = st.provs.map(p => [p.owner, p.capital ? 1 : 0, p.city ? 1 : 0, p.b, p.queue, p.siege, p.battle, p.pop, p.auto ? 1 : 0, p.trait, p.terrain, p.ash ?? 0, p.ter0, p.dmg || 0, p.conq || 0, p.snow || 0, p.rn ? p.name : 0]); // terreno y ceniza viva al final (los clientes viejos los ignoran); luego edificios dañados y elección de conquista
+    o.provs = st.provs.map(p => [p.owner, p.capital ? 1 : 0, p.city ? 1 : 0, p.b, p.queue, p.siege, p.battle, p.pop, p.auto ? 1 : 0, p.trait, p.terrain, p.ash ?? 0, p.ter0, p.dmg || 0, p.conq || 0, p.snow || 0, p.rn ? p.name : 0, p.gar ?? null, p.wallDmg || 0, p.breach ? 1 : 0, p.autoF || 0, p.auto && p.autoWhy || 0]); // terreno y ceniza viva al final (los clientes viejos los ignoran); luego edificios dañados y elección de conquista
     o.log = st.log.slice(-40);
     return JSON.parse(JSON.stringify(o, R3));
   }
   function unpackInto(o) {
     const provs = state.provs, seen = state.seen || {}, myFac = state.player, oldLog = state.log || [];
-    o.provs.forEach((a, i) => { const p = provs[i]; [p.owner, p.capital, p.city, p.b, p.queue, p.siege, p.battle, p.pop, p.auto, p.trait] = a; p.capital = !!p.capital; p.city = !!p.city; p.auto = !!p.auto; if (a.length > 10) { p.terrain = a[10]; p.ash = a[11]; if (a[12]) p.ter0 = a[12]; } if (a.length > 13) { if (a[13]) p.dmg = a[13]; else delete p.dmg; if (a[14]) p.conq = a[14]; else delete p.conq; } if (a.length > 15) p.snow = a[15]; if (a[16]) { p.name = a[16]; p.rn = 1; } });
+    o.provs.forEach((a, i) => { const p = provs[i]; [p.owner, p.capital, p.city, p.b, p.queue, p.siege, p.battle, p.pop, p.auto, p.trait] = a; p.capital = !!p.capital; p.city = !!p.city; p.auto = !!p.auto; if (a.length > 10) { p.terrain = a[10]; p.ash = a[11]; if (a[12]) p.ter0 = a[12]; } if (a.length > 13) { if (a[13]) p.dmg = a[13]; else delete p.dmg; if (a[14]) p.conq = a[14]; else delete p.conq; } if (a.length > 15) p.snow = a[15]; if (a[16]) { p.name = a[16]; p.rn = 1; } if (a.length > 17) { if (a[17] == null) delete p.gar; else p.gar = a[17]; p.wallDmg = a[18]; p.breach = !!a[19]; if (a[20]) p.autoF = a[20]; else delete p.autoF; if (a[21]) p.autoWhy = a[21]; else delete p.autoWhy; } });
     const ns = { ...o, provs, seen: { ...seen, ...(o.seen || {}) } };
     const byN = new Map(); for (const l of oldLog) if (l.n) byN.set(l.n, l); for (const l of o.log) byN.set(l.n, l);
     ns.log = [...byN.values()].sort((a, b) => a.n - b.n).slice(-300);
@@ -11652,13 +11684,17 @@ const MP = (() => {
     const before = tintSig(); // dueños, murallas y ceniza viva
     unpackInto(o); lastSnapAt = Date.now(); if (game) game.gone = false;
     if (tintSig() !== before) tintDirty = true;
-    if (state.capWait && state.capWait.includes(state.player) && document.getElementById('overlay').hidden) capPickMP();
+    // una foto sacada justo antes de que llegara mi elección no vuelve a abrir la pantalla; si el anfitrión eligió por mí (90 s), se cierra
+    const ov = document.getElementById('overlay'), falta = !!(state.capWait && state.capWait.includes(state.player));
+    if (falta && ov.hidden && Date.now() - (game && game.capMine || 0) > 5000) capPickMP();
+    else if (!falta && !ov.hidden && ov.querySelector('.capopt')) { ov.hidden = true; renderAll(); updateFog(true); }
   }
   const packFull = st => JSON.parse(JSON.stringify({ ...st, player: null }, R3));
   function loadFull(o, myFac) { o.player = myFac; o.seen = o.seen || {}; state = o; tintDirty = true; lastLogLen = -1; }
 
   // ---------- Por turnos ----------
   async function fetchGame(id) { const { data, error } = await sb().from('mp_games').select('*').eq('id', id).single(); if (error) throw error; return data; }
+  const sawEnd = () => { game.cmds = []; saveOrders(true); }; // vio el final: la partida sale de «Mis partidas»
   async function resumeTurns(id) {
     let row; try { row = await fetchGame(id); } catch (e) { showMenu(_t('No se pudo abrir la partida: ') + e.message); return; }
     const myFac = Object.keys(row.players).find(f => row.players[f].uid === (O.user && O.user.id));
@@ -11675,14 +11711,14 @@ const MP = (() => {
       onCmd: (c, r) => { if (r === false) return; game.cmds.push(c); saveOrdersSoon(); },
       speedOk: () => false, tick, leave: () => leave(false), onEnd: () => { },
     };
-    await loadMyOrders();
+    if (row.status === 'over') sawEnd(); else await loadMyOrders();
     document.getElementById('overlay').hidden = true;
     if (state.capWait && state.capWait.includes(myFac) && canAct()) capPickMP();
     renderAll(); updateFog(true); paintBar();
     const cap = owned(myFac).find(p => p.capital); if (cap) { selProv = cap.id; centerOn(cap.x, cap.y); }
   }
   function openRoomQuiet(code) {
-    myId = myId || (O.user ? O.user.id : 'g' + Math.random().toString(36).slice(2, 10));
+    myId = myId || pid();
     room = { code, host: false, picks: {}, people: {} };
     ch = sb().channel('coronas-' + code, { config: { broadcast: { self: false }, presence: { key: myId } } });
     ch.on('broadcast', { event: 'turn' }, () => { pollAcc = 99; });
@@ -11693,9 +11729,12 @@ const MP = (() => {
   // simultáneo: las órdenes se guardan en mp_orders; consecutivo: se aplican al estado y se guardan al cerrar el turno
   let ordTimer = null;
   function saveOrdersSoon() { clearTimeout(ordTimer); ordTimer = setTimeout(() => saveOrders(false), 1500); }
-  async function saveOrders(done) {
+  // de a uno y en orden: un guardado atrasado no puede pisar el cierre del turno (el turno quedaba trabado hasta vencer el plazo)
+  let ordBusy = Promise.resolve();
+  function saveOrders(done) { clearTimeout(ordTimer); return ordBusy = ordBusy.then(() => putOrders(done)).catch(() => { }); }
+  async function putOrders(done) {
     const g = game; if (!g || !g.turns) return;
-    await sb().from('mp_orders').upsert({ game_id: g.id, turn: g.row.turn, faction: g.myFac, uid: O.user.id, cmds: g.cmds, done: !!done, updated_at: new Date().toISOString() });
+    await sb().from('mp_orders').upsert({ game_id: g.id, turn: g.row.turn, faction: g.myFac, uid: O.user.id, cmds: g.cmds, done: !!done || !!g.done, updated_at: new Date().toISOString() });
   }
   async function loadMyOrders() {
     const g = game;
@@ -11759,7 +11798,7 @@ const MP = (() => {
       const sel = selProv; loadFull(row.state, g.myFac); selProv = sel;
       if (changed) { g.cmds = []; g.done = false; await loadMyOrders(); if (row.status === 'playing') { toast(row.opt.turns.order === 'cons' ? (row.active === g.myFac ? _t('¡Es tu turno!') : `${_t("Turno de ")}${F[row.active].name}.`) : `${_t("Comienza el turno ")}${row.turn + 1}.`, 'me'); SND.play('turn'); } }
     }
-    if (row.status === 'over' && state.over) { /* showEnd lo muestra el bucle */ }
+    if (row.status === 'over') sawEnd(); // showEnd lo muestra el bucle
     if (state.capWait && state.capWait.includes(g.myFac) && canAct() && document.getElementById('overlay').hidden) capPickMP();
     renderAll(); updateFog(true); paintBar();
   }
@@ -11780,23 +11819,27 @@ const MP = (() => {
   function paintBar() {
     let bar = document.getElementById('mpBar');
     if (!game) { if (bar) bar.remove(); return; }
-    if (!bar) { bar = document.createElement('div'); bar.id = 'mpBar'; bar.className = 'frame'; (document.getElementById('stage') || document.body).appendChild(bar); bar.addEventListener('click', e => { if (e.target.closest('#mpEnd')) endTurn(); if (e.target.closest('#mpLeaveG')) { if (confirmLeave()) { leave(false); showStart(); } } }); }
+    if (!bar) { bar = document.createElement('div'); bar.id = 'mpBar'; bar.className = 'frame'; bar.addEventListener('pointerdown', e => { bar._dn = Date.now(); const b = e.target.closest('button'); bar._b = b && b.id; }); (document.getElementById('stage') || document.body).appendChild(bar); bar.addEventListener('click', e => { const on = id => e.target.closest('#' + id) || (pressed(bar) && bar._b === id); if (on('mpEnd')) endTurn(); else if (on('mpLeaveG')) { if (confirmLeave()) { leave(false); showStart(); } } }); }
     const H = state.humans || {}, ppl = room ? room.people : {};
     const dots = Object.keys(H).map(f => { const h = H[f], on = h.pid ? !!ppl[h.pid] : Object.values(ppl).some(p => p.uid && p.uid === h.uid); const done = game.turns && (game.row.opt.turns.order === 'same' ? game.orders[f] && game.orders[f].done : game.row.active === f); return `<span class="mpdot${on ? ' on' : ''}${done ? ' done' : ''}${f === state.player ? ' me' : ''}" title="${E(h.name)} · ${E(F[f].name)}${on ? _t(' · conectado') : ''}" style="--fc:${rgb(f)}">${E((h.name || '?').slice(0, 10))}${game.turns && game.row.opt.turns.order === 'same' && done ? ' ✓' : ''}${game.turns && game.row.opt.turns.order === 'cons' && done ? ' ⌛' : ''}</span>`; }).join('');
-    let main = '';
+    let main = '', leftTxt = '';
     if (game.live) main = `${_t("<b>En vivo · sala ")}${E(room ? room.code : '')}</b>${game.host ? _t(' · eres el anfitrión: no cierres esta pestaña') : game.gone ? _t(' · <span class="warn">sin anfitrión</span>') : ''}${state.capWait && state.capWait.length ? `${_t(" · eligiendo capitales (")}${state.capWait.length})` : ''}`;
     else {
       const r = game.row, left = Date.parse(r.deadline) - Date.now();
-      main = r.status !== 'playing' ? _t('<b>Partida terminada</b>') : `${_t("<b>Turno ")}${r.turn + 1}</b> · ${r.opt.turns.order === 'cons' ? (r.active === game.myFac ? _t('<span class="good">te toca</span>') : `${_t("juega ")}${E(F[r.active].name)}`) : (game.done ? _t('esperando a los demás') : _t('da tus órdenes'))}${_t(" · quedan ")}${fmtLeft(left)}`;
+      main = r.status !== 'playing' ? _t('<b>Partida terminada</b>') : `${_t("<b>Turno ")}${r.turn + 1}</b> · ${r.opt.turns.order === 'cons' ? (r.active === game.myFac ? _t('<span class="good">te toca</span>') : `${_t("juega ")}${E(F[r.active].name)}`) : (game.done ? _t('esperando a los demás') : _t('da tus órdenes'))}${_t(" · quedan ")}<span class="mpleft"></span>`; leftTxt = fmtLeft(left);
       if (canAct()) main += `${_t(" <button class=\"gbtn gold\" id=\"mpEnd\">Terminar turno</button>")}`;
     }
     const html = `<div class="mpmain">${main}</div><div class="mpdots">${dots}${_t("</div><button class=\"ghost small\" id=\"mpLeaveG\" title=\"Salir de la partida\">Salir</button>")}`;
+    // el reloj cambia solo su texto y nada se mueve mientras hay un dedo encima: rehacer la barra cada segundo hacía perder el toque en «Terminar turno»
+    if (pressed(bar)) return;
     if (bar._h !== html) { bar._h = html; bar.innerHTML = html; }
+    const lf = bar.querySelector('.mpleft'); if (lf && lf.textContent !== leftTxt) lf.textContent = leftTxt;
     placeBar(bar);
   }
   // Emiliano 2026-12-21: la barra va abajo, al centro; si está abierto el panel de la provincia o ejército, justo encima de él
+  const pressed = bar => Date.now() - (bar._dn || 0) < 700;
   function placeBar(bar) {
-    bar = bar || document.getElementById('mpBar'); if (!bar) return;
+    bar = bar || document.getElementById('mpBar'); if (!bar || pressed(bar)) return;
     const sel = document.getElementById('sel'), bot = document.querySelector('.bottom');
     let b = 14;
     if (sel && bot && getComputedStyle(bot).display !== 'none' && sel.offsetHeight && sel.childElementCount) {
@@ -11811,6 +11854,7 @@ const MP = (() => {
   function leave(quiet) {
     unadvertise();
     if (ch) { try { if (game && game.live && game.host) ch.send({ type: 'broadcast', event: 'bye', payload: { host: true } }); ch.unsubscribe(); sb().removeChannel(ch); } catch (e) { } }
+    if (game && game.live && !game.host && /[?&]sala=/.test(location.search)) try { history.replaceState(null, '', location.pathname); } catch (e) { }
     ch = null; room = null; game = null; NET = null; clearTimeout(ordTimer);
     const bar = document.getElementById('mpBar'); if (bar) bar.remove();
     if (!quiet) { playing = false; }
