@@ -64,6 +64,7 @@ if F=='khardun':P['mail']=(lin((133,103,63)),'mail')
 if species=='giant':P['skin']=P['frost']
 if species=='triton':P['skin']=P['sea']
 if F=='myrr':col('hair',(49,34,66),'hair')
+P['skin']=(tuple(c*.58 for c in P['skin'][0]),'skin')
 # Mesh construction uses separate rigid pieces for each joint.
 class Builder:
  def __init__(self):self.v=[];self.f=[];self.c=[];self.k=[];self.s=[]
