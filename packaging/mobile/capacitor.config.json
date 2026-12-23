@@ -1,0 +1,23 @@
+{
+  "appId": "com.valdmora.game",
+  "appName": "Valdmora",
+  "webDir": "www",
+  "backgroundColor": "#1d1610",
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "backgroundColor": "#1d1610",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "overlaysWebView": true,
+      "style": "DARK"
+    }
+  }
+}

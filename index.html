@@ -29,7 +29,7 @@
 <meta name="twitter:image" content="https://valdmora.com/img/valdmora-compartir.jpg">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://valdmora.com/#web","url":"https://valdmora.com/","name":"Valdmora","inLanguage":["en","es","pt-BR"],"publisher":{"@id":"https://valdmora.com/#yumio"}},{"@type":"Organization","@id":"https://valdmora.com/#yumio","name":"Yumio Games","url":"https://yumiodesign.com"},{"@type":["VideoGame","WebApplication"],"@id":"https://valdmora.com/#game","name":"Valdmora","url":"https://valdmora.com/","description":"Medieval fantasy grand strategy game in your browser: choose a realm, conquer provinces, forge alliances and claim the Salt Throne, in real time or turn-based, solo or with friends.","image":"https://valdmora.com/img/valdmora-compartir.jpg","screenshot":"https://valdmora.com/img/valdmora-partida.webp","inLanguage":["en","es","pt-BR"],"genre":["Strategy","Grand strategy","Medieval fantasy"],"gamePlatform":["Web browser","PC","Mobile"],"applicationCategory":"GameApplication","operatingSystem":"Web, Windows, macOS, Linux, Android, iOS","playMode":["SinglePlayer","MultiPlayer"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","availability":"https://schema.org/InStock"},"author":{"@id":"https://valdmora.com/#yumio"},"publisher":{"@id":"https://valdmora.com/#yumio"}}]}</script>
 <!-- con la versión en la dirección, el navegador no usa el diccionario viejo (se guarda 7 días) -->
-<script>var VALD_VER="v235";</script><script>/* preprod (pre.valdmora.com): sin métricas, ranking ni compras reales */var VALD_PRE=location.hostname==="pre.valdmora.com";</script><script>document.write('<script src="i18n.js?' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
+<script>var VALD_VER="v235";</script><script>/* preprod (pre.valdmora.com): sin métricas, ranking ni compras reales */var VALD_PRE=location.hostname==="pre.valdmora.com";/* app de Android (Capacitor, packaging/mobile): sin compras, login por el navegador del sistema, enlaces a valdmora.com */var VALD_APP=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());if(VALD_APP){document.documentElement.classList.add('vapp');document.write('<style>.vapp a[href="/pricing"],.vapp .ysep:has(+ a[href="/pricing"]){display:none!important}</style>');}if(VALD_APP)document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(!h||h[0]==='#'||/^(javascript|mailto|tel):/i.test(h))return;var u=/^https?:/i.test(h)?h:h[0]==='/'?'https://valdmora.com'+h:null;if(!u||/^https?:\/\/localhost/i.test(u))return;e.preventDefault();Capacitor.Plugins.Browser.open({url:u});},true);</script><script>document.write('<script src="i18n.js?' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
 window.PWA = (() => {
   let prompt = null;
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -4706,6 +4706,22 @@ const ONLINE = (() => {
   if (!window.supabase || !cfg.url || !cfg.key) return null;
   const CAME_BACK = /[?&]code=/.test(location.search); // esta pestaña vuelve de Google o del enlace del correo (supabase-js borra el código enseguida)
   const sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'pkce' } });
+  // Login en la app de Android (2026-12-23): Google no deja entrar dentro de la app, así que se abre el navegador del sistema
+  // y vuelve con el enlace com.valdmora.game://auth?code=… (también el enlace del correo); acá se cambia el código por la sesión.
+  const APP_AUTH = 'com.valdmora.game://auth';
+  const backTo = () => window.VALD_APP ? APP_AUTH : location.origin + location.pathname;
+  const googleIn = async () => {
+    if (!window.VALD_APP) return sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: backTo() } });
+    const r = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: APP_AUTH, skipBrowserRedirect: true } });
+    if (!r.error && r.data && r.data.url) await Capacitor.Plugins.Browser.open({ url: r.data.url });
+    return r;
+  };
+  if (window.VALD_APP && Capacitor.Plugins.App) Capacitor.Plugins.App.addListener('appUrlOpen', async ev => {
+    if (!ev || !String(ev.url).startsWith(APP_AUTH)) return;
+    try { await Capacitor.Plugins.Browser.close(); } catch (e) { }
+    let code = null; try { code = new URL(ev.url).searchParams.get('code'); } catch (e) { }
+    if (code) { const { error } = await sb.auth.exchangeCodeForSession(code); if (error) console.warn('login app:', error.message); }
+  });
   let rankCache = null, rankView = null, rankAt = 0, user = null, profile = null, stats = null, lastCloud = 0, cloudMeta = null, sentResult = false, ready = false, wallet = null, lastGain = 0;
   // partidas en la nube (Emiliano 2026-12-08): una fila por partida (gid), para seguir en el celular o en la compu
   let cloudGames = [], cloudBusy = false, cloudAgain = null, conflictGid = null;
@@ -4856,13 +4872,13 @@ const ONLINE = (() => {
     q('#invG').addEventListener('click', async () => {
       if (!joinArm(d, 'google')) { noSave(); return; }
       msg(_t('Abriendo Google…')); invEv('google', d); if (window.METR) METR.flush(true);
-      const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
+      const { error } = await googleIn();
       if (error) msg(_t('No se pudo entrar con Google: ') + error.message);
     });
     q('#invF').addEventListener('submit', async e => {
       e.preventDefault(); const mail = q('#invMail').value.trim(); if (!joinArm(d, 'correo')) { noSave(); return; }
       msg(_t('Enviando…')); invEv('mail', d);
-      const { error } = await sb.auth.signInWithOtp({ email: mail, options: { emailRedirectTo: location.origin + location.pathname } });
+      const { error } = await sb.auth.signInWithOtp({ email: mail, options: { emailRedirectTo: backTo() } });
       if (error) { msg(_t('No se pudo enviar: ') + error.message); return; }
       sent = true; msg(_t('Listo: abre el enlace del correo en este mismo navegador. Mientras llega, puedes seguir jugando.')); const b = q('#invNo'); if (b) b.textContent = _t('Seguir jugando');
     });
@@ -4876,12 +4892,12 @@ const ONLINE = (() => {
     ov.innerHTML = loginHtml(); ov.hidden = false;
     $('#gBtn').addEventListener('click', async () => {
       joinArm(0, 'google'); $('#acctMsg').textContent = _t('Abriendo Google…');
-      const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
+      const { error } = await googleIn();
       if (error) $('#acctMsg').textContent = _t('No se pudo entrar con Google: ') + error.message;
     });
     $('#acctForm').addEventListener('submit', async e => {
       e.preventDefault(); const mail = $('#acctMail').value.trim(); joinArm(0, 'correo'); $('#acctMsg').textContent = _t('Enviando…');
-      const { error } = await sb.auth.signInWithOtp({ email: mail, options: { emailRedirectTo: location.origin + location.pathname } });
+      const { error } = await sb.auth.signInWithOtp({ email: mail, options: { emailRedirectTo: backTo() } });
       $('#acctMsg').textContent = error ? _t('No se pudo enviar: ') + error.message : _t('Listo: revisa tu correo y abre el enlace para entrar.');
     });
     $('#guestBtn').addEventListener('click', () => { setGuest(true); showStart(); });
@@ -10740,7 +10756,7 @@ const PAY = {
   // catálogo de pruebas (sandbox-vendors.paddle.com), por si hay que volver a probar: env 'sandbox', token test_f44f11372a6707cf2b64fa906b5
 };
 // mientras open es false (o en sandbox) solo lo ven las cuentas admin; abierto, todos los que tienen cuenta
-const payOn = () => !window.VALD_PRE && !!(window.ONLINE && window.ONLINE.user && ((PAY.env === 'production' && PAY.open) || window.ONLINE.admin));
+const payOn = () => !window.VALD_PRE && !window.VALD_APP && !!(window.ONLINE && window.ONLINE.user && ((PAY.env === 'production' && PAY.open) || window.ONLINE.admin));
 let paddleP = null, payWait = null;
 function paddleReady() {
   if (paddleP) return paddleP;
@@ -11446,7 +11462,7 @@ const MP = (() => {
   const fmtLeft = ms => { if (ms <= 0) return 'ya'; const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h} h ${m} min` : m ? `${m}${_t(" min ")}${s % 60} s` : `${s} s`; };
 
   // ---------- Pantalla principal de multijugador ----------
-  const inviteLink = code => location.origin + location.pathname + '?sala=' + encodeURIComponent(code);
+  const inviteLink = code => (window.VALD_APP ? 'https://valdmora.com/' : location.origin + location.pathname) + '?sala=' + encodeURIComponent(code);
   function joinCode(code) { code = String(code || '').trim().toUpperCase(); if (/^[A-Z0-9]{5}$/.test(code)) openRoom(code, false); else showMenu(_t('El enlace de invitación no es válido.')); }
   function showMenu(msg) {
     leave(true);
