@@ -7,7 +7,7 @@
   const S = 2;                         // una muestra cada 2 celdas del mapa
   const K = S / 3;                     // escala para que el ruido tenga el mismo tamaño que antes
   const HS = 1.35;                     // escala vertical
-  let RMASK = null, ocean = null, atmo = null, world = null, PAR = { tex: null, k: 0, cv: null }, RIV = [], veg = [], NX, NY, SC, renderer, scene, cam, sun, hemi, terrain, terrMat, water, waterMat, sky, groups = [], labels = [], polit = false, t0 = performance.now();
+  let RMASK = null, OCC = null, WALLC = [], FREEC = new Map(), BMID = [], ocean = null, atmo = null, world = null, PAR = { tex: null, k: 0, cv: null }, RIV = [], veg = [], NX, NY, SC, renderer, scene, cam, sun, hemi, terrain, terrMat, water, waterMat, sky, groups = [], labels = [], polit = false, t0 = performance.now();
   const sunDir = new THREE.Vector3(0.5, 0.8, 0.3);
   const view = { tx: 0, tz: 0, dist: 120, yaw: 0.35, pitch: 0.95 };
   // dentro del juego (iframe con ?embed): la ventana del juego, que tiene la partida en vivo
@@ -308,6 +308,19 @@
     const lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x5c78b8, transparent: true, opacity: 0.32, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
     const grp = new THREE.Group(); grp.add(lines, pts); grp.renderOrder = -1; pts.frustumCulled = lines.frustumCulled = false; return grp;
   }
+  function makeBodies() { // dos lunas tenues que orbitan el planeta y una estrella roja lejana del lado opuesto al sol (Emiliano: «que levemente se vean dos satélites naturales… y del lado de la noche, por detrás del globo, una estrella, tipo roja»)
+    const moon = (rgb, seed) => new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), new THREE.ShaderMaterial({ fog: false, uniforms: { L: { value: SUN_TRUE }, c: { value: new THREE.Color(...rgb) }, sd: { value: seed } },
+      vertexShader: 'varying vec3 vN; varying vec3 vP; void main(){ vN = normalize(mat3(modelMatrix) * normal); vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `uniform vec3 L, c; uniform float sd; varying vec3 vN; varying vec3 vP; ${GLSL_NOISE}
+        void main(){ float cr = fbm4(vP.xy * 3. + vP.z * 2. + sd) * 0.6 + fbm4(vP.yz * 9. + sd) * 0.4; float d = max(dot(normalize(vN), normalize(L)), 0.);
+          vec3 col = c * (0.75 + 0.5 * cr) * (0.035 + 0.75 * smoothstep(0., 0.6, d)); gl_FragColor = vec4(col, 1.); }` }));
+    const m1 = moon([0.78, 0.76, 0.72], 1.3), m2 = moon([0.74, 0.62, 0.52], 7.7); m1.frustumCulled = m2.frustumCulled = false;
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3));
+    const star = new THREE.Points(sg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, uniforms: { vis: { value: 0 } },
+      vertexShader: 'void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_PointSize = 150.; }',
+      fragmentShader: 'uniform float vis; void main(){ float r = length(gl_PointCoord - 0.5) * 2.; float core = smoothstep(0.1, 0.03, r), halo = exp(-r * 5.) * 0.9 + exp(-r * 14.) * 0.8; gl_FragColor = vec4((vec3(1., 0.32, 0.18) * halo + vec3(1., 0.75, 0.6) * core) * vis, 1.); }' }));
+    star.frustumCulled = false; return { m1, m2, star };
+  }
   function makeLights() { // luces de las ciudades en el lado de noche
     const T = window.__towns || [], P = [], S = []; for (const t of T) { P.push(t.x, t.y + 0.5, t.z); S.push(t.t === 'capital' ? 2.2 : 1.3); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('sz', new THREE.Float32BufferAttribute(S, 1));
@@ -425,7 +438,7 @@
       for (let i = 0; i < N; i++) if (idg[i] >= 0) H[i] = Math.max(0.12, H[i]); }
     { const H2 = blur(H, 2); for (let i = 0; i < N; i++) { const k = idg[i] >= 0 ? 0.6 : 0.6; H[i] = mix(H[i], H2[i], k); } }
     // ríos: los mismos cauces que el mapa 2D, tallados en el relieve
-    RIV = rivers3D(); const rmask = RMASK = new Float32Array(N);
+    RIV = rivers3D(); const rmask = RMASK = new Float32Array(N); OCC = new Uint8Array(N); FREEC.clear();
     for (const pts of RIV) pts.forEach(([x, y], k) => { const t = k / pts.length, w = 0.9 + 1.6 * t, r = Math.ceil(w + 1);
       for (let yy = Math.floor(y) - r; yy <= Math.ceil(y) + r; yy++) for (let xx = Math.floor(x) - r; xx <= Math.ceil(x) + r; xx++) { if (xx < 1 || yy < 1 || xx >= NX - 1 || yy >= NY - 1) continue; const i = yy * NX + xx; if (idg[i] < 0) continue;
         const d = Math.hypot(xx - x, yy - y); if (d > w + 1) continue; const f = d < w ? 1 : 1 - (d - w); rmask[i] = Math.max(rmask[i], f); } });
@@ -546,15 +559,33 @@
     inst([rockGeo(10), rockGeo(11), rockGeo(12)], L.rock, TS * 1.2, (c, r) => c.setRGB(0.36 + r * 0.1, 0.34 + r * 0.09, 0.32 + r * 0.07));
     }
     // cintas de agua de los ríos
-    const rmat = new THREE.MeshStandardMaterial({ color: 0x2c6680, emissive: 0x071820, roughness: 0.25, metalness: 0.2, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
-    for (const pts1 of RIV) { let pts0 = pts1.slice(); while (pts0.length > 3 && hAt(...pts0[pts0.length - 2]) < 0.15) pts0.pop();   // el río termina en la costa: sin cinta sobre el mar
-      let pts = pts0; for (let it = 0; it < 2; it++) { const q2 = [pts[0]]; for (let k = 0; k < pts.length - 1; k++) { const [a, b] = [pts[k], pts[k + 1]]; q2.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } q2.push(pts[pts.length - 1]); pts = q2; }
-      const pos = [], idx = [];
-      pts.forEach(([x, y], k) => { const a = pts[Math.max(0, k - 1)], b = pts[Math.min(pts.length - 1, k + 1)]; let tx = b[0] - a[0], ty = b[1] - a[1]; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l;
-        const w = (0.9 + 1.6 * k / pts.length) * 0.62, hc = Math.max(0.12, hAt(x, y)) + 0.05;
-        for (const sgn of [-1, 1]) { const px = x - ty * w * sgn, py = y + tx * w * sgn; pos.push((px - NX / 2) * SC, hc, (py - NY / 2) * SC); }
-        if (k) { const o = (k - 1) * 2; idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); } });
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    // río: cinta apoyada sobre el cauce (cada vértice a la altura de su propio suelo: no queda tapada por las orillas),
+    // ancho limitado por la curva (sin pliegues en los meandros), llega hasta el mar, con corriente y espuma en las orillas
+    // (Emiliano 2026-12-23: «hay que prestar atención acá… a los ríos metámosle más textura»)
+    const rtex = (() => { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256; const c = cv.getContext('2d'), r = mulberry32(91);
+      c.fillStyle = '#e4e4e4'; c.fillRect(0, 0, 128, 256);
+      for (let n = 0; n < 420; n++) { const x = r() * 128, y = r() * 256, L = 10 + r() * 34, lt = r() < 0.5; c.strokeStyle = lt ? `rgba(255,255,255,${0.06 + r() * 0.14})` : `rgba(0,0,0,${0.08 + r() * 0.14})`; c.lineWidth = 0.8 + r() * 1.6;
+        c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x + (r() - 0.5) * 8, y + L * 0.33, x + (r() - 0.5) * 8, y + L * 0.66, x + (r() - 0.5) * 6, y + L); c.stroke();
+        for (const dx of [-128, 128]) { c.beginPath(); c.moveTo(x + dx, y); c.lineTo(x + dx, y + L); c.stroke(); } }
+      const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; })();
+    const hMx = (sx, sy) => Math.max(hAt(sx, sy), hAt(Math.floor(sx), Math.floor(sy)), hAt(Math.ceil(sx), Math.floor(sy)), hAt(Math.floor(sx), Math.ceil(sy)), hAt(Math.ceil(sx), Math.ceil(sy)));   // el punto más alto de la celda: la cinta nunca queda bajo el terreno
+    const rmat = new THREE.MeshStandardMaterial({ map: rtex, vertexColors: true, color: 0xffffff, emissive: 0x0b2a36, roughness: 0.3, metalness: 0.0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    rmat.userData.flow = true; window.__rtex = rtex;
+    for (const pts1 of RIV) { let pts0 = pts1.slice(); while (pts0.length > 3 && hAt(...pts0[pts0.length - 2]) < 0.07) pts0.pop();   // hasta entrar al mar: la boca queda bajo el agua del mar
+      let pts = pts0; for (let it = 0; it < 3; it++) { const q2 = [pts[0]]; for (let k = 0; k < pts.length - 1; k++) { const [a, b] = [pts[k], pts[k + 1]]; q2.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } q2.push(pts[pts.length - 1]); pts = q2; }
+      const NP = pts.length, T = pts.map((_, k) => { const a = pts[Math.max(0, k - 2)], b = pts[Math.min(NP - 1, k + 2)]; let tx = b[0] - a[0], ty = b[1] - a[1]; const l = Math.hypot(tx, ty) || 1; return [tx / l, ty / l]; });
+      const Wd = pts.map((_, k) => { let w = (0.9 + 1.6 * k / NP) * 0.7; for (const dk of [3, 6]) { const a = Math.max(0, k - dk), b = Math.min(NP - 1, k + dk); const ang = Math.acos(Math.max(-1, Math.min(1, T[a][0] * T[b][0] + T[a][1] * T[b][1]))); let len = 0; for (let q = a; q < b; q++) len += Math.hypot(pts[q + 1][0] - pts[q][0], pts[q + 1][1] - pts[q][1]); if (ang > 0.01) w = Math.min(w, len / ang * 0.8); } return Math.max(0.25, w); });
+      for (let it = 0; it < 4; it++) for (let k = 1; k < NP - 1; k++) Wd[k] = Math.min(Wd[k], (Wd[k - 1] + Wd[k] + Wd[k + 1]) / 3 + 0.02);
+      const HR = pts.map(([x, y], k) => { const [tx, ty] = T[k], w = Wd[k]; return Math.max(0.07, hMx(x, y), hMx(x - ty * w * 0.3, y + tx * w * 0.3), hMx(x + ty * w * 0.3, y - tx * w * 0.3)) + 0.03; });
+      const HC = HR.map((h, k) => { let a = 0, n = 0; for (let q = Math.max(0, k - 4); q <= Math.min(NP - 1, k + 4); q++) { a += HR[q]; n++; } return Math.max(a / n, h - 0.02); });   // sin escalones a lo largo
+      const pos = [], idx = [], col = [], uvs = [], AC = [-1, -0.55, 0, 0.55, 1]; let along = 0;
+      pts.forEach(([x, y], k) => { const [tx, ty] = T[k], w = Wd[k] * Math.min(1, 0.35 + k / 6); if (k) along += Math.hypot(x - pts[k - 1][0], y - pts[k - 1][1]) * SC;
+        const hc = HC[k];   // agua plana de orilla a orilla: la barranca la recorta con una línea limpia
+        for (const sg of AC) { const px = x - ty * w * sg, py = y + tx * w * sg;
+          pos.push((px - NX / 2) * SC, hc, (py - NY / 2) * SC); uvs.push((sg + 1) * 0.5 * Math.max(0.5, w * SC * 0.9), along * 0.55);
+          const e = Math.abs(sg), deep = 1 - e; col.push(0.09 + 0.45 * e ** 6, 0.28 + 0.4 * e ** 6, 0.38 + 0.34 * e ** 6); }
+        if (k) { const o = (k - 1) * 5; for (let c = 0; c < 4; c++) idx.push(o + c, o + c + 1, o + 5 + c, o + c + 1, o + 6 + c, o + 5 + c); } });
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals();
       const m = new THREE.Mesh(g, rmat); m.receiveShadow = true; scene.add(m); groups.push(m); }
     // ciudades y capitales
     // texturas de muros: sillar en torres y torre del homenaje, piedra gris en la muralla, lajas y ladrillo en las casas
@@ -628,7 +659,9 @@
         const RESP = !p.city && !p.capital; if (RESP && (p.sea || !ASSET.e_granja)) continue; BLK = false; SUBR = null;
         const gx = p.x * RS / S, gy = p.y * RS / S; if (gx < 0 || gy < 0 || gx >= NX || gy >= NY) continue;
         const base = hAt(gx, gy), r2 = mulberry32(p.id + 3), buckets = new Map(), owner = p.owner || 'neutral'; const sprs = [];
-        const put = (name, x, z, rot, s, sx, wall, lift) => { if (SUBR && SUBR[name]) { const q = SUBR[name]; name = q[0]; s *= q[1]; } const A2 = ASSET[name]; if (!A2) return; if (name.startsWith('campo_')) { if (!okLand(x, z, 0.45)) return; if (!A2.bb) { A2.geo.computeBoundingBox(); A2.bb = A2.geo.boundingBox; } FD.push([name.slice(6), gx, gy, x, z, rot, (A2.bb.max.x - A2.bb.min.x) * s * (sx || 1), (A2.bb.max.z - A2.bb.min.z) * s]); return; } if (/^(capilla|pozo|torre$)/.test(name) && !(hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC) > 0.17)) return;
+        const put = (name, x, z, rot, s, sx, wall, lift) => { if (SUBR && SUBR[name]) { const q = SUBR[name]; name = q[0]; s *= q[1]; } const A2 = ASSET[name]; if (!A2) return; if (!/^(muelle|espigon|barco|pedestal|e_puerto|astillero5|superastillero|campo_)/.test(name) && RMASK) { const ix = Math.round(gx + x * 1.15 / SC), iy = Math.round(gy + z * 1.15 / SC); if (RMASK[iy * NX + ix] > 0.45) return; }   // nada construido sobre el cauce
+          if (!name.startsWith('campo_')) { if (!A2.bb) { A2.geo.computeBoundingBox(); A2.bb = A2.geo.boundingBox; } occMark(gx, gy, x, z, Math.max(A2.bb.max.x - A2.bb.min.x, A2.bb.max.z - A2.bb.min.z) * s * (sx || 1) * 0.5); }
+          if (name.startsWith('campo_')) { if (!okLand(x, z, 0.45)) return; if (!A2.bb) { A2.geo.computeBoundingBox(); A2.bb = A2.geo.boundingBox; } FD.push([name.slice(6), gx, gy, x, z, rot, (A2.bb.max.x - A2.bb.min.x) * s * (sx || 1), (A2.bb.max.z - A2.bb.min.z) * s]); return; } if (/^(capilla|pozo|torre$)/.test(name) && !(hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC) > 0.17)) return;
           const y = Math.max(name === 'muelle' || name === 'espigon' || name === 'pedestal' || name === 'astillero5' || name === 'superastillero' || name === 'e_puerto' ? 0.06 : name === 'barco' ? 0.02 : -9, hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC)) - base + (lift || 0); { const SP = SPRD[name]; if (SP && SPRI[SP[0]]) { sprs.push([SP, x, y, z, s * (sx || 1)]); return; } } let yy = y; if (!/^(barco|muelle|espigon|pedestal|coloso|e_puerto|astillero5|superastillero|campo_|puesto_|pozo)/.test(name)) {   // en ladera: apoya en lo más alto y rellena con un zócalo de piedra
             if (!A2.bb) { A2.geo.computeBoundingBox(); A2.bb = A2.geo.boundingBox; } const bx = Math.max(-A2.bb.min.x, A2.bb.max.x) * s * (sx || 1) * 0.9, bz = Math.max(-A2.bb.min.z, A2.bb.max.z) * s * 0.9;
             const c = Math.cos(rot), sn = Math.sin(rot); let hi = y, lo = y;
@@ -643,7 +676,7 @@
         if (p.capital && p.owner === 'aldric' && window.CAPMAX !== false) Object.assign(p.b = p.b || {}, { muro: 5, supermuro: 1, mercado: 5, cuartel: 5, establo: 5, supercuartel: 1, hospital: 5, atalaya: 1, prod: 5, puerto: 5, superastillero: 1, coloso: 1 });
         const placed = [], free = (x, z, r) => !placed.some(([a, b2, rr]) => Math.hypot(a - x, b2 - z) < r + rr);
         // ---- trazados: cada pueblo según su lugar (calle, damero, colina, puerto); capital con muralla irregular ----
-        const W2 = (x, z) => hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC), steep = (x, z, r) => { let a = 1e9, b = -1e9; for (const [u, w] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) { const h = W2(x + u, z + w); a = Math.min(a, h); b = Math.max(b, h); } return b - a; }, okLand = (x, z, r) => { r = r || 0.3; return steep(x, z, r) < 0.1 + r * 0.15 && W2(x, z) > 0.17 && W2(x + r, z) > 0.13 && W2(x - r, z) > 0.13 && W2(x, z + r) > 0.13 && W2(x, z - r) > 0.13; };
+        const W2 = (x, z) => hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC), steep = (x, z, r) => { let a = 1e9, b = -1e9; for (const [u, w] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) { const h = W2(x + u, z + w); a = Math.min(a, h); b = Math.max(b, h); } return b - a; }, okLand = (x, z, r) => { r = r || 0.3; return !(RMASK && RMASK[Math.round(gy + z * 1.15 / SC) * NX + Math.round(gx + x * 1.15 / SC)] > 0.3) && steep(x, z, r) < 0.1 + r * 0.15 && W2(x, z) > 0.17 && W2(x + r, z) > 0.13 && W2(x - r, z) > 0.13 && W2(x, z + r) > 0.13 && W2(x, z - r) > 0.13; };
         let nH = 0; const EC = ['e_casa_a', 'e_casa_b', 'e_casa_a', 'e_casa_b', 'e_casa_c', 'e_casa_d', 'e_casa_e', 'e_casa_e', 'e_casa_d', 'e_casa_f'], HN = ['casa_a', 'casa_b', 'casa_c', 'casa_d'], strips = [], face = (dx, dz) => Math.atan2(dx, dz);
         const house1 = (x, z, rot, sc) => { if (r2() < 0.08) return false; x += (r2() - 0.5) * 0.24; z += (r2() - 0.5) * 0.24; rot += (r2() - 0.5) * 0.6 + (r2() < 0.15 ? Math.PI / 2 : 0); sc *= 0.85 + r2() * 0.3; if (!free(x, z, 0.27 * sc / 0.5) || !okLand(x, z)) return false; placed.push([x, z, 0.26 * sc / 0.5]); nH++;
           if (ASSET.e_casa_a) put(EC[Math.floor(r2() * EC.length)], x, z, rot + (r2() - 0.5) * 0.14, sc * 0.66 * (0.9 + r2() * 0.2), 1, wallPick(r2)); else put(HN[Math.floor(r2() * 4)], x, z, rot + (r2() - 0.5) * 0.14, sc * (0.9 + r2() * 0.2), 1, wallPick(r2)); return true; };
@@ -704,7 +737,7 @@
           const TY = ['trigo', 'trigo', 'huerta', 'pasto', 'trigo', 'vina', 'pasto', 'huerta'];
           for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const q = [C[j * (nx + 1) + i], C[j * (nx + 1) + i + 1], C[(j + 1) * (nx + 1) + i + 1], C[(j + 1) * (nx + 1) + i]], mx = q.reduce((a, b) => a + b[0], 0) / 4, mz = q.reduce((a, b) => a + b[1], 0) / 4;
             const edge = i === 0 || j === 0 || i === nx - 1 || j === nz - 1; if ((edge && (i === 0 || i === nx - 1) && (j === 0 || j === nz - 1) && r2() < 0.6) || (edge && r2() < 0.12) || !(W2(mx, mz) > 0.17 && q.every(([x, z]) => W2(x, z) > 0.14) && steep(mx, mz, cell * 0.4) < 0.32) || wetF(mx, mz, cell * 0.5) || q.some(([x, z]) => wetF(x, z, 0.25)) || !free(mx, mz, cell * 0.4) || (ok && !ok(mx, mz))) continue;
-            const sh = 0.93 + r2() * 0.04; FD.push(['Q', TY[Math.floor(r2() * TY.length)], gx, gy, q.map(([x, z]) => [mx + (x - mx) * sh, mz + (z - mz) * sh])]); Z.push([mx, mz, cell * 0.45]); } for (const z of Z) placed.push(z); };
+            const sh = 0.93 + r2() * 0.04; occMark(gx, gy, mx, mz, cell * 0.5); FD.push(['Q', TY[Math.floor(r2() * TY.length)], gx, gy, q.map(([x, z]) => [mx + (x - mx) * sh, mz + (z - mz) * sh])]); Z.push([mx, mz, cell * 0.45]); } for (const z of Z) placed.push(z); };
         const BN = [], linkOut = V => {   // une cada edificio de afuera con el camino o la puerta más cercana
           for (const [bx, bz] of BN) { if (pip(V, bx, bz)) continue; let best = null, bd = 1e9; for (const [x0, z0, x1, z1] of strips) for (const [x, z] of [[x0, z0], [x1, z1], [(x0 + x1) / 2, (z0 + z1) / 2]]) { if (pip(V, x, z) && !nearWall(V, x, z, 0.35)) continue; const d = Math.hypot(x - bx, z - bz); if (d > 0.3 && d < bd) { bd = d; best = [x, z]; } }
             if (best && bd < 4) lay(curve([bx, bz], best, 0.12, Math.max(3, Math.round(bd / 0.3))), 0.09); } };
@@ -1072,7 +1105,7 @@
       for (const c of CS) { CS.filter(q => q !== c).map(q => [Math.hypot(q.x - c.x, q.y - c.y), q]).sort((u, v) => u[0] - v[0]).slice(0, 2).forEach(([d, q]) => { if (d * RS / S < 120) RE.set(Math.min(c.id, q.id) + '-' + Math.max(c.id, q.id), [c.id, q.id]); }); }
       // camino buscando el paso más fácil: evita pendientes, agua y bosque denso; un poco de ruido para que serpentee
       if (window.DBG) for (const [x, y, cx, cy, r] of GATES.values()) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3), new THREE.MeshBasicMaterial({ color: 0xff0000 })); m.position.set((x - NX / 2) * SC, hAt(x, y) + 1.5, (y - NY / 2) * SC); scene.add(m); }
-      const WALLS2 = [...GATES.values()], roadPath = (ax, ay, bx, by) => { const M = 22, x0 = Math.max(1, Math.floor(Math.min(ax, bx) - M)), y0 = Math.max(1, Math.floor(Math.min(ay, by) - M)), x1 = Math.min(NX - 2, Math.ceil(Math.max(ax, bx) + M)), y1 = Math.min(NY - 2, Math.ceil(Math.max(ay, by) + M));
+      const WALLS2 = WALLC = [...GATES.values()], roadPath = (ax, ay, bx, by) => { const M = 22, x0 = Math.max(1, Math.floor(Math.min(ax, bx) - M)), y0 = Math.max(1, Math.floor(Math.min(ay, by) - M)), x1 = Math.min(NX - 2, Math.ceil(Math.max(ax, bx) + M)), y1 = Math.min(NY - 2, Math.ceil(Math.max(ay, by) + M));
         const W = x1 - x0 + 1, Hh = y1 - y0 + 1, n = W * Hh, gs = new Float32Array(n).fill(1e9), from = new Int32Array(n).fill(-1), done = new Uint8Array(n);
         const id = (x, y) => (y - y0) * W + (x - x0), cost = new Float32Array(n);
         for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * NX + x, h = H[i] * HS; cost[id(x, y)] = h < 0.16 ? 400 : 1 + rmask[i] * 8 + frs[i] * 0.8 + mtnW[i] * 1.5 + (fbm(x / 9 + 3.1, y / 9 + 7.7, 3) - 0.3) * 2.2 + (FMASK && FMASK[i] ? 9 : 0); for (const w of WALLS2) if (Math.hypot(x - w[2], y - w[3]) < w[4] * 1.05) cost[id(x, y)] += 900; }
@@ -1109,9 +1142,9 @@
         for (let k = 0; k <= n; k++) { const dd = c0 + (c1 - c0) * k / n, [x, y] = at(dd), sv = seg, [x2, y2] = at(Math.min(TL, dd + 0.3)); seg = sv;
           let tx = x2 - x, ty = y2 - y; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l; if (px0 !== null) acc += Math.hypot(x - px0, y - py0) * SC; px0 = x; py0 = y; const w = 0.19 / SC;
           for (const sg of [-1, 0, 1]) { const qx = x - ty * w * sg, qy = y + tx * w * sg; pos.push((qx - NX / 2) * SC, Math.max(0.14, hAt(qx, qy)) + 0.025, (qy - NY / 2) * SC); uv.push((sg + 1) / 2, acc * 0.6); }   // tres puntos de lado a lado, cada uno sobre el suelo
-          const ix = Math.round(x), iy = Math.round(y), ii = iy * NX + ix, river = (rmask[ii] || 0) > 0.35, sea = idg[ii] < 0 && !river, wet = river || sea; const dry = !wet;   // río: puente; mar: sin camino
+          const ix = Math.round(x), iy = Math.round(y), ii = iy * NX + ix, river = (rmask[ii] || 0) > 0.85, sea = idg[ii] < 0 && !river, wet = river || sea; const dry = !wet;   // río: puente; mar: sin camino
           if (k && dry && wasDry) { const o = vo + (k - 1) * 3; idx.push(o, o + 3, o + 1, o + 1, o + 3, o + 4, o + 1, o + 4, o + 2, o + 2, o + 4, o + 5); }
-          if (sea) span = null, sawSea = true; else if (wet && wasDry && k) { span = [k - 1, dd - (c1 - c0) / n]; sawSea = false; } if (dry && !wasDry && span && !sawSea) { const L0 = dd - span[1]; if (L0 * SC < 5) bridges.push([span[1], dd, path, cum.slice()]); span = null; }
+          if (sea) span = null, sawSea = true; else if (wet && wasDry && k) { span = [k - 1, dd - (c1 - c0) / n]; sawSea = false; } if (dry && !wasDry && span && !sawSea) { const L0 = dd - span[1]; if (L0 * SC < 3.6) { const md = (span[1] + dd) / 2; let q = 0; while (q < path.length - 2 && cum[q + 1] < md) q++; const tq = (md - cum[q]) / Math.max(1e-6, cum[q + 1] - cum[q]), mx = path[q][0] + (path[q + 1][0] - path[q][0]) * tq, my = path[q][1] + (path[q + 1][1] - path[q][1]) * tq; if (!bridges.some(b => Math.hypot(b[4] - mx, b[5] - my) * SC < 2.2)) bridges.push([span[1], dd, path, cum.slice(), mx, my]); } span = null; }
           wasDry = dry; }   // sin calzada sobre el agua: ahí va un puente
         vo += (n + 1) * 3; }
             if (pos.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
@@ -1148,6 +1181,8 @@
     applyPolit();
   }
   // ríos: mismo algoritmo que el mapa 2D (ui.js buildRivers), en coordenadas de muestras
+  function occMark(gx, gy, x, z, r) { if (!OCC) return; const cx = gx + x * 1.15 / SC, cy = gy + z * 1.15 / SC, R = r * 1.15 / SC + 0.6;   // dónde hay edificios: las tropas se paran al lado, no encima (Emiliano: «los soldados no deben de estar encima de los edificios»)
+    for (let yy = Math.floor(cy - R); yy <= Math.ceil(cy + R); yy++) for (let xx = Math.floor(cx - R); xx <= Math.ceil(cx + R); xx++) if (xx >= 0 && yy >= 0 && xx < NX && yy < NY && Math.hypot(xx - cx, yy - cy) <= R) OCC[yy * NX + xx] = 1; }
   function rivers3D() {
     const Ng = GW * GH, ids = GEO.ids, ld = new Float32Array(Ng), out = [];
     for (let i = 0; i < Ng; i++) ld[i] = ids[i] >= 0 ? 1e6 : 0;
@@ -1236,14 +1271,14 @@
     }
     g.attributes.aP.needsUpdate = true; g.attributes.aX.needsUpdate = true; buildParch();
   }
-  let SUN_H = 13.5, SUN_LON0 = null, stars = null, cityL = null;
+  let SUN_H = 13.5, SUN_LON0 = null, stars = null, cityL = null, bodies = null; const SUN_TRUE = new THREE.Vector3(1, 0, 0), SUNV = { d: 1 };
   function setSun(hour) { SUN_H = hour; camUpdate(); window.__sun = [SUNU.value.toArray(), SUNK.value.x, SUN_LON0, sunDir.toArray()]; }
   function updSun() { if (!sun || !SC) return; // el sol queda fijo sobre el planeta: el lado de enfrente es de noche; la luz que ves sale del sol (o la luna) sobre el lugar que mirás
     const w = 2 * Math.PI / WW, latK = 0.985 * Math.PI / 2 / (NY * SC / 2); SUNK.value.x = latK;
     const lonS = (SUN_LON0 || 0) - (SUN_H - 12) / 24 * 2 * Math.PI, latS = 0.04, Sx = Math.cos(latS) * Math.sin(lonS), Sy = Math.sin(latS), Sz = Math.cos(latS) * Math.cos(lonS); SUNU.value.set(Sx, Sy, Sz, w);
     const lon = view.tx * w, lat = Math.max(-1.5, Math.min(1.5, -view.tz * latK)), cl = Math.cos(lat), sl = Math.sin(lat), so = Math.sin(lon), co = Math.cos(lon);
     const d = Sx * cl * so + Sy * sl + Sz * cl * co, e = Sx * co - Sz * so, n = -Sx * sl * so + Sy * cl - Sz * sl * co, day = d > -0.02, k = day ? 1 : -1;
-    sunDir.set(e * k, Math.max(day ? 0.12 : 0.3, d * k), -n * k).normalize(); const a = Math.abs(d), warm = day ? Math.exp(-d * d * 22) : 0;
+    SUN_TRUE.set(e, d, -n).normalize(); SUNV.d = d; sunDir.set(e * k, Math.max(day ? 0.12 : 0.3, d * k), -n * k).normalize(); const a = Math.abs(d), warm = day ? Math.exp(-d * d * 22) : 0;
     sun.intensity = 0.75 + 0.95 * Math.min(1, a * 1.8); if (day) sun.color.setRGB(1, 0.95 - warm * 0.25, 0.86 - warm * 0.45); else sun.color.setRGB(0.78, 0.85, 1); hemi.intensity = 0.62;
     waterMat.uniforms.sunDir.value.copy(sunDir); const u = sky.material.uniforms; u.sunDir.value.copy(sunDir); u.sunVis.value = Math.max(0, Math.min(1, d * 12 + 0.3)); }
   function camUpdate() { lastIn = performance.now(); view.pitch = Math.max(0.2, Math.min(1.45, view.pitch)); view.dist = Math.max(8, Math.min(230 * KW(), view.dist)); if (view.dist >= 150 * KW()) view.tx = ((view.tx + WW / 2) % WW + WW) % WW - WW / 2;
@@ -1257,6 +1292,13 @@
     if (ocean) { ocean.scale.setScalar(GR - 0.12); ocean.position.set(view.tx, -GR, view.tz); const AR = GR + Math.max(0.4, Math.min(GR * 0.05, (cy + ty) * 0.45)); atmo.scale.setScalar(AR); atmo.material.uniforms.lim0.value = 1 - Math.sqrt(1 - (GR / AR) ** 2); atmo.material.uniforms.inner.value = 0.03 + 0.32 * gw; atmo.position.copy(ocean.position); }
     if (stars) stars.position.copy(cam.position); if (cityL) cityL.material.uniforms.px.value = innerHeight * 0.5 / Math.tan(cam.fov * Math.PI / 360);
     updSun();
+    if (bodies && ocean) { const C = ocean.position, t = performance.now() / 1000, Rp = RF(), bw = Math.max(0.15, gw);
+      const orb = (m, r, a, inc, sz) => { m.position.set(C.x + Math.cos(a) * r, C.y + Math.sin(a) * Math.sin(inc) * r + GR, C.z + Math.sin(a) * Math.cos(inc) * r); m.scale.setScalar(sz); };
+      orb(bodies.m1, Rp * 2.1 + GR - Rp, t * 0.021 + 2.4, 0.35, Rp * 0.2); orb(bodies.m2, Rp * 2.9 + GR - Rp, -t * 0.013 + 0.6, -0.5, Rp * 0.11);
+      bodies.m1.position.y -= GR; bodies.m2.position.y -= GR; bodies.m1.visible = bodies.m2.visible = bw > 0.2;
+      const toC = C.clone().sub(cam.position).normalize(), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), rt = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
+      bodies.star.position.copy(cam.position).addScaledVector(toC.add(up.multiplyScalar(0.32)).add(rt.multiplyScalar(0.42)).normalize(), 1350);   // detrás del globo, asomando por un costado
+      bodies.star.material.uniforms.vis.value = Math.max(0, Math.min(1, -SUNV.d * 5 + 0.2)) * (0.35 + 0.65 * gw); }
     if (cam) { const nr = Math.max(0.3, view.dist * 0.06); if (Math.abs(cam.near - nr) > 0.01) { cam.near = nr; cam.updateProjectionMatrix(); } }
     if (scene && scene.fog) { scene.fog.near = view.dist * 1.1 + gw * 600; scene.fog.far = view.dist * 4 + 120 + gw * 2000; }
     if (sun) { // la sombra sigue a la cámara: más nítida de cerca
@@ -1317,7 +1359,7 @@
   // 60 cuadros por segundo mientras se mueve la cámara, 30 si no; la sombra se recalcula sólo al mover
   let lastF = 0, lastIn = performance.now(), GA = 0;
   ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchmove'].forEach(e => addEventListener(e, () => { lastIn = performance.now(); }, { passive: true, capture: true }));
-  function loop() { requestAnimationFrame(loop); if (window.__spr) for (const ms of window.__spr) ms.rotation.set(-view.pitch * 0.8, view.yaw, 0); if (window.__troops) for (const ms of window.__troops) { const u = ms.userData; let r = ((view.yaw - u.face) % 6.283 + 9.425) % 6.283 - 3.1416, i = Math.abs(r) < 0.8 ? 0 : Math.abs(r) > 2.35 ? 2 : 1;
+  function loop() { requestAnimationFrame(loop); if (window.__rtex) window.__rtex.offset.y = -performance.now() * 0.00016; /* corriente del río */ if (window.__spr) for (const ms of window.__spr) ms.rotation.set(-view.pitch * 0.8, view.yaw, 0); if (window.__troops) for (const ms of window.__troops) { const u = ms.userData; let r = ((view.yaw - u.face) % 6.283 + 9.425) % 6.283 - 3.1416, i = Math.abs(r) < 0.8 ? 0 : Math.abs(r) > 2.35 ? 2 : 1;
       const I = window.SPR_IMG['46-lanceros-' + i]; if (ms.material !== u.mats[i][0]) { ms.material = u.mats[i][0]; ms.customDepthMaterial = u.mats[i][1]; } ms.scale.set(u.h * I[1] / I[2] * (i === 1 && r < 0 ? -1 : 1), u.h, 1); ms.rotation.set(-view.pitch * 0.6, view.yaw, 0); } const now = performance.now(), act = now - lastIn < 1500; if (now - lastF < (act ? 16 : 33) - 3) return; lastF = now; renderer.shadowMap.needsUpdate = act || now - lastIn < 1600; const t = (now - t0) / 1000; waterMat.uniforms.t.value = t; terrMat.userData.uT.value = t; WIND.value = t;
     for (const g of groups) if (g.isGroup) g.children.forEach(o => { if (o.userData.flag) o.rotation.y = Math.sin(t * 2 + g.position.x) * 0.25; });
     if (EMB) liveSync(now); if ((++GA & 63) === 1) globeAll(); vegCull(); if (POST.on) { POST.rp.scene = scene; POST.rp.camera = cam; POST.fp.uniforms.tilt.value = 1 - ss(view.dist, 12, 45); POST.comp.render(); } else renderer.render(scene, cam); drawLabels(); }
@@ -1336,7 +1378,7 @@
     hemi = new THREE.HemisphereLight(0xcfdcea, 0x4a3e2c, 0.65); scene.add(hemi);
     sun = new THREE.DirectionalLight(0xfff0d0, 1.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.near = 10; sc.far = 800; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.2; scene.add(sun, sun.target);
     build(); world = new THREE.Group(); for (const o of scene.children.slice()) if (o !== sky && o !== water && o !== sun && o !== sun.target && o !== hemi) world.add(o); scene.add(world); globeAll();
-    ocean = makeOcean(); ocean.material.uniforms.sunDir = waterMat.uniforms.sunDir; ocean.material.uniforms.skyC = waterMat.uniforms.skyC; atmo = makeAtmo(); atmo.material.uniforms.sunDir = waterMat.uniforms.sunDir; stars = makeConst(); cityL = makeLights(); scene.add(ocean, atmo, stars, cityL);
+    ocean = makeOcean(); ocean.material.uniforms.sunDir = waterMat.uniforms.sunDir; ocean.material.uniforms.skyC = waterMat.uniforms.skyC; atmo = makeAtmo(); atmo.material.uniforms.sunDir = waterMat.uniforms.sunDir; stars = makeConst(); cityL = makeLights(); bodies = makeBodies(); scene.add(ocean, atmo, stars, cityL, bodies.m1, bodies.m2, bodies.star);
     renderer.setClearColor(0x000000); waterMat.uniforms.skyC.value.setRGB(0.42, 0.56, 0.76); ocean.material.uniforms.skyC = waterMat.uniforms.skyC; setSun(+$('hora').value);
     $('info').textContent = `Mapa nº ${WSEED % 100000} · ${WORLD_N[layoutOf(WSEED)]} · ${NL} provincias`;
   }
@@ -1380,8 +1422,15 @@
   const wOf = (gx, gy) => [(gx - NX / 2) * SC, (gy - NY / 2) * SC];       // muestras -> mundo 3D
   const yOf = (gx, gy) => Math.max(0.05, hW(gx, gy));
   // dónde se para un ejército quieto: al costado de la ciudad, como en la vista previa
+  function freeG(x, y) { // el punto libre (sin edificios, murallas, río ni mar) más cercano
+    const busy = (u, v) => { const ix = Math.round(u), iy = Math.round(v); if (ix < 1 || iy < 1 || ix >= NX - 1 || iy >= NY - 1) return true; const i = iy * NX + ix;
+      if (OCC && OCC[i]) return true; if (RMASK && RMASK[i] > 0.2) return true; if (hW(u, v) < 0.17) return true; for (const w of WALLC) if (Math.hypot(u - w[2], v - w[3]) < w[4] * 1.08) return true; return false; };
+    const ok = (u, v) => !busy(u, v) && !busy(u + 1.2, v) && !busy(u - 1.2, v) && !busy(u, v + 1.2) && !busy(u, v - 1.2);   // espacio para toda la tropa
+    if (ok(x, y)) return [x, y];
+    for (let r = 1; r < 40; r += 0.75) for (let k = 0, n = Math.ceil(r * 5); k < n; k++) { const a = k / n * 6.2832 + r, u = x + Math.cos(a) * r, v = y + Math.sin(a) * r; if (ok(u, v)) return [u, v]; }
+    return [x, y]; }
   function armyG(a) {
-    if (a.at !== null) { const p = P(a.at); return [p.x * RS / S + (p.capital ? 7.5 : p.city ? 5 : 1.5), p.y * RS / S + (p.capital ? 5 : 3)]; }
+    if (a.at !== null) { const p = P(a.at), key = a.at + '|' + (p.capital ? 1 : p.city ? 2 : 0); let g = FREEC.get(key); if (!g) { g = freeG(p.x * RS / S + (p.capital ? 7.5 : p.city ? 5 : 1.5), p.y * RS / S + (p.capital ? 5 : 3)); FREEC.set(key, g); } return g; }
     const d = EMB.dpos(a); return gOf(d[0], d[1]);
   }
   const lanKey = f => LANCER && LANCER[f] ? f : F[f] && F[f].pid && LANCER && LANCER[F[f].pid] ? F[f].pid : null;
