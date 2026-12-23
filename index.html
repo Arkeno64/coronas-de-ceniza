@@ -10670,7 +10670,7 @@ function add3dBtns() {
   mk('v3dBtn', _t('Ver en 3D'), _t('Tu partida en el mapa 3D (prueba)'), () => {
     if (playing && state && !NET && !state.over) save();
     if (!load()) { alert(_t('Primero empezá o continuá una partida: el mapa 3D muestra tu partida guardada en este navegador.')); return; }
-    window.open('/ver3d/?partida', '_blank');
+    window.open('ver3d/?partida', '_blank');
   });
   add3dToggle();
   if (O.admin) mk('acc3dBtn', 'Acceso 3D', 'Quién puede ver el mapa 3D', () => show3dAccess());
@@ -10693,7 +10693,7 @@ function v3dSet(on) {
   V3D.on = !!on; document.body.classList.toggle('v3d', V3D.on); const b = document.getElementById('z3d'); if (b) b.classList.toggle('on', V3D.on);
   if (!V3D.on) { if (V3D.fr) V3D.fr.hidden = true; needFrame = true; return; }
   if (V3D.fr && V3D.seed !== state.seed) { V3D.fr.remove(); V3D.fr = null; }
-  if (!V3D.fr) { const f = document.createElement('iframe'); f.id = 'v3dFr'; f.title = _t('Mapa 3D'); f.src = '/ver3d/?embed'; V3D.seed = state.seed; V3D.fr = f; cv.after(f);
+  if (!V3D.fr) { const f = document.createElement('iframe'); f.id = 'v3dFr'; f.title = _t('Mapa 3D'); f.src = 'ver3d/?embed'; V3D.seed = state.seed; V3D.fr = f; cv.after(f);
     f.addEventListener('load', () => { const t = setInterval(() => { const w = v3dWin(); if (!w || !w.document.getElementById('wait').hidden) return; clearInterval(t); const a = armyById(selArmy), p = a ? null : P(selProv >= 0 ? selProv : (state.provs.find(q => q.capital && q.owner === state.player) || {}).id); if (a) { const [x, y] = dpos(a); w.MAP3D.focus(x, y, 20); } else if (p) w.MAP3D.focus(p.x, p.y, 34); }, 300); }); }
   V3D.fr.hidden = false; toast(_t('Vista 3D: arrastrá para mover, clic derecho o Alt + arrastrar para girar, la rueda acerca. Clic derecho con un ejército elegido: marchar.'), 'me', false, 9000);
 }
