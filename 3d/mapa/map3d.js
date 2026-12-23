@@ -266,7 +266,7 @@
       const need = new Set(); for (const f of Object.keys(F)) { const k = UG[f] ? f : F[f] && F[f].pid && UG[F[f].pid] ? F[f].pid : null; if (k) need.add(k); }
       if (UG.aldric) need.add('aldric');
       if (UG.barcos) need.add('barcos');   // barcos de todas las facciones (barcos.glb, objetos <f>_<barco>)   // respaldo para facciones sin modelo propio (gnomos)
-      if (UG.codex) need.add('codex');   // modelos de Codex (tropas/codex.glb): se cargan al final y reemplazan al de la facción con el mismo nombre (Emiliano 2026-12-23 eligió su arquero)
+      for (const k of [...need]) if (UG['codex_' + k]) need.add('codex_' + k);   // modelos de Codex (tropas/codex_<facción>.glb): se cargan al final y reemplazan al de la facción con el mismo nombre (Emiliano 2026-12-23: «el de Codex, y que siga»)
       const todo = [...need];
       const next = () => { if (!todo.length) { if (!Object.keys(LANCER).length) LANCER = null; return done(); } const f = todo.shift();
         glbParse(UG[f], g3 => { if (g3) { g3.scene.updateMatrixWorld(true); for (const o of g3.scene.children) { const m = /^([a-z]+)_([a-z]+)$/.exec(o.name); if (m) (LANCER[m[1]] = LANCER[m[1]] || {})[m[2]] = packObj(o); } } next(); }); };
