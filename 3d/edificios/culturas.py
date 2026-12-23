@@ -47,15 +47,45 @@ def tree(b, x, y, h, r, seed):
 
 # ================= THALYR (elfos): mármol blanco y oro, torres esbeltas con techos en gota, arcos, árboles =================
 def tha_palacio():
-    b = B(); b.add(prism((0, 0, -0.05), (0, 0, 0.25), 2.3, 16), 'marmol'); b.add(prism((0, 0, 0.2), (0, 0, 0.3), 2.0, 16), 'losas')
-    tower(b, 0, 0, 0.62, 5.2, roofh=3.2)
-    b.add(prism((0, 0, 3.0), (0, 0, 3.12), 0.95, 12), 'orom'); b.add(prism((0, 0, 3.12), (0, 0, 3.2), 0.9, 12), 'marmol')     # balcón
-    for x, y, a in ring(4, 1.55, 0.78):
-        tower(b, x, y, 0.36, 3.1, roofh=1.9)
-        b.add(box(((x) / 2, (y) / 2, 2.3), (0.08 + abs(x) * 0.6, 0.08 + abs(y) * 0.6, 0.08), bev=0.2) if False else prism((x * 0.25, y * 0.25, 2.3), (x * 0.82, y * 0.82, 2.5), 0.07, 4, bev=0), 'marmol')   # puentes
-    for x, y, a in ring(8, 1.15, 0.39): b.add(box((x, y, 0.75), (0.22, 0.22, 1.0), rot=a, bev=0.15), 'marmol'); ogee(b, (x, y, 1.25), 0.18, 0.5, 'teja', 6, 4, 0.1, None)
-    tree(b, -1.9, 1.3, 3.2, 1.5, 3)
-    for i in range(8): x, y, a = ring(8, 2.15, 0.2)[i]; b.add(prism((x, y, 0.25), (x, y, 0.55), 0.05, 6), 'orom'); b.add(blob((x, y, 0.6), 0.07, i, 1, 1), 'cristal')
+    """palacio élfico: terraza escalonada, claustro de columnas, torre mayor con dos balcones, cuatro torres unidas por pasarelas, portal en gota, estanque y jardines"""
+    b = B()
+    b.add(prism((0, 0, -0.05), (0, 0, 0.2), 2.45, 24), 'marmol'); b.add(prism((0, 0, 0.18), (0, 0, 0.24), 2.5, 24), 'orom')
+    b.add(prism((0, 0.15, 0.2), (0, 0.15, 0.42), 1.95, 24), 'marmol'); b.add(prism((0, 0.15, 0.42), (0, 0.15, 0.47), 1.9, 24), 'losas')
+    for k in range(4): b.add(box((0, -2.05 - k * 0.14 + 0.42, 0.06 + k * 0.1), (1.0 - k * 0.08, 0.16, 0.12), bev=0.1), 'marmol')   # escalinata
+    for sx in (-1, 1): b.add(prism((sx * 0.62, -1.75, 0.2), (sx * 0.62, -1.75, 0.62), 0.06, 8), 'marmol'); b.add(blob((sx * 0.62, -1.75, 0.68), 0.07, 3 + sx, 1, 1), 'cristal')
+    # claustro: anillo de columnas con arquitrabe dorado alrededor de la torre mayor
+    for x, y, a in ring(14, 1.05, 0.0):
+        column(b, x, y + 0.15, 0.47, 0.95, 0.045)
+    b.add(prism((0, 0.15, 1.42), (0, 0.15, 1.52), 1.16, 28, r2=1.16), 'orom'); b.add(prism((0, 0.15, 1.52), (0, 0.15, 1.6), 1.1, 28), 'marmol')
+    ogee(b, (0, 0.15, 1.6), 1.12, 0.45, 'teja', 28, 3, 0.05, None)
+    # torre mayor
+    tower(b, 0, 0.15, 0.55, 5.4, roofh=3.3, sides=14)
+    for z in (1.9, 2.75, 3.6):
+        for k in range(5): aa = k * 1.2566 + 0.3; archwin(b, math.cos(aa) * 0.56, 0.15 + math.sin(aa) * 0.56, z, aa + math.pi / 2, 0.1, 0.26)
+    for z, r in ((3.05, 0.95), (4.45, 0.82)):   # balcones con balaustrada
+        b.add(prism((0, 0.15, z), (0, 0.15, z + 0.1), r, 18), 'orom'); b.add(prism((0, 0.15, z + 0.1), (0, 0.15, z + 0.15), r - 0.04, 18), 'marmol')
+        for x, y, a in ring(18, r - 0.05, 0.1): b.add(prism((x, y + 0.15, z + 0.15), (x, y + 0.15, z + 0.34), 0.018, 6, bev=0), 'marmol')
+        b.add(prism((0, 0.15, z + 0.33), (0, 0.15, z + 0.37), r - 0.02, 18, r2=r - 0.02), 'orom')
+    # cuatro torres con pasarelas en arco hacia la mayor
+    for x, y, a in ring(4, 1.75, 0.785):
+        y += 0.15; tower(b, x, y, 0.36, 3.3, roofh=2.0, sides=12)
+        for z in (1.2, 2.1): archwin(b, x + math.cos(a + 3.14) * 0.365, y + math.sin(a + 3.14) * 0.365, z, a + 3.14 + math.pi / 2, 0.08, 0.2)
+        mx, my = x * 0.62, (y - 0.15) * 0.62 + 0.15
+        bm = box((0, 0, 0), (1.2, 0.22, 0.09), bev=0.1); bmesh.ops.transform(bm, matrix=Matrix.Translation((mx, my, 2.55)) @ Matrix.Rotation(a, 4, 'Z'), verts=bm.verts); b.add(bm, 'marmol')
+        for sd in (-1, 1):
+            bm = box((0, sd * 0.1, 0.09), (1.2, 0.025, 0.1), bev=0.1); bmesh.ops.transform(bm, matrix=Matrix.Translation((mx, my, 2.55)) @ Matrix.Rotation(a, 4, 'Z'), verts=bm.verts); b.add(bm, 'orom')
+        bm = box((0, 0, 0), (0.9, 0.12, 0.08), bev=0.1); bmesh.ops.transform(bm, matrix=Matrix.Translation((mx, my, 2.45)) @ Matrix.Rotation(a, 4, 'Z'), verts=bm.verts); b.add(bm, 'orom')   # viga dorada bajo la pasarela
+    # portal en gota al frente
+    for sx in (-1, 1): b.add(box((sx * 0.38, -1.15, 0.95), (0.14, 0.18, 1.0), bev=0.15), 'marmol'); ogee(b, (sx * 0.38, -1.15, 1.45), 0.11, 0.45, 'orom', 6, 3, 0.1, None)
+    b.add(box((0, -1.15, 1.5), (0.9, 0.16, 0.12), bev=0.15), 'orom'); ogee(b, (0, -1.15, 1.56), 0.32, 0.7, 'teja', 8, 4, 0.25)
+    b.add(box((0, -1.2, 0.85), (0.5, 0.06, 0.8), bev=0.1), 'vidrio')
+    # estanque y jardines
+    b.add(prism((0, -2.75, 0.0), (0, -2.75, 0.1), 0.5, 16), 'marmol'); b.add(prism((0, -2.75, 0.06), (0, -2.75, 0.11), 0.43, 16), 'agua')
+    for x, y, a in ring(10, 2.25, 0.3):
+        if y < -1.5: continue
+        b.add(blob((x, y + 0.15, 0.32), 0.17, int(a * 10), 2, 0.7), 'hoja')
+    tree(b, -2.0, 1.5, 3.3, 1.5, 3); tree(b, 2.1, 1.2, 2.6, 1.1, 5)
+    for i, (x, y, a) in enumerate(ring(10, 2.38, 0.2)): b.add(prism((x, y, 0.2), (x, y, 0.5), 0.04, 6), 'orom'); b.add(blob((x, y, 0.55), 0.06, i, 1, 1), 'cristal')
     return done(b, 'c_tha_palacio')
 def tha_templo():
     b = B()
@@ -222,7 +252,28 @@ def myr_palacio():
     for sx in (-1, 1):
         for sy in (-1, 1): minaret(b, sx * 2.0, sy * 2.0, 4.2)
     for sx in (-1, 1): dome(b, (sx * 1.1, 1.2, 2.2), 0.4, 0.5, 'teja', 5, 12)
-    b.add(box((0, -1.2, 0.2), (0.9, 0.6, 0.08), bev=0.1), 'agua')
+    # cinta de azulejos en la muralla, iwán alto con marco de azulejo y alminares que lo flanquean
+    for sx in (-1, 1): b.add(box((sx * 2.0, 0, 1.05), (0.32, 4.12, 0.1), bev=0), 'azul'); b.add(box((0, sx * 2.0, 1.05), (4.12, 0.32, 0.1), bev=0), 'azul')
+    b.add(box((0, -2.08, 2.25), (1.4, 0.44, 0.5), bev=0.04), 'revoque'); b.add(box((0, -2.31, 1.3), (1.32, 0.04, 2.3), bev=0), 'azul'); b.add(box((0, -2.33, 1.3), (1.08, 0.04, 2.06), bev=0), 'revoque')
+    archwin(b, 0, -2.36, 0.85, 0, 0.62, 1.2, 'oscuro', 'orom')
+    for sx in (-1, 1): minaret(b, sx * 0.8, -2.25, 3.0, 0.14)
+    # arcadas en dos pisos alrededor del bloque central
+    for side in range(4):
+        aa = side * math.pi / 2
+        for z, hh in ((0.45, 0.55), (1.35, 0.45)):
+            for i in range(5):
+                u = -0.96 + i * 0.48; x = math.cos(aa) * u - math.sin(aa) * (-1.22); y = 0.3 + math.sin(aa) * u + math.cos(aa) * (-1.22)
+                if side == 0 and z < 1 and abs(u) < 0.5: continue
+                archwin(b, x, y, z, aa, 0.26, hh, 'oscuro' if z < 1 else 'vidrio', 'azul')
+    b.add(prism((0, 0.3, 2.68), (0, 0.3, 2.76), 1.09, 16, bev=0), 'orom')
+    # patio: fuente octogonal y palmeras en las esquinas
+    b.add(prism((0, -1.25, 0.16), (0, -1.25, 0.3), 0.55, 8), 'revoque'); b.add(prism((0, -1.25, 0.25), (0, -1.25, 0.31), 0.47, 8, bev=0), 'agua')
+    b.add(prism((0, -1.25, 0.3), (0, -1.25, 0.55), 0.06, 8), 'azul'); b.add(blob((0, -1.25, 0.6), 0.08, 2, 1, 0.8), 'agua')
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            px, py = sx * 1.55, sy * 1.55 - (0.1 if sy < 0 else -0.05); b.add(prism((px, py, 0.16), (px + 0.08, py, 1.7), 0.07, 6, r2=0.05), 'corteza')
+            for k in range(7):
+                a2 = k * 0.8976; bm = box((0.3, 0, 0), (0.6, 0.12, 0.02), bev=0); bmesh.ops.transform(bm, matrix=Matrix.Translation((px + 0.08, py, 1.7)) @ Matrix.Rotation(a2, 4, 'Z') @ Matrix.Rotation(0.45, 4, 'Y'), verts=bm.verts); b.add(bm, 'hoja')
     return done(b, 'c_myr_palacio')
 def myr_templo():
     b = B(); b.add(box((0, 0, 0.06), (3.0, 4.6, 0.12), bev=0.1), 'losas')
@@ -275,6 +326,25 @@ def umb_palacio():
         L = math.hypot(x2 - x, y2 - y); b.add(box(((x + x2) / 2, (y + y2) / 2, 0.8), (L, 0.35, 1.6 - 0.5 * (i % 2)), rot=math.atan2(y2 - y, x2 - x), bev=0.05), 'mampo')
     b.add(box((0, -1.1, 0.7), (0.7, 0.3, 1.4), bev=0.05), 'sillar2'); b.add(box((0, -1.27, 0.55), (0.45, 0.05, 1.0), bev=0), 'fuego')     # puerta incandescente
     for i in range(18): r = random.Random(i); b.add(box((r.uniform(-2.2, 2.2), r.uniform(-2.2, 2.2), 0.1), (0.25, 0.18, 0.15), rot=r.random() * 3, bev=0.3), 'mampo')
+    rr = random.Random(77)
+    for i, (x, y, a) in enumerate(ring(6, 0.95, 0.5)):   # contrafuertes en talud con púas
+        bm = box((0, 0, 0), (0.28, 0.5, 2.6), bev=0.08); bmesh.ops.transform(bm, matrix=Matrix.Translation((x, y + 0.2, 1.2)) @ Matrix.Rotation(a + 1.5708, 4, 'Z') @ Matrix.Rotation(0.18, 4, 'X'), verts=bm.verts); b.add(bm, 'sillar2')
+        b.add(prism((x * 1.05, y * 1.05 + 0.2, 2.5), (x * 1.25, y * 1.25 + 0.2, 3.1), 0.06, 4, r2=0.0, bev=0), 'hierro')
+    for k in range(16):   # aspilleras encendidas a lo largo de la torre mayor
+        a = k * 2.4; z = 1.0 + (k % 8) * 0.75; b.add(box((math.cos(a) * 0.86, 0.2 + math.sin(a) * 0.86, z), (0.06, 0.05, 0.26), rot=a + 1.5708, bev=0), 'fuego')
+    for i, (x, y, a) in enumerate(ring(5, 1.6, 0.3)):   # almenas rotas sobre los lienzos
+        x2, y2, _ = ring(5, 1.6, 0.3)[(i + 1) % 5]
+        if i == 2: continue
+        hw = 1.6 - 0.5 * (i % 2)
+        for t in (0.2, 0.4, 0.6, 0.8):
+            if rr.random() < 0.3: continue
+            b.add(box((x + (x2 - x) * t, y + (y2 - y) * t, hw + 0.1 + rr.random() * 0.08), (0.18, 0.36, 0.2 + rr.random() * 0.12), rot=math.atan2(y2 - y, x2 - x), bev=0.15), 'mampo')
+    for sx in (-1, 1):   # pilares de la puerta con calaveras y cadenas
+        b.add(prism((sx * 0.55, -1.3, 0.2), (sx * 0.55, -1.3, 1.9), 0.13, 6, r2=0.09), 'carbon'); b.add(blob((sx * 0.55, -1.3, 2.0), 0.13, 9 + sx, 2, 1.05), 'hueso')
+        for k in range(5): b.add(box((sx * (0.42 - k * 0.06), -1.32, 1.6 - k * 0.05 - (2 - abs(k - 2)) * 0.04), (0.05, 0.02, 0.035), bev=0), 'hierro')
+    b.add(prism((0, -1.1, 1.4), (0, -1.1, 1.9), 0.4, 3, r2=0.0, bev=0), 'sillar2')   # remate apuntado del portal
+    for i in range(9):   # grietas de brasa en la plataforma de ceniza
+        r = random.Random(100 + i); a = r.random() * 6.28; d = r.uniform(1.3, 2.2); b.add(box((math.cos(a) * d, math.sin(a) * d, 0.205), (0.5 + r.random() * 0.4, 0.03, 0.01), rot=a + r.uniform(-0.6, 0.6), bev=0), 'fuego')
     return done(b, 'c_umb_palacio')
 def umb_templo():
     b = B(); b.add(prism((0, 0, 0), (0, 0, 0.15), 1.9, 10), 'carbon')
