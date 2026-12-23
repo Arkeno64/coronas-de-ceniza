@@ -58,6 +58,7 @@ elif F in ('durnhal','khardun'):col('steelF',(151,116,65) if F=='khardun' else (
 elif F=='myrr':col('steelF',(77,64,102),'metal')
 elif F=='hada':col('steelF',(188,198,207),'metal')
 else:col('steelF',(119,133,139),'metal')
+col('greenhide',(68,94,45),'leather')
 if species=='elf' or species=='fairy':P['skin']=P['paleskin']
 if species=='troll':P['skin']=P['trollskin']
 if F=='khardun':P['mail']=(lin((133,103,63)),'mail')
@@ -369,7 +370,7 @@ def body(unit):
     rr=[]
     for z,inn,out in [(.82,.125,.205),(1.0,.11,.18),(1.18,.13,.20),(1.35,.15,.216),(1.41,.13,.18)]:
      rr.append([(s*(inn+(out-inn)*j/4),fy(s*(inn+(out-inn)*j/4),z)-.024,z) for j in range(5)])
-    sheet(rr,'hide' if species=='elf' else 'leather')
+    sheet(rr,'greenhide' if F=='thalyr' else ('hide' if species=='elf' else 'leather'))
     tube([r[0] for r in rr],.004,'gold')
   if unit=='gua':
    # Contoured cuirass, overlapping waist lames.
@@ -536,7 +537,7 @@ def arms(unit,parents,pivots):
   sleeve='skin' if species in ('troll','triton') else ('bone' if species=='undead' else ('mail' if unit in ('lan','gua') else 'cloth'))
   limb(sh,el,[(0,.077),(.16,.085),(.33,.08),(.52,.075),(.72,.07),(1,.06)],sleeve,.05)
   if unit in ('lan','bal','gua') and species not in ('troll','triton'):
-   armor='steelF' if unit=='gua' or species=='fairy' else ('bronze' if species=='dwarf' else 'leather')
+   armor='steelF' if unit=='gua' or species=='fairy' else ('greenhide' if F=='thalyr' else ('bronze' if species=='dwarf' else 'leather'))
    axis=(el-sh).normalized();u=axis.cross(Vector((0,1,0))).normalized();v=axis.cross(u).normalized()
    rows=[]
    for t,r in [(-.22,.036),(-.10,.073),(.04,.099),(.23,.105),(.43,.095)]:
