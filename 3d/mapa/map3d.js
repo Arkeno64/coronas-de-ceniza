@@ -250,7 +250,8 @@
       // tropas: un archivo por facción (tropas/<f>.glb, objetos <f>_<tropa>); sólo se cargan las facciones de la partida
       const UG = window.UNIT_GLB || {}; LANCER = {};
       const need = new Set(); for (const f of Object.keys(F)) { const k = UG[f] ? f : F[f] && F[f].pid && UG[F[f].pid] ? F[f].pid : null; if (k) need.add(k); }
-      if (UG.aldric) need.add('aldric');   // respaldo para facciones sin modelo propio (gnomos)
+      if (UG.aldric) need.add('aldric');
+      if (UG.barcos) need.add('barcos');   // barcos de todas las facciones (barcos.glb, objetos <f>_<barco>)   // respaldo para facciones sin modelo propio (gnomos)
       const todo = [...need];
       const next = () => { if (!todo.length) { if (!Object.keys(LANCER).length) LANCER = null; return done(); } const f = todo.shift();
         glbParse(UG[f], g3 => { if (g3) { g3.scene.updateMatrixWorld(true); for (const o of g3.scene.children) { const m = /^([a-z]+)_([a-z]+)$/.exec(o.name); if (m) (LANCER[m[1]] = LANCER[m[1]] || {})[m[2]] = packObj(o); } } next(); }); };
@@ -1287,7 +1288,7 @@
     const d = EMB.dpos(a); return gOf(d[0], d[1]);
   }
   const lanKey = f => LANCER && LANCER[f] ? f : F[f] && F[f].pid && LANCER && LANCER[F[f].pid] ? F[f].pid : null;
-  const tintNames = ['TelaAzul', 'Banderin', 'TabardoAldric', 'MantaAldric', 'GualdrapaAldric', 'HabitoAldric', 'CapuchaAldric', 'TunicaAldric', 'CapaAldric', 'PenachoAzul'];
+  const tintNames = ['TelaAzul', 'Banderin', 'TabardoAldric', 'MantaAldric', 'GualdrapaAldric', 'HabitoAldric', 'CapuchaAldric', 'TunicaAldric', 'CapaAldric', 'PenachoAzul', 'Franja_aldric', 'Vela_aldric'];
   function liveMats(f, mdl) { if (lanKey(f)) return mdl.mats; const rgb = (F[f] || EMB.F[f] || { rgb: [150, 150, 150] }).rgb, c = new THREE.Color(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
     return mdl.mats.map(m => { if (tintNames.includes(m.name)) { const q = m.clone(); q.map = null; q.color = c.clone().multiplyScalar(0.9); return q; }
       if (/^(Escudo|Emblema)/.test(m.name)) { const q = m.clone(); q.map = null; q.color = c.clone().multiplyScalar(0.75); return q; } return m; }); }
@@ -1308,6 +1309,14 @@
       let face = Math.PI * 0.15; const pv = LIVE.prev.get(a.id);
       if (a.at === null) { const q = P(a.to), dx = q.x * RS / S - g[0], dy = q.y * RS / S - g[1]; if (dx * dx + dy * dy > 1e-4) face = Math.atan2(dx, dy); else if (pv) face = pv.face; }
       LIVE.prev.set(a.id, { face });
+      // en el mar: barcos (los de guerra que lleve, o botes si solo lleva tropas); los tritones nadan
+      const sea = hW(g[0], g[1]) < 0.02 && RACE(a.f) !== 'triton';
+      if (sea) { const NAVU = ['lev', 'nav', 'gal', 'tra'], nt = NAVU.reduce((s2, u) => s2 + (a.u[u] || 0), 0), cs = Math.cos(face), sn = Math.sin(face), f = a.f, bob = Math.sin(performance.now() / 900 + a.id) * 0.015;
+        let ships = []; if (nt > 0) { const n2 = Math.max(1, Math.min(4, Math.ceil(nt / 2))); NAVU.forEach(u => { if (a.u[u]) ships.push(u); }); let i = 0; while (ships.length < n2) ships.push(ships[i++ % ships.length]); ships = ships.slice(0, n2); }
+        else ships = Array(Math.max(1, Math.min(3, Math.ceil((count(a.u) || 0) / 6) || 1))).fill('bote');
+        ships.forEach((u, k2) => { const side = ((k2 % 2) * 2 - 1) * (ships.length > 1 ? 0.75 : 0), fwd = -Math.floor(k2 / 2) * 1.9 + (k2 % 2) * 0.5, ox = side * cs + fwd * sn, oz = -side * sn + fwd * cs, key = f + '|' + u;
+          if (!lists.has(key)) lists.set(key, []); lists.get(key).push([g[0] + ox / SC, g[1] + oz / SC, face, 0.05 + bob, 0.36]); });
+        const [wx, wz] = wOf(g[0], g[1]), rgb = (F[a.f] || EMB.F[a.f] || { rgb: [140, 140, 140] }).rgb; LIVE.arms.push({ id: a.id, x: wx, z: wz, y: 0.1, n: count(a.u), col: `rgb(${rgb[0]},${rgb[1]},${rgb[2]})` }); continue; }
       const tot = LANDU.reduce((s2, u) => s2 + (a.u[u] || 0), 0), n = Math.max(3, Math.min(6, Math.ceil(count(a.u) / 3))); let types = [];
       if (tot > 0) { const qq = LANDU.map(u => [u, (a.u[u] || 0) / tot * n]).filter(x => x[1] > 0); qq.forEach(x => { for (let i = 0; i < Math.floor(x[1]); i++) types.push(x[0]); });
         qq.sort((x, y) => (y[1] % 1) - (x[1] % 1)); for (const x of qq) if (types.length < n) types.push(x[0]); }
@@ -1321,7 +1330,7 @@
     }
     for (const [key, p] of LIVE.pools) if (!lists.has(key)) p.im.count = 0;
     for (const [key, list] of lists) { const p = pool(key, list.length); if (!p) continue; p.im.count = list.length;
-      list.forEach(([gx, gy, fc], k) => { const [x, z] = wOf(gx, gy); q4.setFromAxisAngle(UPY, fc); m4.compose(new THREE.Vector3(x, yOf(gx, gy), z), q4, new THREE.Vector3(LS3, LS3, LS3)); p.im.setMatrixAt(k, m4); });
+      list.forEach(([gx, gy, fc, yy, sc], k) => { const [x, z] = wOf(gx, gy), S3 = sc || LS3; q4.setFromAxisAngle(UPY, fc); m4.compose(new THREE.Vector3(x, yy != null ? yy : yOf(gx, gy), z), q4, new THREE.Vector3(S3, S3, S3)); p.im.setMatrixAt(k, m4); });
       p.im.instanceMatrix.needsUpdate = true; }
   }
   // anillo dorado bajo lo seleccionado y la ruta del ejército elegido
