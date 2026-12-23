@@ -72,7 +72,9 @@ def mascaras(o, ao_dist=0.25, rayos=12, agua=None, suciedad=(0.0, 0.5), variacio
                 cache[key] = [max(0.25, min(1.0, v)) for v in c]
             v = cache[key]; k = var.get(f.index, 1.0); t = (tinte or {}).get(f.material_index, (1, 1, 1))
             col.data[l.index].color = (min(1, v[0] * k * t[0]), min(1, v[1] * k * t[1]), min(1, v[2] * k * t[2]), 1)
-    me.color_attributes.active_color = col; b.free()
+    # a 8 bits por canal (como el resto de los modelos): en float el GLB pesa 12 bytes más por vértice
+    vals = [c for x in col.data for c in x.color]; me.color_attributes.remove(col)
+    cb = me.color_attributes.new('Color', 'BYTE_COLOR', 'CORNER'); cb.data.foreach_set('color', vals); me.color_attributes.active_color = cb; b.free()
 
 def fundir_materiales(o, destino, quedan):
     """blender-game-optimization: menos llamadas de dibujo. Todas las caras cuyos materiales no estén en `quedan`
