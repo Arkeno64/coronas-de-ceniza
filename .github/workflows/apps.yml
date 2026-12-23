@@ -124,7 +124,8 @@ jobs:
 
   ios:
     name: iOS
-    runs-on: macos-latest
+    # las Mac ARM de GitHub a veces no tienen lugar y cancelan el trabajo a los 15 min; las Intel sí están disponibles
+    runs-on: macos-15-intel
     defaults:
       run:
         working-directory: packaging/mobile
