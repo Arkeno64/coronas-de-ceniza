@@ -1958,7 +1958,7 @@ function popCap(p) {
   return Math.max(2, c);
 }
 const popGrowth = p => { const P0 = p.pop ?? popInit(p), cap = popCap(p); if (P0 >= cap) return 0; return (0.03 * P0 * (1 - P0 / cap) + 0.02) * (p.trait === 'fertil' ? 1.5 : 1) * (p.owner !== 'neutral' && hasWonder(p.owner, 'santua') ? 1.6 : 1) * (p.owner !== 'neutral' && has(p.owner, 'u_sauc') ? 1.6 : 1) * (p.owner !== 'neutral' && has(p.owner, 'rotacion') ? 1.25 : 1) * (decOn(p.owner, 'fiesta') ? 2 : 1) * (p.siege ? 0 : 1) * (p.owner !== 'neutral' && state.factions[p.owner] && state.factions[p.owner].res.grano <= 0 ? 0 : 1); };
-const popSpeed = p => Math.max(0.5, Math.min(2.2, 0.4 + (p.pop ?? popInit(p)) / 12));
+const popSpeed = p => Math.max(0.5, Math.min(2.2, 0.4 + (p.pop ?? popInit(p)) / 12)) / (isSlow(p) ? ASE.slowX : 1);
 const popNeed = (t, n) => POP_COST[t] * n;
 const popOk = (p, t, n) => (p.pop ?? popInit(p)) - popNeed(t, n) >= 1 - 1e-9;
 const UNIT_COST_X = 2.5, UNIT_TIME_X = 1.8;
@@ -1986,7 +1986,7 @@ const BLD = {
   atalaya: { n: _t('Atalaya'), max: 1, fog: true, d: _t('Torre de vigía: con niebla de guerra ves a 3 provincias de distancia'), cost: () => ({ madera: 100, piedra: 80, oro: 40 }), time: () => 20 },
   puerto:  { n: _t('Astillero'), max: 5, coast: true, d: _t('Construye barcos: transportes y galeras. Nivel 2: carracas. Desde el nivel 3, cada nivel bota los barcos un 10 % más rápido'), cost: l => ({ madera: 52 + 40 * l, oro: 32 + 26 * l }), time: l => 18 + 10 * l },
   ciudad:  { n: _t('Fundar ciudad'), max: 1, village: true, d: _t('La aldea crece a ciudad: más oro y grano, permite mercado y establos. Necesita 10 mil habitantes'), cost: () => ({ madera: 175, oro: 150, grano: 125, piedra: 75 }), time: () => 36 },
-  supermuro:      { n: _t('Supermuralla'), max: 1, capSuper: true, d: _t('Segunda muralla colosal alrededor de la capital: +60 % de defensa y asedios el doble de largos, además de las murallas normales'), cost: () => ({ piedra: 900, hierro: 240, oro: 480, madera: 180 }), time: () => 150 },
+  supermuro:      { n: _t('Supermuralla'), max: 1, capSuper: true, d: _t('Segunda muralla colosal alrededor de la capital: +60 % de defensa, la muralla resiste 2,5 veces más y los víveres duran el doble'), cost: () => ({ piedra: 2250, hierro: 600, oro: 1200, madera: 450 }), time: () => 150 },
   supercuartel:   { n: _t('Supercuartel'), max: 1, capSuper: true, d: _t('Entrena la Guardia del Pacto, infantería de élite. Requiere cuartel al nivel 5 y 15 mil habitantes. Excluye al superastillero'), cost: () => ({ piedra: 160, hierro: 140, oro: 180, madera: 80 }), time: () => 70 },
   superastillero: { n: _t('Superastillero'), max: 1, capSuper: true, coast: true, d: _t('Bota leviatanes, buques colosales que llevan 4 tropas. Requiere astillero al nivel 5 y 15 mil habitantes. Excluye al supercuartel'), cost: () => ({ piedra: 120, madera: 220, hierro: 100, oro: 180 }), time: () => 80 },
   // maravillas (Emiliano 2026-12-14: «el doble o triple y más requisitos»): costo ×2.5 y cada una pide un edificio de la ciudad y una investigación
@@ -2120,23 +2120,25 @@ function conqDamage(p) {
   if (Object.keys(d).length) p.dmg = d; else delete p.dmg;
 }
 // decide qué hacer con la ciudad tomada; el jugador tiene CONQ_H horas (o dos turnos) para cambiar Capturar por Saquear o Arrasar
-function conqDo(p, f, mode) {
-  if (mode === 'raze' && !canRaze(p)) mode = 'sack';
+function conqDo(p, f, mode, hun = !!(p.conq && p.conq.h != null)) { // por hambre no hay botín ni saqueo: capturar o destruir
+  if (mode === 'raze' && !canRaze(p)) mode = hun ? 'cap' : 'sack'; if (hun && mode === 'sack') mode = 'cap';
   delete p.conq;
   if (mode !== 'sack' && mode !== 'raze') return false;
-  const loot = conqLoot(p, mode), R = state.factions[f].res;
+  const loot = conqLoot(p, mode), R = state.factions[f].res; if (hun) for (const r of RES) loot[r] = 0;
   for (const r of RES) R[r] += loot[r];
   for (const k in p.b) if (k !== 'ciudad') p.b[k] = 0;
   delete p.dmg; p.queue = p.queue.filter(q => q.kind === 'unit' && canRecruit(p, q.t)); p.wallDmg = 0; p.breach = false;
-  p.pop = Math.max(1, (p.pop || 1) * (mode === 'raze' ? RAZE_POPL : SACK_POPL));
+  if (!hun) p.pop = Math.max(1, (p.pop || 1) * (mode === 'raze' ? RAZE_POPL : SACK_POPL));
   if (mode === 'raze') { p.city = false; p.roadAt = 0; }
   ROADV++; state.dirty = true;
   const tot = RES.reduce((a, r) => a + loot[r], 0);
-  addLog(mode === 'raze' ? `${F[f].name}${_t(" arrasa ")}${p.name}${_t(": ya no es ciudad (+")}${tot}${_t(" recursos).")}` : `${F[f].name}${_t(" saquea ")}${p.name}${_t(": no quedan edificios (+")}${tot}${_t(" recursos).")}`, '', { [f]: 'good' });
+  if (hun) addLog(`${F[f].name}${_t(" destruye ")}${p.name}${_t(": no quedaba nadie dentro.")}`, '', { [f]: 'me' });
+  else addLog(mode === 'raze' ? `${F[f].name}${_t(" arrasa ")}${p.name}${_t(": ya no es ciudad (+")}${tot}${_t(" recursos).")}` : `${F[f].name}${_t(" saquea ")}${p.name}${_t(": no quedan edificios (+")}${tot}${_t(" recursos).")}`, '', { [f]: 'good' });
   return true;
 }
 // la IA elige al momento: Umbral arrasa casi siempre; el resto captura salvo que la ciudad tenga poco que reparar o esté en peligro
-function aiConq(p, f) {
+function aiConq(p, f, hun) {
+  if (hun) return canRaze(p) && Math.random() < (f === 'umbral' ? 0.85 : 0.05) ? 'raze' : 'cap';
   if (f === 'umbral') return Math.random() < 0.85 ? 'raze' : 'sack';
   const P_ = persOf(f), L = lvlAll(p), lv = Object.values(L).reduce((a, b) => a + b, 0), th = threatOn(p, f);
   let sack = 0.08 + (lv <= 2 ? 0.15 : 0) + (th >= 6 ? 0.3 : th >= 3 ? 0.12 : 0) + (P_.agr > 1.3 ? 0.15 : 0);
@@ -2475,6 +2477,107 @@ function garMax(p) {
 }
 const garOf = p => { const m = garMax(p); if (p.gar == null) p.gar = m; return Math.min(p.gar, m); };
 const garPow = p => garOf(p) * GAR_DEF * defMult(p);
+// ---------- Asedios largos, víveres y guarnición (Emiliano 2026-12-23) ----------
+// Todos los números de la mecánica están acá. Las horas son del ritmo Estándar; Rápida y Eterna las escalan como a las obras.
+const ASE = {
+  limit: 10, limitSuper: 20,        // soldados que entran por nivel de muralla, y los que suma la Supermuralla (los mismos hacen falta para cercar)
+  settle: 6,                        // horas para acomodarse
+  hours: [53, 20, 15, 12],          // horas por nivel de muralla de una ciudad con 0, 1, 2 y 3 máquinas, atacada por 30 soldados
+  ref: 30, nMin: 0.6, nMax: 1.5,    // más o menos soldados: raíz de n/30, entre estos topes
+  village: 0.5,                     // una aldea amurallada aguanta la mitad
+  superWall: 2.5, superFood: 2,     // Supermuralla
+  garWall: 0.5,                     // una guarnición completa alarga la muralla un 50 %
+  assaultMin: 2,                    // desde este nivel una ciudad no se asalta sin máquinas
+  foodH: 24, starveH: 48,           // víveres por nivel de Almacenes, y lo que tardan en morir todos cuando se acaban
+  hunger: 0.06,                     // tropas y milicia que mueren por hora sin víveres
+  arrow: 0.0007, fire: 0.05,        // bajas por hora al asaltar: por nivel de muralla, y por la guarnición
+  slowH: 96, slowX: 2,              // tras caer por hambre, todo tarda el doble durante 4 días
+};
+const asT = () => paceOf().t;
+const garLim = p => isCity(p) && (p.b.muro || 0) > 0 ? ASE.limit * p.b.muro + (p.b.supermuro ? ASE.limitSuper : 0) : 0;
+const foodMax = p => ASE.foodH * asT() * (p.b.almacen || 0) * (p.b.supermuro ? ASE.superFood : 1);
+const foodOf = p => Math.min(foodMax(p), p.food ?? foodMax(p));
+const starveT = () => ASE.starveH * asT();
+const isSlow = p => (p.slow || 0) > state.time;
+// horas que resiste la muralla entera de p contra n soldados con eng máquinas
+const wallHours = (p, n = ASE.ref, eng = 0, vet = 1) => (p.b.muro || 0) * ASE.hours[Math.min(ENG_MAX, Math.floor(eng))] * asT() * (isCity(p) ? 1 : ASE.village) * (p.b.supermuro ? ASE.superWall : 1) / (Math.max(ASE.nMin, Math.min(ASE.nMax, Math.sqrt(n / ASE.ref))) * vet);
+const inGar = a => a.gar != null && a.at === a.gar;
+const garAll = p => state.armies.filter(a => a.gar === p.id && a.at === p.id && a.f === p.owner);
+const garArm = p => garAll(p).filter(a => state.time >= (a.garAt || 0) && count(a.u) > 0.1);
+const garUsed = p => garAll(p).reduce((t, a) => t + count(a.u), 0);
+const garOcc = p => { const L = garLim(p); return L ? Math.min(1, garArm(p).reduce((t, a) => t + count(a.u), 0) / L) : 0; };
+const wallMen = p => state.armies.filter(a => a.at === null && a.to === p.id && a.atWall === p.id && hostile(a.f, p.owner));
+const engSum = l => Math.min(ENG_MAX, l.reduce((t, a) => t + (a.eng || 0), 0));
+const menSum = l => l.reduce((t, a) => t + count(a.u), 0);
+const canAssault = (p, l) => !isCity(p) || (p.b.muro || 0) < ASE.assaultMin || engSum(l) > 0;
+const isAssault = (a, p, l) => canAssault(p, l.filter(b => b.f === a.f)) && (a.mode !== 'cercar' || !isCity(p));
+const trapped = a => a.at !== null && !P(a.at).sea && !!P(a.at).hg && a.f !== P(a.at).hg.f;
+// por qué este ejército no se puede guarnecer donde está ('' = se puede)
+function garWhy(a) {
+  if (a.at === null || a.path.length) return _t('El ejército debe estar detenido');
+  const p = P(a.at);
+  if (p.sea || p.owner !== a.f || !isCity(p)) return _t('Solo en una ciudad tuya');
+  if (!(p.b.muro > 0)) return _t('La ciudad no tiene murallas');
+  if (!(p.b.almacen > 0)) return _t('La ciudad no tiene almacenes: sin víveres no se puede');
+  if (shipN(a.u) >= 0.5) return _t('Los barcos no entran en la ciudad');
+  if (wallMen(p).length || p.breach) return _t('La ciudad está asediada');
+  const room = Math.floor(garLim(p) - garUsed(p) + 0.01);
+  if (room < 1) return `${_t("La guarnición está completa: entran ")}${garLim(p)}${_t(" soldados")}`;
+  if (count(a.u) > room + 0.5 && !armyRoom(a.f)) return `${_t("Solo entran ")}${room}${_t(" soldados y no puedes dividir el ejército: llegaste al límite de ejércitos")}`;
+  return '';
+}
+function garnish(a) {
+  if (garWhy(a)) return false;
+  const p = P(a.at), room = garLim(p) - garUsed(p), n = count(a.u);
+  if (n > room + 0.5) { // entran los que caben; el resto queda afuera como otro ejército
+    const b = newArmy(a.f, a.at, zero()); b.xp = a.xp || 0; b.mor = a.mor; let out = Math.ceil(n - room);
+    for (const k of UT.slice().sort((x, y) => a.u[y] - a.u[x])) { const m = Math.min(Math.floor(a.u[k]), out); a.u[k] -= m; b.u[k] += m; out -= m; if (out <= 0) break; }
+    if (count(b.u) < 0.1) state.armies = state.armies.filter(x => x !== b);
+  }
+  a.gar = p.id; a.garAt = state.time + ASE.settle; a.path = []; a.ord = []; return true;
+}
+function ungar(a) { delete a.gar; delete a.garAt; }
+// dar la vuelta en el camino (levantar el sitio)
+function turnBack(a) {
+  if (a.at !== null) return false;
+  [a.from, a.to] = [a.to, a.from]; a.prog = 1 - a.prog; a.path = []; a.ord = []; a.atWall = null; delete a.mode; return true;
+}
+// Salir a pelear: marcha contra los sitiadores y pelea en campo abierto, sin el bono de la muralla; si gana, vuelve a la ciudad
+function sally(a) {
+  if (a.at === null || P(a.at).sea || a.f !== P(a.at).owner) return false;
+  const p = P(a.at), l = wallMen(p); if (!l.length) return false;
+  const by = new Map(); for (const b of l) by.set(b.from, (by.get(b.from) || 0) + count(b.u));
+  const to = [...by].sort((x, y) => y[1] - x[1])[0][0];
+  a.sally = p.id; a.sallyG = inGar(a) ? 1 : 0; ungar(a); a.from = p.id; a.to = to; a.at = null; a.prog = 0; a.path = []; a.ord = []; a.emb = null; return true;
+}
+function stepSally() {
+  for (const a of state.armies) {
+    if (a.sally == null) continue;
+    if (a.at !== null) { if (a.at === a.sally && a.sallyG) garnish(a); delete a.sally; delete a.sallyG; continue; }
+    if (a.meet || a.to === a.sally) continue;
+    const foe = state.armies.some(b => b.at === null && b.from === a.to && b.to === a.from && hostile(a.f, b.f));
+    if (!foe || a.prog > 0.9) { [a.from, a.to] = [a.to, a.from]; a.prog = 1 - a.prog; }
+  }
+}
+// el cerco: con suficientes soldados afuera nadie entra ni sale, corren los víveres, y cuando se acaban la ciudad se muere de hambre
+function stepRing(p, l, dt) {
+  const by = {}; if (isCity(p) && !p.breach && !(umbAsleep() && l.every(a => a.f === 'umbral'))) for (const a of l) if (a.f !== 'neutral') by[a.f] = (by[a.f] || 0) + count(a.u);
+  const f = Object.keys(by).sort((x, y) => by[y] - by[x])[0];
+  if (!f || by[f] < garLim(p) - 0.01) { if (p.hg) p.hg = null; return; }
+  if (!p.hg || p.hg.f !== f) { p.hg = { f, t0: state.time, st: 0 }; addLog(`${fname(f)}${_t(" cerca ")}${p.name}${_t(": nadie entra ni sale.")}`, '', { [f]: 'me', [p.owner]: 'bad' }); }
+  if (f !== 'umbral') { const r = state.factions[f].res; r.grano = Math.max(0, r.grano - SIEGE_FOOD * by[f] * dt); }
+  const had = foodOf(p); p.food = Math.max(0, had - dt);
+  if (p.food > 0) return;
+  if (!p.hg.st) addLog(`${_t("Se acabaron los víveres en ")}${p.name}${_t(": la ciudad empieza a morir de hambre.")}`, '', { [f]: 'me', [p.owner]: 'bad' });
+  p.hg.st += dt; const k = 1 - ASE.hunger / asT() * dt;
+  if (p.gar == null) p.gar = garMax(p); p.gar *= k;
+  for (const a of state.armies) if (a.at === p.id && a.f !== f) { const n0 = count(a.u); for (const t of UT) a.u[t] *= k; tally(a.f, 'dead', n0 - count(a.u)); a.mor = Math.max(0.3, (a.mor ?? 1) - 0.02 * dt); }
+  if (p.hg.st >= starveT()) starveCity(p, f);
+}
+function starveCity(p, f) {
+  for (const a of state.armies) if (a.at === p.id && a.f !== f) { tally(a.f, 'dead', count(a.u)); a.u = zero(); }
+  capture(p, f, true);
+}
 const DEF_LVL = m => m < 1.25 ? _t('Débil') : m < 1.6 ? _t('Media') : m < 2.2 ? _t('Fuerte') : m < 3 ? _t('Muy fuerte') : _t('Inexpugnable');
 function defInfo(p, att) {
   const mult = defMult(p); let gar = 0;
@@ -2506,7 +2609,7 @@ function aiEngines() {
   for (const f of FIDS) {
     if (isHuman(f) || f === 'umbral' || !state.factions[f].alive) continue;
     if (!FIDS.some(g => g !== f && state.factions[g].alive && hostile(f, g))) continue;
-    for (const a of state.armies) if (a.f === f && count(a.u) >= 8 && !engBlock(a) && (a.eng || 0) < 2 && Math.random() < 0.05) buyEngine(a);
+    for (const a of state.armies) if (a.f === f && count(a.u) >= 8 && !engBlock(a) && (a.eng || 0) < ENG_MAX && Math.random() < 0.25) buyEngine(a);
   }
 }
 const cap1 = s => s[0].toUpperCase() + s.slice(1);
@@ -2573,12 +2676,14 @@ function findPath(f, start, dest, u = LAND1, free = false) {
 }
 function orderMove(a, dest) {
   let start;
+  if (trapped(a)) return false; // cercados: solo pueden salir a pelear
+  if (a.at === null && a.atWall === a.to && dest !== a.to) turnBack(a); // al pie de una muralla: se levanta el sitio
   if (a.at !== null) start = a.at;
   else { if (a.prog < 0.5 && P(a.from).owner === a.f) { [a.from, a.to] = [a.to, a.from]; a.prog = 1 - a.prog; } start = a.to; }
   if (start === dest && a.at !== null) { a.path = []; return true; }
   const path = findPath(a.f, start, dest, a.u);
   if (!path) return false;
-  a.path = path;
+  a.path = path; if (path.length) { ungar(a); delete a.sally; delete a.sallyG; }
   if (a.at !== null && path.length && readyToGo(a, 0)) depart(a);
   return true;
 }
@@ -2792,7 +2897,13 @@ function stepCombat(dt) {
       const sB = (fb === p.owner ? power(uB, uA, 'def', fb) * defMult(p) : power(uB, uA, 'atk', fb, sea) * (fa === p.owner ? 1 : defMult(p, fb) * 0.5 + 0.5)) * vetOf(B) * (RACE(fb) === 'triton' && !p.coast && !sea ? 0.8 : 1);
       const K = 0.065 * dt * rnd(0.85, 1.15), mA = 0.4 + 0.6 * moraleOf(A), mB = 0.4 + 0.6 * moraleOf(B);
       const eA = fa !== p.owner && p.b.muro ? 1 + 0.1 * engAt(pid, fa) * (has(fa, 'u_mart') ? 2 : 1) : 1, eB = fb !== p.owner && p.b.muro ? 1 + 0.1 * engAt(pid, fb) * (has(fb, 'u_mart') ? 2 : 1) : 1;
-      const kB = applyDamage(B, sA * mA * eA * K, sea), kA = applyDamage(A, sB * mB * eB * K, sea); giveXp(A, kB); giveXp(B, kA); tally(fa, 'dead', kA || 0); tally(fa, 'kill', kB || 0); tally(fb, 'dead', kB || 0); tally(fb, 'kill', kA || 0); if (state.obj) { objKill(fa, fb, kB); objKill(fb, fa, kA); }
+      // la guarnición pelea junto a la milicia
+      let dB = sA * mA * eA * K, dA = sB * mB * eB * K;
+      if (!sea && (fa === p.owner || fb === p.owner) && garOf(p) > 0.05 && garArm(p).length) {
+        const mp = garOf(p) * GAR_ATK * defMult(p) * K, split = (u, d) => { const fr = garOf(p) / (garOf(p) + count(u)); p.gar = Math.max(0, garOf(p) - d * fr / GAR_DEF); return d * (1 - fr); };
+        if (fa === p.owner) { dB += mp; dA = split(uA, dA); } else { dA += mp; dB = split(uB, dB); }
+      }
+      const kB = applyDamage(B, dB, sea), kA = applyDamage(A, dA, sea); giveXp(A, kB); giveXp(B, kA); tally(fa, 'dead', kA || 0); tally(fa, 'kill', kB || 0); tally(fb, 'dead', kB || 0); tally(fb, 'kill', kA || 0); if (state.obj) { objKill(fa, fb, kB); objKill(fb, fa, kA); }
       fought = true;
       battleTick('p' + pid, p, fa, fb, (kA || 0) + (kB || 0), count(uA) + count(uB), p.x, p.y, false, A.concat(B));
       if (!p.battle || state.time - p.battle > 6) {
@@ -2870,8 +2981,8 @@ function neutralRaids() {
     else { for (const k of UT) g.u[k] += raid.u[k]; raid.u = zero(); }
   }
 }
-function capture(p, f) {
-  p.gar = 0;
+function capture(p, f, hun = false) { // hun: cayó por hambre, vacía y sin pelea
+  const pop0 = p.pop ?? popInit(p); p.gar = 0; p.hg = null; delete p.food; delete p.slow;
   if (f === 'neutral') { // los neutrales no conquistan: saquean y vuelven a casa
     const old = p.owner, R = state.factions[old].res, loot = {}; p.siege = null; p.queue = [];
     for (const k of RES) { loot[k] = Math.round(R[k] * 0.12); R[k] -= loot[k]; }
@@ -2884,21 +2995,23 @@ function capture(p, f) {
     }
     return;
   }
-  const old = p.owner; p.owner = f; ROADV++; if (old !== f) { tally(f, 'take', 1); tally(old, 'lost', 1); } if (old !== 'neutral' && old !== f) { const r = rel(f, old); if (r.st === 'guerra') { r.tk = state.time; r.net = (r.net || 0) + (f < old ? 1 : -1); } } p.siege = null; p.queue = []; p.pop = Math.max(1, (p.pop ?? popInit(p)) * 0.75); p.b.muro = Math.max(0, p.b.muro - 1); p.wallDmg = wallMax(p); p.breach = p.b.muro > 0; p.b.prod = Math.max(0, p.b.prod - 1); state.dirty = true;
+  const old = p.owner; p.owner = f; ROADV++; if (old !== f) { tally(f, 'take', 1); tally(old, 'lost', 1); } if (old !== 'neutral' && old !== f) { const r = rel(f, old); if (r.st === 'guerra') { r.tk = state.time; r.net = (r.net || 0) + (f < old ? 1 : -1); } } p.siege = null; p.queue = []; if (hun) { p.pop = 0; p.wallDmg = 0; p.breach = false; p.slow = state.time + ASE.slowH; p.hunT = 1; } else { p.pop = Math.max(1, (p.pop ?? popInit(p)) * 0.75); p.b.muro = Math.max(0, p.b.muro - 1); p.wallDmg = wallMax(p); p.breach = p.b.muro > 0; } p.b.prod = Math.max(0, p.b.prod - 1); state.dirty = true;
   if (isCity(p) && old !== 'neutral') { p.roadAt = state.time + 48; if (isHuman(f)) addLog(`${_t("Construyendo los caminos de ")}${p.name}${_t(": 2 días antes de cualquier otra obra.")}`, '', f); }
-  addLog(`${F[f].name}${_t(" toma ")}${p.name}${old === 'neutral' ? '' : _t(' de ') + F[old].name}.`, '', { [f]: 'good', [old]: 'bad' }); sagaEvent('take', f, old, p); objTake(f, old);
+  if (hun) addLog(`${F[f].name}${_t(" cercó ")}${p.name}${_t(" hasta que todos murieron de hambre. La ciudad cayó sin pelea.")}`, 'me', { [f]: 'me', [old]: 'bad' });
+  else addLog(`${F[f].name}${_t(" toma ")}${p.name}${old === 'neutral' ? '' : _t(' de ') + F[old].name}.`, '', { [f]: 'good', [old]: 'bad' });
+  sagaEvent('take', f, old, p); delete p.hunT; objTake(f, old);
   if (p.capital && old !== 'neutral') addLog(`${_t("¡Cae la capital ")}${p.name}${_t("! El estandarte de ")}${F[old].name}${_t(" arde.")}`, 'me', { [f]: 'good', [old]: 'bad' });
   delete p.conq;
   if (isCity(p)) {
     conqDamage(p);
-    if (isHuman(f)) { p.conq = { f, until: state.time + conqWin() }; addLog(`${p.name}${_t(": elige Capturar, Saquear o Arrasar.")}`, 'me', f); }
-    else conqDo(p, f, aiConq(p, f));
+    if (isHuman(f)) { p.conq = { f, until: state.time + conqWin() }; if (hun) p.conq.h = Math.round(pop0 * 1000) / 1000; else addLog(`${p.name}${_t(": elige Capturar, Saquear o Arrasar.")}`, 'me', f); }
+    else conqDo(p, f, aiConq(p, f, hun), hun);
   }
 }
 function mergeIdle() {
   const seen = new Map();
   for (const a of state.armies) {
-    if (a.at === null || a.path.length || isHuman(a.f)) continue; // los ejércitos del jugador solo se unen con el botón Unir
+    if (a.at === null || a.path.length || a.gar != null || isHuman(a.f)) continue; // los ejércitos del jugador solo se unen con el botón Unir
     const k = a.at + a.f;
     if (seen.has(k) && count(seen.get(k).u) + count(a.u) > armySize(a.f)) { if (count(a.u) > count(seen.get(k).u)) seen.set(k, a); continue; }
     if (seen.has(k)) { const b = seen.get(k); mixXp(b, a); for (const t of UT) b.u[t] += a.u[t]; a.u = zero(); a.merged = b.id; }
@@ -2934,7 +3047,7 @@ function stepEconomy(dt) {
   }
   for (const p of state.provs) {
     if (p.pop == null) p.pop = popInit(p);
-    p.pop = Math.min(Math.max(p.pop, popCap(p)) , p.pop + popGrowth(p) * dt);
+    p.pop = Math.min(Math.max(p.pop, popCap(p)) , p.pop + popGrowth(p) / (isSlow(p) ? ASE.slowX : 1) * dt);
     if (p.roadAt && p.roadAt <= state.time) { p.roadAt = 0; if (isHuman(p.owner)) addLog(`${_t("Caminos terminados en ")}${p.name}${_t(": ya está unida a tu red.")}`, 'good', p.owner); }
     const q = p.queue[0]; if (!q || p.owner === 'neutral') continue;
     if (p.roadAt > state.time) continue; // primero los caminos
@@ -2942,7 +3055,7 @@ function stepEconomy(dt) {
     if (q.left <= 0) {
       if (q.kind === 'unit') {
         const lim = armySize(p.owner);
-        let a = state.armies.find(x => x.at === p.id && x.f === p.owner && !x.path.length && count(x.u) + q.n <= lim);
+        let a = state.armies.find(x => x.at === p.id && x.f === p.owner && !x.path.length && count(x.u) + q.n <= lim && (x.gar == null || garUsed(p) + q.n <= garLim(p)));
         if (!a && armyRoom(p.owner)) a = newArmy(p.owner, p.id, zero());
         if (!a) { q.left = 0; if (!q.wait) { q.wait = true; if (isHuman(p.owner)) addLog(`${_t("Reclutas esperando en ")}${p.name}${_t(": llegaste al límite de ")}${armyCap(p.owner)}${_t(" ejércitos y los de la provincia están completos. Saca un ejército de allí o funda otra ciudad.")}`, 'bad', p.owner); } continue; }
         p.queue.shift();
@@ -2997,6 +3110,7 @@ function umbBands() {
 }
 // las partidas no se quedan: tras pelear o saquear siguen a una provincia vecina (nunca a la capital de un reino)
 function umbRoam(a, now) {
+  if (a.at === null && a.atWall != null && a.atWall === a.to && !canAssault(P(a.to), [a])) { turnBack(a); return; } // sin máquinas no hay nada que hacer ante esa muralla
   if (a.at === null || a.path.length || a.at >= NL) return;
   const fight = state.armies.some(b => b.at === a.at && b !== a && b.f !== 'umbral' && count(b.u) > 0.5) || (P(a.at).siege && P(a.at).siege.f === 'umbral');
   if (!now && fight && state.time - (a.since ?? 0) < 36) return;
@@ -3358,6 +3472,9 @@ function sagaEvent(kind, a, b, p) {
       if (lostT) { if (A) { const i = A.lost.indexOf(p.name); if (i >= 0) A.lost.splice(i, 1); A.retaken = p.name; } delete c.lost[p.id]; const gl = c.grudge[b]; if (gl) c.grudge[b] = gl.filter(x => x.why !== `${_t("la pérdida de ")}${p.name}`);
         saga(f, `${W()}${_t(" recuperamos ")}${p.name}${_t(", perdida en el ")}${dayS(lostT.t)}${_t(" a manos de ")}${foeS(lostT.by)}. ${pick([_t('Las campanas volvieron a sonar.'), `${_t("Se cumplía el juramento de ")}${lostT.ruler === c.ruler.name ? rulerS(f) : `${lostT.ruler}${_t(", que no vivió para verlo")}`}.`, _t('Las madres salieron a las calles a buscar a sus hijos entre los soldados.')])}`, 'win'); continue; }
       if (!p.city && !p.capital) { c.minor = (c.minor || 0) + 1; (c.minorN = c.minorN || []).push(p.name); continue; }
+      if (p.hunT) { // cayó por hambre: el apodo queda para siempre
+        c.ruler.apodo = `${c.ruler.w ? _t("la que hambreó a ") : _t("el que hambreó a ")}${p.name}`;
+        saga(f, `${W()}${_t(" entramos en ")}${p.name}${_t(" sin desenvainar la espada. No quedaba nadie vivo. Desde entonces, en voz baja, llaman a ")}${rulerN(f)} «${c.ruler.apodo}».`, 'loss'); continue; }
       if (p.capital && b !== 'neutral') saga(f, `${W()}${_t(" cayó ")}${p.name}${_t(", capital de ")}${F[b].name}. ${pick([`${cap1(fRuler(b))}${_t(", huyó por una puerta trasera.")}`, _t('Su estandarte ardió en la plaza.'), _t('Nuestros soldados entraron cantando.')])} ${pick([_t('Fue el día más grande del reinado.'), `${_t("Nadie en ")}${F[f].name}${_t(" olvidaría ese día.")}`])}`, 'win');
       else saga(f, `${W()}${_t(" tomamos ")}${p.name}${b !== 'neutral' ? `${_t(" de manos de ")}${foeS(b)}` : ''}${p.city ? _t(', y la ciudad abrió sus puertas') : ''}.`, 'win');
     }
@@ -3564,7 +3681,7 @@ function buildOptions(f, p, mine, opts = []) {
     const add = (k, sc) => { const c = buildCost(p, k); if (c) opts.push({ p, k, c, sc: sc * (0.8 + Math.random() * 0.4) }); };
     add('prod', (city ? 3 : 1.6) + dep * 0.8 - p.b.prod * 0.45);
     add('mercado', 2.4 - p.b.mercado * 0.6);
-    { const full = resFull(f); add('almacen', full > 0.75 ? 2.6 - (p.b.almacen || 0) * 0.3 : full > 0.5 ? 1 : 0); }
+    { const full = resFull(f); add('almacen', full > 0.75 ? 2.6 - (p.b.almacen || 0) * 0.3 : full > 0.5 ? 1 : 0); if (city && p.b.muro && (p.b.almacen ? p.b.almacen < p.b.muro - 1 : th >= 5)) add('almacen', p.b.almacen ? 1.8 : 2.4); }
     add('ciudad', d > 1.5 ? 1.6 + dep * 0.6 : 0);
     add('muro', th >= 5 ? (city ? 2.6 : 1.4) - p.b.muro * 0.4 : (p.capital ? 0.9 - p.b.muro * 0.2 : 0));
     add('cuartel', !p.b.cuartel ? (city && th >= 3 ? 2.2 : th >= 6 ? 1.2 : 0) : (th >= 3 ? 1.3 : 0.5) - p.b.cuartel * 0.2);
@@ -3715,7 +3832,7 @@ const landFront = (f, mine = owned(f)) => mine.some(p => GEO.adj[p.id].some(n =>
 function aiThink(f) {
   const fs = state.factions[f]; const mine = owned(f); if (!mine.length) return;
   const P_ = persOf(f), d = day();
-  aiTrade(f);
+  aiTrade(f); aiSiege(f);
   if (f !== 'umbral' || Math.random() < 0.4) aiBuild(f, fs, mine);
   aiDecree(f, mine);
   // ejército deseado: crece con los días y con la amenaza de los vecinos
@@ -3760,7 +3877,7 @@ const navalWar = (a, b) => { const n = state.nav; return !!n && ((n[a] && P(n[a]
 const HOST_CAP_DAY = { facil: 60, medio: 20, dificil: 12 }; // desde qué día junta tropas contra la capital de un jugador
 function aiNaval(f, mine, calm) {
   const nav = state.nav || (state.nav = {}), P_ = persOf(f), care = P_.care || 1.6 - 0.35 * P_.agr, fs = state.factions[f];
-  const pow = a => power(a.u, null, 'atk', f) * vetMult(a), needOf = p => Math.max(0, defenseAt(p, f)) * care * 1.1 + 4, own = state.armies.filter(a => a.f === f && landN(a.u) >= 1);
+  const pow = a => power(a.u, null, 'atk', f) * vetMult(a), needOf = p => Math.max(0, defenseAt(p, f)) * care * 1.1 + 4, own = state.armies.filter(a => a.f === f && a.gar == null && a.sally == null && landN(a.u) >= 1);
   const idleOwn = a => a.at !== null && !a.path.length && P(a.at).owner === f && !armiesAt(a.at).some(b => hostile(f, b.f)) && hostilePowerNear(P(a.at), f) < armyPow(a.u) * 0.3;
   let N = nav[f];
   if (N) {
@@ -3811,7 +3928,7 @@ function aiNaval(f, mine, calm) {
         if (cap) { A = splitArmy(A, 0.65); if (!A) continue; } // la capital nunca queda vacía
         list.push(A); got += pow(A);
       }
-      if (got < c.need) continue;
+      if (got < c.need || !canTake(P(c.id), engSum(list), menSum(list))) continue;
       wait[f] = state.time + (c.land ? 48 : 120); nav[f] = { to: c.id, from: c.src, t: state.time, go: 0, land: c.land || 0, ids: list.map(a => a.id) };
       for (const a of list) if (a.at !== c.src) orderMove(a, c.src);
       break;
@@ -3823,6 +3940,27 @@ function aiNaval(f, mine, calm) {
 // con un cuarto del mapa, cualquier IA va por la corona: Valcorona vale más y es motivo de guerra contra quien la tenga
 const CROWN_AT = 0.25;
 const crownVal = (f, id) => id === VALCORONA && f !== 'umbral' && owned(f).length >= NL * CROWN_AT ? 3 : 0;
+// ¿puede con esa muralla? asaltarla (con máquinas desde el nivel 2) o cercarla (con soldados suficientes)
+const canTake = (p, eng, n) => p.sea || !isCity(p) || !walledUp(p) || (p.b.muro || 0) < ASE.assaultMin || eng > 0 || n >= garLim(p);
+// asedios de la IA: guarnece ciudades amenazadas, sale a pelear si gana, y al pie de una muralla asalta, cerca o se vuelve
+function aiSiege(f) {
+  const wp = l => l.reduce((t, a) => t + power(a.u, null, 'atk', a.f) * vetMult(a) * (0.4 + 0.6 * (a.mor ?? 1)), 0);
+  for (const a of state.armies.filter(a => a.f === f && a.at !== null && !P(a.at).sea && !a.path.length && a.sally == null)) {
+    const p = P(a.at); if (p.owner !== f || !isCity(p)) continue; const B = wallMen(p);
+    if (B.length) { const by = {}; for (const b of B) (by[b.from] = by[b.from] || []).push(b); if (count(a.u) >= 3 && wp([a]) > 1.25 * Math.max(...Object.values(by).map(wp))) sally(a); continue; }
+    const near = hostilePowerNear(p, f);
+    if (inGar(a)) { if (near < armyPow(a.u) * 0.5 && state.time - a.garAt > 24) ungar(a); }
+    else if (count(a.u) >= 3 && near > armyPow(a.u) * 0.8) garnish(a);
+  }
+  for (const a of state.armies.filter(a => a.f === f && a.at === null && a.atWall != null && a.atWall === a.to && !a.meet)) {
+    const p = P(a.to); if (!isCity(p)) continue;
+    const mine = wallMen(p).filter(b => b.f === f), ring = menSum(mine) >= garLim(p), as = canAssault(p, mine);
+    const D = garArm(p).reduce((t, b) => t + power(b.u, null, 'def', b.f) * vetMult(b), 0) * defMult(p) + garPow(p);
+    if (as && (!ring || engSum(mine) > 0 && wp(mine) > D * 1.1)) a.mode = 'asaltar';
+    else if (ring) a.mode = 'cercar';
+    else turnBack(a);
+  }
+}
 function aiArmies(f) {
   const mine = owned(f);
   const navy = aiNaval(f, mine, day() / paceOf().t < persOf(f).calma);
@@ -3832,7 +3970,7 @@ function aiArmies(f) {
   const port = mine.find(p => p.b.puerto);
   const claimed = new Map();
   for (const a of state.armies) if (a.f === f && a.path.length) { const d = a.path[a.path.length - 1]; claimed.set(d, (claimed.get(d) || 0) + armyPow(a.u)); }
-  const idle = state.armies.filter(a => a.f === f && a.at !== null && !a.path.length && !navy.has(a.id));
+  const idle = state.armies.filter(a => a.f === f && a.at !== null && a.gar == null && !a.path.length && !navy.has(a.id) && !trapped(a));
   const P_ = persOf(f), d = day() / paceOf().t, V = P_.val;
   const calm = d < P_.calma;
   let ops = 0; for (const a of state.armies) if (a.f === f && a.path.length) { const t = P(a.path[a.path.length - 1]); if (t.owner !== f) ops++; }
@@ -3863,7 +4001,7 @@ function aiArmies(f) {
             if (!raid && wet.has(n) && (pr.owner !== 'neutral' || front)) continue;
             const D = defenseAt(pr, f) - (claimed.get(n) || 0) * 0.8;
             const need = Math.max(0, D) * care + 3, fr = d === 0 ? frFor(n) : frFor(-1);
-            if (pw * fr > need) { const val = (pr.capital ? V.cap : 1) + (pr.ruin ? 0.5 : 0) + (pr.owner === 'neutral' ? V.neu : 0) + (DEPOSITS[n] ? V.dep : 0) + (n === VALCORONA ? V.valc || 0 : 0) + crownVal(f, n) + (pr.owner === 'umbral' ? V.umbral || 0 : 0) + (pr.coast ? V.coast || 0 : 0) + objVal(f, pr); const sc = val / (Math.max(0, D) + 5) / (d + 1); if (!best || sc > best.sc) best = { id: n, sc, fr }; }
+            if (pw * fr > need && canTake(pr, a.eng || 0, count(a.u) * fr)) { const val = (pr.capital ? V.cap : 1) + (pr.ruin ? 0.5 : 0) + (pr.owner === 'neutral' ? V.neu : 0) + (DEPOSITS[n] ? V.dep : 0) + (n === VALCORONA ? V.valc || 0 : 0) + crownVal(f, n) + (pr.owner === 'umbral' ? V.umbral || 0 : 0) + (pr.coast ? V.coast || 0 : 0) + objVal(f, pr); const wk = isCity(pr) && walledUp(pr) ? (a.eng ? 1.4 : 0.8) : 1, sc = wk * val / (Math.max(0, D) + 5) / (d + 1); if (!best || sc > best.sc) best = { id: n, sc, fr }; }
           } else q.push(n);
         }
       }
@@ -4153,14 +4291,24 @@ function checkEnd() {
   return null;
 }
 function stepWalls(dt) {
-  const hit = new Map();
-  for (const a of state.armies) if (a.at === null && a.atWall != null && a.to === a.atWall) { const q = P(a.to); if (!wallBlocks(a.f, q, a.from)) { a.atWall = null; continue; }
-    const r = armyPow(a.u) * 0.4 * (1 + (a.eng || 0)) * (has(a.f, 'ingen') ? 1.5 : 1); hit.set(q.id, (hit.get(q.id) || 0) + r * dt);
-    const loss = 0.004 * (q.b.muro || 0) * dt; for (const k of UT) a.u[k] *= 1 - loss; } // arqueros en las almenas
+  const hit = new Map(), at = new Map();
+  for (const a of state.armies) if (a.at === null && a.atWall != null && a.to === a.atWall) { const q = P(a.to); if (!wallBlocks(a.f, q, a.from)) { a.atWall = null; continue; } let l = at.get(q.id); if (!l) at.set(q.id, l = []); l.push(a); }
+  for (const [id, l] of at) {
+    const q = P(id), as = l.filter(a => isAssault(a, q, l)); if (!as.length) continue;
+    const G = garArm(q), n = menSum(as);
+    hit.set(id, wallMax(q) / wallHours(q, n, engSum(as), vetOf(as)) * (as.some(a => has(a.f, 'ingen')) ? 1.5 : 1) / (1 + ASE.garWall * garOcc(q)) * dt);
+    const loss = ASE.arrow / asT() * (q.b.muro || 0) * dt; for (const a of as) for (const k of UT) a.u[k] *= 1 - loss; // arqueros en las almenas
+    if (G.length) { const k = applyDamage(as, power(sumU(G), null, 'atk', q.owner) * vetOf(G) * (0.4 + 0.6 * moraleOf(G)) * 0.065 * ASE.fire * dt) || 0; giveXp(G, k); tally(q.owner, 'kill', k); for (const a of as) tally(a.f, 'dead', k * count(a.u) / Math.max(0.01, n)); }
+  }
+  for (const p of state.provs) {
+    if (p.sea) continue; const l = at.get(p.id);
+    if (l) stepRing(p, l, dt);
+    else { if (p.hg) p.hg = null; if (p.food != null) { const m = foodMax(p); p.food += m * dt / 24; if (p.food >= m) delete p.food; } }
+  }
   for (const p of state.provs) { if (!p.b.muro) { p.wallDmg = 0; p.breach = false; continue; }
     const h = hit.get(p.id);
     if (h) { p.wallDmg = Math.min(wallMax(p), (p.wallDmg || 0) + h); if (p.wallDmg >= wallMax(p) && !p.breach) { p.breach = true; addLog(`${_t("Las murallas de ")}${p.name}${_t(" han caído")}`, p.owner === state.player ? 'bad' : 'me'); state.dirty = true; } continue; }
-    if (!p.wallDmg) continue;
+    if (!p.wallDmg || at.has(p.id)) continue;
     if (p.owner === 'neutral' || armiesAt(p.id).some(a => hostile(p.owner, a.f)) || GEO.adj[p.id].some(n => armiesAt(n).some(a => hostile(p.owner, a.f)))) continue;
     p.wallDmg = Math.max(0, p.wallDmg - wallMax(p) * 0.02 * dt); // reparación lenta en paz
     if (!p.wallDmg && p.breach) { p.breach = false; state.dirty = true; } }
@@ -4208,7 +4356,8 @@ function stepSim(playerAI = false, move = true) {
   syncPueblos();
   const dt = STEP; state.time += dt;
   if (move) stepMove(dt);
-  stepWalls(dt);
+  stepWalls(dt); stepSally();
+  for (const a of state.armies) if (a.gar != null && (a.at !== a.gar || P(a.gar).owner !== a.f || !garLim(P(a.gar)))) ungar(a);
   stepCombat(dt);
   stepAsh(dt);
   stepOrders();
@@ -4300,6 +4449,11 @@ function runCmd(f, c) {
   const Pm = id => { const p = state.provs[id]; return p && p.owner === f ? p : null; };
   switch (c.k) {
     case 'move': { const a = A(c.a); if (!a) return false; if (c.chain && (a.at === null || a.path.length || (a.ord && a.ord.length))) { a.ord = a.ord || []; if (a.ord.length >= 8) return false; a.ord.push(c.dest); return true; } a.ord = []; return orderMove(a, c.dest); }
+    case 'gar': { const a = A(c.a); return !!a && garnish(a); }
+    case 'ungar': { const a = A(c.a); if (!a || a.gar == null || trapped(a)) return false; ungar(a); return true; }
+    case 'sally': { const a = A(c.a); return !!a && sally(a); }
+    case 'smode': { const a = A(c.a); if (!a || a.atWall == null || !['asaltar', 'cercar'].includes(c.m)) return false; const p = P(a.atWall), l = wallMen(p).filter(b => b.f === f); if (c.m === 'asaltar' && !canAssault(p, l)) return false; for (const b of l) b.mode = c.m; return true; }
+    case 'lift': { const a = A(c.a); return !!a && a.at === null && a.atWall === a.to && !a.meet && turnBack(a); }
     case 'retreat': { const a = A(c.a); return !!a && retreat(a); }
     case 'stop': { const a = A(c.a); if (!a) return false; a.path = []; a.ord = []; return true; }
     case 'rename': { const a = A(c.a), n = String(c.n || '').replace(/[<>]/g, '').trim().slice(0, 32); if (!a) return false; a.name = n || autoArmyName(f); return true; }
@@ -4307,13 +4461,13 @@ function runCmd(f, c) {
     case 'split': { const a = A(c.a); if (!a || a.at === null) return false; return splitArmy(a, 0.5); }
     case 'merge': {
       const g = (c.ids || []).map(A).filter(Boolean); let n = 0;
-      for (const x of g) for (const y of g) if (x !== y && x.at !== null && x.at === y.at && !x.path.length && !y.path.length && count(y.u) > 0 && count(x.u) > 0 && count(x.u) + count(y.u) <= armySize(x.f) + 0.01) { mixXp(x, y); for (const k of UT) { x.u[k] += y.u[k]; y.u[k] = 0; } x.eng = Math.min(ENG_MAX, (x.eng || 0) + (y.eng || 0)); y.eng = 0; n++; }
+      for (const x of g) for (const y of g) if (x !== y && x.gar == null && y.gar == null && x.at !== null && x.at === y.at && !x.path.length && !y.path.length && count(y.u) > 0 && count(x.u) > 0 && count(x.u) + count(y.u) <= armySize(x.f) + 0.01) { mixXp(x, y); for (const k of UT) { x.u[k] += y.u[k]; y.u[k] = 0; } x.eng = Math.min(ENG_MAX, (x.eng || 0) + (y.eng || 0)); y.eng = 0; n++; }
       state.armies = state.armies.filter(x => count(x.u) > 0.01); return n;
     }
     case 'eng': { const a = A(c.a); if (!a) return false; return buyEngine(a); }
     case 'rec': { const p = Pm(c.p); return !!p && queueUnit(f, p, c.t, c.n || 1); }
     case 'build': { const p = Pm(c.p); return !!p && queueBuild(f, p, c.b); }
-    case 'conq': { const p = Pm(c.p); if (!p || !p.conq || p.conq.f !== f || state.time > p.conq.until || !CONQ_N[c.m]) return false; if (c.m === 'raze' && !canRaze(p)) return false; if (c.m === 'cap') { delete p.conq; return true; } return conqDo(p, f, c.m); }
+    case 'conq': { const p = Pm(c.p); if (!p || !p.conq || p.conq.f !== f || state.time > p.conq.until || !CONQ_N[c.m] || (c.m === 'sack' && p.conq.h != null)) return false; if (c.m === 'raze' && !canRaze(p)) return false; if (c.m === 'cap') { delete p.conq; return true; } return conqDo(p, f, c.m); }
     case 'unq': { const p = Pm(c.p); if (!p) return false; cancelQueue(p, c.i); return true; }
     case 'auto': { const p = Pm(c.p); if (!p) return false; p.auto = !!c.on; return true; }
     case 'autoall': { for (const p of owned(f)) p.auto = !!c.on; return true; }
@@ -11792,14 +11946,14 @@ const MP = (() => {
   const R3 = (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1000) / 1000 : v;
   function packSnap(st) {
     const o = { ...st }; delete o.seen;
-    o.provs = st.provs.map(p => [p.owner, p.capital ? 1 : 0, p.city ? 1 : 0, p.b, p.queue, p.siege, p.battle, p.pop, p.auto ? 1 : 0, p.trait, p.terrain, p.ash ?? 0, p.ter0, p.dmg || 0, p.conq || 0, p.snow || 0, p.rn ? p.name : 0, p.gar ?? null, p.wallDmg || 0, p.breach ? 1 : 0, p.autoF || 0, p.auto && p.autoWhy || 0, p.roadAt || 0, p.umbRaid || 0]); // terreno y ceniza viva al final (los clientes viejos los ignoran); luego edificios dañados y elección de conquista
+    o.provs = st.provs.map(p => [p.owner, p.capital ? 1 : 0, p.city ? 1 : 0, p.b, p.queue, p.siege, p.battle, p.pop, p.auto ? 1 : 0, p.trait, p.terrain, p.ash ?? 0, p.ter0, p.dmg || 0, p.conq || 0, p.snow || 0, p.rn ? p.name : 0, p.gar ?? null, p.wallDmg || 0, p.breach ? 1 : 0, p.autoF || 0, p.auto && p.autoWhy || 0, p.roadAt || 0, p.umbRaid || 0, p.food ?? null, p.hg || 0, p.slow || 0]); // terreno y ceniza viva al final (los clientes viejos los ignoran); luego edificios dañados y elección de conquista
     o.log = st.log.slice(-40);
     return PORT.out(JSON.parse(JSON.stringify(o, R3)));
   }
   function unpackInto(o) {
     PORT.in(o);
     const provs = state.provs, seen = state.seen || {}, myFac = state.player, oldLog = state.log || [];
-    o.provs.forEach((a, i) => { const p = provs[i]; [p.owner, p.capital, p.city, p.b, p.queue, p.siege, p.battle, p.pop, p.auto, p.trait] = a; p.capital = !!p.capital; p.city = !!p.city; p.auto = !!p.auto; if (a.length > 10) { p.terrain = a[10]; p.ash = a[11]; if (a[12]) p.ter0 = a[12]; } if (a.length > 13) { if (a[13]) p.dmg = a[13]; else delete p.dmg; if (a[14]) p.conq = a[14]; else delete p.conq; } if (a.length > 15) p.snow = a[15]; if (a[16]) { p.name = a[16]; p.rn = 1; } if (a.length > 17) { if (a[17] == null) delete p.gar; else p.gar = a[17]; p.wallDmg = a[18]; p.breach = !!a[19]; if (a[20]) p.autoF = a[20]; else delete p.autoF; if (a[21]) p.autoWhy = a[21]; else delete p.autoWhy; if (a[22]) p.roadAt = a[22]; else delete p.roadAt; if (a[23]) p.umbRaid = a[23]; else delete p.umbRaid; } });
+    o.provs.forEach((a, i) => { const p = provs[i]; [p.owner, p.capital, p.city, p.b, p.queue, p.siege, p.battle, p.pop, p.auto, p.trait] = a; p.capital = !!p.capital; p.city = !!p.city; p.auto = !!p.auto; if (a.length > 10) { p.terrain = a[10]; p.ash = a[11]; if (a[12]) p.ter0 = a[12]; } if (a.length > 13) { if (a[13]) p.dmg = a[13]; else delete p.dmg; if (a[14]) p.conq = a[14]; else delete p.conq; } if (a.length > 15) p.snow = a[15]; if (a[16]) { p.name = a[16]; p.rn = 1; } if (a.length > 17) { if (a[17] == null) delete p.gar; else p.gar = a[17]; p.wallDmg = a[18]; p.breach = !!a[19]; if (a[20]) p.autoF = a[20]; else delete p.autoF; if (a[21]) p.autoWhy = a[21]; else delete p.autoWhy; if (a[22]) p.roadAt = a[22]; else delete p.roadAt; if (a[23]) p.umbRaid = a[23]; else delete p.umbRaid; if (a[24] != null) p.food = a[24]; else delete p.food; p.hg = a[25] || null; if (a[26]) p.slow = a[26]; else delete p.slow; } });
     const ns = { ...o, provs, seen: { ...seen, ...(o.seen || {}) } };
     const byN = new Map(); for (const l of oldLog) if (l.n) byN.set(l.n, l); for (const l of o.log) byN.set(l.n, l);
     ns.log = [...byN.values()].sort((a, b) => a.n - b.n).slice(-300);
