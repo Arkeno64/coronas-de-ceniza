@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Hace de ejecutable `blender` usando el módulo bpy de pip (sin instalar Blender).
+
+Entiende solo las opciones que usa run_in_blender.py de las guías blender-*:
+  -b, --factory-startup, archivo.blend, --python-exit-code N,
+  --python-expr CODIGO, -P SCRIPT.py, -- argumentos del script
+
+Uso (con el Python que tiene bpy primero en el PATH):
+  export BLENDER_EXE="$PWD/.claude/herramientas/blender-bpy"
+  python3 .claude/skills/blender-core/scripts/run_in_blender.py --list
+"""
+import os
+import runpy
+import sys
+import traceback
+
+
+def main():
+    args = sys.argv[1:]
+    if "--" in args:
+        args = args[:args.index("--")]
+    blend, steps, exit_code = None, [], 0
+    it = iter(args)
+    for arg in it:
+        if arg in ("-b", "--background", "--factory-startup"):
+            continue
+        if arg == "--python-exit-code":
+            exit_code = int(next(it))
+        elif arg == "--python-expr":
+            steps.append(("expr", next(it)))
+        elif arg in ("-P", "--python"):
+            steps.append(("script", next(it)))
+        elif arg.startswith("-"):
+            sys.exit(f"blender-bpy: opción no soportada: {arg}")
+        else:
+            blend = arg
+
+    import bpy
+
+    try:
+        bpy.ops.wm.read_factory_settings()
+        if blend:
+            bpy.ops.wm.open_mainfile(filepath=os.path.abspath(blend))
+        for kind, value in steps:
+            if kind == "expr":
+                exec(compile(value, "<python-expr>", "exec"), {"__name__": "__main__"})
+            else:
+                sys.path.insert(0, os.path.dirname(os.path.abspath(value)))
+                runpy.run_path(value, run_name="__main__")
+    except Exception:
+        traceback.print_exc()
+        sys.stdout.flush()
+        sys.exit(exit_code)
+
+
+if __name__ == "__main__":
+    main()
