@@ -419,6 +419,16 @@ def body(unit):
           (x,y-.009,z-.021),(x-.024,y-.005,z)],[(0,1,2,3,4)],'steelF')
   if species=='dwarf' and unit in ('lan','bal','gua'):
    ring(1.42,0,0,.115,.095,'gold',.004)
+ if F=='varn' and unit!='cle':
+  # Dark leather skirt with bound edges.
+  for side in (-1,1):
+   rr=[]
+   for z,inside,out in [(.73,.025,.22),(.79,.025,.22),(.88,.02,.20),(.96,.014,.18)]:
+    rr.append([(side*(inside+(out-inside)*j/8),fy(side*(inside+(out-inside)*j/8),z)-.033,z) for j in range(9)])
+   sheet(rr,'leather')
+   tube(rr[0],.005,'gold');tube([r[0] for r in rr],.004,'gold')
+   for j in (2,5,7):
+    tube([rr[k][j] for k in range(4)],.0025,'hide')
  # Waist belt and pouch.
  loft([(.958,0,0,.205,.16),(.975,0,0,.209,.165),(1.028,0,0,.204,.16)],'leather',28)
  ring(.97,0,0,.21,.166,'hide',.003)
