@@ -4926,6 +4926,32 @@ const ONLINE = (() => {
   // avatares ilustrados de la tienda (Emiliano 2026-12-10): en el perfil aparecen todos; los que no tienes, con candado y desbloqueo directo
   const PREM_AVA = { dragon: _t('Dragón'), lobo: _t('Lobo'), cuervo: _t('Cuervo'), ciervo: _t('Ciervo'), kraken: _t('Kraken'), golem: _t('Gólem'), fenix: _t('Fénix'), oso: _t('Oso'), serpiente: _t('Serpiente marina'), buho: _t('Búho'), corona: _t('Calavera coronada'), dama: _t('Dama de Sal') };
   const hasItem = id => !!(wallet && (wallet.admin || (wallet.unlocks || []).includes(id)));
+  // Borrar la cuenta (2026-12-23, lo pide Google Play): pantalla de confirmación y RPC delete_my_account (supabase/borrar-cuenta.sql)
+  function showDelete() {
+    const ov = document.getElementById('overlay'), corona = !!(wallet && wallet.corona);
+    ov.innerHTML = `<div class="card"><div><h1>${_t('Borrar mi cuenta')}</h1></div>
+      <p>${_t('Se borran para siempre tu cuenta, tu perfil, tus partidas en la nube, tus créditos, lo que desbloqueaste en la tienda, tus logros y tu lugar en el ranking. No se puede deshacer.')}</p>
+      ${corona ? `<p class="hint">${_t('Tienes la membresía Corona activa: cancélala primero desde el correo de Paddle que recibiste al suscribirte, o escribe a contacto@valdmora.com.')}</p>` : ''}
+      <label class="edname">${_t('Escribe BORRAR para confirmar')}<input id="delIn" maxlength="12" autocomplete="off"></label>
+      <p id="delMsg" class="hint"></p>
+      <div class="btns"><button class="btn danger" id="delOk" disabled>${_t('Borrar mi cuenta')}</button><button class="ghost" id="delBack">${_t('Volver')}</button></div></div>`;
+    ov.hidden = false;
+    const inp = $('#delIn'), ok = $('#delOk'), msg = t => { $('#delMsg').textContent = t; };
+    const word = _t('BORRAR');
+    inp.addEventListener('input', () => { ok.disabled = inp.value.trim().toUpperCase() !== word.toUpperCase(); });
+    $('#delBack').addEventListener('click', () => showEditor());
+    ok.addEventListener('click', async () => {
+      ok.disabled = true; msg(_t('Borrando…'));
+      const { error } = await sb.rpc('delete_my_account');
+      if (error) { msg(/corona_activa/.test(error.message) ? _t('Primero cancela la membresía Corona.') : _t('No se pudo borrar: ') + error.message); ok.disabled = false; return; }
+      if (window.METR) METR.ev('cuenta_borrada', {});
+      try { await sb.auth.signOut({ scope: 'local' }); } catch (e) { }
+      try { for (const k of Object.keys(localStorage)) if (/^sb-.*-auth-token/.test(k)) localStorage.removeItem(k); } catch (e) { }
+      user = null; profile = null; stats = null; wallet = null;
+      if (typeof toast === 'function') toast(_t('Tu cuenta fue borrada.'), 'me');
+      showStart();
+    });
+  }
   function showEditor(focusName) {
     const ov = document.getElementById('overlay'); let av = profile.avatar || 'yelmo', bg = profile.avatar_bg || AVA_BG[0], pav = /^avatar:/.test(myEq().avatar || '') ? myEq().avatar : null, ask = null;
     const eqPrev = () => ({ ...myEq(), avatar: pav });
@@ -4933,7 +4959,7 @@ const ONLINE = (() => {
     const premHtml = () => Object.keys(PREM_AVA).map(k => { const id = 'avatar:' + k, own = hasItem(id), c = cost(id);
       return `<button class="avapick prem${own ? '' : ' locked'}${pav === id ? ' on' : ''}${ask === id ? ' ask' : ''}" data-p="${id}" title="${PREM_AVA[k]}">${avaHtml(k, bg, '', { avatar: id })}${own ? `<span>${PREM_AVA[k]}</span>` : ask === id ? `${_t("<span class=\"avabuy\">Desbloquear ")}${credHtml(c)}</span>` : `<span class="avalk"><svg class="ic"><use href="#i-lock"/></svg>${credHtml(c)}</span>`}</button>`; }).join('');
     ov.innerHTML = `${_t("<div class=\"card\"><div><h1>Tu perfil</h1></div>\n      <div class=\"edtop\"><span id=\"edPrev\">")}${avaHtml(av, bg, 'huge', eqPrev())}${_t("</span><label class=\"edname\">Apodo<input id=\"edName\" maxlength=\"24\" value=\"")}${escH(nick())}"></label></div>
-      <div><h3>Avatar</h3><div class="avagrid">${Object.keys(AVATARS).map(k => `<button class="avapick ${k === av && !pav ? 'on' : ''}" data-a="${k}" title="${AVATARS[k]}">${avaHtml(k, bg)}<span>${AVATARS[k]}</span></button>`).join('')}${_t("</div>\n        <h3 class=\"premh\">Avatares de la tienda")}${wallet ? `${_t(" <small>· tienes ")}${credHtml(wallet.credits)}</small>` : ''}</h3><div class="avagrid" id="premGrid">${premHtml()}${_t("</div></div>\n      <div><h3>Color de fondo</h3><div class=\"bggrid\">")}${AVA_BG.map(c => `<button class="bgpick ${c === bg ? 'on' : ''}" data-c="${c}" style="background:${c}${_t("\" aria-label=\"Color ")}${c}"></button>`).join('')}${_t("</div></div>\n      <p id=\"edMsg\" class=\"hint\"></p>\n      <div class=\"btns\"><button class=\"btn\" id=\"edSave\">Guardar</button><button class=\"ghost\" id=\"edBack\">Volver</button></div></div>")}`;
+      <div><h3>Avatar</h3><div class="avagrid">${Object.keys(AVATARS).map(k => `<button class="avapick ${k === av && !pav ? 'on' : ''}" data-a="${k}" title="${AVATARS[k]}">${avaHtml(k, bg)}<span>${AVATARS[k]}</span></button>`).join('')}${_t("</div>\n        <h3 class=\"premh\">Avatares de la tienda")}${wallet ? `${_t(" <small>· tienes ")}${credHtml(wallet.credits)}</small>` : ''}</h3><div class="avagrid" id="premGrid">${premHtml()}${_t("</div></div>\n      <div><h3>Color de fondo</h3><div class=\"bggrid\">")}${AVA_BG.map(c => `<button class="bgpick ${c === bg ? 'on' : ''}" data-c="${c}" style="background:${c}${_t("\" aria-label=\"Color ")}${c}"></button>`).join('')}${_t("</div></div>\n      <p id=\"edMsg\" class=\"hint\"></p>\n      <div class=\"btns\"><button class=\"btn\" id=\"edSave\">Guardar</button><button class=\"ghost\" id=\"edBack\">Volver</button></div>\n      <p class=\"hint delacct\"><button class=\"linkbtn\" id=\"edDel\">Borrar mi cuenta</button></p></div>")}`;
     ov.hidden = false;
     if (focusName) { const i = $('#edName'); i.focus(); i.select(); }
     const msg = t => { $('#edMsg').textContent = t; };
@@ -4960,6 +4986,7 @@ const ONLINE = (() => {
     ov.querySelectorAll('.bgpick').forEach(b => b.addEventListener('click', () => { bg = b.dataset.c; repaint(); }));
     const back = () => { if (editFrom === 'game' && playing) { ov.hidden = true; renderPanel(); } else showStart(); };
     $('#edBack').addEventListener('click', back);
+    $('#edDel').addEventListener('click', () => showDelete());
     $('#edSave').addEventListener('click', async () => {
       const name = cleanNick($('#edName').value);
       if (name.length < 2) { msg(_t('El apodo necesita al menos 2 letras.')); return; }
