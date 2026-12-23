@@ -39,13 +39,100 @@ def crenel(b, L, y, z, mat_, n=None, w=0.14, h=0.18, d=0.1):
     n = n or max(2, int(L / 0.28))
     for i in range(n): b.add(box((-L / 2 + L * (i + 0.5) / n, y, z), (w, d, h), bev=0.15), mat_)
 
-# ---------- muralla nivel 5 (gruesa, con almenas a ambos lados y adarve) ----------
+# ---------- piezas de fortificación (pasada de forma 2026-12-23: talud, matacanes, almenas con remate, saeteras, arcos de dovelas) ----------
+def talud(c, s, k=1.18, ax='y', m=None):
+    """caja con la base más ancha (muro en talud): k = ancho abajo / ancho arriba en el eje ax"""
+    bm = box(c, s, bev=0); i = 1 if ax == 'y' else 0
+    for v in bm.verts:
+        if v.co.z < c[2]: v.co[i] = c[i] + (v.co[i] - c[i]) * k
+    ch(bm, min(s) * 0.04); return bm
+def hexa(P):
+    """sólido de 8 vértices (4 adelante, 4 atrás) para dovelas y ménsulas"""
+    bm = bmesh.new(); v = [bm.verts.new(p) for p in P]
+    for f in [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]: bm.faces.new([v[i] for i in f])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); return bm
+def arco(b, cx, cz, r0, r1, y0, y1, n=9, m='sillar', key=True):
+    """arco de medio punto de dovelas en el plano XZ (cara hacia -Y), con clave más alta"""
+    for i in range(n):
+        a0, a1 = math.pi * i / n, math.pi * (i + 1) / n; g = 0.012
+        rr = r1 + (0.05 * (r1 - r0) / 0.08 if key and i == n // 2 else 0)
+        P = [(cx + math.cos(a) * r, y, cz + math.sin(a) * r) for y in (y0, y1) for (a, r) in ((a0 + g, r0), (a1 - g, r0), (a1 - g, rr), (a0 + g, rr))]
+        b.add(hexa(P), m)
+def boca(b, cx, y, z0, w, hs, m='oscuro'):
+    """hueco oscuro de un portal: rectángulo + medio punto, apenas delante del muro"""
+    r = w / 2; b.add(box((cx, y, z0 + hs / 2), (w, 0.02, hs), bev=0), m)
+    bm = bmesh.new(); pts = [(cx + math.cos(math.pi * k / 12) * r, y, z0 + hs + math.sin(math.pi * k / 12) * r) for k in range(13)]
+    vv = [bm.verts.new(p) for p in pts]; bm.faces.new(vv); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for f in bm.faces:
+        if f.normal.y > 0: f.normal_flip()
+    b.add(bm, m)
+def portones(b, cx, y, z0, w, h, abierto=0.0):
+    """dos hojas de tablones con herrajes y clavos"""
+    for sx in (-1, 1):
+        x = cx + sx * w / 4; b.add(box((x, y, z0 + h / 2), (w / 2 - 0.008, 0.03, h), bev=0.05), 'madera')
+        for k in range(3): b.add(box((cx + sx * (w / 4 + (k - 1) * w / 7), y - 0.018, z0 + h / 2), (0.006, 0.01, h * 0.96), bev=0), 'oscuro')
+        for z in (0.22, 0.75): b.add(box((x, y - 0.02, z0 + h * z), (w / 2 - 0.03, 0.012, max(0.018, h * 0.05)), bev=0), 'metal')
+def saetera(b, x, y, z, h=0.2, w=0.035, rot=0.0, cx=0.0, cy=0.0):
+    """saetera con marco de sillar"""
+    for bm, m in ((box((x, y + 0.004, z), (w * 2.4, 0.02, h * 1.25), bev=0.15), 'sillar'), (box((x, y - 0.004, z), (w, 0.02, h), bev=0), 'oscuro'), (box((x, y - 0.004, z + h * 0.2), (w * 2.6, 0.02, w * 0.9), bev=0), 'oscuro')):
+        if rot: bmesh.ops.rotate(bm, verts=bm.verts, cent=(cx, cy, 0), matrix=Matrix.Rotation(rot, 3, 'Z'))
+        b.add(bm, m)
+def almenas(b, L, y, z, n, w, h, d, m='gris', cap='sillar', slit=True, sgn=-1):
+    for i in range(n):
+        x = -L / 2 + L * (i + 0.5) / n
+        b.add(box((x, y, z + h / 2), (w, d, h), bev=0.08), m); b.add(box((x, y, z + h + 0.018), (w + 0.03, d + 0.03, 0.036), bev=0.2), cap)
+        if slit: b.add(box((x, y + sgn * (d / 2 + 0.002), z + h * 0.5), (0.024, 0.01, h * 0.55), bev=0), 'oscuro')
+def mensulas(b, L, y, z, n, h=0.12, sal=0.09, m='sillar'):
+    """ménsulas escalonadas bajo un parapeto volado (matacán)"""
+    for i in range(n):
+        x = -L / 2 + L * (i + 0.5) / n
+        b.add(box((x, y - sal * 0.3, z + h * 0.25), (0.06, sal * 0.6, h * 0.5), bev=0.1), m); b.add(box((x, y - sal * 0.55, z + h * 0.75), (0.07, sal * 1.1, h * 0.5), bev=0.1), m)
+def anillo_mensulas(b, cx, r, z, n, h=0.14, sal=0.12, m='sillar'):
+    for i in range(n):
+        a = 2 * math.pi * (i + 0.5) / n
+        for t, (hh, ss) in enumerate(((h * 0.5, sal * 0.6), (h * 0.5, sal * 1.1))):
+            bm = box((cx + math.cos(a) * (r + ss / 2), math.sin(a) * (r + ss / 2), z + hh * (0.5 + t)), (ss, 0.07, hh), bev=0.1)
+            bmesh.ops.rotate(bm, verts=bm.verts, cent=(cx + math.cos(a) * (r + ss / 2), math.sin(a) * (r + ss / 2), 0), matrix=Matrix.Rotation(a, 3, 'Z')); b.add(bm, m)
+def torre_cuerpo(b, x, r, h, sides=12, base='sillar2', cuerpo='gris', roof='pizarra', roofh=None, n_alm=12, cono=True, turret=False, tk=1.2):
+    """torre redonda: talud, cordón, fuste, matacán corrido de ménsulas, parapeto volado con almenas rematadas, cono con alero y pináculo"""
+    zt = h * 0.24; b.add(prism((x, 0, -0.1), (x, 0, zt), r * tk, sides, r2=r, bev=0.05), base)
+    b.add(prism((x, 0, zt - 0.02), (x, 0, zt + 0.05), r * 1.05, sides, bev=0.2), 'sillar')
+    b.add(prism((x, 0, zt), (x, 0, h), r, sides, bev=0.02), cuerpo)
+    for z in (h * 0.55,): b.add(prism((x, 0, z), (x, 0, z + 0.04), r * 1.03, sides, bev=0.2), 'sillar')
+    anillo_mensulas(b, x, r, h - 0.02, sides + 4, h=r * 0.16, sal=r * 0.13)
+    pz = h + r * 0.14; b.add(prism((x, 0, pz), (x, 0, pz + r * 0.26), r * 1.13, sides, bev=0.05), cuerpo)
+    for i in range(n_alm):
+        a = 2 * math.pi * (i + 0.5) / n_alm; cx, cy = x + math.cos(a) * r * 1.08, math.sin(a) * r * 1.08
+        for bm, m in ((box((cx, cy, pz + r * 0.26 + r * 0.1), (r * 0.2, r * 0.1, r * 0.2), bev=0.08), cuerpo), (box((cx, cy, pz + r * 0.26 + r * 0.215), (r * 0.23, r * 0.13, 0.03), bev=0.2), 'sillar')):
+            bmesh.ops.rotate(bm, verts=bm.verts, cent=(cx, cy, 0), matrix=Matrix.Rotation(a + math.pi / 2, 3, 'Z')); b.add(bm, m)
+    for k in range(4):
+        a = -math.pi / 2 + k * math.pi / 2
+        for z in (zt + (h - zt) * 0.3, zt + (h - zt) * 0.72): saetera_rot(b, x, r, a, z)
+    top = pz + r * 0.26
+    if turret:
+        rt = r * 0.6; b.add(prism((x, 0, pz), (x, 0, top + r * 0.75), rt, sides - 2, bev=0.02), cuerpo); b.add(prism((x, 0, top + r * 0.75), (x, 0, top + r * 0.8), rt * 1.08, sides - 2, bev=0.2), 'sillar')
+        window(b, x, -rt * 0.98, top + r * 0.4); top = top + r * 0.8; r = rt / 1.13
+    if cono:
+        rh = roofh or r * 2.2; b.add(prism((x, 0, top), (x, 0, top + r * 0.12), r * 1.24, sides, r2=r * 1.1, bev=0), roof)
+        b.add(pyramid((x, 0, top + r * 0.12), r * 1.1, rh, sides, math.pi / sides), roof)
+        b.add(prism((x, 0, top + r * 0.12 + rh - 0.04), (x, 0, top + r * 0.12 + rh + r * 0.35), r * 0.035, 6, bev=0), 'metal')
+        b.add(blob((x, 0, top + r * 0.12 + rh + r * 0.18), r * 0.05, 3, sq=1.0), 'metal')
+def saetera_rot(b, x, r, a, z):
+    saetera(b, x, -r * 0.99, z, h=r * 0.22, w=r * 0.035, rot=a + math.pi / 2, cx=x, cy=0)
+
+# ---------- muralla nivel 5 (talud, cordón, saetera, matacán sobre ménsulas, almenas rematadas a ambos lados) ----------
 def wall5():
     b = B(); L = 1.0
-    b.add(box((0, 0, 0.62), (L, 0.42, 1.34), bev=0.03), 'gris')
-    b.add(box((0, 0, 0.02), (L, 0.56, 0.2), bev=0.15), 'sillar')
-    b.add(box((0, 0, 1.3), (L, 0.52, 0.06), bev=0.2), 'gris')
-    crenel(b, L, -0.23, 1.42, 'gris', 4); crenel(b, L, 0.23, 1.42, 'gris', 4)
+    b.add(talud((0, 0, 0.22), (L, 0.5, 0.48), 1.22), 'sillar2')
+    b.add(box((0, 0, 0.47), (L, 0.5, 0.04), bev=0.2), 'sillar')
+    b.add(box((0, 0, 0.82), (L, 0.42, 0.74), bev=0.02), 'gris')
+    saetera(b, 0, -0.21, 0.85, h=0.2, w=0.03)
+    mensulas(b, L, -0.21, 1.06, 5, h=0.13, sal=0.09)
+    b.add(box((0, -0.255, 1.3), (L, 0.11, 0.22), bev=0.06), 'gris')
+    b.add(box((0, 0.0, 1.22), (L, 0.4, 0.06), bev=0.15), 'sillar')
+    b.add(box((0, 0.19, 1.3), (L, 0.08, 0.13), bev=0.1), 'gris')
+    almenas(b, L, -0.255, 1.41, 3, 0.2, 0.2, 0.11)
+    almenas(b, L, 0.19, 1.365, 4, 0.13, 0.1, 0.08, slit=False, sgn=1)
     return T(b.done('muro5'))
 def tower5(name, r, h, roof='teja'):
     b = B(); b.add(prism((0, 0, -0.1), (0, 0, h), r, 10, r2=r * 0.94), 'sillar')
@@ -56,54 +143,58 @@ def tower5(name, r, h, roof='teja'):
     if roof: b.add(pyramid((0, 0, h + 0.16), r * 1.22, r * 2.3, 10, math.pi / 10), roof); b.add(prism((0, 0, h + 0.16 + r * 2.3 - 0.05), (0, 0, h + 0.16 + r * 2.3 + 0.5), 0.025, 4), 'madera')
     for z in (h * 0.4, h * 0.7): window(b, 0, -r * 0.97, z)
     return T(b.done(name))
-# ---------- supermuralla: colosal, con contrafuertes, matacanes y doble adarve ----------
+# ---------- supermuralla: colosal, talud de sillar oscuro, matacán corrido, doble adarve ----------
 def superwall():
     b = B(); L = 1.0
-    b.add(box((0, 0, 1.25), (L, 0.9, 2.6), bev=0.02), 'sillar2')
-    b.add(box((0, 0, 0.1), (L, 1.25, 0.4), bev=0.12), 'sillar2')
-    b.add(box((0, -0.5, 2.45), (L, 0.18, 0.2), bev=0.2), 'sillar')                  # matacán
-    for k in range(3): b.add(box((-L / 2 + L * (k + 0.5) / 3, -0.55, 2.3), (0.06, 0.12, 0.18), bev=0), 'sillar')
-    b.add(box((0, 0, 2.58), (L, 1.05, 0.08), bev=0.2), 'sillar')
-    crenel(b, L, -0.5, 2.74, 'sillar', 3, 0.2, 0.26, 0.12); crenel(b, L, 0.48, 2.72, 'sillar', 3, 0.18, 0.22, 0.1)
-    b.add(box((0.0, -0.5, 0.9), (0.22, 0.25, 1.9), bev=0.1), 'sillar2')              # contrafuerte
+    b.add(talud((0, 0, 0.45), (L, 1.05, 1.0), 1.25), 'sillar2')
+    b.add(box((0, 0, 0.97), (L, 1.06, 0.06), bev=0.2), 'sillar')
+    b.add(box((0, 0, 1.6), (L, 0.9, 1.3), bev=0.02), 'gris')
+    for x in (-0.25, 0.25): saetera(b, x, -0.45, 1.5, h=0.32, w=0.04)
+    b.add(box((0, 0, 1.92), (L, 0.92, 0.04), bev=0.2), 'sillar')
+    mensulas(b, L, -0.45, 2.22, 4, h=0.2, sal=0.16)
+    b.add(box((0, -0.53, 2.58), (L, 0.18, 0.36), bev=0.05), 'gris')
+    b.add(box((0, 0, 2.46), (L, 0.9, 0.08), bev=0.15), 'sillar')
+    b.add(box((0, 0.42, 2.58), (L, 0.12, 0.22), bev=0.08), 'gris')
+    almenas(b, L, -0.53, 2.76, 3, 0.22, 0.28, 0.18)
+    almenas(b, L, 0.42, 2.69, 3, 0.2, 0.18, 0.12, slit=False, sgn=1)
     return T(b.done('supermuro'))
 def supertower():
-    b = B(); r = 1.0; h = 4.2
-    b.add(prism((0, 0, -0.1), (0, 0, 1.0), r * 1.18, 12, r2=r * 1.02, bev=0.05), 'sillar2')
-    b.add(prism((0, 0, 0.9), (0, 0, h), r, 12), 'sillar2')
-    for z in (1.6, 2.8): b.add(prism((0, 0, z), (0, 0, z + 0.08), r * 1.04, 12, bev=0.1), 'sillar')
-    b.add(prism((0, 0, h), (0, 0, h + 0.22), r * 1.16, 12), 'sillar')
-    for i in range(12):
-        a = 2 * math.pi * (i + 0.5) / 12; b.add(rot_bm(box((math.cos(a) * r * 1.1, math.sin(a) * r * 1.1, h + 0.36), (0.2, 0.16, 0.28), bev=0.15), a), 'sillar')
-    b.add(prism((0, 0, h + 0.22), (0, 0, h + 1.0), r * 0.62, 10), 'sillar')        # torreta superior
-    b.add(pyramid((0, 0, h + 1.0), r * 0.8, r * 1.5, 10, math.pi / 10), 'pizarra')
-    b.add(prism((0, 0, h + 2.4), (0, 0, h + 3.2), 0.03, 4), 'madera')
-    for a in (0, math.pi / 2, math.pi, 3 * math.pi / 2):
-        for z in (1.3, 2.3, 3.4): b.add(rot_bm(box((math.cos(a) * r * 0.99, math.sin(a) * r * 0.99, z), (0.08, 0.06, 0.32), bev=0), a), 'oscuro')   # aspilleras
+    b = B(); torre_cuerpo(b, 0.0, 1.0, 4.2, sides=14, roofh=1.5, n_alm=14, turret=True)
+    b.add(prism((0, 0, 7.0), (0, 0, 7.7), 0.03, 4), 'madera')
     return T(b.done('supertorre'))
 def supergate():
     b = B()
-    for x in (-1.5, 1.5):
-        b.add(prism((x, 0, -0.1), (x, 0, 4.6), 1.05, 12), 'sillar2')
-        b.add(prism((x, 0, 4.6), (x, 0, 4.8), 1.18, 12), 'sillar')
-        for i in range(12):
-            a = 2 * math.pi * (i + 0.5) / 12; b.add(rot_bm(box((x + math.cos(a) * 1.12, math.sin(a) * 1.12, 4.95), (0.2, 0.16, 0.28), bev=0.15), a, (x, 0, 4.95)), 'sillar')
-        b.add(pyramid((x, 0, 4.8), 1.25, 2.2, 12, math.pi / 12), 'pizarra')
-    b.add(box((0, 0, 2.6), (2.2, 1.6, 3.4), bev=0.03), 'sillar2')
-    b.add(box((0, -0.8, 1.05), (1.3, 0.1, 2.1), bev=0.1), 'sillar')
-    b.add(box((0, -0.84, 1.0), (1.05, 0.1, 1.95), bev=0.08), 'oscuro')
-    for k in range(5): b.add(box((-0.42 + k * 0.21, -0.9, 1.1), (0.04, 0.04, 1.9), bev=0), 'metal')     # rastrillo
-    for k in range(4): b.add(box((0, -0.9, 0.4 + k * 0.45), (1.0, 0.04, 0.04), bev=0), 'metal')
-    crenel(b, 2.2, -0.75, 4.42, 'sillar', 5, 0.24, 0.3, 0.14)
-    b.add(box((0, -0.86, 3.1), (0.9, 0.04, 1.1), bev=0.1), 'azul')                    # estandarte
-    b.add(box((0, -0.89, 3.15), (0.36, 0.04, 0.44), bev=0.2), 'oro')
+    for x in (-1.5, 1.5): torre_cuerpo(b, x, 1.05, 4.6, sides=14, roofh=2.0, n_alm=14, tk=1.08)
+    for x in (-0.92, 0.92): b.add(talud((x, 0, 0.5), (0.36, 1.7, 1.1), 1.12), 'sillar2')   # el talud se corta en el portal
+    b.add(box((0, 0, 2.6), (2.2, 1.6, 3.2), bev=0.02), 'gris')
+    boca(b, 0, -0.805, 0.0, 1.1, 1.15)
+    arco(b, 0, 1.15, 0.55, 0.72, -0.86, -0.78, n=11)
+    for x in (-0.64, 0.64): b.add(box((x, -0.82, 0.58), (0.18, 0.08, 1.16), bev=0.1), 'sillar')
+    portones(b, 0, -0.83, 0.0, 1.0, 1.02)
+    for k in range(6): b.add(box((-0.45 + k * 0.18, -0.86, 1.45), (0.035, 0.035, 0.5), bev=0), 'metal')      # rastrillo a medio subir
+    b.add(box((0, -0.86, 1.23), (0.98, 0.035, 0.035), bev=0), 'metal')
+    b.add(box((0, -0.82, 2.55), (0.95, 0.04, 1.0), bev=0.08), 'sillar')
+    b.add(box((0, -0.85, 2.55), (0.78, 0.04, 0.82), bev=0.1), 'azul'); b.add(box((0, -0.88, 2.6), (0.32, 0.04, 0.4), bev=0.2), 'oro')
+    for x in (-0.75, 0.75): saetera(b, x, -0.8, 2.4, h=0.4, w=0.05)
+    mensulas(b, 2.2, -0.8, 3.95, 7, h=0.22, sal=0.16)
+    b.add(box((0, -0.9, 4.33), (2.2, 0.18, 0.34), bev=0.05), 'gris')
+    b.add(box((0, 0, 4.22), (2.2, 1.6, 0.06), bev=0.15), 'sillar')
+    almenas(b, 2.2, -0.9, 4.5, 6, 0.22, 0.28, 0.18)
     return T(b.done('superpuerta'))
 def gate5():
     b = B()
-    for x in (-0.6, 0.6):
-        b.add(prism((x, 0, -0.1), (x, 0, 2.0), 0.42, 10), 'gris'); b.add(pyramid((x, 0, 2.0), 0.5, 0.9, 10, math.pi / 10), 'teja')
-    b.add(box((0, 0, 1.25), (0.9, 0.5, 0.7), bev=0.1), 'gris'); crenel(b, 0.9, -0.22, 1.68, 'gris', 3)
-    b.add(box((0, -0.26, 0.45), (0.56, 0.05, 0.9), bev=0.15), 'oscuro')
+    for x in (-0.6, 0.6): torre_cuerpo(b, x, 0.42, 1.95, sides=10, base='sillar2', cuerpo='gris', roof='teja', roofh=0.9, n_alm=9, tk=1.08)
+    for x in (-0.38, 0.38): b.add(talud((x, 0, 0.22), (0.14, 0.56, 0.46), 1.12), 'sillar2')
+    b.add(box((0, 0, 1.0), (0.9, 0.5, 1.1), bev=0.02), 'gris')
+    boca(b, 0, -0.255, 0.0, 0.42, 0.5)
+    arco(b, 0, 0.5, 0.21, 0.3, -0.29, -0.24, n=9)
+    for x in (-0.26, 0.26): b.add(box((x, -0.27, 0.25), (0.09, 0.05, 0.5), bev=0.1), 'sillar')
+    portones(b, 0, -0.275, 0.0, 0.38, 0.46)
+    b.add(box((0, -0.27, 1.12), (0.34, 0.03, 0.36), bev=0.1), 'sillar'); b.add(box((0, -0.285, 1.12), (0.26, 0.03, 0.28), bev=0.12), 'azul'); b.add(box((0, -0.3, 1.14), (0.1, 0.02, 0.12), bev=0.2), 'oro')
+    mensulas(b, 0.9, -0.25, 1.5, 5, h=0.12, sal=0.09)
+    b.add(box((0, -0.3, 1.71), (0.9, 0.1, 0.2), bev=0.06), 'gris')
+    b.add(box((0, 0, 1.6), (0.9, 0.5, 0.05), bev=0.15), 'sillar')
+    almenas(b, 0.9, -0.3, 1.81, 3, 0.18, 0.18, 0.1)
     return T(b.done('puerta5'))
 # ---------- palacio real (torre del homenaje ampliada) ----------
 def palace():
