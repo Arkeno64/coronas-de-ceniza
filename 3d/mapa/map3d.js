@@ -1245,11 +1245,21 @@
   // ---------- controles: arrastrar mueve, clic derecho o Mayús gira, rueda acerca ----------
   let drag = null;
   addEventListener('contextmenu', e => e.preventDefault());
-  $('gl').addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, b: e.button, moved: false, rot: EMB ? e.button === 2 || e.button === 1 || e.altKey : e.button === 2 || e.shiftKey }; $('gl').setPointerCapture(e.pointerId); });
-  $('gl').addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; if (Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) > 6) drag.moved = true; if (!drag.moved) return;
+  // ratón: arrastrar mueve, clic derecho / Alt (o Mayús fuera del juego) gira. Táctil: un dedo mueve, dos dedos acercan y giran, un toque es un clic.
+  const PTR = new Map(); let pinch = null;
+  $('gl').addEventListener('pointerdown', e => { PTR.set(e.pointerId, [e.clientX, e.clientY]); $('gl').setPointerCapture(e.pointerId);
+    if (PTR.size === 2) { const [p, q] = [...PTR.values()]; pinch = { d: Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, a: Math.atan2(q[1] - p[1], q[0] - p[0]), dist: view.dist, yaw: view.yaw, my: (p[1] + q[1]) / 2, pitch: view.pitch }; drag = null; return; }
+    if (PTR.size > 2) return;
+    drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, b: e.button, moved: false, rot: EMB ? e.button === 2 || e.button === 1 || e.altKey : e.button === 2 || e.shiftKey }; });
+  $('gl').addEventListener('pointermove', e => { if (PTR.has(e.pointerId)) PTR.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch && PTR.size === 2) { const [p, q] = [...PTR.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, ag = Math.atan2(q[1] - p[1], q[0] - p[0]);
+      view.dist = pinch.dist * pinch.d / d; view.yaw = pinch.yaw - (ag - pinch.a); view.pitch = pinch.pitch + ((p[1] + q[1]) / 2 - pinch.my) * 0.004; camUpdate(); return; }
+    if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; if (Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) > (e.pointerType === 'touch' ? 10 : 6)) drag.moved = true; if (!drag.moved) return;
     if (drag.rot) { view.yaw -= dx * 0.005; view.pitch += dy * 0.004; } else { const k = view.dist / 600; view.tx -= (dx * Math.cos(view.yaw) + dy * Math.sin(view.yaw)) * k; view.tz -= (-dx * Math.sin(view.yaw) + dy * Math.cos(view.yaw)) * k; }
     camUpdate(); });
-  $('gl').addEventListener('pointerup', e => { if (EMB && drag && !drag.moved) liveClick(e, drag.b); });
+  const ptrEnd = e => { PTR.delete(e.pointerId); if (PTR.size < 2) pinch = null; };
+  $('gl').addEventListener('pointerup', e => { if (EMB && drag && !drag.moved && PTR.size === 1) liveClick(e, drag.b); ptrEnd(e); });
+  $('gl').addEventListener('pointercancel', e => { ptrEnd(e); drag = null; });
   addEventListener('pointerup', () => drag = null);
   $('gl').addEventListener('wheel', e => { e.preventDefault(); view.dist *= Math.exp(e.deltaY * 0.0012); camUpdate(); }, { passive: false });
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
@@ -1345,7 +1355,16 @@
     S2.provs.forEach((p, i) => { if (state.provs[i]) { state.provs[i].owner = p.owner; state.provs[i].city = p.city; state.provs[i].capital = p.capital; } });
     applyPolit();
   }
-  function liveSync(now) { if (!terrain || now - LIVE.last < 120) return; LIVE.last = now; try { syncOwners(); syncArmies(); syncSel(); } catch (e) { if (!LIVE.err) { LIVE.err = 1; console.error(e); } } }
+  // obras terminadas, ciudades fundadas o tomadas: el mundo se rearma (cuando la cámara está quieta, como mucho cada 20 s)
+  const worldSig = S2 => { let s2 = ''; for (const p of S2.provs) if (p.city || p.capital || (p.b && Object.keys(p.b).length)) s2 += p.id + (p.capital ? 'K' : p.city ? 'C' : '') + p.owner + JSON.stringify(p.b || {}) + ';'; return s2; };
+  function syncWorld(now) {
+    if (now - (LIVE.wt || 0) < 2000) return; LIVE.wt = now; const sg = worldSig(EMB.state); if (LIVE.ws === undefined) { LIVE.ws = sg; return; }
+    if (sg === LIVE.ws || now - lastIn < 1500 || now - (LIVE.built || 0) < 20000) return;
+    LIVE.ws = sg; LIVE.built = now; const v = { ...view };
+    init(EMB.state.seed, JSON.parse(JSON.stringify(EMB.state))); LIVE.pools = new Map(); LIVE.rings = []; LIVE.path = null; LIVE.pathKey = ''; LIVE.own = ''; LIVE.last = 0;
+    Object.assign(view, v); camUpdate(); renderer.shadowMap.needsUpdate = true;
+  }
+  function liveSync(now) { if (!terrain || now - LIVE.last < 120) return; LIVE.last = now; try { syncWorld(now); syncOwners(); syncArmies(); syncSel(); } catch (e) { if (!LIVE.err) { LIVE.err = 1; console.error(e); } } }
   // clic: rayo desde la cámara hasta el suelo (en la vista cercana el mapa es plano), y el ejército más cercano en pantalla
   const rc = new THREE.Raycaster(), v2 = new THREE.Vector2(), v3 = new THREE.Vector3();
   function groundAt(cx, cy) {
@@ -1370,6 +1389,6 @@
     toWorld(p) { return { x: (p.x * RS / S - NX / 2) * SC, z: (p.y * RS / S - NY / 2) * SC }; },
     peak() { const { H } = terrain.geometry.userData; let m = 0, mi = 0; for (let i = 0; i < H.length; i++) if (H[i] > m) { m = H[i]; mi = i; } return { x: ((mi % NX) - NX / 2) * SC, z: (((mi / NX) | 0) - NY / 2) * SC, h: m * HS }; } };
   if (EMB) { polit = true; $('bar').hidden = true; $('info').hidden = true; const hp = $('help'); if (hp) hp.hidden = true; }
-  if (GAME) { $('cerca').textContent = 'Mi capital'; $('nuevo').hidden = $('grande').hidden = true; const a = document.createElement('a'); a.href = '/'; a.textContent = '← Volver al juego'; a.className = 'volver'; $('bar').prepend(a); }
+  if (GAME) { $('cerca').textContent = 'Mi capital'; $('nuevo').hidden = $('grande').hidden = true; const a = document.createElement('a'); a.href = '../'; a.textContent = '← Volver al juego'; a.className = 'volver'; $('bar').prepend(a); }
   setTimeout(() => loadTex(() => loadAssets(() => { if (GAME) init(GAME.seed, GAME); else init((seedWithLayout(Math.random(), 'tres') | MIX_BIT) >>> 0); $('wait').hidden = true; if (!GAME && /[?&]partida/.test(location.search)) $('info').textContent = 'No encontré una partida guardada en este navegador: muestro un mapa de prueba.'; $('cerca').click(); loop(); })), 30);
 })();
