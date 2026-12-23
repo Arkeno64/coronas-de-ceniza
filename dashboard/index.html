@@ -19,6 +19,7 @@ code{font-size:11px;white-space:normal;word-break:break-word}
 .metcards em{font-style:normal;font-size:12px;margin-left:5px}.metcards em.up{color:#7fd17f}.metcards em.dn{color:#e08a6a}@media (max-width:560px){.online .rank tr>:nth-child(6){display:none}.online .rank{font-size:12px}}.hechos{margin:4px 0;padding:0;list-style:none;font-size:13px}.hechos li{padding:2px 0}.hechos small{color:var(--parch-dim);margin-right:8px}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#7fd17f;margin-right:6px;box-shadow:0 0 6px #7fd17f}.dot.off{background:#6b6355;box-shadow:none}
 .bars{display:flex;align-items:flex-end;gap:2px;height:60px;margin:10px 0 2px}.bars i{flex:1;background:linear-gradient(0deg,#b8862e,#e0b35a);border-radius:2px 2px 0 0;min-height:1px}.barsx{display:flex;justify-content:space-between;font-size:11px;color:var(--parch-dim)}
+details summary{cursor:pointer;color:var(--gold);margin:4px 0 8px}
 .metgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 16px}@media (max-width:560px){.metfun div{grid-template-columns:120px 1fr 32px 38px;font-size:12px}}
 </style></head><body><main>
 <div class="top"><h1>Métricas de Valdmora</h1><span id="who" class="hint"></span></div>
@@ -61,6 +62,8 @@ async function load() {
     const R = m.retencion || {};
     body.innerHTML = `<p class="hint">Sin contar tus dispositivos. Desde ${esc(new Date(m.desde).toLocaleDateString('es'))}.</p>
       <div class="metcards">${[['Dispositivos', s.dispositivos], ['Nuevos', s.nuevos], ['Con cuenta', s.cuentas], ['Sesiones', s.sesiones], ['Min. por sesión', s.min_prom], ['Mediana min.', s.min_mediana], ['Partidas', s.partidas], ['Terminadas', s.terminadas], ['Vuelven al día 1', pct(R.d1, R.n)], ['Vuelven al día 7', pct(R.d7, R.n)]].map(([k, v]) => `<div><b>${n(v)}</b><small>${k}</small></div>`).join('')}</div>
+      <h4>Cuentas que se conectaron</h4><div id="ctas"><p class="hint">Cargando…</p></div>
+      <h4>Invitados: de dónde vienen</h4><div id="invi"><p class="hint">Cargando…</p></div>
       <h4>Embudo de los nuevos</h4><div class="metfun">${(m.embudo || []).map(x => `<div><span>${esc(x.paso)}</span><i style="width:${top ? Math.max(1, x.n * 100 / top) : 0}%"></i><b>${x.n}</b><small>${pct(x.n, top)}</small></div>`).join('')}</div>
       <h4>Invitación a crear cuenta</h4><div id="inv"><p class="hint">Cargando…</p></div>
       <h4>Dónde termina la primera sesión</h4>${kv(m.se_fueron_en, 'Último evento')}
@@ -73,7 +76,7 @@ async function load() {
       <h4>Pantallas</h4>${tbl(['Pantalla', 'Veces', 'Dispositivos'], (m.pantallas || []).map(x => [esc(x.k), x.n, x.d]))}
       <h4>Botones más usados</h4>${tbl(['Botón', 'Clics', 'Dispositivos'], (m.clics || []).map(x => [esc(x.k), x.n, x.d]))}
       <h4>Errores</h4>${tbl(['Error', 'Veces', 'Disp.', 'Versión'], (m.errores || []).map(x => [`<code>${esc(x.k)}</code>`, x.n, x.d, esc(x.ver || '')]))}`;
-    loadInvite(tbl, pct);
+    loadInvite(tbl, pct); loadCuentas(tbl, pct);
 }
 // Invitación a los invitados (Emiliano 2026-12-22: "Medir esta interacción"): función admin_invite (supabase/invitacion.sql)
 async function loadInvite(tbl, pct) {
@@ -82,6 +85,26 @@ async function loadInvite(tbl, pct) {
   if (r.error || !r.data) { el.innerHTML = /admin_invite|function/.test((r.error || {}).message || '') ? '<p class="hint">Para ver estos números falta correr supabase/invitacion.sql en Supabase.</p>' : `<p class="warnmsg">No se pudo leer la invitación: ${esc((r.error || {}).message || 'sin datos')}.</p>`; return; }
   const c = (a, b) => `${a}${b ? ` <small class="hint">${pct(a, b)}</small>` : ''}`;
   el.innerHTML = `<p class="hint">Dispositivos de invitados, según el día de la partida en que apareció. Los porcentajes son sobre los que la vieron.</p><div class="scroll">${tbl(['Día', 'La vieron', 'La cerraron', 'Tocaron crear', 'Google / correo', 'Crearon cuenta', 'Ya tenían cuenta', 'Partida guardada'], r.data.map(x => [x.d, x.vieron, c(x.cerraron, x.vieron), c(x.tocaron, x.vieron), `${x.google} / ${x.correo}`, `<b>${c(x.crearon, x.vieron)}</b>`, x.entraron, x.guardadas]))}</div>`;
+}
+// Quién estuvo conectado con cuenta y de dónde vienen los invitados (Emiliano 2026-12-23):
+// funciones admin_accounts y admin_guests (supabase/cuentas-invitados.sql)
+const cuando = t => { const d = new Date(t), h = new Date(); return d.toDateString() === h.toDateString() ? 'hoy ' + hhmm(t) : d.toLocaleDateString('es', { day: 'numeric', month: 'short' }) + ' ' + hhmm(t); };
+const falta = (r, fn) => r.error || !r.data ? (new RegExp(fn + '|function').test((r.error || {}).message || '') ? '<p class="hint">Para ver esto falta correr supabase/cuentas-invitados.sql en Supabase.</p>' : `<p class="warnmsg">No se pudo leer: ${esc((r.error || {}).message || 'sin datos')}.</p>`) : '';
+async function loadCuentas(tbl, pct) {
+  const forDays = days, [a, g] = await Promise.all([sb.rpc('admin_accounts', { p_days: forDays }), sb.rpc('admin_guests', { p_days: forDays })]);
+  if (forDays !== days) return;
+  const ec = document.getElementById('ctas'), eg = document.getElementById('invi'); if (!ec || !eg) return;
+  const per = forDays === 1 ? 'hoy' : `en los últimos ${forDays} días`;
+  ec.innerHTML = falta(a, 'admin_accounts') || `<p class="hint">${a.data.length} ${a.data.length === 1 ? 'cuenta entró' : 'cuentas entraron'} ${per}, sin contar la tuya. La más reciente arriba.</p><div class="scroll">${tbl(['Quién', 'Última vez', 'Cuenta creada', 'Sesiones', 'Min. jugados', 'Partidas', 'Día máx.', 'País', 'Dispositivo'], a.data.map(x => [
+    `${x.en_linea ? '<span class="dot"></span>' : ''}<b>${esc(x.quien)}</b>${x.mail ? `<br><small class="hint">${esc(x.mail)}</small>` : ''}`,
+    x.en_linea ? 'En línea ahora' : cuando(x.ultima), x.alta ? esc(new Date(x.alta).toLocaleDateString('es')) : '–', x.sesiones, x.min ?? '–',
+    `${x.partidas}${x.terminadas ? ` <small class="hint">${x.terminadas} terminadas${x.ganadas ? `, ${x.ganadas} ganadas` : ''}</small>` : ''}`, x.dia_max ?? '–', pais(x.pais), equipo(x)]))}</div>`;
+  if (falta(g, 'admin_guests')) { eg.innerHTML = falta(g, 'admin_guests'); return; }
+  const G = g.data, L = G.lista || [];
+  eg.innerHTML = `<p class="hint">${G.total} ${G.total === 1 ? 'dispositivo' : 'dispositivos'} sin cuenta ${per}. El origen es el sitio desde el que abrieron el juego la primera vez (o el utm_source del enlace); «directo» es sin sitio de origen (escribieron la dirección, un favorito o una app que no lo informa).</p>
+    <div class="metgrid"><div>${tbl(['Origen', 'Invitados', 'Jugaron', '10+ min', 'Volvieron'], (G.por_origen || []).map(x => [esc(x.k), x.n, `${x.jugaron} <small class="hint">${pct(x.jugaron, x.n)}</small>`, x.min10, x.volvieron]))}</div>
+    <div>${tbl(['País', 'Invitados', 'Jugaron'], (G.por_pais || []).map(x => [pais(x.k), x.n, x.jugaron]))}</div></div>
+    ${L.length ? `<details><summary>Ver los últimos ${L.length} invitados uno por uno</summary><div class="scroll">${tbl(['Última vez', 'Origen', 'País', 'Dispositivo', 'Sesiones', 'Partidas', 'Min. en partida'], L.map(x => [cuando(x.ultima), esc(x.origen) + (x.camp ? ` <small class="hint">${esc(x.camp)}</small>` : ''), pais(x.pais), equipo(x), x.sesiones, x.partidas, x.gm]))}</div></details>` : ''}`;
 }
 // En línea ahora (Emiliano 2026-12-21): función admin_online (supabase/en-linea-origen.sql), se actualiza cada 30 s.
 const onl = document.getElementById('online'); let onlTimer = null;
