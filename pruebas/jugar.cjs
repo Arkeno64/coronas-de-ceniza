@@ -1,0 +1,181 @@
+// Prueba automática de Valdmora: juega una partida corta como lo haría una persona.
+// Menú → Nueva partida → capital → tocar el mapa → reclutar → fundar una ciudad → guardar → recargar → Continuar.
+//
+//   node jugar.cjs                 compu (español) y celular (inglés), a la vez
+//   node jugar.cjs celular         solo una de las dos
+//
+// Nada sale a internet: Supabase, Google y las fuentes se cortan o se simulan, así la prueba no ensucia
+// las métricas ni el ranking. Si algo falla, la captura de ese momento queda en pruebas/capturas/.
+const { chromium, devices } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+
+const RAIZ = path.resolve(process.env.JUEGO || path.join(__dirname, '..'));
+const CAPTURAS = path.join(__dirname, 'capturas');
+const SUPABASE = path.join(__dirname, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js');
+const PANTALLAS = {
+  compu: { viewport: { width: 1440, height: 900 }, locale: 'es-AR' },
+  celular: { ...devices['iPhone 13'], locale: 'en-US' },
+};
+const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webmanifest': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.css': 'text/css' };
+
+function servidor() {
+  const s = http.createServer((q, r) => {
+    let f = path.join(RAIZ, decodeURIComponent(new URL(q.url, 'http://x').pathname));
+    if (f !== RAIZ && !f.startsWith(RAIZ + path.sep)) { r.writeHead(403); return r.end(); }
+    if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
+    fs.readFile(f, (e, b) => {
+      if (e) { r.writeHead(404); return r.end(); }
+      r.writeHead(200, { 'content-type': TIPOS[path.extname(f)] || 'application/octet-stream' }); r.end(b);
+    });
+  });
+  return new Promise(ok => s.listen(0, '127.0.0.1', () => ok(s)));
+}
+
+function exigir(cond, msg) { if (!cond) throw new Error(msg); }
+
+async function jugar(nav, nombre, url) {
+  const errores = [], ctx = await nav.newContext({ ...PANTALLAS[nombre], serviceWorkers: 'block' });
+  const p = await ctx.newPage();
+  p.setDefaultTimeout(20000);
+  p.on('pageerror', e => errores.push('error de JavaScript: ' + (e.stack || e.message).split('\n').slice(0, 3).join(' | ')));
+  p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errores.push('consola: ' + m.text().slice(0, 300)); });
+  p.on('response', r => { if (r.status() >= 400 && r.url().startsWith(url)) errores.push(`falta el archivo ${new URL(r.url()).pathname} (${r.status()})`); });
+  await ctx.route(u => u.origin !== url, r => {
+    const u = r.request().url();
+    if (u.includes('@supabase/supabase-js')) return r.fulfill({ path: SUPABASE, contentType: 'text/javascript' });
+    if (u.includes('.supabase.co')) return r.fulfill({ json: [], headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } });
+    return r.abort();
+  });
+
+  const tocar = sel => nombre === 'celular' ? p.locator(sel).first().tap() : p.locator(sel).first().click();
+  const foto = n => p.screenshot({ path: path.join(CAPTURAS, `${nombre}-${n}.jpg`), type: 'jpeg', quality: 80 });
+  // textos rotos a la vista ("undefined", "NaN", "[object Object]") y contenido más ancho que la pantalla
+  const revisar = async donde => {
+    const r = await p.evaluate(() => ({ roto: (document.body.innerText.match(/.{0,40}(\bundefined\b|\bNaN\b|\[object \w+\]).{0,40}/) || [])[0], ancho: document.documentElement.scrollWidth - innerWidth }));
+    if (r.roto) errores.push(`texto roto en ${donde}: "${r.roto}"`);
+    if (r.ancho > 1) errores.push(`${donde} se sale ${r.ancho} px de la pantalla`);
+  };
+  const mundoListo = () => p.waitForFunction(() => !document.querySelector('#genload:not(.out)'), null, { timeout: 90000 });
+  // resumen de lo que tiene el jugador, para comparar antes y después de guardar
+  const reino = () => p.evaluate(() => {
+    const me = state.player, U = {};
+    for (const a of state.armies) if (a.f === me) for (const k in a.u) U[k] = (U[k] || 0) + a.u[k];
+    return { gid: state.gid, reino: me, semilla: state.seed, hora: Math.round(state.time * 100) / 100, provincias: owned(me).map(q => q.id).join(), ciudades: owned(me).filter(isCity).map(q => q.id).join(), tropas: JSON.stringify(U, Object.keys(U).sort()) };
+  });
+  // las obras y tropas en cola tardan horas de juego: se dejan por terminar y el reloj del juego hace el resto
+  const terminarCola = async id => {
+    await p.evaluate(i => { for (const q of P(i).queue) q.left = Math.min(q.left, 0.5); }, id);
+    await tocar('#speed button[data-s="12"]');
+    await p.waitForFunction(i => !P(i).queue.length, id);
+    await tocar('#speed button[data-s="0"]');
+  };
+
+  let paso = '', t0 = 0;
+  const pasos = {
+    'abrir el menú': async () => {
+      await p.goto(url + '/', { timeout: 60000 });
+      await p.waitForSelector('#startBtn', { timeout: 60000 });
+      exigir(await p.evaluate(() => !!window.ONLINE), 'no arrancó la parte online (cuentas, nube, ranking)');
+      await revisar('el menú'); await foto('1-menu');
+    },
+    'empezar una partida': async () => {
+      await tocar('#startBtn'); await tocar('.ngmode[data-m="camp"]'); await tocar('#modeNext');
+      await tocar('.fac[data-f="aldric"]'); await revisar('la elección de facción'); await tocar('#nextBtn');
+      await p.selectOption('#mapType', 'pangea'); await revisar('las opciones de partida');
+      // azar fijo desde acá: siempre el mismo mundo, para que un fallo se pueda repetir
+      await p.evaluate(() => { let s = 20261222; Math.random = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; });
+      await tocar('#goBtn');
+      await p.waitForSelector('.capopt', { timeout: 90000 }); await mundoListo();
+      await revisar('la elección de capital'); await foto('2-capital');
+      await tocar('.capopt'); await tocar('#tutNo');
+      await tocar('[data-om="ok"]'); // ventana del objetivo secreto
+      await p.waitForFunction(() => playing && document.getElementById('overlay').hidden);
+      await tocar('#speed button[data-s="0"]');
+      await revisar('el juego'); await foto('3-juego');
+    },
+    'tocar el mapa': async () => {
+      const q = await p.evaluate(() => {
+        // una provincia vecina sin ejércitos encima, para que el toque elija la provincia
+        const me = state.player, c = owned(me).find(q => q.capital), o = owned(me).filter(q => q !== c && !state.armies.some(a => a.at === q.id))[0] || owned(me).find(q => q !== c);
+        centerOn(o.x, o.y); selProv = -1; selArmy = -1; renderPanel();
+        return { id: o.id, x: camRel(o.x) * cam.z, y: (o.y - cam.y) * cam.z };
+      });
+      const caja = await p.locator('#map').boundingBox();
+      if (nombre === 'celular') await p.touchscreen.tap(caja.x + q.x, caja.y + q.y); else await p.mouse.click(caja.x + q.x, caja.y + q.y);
+      await p.waitForFunction(() => selProv >= 0 || selArmy >= 0, null, { timeout: 5000 }).catch(() => { throw new Error('el toque en el mapa no seleccionó nada'); });
+    },
+    'reclutar': async () => {
+      const cap = await p.evaluate(() => { const c = owned(state.player).find(q => q.capital); selProv = c.id; selArmy = -1; centerOn(c.x, c.y); renderPanel(); return c.id; });
+      const antes = await reino();
+      if (await p.locator('#sel [data-act="ctab"][data-t="rec"]').isVisible()) await tocar('#sel [data-act="ctab"][data-t="rec"]');
+      await tocar('#sel [data-act="rec"][data-t="lan"]');
+      exigir(await p.evaluate(i => P(i).queue.some(q => q.kind === 'unit' && q.t === 'lan'), cap), 'el lancero no entró en la cola');
+      await foto('4-reclutar'); await terminarCola(cap);
+      const n = r => JSON.parse(r.tropas).lan || 0, luego = await reino();
+      exigir(n(luego) === n(antes) + 1, `había ${n(antes)} lanceros y después de reclutar uno hay ${n(luego)}`);
+      await revisar('el panel de reclutar');
+    },
+    'fundar una ciudad': async () => {
+      // se le dan habitantes, recursos y las provincias que faltan (1 ciudad cada PROV_PER_CITY): juntarlos llevaría muchos días de juego
+      const id = await p.evaluate(() => {
+        const me = state.player;
+        while (!cityRoom(me)) {
+          const n = owned(me).flatMap(q => GEO.adj[q.id]).find(i => i < NL && P(i).owner === 'neutral' && !isCity(P(i)));
+          state.armies = state.armies.filter(a => a.at !== n); P(n).owner = me;
+        }
+        const v = owned(me).find(q => !isCity(q)); v.pop = CITY_POP + 1;
+        for (const k in state.factions[me].res) state.factions[me].res[k] = 2000;
+        selProv = v.id; selArmy = -1; centerOn(v.x, v.y); renderPanel(); return v.id;
+      });
+      if (await p.locator('#sel [data-act="ctab"][data-t="build"]').isVisible()) await tocar('#sel [data-act="ctab"][data-t="build"]');
+      await tocar('#sel [data-act="build"][data-k="ciudad"]');
+      exigir(await p.evaluate(i => queuedBuild(P(i), 'ciudad'), id), 'la ciudad no entró en la cola');
+      await terminarCola(id);
+      exigir(await p.evaluate(i => isCity(P(i)), id), 'terminó la obra y la provincia no es ciudad');
+      await revisar('el panel de la ciudad'); await foto('5-ciudad');
+    },
+    'guardar y volver a cargar': async () => {
+      const antes = await reino();
+      await tocar('#menuBtn'); await p.waitForSelector('#contBtn');
+      await p.reload({ timeout: 60000 });
+      await p.waitForSelector('#contBtn', { timeout: 60000 }); await revisar('el menú con partida guardada');
+      await tocar('#contBtn');
+      await p.waitForFunction(() => playing && document.getElementById('overlay').hidden, null, { timeout: 90000 }); await mundoListo();
+      await tocar('#speed button[data-s="0"]');
+      const luego = await reino();
+      for (const k in antes) if (k !== 'hora') exigir(antes[k] === luego[k], `al volver a cargar cambió "${k}": ${antes[k]} → ${luego[k]}`);
+      exigir(luego.hora >= antes.hora && luego.hora < antes.hora + 24, `el reloj pasó de ${antes.hora} h a ${luego.hora} h al volver a cargar`);
+      await revisar('la partida cargada'); await foto('6-cargada');
+    },
+  };
+
+  const lineas = [];
+  let ok = true;
+  try {
+    for (paso in pasos) {
+      t0 = Date.now(); await pasos[paso]();
+      if (errores.length) throw new Error('hubo errores');
+      lineas.push(`  ✓ ${paso} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+    }
+  } catch (e) {
+    ok = false;
+    lineas.push(`  ✗ ${paso}: ${e.message.split('\n').slice(0, 4).join('\n      ')}`);
+    for (const x of [...new Set(errores)].slice(0, 10)) lineas.push('      ' + x);
+    await foto('fallo').then(() => lineas.push(`      captura: pruebas/capturas/${nombre}-fallo.jpg`), () => { });
+  }
+  await ctx.close();
+  console.log(`${ok ? 'BIEN' : 'FALLÓ'} · ${nombre}\n${lineas.join('\n')}`);
+  return ok;
+}
+
+(async () => {
+  const pedidas = process.argv.slice(2), cuales = pedidas.length ? pedidas : Object.keys(PANTALLAS);
+  const mal = cuales.filter(c => !PANTALLAS[c]);
+  if (mal.length) { console.error(`No conozco "${mal.join(', ')}". Opciones: ${Object.keys(PANTALLAS).join(', ')}`); process.exit(2); }
+  if (!fs.existsSync(SUPABASE)) { console.error('Falta instalar: cd pruebas && npm ci'); process.exit(2); }
+  fs.rmSync(CAPTURAS, { recursive: true, force: true }); fs.mkdirSync(CAPTURAS, { recursive: true });
+  const s = await servidor(), nav = await chromium.launch(), url = `http://127.0.0.1:${s.address().port}`;
+  const r = await Promise.all(cuales.map(c => jugar(nav, c, url)));
+  await nav.close(); s.close();
+  process.exit(r.every(Boolean) ? 0 : 1);
+})().catch(e => { console.error(e); process.exit(1); });

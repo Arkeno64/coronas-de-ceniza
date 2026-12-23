@@ -1,0 +1,58 @@
+# Juega una partida corta (compu y celular) antes de publicar. Solo en cambios grandes (Emiliano 2026-12-22):
+# corre cuando el PR cambia MINIMO líneas o más del código del juego, o si le ponen la etiqueta "probar".
+# También se puede lanzar a mano desde Actions → Prueba del juego → Run workflow.
+name: Prueba del juego
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: pruebas-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+env:
+  MINIMO: 80
+jobs:
+  jugar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: ¿Es un cambio grande?
+        id: tam
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          ETIQUETA: ${{ contains(github.event.pull_request.labels.*.name, 'probar') }}
+        run: |
+          if [ -z "$PR" ] || [ "$ETIQUETA" = "true" ]; then echo "correr=si" >> "$GITHUB_OUTPUT"; exit 0; fi
+          N=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[] | select(.filename | test("^(index\\.html|i18n\\.js|casas\\.js|snd\\.js|sw\\.js)$")) | .changes' | awk '{s+=$1} END {print s+0}')
+          if [ "$N" -ge "$MINIMO" ]; then echo "correr=si" >> "$GITHUB_OUTPUT"; echo "Cambio grande: $N líneas del juego."
+          else echo "correr=no" >> "$GITHUB_OUTPUT"; echo "Cambio chico ($N líneas del juego, el mínimo es $MINIMO): no se prueba. Para probarlo igual, etiqueta \"probar\"." | tee -a "$GITHUB_STEP_SUMMARY"; fi
+      - if: steps.tam.outputs.correr == 'si'
+        uses: actions/checkout@v4
+      - if: steps.tam.outputs.correr == 'si'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar el navegador
+        if: steps.tam.outputs.correr == 'si'
+        working-directory: pruebas
+        run: npm ci && npm install --no-save playwright@1.63.0 && npx playwright install --with-deps --only-shell chromium
+      - name: Jugar una partida
+        if: steps.tam.outputs.correr == 'si'
+        working-directory: pruebas
+        run: |
+          set -o pipefail
+          node jugar.cjs | tee salida.txt || R=$?
+          { echo '```'; cat salida.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit ${R:-0}
+      - name: Guardar las capturas
+        if: always() && steps.tam.outputs.correr == 'si'
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas
+          path: pruebas/capturas/
+          retention-days: 7
+          if-no-files-found: ignore
