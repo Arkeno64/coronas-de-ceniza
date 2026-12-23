@@ -10559,6 +10559,8 @@ function showStart() {
     const ago = t => { const m = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 60000)); return m < 1 ? _t('recién') : m < 60 ? `${_t("hace ")}${m} min` : m < 1440 ? `${_t("hace ")}${Math.round(m / 60)} h` : `${_t("hace ")}${Math.round(m / 1440)} d`; };
     html += cloud.slice(0, 5).map(g => chip(' cloud', g.faction, fName(g.faction) + (g.sp === 'turns' ? _t(' (turnos)') : ''), `${_t("Nube")}${g.device_name ? ' · ' + g.device_name : ''}${_t(" · día ")}${Math.floor((g.game_time || 0) / 24) + 1} · ${ago(g.updated_at)}`, `data-cg="${esc(g.gid)}"`).replace('</button>', `${_t("<span class=\"mmdrop\" role=\"button\" tabindex=\"0\" title=\"Borrar esta partida de tu cuenta\" data-drop=\"")}${esc(g.gid)}">×</span></button>`)).join('');
     html += list.map(({ g, fac, myTurn }) => chip(myTurn ? ' turn' : '', fac, fName(fac), `${_t("Sala ")}${g.code}${g.status === 'over' ? '' : _t(" · turno ") + (g.turn + 1)} · ${g.status === 'over' ? _t('Ver el final') : myTurn ? _t('te toca') : _t('esperando')}`, `data-g="${esc(g.id)}"`).replace('</button>', window.MP.abandon && g.status !== 'over' ? xDrop('drop-mp', g.id) : '</button>')).join('');
+    const lv = !inMP && window.MP && window.MP.live && window.MP.live(), lu = window.ONLINE && window.ONLINE.user; // partida en vivo de la que saliste hace menos de un día
+    if (lv && (lv.uid || null) === (lu ? lu.id : null)) html = chip(' turn', lv.f, fName(lv.f), `${_t('En vivo')} · ${_t("Sala ")}${lv.code} · ${_t('volver a entrar')}`, `data-live="${esc(lv.code)}"`) + html;
     if (!html) return;
     box.innerHTML = `${_t("<h4>Tus partidas</h4><div class=\"mmgrow\">")}${html}</div>`; box.hidden = false;
     // × en cada partida (Emiliano 2026-12-09): primer toque pregunta, el segundo la abandona y la borra
@@ -10569,7 +10571,7 @@ function showStart() {
       b.remove(); if (!box.querySelector('.mmgame')) box.hidden = true;
       if (x.dataset.dropLocal || (saved && saved.gid === x.dataset.drop)) showStart(); // ya no hay «Continuar» para esa partida
     }));
-    box.querySelectorAll('.mmgame').forEach(b => b.addEventListener('click', () => { SND.play('click'); if (b.dataset.cg) { window.ONLINE.loadCloud(b.dataset.cg); return; } if (b.dataset.g === 'single') { const c = ov.querySelector('#contBtn'); if (c) c.click(); } else window.MP.resumeTurns(b.dataset.g); }));
+    box.querySelectorAll('.mmgame').forEach(b => b.addEventListener('click', () => { SND.play('click'); if (b.dataset.live) { window.MP.joinCode(b.dataset.live); return; } if (b.dataset.cg) { window.ONLINE.loadCloud(b.dataset.cg); return; } if (b.dataset.g === 'single') { const c = ov.querySelector('#contBtn'); if (c) c.click(); } else window.MP.resumeTurns(b.dataset.g); }));
   })();
   const on = (id, fn) => { const b = ov.querySelector('#' + id); if (b) b.addEventListener('click', () => { SND.play('click'); fn(); }); };
   on('mpBackBtn', () => { ov.hidden = true; renderAll(); });
@@ -10620,7 +10622,7 @@ function confirmAbandon(st, mp) {
   if (!st) return;
   const fname = F[st.player] ? F[st.player].name : _t('tu reino');
   const body = mp && window.MP.isHost
-    ? `${_t("<p class=\"lede\">Eres el anfitrión de esta partida en vivo con <b>")}${esc(fname)}${_t("</b>.</p><p>Si la abandonas, el mundo se detiene para todos los jugadores.</p>")}`
+    ? `${_t("<p class=\"lede\">Eres el anfitrión de esta partida en vivo con <b>")}${esc(fname)}${_t("</b>.</p><p>Otro jugador seguirá como anfitrión y una IA gobernará tu reino. No podrás volver a entrar.</p>")}`
     : mp
     ? `${_t("<p class=\"lede\">Vas a dejar la partida multijugador con <b>")}${esc(fname)}${_t("</b>.</p><p>Una IA seguirá gobernando tu reino para que los demás puedan terminar la partida, y ya no aparecerá en «Tus partidas». No podrás volver a entrar.</p>")}`
     : `${_t("<p class=\"lede\">Vas a abandonar tu partida con <b>")}${esc(fname)}</b> (${esc(clockStr(st.time))}${_t(").</p><p>Se borra de este dispositivo y de tu cuenta, así que no podrás continuarla desde ningún lado. Esto no se puede deshacer.</p>")}`;
@@ -11340,6 +11342,73 @@ Object.assign(UNITIMG,{"aldric-amo": "data:image/webp;base64,UklGRlCDAABXRUJQVlA
 // En vivo: salas con código por Supabase Realtime. La compu del anfitrión simula el mundo y manda el estado;
 // los demás mandan sus órdenes. Por turnos (estilo Dominating 12): la partida vive en la base de datos;
 // cada turno son 12 horas de juego (las partidas creadas antes siguen con 6). Consecutivo: juega uno por vez. Simultáneo: todos dan órdenes y el turno se resuelve junto.
+// ---------- Textos de una partida compartida, cada uno en su idioma (Emiliano 2026-12-23) ----------
+// La crónica y los nombres se escriben en el idioma de quien simula. Al mandar el mundo, cada texto se separa en los trozos de _t que lo formaron
+// (window._tSeen: resultado → texto en español) y los nombres de provincias y reinos; quien lo recibe lo vuelve a armar en su idioma.
+// Lo que no se reconoce viaja tal cual. Un texto separado es \u0001 + JSON de [literal | [forma, clave] | ['p', provincia] | ['f', reino]].
+const PORT = (() => {
+  const MARK = '\u0001', src = new Map(), isL = c => !!c && /\p{L}/u.test(c), low = s => s.toLowerCase();
+  const up1 = s => s.charAt(0).toUpperCase() + s.slice(1), lo1 = s => s.charAt(0).toLowerCase() + s.slice(1);
+  const FORM = [s => s, low, up1, lo1];
+  let idx = new Map(), done = 0, names = null;
+  const add = (m, r, v) => { const k = low(r.slice(0, 2)); let a = m.get(k); if (!a) m.set(k, a = []); a.push([r, v]); };
+  function fresh() { // trozos nuevos desde la última vez y nombres propios del momento
+    const S = window._tSeen; if (S && S.size > done) { let i = 0; for (const r of S.keys()) if (i++ >= done && r.length > 1) add(idx, open(r), r); done = S.size; }
+    names = new Map(); const nm = (n, v) => { if (typeof n === 'string' && n.length > 1) add(names, open(n), v); };
+    for (const f in F) nm(F[f].name, ['f', f]);
+    for (const p of state.provs) if (!p.rn) nm(p.name, ['p', p.id]);
+    for (const f in state.humans || {}) nm(state.humans[f].name, 0);
+  }
+  // forma en que el trozo r aparece en t desde i: igual, todo en minúscula, o con la primera letra cambiada
+  function form(t, i, r) {
+    if (isL(r[0]) && isL(t[i - 1])) return -1;
+    if (isL(r[r.length - 1]) && isL(t[i + r.length]) && (r.length < 6 || isL(r[0]))) return -1;
+    const s = t.substr(i, r.length); if (s === r) return 0; if (low(s) !== low(r)) return -1;
+    return s === low(r) ? 1 : s === up1(r) ? 2 : s === lo1(r) ? 3 : -1;
+  }
+  // el español junta «de el» en «del» y «a el» en «al»: se comparan separados
+  const open = s => LANG === 'es' ? s.replace(/(?<!\p{L})([Dd]e|[Aa])l(?!\p{L})/gu, '$1 el') : s;
+  function split(t0) { // el reparto que deja menos letras sin reconocer y, a igualdad, menos trozos
+    const t = open(t0), N = t.length, cost = new Float64Array(N + 1), step = new Array(N);
+    for (let i = N - 1; i >= 0; i--) {
+      let c = cost[i + 1] + (isL(t[i]) ? 3 : 0.3), st = null; const k = low(t.substr(i, 2)), lit = c;
+      for (const [r, v] of names.get(k) || []) if (form(t, i, r) === 0) { const x = cost[i + r.length] + 0.9; if (x < c) { c = x; st = [r.length, v, r]; } }
+      for (const [r, key] of idx.get(k) || []) { if (r[2] !== undefined && low(r[2]) !== low(t[i + 2] || '')) continue; const fm = form(t, i, r); if (fm < 0) continue; const x = cost[i + r.length] + 1 + (fm ? 0.1 : 0); if (x < c) { c = x; st = [r.length, [fm, window._tSeen.get(key)], r]; } }
+      cost[i] = c; step[i] = st;
+    }
+    const out = []; let lit = '', hit = false;
+    for (let i = 0; i < N;) { const s = step[i]; if (!s) lit += t[i++]; else { if (s[1]) { if (lit) out.push(lit); lit = ''; out.push(s[1]); hit = true; } else lit += s[2]; i += s[0]; } }
+    if (lit) out.push(lit); return hit ? MARK + JSON.stringify(out) : t0;
+  }
+  function enc(t) {
+    if (typeof t !== 'string' || t.length < 2 || t[0] === MARK) return t;
+    let r = src.get(t); if (r !== undefined) return r;
+    if (!names) fresh();
+    r = split(t); keep(t, r); return r;
+  }
+  function keep(t, r) { if (src.size > 6000) { let n = 3000; for (const k of src.keys()) { src.delete(k); if (!--n) break; } } src.set(t, r); }
+  function dec(t) {
+    if (typeof t !== 'string' || t[0] !== MARK) return t;
+    let s; try { s = JSON.parse(t.slice(1)).map(x => typeof x === 'string' ? x : x[0] === 'p' ? (SEEDS[x[1]] || [''])[0] : x[0] === 'f' ? fName(x[1]) : (FORM[x[0]] || FORM[0])(_t(x[1]))).join(''); } catch (e) { return ''; }
+    if (LANG === 'es') s = s.replace(/(^|\s)de el /g, '$1del ').replace(/(^|\s)a el /g, '$1al ');
+    keep(s, t); return s;
+  }
+  const KEEP = { name: 1, gen: 1, f: 1, by: 1, ruler: 1, killed: 1 }; // nombres de personas y claves de reinos: se comparan, no se traducen
+  function deep(o, fn) { for (const k in o) { const v = o[k]; if (KEEP[k]) { if (k === 'ruler' && v && typeof v === 'object') deep(v, fn); continue; } if (typeof v === 'string') { if (k === 'rel' || !/^[a-z]+$/.test(v)) o[k] = fn(v); } else if (v && typeof v === 'object') deep(v, fn); } }
+  function each(st, fn) { // todos los textos guardados en un mundo
+    const on = (l, ...ks) => { for (const x of l || []) for (const k of ks) if (x && x[k]) x[k] = fn(x[k]); };
+    on(st.log, 'text'); on(st.battles, 'name', 'story'); on(st.armies, 'name');
+    for (const f in st.saga || {}) on(st.saga[f], 'text');
+    const sm = st.cnt && st.cnt.sm; for (const f in sm || {}) on(sm[f], 'name', 'story');
+    if (st.over && st.over.why) st.over.why = fn(st.over.why);
+    if (st.regs && st.regs.names) st.regs.names = st.regs.names.map(n => fn(n));
+    if (st.chars) deep(st.chars, fn);
+    for (const p of st.provs || []) if (Array.isArray(p)) { if (p[21]) p[21] = fn(p[21]); if (p[16]) p[16] = fn(p[16]); } else { if (fn === dec && !p.rn && SEEDS[p.id] && SEEDS[p.id][0]) p.name = SEEDS[p.id][0]; if (p.autoWhy) p.autoWhy = fn(p.autoWhy); if (p.rn && p.name) p.name = fn(p.name); }
+    return st;
+  }
+  return { out: o => { names = null; return each(o, enc); }, in: o => each(o, dec), str: t => { names = null; return enc(t); } };
+})();
+
 const MP = (() => {
   if (!window.ONLINE) return null;
   const O = window.ONLINE, $ = s => document.querySelector(s), E = s => O.escH(s);
@@ -11356,14 +11425,18 @@ const MP = (() => {
   let snapBusy = false, snapN = 0, snapSeen = 0;
   function sendSnap() {
     const o = packSnap(state), c = ch, all = room ? Object.values(room.people) : [];
-    if (!ZIP || !all.every(p => p.z)) { c.send({ type: 'broadcast', event: 'snap', payload: o }); return; }
+    const ep = game.ep;
+    if (!ZIP || !all.every(p => p.z)) { c.send({ type: 'broadcast', event: 'snap', payload: { ep, h: myId, o } }); return; }
     if (snapBusy) return; snapBusy = true; const n = ++snapN;
-    zip(o).then(z => { if (ch === c) c.send({ type: 'broadcast', event: 'snap', payload: { n, z } }); }).catch(() => { }).then(() => { snapBusy = false; });
+    zip(o).then(z => { if (ch === c) c.send({ type: 'broadcast', event: 'snap', payload: { ep, h: myId, n, z } }); }).catch(() => { }).then(() => { snapBusy = false; });
   }
   function gotSnap(p) {
-    const g = game; if (!g || !g.live || g.host) return;
-    if (!p.z) { applySnap(p); return; }
-    unzip(p.z).then(o => { if (game === g && p.n > snapSeen) { snapSeen = p.n; applySnap(o); } }).catch(e => console.error(e));
+    const g = game; if (!g || !g.live) return; const ep = p.ep || 0;
+    if (ep < g.ep || (g.host && (ep === g.ep && p.h > myId))) return; // un anfitrión viejo que volvió: se entera por mis fotos
+    if (g.host) stepDown(p.h);
+    if (ep > g.ep || room.hostId !== p.h) { g.ep = ep; room.hostId = p.h; snapSeen = 0; }
+    if (!p.z) { applySnap(p.o); return; }
+    unzip(p.z).then(o => { if (game === g && !g.host && ep === g.ep && p.n > snapSeen) { snapSeen = p.n; applySnap(o); } }).catch(e => console.error(e));
   }
   const me = () => ({ id: myId, name: (O.user ? O.nick() : guestName()) || _t('Jugador'), uid: O.user ? O.user.id : null, ava: O.profile ? O.profile.avatar : 'yelmo', bg: O.profile ? O.profile.avatar_bg : null, z: ZIP, um: !!(O.has && O.has('reino:umbral')), pb: myPueblos(), eq: O.eq || null, co: !!O.corona });
   const canUmbral = id => id === myId ? facOk('umbral') : !!(room && room.people[id] && room.people[id].um);
@@ -11458,27 +11531,28 @@ const MP = (() => {
 
   // ---------- Sala (presencia en vivo) ----------
   // el invitado conserva su id en la pestaña: si recarga la página en medio de una partida en vivo, vuelve a su reino
-  const pid = () => { if (O.user) return O.user.id; let g = null; try { g = sessionStorage.getItem('vm_mpid'); if (!g) { g = 'g' + Math.random().toString(36).slice(2, 10); sessionStorage.setItem('vm_mpid', g); } } catch (e) { } return g || 'g' + Math.random().toString(36).slice(2, 10); };
+  const pid = code => { if (O.user) return O.user.id; const r = readLive(code); if (r && code && !r.uid) return r.id; let g = null; try { g = sessionStorage.getItem('vm_mpid'); if (!g) { g = 'g' + Math.random().toString(36).slice(2, 10); sessionStorage.setItem('vm_mpid', g); } } catch (e) { } return g || 'g' + Math.random().toString(36).slice(2, 10); };
   function openRoom(code, host, setup) {
     leave(true);
-    myId = myId || pid();
+    myId = myId || pid(code);
     room = { code, host, hostId: host ? myId : null, setup: setup || null, picks: {}, people: {} };
     if (host) room.picks[myId] = { fac: 'aldric', team: 'A' };
     ch = sb().channel('coronas-' + code, { config: { broadcast: { self: false }, presence: { key: myId } } });
     ch.on('presence', { event: 'sync' }, onPresence);
-    ch.on('broadcast', { event: 'lobby' }, ({ payload }) => { if (room && !room.host) { room.setup = payload.setup; room.picks = payload.picks; room.hostId = payload.hostId; paintRoom(); } });
+    ch.on('broadcast', { event: 'lobby' }, ({ payload }) => { if (room && !room.host && !game) { room.setup = payload.setup; room.picks = payload.picks; room.hostId = payload.hostId; paintRoom(); } });
     ch.on('broadcast', { event: 'pick' }, ({ payload }) => { if (room && room.host) { setPick(payload.id, payload.fac, payload.team, payload.pb); } });
-    ch.on('broadcast', { event: 'hello' }, ({ payload }) => { if (room && room.host && !rejoin(payload && payload.id)) pushLobby(); });
+    ch.on('broadcast', { event: 'hello' }, ({ payload }) => { if (!room || !room.host) return; if (!game) pushLobby(); else if (payload && payload.id && !rejoin(payload.id)) ch.send({ type: 'broadcast', event: 'started', payload: { to: payload.id } }); });
+    ch.on('broadcast', { event: 'started' }, ({ payload }) => { if (room && !game && payload.to === myId) showMenu(_t('Esa partida ya empezó: no se puede entrar.')); });
     ch.on('broadcast', { event: 'start' }, ({ payload }) => { if (room && !room.host && !game && (!payload.to || payload.to === myId)) startFromLobby(payload); });
     ch.on('broadcast', { event: 'snap' }, ({ payload }) => { gotSnap(payload); });
     ch.on('broadcast', { event: 'cmd' }, ({ payload }) => { if (game && game.live && game.host) hostCmd(payload); });
     ch.on('broadcast', { event: 'turn' }, () => { if (game && game.turns) pollAcc = 99; });
     ch.on('broadcast', { event: 'quit' }, ({ payload }) => { if (game && game.live && game.host) hostQuit(payload); });
-    ch.on('broadcast', { event: 'bye' }, ({ payload }) => { if (game && game.live && !game.host && payload.host) hostGone(); });
+    ch.on('broadcast', { event: 'bye' }, ({ payload }) => { if (game && game.live && !game.host && payload.host && (payload.ep || 0) >= game.ep) { if (payload.quit) game.quitF = payload.quit; hostGone(true); } });
     ch.subscribe(async st => {
       if (st !== 'SUBSCRIBED') return;
       await ch.track({ ...me(), host: !!host, t: Date.now() });
-      if (host) pushLobby(); else ch.send({ type: 'broadcast', event: 'hello', payload: { id: myId } });
+      if (host) pushLobby(); else { ch.send({ type: 'broadcast', event: 'hello', payload: { id: myId } }); if (!game) waitHost(); }
     });
     paintRoom();
   }
@@ -11488,10 +11562,10 @@ const MP = (() => {
     for (const k in st) { const p = st[k][0]; if (p) people[k] = p; }
     if (room) {
       room.people = people;
-      if (room.host) { for (const id in room.picks) if (!people[id] && id !== myId) delete room.picks[id]; for (const id in people) if (!room.picks[id] && Object.keys(room.picks).length < roomMax()) autoPick(id); pushLobby(); }
+      if (room.host && !game) { for (const id in room.picks) if (!people[id] && id !== myId) delete room.picks[id]; for (const id in people) if (!room.picks[id] && Object.keys(room.picks).length < roomMax()) autoPick(id); pushLobby(); }
       if (!game) paintRoom();
     }
-    if (game && game.live && !game.host && room && room.hostId && !people[room.hostId]) hostGone();
+    if (game && game.live && !game.host && room && room.hostId && !people[room.hostId]) hostGone(false);
     if (game) paintBar();
   }
   function autoPick(id) {
@@ -11567,28 +11641,70 @@ const MP = (() => {
   // en vivo: si un jugador de la partida recargó la página, el anfitrión le vuelve a mandar cómo empezó y la próxima foto del mundo lo pone al día
   function rejoin(id) {
     if (!id || !game || !game.live || !state.humans || !Object.values(state.humans).some(h => h.pid === id)) return false;
-    ch.send({ type: 'broadcast', event: 'start', payload: { type: 'live', to: id, seed: state.seed, humans: state.humans, opt: room.setup.opt, hostId: myId } });
+    ch.send({ type: 'broadcast', event: 'start', payload: { type: 'live', to: id, seed: state.seed, humans: state.humans, opt: room.setup.opt, setup: room.setup, hostId: myId, ep: game.ep } });
     return true;
   }
   async function startFromLobby(p) {
     if (p.type === 'turns') { await resumeTurns(p.id); return; }
-    if (p.to && p.hostId) room.hostId = p.hostId;
+    if (p.to) { room.hostId = p.hostId; room.setup = p.setup; }
     if (p.seed !== WSEED) await new Promise(r => rebuildWorld(p.seed, r));
     const myFac = Object.keys(p.humans).find(f => p.humans[f].pid === myId);
     newGameMP(p.humans, p.opt, myFac); if (p.to) state.capWait = []; // si todavía falta elegir capital, lo dice la próxima foto
-    beginLive(false);
+    beginLive(false); game.ep = p.ep || 0;
+  }
+
+  // ---------- Relevo del anfitrión (Emiliano 2026-12-23) ----------
+  // Todos los jugadores tienen el mundo completo de hace un segundo. Si el anfitrión se va, sigue simulando otro: el primero de la lista que
+  // esté conectado; si tampoco contesta, el siguiente. ep cuenta los relevos: manda la foto del ep más alto, así nunca quedan dos anfitriones.
+  const heirs = H => Object.values(H || {}).map(h => h.pid).filter(id => id && (id === myId || room.people[id])).sort();
+  function takeOver() {
+    const g = game; g.host = true; g.gone = 0; g.ep++; g.capAt = state.capWait && state.capWait.length ? Date.now() : 0; state.speed = g.capAt ? 0 : g.spd ?? 1; snapAcc = 1;
+    const old = room.hostId; room.host = true; room.hostId = myId;
+    if (g.quitF) { hostQuit({ f: g.quitF }); g.quitF = null; }
+    toast(_t('El anfitrión salió: ahora diriges tú la partida y el mundo sigue.'), 'me'); renderAll(); paintBar();
+    for (const id of heirs(state.humans)) if (id !== myId) rejoin(id); // por si alguien esperaba en la sala
+    return old;
+  }
+  function stepDown(id) { game.host = false; game.gone = 0; room.host = false; room.hostId = id; snapSeen = 0; paintBar(); }
+  // copia local de la partida en vivo: si se van todos, el primero que vuelve la retoma desde acá
+  const LIVEK = 'vm_live'; let liveAt = 0;
+  const readLive = code => { try { const r = JSON.parse(localStorage.getItem(LIVEK)); return r && Date.now() - r.at < 864e5 && (!code || r.code === code) ? r : null; } catch (e) { return null; } };
+  const dropLive = () => { try { localStorage.removeItem(LIVEK); } catch (e) { } };
+  function saveLive() {
+    if (!game || !game.live || !room || !room.setup || state.over || (state.capWait && state.capWait.length)) return; liveAt = Date.now();
+    try { localStorage.setItem(LIVEK, JSON.stringify({ code: room.code, at: liveAt, ep: game.ep, id: myId, uid: O.user ? O.user.id : null, f: state.player, day: Math.floor(state.time / 24) + 1, spd: state.speed || game.spd || 1, setup: room.setup, seed: state.seed, st: packSnap(state) })); } catch (e) { }
+  }
+  let waitTimer = null;
+  function waitHost() { // nadie contesta en la sala: si tengo la copia, la retomo (de a uno, en orden)
+    clearTimeout(waitTimer); const r = readLive(room.code); if (!r || r.id !== myId) return;
+    waitTimer = setTimeout(async () => {
+      const mine = room; if (!room || room.code !== r.code || room.setup || game) return;
+      const n = heirs(r.st.humans).indexOf(myId); if (n < 0) return;
+      if (n) { waitTimer = setTimeout(() => { if (room === mine && !room.setup && !game) resumeLive(r); }, n * 15000); return; }
+      resumeLive(r);
+    }, 6000);
+  }
+  async function resumeLive(r) {
+    const mine = room; if (r.seed !== WSEED) await new Promise(ok => rebuildWorld(r.seed, ok));
+    if (room !== mine || game) return; // mientras tanto contestó otro
+    room.setup = r.setup; room.host = true; room.hostId = myId;
+    newGameMP(r.st.humans, r.setup.opt, r.f); beginLive(true); unpackInto(r.st);
+    game.ep = r.ep + 1; game.capAt = 0; state.speed = r.spd;
+    document.getElementById('overlay').hidden = true; tintDirty = true; camHome(); renderAll(); updateFog(true); paintBar();
+    toast(_t('Retomaste la partida en vivo donde había quedado.'), 'me');
+    for (const id of heirs(state.humans)) if (id !== myId) rejoin(id);
   }
 
   // ---------- En vivo ----------
   function beginLive(host) {
-    game = { live: true, host, capAt: Date.now() }; snapSeen = 0;
-    if (!host) try { history.replaceState(null, '', location.pathname + '?sala=' + encodeURIComponent(room.code)); } catch (e) { } // al recargar vuelve solo a la partida
+    game = { live: true, host, capAt: Date.now(), ep: 0, gone: 0 }; snapSeen = 0; liveAt = Date.now(); clearTimeout(waitTimer);
+    try { history.replaceState(null, '', location.pathname + '?sala=' + encodeURIComponent(room.code)); } catch (e) { } // al recargar vuelve solo a la partida
     state.speed = 0; playing = true; selArmy = -1; selGroup = []; tintDirty = true; lastLogLen = -1; VIS = null; visKey = '';
     NET = {
-      role: host ? 'host' : 'client', noSim: !host,
+      get role() { return game && game.host ? 'host' : 'client'; }, get noSim() { return !(game && game.host); },
       blocked: c => null,
-      onCmd: (c, r) => { if (!host) ch.send({ type: 'broadcast', event: 'cmd', payload: { f: state.player, c } }); },
-      speedOk: () => host,
+      onCmd: (c, r) => { if (!game.host) ch.send({ type: 'broadcast', event: 'cmd', payload: { f: state.player, c } }); },
+      speedOk: () => !!(game && game.host),
       tick, leave: () => leave(false), onEnd: () => { },
     };
     capPickMP();
@@ -11604,8 +11720,8 @@ const MP = (() => {
   const canQuit = () => !!game && (game.turns || game.live);
   async function abandon(id) {
     if (!id && game && game.live) {
-      if (!game.host && ch) ch.send({ type: 'broadcast', event: 'quit', payload: { f: state.player } });
-      leave(false); return true;
+      if (!game.host && ch) ch.send({ type: 'broadcast', event: 'quit', payload: { f: state.player } }); else game.quitF = state.player; // el anfitrión lo avisa al despedirse
+      dropLive(); leave(false); return true;
     }
     id = id || (game && game.turns && game.id); if (!id || !O.user) return false;
     for (let tries = 0; tries < 3; tries++) {
@@ -11616,7 +11732,7 @@ const MP = (() => {
       const players = { ...row.players, [myFac]: { ...row.players[myFac], left: true } };
       const st = JSON.parse(JSON.stringify(row.state)); if (st.humans) delete st.humans[myFac];
       const name = row.players[myFac].name || _t('Un jugador');
-      if (Array.isArray(st.log)) { st.logN = (st.logN || 0) + 1; st.log.push({ t: st.time, text: `${name}${_t(" abandonó la partida: la IA toma ")}${F[myFac].name}.`, cls: '', n: st.logN }); }
+      if (Array.isArray(st.log)) { st.logN = (st.logN || 0) + 1; st.log.push({ t: st.time, text: PORT.str(`${name}${_t(" abandonó la partida: la IA toma ")}${fName(myFac)}.`), cls: '', n: st.logN }); }
       const nr = { ...row, players, state: st }, alive = aliveOrder(nr);
       const upd = { players, state: st, updated_at: new Date().toISOString() };
       if (row.opt.turns.order === 'cons' && row.active === myFac) { const all = Object.keys(row.players), i = all.indexOf(myFac); upd.active = all.slice(i + 1).concat(all.slice(0, i)).find(f => alive.includes(f)) || null; upd.deadline = new Date(Date.now() + TURN_LEN[row.opt.turns.len] * 1000).toISOString(); }
@@ -11656,25 +11772,33 @@ const MP = (() => {
       } else if (game.capAt) { game.capAt = 0; state.speed = 1; addLog(_t('Todos eligieron su capital. ¡Comienza la partida!'), 'good'); }
       snapAcc += dt; if (snapAcc >= 1) { snapAcc = 0; sendSnap(); }
     }
+    if (game.live && !game.host && game.gone && !state.over) { // sin anfitrión: me toca según mi lugar en la lista
+      const n = heirs(state.humans).indexOf(myId); if (n >= 0 && Date.now() - game.gone > n * 6000 && Date.now() - lastSnapAt > 2500) takeOver();
+    }
+    if (game.live && Date.now() - liveAt > 10000) saveLive();
+    if (game.live && state.over) dropLive();
     if (game.turns) turnTick(dt);
     barAcc += dt; if (barAcc > 1) { barAcc = 0; paintBar(); }
   }
-  function hostGone() {
-    if (!game || game.gone) return; game.gone = true; state.speed = 0;
-    toast(_t('El anfitrión salió de la partida. El mundo queda en pausa.'), 'bad'); paintBar();
+  // bye: se despidió (relevo inmediato); si solo se cortó, se le dan 4 segundos para volver
+  function hostGone(bye) {
+    if (!game || state.over || (game.gone && !bye)) return; if (!game.gone) game.spd = state.speed; game.gone = Date.now() + (bye ? 0 : 4000); state.speed = 0;
+    if (bye) lastSnapAt = 0;
+    toast(_t('El anfitrión salió. Otro jugador toma su lugar…'), 'bad'); paintBar();
   }
 
   // ---------- Empaquetar el estado ----------
   const R3 = (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1000) / 1000 : v;
   function packSnap(st) {
     const o = { ...st }; delete o.seen;
-    o.provs = st.provs.map(p => [p.owner, p.capital ? 1 : 0, p.city ? 1 : 0, p.b, p.queue, p.siege, p.battle, p.pop, p.auto ? 1 : 0, p.trait, p.terrain, p.ash ?? 0, p.ter0, p.dmg || 0, p.conq || 0, p.snow || 0, p.rn ? p.name : 0, p.gar ?? null, p.wallDmg || 0, p.breach ? 1 : 0, p.autoF || 0, p.auto && p.autoWhy || 0]); // terreno y ceniza viva al final (los clientes viejos los ignoran); luego edificios dañados y elección de conquista
+    o.provs = st.provs.map(p => [p.owner, p.capital ? 1 : 0, p.city ? 1 : 0, p.b, p.queue, p.siege, p.battle, p.pop, p.auto ? 1 : 0, p.trait, p.terrain, p.ash ?? 0, p.ter0, p.dmg || 0, p.conq || 0, p.snow || 0, p.rn ? p.name : 0, p.gar ?? null, p.wallDmg || 0, p.breach ? 1 : 0, p.autoF || 0, p.auto && p.autoWhy || 0, p.roadAt || 0, p.umbRaid || 0]); // terreno y ceniza viva al final (los clientes viejos los ignoran); luego edificios dañados y elección de conquista
     o.log = st.log.slice(-40);
-    return JSON.parse(JSON.stringify(o, R3));
+    return PORT.out(JSON.parse(JSON.stringify(o, R3)));
   }
   function unpackInto(o) {
+    PORT.in(o);
     const provs = state.provs, seen = state.seen || {}, myFac = state.player, oldLog = state.log || [];
-    o.provs.forEach((a, i) => { const p = provs[i]; [p.owner, p.capital, p.city, p.b, p.queue, p.siege, p.battle, p.pop, p.auto, p.trait] = a; p.capital = !!p.capital; p.city = !!p.city; p.auto = !!p.auto; if (a.length > 10) { p.terrain = a[10]; p.ash = a[11]; if (a[12]) p.ter0 = a[12]; } if (a.length > 13) { if (a[13]) p.dmg = a[13]; else delete p.dmg; if (a[14]) p.conq = a[14]; else delete p.conq; } if (a.length > 15) p.snow = a[15]; if (a[16]) { p.name = a[16]; p.rn = 1; } if (a.length > 17) { if (a[17] == null) delete p.gar; else p.gar = a[17]; p.wallDmg = a[18]; p.breach = !!a[19]; if (a[20]) p.autoF = a[20]; else delete p.autoF; if (a[21]) p.autoWhy = a[21]; else delete p.autoWhy; } });
+    o.provs.forEach((a, i) => { const p = provs[i]; [p.owner, p.capital, p.city, p.b, p.queue, p.siege, p.battle, p.pop, p.auto, p.trait] = a; p.capital = !!p.capital; p.city = !!p.city; p.auto = !!p.auto; if (a.length > 10) { p.terrain = a[10]; p.ash = a[11]; if (a[12]) p.ter0 = a[12]; } if (a.length > 13) { if (a[13]) p.dmg = a[13]; else delete p.dmg; if (a[14]) p.conq = a[14]; else delete p.conq; } if (a.length > 15) p.snow = a[15]; if (a[16]) { p.name = a[16]; p.rn = 1; } if (a.length > 17) { if (a[17] == null) delete p.gar; else p.gar = a[17]; p.wallDmg = a[18]; p.breach = !!a[19]; if (a[20]) p.autoF = a[20]; else delete p.autoF; if (a[21]) p.autoWhy = a[21]; else delete p.autoWhy; if (a[22]) p.roadAt = a[22]; else delete p.roadAt; if (a[23]) p.umbRaid = a[23]; else delete p.umbRaid; } });
     const ns = { ...o, provs, seen: { ...seen, ...(o.seen || {}) } };
     const byN = new Map(); for (const l of oldLog) if (l.n) byN.set(l.n, l); for (const l of o.log) byN.set(l.n, l);
     ns.log = [...byN.values()].sort((a, b) => a.n - b.n).slice(-300);
@@ -11682,15 +11806,15 @@ const MP = (() => {
   }
   function applySnap(o) {
     const before = tintSig(); // dueños, murallas y ceniza viva
-    unpackInto(o); lastSnapAt = Date.now(); if (game) game.gone = false;
+    unpackInto(o); lastSnapAt = Date.now(); if (game) game.gone = 0;
     if (tintSig() !== before) tintDirty = true;
     // una foto sacada justo antes de que llegara mi elección no vuelve a abrir la pantalla; si el anfitrión eligió por mí (90 s), se cierra
     const ov = document.getElementById('overlay'), falta = !!(state.capWait && state.capWait.includes(state.player));
     if (falta && ov.hidden && Date.now() - (game && game.capMine || 0) > 5000) capPickMP();
     else if (!falta && !ov.hidden && ov.querySelector('.capopt')) { ov.hidden = true; renderAll(); updateFog(true); }
   }
-  const packFull = st => JSON.parse(JSON.stringify({ ...st, player: null }, R3));
-  function loadFull(o, myFac) { o.player = myFac; o.seen = o.seen || {}; state = o; tintDirty = true; lastLogLen = -1; }
+  const packFull = st => PORT.out(JSON.parse(JSON.stringify({ ...st, player: null }, R3)));
+  function loadFull(o, myFac) { o = PORT.in(JSON.parse(JSON.stringify(o))); /* copia: si no, tus órdenes quedaban también en la fila y al resolver el turno se aplicaban dos veces */ o.player = myFac; o.seen = o.seen || {}; o.speed = 0; /* el reloj solo lo mueve quien resuelve el turno */ state = o; tintDirty = true; lastLogLen = -1; }
 
   // ---------- Por turnos ----------
   async function fetchGame(id) { const { data, error } = await sb().from('mp_games').select('*').eq('id', id).single(); if (error) throw error; return data; }
@@ -11718,7 +11842,7 @@ const MP = (() => {
     const cap = owned(myFac).find(p => p.capital); if (cap) { selProv = cap.id; centerOn(cap.x, cap.y); }
   }
   function openRoomQuiet(code) {
-    myId = myId || pid();
+    myId = myId || pid(null);
     room = { code, host: false, picks: {}, people: {} };
     ch = sb().channel('coronas-' + code, { config: { broadcast: { self: false }, presence: { key: myId } } });
     ch.on('broadcast', { event: 'turn' }, () => { pollAcc = 99; });
@@ -11767,7 +11891,7 @@ const MP = (() => {
     await refresh(true);
   }
   const aliveOrder = r => Object.keys(r.players).filter(f => !g_left(r, f) && r.state.factions[f] && r.state.factions[f].alive);
-  function loadSim(o) { o.player = game.myFac; state = o; }
+  function loadSim(o) { PORT.in(o); o.player = game.myFac; state = o; }
   function autoCaps(only) { for (const f of (state.capWait || []).slice()) if (!only || f === only) { const o = capOptions(f)[0]; runCmd(f, { k: 'cap', p: o.p.id, tag: o.tag }); } }
   function simulate() { const n = Math.round(turnH() / STEP); for (let i = 0; i < n && !state.over; i++) { stepSim(false, true); } }
   // simultáneo: cuando todos cerraron o se acabó el tiempo, cualquiera resuelve el turno (gana el primero que guarda)
@@ -11823,7 +11947,7 @@ const MP = (() => {
     const H = state.humans || {}, ppl = room ? room.people : {};
     const dots = Object.keys(H).map(f => { const h = H[f], on = h.pid ? !!ppl[h.pid] : Object.values(ppl).some(p => p.uid && p.uid === h.uid); const done = game.turns && (game.row.opt.turns.order === 'same' ? game.orders[f] && game.orders[f].done : game.row.active === f); return `<span class="mpdot${on ? ' on' : ''}${done ? ' done' : ''}${f === state.player ? ' me' : ''}" title="${E(h.name)} · ${E(F[f].name)}${on ? _t(' · conectado') : ''}" style="--fc:${rgb(f)}">${E((h.name || '?').slice(0, 10))}${game.turns && game.row.opt.turns.order === 'same' && done ? ' ✓' : ''}${game.turns && game.row.opt.turns.order === 'cons' && done ? ' ⌛' : ''}</span>`; }).join('');
     let main = '', leftTxt = '';
-    if (game.live) main = `${_t("<b>En vivo · sala ")}${E(room ? room.code : '')}</b>${game.host ? _t(' · eres el anfitrión: no cierres esta pestaña') : game.gone ? _t(' · <span class="warn">sin anfitrión</span>') : ''}${state.capWait && state.capWait.length ? `${_t(" · eligiendo capitales (")}${state.capWait.length})` : ''}`;
+    if (game.live) main = `${_t("<b>En vivo · sala ")}${E(room ? room.code : '')}</b>${game.host ? _t(' · eres el anfitrión') : game.gone ? _t(' · <span class="warn">cambiando de anfitrión…</span>') : ''}${state.capWait && state.capWait.length ? `${_t(" · eligiendo capitales (")}${state.capWait.length})` : ''}`;
     else {
       const r = game.row, left = Date.parse(r.deadline) - Date.now();
       main = r.status !== 'playing' ? _t('<b>Partida terminada</b>') : `${_t("<b>Turno ")}${r.turn + 1}</b> · ${r.opt.turns.order === 'cons' ? (r.active === game.myFac ? _t('<span class="good">te toca</span>') : `${_t("juega ")}${E(F[r.active].name)}`) : (game.done ? _t('esperando a los demás') : _t('da tus órdenes'))}${_t(" · quedan ")}<span class="mpleft"></span>`; leftTxt = fmtLeft(left);
@@ -11850,17 +11974,17 @@ const MP = (() => {
   }
   if (window.ResizeObserver) { const so = document.getElementById('sel'); if (so) new ResizeObserver(() => placeBar()).observe(so); }
   window.addEventListener('resize', () => placeBar());
-  const confirmLeave = () => !game || game.turns || !game.host || window.confirm(_t('Eres el anfitrión: si sales, la partida se detiene para todos. ¿Salir?'));
+  const confirmLeave = () => !game || game.turns || !game.host || heirs(state.humans).length > 1 || window.confirm(_t('No hay otro jugador conectado: la partida queda en pausa hasta que vuelvas. ¿Salir?'));
   function leave(quiet) {
-    unadvertise();
-    if (ch) { try { if (game && game.live && game.host) ch.send({ type: 'broadcast', event: 'bye', payload: { host: true } }); ch.unsubscribe(); sb().removeChannel(ch); } catch (e) { } }
-    if (game && game.live && !game.host && /[?&]sala=/.test(location.search)) try { history.replaceState(null, '', location.pathname); } catch (e) { }
+    unadvertise(); clearTimeout(waitTimer); if (game && game.live && !game.quitF) saveLive();
+    if (ch) { try { if (game && game.live && game.host) ch.send({ type: 'broadcast', event: 'bye', payload: { host: true, ep: game.ep, quit: game.quitF || null } }); ch.unsubscribe(); sb().removeChannel(ch); } catch (e) { } }
+    if (game && game.live && /[?&]sala=/.test(location.search)) try { history.replaceState(null, '', location.pathname); } catch (e) { }
     ch = null; room = null; game = null; NET = null; clearTimeout(ordTimer);
     const bar = document.getElementById('mpBar'); if (bar) bar.remove();
     if (!quiet) { playing = false; }
   }
-  window.addEventListener('beforeunload', () => { unadvertise(); if (game && game.live && game.host && ch) ch.send({ type: 'broadcast', event: 'bye', payload: { host: true } }); });
-  return { showMenu, joinCode, myGames, resumeTurns: id => resumeTurns(id), leave, canQuit, abandon, get isHost() { return !!(game && game.live && game.host); }, get active() { return !!game; }, get game() { return game; }, endTurn, _pack: packSnap, _unpack: unpackInto };
+  window.addEventListener('beforeunload', () => { unadvertise(); if (game && game.live) saveLive(); if (game && game.live && game.host && ch) ch.send({ type: 'broadcast', event: 'bye', payload: { host: true, ep: game.ep } }); });
+  return { showMenu, joinCode, myGames, live: () => game ? null : readLive(),  dropLive, resumeTurns: id => resumeTurns(id), leave, canQuit, abandon, get isHost() { return !!(game && game.live && game.host); }, get active() { return !!game; }, get game() { return game; }, endTurn, _pack: packSnap, _unpack: unpackInto };
 })();
 window.MP = MP;
 
