@@ -7,6 +7,7 @@
   const S = 2;                         // una muestra cada 2 celdas del mapa
   const K = S / 3;                     // escala para que el ruido tenga el mismo tamaño que antes
   const HS = 1.35;                     // escala vertical
+  let GRND = null;   // altura del suelo en coordenadas del mundo (para que la cámara no se meta bajo tierra)
   let RMASK = null, OCC = null, WALLC = [], FREEC = new Map(), BMID = [], ocean = null, atmo = null, world = null, PAR = { tex: null, k: 0, cv: null }, RIV = [], veg = [], NX, NY, SC, renderer, scene, cam, sun, hemi, terrain, terrMat, water, waterMat, sky, groups = [], labels = [], polit = false, t0 = performance.now();
   const sunDir = new THREE.Vector3(0.5, 0.8, 0.3);
   const view = { tx: 0, tz: 0, dist: 120, yaw: 0.35, pitch: 0.95 };
@@ -280,9 +281,9 @@
   }
   function makeSky() { // espacio negro con estrellas y la Vía Láctea (Emiliano 2026-12-23: «el cielo debe ser negro y con estrellas y constelaciones»)
     const mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunVis: { value: 1 }, sp: { value: 0 } },
+      uniforms: { sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunVis: { value: 1 }, warm: { value: 0 }, sp: { value: 0 } },
       vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); vec4 p = projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position = p.xyww; }',
-      fragmentShader: `uniform vec3 sunDir; uniform float sunVis; varying vec3 vD; ${GLSL_NOISE}
+      fragmentShader: `uniform vec3 sunDir; uniform float sunVis; uniform float warm; varying vec3 vD; ${GLSL_NOISE}
         float h31(vec3 q){ return fract(sin(dot(q, vec3(12.9898,78.233,37.719))) * 43758.5453); }
         float stars(vec3 d, float sc, float th){ vec3 g = d * sc, q = floor(g); float h = h31(q); if (h < th) return 0.; vec3 o = vec3(fract(h * 17.3), fract(h * 31.7), fract(h * 53.1)) * 0.6 + 0.2; float r = length(fract(g) - o); return smoothstep(0.32, 0.0, r) * (0.35 + 0.65 * fract(h * 91.7)); }
         void main(){ vec3 d = normalize(vD); vec3 c = vec3(0.004,0.006,0.013);
@@ -292,7 +293,11 @@
           float s1 = stars(d, 180., 0.985), s2 = stars(d, 420., 0.975 - band * 0.12), s3 = stars(d, 900., 0.96 - band * 0.2);
           float tint = fract(sin(dot(floor(d * 180.), vec3(7.1, 3.3, 5.9))) * 9133.1);
           c += s1 * mix(vec3(1.,0.86,0.7), vec3(0.75,0.85,1.), tint) * 1.3 + s2 * vec3(0.85,0.9,1.) * 0.8 + s3 * vec3(0.7,0.75,0.9) * 0.45;
-          float s = max(dot(d, normalize(sunDir)), 0.); c += sunVis * vec3(1.,0.92,0.78) * (smoothstep(0.99985, 0.99993, s) * 3. + pow(s, 900.) * 0.8 + pow(s, 60.) * 0.12); gl_FragColor = vec4(c,1.); }` });
+          vec3 sd = normalize(sunDir); float s = max(dot(d, sd), 0.); vec3 sc = mix(vec3(1.,0.92,0.78), vec3(1.,0.55,0.25), warm);
+          /* amanecer y atardecer: el sol baja hasta el horizonte (lo tapa el suelo), se pone naranja y enciende una franja cálida a ese lado */
+          vec2 hz = normalize(d.xz + 1e-5), sz = normalize(sd.xz + 1e-5); float side = pow(max(dot(hz, sz), 0.), 3.), low = exp(-abs(d.y + 0.02) * 9.);
+          c += warm * sunVis * side * low * (vec3(1.,0.42,0.14) * 0.55 + vec3(0.9,0.5,0.6) * 0.15 * exp(-abs(d.y - 0.12) * 6.));
+          c += sunVis * sc * (smoothstep(0.99985, 0.99993, s) * 3. + pow(s, 900.) * (0.8 + warm) + pow(s, 60.) * (0.12 + 0.3 * warm)); gl_FragColor = vec4(c,1.); }` });
     const m = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), mat); m.renderOrder = -1; m.frustumCulled = false; return m;
   }
   function makeConst() { // constelaciones: estrellas brillantes unidas por líneas tenues, fijas en el cielo
@@ -521,6 +526,7 @@
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), col = new THREE.Color();
     const hAt = (fx, fy) => { const x = Math.max(0, Math.min(NX - 2, fx)), y = Math.max(0, Math.min(NY - 2, fy)), xi = x | 0, yi = y | 0, u = x - xi, v = y - yi, i = yi * NX + xi;
       return HS * (H[i] * (1 - u) * (1 - v) + H[i + 1] * u * (1 - v) + H[i + NX] * (1 - u) * v + H[i + NX + 1] * u * v); };
+    GRND = (wx, wz) => hAt(wx / SC + NX / 2, wz / SC + NY / 2);
     // vegetación por trozos de mapa: cada trozo se oculta si queda fuera de cámara o lejos (mucho menos trabajo para la placa)
     const CHK = 24;
     // versión lejana de cada árbol: copa de pocas caras con el mismo material (unas 100 caras en vez de ~1500)
@@ -571,6 +577,7 @@
     const hMx = (sx, sy) => Math.max(hAt(sx, sy), hAt(Math.floor(sx), Math.floor(sy)), hAt(Math.ceil(sx), Math.floor(sy)), hAt(Math.floor(sx), Math.ceil(sy)), hAt(Math.ceil(sx), Math.ceil(sy)));   // el punto más alto de la celda: la cinta nunca queda bajo el terreno
     const rmat = new THREE.MeshStandardMaterial({ map: rtex, vertexColors: true, color: 0xffffff, emissive: 0x0b2a36, roughness: 0.3, metalness: 0.0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     rmat.userData.flow = true; window.__rtex = rtex;
+    const RIVD = [];   // cauces guardados para los canales bajo las ciudades
     for (const pts1 of RIV) { let pts0 = pts1.slice(); while (pts0.length > 3 && hAt(...pts0[pts0.length - 2]) < 0.07) pts0.pop();   // hasta entrar al mar: la boca queda bajo el agua del mar
       let pts = pts0; for (let it = 0; it < 3; it++) { const q2 = [pts[0]]; for (let k = 0; k < pts.length - 1; k++) { const [a, b] = [pts[k], pts[k + 1]]; q2.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } q2.push(pts[pts.length - 1]); pts = q2; }
       const NP = pts.length, T = pts.map((_, k) => { const a = pts[Math.max(0, k - 2)], b = pts[Math.min(NP - 1, k + 2)]; let tx = b[0] - a[0], ty = b[1] - a[1]; const l = Math.hypot(tx, ty) || 1; return [tx / l, ty / l]; });
@@ -586,7 +593,7 @@
           const e = Math.abs(sg), deep = 1 - e; col.push(0.09 + 0.45 * e ** 6, 0.28 + 0.4 * e ** 6, 0.38 + 0.34 * e ** 6); }
         if (k) { const o = (k - 1) * 5; for (let c = 0; c < 4; c++) idx.push(o + c, o + c + 1, o + 5 + c, o + c + 1, o + 6 + c, o + 5 + c); } });
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals();
-      const m = new THREE.Mesh(g, rmat); m.receiveShadow = true; scene.add(m); groups.push(m); }
+      const m = new THREE.Mesh(g, rmat); m.receiveShadow = true; scene.add(m); groups.push(m); RIVD.push({ pts, T, W: pts.map((_, k) => Wd[k] * Math.min(1, 0.35 + k / 6)), HC, m }); }
     // ciudades y capitales
     // texturas de muros: sillar en torres y torre del homenaje, piedra gris en la muralla, lajas y ladrillo en las casas
     const TB = window.TEXB || {}, texB = (k, rx, ry) => { if (!TB[k]) return null; const t = new THREE.TextureLoader().load(TB[k]); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; return t; };
@@ -988,6 +995,45 @@
             const dx = i - cx, dz = j - cy, u = Math.abs(dx * c - dz * sn) - hx, w = Math.abs(dx * sn + dz * c) - hz, e = Math.hypot(Math.max(0, u), Math.max(0, w)); if (e >= m) continue;
             const t = 1 - e / m; H[k] = mix(H[k], tg, t * t * (3 - 2 * t)); } }
         const pos = terrain.geometry.attributes.position; for (let k = 0; k < NX * NY; k++) pos.setY(k, H[k] * HS); pos.needsUpdate = true; terrain.geometry.computeVertexNormals(); }
+      // canales bajo las ciudades: donde el suelo de una ciudad tapa el río, el agua sigue por un caño abovedado; techo de tierra continuo y bocas de piedra de muralla a la entrada y la salida
+      if (RIVD.length) { const H = terrain.geometry.userData.H, idg = terrain.geometry.userData.idg, nvc = mm => { mm.vertexColors = false; mm.normalMap = null; mm.color.set(0xd8d0c0); mm.needsUpdate = true; return mm; }, cM = nvc(wallM('muro_gris', 2.2, 2.2, 0xa8a090)), capM = nvc(wallM('sillar', 2.5, 1, 0xbdb3a0)), darkM = new THREE.MeshBasicMaterial({ color: 0x030405 });
+        const hMy = (sx, sy) => Math.max(hAt(sx, sy), hAt(Math.floor(sx), Math.floor(sy)), hAt(Math.ceil(sx), Math.floor(sy)), hAt(Math.floor(sx), Math.ceil(sy)), hAt(Math.ceil(sx), Math.ceil(sy)));
+        let nTun = 0; const tun = window.__tun = [];
+        const CIT = groups.filter(g => g.userData.cr).map(g => [g.position.x / SC + NX / 2, g.position.z / SC + NY / 2, g.userData.cr * 0.8 / SC]), inCity = (x, y) => CIT.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r);
+        for (const R of RIVD) { const { pts, T, W, HC, m } = R, n = pts.length;
+          const bur = pts.map(([x, y], k) => { const [tx, ty] = T[k], w = W[k]; return inCity(x, y) && Math.max(hMy(x, y), hMy(x - ty * w * 0.35, y + tx * w * 0.35), hMy(x + ty * w * 0.35, y - tx * w * 0.35)) > HC[k] + 0.01; });
+          for (let k = 1; k < n; k++) if (!bur[k] && bur[k - 1]) { let j = k; while (j < n && !bur[j]) j++; if (j < n && j - k <= 10) for (let q = k; q < j; q++) bur[q] = true; }
+          const ps = m.geometry.attributes.position; let moved = false;
+          for (let k = 0; k < n; k++) { if (!bur[k]) continue; let j = k; while (j < n && bur[j]) j++; let a = k, b = j - 1; k = j;
+            { let L = 0; for (let q = a; q < b; q++) L += Math.hypot(pts[q + 1][0] - pts[q][0], pts[q + 1][1] - pts[q][1]);   // un roce corto del suelo no es un canal: el agua sube apenas y lo cubre
+              let occ = false; for (let q = a; q <= b && !occ; q++) for (let dy = -1; dy <= 1 && !occ; dy++) for (let dx = -1; dx <= 1; dx++) { const ix = Math.round(pts[q][0]) + dx, iy = Math.round(pts[q][1]) + dy; if (ix >= 0 && iy >= 0 && ix < NX && iy < NY && OCC[iy * NX + ix]) { occ = true; break; } }   // solo hay canal si encima hay edificios
+              if (!occ || L < 1.5 || Math.hypot(pts[b][0] - pts[a][0], pts[b][1] - pts[a][1]) < 2 || (a < 2 && L < 3)) { for (let q = Math.max(0, a - 4); q <= Math.min(n - 1, b + 4); q++) { const [x, y] = pts[q], lift = hMy(x, y) + 0.015; for (let c = 0; c < 5; c++) if (ps.getY(q * 5 + c) < lift) { ps.setY(q * 5 + c, lift); moved = true; } } continue; } }
+            if (a < 2 || b > n - 3) { if (a < 2) a = 0; if (b > n - 3) b = n - 1; }
+            // techo continuo: el suelo cubre todo el tramo, cortado en plano justo en cada boca
+            const ends = [[a, -1], [b, 1]];
+            let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let q = a; q <= b; q++) { const r = W[q] + 1.4; x0 = Math.min(x0, pts[q][0] - r); x1 = Math.max(x1, pts[q][0] + r); y0 = Math.min(y0, pts[q][1] - r); y1 = Math.max(y1, pts[q][1] + r); }
+            for (let gy = Math.max(0, Math.floor(y0)); gy <= Math.min(NY - 1, Math.ceil(y1)); gy++) for (let gx = Math.max(0, Math.floor(x0)); gx <= Math.min(NX - 1, Math.ceil(x1)); gx++) { const i = gy * NX + gx; if (idg[i] < 0) continue;
+              let bd = 1e9, bq = a; for (let q = a; q <= b; q++) { const d = Math.hypot(gx - pts[q][0], gy - pts[q][1]); if (d < bd) { bd = d; bq = q; } }
+              let cut = false; for (const [e, sg] of ends) if (bq === e && ((gx - pts[e][0]) * T[e][0] + (gy - pts[e][1]) * T[e][1]) * sg > -0.15) cut = true;
+              if (cut && !(a === 0 && bq === a) && !(b === n - 1 && bq === b)) continue;
+              const w = W[bq], t = bd < w + 0.45 ? 1 : bd > w + 1.4 ? 0 : 1 - (bd - w - 0.45) / 0.95; if (t <= 0) continue;
+              const tg = (HC[bq] + 0.05) / HS; if (H[i] < tg) H[i] = mix(H[i], tg, t * t * (3 - 2 * t)); }
+            for (let q = a + 1; q < b; q++) for (let c = 0; c < 5; c++) { ps.setY(q * 5 + c, HC[q] - 0.2); moved = true; }
+            // bocas: muro de piedra con arco de medio punto, interior oscuro, coronación de sillar
+            for (const [e, sg] of ends) { if ((sg < 0 && a === 0) || (sg > 0 && b === n - 1)) continue;
+              const [ex, ey] = pts[e], [tx, ty] = T[e], w = W[e] * SC, hw = w * 1.02, yb = HC[e] - 0.09;
+              let top = HC[e] + 0.05; for (const s of [-1.6, -0.8, 0, 0.8, 1.6]) top = Math.max(top, hMy(ex - ty * W[e] * s - tx * sg * 0.6, ey + tx * W[e] * s - ty * sg * 0.6));
+              const ah = Math.min(hw * 0.9, Math.max(0.05, top - HC[e] - 0.04)), Wh = hw + Math.max(0.08, w * 0.45), Ht = top - yb + 0.07;
+              const sh = new THREE.Shape(); sh.moveTo(-Wh, 0); sh.lineTo(Wh, 0); sh.lineTo(Wh, Ht); sh.lineTo(-Wh, Ht); sh.lineTo(-Wh, 0);
+              const ho = new THREE.Path(), yS = HC[e] - yb + Math.max(0, ah - hw * 0.55); ho.moveTo(-hw, 0.01); ho.lineTo(hw, 0.01); ho.lineTo(hw, yS); ho.absarc(0, yS, hw, 0, Math.PI, false); ho.lineTo(-hw, 0.01); sh.holes.push(ho);
+              const dep = Math.max(0.06, w * 0.35), gm = new THREE.ExtrudeGeometry(sh, { depth: dep, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 1, curveSegments: 14 });
+              const G = new THREE.Group(), wall = new THREE.Mesh(gm, cM); wall.position.z = -dep / 2; wall.castShadow = wall.receiveShadow = true; G.add(wall);
+              const cap = new THREE.Mesh(new THREE.BoxGeometry(Wh * 2 + 0.05, 0.035, dep + 0.05), capM); cap.position.y = Ht + 0.015; cap.castShadow = true; G.add(cap);
+              for (const sx of [-1, 1]) { const ww = new THREE.Mesh(new THREE.BoxGeometry(dep * 0.9, Ht * 0.8, w * 0.9), cM); ww.position.set(sx * (Wh - dep * 0.45), Ht * 0.4, sg * w * 0.45 + sg * dep * 0.3); ww.castShadow = true; G.add(ww); }
+              const inn = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 - 0.004, yS + hw * 0.98, 0.35), darkM); inn.position.set(0, (yS + hw * 0.98) / 2, -sg * (dep / 2 + 0.17)); G.add(inn);
+              G.position.set((ex - NX / 2) * SC, yb, (ey - NY / 2) * SC); G.rotation.y = Math.atan2(tx, ty); scene.add(G); groups.push(G); nTun++; tun.push([ex, ey, sg]); (window.__tunG = window.__tunG || []).push(G); } }
+          if (moved) { ps.needsUpdate = true; m.geometry.computeVertexNormals(); } }
+        if (nTun) { const pos = terrain.geometry.attributes.position; for (let k = 0; k < NX * NY; k++) pos.setY(k, H[k] * HS); pos.needsUpdate = true; terrain.geometry.computeVertexNormals(); } }
       // calles de los pueblos: se hicieron antes de nivelar; las vuelvo a apoyar sobre el suelo nuevo para que no se hundan
       const hMax = (sx, sy) => Math.max(hAt(sx, sy), hAt(Math.floor(sx), Math.floor(sy)), hAt(Math.ceil(sx), Math.floor(sy)), hAt(Math.floor(sx), Math.ceil(sy)), hAt(Math.ceil(sx), Math.ceil(sy)));
       for (const g of groups) { if (!g.userData.cr) continue; const gx0 = g.position.x / SC + NX / 2, gy0 = g.position.z / SC + NY / 2, b0 = g.position.y, sc = g.scale.x;
@@ -1106,6 +1152,7 @@
       // camino buscando el paso más fácil: evita pendientes, agua y bosque denso; un poco de ruido para que serpentee
       if (window.DBG) for (const [x, y, cx, cy, r] of GATES.values()) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3), new THREE.MeshBasicMaterial({ color: 0xff0000 })); m.position.set((x - NX / 2) * SC, hAt(x, y) + 1.5, (y - NY / 2) * SC); scene.add(m); }
       const WALLS2 = WALLC = [...GATES.values()], roadPath = (ax, ay, bx, by) => { const M = 22, x0 = Math.max(1, Math.floor(Math.min(ax, bx) - M)), y0 = Math.max(1, Math.floor(Math.min(ay, by) - M)), x1 = Math.min(NX - 2, Math.ceil(Math.max(ax, bx) + M)), y1 = Math.min(NY - 2, Math.ceil(Math.max(ay, by) + M));
+        if (x1 < x0 || y1 < y0 || !isFinite(ax + ay + bx + by)) return null;   // un extremo fuera de la grilla: sin camino (antes rompía el armado del mapa)
         const W = x1 - x0 + 1, Hh = y1 - y0 + 1, n = W * Hh, gs = new Float32Array(n).fill(1e9), from = new Int32Array(n).fill(-1), done = new Uint8Array(n);
         const id = (x, y) => (y - y0) * W + (x - x0), cost = new Float32Array(n);
         for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * NX + x, h = H[i] * HS; cost[id(x, y)] = h < 0.16 ? 400 : 1 + rmask[i] * 8 + frs[i] * 0.8 + mtnW[i] * 1.5 + (fbm(x / 9 + 3.1, y / 9 + 7.7, 3) - 0.3) * 2.2 + (FMASK && FMASK[i] ? 9 : 0); for (const w of WALLS2) if (Math.hypot(x - w[2], y - w[3]) < w[4] * 1.05) cost[id(x, y)] += 900; }
@@ -1280,10 +1327,11 @@
     const d = Sx * cl * so + Sy * sl + Sz * cl * co, e = Sx * co - Sz * so, n = -Sx * sl * so + Sy * cl - Sz * sl * co, day = d > -0.02, k = day ? 1 : -1;
     SUN_TRUE.set(e, d, -n).normalize(); SUNV.d = d; sunDir.set(e * k, Math.max(day ? 0.12 : 0.3, d * k), -n * k).normalize(); const a = Math.abs(d), warm = day ? Math.exp(-d * d * 22) : 0;
     sun.intensity = 0.75 + 0.95 * Math.min(1, a * 1.8); if (day) sun.color.setRGB(1, 0.95 - warm * 0.25, 0.86 - warm * 0.45); else sun.color.setRGB(0.78, 0.85, 1); hemi.intensity = 0.62;
-    waterMat.uniforms.sunDir.value.copy(sunDir); const u = sky.material.uniforms; u.sunDir.value.copy(sunDir); u.sunVis.value = Math.max(0, Math.min(1, d * 12 + 0.3)); }
+    waterMat.uniforms.sunDir.value.copy(sunDir); const u = sky.material.uniforms; u.sunDir.value.copy(SUN_TRUE); u.sunVis.value = Math.max(0, Math.min(1, (d + 0.06) * 14)); u.warm.value = Math.exp(-d * d * 60); }   /* el disco usa la dirección real del sol: sale y se pone por el horizonte en vez de apagarse */
   function camUpdate() { lastIn = performance.now(); view.pitch = Math.max(0.2, Math.min(1.45, view.pitch)); view.dist = Math.max(8, Math.min(230 * KW(), view.dist)); if (view.dist >= 150 * KW()) view.tx = ((view.tx + WW / 2) % WW + WW) % WW - WW / 2;
     const cx = view.tx + Math.sin(view.yaw) * Math.cos(view.pitch) * view.dist, cz = view.tz + Math.cos(view.yaw) * Math.cos(view.pitch) * view.dist, cy = Math.sin(view.pitch) * view.dist;
-    const ty = view.ty || 0; cam.position.set(cx, cy + ty, cz); cam.lookAt(view.tx, ty, view.tz);
+    let ty = view.ty || 0; if (GRND && !view.ty) ty = Math.max(0, GRND(view.tx, view.tz)) * (1 - ss(view.dist, 30, 70));   /* de cerca la cámara mira al suelo real y nunca queda debajo */
+    const cyy = GRND && view.dist < 70 ? Math.max(cy + ty, GRND(cx, cz) + 0.5) : cy + ty; cam.position.set(cx, cyy, cz); { const gw0 = ss(view.dist, 70 * KW(), 150 * KW()); cam.lookAt(view.tx, ty - globeR(view.dist) * gw0 * gw0, view.tz); }   /* de lejos se mira al centro del planeta: queda centrado en la pantalla */
     // de lejos el mapa se curva hasta verse como un planeta (Emiliano 2026-12-16: «en 3d siempre se debería apreciar un globo terráqueo»)
     PAR.k = 0; const GR = globeR(view.dist), gw = ss(view.dist, 70 * KW(), 150 * KW());
     const HH = NY * SC / 2, /* el mapa cubre la esfera entera, de polo a polo (Emiliano: «que el globo siempre sea el 100% del mapa») */ sz = 1 + (0.985 * Math.PI / 2 * RF() / HH - 1) * gw, bt = view.tz * sz / GR;
