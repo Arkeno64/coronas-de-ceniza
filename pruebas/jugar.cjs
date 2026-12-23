@@ -60,7 +60,7 @@ async function jugar(nav, nombre, url) {
   const reino = () => p.evaluate(() => {
     const me = state.player, U = {};
     for (const a of state.armies) if (a.f === me) for (const k in a.u) U[k] = (U[k] || 0) + a.u[k];
-    return { gid: state.gid, reino: me, semilla: state.seed, hora: Math.round(state.time * 100) / 100, provincias: owned(me).map(q => q.id).join(), ciudades: owned(me).filter(isCity).map(q => q.id).join(), tropas: JSON.stringify(U, Object.keys(U).sort()) };
+    return { gid: state.gid, reino: me, semilla: state.seed, hora: Math.round(state.time * 100) / 100, provincias: owned(me).map(q => q.id).join(), ciudades: owned(me).filter(isCity).map(q => q.id).join(), guarnecidos: state.armies.filter(a => a.f === me && inGar(a)).map(a => a.id).join(), tropas: JSON.stringify(U, Object.keys(U).sort()) };
   });
   // las obras y tropas en cola tardan horas de juego: se dejan por terminar y el reloj del juego hace el resto
   const terminarCola = async id => {
@@ -134,6 +134,41 @@ async function jugar(nav, nombre, url) {
       exigir(await p.evaluate(i => isCity(P(i)), id), 'terminó la obra y la provincia no es ciudad');
       await revisar('el panel de la ciudad'); await foto('5-ciudad');
     },
+    'guarnecer y salir a pelear': async () => {
+      const [cap, id] = await p.evaluate(() => {
+        const me = state.player, c = owned(me).find(q => q.capital); c.b.muro = 2; c.b.almacen = 2; c.breach = false; c.wallDmg = 0;
+        const a = newArmy(me, c.id, { ...zero(), lan: 12, arq: 4 }); selArmy = a.id; centerOn(c.x, c.y); renderPanel(); return [c.id, a.id];
+      });
+      await tocar('#sel [data-act="gar"]');
+      exigir(await p.evaluate(i => inGar(state.armies.find(a => a.id === i)), id), 'el ejército no quedó guarnecido');
+      await foto('6-guarnecido'); await revisar('el ejército guarnecido');
+      await p.evaluate(([c, i]) => { // un rival llega al pie de la muralla, con soldados suficientes para cercar
+        const me = state.player, r = Object.keys(state.factions).find(f => f !== me && f !== 'umbral' && f !== 'neutral'), n = GEO.adj[c].find(j => j < NL); P(n).owner = r; state.armies = state.armies.filter(a => a.at !== n);
+        rel(me, r).st = 'guerra'; const b = newArmy(r, n, { ...zero(), lan: 25 }); b.at = null; b.from = n; b.to = c; b.prog = WALL_STOP; b.atWall = c;
+        state.armies.find(a => a.id === i).garAt = state.time; selArmy = -1; selProv = c; renderPanel();
+      }, [cap, id]);
+      await tocar('#speed button[data-s="1"]'); await p.waitForFunction(c => !!P(c).hg, cap); await tocar('#speed button[data-s="0"]');
+      await revisar('la ciudad cercada'); await foto('7-cercada');
+      await p.evaluate(i => { selArmy = i; renderPanel(); }, id); await tocar('#sel [data-act="sally"]');
+      exigir(await p.evaluate(i => state.armies.find(a => a.id === i).at === null, id), 'el ejército no salió a pelear');
+      await p.evaluate(c => { state.armies = state.armies.filter(a => a.atWall !== c); P(c).hg = null; for (const j of GEO.adj[c]) if (j < NL) P(j).owner = state.player; }, cap);
+      await tocar('#speed button[data-s="12"]'); await p.waitForFunction(i => { const a = state.armies.find(x => x.id === i); return a && a.gar != null; }, id); await tocar('#speed button[data-s="0"]');
+    },
+    'tomar una ciudad por hambre': async () => {
+      const [q, id] = await p.evaluate(() => {
+        const me = state.player, r = Object.keys(state.factions).find(f => f !== me && f !== 'umbral' && f !== 'neutral'), from = owned(me).find(o => GEO.adj[o.id].some(j => j < NL && P(j).owner !== me)), q = P(GEO.adj[from.id].find(j => j < NL && P(j).owner !== me));
+        state.armies = state.armies.filter(a => a.at !== q.id); q.owner = r; q.city = true; q.b.muro = 3; q.b.almacen = 1; q.pop = 8.4; q.gar = 0; q.breach = false; q.wallDmg = 0;
+        const a = newArmy(me, from.id, { ...zero(), lan: 32 }); a.at = null; a.from = from.id; a.to = q.id; a.prog = WALL_STOP; a.atWall = q.id; selArmy = a.id; selProv = -1; centerOn(q.x, q.y); renderPanel(); return [q.id, a.id];
+      });
+      exigir(await p.locator('#sel [data-act="sgas"]').isDisabled(), 'deja asaltar una muralla de nivel 3 sin máquinas');
+      await tocar('#sel [data-act="sgce"]'); await revisar('el ejército ante la muralla'); await foto('8-cercar');
+      await tocar('#speed button[data-s="1"]'); await p.waitForFunction(i => !!P(i).hg, q);
+      await p.evaluate(i => { P(i).food = 0; P(i).hg.st = starveT() - 0.01; }, q);
+      await p.waitForSelector('[data-hg="cap"]'); await revisar('el aviso de hambre'); await foto('9-hambre');
+      await tocar('[data-hg="cap"]'); await tocar('#speed button[data-s="0"]');
+      exigir(await p.evaluate(i => P(i).owner === state.player && !P(i).conq && P(i).pop < 0.5 && isSlow(P(i)), q), 'la ciudad tomada por hambre no quedó vacía y lenta');
+      await p.evaluate(i => { selArmy = -1; selProv = i; renderPanel(); }, q); await foto('10-vacia');
+    },
     'guardar y volver a cargar': async () => {
       const antes = await reino();
       await tocar('#menuBtn'); await p.waitForSelector('#contBtn');
@@ -145,7 +180,7 @@ async function jugar(nav, nombre, url) {
       const luego = await reino();
       for (const k in antes) if (k !== 'hora') exigir(antes[k] === luego[k], `al volver a cargar cambió "${k}": ${antes[k]} → ${luego[k]}`);
       exigir(luego.hora >= antes.hora && luego.hora < antes.hora + 24, `el reloj pasó de ${antes.hora} h a ${luego.hora} h al volver a cargar`);
-      await revisar('la partida cargada'); await foto('6-cargada');
+      await revisar('la partida cargada'); await foto('11-cargada');
     },
   };
 
