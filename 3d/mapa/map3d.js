@@ -1288,7 +1288,7 @@
     const d = EMB.dpos(a); return gOf(d[0], d[1]);
   }
   const lanKey = f => LANCER && LANCER[f] ? f : F[f] && F[f].pid && LANCER && LANCER[F[f].pid] ? F[f].pid : null;
-  const tintNames = ['TelaAzul', 'Banderin', 'TabardoAldric', 'MantaAldric', 'GualdrapaAldric', 'HabitoAldric', 'CapuchaAldric', 'TunicaAldric', 'CapaAldric', 'PenachoAzul', 'Franja_aldric', 'Vela_aldric'];
+  const tintNames = ['TelaAzul', 'Banderin', 'TabardoAldric', 'MantaAldric', 'GualdrapaAldric', 'HabitoAldric', 'CapuchaAldric', 'TunicaAldric', 'CapaAldric', 'PenachoAzul', 'MAT_Franja_aldric', 'MAT_Vela_aldric'];
   function liveMats(f, mdl) { if (lanKey(f)) return mdl.mats; const rgb = (F[f] || EMB.F[f] || { rgb: [150, 150, 150] }).rgb, c = new THREE.Color(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
     return mdl.mats.map(m => { if (tintNames.includes(m.name)) { const q = m.clone(); q.map = null; q.color = c.clone().multiplyScalar(0.9); return q; }
       if (/^(Escudo|Emblema)/.test(m.name)) { const q = m.clone(); q.map = null; q.color = c.clone().multiplyScalar(0.75); return q; } return m; }); }
