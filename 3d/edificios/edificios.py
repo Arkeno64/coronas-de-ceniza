@@ -11,6 +11,7 @@ ET = H3D + '/edificios/tex/'
 GM = H3D + '/mapa/tex-src/gemini/'
 M['revoque'] = mat('Revoque', tex=GM + 'revoque.webp', rough=0.95)
 M['rocam'] = mat('RocaMina', tex=TT + '11-granito.webp')
+M['rocad'] = mat('RocaDur', (215, 200, 180), tex=TBB + 'piedra_lajas.webp')
 M['orom'] = mat('OroMetal', (236, 184, 64), 0.32, metal=0.9)
 M['carbon'] = mat('Carbon', (34, 30, 30), 0.95)
 M['agua'] = mat('Agua', (52, 104, 132), 0.15)

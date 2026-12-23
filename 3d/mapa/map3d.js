@@ -1032,12 +1032,12 @@
               let top = HC[e] + 0.05; for (const s of [-1.6, -0.8, 0, 0.8, 1.6]) top = Math.max(top, hMy(ex - ty * W[e] * s - tx * sg * 0.6, ey + tx * W[e] * s - ty * sg * 0.6));
               const ah = Math.min(hw * 0.9, Math.max(0.05, top - HC[e] - 0.04)), Wh = hw + Math.max(0.08, w * 0.45), Ht = top - yb + 0.07;
               const sh = new THREE.Shape(); sh.moveTo(-Wh, 0); sh.lineTo(Wh, 0); sh.lineTo(Wh, Ht); sh.lineTo(-Wh, Ht); sh.lineTo(-Wh, 0);
-              const ho = new THREE.Path(), yS = HC[e] - yb + Math.max(0, ah - hw * 0.55); ho.moveTo(-hw, 0.01); ho.lineTo(hw, 0.01); ho.lineTo(hw, yS); ho.absarc(0, yS, hw, 0, Math.PI, false); ho.lineTo(-hw, 0.01); sh.holes.push(ho);
+              const ho = new THREE.Path(), yS = HC[e] - yb + 0.02, ra = Math.max(0.04, Math.min(hw, ah)); ho.moveTo(-hw, 0.01); ho.lineTo(hw, 0.01); ho.lineTo(hw, yS); ho.absellipse(0, yS, hw, ra, 0, Math.PI, false); ho.lineTo(-hw, 0.01); sh.holes.push(ho);   // arco rebajado: nunca más alto que el suelo de encima
               const dep = Math.max(0.06, w * 0.35), gm = new THREE.ExtrudeGeometry(sh, { depth: dep, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 1, curveSegments: 14 });
               const G = new THREE.Group(), wall = new THREE.Mesh(gm, cM); wall.position.z = -dep / 2; wall.castShadow = wall.receiveShadow = true; G.add(wall);
               const cap = new THREE.Mesh(new THREE.BoxGeometry(Wh * 2 + 0.05, 0.035, dep + 0.05), capM); cap.position.y = Ht + 0.015; cap.castShadow = true; G.add(cap);
               for (const sx of [-1, 1]) { const ww = new THREE.Mesh(new THREE.BoxGeometry(dep * 0.9, Ht * 0.8, w * 0.9), cM); ww.position.set(sx * (Wh - dep * 0.45), Ht * 0.4, sg * w * 0.45 + sg * dep * 0.3); ww.castShadow = true; G.add(ww); }
-              const inn = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 - 0.004, yS + hw * 0.98, 0.35), darkM); inn.position.set(0, (yS + hw * 0.98) / 2, -sg * (dep / 2 + 0.17)); G.add(inn);
+              const inn = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 - 0.004, yS + ra * 0.98, 0.03), darkM); inn.position.set(0, (yS + ra * 0.98) / 2, -sg * (dep / 2 + 0.02));   // fondo oscuro pegado a la boca: no asoma por el techo G.add(inn);
               G.position.set((ex - NX / 2) * SC, yb, (ey - NY / 2) * SC); G.rotation.y = Math.atan2(tx, ty); scene.add(G); groups.push(G); nTun++; tun.push([ex, ey, sg]); (window.__tunG = window.__tunG || []).push(G); } }
           if (moved) { ps.needsUpdate = true; m.geometry.computeVertexNormals(); } }
         if (nTun) { const pos = terrain.geometry.attributes.position; for (let k = 0; k < NX * NY; k++) pos.setY(k, H[k] * HS); pos.needsUpdate = true; terrain.geometry.computeVertexNormals(); } }
