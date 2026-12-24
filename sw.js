@@ -1,6 +1,6 @@
 // Valdmora: guarda el juego para abrirlo sin conexión. Siempre intenta la versión nueva primero.
 const CACHE = 'coronas-v2';
-const CORE = ['./', 'index.html', 'i18n.js', 'campana/mundo.js', 'campana/campana.js', 'campana/trolls.js', 'campana/hadas.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon.png'];
+const CORE = ['./', 'index.html', 'i18n.js', 'campana/mundo.js', 'campana/campana.js', 'campana/trolls.js', 'campana/hadas.js', 'campana/piezas.js', 'campana/varn.js', 'campana/thalyr.js', 'campana/eldwen.js', 'campana/khardun.js', 'campana/durnhal.js', 'campana/myrr.js', 'campana/saltmar.js', 'campana/umbral.js', 'campana/gnomo.js', 'campana/centauro.js', 'campana/triton.js', 'campana/gigante.js', 'campana/larga.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
