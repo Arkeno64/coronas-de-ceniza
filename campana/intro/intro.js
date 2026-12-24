@@ -1,51 +1,61 @@
 /* Introducción de la campaña de Valdmora: escenas ilustradas con cámara, humo, brasas, textos y música.
-   Uso: const i = ValdIntro.abrir({ base: 'campana/intro/', lang: 'es', version: 'corta' | 'larga', alTerminar() {}, alSaltar() {} });
+   Uso: const i = ValdIntro.abrir({ base: 'campana/intro/', lang: 'es', version: 'larga' | 'corta', alTerminar() {}, alSaltar() {} });
    Hay que llamarla desde un clic, para que el navegador deje sonar la música.
    Locución: cuando existan los audios, poner en cada escena voz: { es: 'voz/es-01.mp3', ... }. Mientras una voz habla, la música baja sola.
    Los tiempos van en compases porque la música está compuesta sobre ellos. Si una voz necesita más lugar, se cambia "c" y se vuelve a
    generar la música con el mismo reparto (coronas/campana/intro/fuente en la carpeta del proyecto). */
 (() => {
   const BAR = 4 * 60 / 76; // 4 tiempos a 76 por minuto
-  // c: compases · cam: [x, y, zoom] al empezar y al terminar · alto: foco horizontal en pantallas verticales · p: partículas
+  // n: número de ilustración · c: compases · cam: [x, y, zoom] al empezar y al terminar · alto: foco horizontal en pantallas verticales · p: partículas
+  // epico: textos grandes en letras doradas, para la victoria contra Umbral
   // t: textos, con el compás en que entran y salen · golpes: compases en que tiembla la imagen · rel: cuánto relieve (menos donde hay columnas, que si no se doblan)
   const LARGA = [
-    { c: 3, cam: [[.46, .5, 1.04], [.5, .5, 1.2]], alto: [.35, .55], p: { ceniza: 90, brasa: 40 }, t: [
+    { n: 1, c: 3, cam: [[.46, .5, 1.04], [.5, .5, 1.2]], alto: [.35, .55], p: { ceniza: 90, brasa: 40 }, t: [
       [0.25, 1.5, 'Hace más de dos siglos, el cielo del este se volvió gris.', 'More than two centuries ago, the eastern sky turned grey.', 'Há mais de dois séculos, o céu do leste ficou cinza.'],
       [1.6, 2.92, 'De las grietas de Umbral salió un ejército de ceniza.', 'Out of the cracks of Umbral marched an army of ash.', 'Das fendas de Umbral saiu um exército de cinza.']] },
-    { c: 2, cam: [[.42, .52, 1.2], [.5, .5, 1.08]], alto: [.3, .5], p: { ceniza: 130, brasa: 25 }, t: [
+    { n: 2, c: 2, cam: [[.42, .52, 1.2], [.5, .5, 1.08]], alto: [.3, .5], p: { ceniza: 130, brasa: 25 }, t: [
       [0.1, 1.05, 'Cada reino peleó por su lado.', 'Each kingdom fought on its own.', 'Cada reino lutou por conta própria.'],
       [1.1, 1.95, 'Y cada uno perdió.', 'And each one lost.', 'E cada um perdeu.']] },
-    { c: 3, cam: [[.36, .56, 1.28], [.56, .5, 1.08]], alto: [.24, .72], p: { brasa: 110, ceniza: 30 }, t: [
+    { n: 3, c: 3, cam: [[.36, .56, 1.28], [.56, .5, 1.08]], alto: [.24, .72], p: { brasa: 110, ceniza: 30 }, t: [
       [0.15, 1.2, 'Al mundo lo salvaron otros:', 'It was others who saved the world:', 'Quem salvou o mundo foram outros:'],
       [1.25, 2.92, 'trolls, centauros, gigantes, hadas, tritones y gnomos.', 'trolls, centaurs, giants, fairies, tritons and gnomes.', 'trolls, centauros, gigantes, fadas, tritões e gnomos.']] },
-    { c: 3, cam: [[.5, .44, 1.04], [.515, .48, 1.34]], alto: [.5, .515], p: { nieve: 110 }, golpes: [2], t: [
-      [0.1, 1.85, 'Los gnomos cerraron la montaña con el Gran Cerrojo.', 'The gnomes sealed the mountains with the Great Lock.', 'Os gnomos fecharam a montanha com o Grande Ferrolho.'],
+    { n: 13, c: 2, cam: [[.36, .46, 1.34], [.56, .52, 1.08]], alto: [.34, .62], p: { nieve: 90, brasa: 70 }, golpes: [0.02, 1.02], epico: 1, t: [
+      [0.06, 1, 'Los gigantes trajeron el invierno.', 'The giants brought the winter.', 'Os gigantes trouxeram o inverno.'],
+      [1.04, 1.96, 'Los trolls no cedieron ni un paso.', 'The trolls did not yield a single step.', 'Os trolls não cederam um só passo.']] },
+    { n: 14, c: 2, cam: [[.33, .52, 1.3], [.6, .46, 1.1]], alto: [.26, .74], p: { polvo: 80, ceniza: 50 }, epico: 1, t: [
+      [0.06, 1, 'Juntos hicieron retroceder a Umbral', 'Together they drove Umbral back', 'Juntos fizeram Umbral recuar'],
+      [1.04, 1.96, 'hasta las montañas del este.', 'to the mountains of the east.', 'até as montanhas do leste.']] },
+    { n: 15, c: 2, rel: .5, cam: [[.5, .54, 1.06], [.505, .54, 1.42]], alto: [.44, .51], p: { nieve: 70, brasa: 80 }, golpes: [1.02, 1.52], epico: 1, t: [
+      [0.06, 1, 'La empujaron tras una puerta colosal', 'They forced it behind a colossal door', 'Empurraram-na para trás de uma porta colossal'],
+      [1.04, 1.96, 'y entre todos la cerraron.', 'and, all as one, they closed it.', 'e, todos juntos, a fecharam.']] },
+    { n: 4, c: 3, cam: [[.5, .44, 1.04], [.515, .48, 1.34]], alto: [.5, .515], p: { nieve: 110 }, golpes: [2], epico: 1, t: [
+      [0.1, 1.85, 'Los gnomos la sellaron con el Gran Cerrojo.', 'The gnomes sealed it with the Great Lock.', 'Os gnomos a selaram com o Grande Ferrolho.'],
       [2, 2.92, 'Detrás, la ceniza quedó dormida.', 'Behind it, the ash fell asleep.', 'Atrás dele, a cinza adormeceu.']] },
-    { c: 3, rel: .22, cam: [[.52, .46, 1.36], [.52, .5, 1.1]], alto: [.38, .66], p: { polvo: 90 }, t: [
+    { n: 5, c: 3, rel: .22, cam: [[.52, .46, 1.36], [.52, .5, 1.1]], alto: [.38, .66], p: { polvo: 90 }, t: [
       [0.15, 1.2, 'Sobre un trono de sal, todos juraron:', 'Upon a throne of salt, they all swore:', 'Sobre um trono de sal, todos juraram:'],
       [1.25, 2.92, 'un solo rey, una puerta cerrada y una silla para cada pueblo.', 'one king, one closed door, and a seat for every people.', 'um só rei, uma porta fechada e uma cadeira para cada povo.']] },
-    { c: 2, rel: .22, cam: [[.4, .56, 1.24], [.6, .56, 1.24]], alto: [.2, .8], p: { polvo: 110 }, t: [
+    { n: 6, c: 2, rel: .22, cam: [[.4, .56, 1.24], [.6, .56, 1.24]], alto: [.2, .8], p: { polvo: 110 }, t: [
       [0.1, 1, 'Las seis sillas se tallaron.', 'The six seats were carved.', 'As seis cadeiras foram talhadas.'],
       [1.05, 1.95, 'Nadie los llamó a sentarse.', 'No one was ever called to sit.', 'Ninguém os chamou para sentar.']] },
-    { c: 3, cam: [[.5, .54, 1.08], [.36, .44, 1.34]], alto: [.55, .33], p: { niebla: 1, polvo: 20 }, t: [
+    { n: 7, c: 3, cam: [[.5, .54, 1.08], [.36, .44, 1.34]], alto: [.55, .33], p: { niebla: 1, polvo: 20 }, t: [
       [0.1, 1.55, 'Los reinos les quitaron la tierra a quienes los habían salvado.', 'The kingdoms took the land of those who had saved them.', 'Os reinos tomaram a terra de quem os havia salvado.'],
       [1.6, 2.92, 'Y los pueblos antiguos se fueron sin hacer ruido.', 'And the ancient peoples left without a sound.', 'E os povos antigos foram embora sem fazer barulho.']] },
-    { c: 3, cam: [[.5, .5, 1.05], [.42, .5, 1.36]], alto: [.72, .39], p: { polvo: 40 }, t: [
+    { n: 8, c: 3, cam: [[.5, .5, 1.05], [.42, .5, 1.36]], alto: [.72, .39], p: { polvo: 40 }, t: [
       [0.15, 1.1, 'Pasaron dos siglos.', 'Two centuries went by.', 'Passaram-se dois séculos.'],
       [1.15, 2.92, 'El rey Aldemar llevaba al cuello la única llave del Cerrojo.', 'King Aldemar wore the only key to the Lock around his neck.', 'O rei Aldemar levava no pescoço a única chave do Ferrolho.']] },
-    { c: 3, rel: .22, cam: [[.5, .42, 1.3], [.5, .54, 1.08]], alto: [.5, .47], p: { nieve: 50, brasa: 12 }, t: [
+    { n: 9, c: 3, rel: .22, cam: [[.5, .42, 1.3], [.5, .54, 1.08]], alto: [.5, .47], p: { nieve: 50, brasa: 12 }, t: [
       [0.1, 1.6, 'Hace tres inviernos, la corte anunció que lo había matado una fiebre.', 'Three winters ago, the court announced that a fever had killed him.', 'Há três invernos, a corte anunciou que uma febre o havia matado.'],
       [1.65, 2.92, 'No dejó heredero. La llave no apareció.', 'He left no heir. The key was never found.', 'Não deixou herdeiro. A chave não apareceu.']] },
-    { c: 2, cam: [[.5, .5, 1.22], [.5, .46, 1.06]], alto: [.2, .74], p: { brasa: 40, polvo: 30 }, t: [
+    { n: 10, c: 2, cam: [[.5, .5, 1.22], [.5, .46, 1.06]], alto: [.2, .74], p: { brasa: 40, polvo: 30 }, t: [
       [0.08, 1, 'Cada casa culpó a las otras.', 'Every house blamed the others.', 'Cada casa culpou as outras.'],
       [1.05, 1.95, 'Y todas afilaron la espada.', 'And they all sharpened their swords.', 'E todas afiaram a espada.']] },
-    { c: 4, cam: [[.52, .5, 1.04], [.515, .46, 1.5]], alto: [.5, .54], p: { nieve: 70, ceniza: 70, brasa: 40 }, golpes: [2.25, 2.4, 2.55, 3.2, 3.35, 3.5], t: [
+    { n: 11, c: 4, cam: [[.52, .5, 1.04], [.515, .46, 1.5]], alto: [.5, .54], p: { nieve: 70, ceniza: 70, brasa: 40 }, golpes: [2.25, 2.4, 2.55, 3.2, 3.35, 3.5], t: [
       [0.2, 2, 'Mientras tanto, en el este, la puerta empezó a ceder.', 'Meanwhile, in the east, the door began to give way.', 'Enquanto isso, no leste, a porta começou a ceder.'],
       [2.75, 3.92, 'Del otro lado, alguien golpea.', 'On the other side, someone is knocking.', 'Do outro lado, alguém está batendo.']] },
-    { c: 5, rel: .22, cam: [[.5, .56, 1.34], [.5, .5, 1.06]], alto: [.5, .5], p: { ceniza: 80, polvo: 50 }, t: [
+    { n: 12, c: 5, rel: .22, cam: [[.5, .56, 1.34], [.5, .5, 1.06]], alto: [.5, .5], p: { ceniza: 80, polvo: 50 }, t: [
       [0.2, 1.85, 'El Trono de Sal está vacío.', 'The Salt Throne is empty.', 'O Trono de Sal está vazio.']], titulo: 2 },
   ];
-  // Versión corta (22 compases, 1:10): una sola frase por escena. n: número de ilustración; lo que no se repite acá sale de la larga.
+  // Versión corta (22 compases, 1:10): una sola frase por escena. n: número de ilustración; lo que no se escribe acá sale de la larga.
   const CORTA = [
     { n: 1, c: 2, t: [[0.25, 1.95, 'Hace más de dos siglos, un ejército de ceniza salió del este.', 'More than two centuries ago, an army of ash came out of the east.', 'Há mais de dois séculos, um exército de cinza saiu do leste.']] },
     { n: 3, c: 2, t: [[0.1, 1.95, 'Seis pueblos antiguos salvaron a los reinos', 'Six ancient peoples saved the kingdoms', 'Seis povos antigos salvaram os reinos']] },
@@ -56,9 +66,8 @@
     { n: 10, c: 2, t: [[0.08, 1.95, 'Ahora todos quieren su corona.', 'Now everyone wants his crown.', 'Agora todos querem a sua coroa.']] },
     { n: 11, c: 3, golpes: [1.25, 1.4, 1.55, 2.2, 2.35, 2.5], t: [[0.1, 1.2, 'Y en el este, la puerta empieza a ceder.', 'And in the east, the door begins to give way.', 'E no leste, a porta começa a ceder.'], [1.7, 2.93, 'Del otro lado, alguien golpea.', 'On the other side, someone is knocking.', 'Do outro lado, alguém está batendo.']] },
     { n: 12, c: 4, titulo: 1, t: [[0.05, 0.95, 'El Trono de Sal está vacío.', 'The Salt Throne is empty.', 'O Trono de Sal está vazio.']] },
-  ].map(e => ({ ...LARGA[e.n - 1], ...e }));
+  ].map(e => ({ ...LARGA.find(x => x.n === e.n), epico: 0, ...e }));
   const VERS = { larga: { esc: LARGA, mus: 'musica.mp3' }, corta: { esc: CORTA, mus: 'musica-corta.mp3' } };
-  LARGA.forEach((e, i) => { e.n = i + 1; });
   const UI = {
     es: { saltar: 'Saltar', pausa: 'Pausar', seguir: 'Seguir', son: 'Sonido', escena: 'Escena', sub: 'El trono ya no se hereda: se conquista.<br>¿Te atreves a tomarlo?', empezar: 'Comenzar', otra: 'Ver de nuevo' },
     en: { saltar: 'Skip', pausa: 'Pause', seguir: 'Resume', son: 'Sound', escena: 'Scene', sub: 'The throne is no longer inherited. It is conquered.<br>Do you dare to take it?', empezar: 'Begin', otra: 'Watch again' },
@@ -72,6 +81,7 @@
 .vint canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .vint .txt{position:absolute;left:50%;bottom:max(11vh,76px);transform:translateX(-50%);width:min(900px,calc(100% - 44px));margin:0;text-align:center;font-size:clamp(23px,2.7vw,38px);line-height:1.28;font-weight:500;text-wrap:balance;text-shadow:0 1px 3px #000,0 0 22px #000,0 0 40px #000;pointer-events:none}
 @media(max-aspect-ratio:9/10){.vint .txt{bottom:auto;top:71%}}
+.vint .txt.epi{width:min(1240px,calc(100% - 36px));font:700 clamp(27px,4.3vw,66px)/1.14 "Cinzel","Cinzel Decorative",Georgia,serif;text-transform:uppercase;letter-spacing:.03em;text-shadow:none;color:transparent;background:linear-gradient(100deg,transparent 42%,rgba(255,255,255,.95) 50%,transparent 58%) var(--luz,150%) 0/260% 100% no-repeat,linear-gradient(#fff3c9,#f3cf78 46%,#c98a2c 78%,#f0cd78);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 1px #1c0f02) drop-shadow(0 0 14px rgba(0,0,0,.95)) drop-shadow(0 0 26px rgba(236,160,50,.5))}
 .vint .tit{position:absolute;left:0;right:0;top:9%;text-align:center;pointer-events:none;opacity:0;padding:0 16px}
 .vint .tit b{display:block;font:700 clamp(42px,9vw,124px)/1 "Cinzel Decorative",Georgia,serif;color:#f0cd78;text-shadow:0 2px 0 #3b2506,0 0 40px rgba(0,0,0,.9),0 0 90px rgba(233,170,70,.35)}
 .vint .tit span{display:block;margin-top:.45em;font-size:clamp(23px,3vw,42px);line-height:1.2;font-weight:700;text-wrap:balance;text-shadow:0 1px 3px #000,0 0 20px #000}
@@ -120,7 +130,7 @@ void main(){
   const azar = i => { const x = Math.sin(i * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
 
   function abrir(op = {}) {
-    const { esc: ESC, mus: MUS } = VERS[op.version] || VERS.corta, FINAL = ESC.length - 1;
+    const { esc: ESC, mus: MUS } = VERS[op.version] || VERS.larga, FINAL = ESC.length - 1;
     const base = op.base || '', lang = UI[op.lang] ? op.lang : 'es', L = UI[lang], iT = { es: 2, en: 3, pt: 4 }[lang];
     const quietud = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!document.getElementById('vintcss')) { const s = document.createElement('style'); s.id = 'vintcss'; s.textContent = CSS; document.head.append(s); }
@@ -195,8 +205,11 @@ void main(){
       if (!quietud) { if (en < 1 && i) particulas(ESC[i - 1], 1 - en); if (ok) particulas(e, en); }
       // textos
       const cb = loc / BAR, l = e.t.find(x => cb >= x[0] && cb < x[1]), s = l ? l[iT] : '';
-      if (s !== textoAct && s) txt.textContent = textoAct = s; else if (!s) textoAct = '';
+      if (s !== textoAct && s) { txt.textContent = textoAct = s; txt.classList.toggle('epi', !!e.epico); } else if (!s) textoAct = '';
       txt.style.opacity = l ? Math.min(lim((cb - l[0]) * BAR / .6), lim((l[1] - cb) * BAR / .35)) : 0;
+      // los épicos caen con peso, siguen acercándose despacio y los cruza un brillo
+      const q = l && e.epico ? (cb - l[0]) * BAR : -1, gr = q < 0 || quietud ? 1 : 1 + .22 * Math.pow(1 - lim(q / .5), 3) + .012 * q;
+      txt.style.transform = `translateX(-50%) scale(${gr.toFixed(4)})`; if (q >= 0) txt.style.setProperty('--luz', (quietud ? 150 : 130 - 160 * lim((q - .45) / 1.3)) + '%');
       const ti = e.titulo != null ? (cb - e.titulo) * BAR : -1; tit.style.opacity = lim(ti / 1.1); tit.style.transform = `scale(${1.05 - .05 * lim(ti / 5)})`;
       if (ti > 2.4 !== fin.classList.contains('ver')) { fin.classList.toggle('ver', ti > 2.4); if (ti > 2.4) $('.fin .ok').focus({ preventScroll: true }); }
       us.forEach((u, k) => { u.style.transform = `scaleX(${lim((t - ESC[k].ini) / ESC[k].dur)})`; });
@@ -226,7 +239,7 @@ void main(){
     $('.son').onclick = () => { mudo = !mudo; mus.muted = mudo; if (voz) voz.muted = mudo; pinta(); };
     el.querySelectorAll('.pts button').forEach((b, i) => b.onclick = () => ir(ESC[i].ini));
     addEventListener('keydown', tecla, true); addEventListener('resize', medir); document.addEventListener('visibilitychange', oculto); el.addEventListener('pointermove', mover); el.addEventListener('pointerdown', mover);
-    medir(); mover();
+    medir(); mover(); document.fonts && document.fonts.load('700 40px Cinzel').catch(() => { });
     if (op.prueba) { corre = false; return { cerrar, en: s => { t = s; return cuadro(); }, cargar: () => Promise.all(ESC.map((e, i) => { const s = pedir(i); return Promise.all([s.a.decode(), s.b.decode()]); })) }; }
     requestAnimationFrame(bucle); tocar();
     return { cerrar, ir, parar, tocar, get t() { return t; }, get corre() { return corre; } };
