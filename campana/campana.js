@@ -1,6 +1,7 @@
 // Campaña de Valdmora: las campañas cortas por facción. Primera: Casa Aldric, «El cajón de sal» (Emiliano 2026-12-24).
-// Qué hay acá: la pantalla para elegir facción y ver su papel, las cuatro misiones de Aldric con diálogos y decisiones,
-// las provincias con memoria y el tablero de la verdad, y el «seguir jugando» que abre el resto del mapa.
+// Qué hay acá: el motor que comparten todas (pantalla para elegir facción, diálogos, tarjeta de la misión, provincias con memoria,
+// tablero de la verdad, fin, reintento y «seguir jugando») y la campaña de Aldric entera.
+// Las demás campañas van en su propio archivo (trolls.js, hadas.js) y se suman con CAMP.add; DEF es el registro y D() la que se juega.
 // El mapa está en mundo.js; en index.html solo hay ganchos (buscar CAMP y campShort). Todo el estado va en state.camp.
 // Los textos van en los tres idiomas juntos: T(español, inglés, portugués).
 (function () {
@@ -11,6 +12,7 @@
   const HAVE = new Set(['ret-maren', 'ret-osric', 'ret-senna', 'ret-edda', 'ret-bruno', 'ret-ayla', 'ret-roderic', 'ret-ladron', 'esc-caminos', 'esc-cercas', 'esc-tumba', 'esc-cartas', 'esc-fuego', 'esc-trono', 'esc-entregar', 'esc-guardar']); // dibujos propios ya hechos en campana/img
   const ALIAS = { 'pista-aldric': 'esc-tumba', 'esc-senna': 'esc-cercas' };
   const art = (k, cls, n = ALIAS[k] || k) => HAVE.has(n) ? `<img class="${cls}" src="campana/img/${n}.webp" alt="" draggable="false">` : '';
+  const DEF = {}, D = () => DEF[state.camp.id];
   const C = () => state.camp, S = () => state.camp.st;
   const pv = k => state.provs[campId(k)];
   const mine = p => p.owner === state.player;
@@ -48,13 +50,13 @@
     { f: 'umbral', t: T('Los que vuelven', 'Those Who Return', 'Os que voltam'), who: T('Ashka Sin Rostro, graul que empieza a acordarse', 'Faceless Ashka, a graul who begins to remember', 'Ashka Sem Rosto, graul que começa a se lembrar'), vs: T('Gharrak el Hambriento', 'Gharrak the Hungry', 'Gharrak, o Faminto'),
       p: T('Eres un soldado de la ceniza que un día recuerda una palabra. Marchas hacia el oeste con la Hueste, y quieres saber por qué.', 'You are a soldier of the ash who one day remembers a word. You march west with the Host, and you want to know why.', 'Você é um soldado da cinza que um dia se lembra de uma palavra. Marcha para o oeste com a Hoste e quer saber por quê.'),
       q: T('¿Y si el monstruo no sabe que lo es?', 'What if the monster does not know it is one?', 'E se o monstro não souber que é um?') },
-    { f: 'troll', pb: 1, t: T('Lo que el agua recuerda', 'What the Water Remembers', 'O que a água lembra'), who: T('Murga Musgo Viejo', 'Murga Oldmoss', 'Murga Musgo Velho'), vs: T('Casa Varn', 'House Varn', 'a Casa Varn'),
+    { f: 'troll', pb: 1, on: 1, t: T('Lo que el agua recuerda', 'What the Water Remembers', 'O que a água lembra'), who: T('Murga Musgo Viejo', 'Murga Oldmoss', 'Murga Musgo Velho'), vs: T('Casa Varn', 'House Varn', 'a Casa Varn'),
       p: T('Varn secó tu ciénaga y sembró trigo sobre tus muertos. Queda un solo dique entre tu pueblo y su tierra.', 'Varn drained your swamp and sowed wheat over your dead. A single dam stands between your people and their land.', 'Varn secou o seu pântano e plantou trigo sobre os seus mortos. Resta um único dique entre o seu povo e a terra dele.'),
       q: T('¿Cuánta agua hace falta para lavar cien años?', 'How much water does it take to wash away a hundred years?', 'Quanta água é preciso para lavar cem anos?') },
     { f: 'gnomo', pb: 1, t: T('El engranaje en blanco', 'The Blank Gear', 'A engrenagem em branco'), who: T('Pipa Llave Fina, gran maestra del gremio', 'Pipa Finekey, grand master of the guild', 'Pipa Chave Fina, grã-mestra do grêmio'), vs: T('su propio secreto', 'her own secret', 'o próprio segredo'),
       p: T('Tu gremio construyó el Cerrojo. Está fallando, y eres la única que sabe por qué.', 'Your guild built the Lock. It is failing, and you are the only one who knows why.', 'Seu grêmio construiu o Ferrolho. Ele está falhando, e só você sabe por quê.'),
       q: T('¿Se puede reparar algo sin decir que estaba roto?', 'Can you mend something without admitting it was broken?', 'Dá para consertar algo sem dizer que estava quebrado?') },
-    { f: 'hada', pb: 1, t: T('Dos secretos', 'Two Secrets', 'Dois segredos'), who: T('Selene, reina de Brumalia', 'Selene, queen of Brumalia', 'Selene, rainha de Brumalia'), vs: T('la última vez que habló', 'the last time she spoke', 'a última vez que falou'),
+    { f: 'hada', pb: 1, on: 1, t: T('Dos secretos', 'Two Secrets', 'Dois segredos'), who: T('Selene, reina de Brumalia', 'Selene, queen of Brumalia', 'Selene, rainha de Brumalia'), vs: T('la última vez que habló', 'the last time she spoke', 'a última vez que falou'),
       p: T('Las hadas lo ven todo y no dicen nada. La única vez que contaste un secreto, un rey no volvió.', 'The fairies see everything and say nothing. The one time you told a secret, a king did not come back.', 'As fadas veem tudo e não dizem nada. Na única vez em que você contou um segredo, um rei não voltou.'),
       q: T('¿A quién le cuentas algo que ya mató a un rey?', 'Whom do you tell a thing that has already killed a king?', 'A quem contar algo que já matou um rei?') },
     { f: 'centauro', pb: 1, t: T('El mensaje que no llegó', 'The Undelivered Message', 'A mensagem que não chegou'), who: T('Ayla Crin Roja, gran kana de Kethar', 'Ayla Redmane, great khana of Kethar', 'Ayla Crina Vermelha, grande cã de Kethar'), vs: T('Casa Aldric', 'House Aldric', 'a Casa Aldric'),
@@ -97,9 +99,9 @@
     const c = CLUES()[id], n = CAMPGEO.model().pts[campId(id)].name;
     if (!how) { learnNo(id); return scene({ img: 'pista-' + id, title: n, sub: T('Provincia con memoria', 'Province with a memory', 'Província com memória'), lines: [[null, T('Aquí había una pista sobre la muerte del rey. Ardió con la ciudad.', 'There was a clue about the king\'s death here. It burned with the city.', 'Aqui havia uma pista sobre a morte do rei. Queimou com a cidade.')], [null, T('En otra partida puedes conservarla si capturas la ciudad en vez de arrasarla.', 'In another game you can keep it by capturing the city instead of razing it.', 'Em outra partida você pode preservá-la se capturar a cidade em vez de arrasá-la.')]] }, then); }
     learn(id, how);
-    const l = [[null, c.see]];
-    if (how === 1) { l.push([null, c.proof]); if (state.player === 'aldric' && c.aldric) l.push(['maren', c.aldric]); }
-    else l.push([null, T('El saqueo se llevó el resto de los papeles. Ves lo que pasó, pero no quién lo hizo.', 'The looting took the rest of the papers. You can see what happened, but not who did it.', 'O saque levou o resto dos papéis. Você vê o que aconteceu, mas não quem fez.')]);
+    const l = [[null, c.see]], own = state.player === 'aldric' ? c.aldric : D().lee && D().lee()[id];
+    if (how === 1) { l.push([null, c.proof]); if (own) l.push([D().me, own]); }
+    else l.push([null, T('El resto de los papeles se perdió cuando cayó la ciudad. Ves lo que pasó, pero no quién lo hizo.', 'The rest of the papers were lost when the city fell. You can see what happened, but not who did it.', 'O resto dos papéis se perdeu quando a cidade caiu. Você vê o que aconteceu, mas não quem fez.')]);
     scene({ img: 'pista-' + id, title: n, sub: `${T('Pista', 'Clue', 'Pista')} · ${QS().find(q => q.id === c.q).t}`, lines: l, last: T('Guardar en el tablero', 'Add to the board', 'Guardar no quadro') }, then);
   }
   const learnNo = id => { (C().burnt = C().burnt || {})[id] = 1; };
@@ -108,7 +110,7 @@
     return `<p class="cplede">${T('Doce provincias guardan un recuerdo de la noche en que murió el rey. Captúralas, o manda un espía, para leerlo. Lo que descubras queda aquí para todas tus campañas.', 'Twelve provinces hold a memory of the night the king died. Capture them, or send a spy, to read it. What you find stays here for all your campaigns.', 'Doze províncias guardam uma lembrança da noite em que o rei morreu. Capture-as, ou envie um espião, para lê-la. O que você descobrir fica aqui para todas as suas campanhas.')}</p>
     <p class="cpcount"><b>${clueN()}</b> ${T('de 12 pistas', 'of 12 clues', 'de 12 pistas')}</p>
     ${QS().map(q => `<section class="cpq"><h2>${esc(q.t)}</h2><div class="cpcl">${Object.keys(CL).filter(k => CL[k].q === q.id).map(k => { const o = t[k], c = CL[k], n = pts.pts[pts.byId[k]].name;
-      return o ? `<article class="on${o.how < 1 ? ' half' : ''}">${art('pista-' + k, 'cpth')}<h3>${esc(n)}</h3><p>${esc(c.see)}</p>${o.how === 1 ? `<p class="pr">${esc(c.proof)}</p>` : `<p class="pr no">${T('Incompleta: la ciudad fue saqueada.', 'Incomplete: the city was looted.', 'Incompleta: a cidade foi saqueada.')}</p>`}</article>`
+      return o ? `<article class="on${o.how < 1 ? ' half' : ''}">${art('pista-' + k, 'cpth')}<h3>${esc(n)}</h3><p>${esc(c.see)}</p>${o.how === 1 ? `<p class="pr">${esc(c.proof)}</p>` : `<p class="pr no">${T('Incompleta: parte de los papeles se perdió.', 'Incomplete: some of the papers were lost.', 'Incompleta: parte dos papéis se perdeu.')}</p>`}</article>`
         : `<article><h3>${esc(n)}</h3><p>${burnt[k] ? T('Se quemó en esta partida.', 'It burned in this game.', 'Queimou nesta partida.') : T('Sin descubrir.', 'Not found yet.', 'Por descobrir.')}</p></article>`; }).join('')}</div></section>`).join('')}`;
   }
   function board(back) {
@@ -127,6 +129,7 @@
     bruno: { n: T('Capitán Harold', 'Captain Harold', 'Capitão Harold'), r: T('Jefe de tu guardia', 'Head of your guard', 'Chefe da sua guarda'), p: 'varn' },
     roderic: { n: 'Roderic Varn', r: T('Señor de Varnholt', 'Lord of Varnholt', 'Senhor de Varnholt'), p: 'varn' },
     ladron: { n: T('Ladrón de tumbas', 'Tomb robber', 'Ladrão de túmulos'), r: '', p: '' },
+    ...(typeof state !== 'undefined' && state && state.camp && D().cast ? D().cast() : {}),
   });
   let el = null, open = false, queue = [], cur = null;
   function host() { if (!el) { el = document.createElement('div'); el.id = 'campOv'; el.hidden = true; document.body.appendChild(el); el.addEventListener('click', onClick); } return el; }
@@ -153,12 +156,14 @@
     else if (a === 'ch') { SND.play('select'); const c = cur.s.ch[+b.dataset.i]; cur = null; open = false; c.go(); if (!open) close(); }
     else if (a === 'close') { SND.play('click'); close(); }
     else if (a === 'send') sendAgent(b.dataset.k, b.dataset.fast === '1');
+    else if (a === 'x' && state.camp && D().click) D().click(b.dataset);
     else if (a === 'board') board();
   }
   document.addEventListener('keydown', e => {
     if (!open) return; const k = e.key;
-    if (k === 'Enter' || k === ' ') { if (cur) { e.preventDefault(); e.stopPropagation(); if (!(cur.i === cur.s.lines.length - 1 && cur.s.ch)) nextLine(); } }
+    if (cur && (k === 'Enter' || k === ' ')) { if (cur) { e.preventDefault(); e.stopPropagation(); if (!(cur.i === cur.s.lines.length - 1 && cur.s.ch)) nextLine(); } }
     else if (k === 'Escape' && !cur) { e.stopPropagation(); close(); }
+    else if (!cur && playing && state.camp && !state.camp.open && el.className !== '' && !el.querySelector('.cpboard') && D().key && D().key(k)) { e.preventDefault(); e.stopPropagation(); }
     else e.stopPropagation();
   }, true);
 
@@ -174,19 +179,19 @@
     ov.hidden = false; ov.scrollTop = 0;
     const det = () => { const r = R.find(x => x.f === pick), go = ov.querySelector('#cpGo'), d = done[r.f];
       ov.querySelectorAll('.cpf').forEach(b => b.classList.toggle('on', b.dataset.f === pick));
-      ov.querySelector('#cpDet').innerHTML = `<div class="cphead">${r.f === 'aldric' ? art('ret-maren', '') : PORTRAIT[r.f] ? `<img src="${PORTRAIT[r.f]}" alt="" draggable="false">` : ''}<div><small>${esc(nameOf(r.f))}</small><h2>${esc(r.t)}</h2></div></div>
+      ov.querySelector('#cpDet').innerHTML = `<div class="cphead">${r.on && DEF[r.f] ? art('ret-' + DEF[r.f].me, '') : PORTRAIT[r.f] ? `<img src="${PORTRAIT[r.f]}" alt="" draggable="false">` : ''}<div><small>${esc(nameOf(r.f))}</small><h2>${esc(r.t)}</h2></div></div>
         <h4>${T('Tu papel', 'Your role', 'Seu papel')}</h4><p class="cpwho">${esc(r.who)}</p><p>${esc(r.p)}</p>
         <h4>${T('Enfrente', 'Against', 'Contra')}</h4><p>${esc(cap1(r.vs))}.</p>
         <p class="cpask">${esc(r.q)}</p>
-        ${r.on ? `<h4>${T('Dificultad', 'Difficulty', 'Dificuldade')}</h4><div class="segbtn">${Object.keys(DIFS).map(k => `<button class="ghost small${k === dif ? ' on' : ''}" data-d="${k}">${DIFS[k].n}</button>`).join('')}</div>
-        <p class="hint">${T('4 misiones y una decisión, de 1 a 2 horas, en el centro de Valdmora. Si ganas, puedes seguir con la misma partida y conquistar todo el mapa.', '4 missions and one decision, 1 to 2 hours, in the heart of Valdmora. If you win, you can keep the same game going and conquer the whole map.', '4 missões e uma decisão, de 1 a 2 horas, no centro de Valdmora. Se vencer, você pode continuar a mesma partida e conquistar o mapa inteiro.')}</p>${d ? `<p class="hint">${T('Ya la ganaste. Tu decisión: ', 'You already won it. Your decision: ', 'Você já venceu. Sua decisão: ')}<b>${d.dec === 'entregar' ? T('entregar las cartas', 'deliver the letters', 'entregar as cartas') : T('guardar las cartas', 'keep the letters', 'guardar as cartas')}</b>.</p>` : ''}` : `<p class="hint">${T('Esta campaña todavía no está lista. Por ahora se puede jugar la de Casa Aldric.', 'This campaign is not ready yet. For now you can play the one for House Aldric.', 'Esta campanha ainda não está pronta. Por enquanto dá para jogar a da Casa Aldric.')}</p>`}`;
+        ${r.on && DEF[r.f] ? `<h4>${T('Dificultad', 'Difficulty', 'Dificuldade')}</h4><div class="segbtn">${Object.keys(DIFS).map(k => `<button class="ghost small${k === dif ? ' on' : ''}" data-d="${k}">${DIFS[k].n}</button>`).join('')}</div>
+        <p class="hint">${T('4 misiones y una decisión, de 1 a 2 horas, ', '4 missions and one decision, 1 to 2 hours, ', '4 missões e uma decisão, de 1 a 2 horas, ')}${esc(DEF[r.f].place())}${T('. Si ganas, puedes seguir con la misma partida y conquistar todo el mapa.', '. If you win, you can keep the same game going and conquer the whole map.', '. Se vencer, você pode continuar a mesma partida e conquistar o mapa inteiro.')}</p>${d ? `<p class="hint">${T('Ya la ganaste. Tu decisión: ', 'You already won it. Your decision: ', 'Você já venceu. Sua decisão: ')}<b>${esc(DEF[r.f].decName(d.dec))}</b>.</p>` : ''}` : `<p class="hint">${T('Esta campaña todavía no está lista. Por ahora se pueden jugar las de Casa Aldric, los trolls y las hadas.', 'This campaign is not ready yet. For now you can play House Aldric, the trolls and the fairies.', 'Esta campanha ainda não está pronta. Por enquanto dá para jogar as da Casa Aldric, dos trolls e das fadas.')}</p>`}`;
       go.textContent = r.on ? T('Empezar la campaña', 'Start the campaign', 'Começar a campanha') : T('Próximamente', 'Coming soon', 'Em breve'); go.disabled = !r.on;
       ov.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => { dif = b.dataset.d; SND.play('select'); det(); })); };
     det();
     ov.querySelectorAll('.cpf').forEach(b => b.addEventListener('click', () => { pick = b.dataset.f; SND.play('select'); det(); if (isPhone()) ov.querySelector('.cpside').scrollIntoView({ behavior: 'smooth' }); }));
     ov.querySelector('#cpBack').addEventListener('click', () => { SND.play('click'); showNewGame(1); });
     ov.querySelector('#cpBoard').addEventListener('click', () => board(screen));
-    ov.querySelector('#cpGo').addEventListener('click', () => { SND.play('click'); intro(() => begin(dif)); });
+    ov.querySelector('#cpGo').addEventListener('click', () => { SND.play('click'); const f = pick; intro(() => begin(dif, f)); });
   }
   // la introducción se baja recién acá; si todavía no está publicada, se empieza directo
   function intro(then) {
@@ -195,9 +200,9 @@
     if (window.ValdIntro) return run();
     const s = document.createElement('script'); s.src = 'campana/intro/intro.js?' + window.VALD_VER; s.onload = () => window.ValdIntro ? run() : then(); s.onerror = () => { s.remove(); then(); }; document.head.appendChild(s);
   }
-  function begin(d) {
+  function begin(d, f = 'aldric') {
     if (NET && window.MP) window.MP.leave();
-    const go = () => { seedUsed = true; setup(d); state.gid = newGid(); state.speed = 0; VIS = null; visKey = ''; playing = true; selProv = pv('aldric').id; selArmy = -1; tab = ''; tintDirty = true; lastLogLen = -1; ROADV++; updateFog(true); camHome();
+    const go = () => { seedUsed = true; DEF[f].setup(d); state.gid = newGid(); state.speed = 0; VIS = null; visKey = ''; playing = true; selProv = pv(DEF[f].home).id; selArmy = -1; tab = ''; tintDirty = true; lastLogLen = -1; ROADV++; updateFog(true); camHome();
       const ov = document.getElementById('overlay'); ov.classList.remove('ovmenu'); ov.hidden = true; ov.innerHTML = ''; markPlayed(); renderAll(); startMission(1); };
     if (WSEED === CAMP_SEED) go(); else rebuildWorld(CAMP_SEED, go);
   }
@@ -207,7 +212,7 @@
   const LINKS = ['rey aldric', 'aldric vado', 'aldric cerca', 'aldric oeste', 'vado vegas', 'vegas varn', 'varn dique', 'varn oeste', 'cerca centauro', 'cerca hito'];
   const EXTRA = [[823, 428], [770, 465], [829, 525], [734, 473], [789, 548], [769, 591], [658, 562], [918, 530], [698, 460], [631, 597], [745, 619], [711, 633], [700, 671], [906, 448]];
   const link = k => CAMPGEO.model().links.find(l => l.a + ' ' + l.b === k).seq;
-  function zoneOf() { const z = new Set(LINKS.flatMap(link)), pts = CAMPGEO.model().pts; for (const [x, y] of EXTRA) { let b = -1, bd = 1e9; pts.forEach((p, i) => { const d = Math.hypot(p.x - x, p.y - y); if (!p.wild && d < bd) { bd = d; b = i; } }); z.add(b); } return [...z]; }
+  function zoneOf(LK = LINKS, EX = EXTRA) { const z = new Set(LK.flatMap(link)), pts = CAMPGEO.model().pts; for (const [x, y] of EX) { let b = -1, bd = 1e9; pts.forEach((p, i) => { const d = Math.hypot(p.x - x, p.y - y); if (!p.wild && d < bd) { bd = d; b = i; } }); z.add(b); } return [...z]; }
   const SCALE = { facil: 0.75, medio: 1, dificil: 1.3 }, sc = () => SCALE[state.opt.dif] || 1;
   function own(f, id, cap, b) { const p = state.provs[id]; p.owner = f; p.capital = !!cap; if (cap) p.city = false; if (b) Object.assign(p.b, b); p.pop = popInit(p); return p; }
   function army(f, id, u, name) { const a = newArmy(f, id, u); if (name) a.name = name; return a; }
@@ -246,20 +251,22 @@
     { t: T('La guardia dividida', 'The Guard Divided', 'A guarda dividida'), img: 'esc-fuego' }];
   const checkpoint = () => { ls(K_CP, state); };
   function startMission(m) {
-    const c = C(); c.m = m; c.st = { t0: state.time }; c.rel = {}; delete c.seen; const s = c.st, head = { title: M()[m].t, sub: `${T('Misión', 'Mission', 'Missão')} ${m} ${T('de', 'of', 'de')} 4`, img: M()[m].img };
+    const c = C(), d = D(); c.m = m; c.st = { t0: state.time }; c.rel = {}; delete c.seen; const s = c.st, h = d.M()[m], head = { title: h.t, sub: `${T('Misión', 'Mission', 'Missão')} ${m} ${T('de', 'of', 'de')} 4`, img: h.img };
+    d.start(m, s, c); forceRel(); checkpoint(); renderAll(); hud(true);
+    scene({ ...head, lines: d.INTRO()[m], last: h.go || T('A la misión', 'Begin the mission', 'À missão') }, () => { state.speed = startSpeed(); const f = d.focus(m, s); if (f != null) focus(f); if (d.after) d.after(m, s); renderAll(); });
+  }
+  function startAldric(m, s, c) {
     if (m === 1) { c.rel = { varn: 'guerra', centauro: 'paz' }; forceRel(); }
     if (m === 2) { c.rel = { varn: 'paz', centauro: 'guerra' }; s.w = 0; s.next = state.time + 14; forceRel(); }
     if (m === 3) { c.rel = { centauro: 'paz' }; forceRel(); robbers(s); s.sus = 0; s.ag = []; s.ev = {}; }
     if (m === 4) { c.rel = { osric: 'guerra', centauro: s.senna ? 'alianza' : 'paz' }; splitGuard(s); forceRel(); }
-    checkpoint(); renderAll(); hud(true);
-    scene({ ...head, lines: INTRO()[m], last: T('A la misión', 'Begin the mission', 'À missão') }, () => { state.speed = startSpeed(); focus(m === 1 ? 'rey' : m === 2 ? 'cerca' : m === 3 ? s.at : 'aldric'); renderAll(); });
   }
   function focus(k) { const p = typeof k === 'number' ? state.provs[k] : pv(k); if (!p) return; selProv = p.id; selArmy = -1; cam.z = Math.max(cam.z, isPhone() ? 0.8 : 1.1); centerOn(p.x, p.y); renderPanel(); needFrame = true; }
-  function forceRel() { const c = C(); for (const f in c.rel) { const r = rel('aldric', f); if (r && r.st !== c.rel[f]) { r.st = c.rel[f]; r.since = state.time; if (r.st === 'guerra') { delete r.trade; delete r.pna; r.op = Math.min(r.op, -20); } else r.op = Math.max(r.op, r.st === 'alianza' ? 60 : 15); ROADV++; if (r.st !== 'guerra') home(f); } } if (state.proposals.length) state.proposals = state.proposals.filter(p => !(p.from in c.rel)); }
+  function forceRel() { const c = C(); for (const f in c.rel) { const r = rel(state.player, f); if (r && r.st !== c.rel[f]) { r.st = c.rel[f]; r.since = state.time; if (r.st === 'guerra') { delete r.trade; delete r.pna; r.op = Math.min(r.op, -20); } else r.op = Math.max(r.op, r.st === 'alianza' ? 60 : 15); ROADV++; if (r.st !== 'guerra') home(f); } } if (state.proposals.length) state.proposals = state.proposals.filter(p => !(p.from in c.rel)); }
   // al hacerse la paz, los ejércitos que quedaron en tierra ajena vuelven a la suya
-  function home(f) { for (const a of state.armies) { const g = a.f === f ? 'aldric' : a.f === 'aldric' ? f : null; if (!g) continue; const at = a.at === null ? a.to : a.at; if (at >= NL || P(at).owner !== g) { if (a.at === null && a.atWall != null) { a.at = a.from; a.from = a.to = null; a.prog = 0; a.atWall = null; a.path = []; } continue; }
-    if (a.f === 'aldric' || owned(a.f).length) { const o = owned(a.f).sort((x, y) => pdist(x, P(at)) - pdist(y, P(at)))[0]; if (o) { a.at = o.id; a.from = a.to = null; a.prog = 0; a.path = []; a.ord = []; a.atWall = null; a.meet = null; } } }
-    for (const p of state.provs) if (p.siege && (p.siege.f === f && p.owner === 'aldric' || p.siege.f === 'aldric' && p.owner === f)) p.siege = null; }
+  function home(f) { const me = state.player; for (const a of state.armies) { const g = a.f === f ? me : a.f === me ? f : null; if (!g) continue; const at = a.at === null ? a.to : a.at; if (at >= NL || P(at).owner !== g) { if (a.at === null && a.atWall != null) { a.at = a.from; a.from = a.to = null; a.prog = 0; a.atWall = null; a.path = []; } continue; }
+    if (a.f === me || owned(a.f).length) { const o = owned(a.f).sort((x, y) => pdist(x, P(at)) - pdist(y, P(at)))[0]; if (o) { a.at = o.id; a.from = a.to = null; a.prog = 0; a.path = []; a.ord = []; a.atWall = null; a.meet = null; } } }
+    for (const p of state.provs) if (p.siege && (p.siege.f === f && p.owner === me || p.siege.f === me && p.owner === f)) p.siege = null; }
 
   const INTRO = () => [null, [
     [null, T('Hace tres inviernos murió el rey Aldemar sin dejar heredero. Desde entonces Casa Aldric cuida Valcorona y su trono vacío. Tu padre, Osric, es el regente.', 'Three winters ago King Aldemar died without an heir. Since then House Aldric has guarded Valcorona and its empty throne. Your father, Osric, is the regent.', 'Há três invernos o rei Aldemar morreu sem deixar herdeiro. Desde então a Casa Aldric guarda Valcorona e o trono vazio. Seu pai, Osric, é o regente.')],
@@ -306,7 +313,7 @@
       ['roderic', T('¿Cuidarlo de quién?', 'Guard it from whom?', 'Guardá-lo de quem?')],
       [null, T('Varn respeta la tregua y vuelve el comercio: +250 de oro, +200 de grano y +100 de hierro. Puedes romper la tregua cuando quieras desde la pestaña Reinos.', 'Varn honours the truce and trade returns: +250 gold, +200 grain and +100 iron. You may break the truce whenever you like from the Realms tab.', 'Varn respeita a trégua e o comércio volta: +250 de ouro, +200 de grão e +100 de ferro. Você pode romper a trégua quando quiser na aba Reinos.')]] }, () => startMission(2));
   }
-  const addRes = o => { const r = state.factions.aldric.res; for (const k in o) r[k] += o[k]; };
+  const addRes = o => { const r = state.factions[state.player].res; for (const k in o) r[k] += o[k]; };
 
   // --- misión 2
   const WAVES = [{ cab: 5, arq: 5 }, { cab: 8, arq: 8 }, { cab: 11, arq: 12 }];
@@ -455,11 +462,13 @@
         ['osric', T('Vas a perder el trono por esto.', 'You will lose the throne for this.', 'Você vai perder o trono por isso.')], ['maren', T('Nunca fue nuestro.', 'It was never ours.', 'Ele nunca foi nosso.')]];
     } else { addRes({ oro: 500 }); l = [[null, T('Vuelves a poner las cartas en el cajón y las cubres con sal. Al día siguiente, el Consejo te nombra regente.', 'You put the letters back in the drawer and cover them with salt. The next day, the Council names you regent.', 'Você devolve as cartas à gaveta e as cobre com sal. No dia seguinte, o Conselho a nomeia regente.')],
         ['osric', T('Ahora entiendes.', 'Now you understand.', 'Agora você entende.')], ['maren', T('No. Ahora soy igual que tú.', 'No. Now I am just like you.', 'Não. Agora sou igual a você.')], [null, T('En el salón del trono, seis sillas talladas siguen vacías contra la pared.', 'In the throne room, six carved chairs still stand empty against the wall.', 'Na sala do trono, seis cadeiras talhadas continuam vazias junto à parede.')]]; }
-    const fin = () => { const o = ls(K_DONE) || {}; o.aldric = { dec: d, letters: c.letters, day: Math.floor(state.time / 24) + 1, t: Date.now() }; ls(K_DONE, o); c.won = 1; state.dirty = true; tintDirty = true; renderAll(); checkEnd(); };
+    const fin = () => { win({ letters: c.letters }); };
     scene({ title: d === 'entregar' ? T('Las cercas bajan', 'The Fences Come Down', 'As cercas caem') : T('Las sillas vacías', 'The Empty Chairs', 'As cadeiras vazias'), sub: T('Final', 'Ending', 'Final'), img: d === 'entregar' ? 'esc-entregar' : 'esc-guardar', lines: l }, () => d === 'entregar' ? (c.cl.centauro = 1, clueScene('centauro', 1, fin)) : fin());
   }
 
   // ---------- Reloj, fin y reintento ----------
+  // la campaña quedó ganada: se guarda la decisión para la campaña larga
+  function win(extra) { const c = C(), o = ls(K_DONE) || {}; o[c.id] = { dec: c.dec, ...extra, day: Math.floor(state.time / 24) + 1, t: Date.now() }; ls(K_DONE, o); c.won = 1; state.dirty = true; tintDirty = true; renderAll(); checkEnd(); }
   function fail(why) { C().fail = why; checkEnd(); }
   function tick() {
     const c = C(); if (!c || state.over || open) { return; }
@@ -467,31 +476,29 @@
     // provincias con memoria: al tomarlas (después de elegir qué hacer con la ciudad) o al espiarlas
     const see = (state.factions[state.player].spy || {}).see || {};
     for (const k of Object.keys(CLUES())) { if (c.cl[k]) continue; const p = pv(k); if (!p) continue;
-      if (p.owner === state.player && !p.conq && !(k === 'aldric' && !c.open)) { c.cl[k] = 1; if (k !== 'aldric') clueScene(k, p.mem === 'raze' ? 0 : p.mem === 'sack' ? 0.5 : 1); }
+      if (p.owner === state.player && !p.conq && !(!c.open && (D().hush || []).includes(k))) { c.cl[k] = 1; if (k !== state.player) clueScene(k, p.mem === 'raze' ? 0 : p.mem === 'sack' ? 0.5 : 1); }
       else if (see[p.id] > state.time && !campShut(p.id)) { c.cl[k] = 1; clueScene(k, 1); } }
     if (c.open) return;
-    if (c.m > 1) capTroops('varn', 40 + state.time / 24);
-    [null, tick1, tick2, tick3, tick4][c.m](c.st); hud();
+    D().tick(c.m, c.st); hud();
   }
   function campEnd() {
     const c = C();
     if (c.won) return state.over = { win: true, camp: 1, why: '' };
-    if (!c.fail) for (const f of FIDS) { const fs = state.factions[f]; if (fs.alive && f !== 'umbral' && f !== 'osric' && !owned(f).length) { if (f === 'aldric') { c.fail = T('Tu casa perdió toda su tierra.', 'Your house has lost all its land.', 'Sua casa perdeu toda a terra.'); break; } fs.alive = false; state.armies = state.armies.filter(a => a.f !== f); addLog(`${F[f].name}${_t(' ha caído. Su linaje se apaga.')}`, 'me'); } }
-    if (!c.fail && c.m > 0 && c.m < 4 && !mine(pv('aldric'))) c.fail = T('Valcorona cayó, y con ella el trono vacío que tu casa juró cuidar.', 'Valcorona has fallen, and with it the empty throne your house swore to guard.', 'Valcorona caiu, e com ela o trono vazio que a sua casa jurou guardar.');
+    if (!c.fail) for (const f of FIDS) { const fs = state.factions[f]; if (fs.alive && f !== 'umbral' && f !== 'osric' && !owned(f).length) { if ((D().keep || []).includes(f)) continue; if (f === state.player) { c.fail = T('Perdiste toda tu tierra.', 'You have lost all your land.', 'Você perdeu toda a sua terra.'); break; } fs.alive = false; state.armies = state.armies.filter(a => a.f !== f); addLog(`${F[f].name}${_t(' ha caído. Su linaje se apaga.')}`, 'me'); } }
+    if (!c.fail && c.m > 0) c.fail = D().lose(c.m, c.st) || c.fail;
     return c.fail ? state.over = { win: false, camp: 1, why: c.fail } : null;
   }
+  const loseAldric = m => m < 4 && !mine(pv('aldric')) ? T('Valcorona cayó, y con ella el trono vacío que tu casa juró cuidar.', 'Valcorona has fallen, and with it the empty throne your house swore to guard.', 'Valcorona caiu, e com ela o trono vazio que a sua casa jurou guardar.') : '';
   function toMenu() { SND.play('click'); playing = false; state.speed = 0; hudOff(); showStart(); }
   function showCampEnd() {
     const ov = document.getElementById('overlay'), c = C(); hudOff(); ov.classList.remove('ovmenu'); ov.scrollTop = 0;
     if (!state.over.win) {
-      ov.innerHTML = `<div class="card endcard lose"><h1>${_t('Derrota')}</h1><p class="lede">${esc(state.over.why)}</p><p class="hint">${T('Misión', 'Mission', 'Missão')} ${c.m} · ${esc(M()[c.m].t)}</p><div class="btns"><button class="btn" id="cpRetry">${T('Reintentar la misión', 'Retry the mission', 'Tentar a missão de novo')}</button><button class="ghost" id="cpMenu">${_t('Ir al menú principal')}</button></div></div>`;
+      ov.innerHTML = `<div class="card endcard lose"><h1>${_t('Derrota')}</h1><p class="lede">${esc(state.over.why)}</p><p class="hint">${T('Misión', 'Mission', 'Missão')} ${c.m} · ${esc(D().M()[c.m].t)}</p><div class="btns"><button class="btn" id="cpRetry">${T('Reintentar la misión', 'Retry the mission', 'Tentar a missão de novo')}</button><button class="ghost" id="cpMenu">${_t('Ir al menú principal')}</button></div></div>`;
       ov.hidden = false; ov.querySelector('#cpRetry').addEventListener('click', retry); ov.querySelector('#cpMenu').addEventListener('click', toMenu); return;
     }
-    const e = c.dec === 'entregar';
-    ov.innerHTML = `<div class="card endcard win cpend"><h1>${_t('Victoria')}</h1><p class="lede">${esc(ROLES()[0].t)} · ${T('Campaña de Casa Aldric completa', 'House Aldric campaign complete', 'Campanha da Casa Aldric completa')}</p>
-      <div class="cpres"><article><small>${T('Tu decisión', 'Your decision', 'Sua decisão')}</small><b>${e ? T('Entregaste las cartas', 'You delivered the letters', 'Você entregou as cartas') : T('Guardaste las cartas', 'You kept the letters', 'Você guardou as cartas')}</b><p>${e ? T('Kethar es tu aliado.', 'Kethar is your ally.', 'Kethar é sua aliada.') : T('Conservas toda tu tierra.', 'You keep all your land.', 'Você mantém toda a sua terra.')}</p></article>
-      <article><small>${T('Cartas salvadas', 'Letters saved', 'Cartas salvas')}</small><b>${c.letters} ${T('de', 'of', 'de')} 6</b><p>${T('Quedan guardadas para la campaña larga.', 'They are kept for the long campaign.', 'Ficam guardadas para a campanha longa.')}</p></article>
-      <article><small>${T('Tablero de la verdad', 'Board of truth', 'Quadro da verdade')}</small><b>${clueN()} ${T('de', 'of', 'de')} 12</b><p>${T('El rey salió vivo hacia el Cerrojo. ¿Dónde está?', 'The king left for the Lock alive. Where is he?', 'O rei partiu vivo para o Ferrolho. Onde ele está?')}</p></article></div>
+    const E = D().end(c), card = x => `<article><small>${x[0]}</small><b>${esc(x[1])}</b><p>${esc(x[2])}</p></article>`;
+    ov.innerHTML = `<div class="card endcard win cpend"><h1>${_t('Victoria')}</h1><p class="lede">${esc(E.lede)}</p>
+      <div class="cpres">${[...E.cards, [T('Tablero de la verdad', 'Board of truth', 'Quadro da verdade'), `${clueN()} ${T('de', 'of', 'de')} 12`, E.board]].map(card).join('')}</div>
       ${endStatsHtml()}<p class="cpgoon">${T('Si sigues, se abre el resto del mapa y ganas al conquistar todas las capitales.', 'If you go on, the rest of the map opens and you win by conquering every capital.', 'Se continuar, abre-se o resto do mapa e você vence ao conquistar todas as capitais.')}</p>
       <div class="btns"><button class="btn" id="cpOn">${T('Seguir jugando y conquistar todo', 'Keep playing and conquer it all', 'Continuar jogando e conquistar tudo')}</button><button class="ghost" id="cpBd">${T('Ver el tablero', 'See the board', 'Ver o quadro')}</button><button class="ghost" id="cpMenu">${_t('Ir al menú principal')}</button></div></div>`;
     ov.hidden = false; save();
@@ -502,13 +509,15 @@
 
   // ---------- Seguir jugando: se abre el mundo entero ----------
   function openWorld() {
-    const c = C(), base = ['thalyr', 'eldwen', 'khardun', 'durnhal', 'myrr', 'saltmar'], pbs = ['troll', 'gigante', 'hada', 'triton', 'gnomo'], d = state.time / 24;
-    c.open = true; delete c.ban; c.still = ['osric']; c.rel = {}; state.over = null; state.gid = newGid();
+    const c = C(), w = D().world(c), base = ['aldric', 'varn', 'thalyr', 'eldwen', 'khardun', 'durnhal', 'myrr', 'saltmar'], pbs = ['centauro', 'troll', 'gigante', 'hada', 'gnomo'], d = state.time / 24;
+    c.open = true; delete c.ban; delete c.free; c.zone = w.zone || c.zone; c.still = w.still || []; c.rel = {}; state.over = null; state.gid = newGid();
     state.won = ['corona', 'prestigio', 'objetivo']; // solo queda conquistar todas las capitales
-    state.out = []; state.pueblos = { centauro: 'centauro', osric: 'osric' }; for (const p of pbs) state.pueblos[p] = p; syncPueblos();
+    state.out = []; state.pueblos = {}; for (const p of [...pbs, 'triton', ...c.still]) state.pueblos[p] = p; syncPueblos();
     const pers = assignPers(); state.pers = state.pers || {};
     FIDS.forEach((f, i) => { if (!state.pers[f] && pers[f]) state.pers[f] = pers[f]; if (!state.factions[f]) state.factions[f] = { res: { grano: 260, madera: 220, hierro: 220, oro: 260, piedra: 160 }, alive: true, tech: {}, study: null }; if (state.timers.ai[f] == null) state.timers.ai[f] = 0.5 + i * 0.25; });
-    for (let i = 0; i < FIDS.length; i++) for (let j = i + 1; j < FIDS.length; j++) { const k = relKey(FIDS[i], FIDS[j]); if (!state.rel[k]) { const um = FIDS[i] === 'umbral' || FIDS[j] === 'umbral'; state.rel[k] = { st: um ? 'guerra' : 'paz', since: state.time, op: um ? -100 : 10 }; } }
+    for (let i = 0; i < FIDS.length; i++) for (let j = i + 1; j < FIDS.length; j++) { const k = relKey(FIDS[i], FIDS[j]); if (!state.rel[k]) { const um = FIDS[i] === 'umbral' || FIDS[j] === 'umbral'; state.rel[k] = { st: um ? 'guerra' : 'paz', since: state.time, op: um ? -100 : 10 - (w.fear && (FIDS[i] === state.player || FIDS[j] === state.player) ? w.fear : 0) }; } }
+    for (const f in w.rel || {}) { const r = rel(state.player, f); if (r) { r.st = w.rel[f]; r.op = 60; } } for (const f of w.cold || []) { const r = rel(state.player, f); if (r) r.op = -40; }
+    if (state.factions.antorcha) { state.factions.antorcha.alive = false; state.armies = state.armies.filter(a => a.f !== 'antorcha'); for (const p of owned('antorcha')) { p.owner = 'neutral'; wildMen(p); } } // los de las antorchas ya no están
     const zone = new Set(c.zone), free = p => p.owner === 'neutral' && !CWILD[p.id] && !zone.has(p.id) && p.terrain !== 'arrecife';
     const grow = (f, cap, n) => { const got = [cap.id]; own(f, cap.id, 1, { prod: 2, muro: 2, cuartel: 1, establo: 1, mercado: 1, puerto: cap.coast && RACE(f) === 'myrr' ? 1 : 0 });
       const mineIds = SEEDS.map((s, i) => i).filter(i => (SEEDS[i].cm || {}).own === f && !zone.has(i) && i !== cap.id && state.provs[i].owner === 'neutral' && pdist(state.provs[i], cap) < 1100).sort((a, b) => pdist(state.provs[a], cap) - pdist(state.provs[b], cap)).slice(0, 3);
@@ -516,37 +525,54 @@
       while (got.length < n) { const o = got.flatMap(i => GEO.adj[i]).filter(i => i < NL && !got.includes(i) && free(state.provs[i])).sort((a, b) => pdist(state.provs[a], cap) - pdist(state.provs[b], cap))[0]; if (o === undefined) break; own(f, o); got.push(o); }
       const k = 1 + Math.min(1.2, d / 40); got.forEach((i, q) => army(f, i, q === 0 ? { lan: Math.round(9 * k), arq: Math.round(6 * k), cab: Math.round(3 * k) } : state.provs[i].city ? { lan: Math.round(4 * k), arq: Math.round(2 * k) } : { lan: 3, arq: 1 })); };
     const size = 5 + Math.min(5, Math.floor(d / 8));
-    for (const f of [...base, 'troll', 'gigante', 'hada', 'gnomo', 'umbral']) { const cap = pv(f); if (cap.owner === 'neutral') grow(f, cap, f === 'umbral' ? size + 2 : size); }
+    for (const f of [...base, ...pbs, 'umbral']) { const cap = pv(f); if (cap.owner === 'neutral') grow(f, cap, f === 'umbral' ? size + 2 : size); }
     const reef = state.provs.filter(p => p.terrain === 'arrecife'); reef.forEach((p, i) => { own('triton', p.id, i === 0, i === 0 ? { prod: 1, muro: 2, cuartel: 1, establo: 1 } : null); army('triton', p.id, i === 0 ? { lan: 10, arq: 7, cab: 3 } : { lan: 3, arq: 1 }); });
     state.umb = null; state.factions.umbral.alive = true;
     for (const p of state.provs) if (free(p)) wildMen(p, 1.3);
     delete state.regs; ROADV++; VIS = null; visKey = ''; DISP.clear(); tintDirty = true; if (typeof BASE !== 'undefined') BASE.dirty = true; state.dirty = true; needFrame = true;
     addLog(T('Se abre el resto de Valdmora. Conquista todas las capitales.', 'The rest of Valdmora opens up. Conquer every capital.', 'Abre-se o resto de Valdmora. Conquiste todas as capitais.'), 'me');
-    lastLogLen = -1; cam.z = Math.max(zMin, isPhone() ? 0.25 : 0.4); const v = pv('aldric'); centerOn(v.x, v.y); renderAll(); save(); state.speed = 0;
-    scene({ title: T('Todo Valdmora', 'All of Valdmora', 'Toda Valdmora'), sub: T('La partida sigue', 'The game goes on', 'A partida continua'), lines: [['maren', T('El rey salió vivo por esa puerta y nadie fue a buscarlo. Si quiero saber por qué, voy a tener que preguntarle a cada reino.', 'The king went through that door alive and no one went to look for him. If I want to know why, I will have to ask every realm.', 'O rei passou vivo por aquela porta e ninguém foi procurá-lo. Se quero saber por quê, vou ter que perguntar a cada reino.')], [null, T('El mapa entero está abierto. Ganas cuando todas las capitales sean tuyas. En doce provincias todavía hay algo que averiguar sobre el rey: mira el tablero.', 'The whole map is open. You win when every capital is yours. In twelve provinces there is still something to learn about the king: check the board.', 'O mapa inteiro está aberto. Você vence quando todas as capitais forem suas. Em doze províncias ainda há algo a descobrir sobre o rei: veja o quadro.')]] }, () => { state.speed = startSpeed(); hud(true); renderAll(); });
+    lastLogLen = -1; cam.z = Math.max(zMin, isPhone() ? 0.25 : 0.4); const v = pv(D().home); centerOn(v.x, v.y); renderAll(); save(); state.speed = 0;
+    scene({ title: T('Todo Valdmora', 'All of Valdmora', 'Toda Valdmora'), sub: T('La partida sigue', 'The game goes on', 'A partida continua'), lines: [w.line, [null, T('El mapa entero está abierto. Ganas cuando todas las capitales sean tuyas. En doce provincias todavía hay algo que averiguar sobre el rey: mira el tablero.', 'The whole map is open. You win when every capital is yours. In twelve provinces there is still something to learn about the king: check the board.', 'O mapa inteiro está aberto. Você vence quando todas as capitais forem suas. Em doze províncias ainda há algo a descobrir sobre o rei: veja o quadro.')]] }, () => { state.speed = startSpeed(); hud(true); renderAll(); });
   }
+
+  DEF.aldric = {
+    me: 'maren', home: 'aldric', hush: ['aldric'], keep: ['osric'], setup, M, INTRO, start: startAldric, lose: loseAldric, goals: goalsAldric,
+    place: () => T('en el centro de Valdmora', 'in the heart of Valdmora', 'no centro de Valdmora'),
+    decName: d => d === 'entregar' ? T('entregar las cartas', 'deliver the letters', 'entregar as cartas') : T('guardar las cartas', 'keep the letters', 'guardar as cartas'),
+    focus: (m, s) => m === 1 ? 'rey' : m === 2 ? 'cerca' : m === 3 ? s.at : 'aldric',
+    tick: (m, s) => { if (m > 1) capTroops('varn', 40 + state.time / 24); [null, tick1, tick2, tick3, tick4][m](s); },
+    acts: (c, s) => c.m === 3 ? [{ k: 'night', t: `${T('Valcorona de noche', 'Valcorona by Night', 'Valcorona à noite')}${s.ag.length ? ` · ${s.ag.length}` : ''}` }]
+      : c.m === 4 && !s.post ? [{ k: 'post', dis: state.factions.aldric.res.oro < POST_COST, t: `${T('Que Edda abra el portillo', 'Have Edda open the postern', 'Que Edda abra a poterna')} · ${ico('oro')}${POST_COST}` }] : [],
+    act: a => a === 'night' ? night() : a === 'post' ? postern() : 0,
+    end: c => { const e = c.dec === 'entregar'; return { lede: `${ROLES()[0].t} · ${T('Campaña de Casa Aldric completa', 'House Aldric campaign complete', 'Campanha da Casa Aldric completa')}`, board: T('El rey salió vivo hacia el Cerrojo. ¿Dónde está?', 'The king left for the Lock alive. Where is he?', 'O rei partiu vivo para o Ferrolho. Onde ele está?'), cards: [
+      [T('Tu decisión', 'Your decision', 'Sua decisão'), e ? T('Entregaste las cartas', 'You delivered the letters', 'Você entregou as cartas') : T('Guardaste las cartas', 'You kept the letters', 'Você guardou as cartas'), e ? T('Kethar es tu aliado.', 'Kethar is your ally.', 'Kethar é sua aliada.') : T('Conservas toda tu tierra.', 'You keep all your land.', 'Você mantém toda a sua terra.')],
+      [T('Cartas salvadas', 'Letters saved', 'Cartas salvas'), `${c.letters} ${T('de', 'of', 'de')} 6`, T('Quedan guardadas para la campaña larga.', 'They are kept for the long campaign.', 'Ficam guardadas para a campanha longa.')]] }; },
+    world: () => ({ still: ['osric'], line: ['maren', T('El rey salió vivo por esa puerta y nadie fue a buscarlo. Si quiero saber por qué, voy a tener que preguntarle a cada reino.', 'The king went through that door alive and no one went to look for him. If I want to know why, I will have to ask every realm.', 'O rei passou vivo por aquela porta e ninguém foi procurá-lo. Se quero saber por quê, vou ter que perguntar a cada reino.')] }),
+  };
 
   // ---------- Tarjeta de la misión ----------
   let card = null, cardH = '', mini = false;
   function goals() {
     const c = C(), s = c.st, g = [];
     if (c.open) { const caps = state.provs.filter(p => p.capital), m = caps.filter(mine).length; g.push({ t: `${T('Capitales conquistadas', 'Capitals conquered', 'Capitais conquistadas')}: ${m}/${caps.length}`, ok: 0 }, { t: `${T('Pistas del tablero', 'Clues on the board', 'Pistas do quadro')}: ${clueN()}/12`, ok: clueN() === 12 }); return g; }
+    D().goals(c, s, g); return g;
+  }
+  function goalsAldric(c, s, g) {
     if (c.m === 1) { const r = roadIds(), lf = roadLeft(s), n = r.length - lf.length, miss = lf[0]; g.push({ t: `${T('Toma', 'Take', 'Tome')} ${cityN('rey')}`, ok: mine(pv('rey')), go: campId('rey') }, { t: `${T('Toma', 'Take', 'Tome')} ${cityN('oeste')}`, ok: mine(pv('oeste')), go: campId('oeste') }, { t: `${T('Abre el camino entre las dos y Valcorona: provincias', 'Open the road between them and Valcorona: provinces', 'Abra a estrada entre as duas e Valcorona: províncias')} ${n}/${r.length}`, ok: n === r.length, go: miss }); }
     if (c.m === 2) { g.push({ t: `${T('Resiste los ataques de Kethar', 'Withstand the attacks from Kethar', 'Resista aos ataques de Kethar')}: ${s.w}/3`, ok: s.w >= 3, go: campId('cerca') });
       if (s.lost) g.push({ t: `${T('¡Recupera el Cercado Alto! Quedan ', 'Win back Cercado Alto! Time left: ', 'Retome Cercado Alto! Restam ')}${fmtH(Math.max(0, 30 - state.time + s.lost))}`, bad: 1, go: campId('cerca') }); else if (s.a != null) g.push({ t: T('Los centauros están atacando', 'The centaurs are attacking', 'Os centauros estão atacando'), bad: 1, go: campId('cerca') }); else if (s.w < 3) g.push({ t: `${T('Próximo ataque en ', 'Next attack in ', 'Próximo ataque em ')}${fmtH(Math.max(0, s.next - state.time))}`, info: 1 }); }
     if (c.m === 3) { g.push({ t: s.rob != null ? `${T('Derrota a los ladrones, acampados en ', 'Defeat the thieves, camped in ', 'Derrote os ladrões, acampados em ')}${P(s.at).name}` : T('Derrota a los ladrones', 'Defeat the thieves', 'Derrote os ladrões'), ok: s.rob == null, go: s.at }, { t: `${T('Reúne pruebas en Valcorona', 'Gather evidence in Valcorona', 'Reúna provas em Valcorona')}: ${Math.min(3, evN(s))}/3`, ok: evN(s) >= 3 }, { t: T('Entra al despacho del regente', 'Enter the regent\'s study', 'Entre no gabinete do regente'), ok: !!s.letters }); }
     if (c.m === 4) { g.push({ t: T('Recupera Valcorona antes que el fuego', 'Retake Valcorona before the fire does its work', 'Retome Valcorona antes do fogo'), ok: 0, go: campId('aldric') }, { t: `${T('Cartas a salvo', 'Letters safe', 'Cartas a salvo')}: ${s.left}/6 · ${s.left === 6 ? T('el fuego llega en ', 'the fire reaches them in ', 'o fogo chega em ') : T('la próxima arde en ', 'the next one burns in ', 'a próxima arde em ')}${fmtH(Math.max(0, s.burn - state.time))}`, bad: s.burn - state.time < 24 || s.left < 6, info: 1 }); if (s.post && !s.posted) g.push({ t: `${T('Edda abre el portillo en ', 'Edda opens the postern in ', 'Edda abre a poterna em ')}${fmtH(Math.max(0, s.post - state.time))}`, info: 1 }); }
-    return g;
   }
   function hudOff() { if (card) card.hidden = true; }
   function hud(force) {
     if (!card) { card = document.createElement('div'); card.id = 'campCard'; card.className = 'frame'; (document.getElementById('tut') || document.body).insertAdjacentElement('afterend', card); mini = isPhone(); card.addEventListener('click', e => { const b = e.target.closest('[data-cc]'); if (!b) return; const a = b.dataset.cc; e.stopPropagation();
-      if (a === 'min') { mini = !mini; SND.play('click'); hud(true); } else if (a === 'go') { SND.play('click'); focus(+b.dataset.p); if (isPhone()) { mini = true; hud(true); } } else if (a === 'night') night(); else if (a === 'post') postern(); else if (a === 'board') board(); }); }
+      if (a === 'min') { mini = !mini; SND.play('click'); hud(true); } else if (a === 'go') { SND.play('click'); focus(+b.dataset.p); if (isPhone()) { mini = true; hud(true); } } else if (a === 'board') board(); else D().act(a); }); }
     const on = playing && state && state.camp && CAMPW && !state.over && !NET && (state.camp.m > 0 || state.camp.open); card.hidden = !on; if (!on) return;
-    const c = C(), s = c.st, g = goals(), next = g.find(x => !x.ok && !x.info) || g[0], ttl = c.open ? T('Conquistar todo', 'Conquer it all', 'Conquistar tudo') : `${c.m}/4 · ${M()[c.m].t}`;
-    const r = state.factions.aldric.res, acts = [!c.open && c.m === 3 ? `<button class="btn" data-cc="night">${T('Valcorona de noche', 'Valcorona by Night', 'Valcorona à noite')}${s.ag.length ? ` · ${s.ag.length}` : ''}</button>` : '', !c.open && c.m === 4 && !s.post ? `<button class="btn" data-cc="post" ${r.oro < POST_COST ? 'disabled' : ''}>${T('Que Edda abra el portillo', 'Have Edda open the postern', 'Que Edda abra a poterna')} · ${ico('oro')}${POST_COST}</button>` : ''].join('');
+    const c = C(), s = c.st, g = goals(), next = g.find(x => !x.ok && !x.info) || g[0], ttl = c.open ? T('Conquistar todo', 'Conquer it all', 'Conquistar tudo') : `${c.m}/4 · ${D().M()[c.m].t}`;
+    const acts = c.open ? '' : D().acts(c, s).filter(a => !mini || a.keep).map(a => `<button class="btn" data-cc="${a.k}" ${a.dis ? 'disabled' : ''}>${a.t}</button>${a.d ? `<small class="ccd">${esc(a.d)}</small>` : ''}`).join('');
     const h = `<div class="cch"><b>${esc(ttl)}</b><button data-cc="board" title="${T('Tablero de la verdad', 'Board of truth', 'Quadro da verdade')}">${ico('scroll')}</button><button data-cc="min" aria-label="${mini ? T('Desplegar', 'Expand', 'Expandir') : T('Plegar', 'Collapse', 'Recolher')}">${mini ? '▸' : '▾'}</button></div>`
-      + (mini ? `<button class="ccone${next.bad ? ' bad' : ''}" data-cc="${next.go != null ? 'go' : 'min'}" data-p="${next.go}">${esc(next.t)}</button>` : `<ul>${g.map(x => `<li class="${x.ok ? 'ok' : x.bad ? 'bad' : x.info ? 'info' : ''}">${x.go != null && !x.ok ? `<button data-cc="go" data-p="${x.go}">${esc(x.t)}</button>` : `<span>${esc(x.t)}</span>`}</li>`).join('')}</ul>${acts}`);
+      + (mini ? `<button class="ccone${next.bad ? ' bad' : ''}" data-cc="${next.go != null ? 'go' : 'min'}" data-p="${next.go}">${esc(next.t)}</button>${acts}` : `<ul>${g.map(x => `<li class="${x.ok ? 'ok' : x.bad ? 'bad' : x.info ? 'info' : ''}">${x.go != null && !x.ok ? `<button data-cc="go" data-p="${x.go}">${esc(x.t)}</button>` : `<span>${esc(x.t)}</span>`}</li>`).join('')}</ul>${acts}`);
     if (h !== cardH || force) { cardH = h; card.classList.toggle('ccmini', mini); card.innerHTML = h; }
   }
   setInterval(() => { try { if (typeof state === 'undefined' || !state) return; const ov = document.getElementById('overlay'); if (playing && state.camp && CAMPW && ov && ov.hidden) { hud(); if (open && el && !el.hidden && !cur && el.querySelector('.cpnight')) { /* el tiempo está detenido mientras se decide */ } } else hudOff(); } catch (e) { console.error(e); } }, 400);
@@ -579,7 +605,7 @@
 #campCard{position:absolute;left:max(12px,env(safe-area-inset-left,0px));top:126px;z-index:8;width:min(318px,calc(100% - 84px));padding:9px 12px 11px;color:var(--parch);font-size:14.5px;line-height:1.38}
 .cch{display:flex;align-items:center;gap:6px}.cch b{flex:1;min-width:0;color:var(--gold);font-size:15.5px}.cch button{flex:none;width:28px;height:28px;padding:0;display:grid;place-items:center;background:none;border:0;color:var(--gold);cursor:pointer;font-size:14px}.cch .ic{width:18px;height:18px}
 #campCard ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}#campCard li{position:relative;padding-left:20px}#campCard li:before{content:'';position:absolute;left:2px;top:5px;width:9px;height:9px;border:1.5px solid var(--gold);border-radius:50%}#campCard li.ok{color:var(--parch-dim)}#campCard li.ok:before{background:#8fc36a;border-color:#8fc36a}#campCard li.info:before{display:none}#campCard li.bad,.ccone.bad{color:#f2a08a}#campCard li button,.ccone{padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:rgba(232,192,106,.45);text-underline-offset:3px}
-#campCard>.btn{width:100%;margin-top:10px;padding:9px 12px;font-size:14.5px}#campCard>.btn .ic{width:16px;height:16px;vertical-align:-3px}.ccone{display:block;width:100%;padding:2px 0 0}
+#campCard>.btn{width:100%;margin-top:10px;padding:9px 12px;font-size:14.5px}#campCard .ccd{display:block;margin-top:4px;font-size:13px;line-height:1.35;color:var(--parch-dim)}#campCard>.btn .ic{width:16px;height:16px;vertical-align:-3px}.ccone{display:block;width:100%;padding:2px 0 0}
 .card.cpcard{max-width:1180px;width:min(1180px,94vw)}.cpgrid2{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;min-height:0;flex:1}
 .cpfac{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;align-content:start;overflow-y:auto;max-height:calc(96vh - 110px);padding:2px}.cpfac .kcard{aspect-ratio:auto;height:clamp(74px,calc((96vh - 170px) / 5.2),142px)}.cpf.soon:not(.on) img{filter:saturate(.45) brightness(.62)}.cpf.on{border-color:var(--gold);box-shadow:0 0 0 2px rgba(232,192,106,.35)}
 .cpst{position:absolute;right:5px;top:5px;padding:2px 7px;border-radius:9px;background:rgba(14,10,6,.86);border:1px solid var(--gold);color:var(--gold);font-size:12px;font-weight:700}.cpst.ok{border-color:#8fc36a;color:#a9d889}
@@ -589,5 +615,10 @@
 @media (max-width:760px),(max-height:520px){#campOv{padding:10px 10px max(12px,env(safe-area-inset-bottom,0px))}.cpin{padding:16px;gap:12px}.cpart{width:calc(100% + 32px);margin:-16px -16px 0;height:min(34vh,260px)}.pick .cpart{height:19vh}.pick .cppic{width:60px;height:70px}.pick header small{display:none}.cpch button{padding:11px 13px}.cptalk{gap:12px;align-items:flex-start;min-height:0}.cppic{width:78px;height:92px}.cpch{grid-template-columns:1fr}.cpres{grid-template-columns:1fr}.cpgrid2{display:flex;flex-direction:column}.cpfac{max-height:none;overflow:visible;grid-template-columns:repeat(3,1fr)}.cpfac .kcard{height:92px}.cpfac .kname{font-size:12px}.cpfac .kname{max-width:100%;box-sizing:border-box;white-space:normal;font-size:11px;line-height:1.1;padding:3px 4px}.cpst:not(.ok){display:none}.cpst.ok{font-size:10.5px;padding:1px 5px}.cpside{max-height:none}#cpDet{overflow:visible}.card.cpcard{max-height:none}.cpside .btns{position:sticky;bottom:0;padding:10px 0;background:linear-gradient(transparent,var(--iron-2) 30%)}#campCard{top:calc(118px + env(safe-area-inset-top,0px));font-size:14px;padding:6px 10px 8px}.cch b{font-size:14px}}
 `; document.head.appendChild(css);
 
-  window.CAMP = { screen, tick, checkEnd: campEnd, showEnd: showCampEnd, busy: () => open, board, hud, _: { startMission, setup, begin, openWorld, night, sendAgent, goals, close, next: nextLine, state: () => ({ open, cur }) } };
+  // lo que usan los archivos de las otras campañas
+  const K = { T, C, S, pv, mine, cityN, sc, link, zoneOf, own, army, blank, wildMen, scene, clueScene, learn, box, close, fail, win, focus, forceRel, home, capTroops, addRes, startMission, hud, pvId: k => campId(k), art,
+    toastBad: t => { toast(t, 'bad'); addLog(t, 'bad', state.player); }, toastGood: t => toast(t, 'good'),
+    redraw: () => { tintDirty = true; if (typeof BASE !== 'undefined') BASE.dirty = true; state.dirty = true; needFrame = true; } };
+  function add(mk) { const d = mk(K); DEF[d.id] = d; for (const a of d.art || []) HAVE.add(a); Object.assign(ALIAS, d.alias || {}); if (d.css) css.textContent += d.css; }
+  window.CAMP = { add, pow: (f, p) => { const d = D(); return !state.camp.open && d.pow ? d.pow(f, p) : 1; }, swamp: f => { const d = D(); return !state.camp.open && d.swamp ? d.swamp(f) : 0; }, draw: x => { const d = D(); if (!state.camp.open && d.draw) d.draw(x); }, screen, tick, checkEnd: campEnd, showEnd: showCampEnd, busy: () => open, board, hud, _: { startMission, setup, begin, openWorld, night, sendAgent, goals, close, next: nextLine, state: () => ({ open, cur }), def: () => D() } };
 })();

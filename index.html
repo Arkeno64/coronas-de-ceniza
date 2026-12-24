@@ -1160,6 +1160,7 @@ const PUEBLOS = {
   triton: { name: _t('Reino de Nerath'), race: 'triton', people: _t('Tritones de Nerath'), rgb: [220, 100, 90], adv: _t('Cruzan el mar nadando desde cualquier costa, sin barcos ni Embarque, más rápido que cualquier nave, y entran y salen del agua sin perder tiempo. +25 % de oro en provincias costeras. En tierra marchan un 45 % más lento, −20 % de ataque tierra adentro y −30 % de hierro. Sus provincias en tierra firme dan un 30 % menos de prestigio. Su capital está hundida en un arrecife en medio del mar: solo se llega por agua, y hay más arrecifes repartidos por el mar para conquistar.'), diff: _t('Se suman a los 8 reinos como un reino más, con 4 provincias propias lejos de las demás capitales.'), artF: 'triton', artR: 'myrr' },
   gigante: { name: _t('Jarls de Hrimgard'), race: 'gigante', people: _t('Gigantes de Escarcha'), rgb: [120, 170, 210], adv: _t('Tropas +50 % de ataque y defensa. Tope de tropas al 60 %, reclutan un 30 % más lento y marchan un 20 % más lento. Lo que conquistan se vuelve tierra helada: defensa ×1,2 y frena a los demás, no a ellos.'), diff: _t('Se suman a los 8 reinos como un reino más, con 4 provincias propias lejos de las demás capitales.'), artF: 'gigante', artR: 'durn' },
   osric: { name: _t('Guardia del Regente'), race: 'marcas', people: _t('Hombres de las Marcas'), rgb: [92, 84, 78], adv: '', diff: '', artF: 'aldric', artR: 'marcas' }, // solo en la campaña de Aldric (campana/campana.js); nunca se elige
+  antorcha: { name: _t('Hombres con antorchas'), race: 'marcas', people: _t('Hombres de las Marcas'), rgb: [150, 74, 40], adv: '', diff: '', artF: 'aldric', artR: 'marcas' }, // solo en la campaña de las hadas (campana/hadas.js); nunca se elige
 };
 // Pueblos publicados: solo los que ya tienen su arte propio (Emiliano 2026-12-12: "solo los trolls"). Los demás siguen definidos para partidas guardadas y se suman a medida que llegue su arte.
 const PB_LIVE = ['troll', 'gigante', 'hada', 'centauro', 'triton', 'gnomo'];
@@ -2709,6 +2710,7 @@ const boardsShips = u => landN(u) >= 0.5 && shipN(u) >= 0.5;
 const embarkOK = (f, u, A, B) => A.sea || !B.sea || !boardsShips(u) || RACE(f) === 'triton' || hasYard(f, A); // los tritones se tiran al agua desde cualquier costa
 
 // ---------- Movimiento ----------
+const swampSpd = (f, p) => p.trait !== 'pantano' ? 1 : (state.camp && window.CAMP && CAMP.swamp(f)) || 0.7;
 const LAND1 = { lan: 1, arq: 0, cab: 0, gua: 0, tra: 0, gal: 0, nav: 0, lev: 0 };
 function findPath(f, start, dest, u = LAND1, free = false) {
   if (start === dest) return [];
@@ -2724,7 +2726,7 @@ function findPath(f, start, dest, u = LAND1, free = false) {
     for (const n of GEO.adj[id]) {
       if (done.has(n)) continue;
       const pr = P(n); if (!canEnter(f, u, pr) || !embarkOK(f, u, A, pr)) continue;
-      const sp = A.sea || pr.sea ? 1.1 : TER[pr.terrain].spd * (pr.trait === 'pantano' ? 0.7 : 1) * (onRoad(id, n) ? ROAD_SPD : 1);
+      const sp = A.sea || pr.sea ? 1.1 : TER[pr.terrain].spd * swampSpd(f, pr) * (onRoad(id, n) ? ROAD_SPD : 1);
       const c = c0 + pdist(A, pr) / sp + 1e-3;
       if (c < (cost.get(n) ?? 1e18)) { cost.set(n, c); prev.set(n, id); push([c, n]); }
     }
@@ -2895,7 +2897,7 @@ function stepMove(dt) {
       continue;
     }
     const A = P(a.from), B = P(a.to), L = pdist(A, B) || 1;
-    const v = A.sea || B.sea ? MARCH * seaSpeed(a) : MARCH * armySpeed(a) * terSpd(a, B) * (B.trait === 'pantano' ? 0.7 : 1) * (has(a.f, 'caminos') ? 1.25 : 1) * (decOn(a.f, 'raciones') ? 1.2 : 1) * (onRoad(a.from, a.to) ? ROAD_SPD : 1) * (has(a.f, 'u_send') ? (B.terrain === 'bosque' ? 1.5 : 1.25) : 1);
+    const v = A.sea || B.sea ? MARCH * seaSpeed(a) : MARCH * armySpeed(a) * terSpd(a, B) * swampSpd(a.f, B) * (has(a.f, 'caminos') ? 1.25 : 1) * (decOn(a.f, 'raciones') ? 1.2 : 1) * (onRoad(a.from, a.to) ? ROAD_SPD : 1) * (has(a.f, 'u_send') ? (B.terrain === 'bosque' ? 1.5 : 1.25) : 1);
     a.prog += v * dt / L;
     if (!B.sea && wallBlocks(a.f, B, a.from)) { if (a.prog >= WALL_STOP) { a.prog = WALL_STOP; a.atWall = B.id; } continue; } // frenado ante la muralla
     a.atWall = null;
@@ -2942,6 +2944,7 @@ function stepMorale(dt) {
   }
 }
 const moraleOf = list => { let n = 0, m = 0; for (const a of list) { const c = count(a.u); n += c; m += c * (a.mor ?? 1); } return n ? m / n : 1; };
+const campPow = (f, p) => state.camp && window.CAMP ? CAMP.pow(f, p) : 1; // ventajas que da la historia (los trolls en el barro)
 function stepCombat(dt) {
   const byProv = new Map();
   for (const a of state.armies) if (a.at !== null) { if (!byProv.has(a.at)) byProv.set(a.at, []); byProv.get(a.at).push(a); }
@@ -2957,8 +2960,8 @@ function stepCombat(dt) {
       // quien es dueño de la provincia defiende con su bonus
       const sea = !!p.sea;
       if (!p.battle || state.time - p.battle > 6) { if (has(fa, 'u_haen')) for (const a of B) a.mor = Math.max(0.3, (a.mor ?? 1) - 0.25); if (has(fb, 'u_haen')) for (const a of A) a.mor = Math.max(0.3, (a.mor ?? 1) - 0.25); }
-      const sA = (fa === p.owner ? power(uA, uB, 'def', fa) * defMult(p) : power(uA, uB, 'atk', fa, sea) * (fb === p.owner ? 1 : defMult(p, fa) * 0.5 + 0.5)) * vetOf(A) * (RACE(fa) === 'triton' && !p.coast && !sea ? 0.8 : 1);
-      const sB = (fb === p.owner ? power(uB, uA, 'def', fb) * defMult(p) : power(uB, uA, 'atk', fb, sea) * (fa === p.owner ? 1 : defMult(p, fb) * 0.5 + 0.5)) * vetOf(B) * (RACE(fb) === 'triton' && !p.coast && !sea ? 0.8 : 1);
+      const sA = (fa === p.owner ? power(uA, uB, 'def', fa) * defMult(p) : power(uA, uB, 'atk', fa, sea) * (fb === p.owner ? 1 : defMult(p, fa) * 0.5 + 0.5)) * vetOf(A) * (RACE(fa) === 'triton' && !p.coast && !sea ? 0.8 : 1) * campPow(fa, p);
+      const sB = (fb === p.owner ? power(uB, uA, 'def', fb) * defMult(p) : power(uB, uA, 'atk', fb, sea) * (fa === p.owner ? 1 : defMult(p, fb) * 0.5 + 0.5)) * vetOf(B) * (RACE(fb) === 'triton' && !p.coast && !sea ? 0.8 : 1) * campPow(fb, p);
       const K = 0.065 * dt * rnd(0.85, 1.15), mA = 0.4 + 0.6 * moraleOf(A), mB = 0.4 + 0.6 * moraleOf(B);
       const eA = fa !== p.owner && p.b.muro ? 1 + 0.1 * engAt(pid, fa) * (has(fa, 'u_mart') ? 2 : 1) : 1, eB = fb !== p.owner && p.b.muro ? 1 + 0.1 * engAt(pid, fb) * (has(fb, 'u_mart') ? 2 : 1) : 1;
       // la guarnición pelea junto a la milicia
@@ -6163,13 +6166,13 @@ let miniFogCv = null;
 let CVEIL = { k: '', cv: null };
 function campVeil() {
   if (!CAMPW || !state || !state.camp || state.camp.open) return null;
-  if (CVEIL.k === state.camp.id) return CVEIL.cv;
+  const VK = state.camp.id + (state.camp.zv || ''); if (CVEIL.k === VK) return CVEIL.cv;
   const w = Math.ceil(GW / 4), h = Math.ceil(GH / 4), A = new Float32Array(w * h), z = document.createElement('canvas'); z.width = w; z.height = h;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const g = Math.min(GH - 1, y * 4 + 2) * GW + Math.min(GW - 1, x * 4 + 2); let id = GEO.ids[g]; if (id < 0) id = GEO.sids[g] >= 0 ? NL + GEO.sids[g] : -1; A[y * w + x] = id < 0 || campOut(id) ? 1 : 0; }
   boxBlur(A, w, h, 5); boxBlur(A, w, h, 5);
   const c = z.getContext('2d'), im = c.createImageData(w, h), d = im.data;
   for (let i = 0; i < w * h; i++) { const x = i % w, y = (i / w) | 0, n = (vnoise(x / 34, y / 34) - 0.5) * 26 + (vnoise(x / 7 + 5, y / 7) - 0.5) * 12, k = A[i] + (vnoise(x / 10, y / 10 + 9) - 0.5) * 0.35; d[i * 4] = 203 + n; d[i * 4 + 1] = 180 + n; d[i * 4 + 2] = 134 + n * 0.8; d[i * 4 + 3] = 252 * Math.max(0, Math.min(1, (k - 0.42) / 0.3)); }
-  c.putImageData(im, 0, 0); CVEIL = { k: state.camp.id, cv: z }; return z;
+  c.putImageData(im, 0, 0); CVEIL = { k: VK, cv: z }; return z;
 }
 function drawFog(c, w, h) { { const v = campVeil(); if (v) { c.save(); c.imageSmoothingEnabled = true; c.drawImage(v, 0, 0, w, h); c.restore(); } } if (anyFog() && fogCv) { c.save(); c.imageSmoothingEnabled = true; c.drawImage(fogCv, 0, 0, w, h); c.restore(); } }
 
@@ -7599,7 +7602,8 @@ function emblem(c, f, x, y, r) {
 const embSvg = f => EMB[f] ? `<svg class="emb" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" fill="${embFill(f)}" d="${EMB[f]}"/></svg>` : '';
 // arquitectura de la capital según el pueblo que la fundó
 // dueño original de una provincia para el arte: con Umbral que despierta de a poco, su rincón del mapa es tierra libre y su fortaleza está donde despertó
-const seedF = id => { const s = SEEDS[id] && SEEDS[id][4], U = state && state.umb; return U ? (id === U.cap ? 'umbral' : s === 'umbral' ? 'neutral' : s) : s; };
+// en el mapa de la campaña el reino de origen viene en .cm.own (la semilla nace neutral): da la capital ilustrada y el estilo de cada ciudad
+const seedF = id => { const S = SEEDS[id], s = S && S[4], U = state && state.umb; if (U && id === U.cap) return 'umbral'; if (S && S.cm && S.cm.own) return S.cm.own; return U && s === 'umbral' ? 'neutral' : s; };
 const capRace = p => ART_RACE(RACE(seedF(p.id)) || RACE(p.owner) || 'marcas');
 // ---------- Ciudades ilustradas en perspectiva (Emiliano 2026-12-08) ----------
 // Cada ciudad es una maqueta vista en 3/4: murallas con altura, torres con techo, casas con tejado a dos aguas,
@@ -8710,6 +8714,7 @@ function renderOver(k, s, lw, lod, isc, pol) {
   if (!pol) { drawAmbientSea(k, performance.now() / 1000, vx0, vy0, vx1, vy1); drawShoals(k, performance.now() / 1000, vx0, vy0, vx1, vy1); decor(k); }
   drawSharedWalls(k, vx0, vy0, vx1, vy1);
   if (!pol) drawSparks(k, performance.now() / 1000, vx0, vy0, vx1, vy1);
+  if (state.camp && !state.camp.open && window.CAMP) CAMP.draw(ctx);
   drawFog(ctx, W, H);
   drawObjHl(k, vx0, vy0, vx1, vy1);
   const ARM = visArmies();
@@ -10313,7 +10318,7 @@ const unitsTxt = u => UT.filter(k => u[k] >= 0.5).map(k => Math.ceil(u[k]) + ' '
 function etaOf(a) {
   if (a.at !== null && !a.path.length) return 0;
   const prep = a.emb ? a.emb.left : 0;
-  const leg = (A, B) => A.sea || B.sea ? MARCH * seaSpeed(a) : MARCH * armySpeed(a) * terSpd(a, B) * (B.trait === 'pantano' ? 0.7 : 1) * (has(a.f, 'caminos') ? 1.25 : 1) * (decOn(a.f, 'raciones') ? 1.2 : 1) * (has(a.f, 'u_send') ? (B.terrain === 'bosque' ? 1.5 : 1.25) : 1) * (onRoad(A.id, B.id) ? ROAD_SPD : 1);
+  const leg = (A, B) => A.sea || B.sea ? MARCH * seaSpeed(a) : MARCH * armySpeed(a) * terSpd(a, B) * swampSpd(a.f, B) * (has(a.f, 'caminos') ? 1.25 : 1) * (decOn(a.f, 'raciones') ? 1.2 : 1) * (has(a.f, 'u_send') ? (B.terrain === 'bosque' ? 1.5 : 1.25) : 1) * (onRoad(A.id, B.id) ? ROAD_SPD : 1);
   let pts = [], h = 0;
   if (a.at === null) { const A = P(a.from), B = P(a.to); h += pdist(A, B) * (1 - a.prog) / leg(A, B); pts = [a.to, ...a.path]; } else pts = [a.at, ...a.path];
   for (let i = 0; i < pts.length - 1; i++) { const A = P(pts[i]), B = P(pts[i + 1]); h += pdist(A, B) / leg(A, B); }
@@ -11052,7 +11057,7 @@ function realmsHtml() {
   h += FIDS.map(f => {
     const fs = state.factions[f], n = owned(f).length, str = Math.round(strength(f));
     if (f === me) return `<div class="realm"><span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span><div class="info"><strong>${esc(F[f].name)}${_t(" (tú)</strong><span class=\"meta\">")}${n}${_t(" provincias · fuerza ")}${str}</span></div></div>`;
-    if (!fs.alive) return f === 'osric' ? '' : `<div class="realm dead"><span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span><div class="info"><strong>${esc(F[f].name)}${_t("</strong><span class=\"meta\">Ha caído</span></div></div>")}`;
+    if (!fs.alive) return f === 'osric' || f === 'antorcha' ? '' : `<div class="realm dead"><span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span><div class="info"><strong>${esc(F[f].name)}${_t("</strong><span class=\"meta\">Ha caído</span></div></div>")}`;
     if (f === 'osric' && !owned(f).length) return ''; const r = rel(me, f); let btns = '';
     const pb = (k, n, t, x) => canProp(me, f, k, x) ? `<button class="gbtn" data-act="prop" data-f="${f}" data-k="${k}"${x ? ` data-x="${x}"` : ''} title="${esc(t)}">${n}</button>` : '';
     const gf = r.st !== 'guerra' ? `<button class="gbtn" data-act="gift" data-f="${f}" ${state.time - (r.gfT ?? -999) < DIP.giftH || state.factions[me].res.oro < DIP.gift ? 'disabled' : ''} title="${_t('Sube 12 la opinión. Uno cada 2 días')}">${_t('Regalar ')}${ico('oro')}${DIP.gift}</button>` : '';
@@ -11861,7 +11866,7 @@ function showNewGame(st) { return baseView(() => showNewGame0(typeof st === 'num
 // Desafío del día y Multijugador tienen su propia pantalla: el paso 1 lleva ahí y «Volver» regresa al asistente.
 let lastMode = (() => { try { const v = localStorage.getItem('vm_mode'); return ['camp', 'esc', 'reto', 'mp', 'hist'].includes(v) ? v : (localStorage.getItem('vm_esc_n') ? 'camp' : 'esc'); } catch (e) { return 'esc'; } })();
 const NG_MODES = () => [
-  window.CAMP && { id: 'hist', ic: 'scroll', n: _t('Campaña'), t: _t('De 1 a 2 horas'), d: _t('La historia de Valdmora, contada por cada facción: misiones, diálogos y decisiones. Empieza con Casa Aldric.') },
+  window.CAMP && { id: 'hist', ic: 'scroll', n: _t('Campaña'), t: _t('De 1 a 2 horas'), d: _t('La historia de Valdmora, contada por cada facción: misiones, diálogos y decisiones. Ya se juegan Casa Aldric, los trolls y las hadas.') },
   { id: 'camp', ic: 'crown', n: _t('Juego libre'), t: _t('Sin límite de días'), d: _t('La partida completa: eliges reino, reglas y mapa. Ganas por conquista, la corona, prestigio u objetivos.') },
   { id: 'esc', ic: 'atk', n: _t('Escaramuza'), t: _t('Unos 30 minutos'), d: _t('4 reinos y 10 días. Al final gana el reino con más prestigio: para terminar en una sentada.') },
   { id: 'reto', ic: 'clock', n: _t('Desafío del día'), t: _t('Cambia cada día'), d: _t('El mismo mapa, reino y rivales para todos. Ranking del día y créditos por racha.') },
@@ -12753,6 +12758,6 @@ window.MP = MP;
 
 </script>
 
-<script>document.write('<script src="campana/campana.js?' + VALD_VER + '"><\/script>')</script>
+<script>for (const f of ['campana', 'trolls', 'hadas']) document.write('<script src="campana/' + f + '.js?' + VALD_VER + '"><\/script>')</script>
 <script src="snd.js" async></script>
 </body></html>
