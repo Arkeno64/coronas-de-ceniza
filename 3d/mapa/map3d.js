@@ -258,7 +258,8 @@
   function loadAssets(done) {
     if (!window.ASSET_GLB) return done();
     glbParse(window.ASSET_GLB, g => { if (g) for (const o of g.scene.children) ASSET[o.name] = packObj(o);
-      const k3 = () => window.KIT3_GLB ? glbParse(window.KIT3_GLB, g3 => { if (g3) for (const o of g3.scene.children) ASSET[o.name] = packObj(o); after(); }) : after();
+      const k4 = () => window.KIT4_GLB ? glbParse(window.KIT4_GLB, g4 => { if (g4) for (const o of g4.scene.children) ASSET[o.name] = packObj(o); after(); }) : after();   // edificios de Codex elegidos (kit-codex.glb): reemplazan a los del mismo nombre
+      const k3 = () => window.KIT3_GLB ? glbParse(window.KIT3_GLB, g3 => { if (g3) for (const o of g3.scene.children) ASSET[o.name] = packObj(o); k4(); }) : k4();
       if (window.KIT2_GLB) { const g0 = g; return glbParse(window.KIT2_GLB, g2 => { if (g2) for (const o of g2.scene.children) ASSET[o.name] = packObj(o); k3(); }); } k3();
       function after() {
       // tropas: un archivo por facción (tropas/<f>.glb, objetos <f>_<tropa>); sólo se cargan las facciones de la partida
