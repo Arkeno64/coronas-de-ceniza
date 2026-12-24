@@ -268,14 +268,16 @@
       function after() {
       // tropas: un archivo por facción (tropas/<f>.glb, objetos <f>_<tropa>); sólo se cargan las facciones de la partida
       const UG = window.UNIT_GLB || {}; LANCER = {};
-      const need = new Set(); for (const f of Object.keys(F)) { const k = UG[f] ? f : F[f] && F[f].pid && UG[F[f].pid] ? F[f].pid : null; if (k) need.add(k); }
+      const need = new Set(), inPlay = GAME ? new Set([...GAME.provs.map(p => p.owner), ...GAME.armies.map(a => a.f), ...(GAME.umb ? ['umbral'] : [])]) : null;   // en una partida, solo las facciones que juegan (antes bajaba las 9: 260 MB)
+      for (const f of Object.keys(F)) { if (inPlay && !inPlay.has(f)) continue; const k = UG[f] ? f : F[f] && F[f].pid && UG[F[f].pid] ? F[f].pid : null; if (k) need.add(k); }
       if (UG.aldric) need.add('aldric');
       if (UG.barcos) need.add('barcos');   // barcos de todas las facciones (barcos.glb, objetos <f>_<barco>)   // respaldo para facciones sin modelo propio (gnomos)
       for (const k of [...need]) if (UG['codex_' + k]) need.add('codex_' + k);   // modelos de Codex (tropas/codex_<facción>.glb): se cargan al final y reemplazan al de la facción con el mismo nombre (Emiliano 2026-12-23: «el de Codex, y que siga»)
-      const todo = [...need];
-      const next = () => { if (!todo.length) { if (!Object.keys(LANCER).length) LANCER = null; return done(); } const f = todo.shift();
-        glbParse(UG[f], g3 => { if (g3) { g3.scene.updateMatrixWorld(true); for (const o of g3.scene.children) { const m = /^([a-z]+)_([a-z]+)$/.exec(o.name); if (m) (LANCER[m[1]] = LANCER[m[1]] || {})[m[2]] = packObj(o); } } next(); }); };
-      next(); } });  }
+      const todo = [...need].sort((a, b) => a.startsWith('codex_') - b.startsWith('codex_')), got = todo.map(() => undefined); let applied = 0;   // se bajan todos a la vez y se aplican en orden
+      const apply = () => { while (applied < todo.length && got[applied] !== undefined) { const g3 = got[applied++]; if (g3) { g3.scene.updateMatrixWorld(true); for (const o of g3.scene.children) { const m = /^([a-z]+)_([a-z]+)$/.exec(o.name); if (m) (LANCER[m[1]] = LANCER[m[1]] || {})[m[2]] = packObj(o); } } }
+        if (applied === todo.length) { if (!Object.keys(LANCER).length) LANCER = null; done(); } };
+      if (!todo.length) { LANCER = null; return done(); }
+      todo.forEach((f, i) => glbParse(UG[f], g3 => { got[i] = g3 || null; apply(); })); } });  }
   // texturas reales del suelo (Poly Haven, CC0, que mandó Emiliano): un arreglo de capas de 512x512
   let TEXARR = null;
   function loadTex(done) {
@@ -1404,7 +1406,7 @@
       c.putImageData(d, 0, 0); t.needsUpdate = true; }; im.src = window.ROADTEX3D; return t; }
   function vegCull() { cam.updateMatrixWorld(); PM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); FR.setFromProjectionMatrix(PM);
     const lim = Math.max(70, view.dist * 3.2), show = view.dist < 150;
-    const near = Math.max(7, view.dist * 1.2);                                     // árboles detallados sólo cerca; más lejos, la copa simple
+    const near = Math.max(7, Math.min(view.dist * 1.2, 32));   // de lejos todos con la copa simple (antes, con la cámara alta, iban todos detallados: 17 M de triángulos)                                     // árboles detallados sólo cerca; más lejos, la copa simple
     for (const v of veg) { const c = v.userData.ch, lo = v.userData.lo; let vis = show, d = 0; if (c && show) { BS.radius = c.radius; gBend(BS.center.copy(c.center)); d = BS.center.distanceTo(cam.position) - c.radius; vis = FR.intersectsSphere(BS) && d < lim; }
       if (lo) { v.visible = vis && d < near; lo.visible = vis && d >= near; } else v.visible = vis; }
     const clim = Math.max(60, view.dist * 3.2);                                     // ciudades fuera de cámara o muy lejos no se dibujan
@@ -1450,7 +1452,7 @@
   function loop() { requestAnimationFrame(loop); if (window.__rtex) window.__rtex.offset.y = -performance.now() * 0.00016; /* corriente del río */ if (window.__spr) for (const ms of window.__spr) ms.rotation.set(-view.pitch * 0.8, view.yaw, 0); if (window.__troops) for (const ms of window.__troops) { const u = ms.userData; let r = ((view.yaw - u.face) % 6.283 + 9.425) % 6.283 - 3.1416, i = Math.abs(r) < 0.8 ? 0 : Math.abs(r) > 2.35 ? 2 : 1;
       const I = window.SPR_IMG['46-lanceros-' + i]; if (ms.material !== u.mats[i][0]) { ms.material = u.mats[i][0]; ms.customDepthMaterial = u.mats[i][1]; } ms.scale.set(u.h * I[1] / I[2] * (i === 1 && r < 0 ? -1 : 1), u.h, 1); ms.rotation.set(-view.pitch * 0.6, view.yaw, 0); } const now = performance.now(), act = now - lastIn < 1500; if (now - lastF < (act ? 16 : 33) - 3) return; lastF = now; renderer.shadowMap.needsUpdate = act || now - lastIn < 1600; const t = (now - t0) / 1000; waterMat.uniforms.t.value = t; terrMat.userData.uT.value = t; WIND.value = t;
     for (const g of groups) if (g.isGroup) g.children.forEach(o => { if (o.userData.flag) o.rotation.y = Math.sin(t * 2 + g.position.x) * 0.25; });
-    if (EMB) liveSync(now); if ((++GA & 63) === 1) globeAll(); vegCull(); if (POST.on) { POST.rp.scene = scene; POST.rp.camera = cam; POST.fp.uniforms.tilt.value = 1 - ss(view.dist, 12, 45); POST.comp.render(); } else renderer.render(scene, cam); drawLabels(); }
+    cullWorld(now); if (EMB) liveSync(now); if ((++GA & 63) === 1) globeAll(); vegCull(); if (POST.on) { POST.rp.scene = scene; POST.rp.camera = cam; POST.fp.uniforms.tilt.value = 1 - ss(view.dist, 12, 45); POST.comp.render(); } else renderer.render(scene, cam); drawLabels(); }
   // partida real (valdmora.com/ver3d/?partida): toma la partida guardada del juego en este navegador
   const GAME = EMB ? JSON.parse(JSON.stringify(EMB.state)) : (() => { if (!/[?&]partida/.test(location.search)) return null; try { const g = JSON.parse(localStorage.getItem('coronas-ceniza-v5')); return g && g.v === 5 && g.seed && g.provs ? g : null; } catch (e) { return null; } })();
   if (GAME) window.CAPMAX = false; window.__game = !!GAME;
@@ -1508,6 +1510,18 @@
     return HS * (H[i] * (1 - u) * (1 - v) + H[i + 1] * u * (1 - v) + H[i + NX] * (1 - u) * v + H[i + NX + 1] * u * v); }
   const gOf = (x, y) => [x * RS / S, y * RS / S];                         // coordenadas del juego -> muestras del 3D
   const wOf = (gx, gy) => [(gx - NX / 2) * SC, (gy - NY / 2) * SC];       // muestras -> mundo 3D
+  // fluidez: antes se dibujaba el mundo entero en cada cuadro (20-40 millones de triángulos); ahora solo lo que está cerca de lo que mira la cámara
+  const camR = () => view.dist * 1.9 + 14;
+  const nearCam = (x, z, r) => { let dx = x - view.tx; dx -= Math.round(dx / WW) * WW; return (Math.hypot(dx, z - view.tz) - (r || 0)) / camR(); };   // < 1: a la vista
+  const figMax = () => view.dist < 30 ? 6 : view.dist < 55 ? 3 : view.dist < 90 ? 1 : 0;   // figuras por ejército según la distancia
+  let CULL = null, CULLG = null, CULLN = -1, CULLT = 0;
+  function cullWorld(now) { if (now - CULLT < 200) return; CULLT = now;
+    if (!CULL || CULLG !== groups || CULLN !== groups.length) { CULL = []; CULLG = groups; CULLN = groups.length; const bx = new THREE.Box3(), c = new THREE.Vector3(), sz = new THREE.Vector3();
+      for (const o of groups) { if (!o || o === terrain || !o.isObject3D) continue; bx.setFromObject(o); if (bx.isEmpty()) continue; bx.getCenter(c); const r = bx.getSize(sz).length() / 2; if (r > 16) continue; CULL.push([o, c.x, c.z, r]); } }
+    let ch = false; const far = view.dist > 70;
+    for (const [o, x, z, r] of CULL) { const v = nearCam(x, z, r) < 1; if (o.visible !== v) { o.visible = v; ch = true; }
+      if (v && o.userData.cr) { if (!o.userData.small) { const bx = new THREE.Box3(), sz = new THREE.Vector3(); o.userData.small = o.children.filter(c => c.isMesh && bx.setFromObject(c).getSize(sz).length() < 1.4); }   // de lejos la ciudad muestra muralla, torres y palacio; las casas chicas aparecen al acercarse
+        if (o.userData.far !== far) { o.userData.far = far; for (const c of o.userData.small) c.visible = !far; ch = true; } } } if (ch && renderer) renderer.shadowMap.needsUpdate = true; }
   const yOf = (gx, gy) => Math.max(0.05, hW(gx, gy));
   // dónde se para un ejército quieto: al costado de la ciudad, como en la vista previa
   function freeG(x, y) { // el punto libre (sin edificios, murallas, río ni mar) más cercano
@@ -1551,7 +1565,8 @@
         ships.forEach((u, k2) => { const side = ((k2 % 2) * 2 - 1) * (ships.length > 1 ? 0.75 : 0), fwd = -Math.floor(k2 / 2) * 1.9 + (k2 % 2) * 0.5, ox = side * cs + fwd * sn, oz = -side * sn + fwd * cs, key = f + '|' + u;
           if (!lists.has(key)) lists.set(key, []); lists.get(key).push([g[0] + ox / SC, g[1] + oz / SC, face, 0.05 + bob, 0.36]); });
         const [wx, wz] = wOf(g[0], g[1]), rgb = (F[a.f] || EMB.F[a.f] || { rgb: [140, 140, 140] }).rgb; LIVE.arms.push({ id: a.id, x: wx, z: wz, y: 0.1, n: count(a.u), col: `rgb(${rgb[0]},${rgb[1]},${rgb[2]})` }); continue; }
-      const tot = LANDU.reduce((s2, u) => s2 + (a.u[u] || 0), 0), n = Math.max(3, Math.min(6, Math.ceil(count(a.u) / 3))); let types = [];
+      { const [wx0, wz0] = wOf(g[0], g[1]); if (nearCam(wx0, wz0, 0) > 1 || figMax() === 0) { const rgb = (F[a.f] || EMB.F[a.f] || { rgb: [140, 140, 140] }).rgb; LIVE.arms.push({ id: a.id, x: wx0, z: wz0, y: yOf(g[0], g[1]), n: count(a.u), col: `rgb(${rgb[0]},${rgb[1]},${rgb[2]})` }); continue; } }   // fuera de vista o muy lejos: solo su escudo
+      const tot = LANDU.reduce((s2, u) => s2 + (a.u[u] || 0), 0), n = Math.max(Math.min(3, figMax()), Math.min(figMax(), Math.ceil(count(a.u) / 3))); let types = [];
       if (tot > 0) { const qq = LANDU.map(u => [u, (a.u[u] || 0) / tot * n]).filter(x => x[1] > 0); qq.forEach(x => { for (let i = 0; i < Math.floor(x[1]); i++) types.push(x[0]); });
         qq.sort((x, y) => (y[1] % 1) - (x[1] % 1)); for (const x of qq) if (types.length < n) types.push(x[0]); }
       while (types.length < n) types.push('lan');
