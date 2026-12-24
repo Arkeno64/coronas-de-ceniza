@@ -77,7 +77,7 @@
   const FUN = .9; // segundos de fundido entre escenas
 
   const CSS = `
-.vint{position:fixed;inset:0;z-index:9999;background:#050403;overflow:hidden;font-family:"Alegreya Sans","Segoe UI",system-ui,sans-serif;color:#f4e9cf;user-select:none;-webkit-user-select:none}
+.vint{outline:0;position:fixed;inset:0;z-index:9999;background:#050403;overflow:hidden;font-family:"Alegreya Sans","Segoe UI",system-ui,sans-serif;color:#f4e9cf;user-select:none;-webkit-user-select:none}
 .vint canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .vint .txt{position:absolute;left:50%;bottom:max(11vh,76px);transform:translateX(-50%);width:min(900px,calc(100% - 44px));margin:0;text-align:center;font-size:clamp(23px,2.7vw,38px);line-height:1.28;font-weight:500;text-wrap:balance;text-shadow:0 1px 3px #000,0 0 22px #000,0 0 40px #000;pointer-events:none}
 @media(max-aspect-ratio:9/10){.vint .txt{bottom:auto;top:71%}}
@@ -129,12 +129,20 @@ void main(){
   const suave = x => x * x * (3 - 2 * x), lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
   const azar = i => { const x = Math.sin(i * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
 
+  // Dentro del juego: calla su música mientras dura la introducción, sin tocar lo que el jugador tiene guardado en Configuración
+  function musicaDelJuego() {
+    const S = typeof SND !== 'undefined' && SND; if (!S || !S.cfg) return null;
+    const vol = S.cfg.music, K = 'coronas-audio', guardado = localStorage.getItem(K);
+    S.set('music', 0); guardado === null ? localStorage.removeItem(K) : localStorage.setItem(K, guardado);
+    return { mudo: S.cfg.mute || vol <= 0, vol, volver() { S.set('music', vol); } };
+  }
+
   function abrir(op = {}) {
     const { esc: ESC, mus: MUS } = VERS[op.version] || VERS.larga, FINAL = ESC.length - 1;
     const base = op.base || '', lang = UI[op.lang] ? op.lang : 'es', L = UI[lang], iT = { es: 2, en: 3, pt: 4 }[lang];
     const quietud = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!document.getElementById('vintcss')) { const s = document.createElement('style'); s.id = 'vintcss'; s.textContent = CSS; document.head.append(s); }
-    const el = document.createElement('div'); el.className = 'vint'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Valdmora');
+    const el = document.createElement('div'); el.className = 'vint'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Valdmora'); el.tabIndex = -1;
     el.innerHTML = `<canvas></canvas><canvas></canvas><div class="tit"><b>Valdmora</b><span>${L.sub}</span></div><p class="txt" aria-live="polite"></p>
       <div class="fin"><button class="ok">${L.empezar}</button><button class="otra">${L.otra}</button></div>
       <div class="bar"><button class="pau" aria-label="${L.pausa}">${ICO.pausa}</button><div class="pts">${ESC.map((e, i) => `<button style="flex-grow:${e.c}" aria-label="${L.escena} ${i + 1}"><i><u></u></i></button>`).join('')}</div><button class="son" aria-label="${L.son}">${ICO.son}</button><button class="sal">${L.saltar}</button></div>`;
@@ -142,14 +150,15 @@ void main(){
     const $ = s => el.querySelector(s), [cv, cp] = el.querySelectorAll('canvas'), g2 = cp.getContext('2d'), txt = $('.txt'), tit = $('.tit'), fin = $('.fin'), us = [...el.querySelectorAll('.pts u')];
 
     // ---------- reloj: lo marca la música; sin música (o muda por error) sigue solo ----------
+    const juego = op.prueba ? null : musicaDelJuego();
     const mus = new Audio(base + MUS); mus.preload = 'auto';
-    let t = op.desde || 0, corre = false, vivo = true, ult = 0, mudo = !!op.mudo, vol = op.volumen ?? 1, voz = null, vozI = -1, duck = 1;
+    let t = op.desde || 0, corre = false, vivo = true, ult = 0, mudo = op.mudo ?? !!(juego && juego.mudo), vol = op.volumen ?? (juego && juego.vol > 0 ? Math.min(1, .3 + juego.vol) : 1), voz = null, vozI = -1, duck = 1;
     mus.muted = mudo;
     const tocar = () => { corre = true; if (Math.abs(mus.currentTime - t) > .1) mus.currentTime = Math.min(t, ESC.total); const p = mus.play(); p && p.catch(() => { }); if (voz && !voz.ended) voz.play().catch(() => { }); pinta(); };
     const parar = () => { corre = false; mus.pause(); voz && voz.pause(); pinta(); };
     const ir = s => { t = lim(s, 0, ESC.total); try { mus.currentTime = t; } catch (e) { } if (voz) { voz.pause(); voz = null; } vozI = -1; fin.classList.remove('ver'); tocar(); };
     const pinta = () => { const b = $('.pau'); b.innerHTML = corre ? ICO.pausa : ICO.play; b.setAttribute('aria-label', corre ? L.pausa : L.seguir); $('.son').innerHTML = mudo ? ICO.mudo : ICO.son; };
-    function cerrar(f) { if (!vivo) return; vivo = false; parar(); removeEventListener('keydown', tecla, true); removeEventListener('resize', medir); document.removeEventListener('visibilitychange', oculto); const x = gl && gl.getExtension('WEBGL_lose_context'); x && x.loseContext(); el.remove(); f && f(); }
+    function cerrar(f) { if (!vivo) return; vivo = false; parar(); removeEventListener('keydown', tecla, true); removeEventListener('resize', medir); document.removeEventListener('visibilitychange', oculto); const x = gl && gl.getExtension('WEBGL_lose_context'); x && x.loseContext(); el.remove(); juego && juego.volver(); f && f(); }
 
     // ---------- imagen ----------
     const gl = cv.getContext('webgl', { alpha: false, antialias: false, preserveDrawingBuffer: !!op.prueba }); let U = null, c2 = null;
@@ -233,12 +242,13 @@ void main(){
     }
     // ---------- controles ----------
     let tq; const mover = () => { el.classList.remove('quieto'); clearTimeout(tq); tq = setTimeout(() => el.classList.add('quieto'), 2600); };
-    const tecla = ev => { if (ev.key === 'Escape') { ev.stopPropagation(); saltar(); } else if (ev.key === ' ' && ev.target.tagName !== 'BUTTON') { ev.preventDefault(); corre ? parar() : tocar(); } else if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { let i = ESC.findIndex(e => t < e.ini + e.dur); if (i < 0) i = FINAL; ir(ESC[lim(i + (ev.key === 'ArrowRight' ? 1 : t - ESC[i].ini > 1.5 ? 0 : -1), 0, FINAL)].ini); } mover(); };
+    const tecla = ev => { ev.stopPropagation(); if (ev.key === 'Escape') saltar(); else if (ev.key === ' ' && ev.target.tagName !== 'BUTTON') { ev.preventDefault(); corre ? parar() : tocar(); } else if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { let i = ESC.findIndex(e => t < e.ini + e.dur); if (i < 0) i = FINAL; ir(ESC[lim(i + (ev.key === 'ArrowRight' ? 1 : t - ESC[i].ini > 1.5 ? 0 : -1), 0, FINAL)].ini); } mover(); };
     const saltar = () => { cerrar(op.alSaltar || op.alTerminar); }, oculto = () => { if (document.hidden && corre) parar(); };
     $('.pau').onclick = () => corre ? parar() : tocar(); $('.sal').onclick = saltar; $('.ok').onclick = () => cerrar(op.alTerminar); $('.otra').onclick = () => ir(0);
     $('.son').onclick = () => { mudo = !mudo; mus.muted = mudo; if (voz) voz.muted = mudo; pinta(); };
     el.querySelectorAll('.pts button').forEach((b, i) => b.onclick = () => ir(ESC[i].ini));
     addEventListener('keydown', tecla, true); addEventListener('resize', medir); document.addEventListener('visibilitychange', oculto); el.addEventListener('pointermove', mover); el.addEventListener('pointerdown', mover);
+    el.focus({ preventScroll: true }); // si no, la barra espaciadora vuelve a apretar el botón que la abrió
     medir(); mover(); document.fonts && document.fonts.load('700 40px Cinzel').catch(() => { });
     if (op.prueba) { corre = false; return { cerrar, en: s => { t = s; return cuadro(); }, cargar: () => Promise.all(ESC.map((e, i) => { const s = pedir(i); return Promise.all([s.a.decode(), s.b.decode()]); })) }; }
     requestAnimationFrame(bucle); tocar();
