@@ -1,7 +1,7 @@
 # Prueba automática del juego
 
 Juega una partida corta en tamaño compu (español) y celular (inglés): menú, partida nueva, tocar el mapa,
-reclutar, fundar una ciudad, guardar, recargar la página y Continuar. Tarda cerca de un minuto. Falla si algún paso no funciona, si hay
+reclutar, fundar una ciudad, decidir un evento, comerciar, mandar un espía, guardar, recargar la página y Continuar. Tarda cerca de un minuto. Falla si algún paso no funciona, si hay
 errores de JavaScript, si falta un archivo, si aparece «undefined», «NaN» o «[object Object]», o si algo
 se sale del ancho de la pantalla.
 
