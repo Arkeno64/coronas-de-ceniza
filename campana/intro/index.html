@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Introducción de la campaña</title>
+<meta name="claude:search" content="Introducción animada de la campaña de Valdmora, un juego de estrategia de fantasía medieval. Escenas ilustradas con cámara en movimiento, humo, brasas, textos y música orquestal, como un video, en versión corta de un minuto y larga de dos. Se puede pausar, saltar de escena y ver en español, inglés o portugués.">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Cinzel:wght@700&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#050403;color:#f4e9cf;font:18px/1.4 "Alegreya Sans","Segoe UI",system-ui,sans-serif}
+main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px 18px;text-align:center;background:linear-gradient(rgba(5,4,3,.35),rgba(5,4,3,.35) 40%,rgba(5,4,3,.85)),url(img/12.webp) center/cover}
+h1{margin:0;font:700 clamp(40px,8.5vw,108px)/1 "Cinzel Decorative",Georgia,serif;color:#f0cd78;text-shadow:0 2px 0 #3b2506,0 0 40px #000}
+p{margin:0;font-size:clamp(19px,2.2vw,26px);text-shadow:0 0 14px #000,0 1px 3px #000}
+button{font:inherit;cursor:pointer;min-height:48px;border-radius:6px}
+.v{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin:18px 0 6px}.v button{padding:12px 28px;font-size:20px;border:1px solid rgba(240,205,120,.55);background:rgba(16,11,6,.72);color:#f4e9cf}#larga{font-weight:700;background:#d9a63f;border-color:#f3d488;color:#201304}
+.l{display:flex;gap:8px}.l button{padding:0 14px;color:#f4e9cf;background:rgba(16,11,6,.6);border:1px solid rgba(240,205,120,.35)}.l [aria-pressed=true]{border-color:#f0cd78;color:#f0cd78}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+</style></head><body>
+<main><h1>Valdmora</h1><p id="sub"></p><div class="v"><button id="larga"></button><button id="corta"></button></div><div class="l"><button data-l="es">Español</button><button data-l="en">English</button><button data-l="pt">Português</button></div></main>
+<script src="intro.js"></script>
+<script>{
+  const T = { es: ['Introducción de la campaña', 'Versión corta (1:10)', 'Versión larga (2:13)'], en: ['Campaign intro', 'Short version (1:10)', 'Long version (2:13)'], pt: ['Introdução da campanha', 'Versão curta (1:10)', 'Versão longa (2:13)'] };
+  let l = 'es'; const $ = s => document.querySelector(s);
+  const pon = x => { l = x; document.documentElement.lang = x; $('#sub').textContent = T[x][0]; $('#corta').textContent = T[x][1]; $('#larga').textContent = T[x][2]; document.querySelectorAll('[data-l]').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === x)); };
+  document.querySelectorAll('[data-l]').forEach(b => b.onclick = () => pon(b.dataset.l)); pon('es');
+  for (const v of ['corta', 'larga']) $('#' + v).onclick = () => ValdIntro.abrir({ lang: l, version: v }); ValdIntro.precargar();
+}</script></body></html>
