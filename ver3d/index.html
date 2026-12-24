@@ -6911,14 +6911,16 @@ var ROADTEX3D="data:image/webp;base64,UklGRlY3AABXRUJQVlA4IEo3AADQvACdASoAAQABPm
       function after() {
       // tropas: un archivo por facción (tropas/<f>.glb, objetos <f>_<tropa>); sólo se cargan las facciones de la partida
       const UG = window.UNIT_GLB || {}; LANCER = {};
-      const need = new Set(); for (const f of Object.keys(F)) { const k = UG[f] ? f : F[f] && F[f].pid && UG[F[f].pid] ? F[f].pid : null; if (k) need.add(k); }
+      const need = new Set(), inPlay = GAME ? new Set([...GAME.provs.map(p => p.owner), ...GAME.armies.map(a => a.f), ...(GAME.umb ? ['umbral'] : [])]) : null;   // en una partida, solo las facciones que juegan (antes bajaba las 9: 260 MB)
+      for (const f of Object.keys(F)) { if (inPlay && !inPlay.has(f)) continue; const k = UG[f] ? f : F[f] && F[f].pid && UG[F[f].pid] ? F[f].pid : null; if (k) need.add(k); }
       if (UG.aldric) need.add('aldric');
       if (UG.barcos) need.add('barcos');   // barcos de todas las facciones (barcos.glb, objetos <f>_<barco>)   // respaldo para facciones sin modelo propio (gnomos)
       for (const k of [...need]) if (UG['codex_' + k]) need.add('codex_' + k);   // modelos de Codex (tropas/codex_<facción>.glb): se cargan al final y reemplazan al de la facción con el mismo nombre (Emiliano 2026-12-23: «el de Codex, y que siga»)
-      const todo = [...need];
-      const next = () => { if (!todo.length) { if (!Object.keys(LANCER).length) LANCER = null; return done(); } const f = todo.shift();
-        glbParse(UG[f], g3 => { if (g3) { g3.scene.updateMatrixWorld(true); for (const o of g3.scene.children) { const m = /^([a-z]+)_([a-z]+)$/.exec(o.name); if (m) (LANCER[m[1]] = LANCER[m[1]] || {})[m[2]] = packObj(o); } } next(); }); };
-      next(); } });  }
+      const todo = [...need].sort((a, b) => a.startsWith('codex_') - b.startsWith('codex_')), got = todo.map(() => undefined); let applied = 0;   // se bajan todos a la vez y se aplican en orden
+      const apply = () => { while (applied < todo.length && got[applied] !== undefined) { const g3 = got[applied++]; if (g3) { g3.scene.updateMatrixWorld(true); for (const o of g3.scene.children) { const m = /^([a-z]+)_([a-z]+)$/.exec(o.name); if (m) (LANCER[m[1]] = LANCER[m[1]] || {})[m[2]] = packObj(o); } } }
+        if (applied === todo.length) { if (!Object.keys(LANCER).length) LANCER = null; done(); } };
+      if (!todo.length) { LANCER = null; return done(); }
+      todo.forEach((f, i) => glbParse(UG[f], g3 => { got[i] = g3 || null; apply(); })); } });  }
   // texturas reales del suelo (Poly Haven, CC0, que mandó Emiliano): un arreglo de capas de 512x512
   let TEXARR = null;
   function loadTex(done) {
@@ -8047,7 +8049,7 @@ var ROADTEX3D="data:image/webp;base64,UklGRlY3AABXRUJQVlA4IEo3AADQvACdASoAAQABPm
       c.putImageData(d, 0, 0); t.needsUpdate = true; }; im.src = window.ROADTEX3D; return t; }
   function vegCull() { cam.updateMatrixWorld(); PM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); FR.setFromProjectionMatrix(PM);
     const lim = Math.max(70, view.dist * 3.2), show = view.dist < 150;
-    const near = Math.max(7, view.dist * 1.2);                                     // árboles detallados sólo cerca; más lejos, la copa simple
+    const near = Math.max(7, Math.min(view.dist * 1.2, 32));   // de lejos todos con la copa simple (antes, con la cámara alta, iban todos detallados: 17 M de triángulos)                                     // árboles detallados sólo cerca; más lejos, la copa simple
     for (const v of veg) { const c = v.userData.ch, lo = v.userData.lo; let vis = show, d = 0; if (c && show) { BS.radius = c.radius; gBend(BS.center.copy(c.center)); d = BS.center.distanceTo(cam.position) - c.radius; vis = FR.intersectsSphere(BS) && d < lim; }
       if (lo) { v.visible = vis && d < near; lo.visible = vis && d >= near; } else v.visible = vis; }
     const clim = Math.max(60, view.dist * 3.2);                                     // ciudades fuera de cámara o muy lejos no se dibujan
@@ -8076,7 +8078,20 @@ var ROADTEX3D="data:image/webp;base64,UklGRlY3AABXRUJQVlA4IEo3AADQvACdASoAAQABPm
     if (GLOBE.value.w > 0.25) return; c.textAlign = 'center'; c.font = `${Math.round(13 * devicePixelRatio)}px "IM Fell English SC", Georgia, serif`; c.lineWidth = 3 * devicePixelRatio; c.strokeStyle = 'rgba(20,14,8,.85)'; c.fillStyle = '#f4e7c4';
     for (const L of labels) { const v = gBend(L.v.clone()).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue; const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h; const d = cam.position.distanceTo(L.v); if (d > 110 && !L.p.capital && !L.p.city) continue;
       c.strokeText(L.p.name, x, y); c.fillText(L.p.name, x, y); }
-    if (EMB) drawArmyMarks(c, w, h); }
+    if (EMB) { drawArmyMarks(c, w, h); drawSiegeMarks(c, w, h); } }
+  // guarnición: escudo almenado (con el número de soldados) sobre la ciudad; asedio: barras bajo el nombre, como en 2D
+  function drawSiegeMarks(c, w, h) { const k = devicePixelRatio, prj = L => { const v = gBend(L.v.clone()).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) return null; return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; };
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    if (LIVE.gar) for (const [pid, g] of LIVE.gar) { const L = labels[pid]; if (!L) continue; const q = prj(L); if (!q) continue; c.font = `${Math.round(13 * k)}px "IM Fell English SC", Georgia, serif`; const tw = c.measureText(L.p.name).width / 2; const sel = g.ids.includes(EMB.selArmy), x = q[0] - tw - 16 * k, y = q[1] - 2 * k, bw = 12 * k, bh = 14 * k, m = bw / 2.5;
+      LIVE.mk.push([g.ids[0], x / k, y / k]);
+      c.beginPath(); c.moveTo(x - bw, y - bh); for (let i = 0; i < 5; i++) { const x0 = x - bw + i * m; c.lineTo(x0, y - bh - (i % 2 ? 0 : 4 * k)); c.lineTo(x0 + m, y - bh - (i % 2 ? 0 : 4 * k)); }
+      c.lineTo(x + bw, y + bh * 0.25); c.quadraticCurveTo(x + bw, y + bh, x, y + bh * 1.25); c.quadraticCurveTo(x - bw, y + bh, x - bw, y + bh * 0.25); c.closePath();
+      const cl = colOf(g.f); c.fillStyle = `rgb(${cl.r * 255 | 0},${cl.g * 255 | 0},${cl.b * 255 | 0})`; c.fill(); c.lineWidth = (sel ? 3 : 1.6) * k; c.strokeStyle = sel ? '#f2c94c' : 'rgba(20,14,8,.9)'; c.stroke();
+      c.font = `bold ${Math.round(10.5 * k)}px Georgia, serif`; c.lineWidth = 3 * k; c.strokeStyle = 'rgba(20,14,8,.85)'; c.fillStyle = '#fff'; c.strokeText(Math.round(g.n), x, y + 1 * k); c.fillText(Math.round(g.n), x, y + 1 * k); }
+    if (LIVE.sgl) for (const [pid, b] of LIVE.sgl) { const L = labels[pid]; if (!L) continue; const q = prj(L); if (!q) continue; const bw = 52 * k, bh = 5 * k, x0 = q[0] - bw / 2; let y = q[1] + 9 * k;
+      const bar = (v, col) => { c.fillStyle = 'rgba(30,20,10,.85)'; c.fillRect(x0 - k, y - k, bw + 2 * k, bh + 2 * k); c.fillStyle = col; c.fillRect(x0, y, bw * Math.max(0, Math.min(1, v)), bh); y += bh + 3 * k; };
+      if (b.sg != null) bar(b.sg, b.sgc); if (b.wall != null) bar(b.wall, '#b9b2a2'); if (b.food != null) bar(b.food, '#e3b13f'); if (b.starve != null) bar(b.starve, '#c0392b'); }
+    c.textBaseline = 'alphabetic'; }
   // marca de cada ejército (escudo con el color del reino y cuántas tropas lleva): se lee desde cualquier distancia, como en 2D
   function drawArmyMarks(c, w, h) { const k = devicePixelRatio, sel = EMB.selArmy, grp = EMB.selGroup || []; LIVE.mk = [];
     c.font = `bold ${Math.round(11 * k)}px Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -8093,13 +8108,17 @@ var ROADTEX3D="data:image/webp;base64,UklGRlY3AABXRUJQVlA4IEo3AADQvACdASoAAQABPm
   function loop() { requestAnimationFrame(loop); if (window.__rtex) window.__rtex.offset.y = -performance.now() * 0.00016; /* corriente del río */ if (window.__spr) for (const ms of window.__spr) ms.rotation.set(-view.pitch * 0.8, view.yaw, 0); if (window.__troops) for (const ms of window.__troops) { const u = ms.userData; let r = ((view.yaw - u.face) % 6.283 + 9.425) % 6.283 - 3.1416, i = Math.abs(r) < 0.8 ? 0 : Math.abs(r) > 2.35 ? 2 : 1;
       const I = window.SPR_IMG['46-lanceros-' + i]; if (ms.material !== u.mats[i][0]) { ms.material = u.mats[i][0]; ms.customDepthMaterial = u.mats[i][1]; } ms.scale.set(u.h * I[1] / I[2] * (i === 1 && r < 0 ? -1 : 1), u.h, 1); ms.rotation.set(-view.pitch * 0.6, view.yaw, 0); } const now = performance.now(), act = now - lastIn < 1500; if (now - lastF < (act ? 16 : 33) - 3) return; lastF = now; renderer.shadowMap.needsUpdate = act || now - lastIn < 1600; const t = (now - t0) / 1000; waterMat.uniforms.t.value = t; terrMat.userData.uT.value = t; WIND.value = t;
     for (const g of groups) if (g.isGroup) g.children.forEach(o => { if (o.userData.flag) o.rotation.y = Math.sin(t * 2 + g.position.x) * 0.25; });
-    if (EMB) liveSync(now); if ((++GA & 63) === 1) globeAll(); vegCull(); if (POST.on) { POST.rp.scene = scene; POST.rp.camera = cam; POST.fp.uniforms.tilt.value = 1 - ss(view.dist, 12, 45); POST.comp.render(); } else renderer.render(scene, cam); drawLabels(); }
+    cullWorld(now); if (EMB) liveSync(now); if ((++GA & 63) === 1) globeAll(); vegCull(); if (POST.on) { POST.rp.scene = scene; POST.rp.camera = cam; POST.fp.uniforms.tilt.value = 1 - ss(view.dist, 12, 45); POST.comp.render(); } else renderer.render(scene, cam); drawLabels(); }
   // partida real (valdmora.com/ver3d/?partida): toma la partida guardada del juego en este navegador
   const GAME = EMB ? JSON.parse(JSON.stringify(EMB.state)) : (() => { if (!/[?&]partida/.test(location.search)) return null; try { const g = JSON.parse(localStorage.getItem('coronas-ceniza-v5')); return g && g.v === 5 && g.seed && g.provs ? g : null; } catch (e) { return null; } })();
   if (GAME) window.CAPMAX = false; window.__game = !!GAME;
   function init(seed, st) {
-    resetWorld(seed); if (st) { state = st; if (typeof syncPueblos === 'function') syncPueblos(); } else newGame('aldric', {});
-    if (renderer) { scene.clear(); groups = []; veg = []; PAR.tex = null; } else {
+    if (!(SEEDS.length && WSEED === seed >>> 0 && renderer)) resetWorld(seed); if (st) {   // al rearmar la misma partida la geografía no cambia: no se vuelve a generar (ahorra segundos)
+    state = st; if (typeof syncPueblos === 'function') syncPueblos(); } else newGame('aldric', {});
+    if (renderer) {   // al rearmar el mundo se liberan las mallas, materiales y texturas del anterior (antes quedaban en memoria hasta que la pestaña se caía)
+      const seen = new Set(), free = x => { if (x && !seen.has(x)) { seen.add(x); x.dispose(); } };
+      scene.traverse(o => { free(o.geometry); for (const m of [].concat(o.material || [])) { free(m); for (const k in m) if (m[k] && m[k].isTexture) free(m[k]); } });
+      renderer.renderLists.dispose(); scene.clear(); groups = []; veg = []; PAR.tex = null; for (const k of ['__banW', '__res', '__rp', '__tunG', '__tun']) window[k] = []; } else {
       renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, preserveDrawingBuffer: true }); renderer.setPixelRatio(Math.max(1, Math.min(1.5, devicePixelRatio, Math.sqrt(4e6 / (innerWidth * innerHeight))))); renderer.setSize(innerWidth, innerHeight);
       renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.NoToneMapping; setupPost();
       cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.3, 4000);
@@ -8151,6 +8170,18 @@ var ROADTEX3D="data:image/webp;base64,UklGRlY3AABXRUJQVlA4IEo3AADQvACdASoAAQABPm
     return HS * (H[i] * (1 - u) * (1 - v) + H[i + 1] * u * (1 - v) + H[i + NX] * (1 - u) * v + H[i + NX + 1] * u * v); }
   const gOf = (x, y) => [x * RS / S, y * RS / S];                         // coordenadas del juego -> muestras del 3D
   const wOf = (gx, gy) => [(gx - NX / 2) * SC, (gy - NY / 2) * SC];       // muestras -> mundo 3D
+  // fluidez: antes se dibujaba el mundo entero en cada cuadro (20-40 millones de triángulos); ahora solo lo que está cerca de lo que mira la cámara
+  const camR = () => view.dist * 1.9 + 14;
+  const nearCam = (x, z, r) => { let dx = x - view.tx; dx -= Math.round(dx / WW) * WW; return (Math.hypot(dx, z - view.tz) - (r || 0)) / camR(); };   // < 1: a la vista
+  const figMax = () => view.dist < 30 ? 6 : view.dist < 55 ? 3 : view.dist < 90 ? 1 : 0;   // figuras por ejército según la distancia
+  let CULL = null, CULLG = null, CULLN = -1, CULLT = 0;
+  function cullWorld(now) { if (now - CULLT < 200) return; CULLT = now;
+    if (!CULL || CULLG !== groups || CULLN !== groups.length) { CULL = []; CULLG = groups; CULLN = groups.length; const bx = new THREE.Box3(), c = new THREE.Vector3(), sz = new THREE.Vector3();
+      for (const o of groups) { if (!o || o === terrain || !o.isObject3D) continue; bx.setFromObject(o); if (bx.isEmpty()) continue; bx.getCenter(c); const r = bx.getSize(sz).length() / 2; if (r > 16) continue; CULL.push([o, c.x, c.z, r]); } }
+    let ch = false; const far = view.dist > 70;
+    for (const [o, x, z, r] of CULL) { const v = nearCam(x, z, r) < 1; if (o.visible !== v) { o.visible = v; ch = true; }
+      if (v && o.userData.cr) { if (!o.userData.small) { const bx = new THREE.Box3(), sz = new THREE.Vector3(); o.userData.small = o.children.filter(c => c.isMesh && bx.setFromObject(c).getSize(sz).length() < 1.4); }   // de lejos la ciudad muestra muralla, torres y palacio; las casas chicas aparecen al acercarse
+        if (o.userData.far !== far) { o.userData.far = far; for (const c of o.userData.small) c.visible = !far; ch = true; } } } if (ch && renderer) renderer.shadowMap.needsUpdate = true; }
   const yOf = (gx, gy) => Math.max(0.05, hW(gx, gy));
   // dónde se para un ejército quieto: al costado de la ciudad, como en la vista previa
   function freeG(x, y) { // el punto libre (sin edificios, murallas, río ni mar) más cercano
@@ -8178,7 +8209,8 @@ var ROADTEX3D="data:image/webp;base64,UklGRlY3AABXRUJQVlA4IEo3AADQvACdASoAAQABPm
   }
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), UPY = new THREE.Vector3(0, 1, 0), LS3 = 0.3;
   function syncArmies() {
-    const lists = new Map(); LIVE.arms = [];
+    const lists = new Map(); LIVE.arms = []; LIVE.gar = new Map();
+    if (EMB.seeGar) for (const a of EMB.state.armies) if (EMB.seeGar(a)) { const g = LIVE.gar.get(a.at) || { n: 0, f: a.f, ids: [] }; g.n += count(a.u); g.ids.push(a.id); LIVE.gar.set(a.at, g); }
     for (const a of EMB.state.armies) {
       if (a.at === null && a.to == null) continue; if (!EMB.seeArmy(a)) continue;
       const g = armyG(a); if (!g || !isFinite(g[0])) continue;
@@ -8194,7 +8226,8 @@ var ROADTEX3D="data:image/webp;base64,UklGRlY3AABXRUJQVlA4IEo3AADQvACdASoAAQABPm
         ships.forEach((u, k2) => { const side = ((k2 % 2) * 2 - 1) * (ships.length > 1 ? 0.75 : 0), fwd = -Math.floor(k2 / 2) * 1.9 + (k2 % 2) * 0.5, ox = side * cs + fwd * sn, oz = -side * sn + fwd * cs, key = f + '|' + u;
           if (!lists.has(key)) lists.set(key, []); lists.get(key).push([g[0] + ox / SC, g[1] + oz / SC, face, 0.05 + bob, 0.36]); });
         const [wx, wz] = wOf(g[0], g[1]), rgb = (F[a.f] || EMB.F[a.f] || { rgb: [140, 140, 140] }).rgb; LIVE.arms.push({ id: a.id, x: wx, z: wz, y: 0.1, n: count(a.u), col: `rgb(${rgb[0]},${rgb[1]},${rgb[2]})` }); continue; }
-      const tot = LANDU.reduce((s2, u) => s2 + (a.u[u] || 0), 0), n = Math.max(3, Math.min(6, Math.ceil(count(a.u) / 3))); let types = [];
+      { const [wx0, wz0] = wOf(g[0], g[1]); if (nearCam(wx0, wz0, 0) > 1 || figMax() === 0) { const rgb = (F[a.f] || EMB.F[a.f] || { rgb: [140, 140, 140] }).rgb; LIVE.arms.push({ id: a.id, x: wx0, z: wz0, y: yOf(g[0], g[1]), n: count(a.u), col: `rgb(${rgb[0]},${rgb[1]},${rgb[2]})` }); continue; } }   // fuera de vista o muy lejos: solo su escudo
+      const tot = LANDU.reduce((s2, u) => s2 + (a.u[u] || 0), 0), n = Math.max(Math.min(3, figMax()), Math.min(figMax(), Math.ceil(count(a.u) / 3))); let types = [];
       if (tot > 0) { const qq = LANDU.map(u => [u, (a.u[u] || 0) / tot * n]).filter(x => x[1] > 0); qq.forEach(x => { for (let i = 0; i < Math.floor(x[1]); i++) types.push(x[0]); });
         qq.sort((x, y) => (y[1] % 1) - (x[1] % 1)); for (const x of qq) if (types.length < n) types.push(x[0]); }
       while (types.length < n) types.push('lan');
@@ -8242,15 +8275,45 @@ var ROADTEX3D="data:image/webp;base64,UklGRlY3AABXRUJQVlA4IEo3AADQvACdASoAAQABPm
     applyPolit();
   }
   // obras terminadas, ciudades fundadas o tomadas: el mundo se rearma (cuando la cámara está quieta, como mucho cada 20 s)
-  const worldSig = S2 => { let s2 = ''; for (const p of S2.provs) if (p.city || p.capital || (p.b && Object.keys(p.b).length)) s2 += p.id + (p.capital ? 'K' : p.city ? 'C' : '') + p.owner + JSON.stringify(p.b || {}) + ';'; return s2; };
+  // qué cambia el mundo: ciudades fundadas o que cambian de dueño en todo el mapa; obras nuevas solo cerca de la cámara (lo lejano se pone al día en el próximo rearmado)
+  const citySig = S2 => { let s2 = ''; for (const p of S2.provs) if (p.city || p.capital) s2 += p.id + (p.capital ? 'K' : 'C') + p.owner + ';'; return s2; };
+  const bSig = p => p.b ? JSON.stringify(p.b) + (p.breach ? 'b' : '') : '';
+  const snapB = S2 => { LIVE.bm = new Map(S2.provs.map(p => [p.id, bSig(p) + '|' + (p.city || p.capital ? p.owner : '')])); LIVE.bw = new Map(S2.provs.map(p => [p.id, wallSig(p)])); LIVE.bo = new Map(S2.provs.map(p => [p.id, p.owner])); };
+  const wallSig = p => (p.b && (p.b.muro || 0)) + (p.b && p.b.supermuro ? 's' : '') + (p.breach ? 'b' : '');
+  // rearmar congela unos segundos: solo por lo que se ve y le importa al jugador (ciudades cerca de la cámara que cambian de dueño, murallas cerca, obras propias cerca)
+  const worldDirty = S2 => { const me = S2.player; for (const p of S2.provs) { const old = LIVE.bm.get(p.id); if (old === undefined || old === bSig(p) + '|' + (p.city || p.capital ? p.owner : '')) continue;
+      const [x, z] = wOf(p.x * RS / S, p.y * RS / S); if (nearCam(x, z, 0) >= 0.8) continue; const was = LIVE.bw.get(p.id);
+      if ((p.city || p.capital) && LIVE.bo.get(p.id) !== p.owner) return true; if (was !== wallSig(p)) return true; if (p.owner === me) return true; } return false; };
   function syncWorld(now) {
-    if (now - (LIVE.wt || 0) < 2000) return; LIVE.wt = now; const sg = worldSig(EMB.state); if (LIVE.ws === undefined) { LIVE.ws = sg; return; }
-    if (sg === LIVE.ws || now - lastIn < 1500 || now - (LIVE.built || 0) < 20000) return;
-    LIVE.ws = sg; LIVE.built = now; const v = { ...view };
-    init(EMB.state.seed, JSON.parse(JSON.stringify(EMB.state))); LIVE.pools = new Map(); LIVE.rings = []; LIVE.path = null; LIVE.pathKey = ''; LIVE.own = ''; LIVE.last = 0;
-    Object.assign(view, v); camUpdate(); renderer.shadowMap.needsUpdate = true;
+    if (now - (LIVE.wt || 0) < 2000) return; LIVE.wt = now; if (!LIVE.bm) { snapB(EMB.state); return; }
+    if (LIVE.busy || now - lastIn < 3000 || now - (LIVE.built || 0) < 60000 || !worldDirty(EMB.state)) return;   // se rearma con la cámara quieta, como mucho cada 45 s, y solo si cambió algo que se ve
+    snapB(EMB.state); LIVE.built = now; LIVE.busy = true;
+    let b = $('upd'); if (!b) { b = document.createElement('div'); b.id = 'upd'; b.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);padding:6px 14px;border-radius:8px;background:rgba(20,14,8,.82);color:#f1e3c2;font:14px system-ui,sans-serif;pointer-events:none;z-index:9'; document.body.appendChild(b); }
+    b.textContent = 'Actualizando las ciudades del mapa…'; b.hidden = false;   // se avisa antes de la pausa de unos segundos
+    setTimeout(() => { const v = { ...view }, tI = performance.now();
+      try { init(EMB.state.seed, JSON.parse(JSON.stringify(EMB.state))); } finally { LIVE.busy = false; b.hidden = true; }
+      LIVE.initMs = Math.round(performance.now() - tI); LIVE.nb = (LIVE.nb || 0) + 1; LIVE.tents = null; LIVE.tentKey = ''; LIVE.pools = new Map(); LIVE.rings = []; LIVE.path = null; LIVE.pathKey = ''; LIVE.own = ''; LIVE.last = 0;
+      Object.assign(view, v); camUpdate(); renderer.shadowMap.needsUpdate = true; }, 80);
   }
-  function liveSync(now) { if (!terrain || now - LIVE.last < 120) return; LIVE.last = now; try { syncWorld(now); syncOwners(); syncArmies(); syncSel(); } catch (e) { if (!LIVE.err) { LIVE.err = 1; console.error(e); } } }
+  // asedios en 3D (v237): barras como en 2D y el campamento del sitiador (tiendas con su color) alrededor de la ciudad
+  const colOf = f => { const r = (F[f] || EMB.F[f] || { rgb: [150, 40, 30] }).rgb; return new THREE.Color(r[0] / 255, r[1] / 255, r[2] / 255); };
+  function syncSiege() {
+    const S2 = EMB.state; LIVE.sgl = []; if (!EMB.sgBars) return;
+    for (const p of S2.provs) if (p.siege || p.hg || p.wallDmg > 0) { const b = EMB.sgBars(p); if (b) LIVE.sgl.push([p.id, b]); }
+    const camp = LIVE.sgl.filter(([id, b]) => b.f && (b.sg != null || b.food != null || b.starve != null)), key = camp.map(([id, b]) => id + b.f).join(',');
+    if (key === LIVE.tentKey && LIVE.tents) return; LIVE.tentKey = key;
+    if (!LIVE.tents) { const body = new THREE.ConeGeometry(0.26, 0.38, 6, 1).translate(0, 0.19, 0), flag = new THREE.BoxGeometry(0.012, 0.42, 0.012).translate(0, 0.21, 0), pen = new THREE.BoxGeometry(0.12, 0.07, 0.008).translate(0.06, 0.38, 0);
+      const mB = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), mF = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 }); globeMat(mB); globeMat(mF);
+      const N = 400, tb = new THREE.InstancedMesh(body, mB, N), tf = new THREE.InstancedMesh(BGU.mergeBufferGeometries([flag, pen]), mF, N);
+      for (const m of [tb, tf]) { m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3); world.add(m); }
+      LIVE.tents = [tb, tf]; }
+    const [tb, tf] = LIVE.tents, cloth = new THREE.Color(0.78, 0.72, 0.6); let n = 0;
+    for (const [id, b] of camp) { const p = S2.provs[id]; if (!p) continue; const gx = p.x * RS / S, gy = p.y * RS / S, cd = CITYD.find(([cx, cy]) => Math.hypot(cx - gx, cy - gy) < 0.5), rr = (cd ? cd[2] / 0.85 : 2.4) + 0.9, col = colOf(b.f), body = cloth.clone().lerp(col, 0.5), r3 = mulberry32(id * 31 + 7);
+      for (let k = 0; k < 14 && n < 400; k++) { const a = k / 14 * 6.283 + (r3() - 0.5) * 0.3, rad = rr + (r3() - 0.5) * 0.7, x = gx + Math.cos(a) * rad, y = gy + Math.sin(a) * rad; if (hW(x, y) < 0.03 || (RMASK && RMASK[Math.round(y) * NX + Math.round(x)] > 0.3)) continue;
+        const [wx, wz] = wOf(x, y); m4.compose(new THREE.Vector3(wx, yOf(x, y), wz), q4.setFromAxisAngle(UPY, r3() * 6.283), new THREE.Vector3(1, 0.9 + r3() * 0.3, 1)); tb.setMatrixAt(n, m4); tf.setMatrixAt(n, m4); tb.setColorAt(n, body); tf.setColorAt(n, col); n++; } }
+    for (const m of [tb, tf]) { m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } renderer.shadowMap.needsUpdate = true;
+  }
+  function liveSync(now) { if (!terrain || now - LIVE.last < 120) return; LIVE.last = now; try { syncWorld(now); syncOwners(); syncArmies(); syncSel(); syncSiege(); } catch (e) { if (!LIVE.err) { LIVE.err = 1; console.error(e); } } }
   // clic: rayo desde la cámara hasta el suelo (en la vista cercana el mapa es plano), y el ejército más cercano en pantalla
   const rc = new THREE.Raycaster(), v2 = new THREE.Vector2(), v3 = new THREE.Vector3();
   function groundAt(cx, cy) {
