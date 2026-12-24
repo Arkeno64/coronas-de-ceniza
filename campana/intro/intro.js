@@ -46,9 +46,9 @@
       [0.2, 1.85, 'El Trono de Sal está vacío.', 'The Salt Throne is empty.', 'O Trono de Sal está vazio.']], titulo: 2 },
   ];
   const UI = {
-    es: { saltar: 'Saltar', pausa: 'Pausar', seguir: 'Seguir', son: 'Sonido', escena: 'Escena', sub: 'El trono espera. ¿Te atreves a reclamarlo?', empezar: 'Comenzar', otra: 'Ver de nuevo' },
-    en: { saltar: 'Skip', pausa: 'Pause', seguir: 'Resume', son: 'Sound', escena: 'Scene', sub: 'The throne awaits. Do you dare to claim it?', empezar: 'Begin', otra: 'Watch again' },
-    pt: { saltar: 'Pular', pausa: 'Pausar', seguir: 'Continuar', son: 'Som', escena: 'Cena', sub: 'O trono espera. Você ousa reclamá-lo?', empezar: 'Começar', otra: 'Ver de novo' },
+    es: { saltar: 'Saltar', pausa: 'Pausar', seguir: 'Seguir', son: 'Sonido', escena: 'Escena', sub: 'El trono ya no se hereda: se conquista.<br>¿Te atreves a tomarlo?', empezar: 'Comenzar', otra: 'Ver de nuevo' },
+    en: { saltar: 'Skip', pausa: 'Pause', seguir: 'Resume', son: 'Sound', escena: 'Scene', sub: 'The throne is no longer inherited. It is conquered.<br>Do you dare to take it?', empezar: 'Begin', otra: 'Watch again' },
+    pt: { saltar: 'Pular', pausa: 'Pausar', seguir: 'Continuar', son: 'Som', escena: 'Cena', sub: 'O trono já não se herda: se conquista.<br>Você ousa tomá-lo?', empezar: 'Começar', otra: 'Ver de novo' },
   };
   { let t = 0; for (const e of ESC) { e.ini = t; e.dur = e.c * BAR; t += e.dur; } ESC.total = t; }
   const FUN = .9; // segundos de fundido entre escenas
