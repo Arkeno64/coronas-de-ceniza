@@ -1435,7 +1435,20 @@
     if (GLOBE.value.w > 0.25) return; c.textAlign = 'center'; c.font = `${Math.round(13 * devicePixelRatio)}px "IM Fell English SC", Georgia, serif`; c.lineWidth = 3 * devicePixelRatio; c.strokeStyle = 'rgba(20,14,8,.85)'; c.fillStyle = '#f4e7c4';
     for (const L of labels) { const v = gBend(L.v.clone()).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue; const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h; const d = cam.position.distanceTo(L.v); if (d > 110 && !L.p.capital && !L.p.city) continue;
       c.strokeText(L.p.name, x, y); c.fillText(L.p.name, x, y); }
-    if (EMB) drawArmyMarks(c, w, h); }
+    if (EMB) { drawArmyMarks(c, w, h); drawSiegeMarks(c, w, h); } }
+  // guarnición: escudo almenado (con el número de soldados) sobre la ciudad; asedio: barras bajo el nombre, como en 2D
+  function drawSiegeMarks(c, w, h) { const k = devicePixelRatio, prj = L => { const v = gBend(L.v.clone()).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) return null; return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; };
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    if (LIVE.gar) for (const [pid, g] of LIVE.gar) { const L = labels[pid]; if (!L) continue; const q = prj(L); if (!q) continue; c.font = `${Math.round(13 * k)}px "IM Fell English SC", Georgia, serif`; const tw = c.measureText(L.p.name).width / 2; const sel = g.ids.includes(EMB.selArmy), x = q[0] - tw - 16 * k, y = q[1] - 2 * k, bw = 12 * k, bh = 14 * k, m = bw / 2.5;
+      LIVE.mk.push([g.ids[0], x / k, y / k]);
+      c.beginPath(); c.moveTo(x - bw, y - bh); for (let i = 0; i < 5; i++) { const x0 = x - bw + i * m; c.lineTo(x0, y - bh - (i % 2 ? 0 : 4 * k)); c.lineTo(x0 + m, y - bh - (i % 2 ? 0 : 4 * k)); }
+      c.lineTo(x + bw, y + bh * 0.25); c.quadraticCurveTo(x + bw, y + bh, x, y + bh * 1.25); c.quadraticCurveTo(x - bw, y + bh, x - bw, y + bh * 0.25); c.closePath();
+      const cl = colOf(g.f); c.fillStyle = `rgb(${cl.r * 255 | 0},${cl.g * 255 | 0},${cl.b * 255 | 0})`; c.fill(); c.lineWidth = (sel ? 3 : 1.6) * k; c.strokeStyle = sel ? '#f2c94c' : 'rgba(20,14,8,.9)'; c.stroke();
+      c.font = `bold ${Math.round(10.5 * k)}px Georgia, serif`; c.lineWidth = 3 * k; c.strokeStyle = 'rgba(20,14,8,.85)'; c.fillStyle = '#fff'; c.strokeText(Math.round(g.n), x, y + 1 * k); c.fillText(Math.round(g.n), x, y + 1 * k); }
+    if (LIVE.sgl) for (const [pid, b] of LIVE.sgl) { const L = labels[pid]; if (!L) continue; const q = prj(L); if (!q) continue; const bw = 52 * k, bh = 5 * k, x0 = q[0] - bw / 2; let y = q[1] + 9 * k;
+      const bar = (v, col) => { c.fillStyle = 'rgba(30,20,10,.85)'; c.fillRect(x0 - k, y - k, bw + 2 * k, bh + 2 * k); c.fillStyle = col; c.fillRect(x0, y, bw * Math.max(0, Math.min(1, v)), bh); y += bh + 3 * k; };
+      if (b.sg != null) bar(b.sg, b.sgc); if (b.wall != null) bar(b.wall, '#b9b2a2'); if (b.food != null) bar(b.food, '#e3b13f'); if (b.starve != null) bar(b.starve, '#c0392b'); }
+    c.textBaseline = 'alphabetic'; }
   // marca de cada ejército (escudo con el color del reino y cuántas tropas lleva): se lee desde cualquier distancia, como en 2D
   function drawArmyMarks(c, w, h) { const k = devicePixelRatio, sel = EMB.selArmy, grp = EMB.selGroup || []; LIVE.mk = [];
     c.font = `bold ${Math.round(11 * k)}px Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -1457,8 +1470,12 @@
   const GAME = EMB ? JSON.parse(JSON.stringify(EMB.state)) : (() => { if (!/[?&]partida/.test(location.search)) return null; try { const g = JSON.parse(localStorage.getItem('coronas-ceniza-v5')); return g && g.v === 5 && g.seed && g.provs ? g : null; } catch (e) { return null; } })();
   if (GAME) window.CAPMAX = false; window.__game = !!GAME;
   function init(seed, st) {
-    resetWorld(seed); if (st) { state = st; if (typeof syncPueblos === 'function') syncPueblos(); } else newGame('aldric', {});
-    if (renderer) { scene.clear(); groups = []; veg = []; PAR.tex = null; } else {
+    if (!(SEEDS.length && WSEED === seed >>> 0 && renderer)) resetWorld(seed); if (st) {   // al rearmar la misma partida la geografía no cambia: no se vuelve a generar (ahorra segundos)
+    state = st; if (typeof syncPueblos === 'function') syncPueblos(); } else newGame('aldric', {});
+    if (renderer) {   // al rearmar el mundo se liberan las mallas, materiales y texturas del anterior (antes quedaban en memoria hasta que la pestaña se caía)
+      const seen = new Set(), free = x => { if (x && !seen.has(x)) { seen.add(x); x.dispose(); } };
+      scene.traverse(o => { free(o.geometry); for (const m of [].concat(o.material || [])) { free(m); for (const k in m) if (m[k] && m[k].isTexture) free(m[k]); } });
+      renderer.renderLists.dispose(); scene.clear(); groups = []; veg = []; PAR.tex = null; for (const k of ['__banW', '__res', '__rp', '__tunG', '__tun']) window[k] = []; } else {
       renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, preserveDrawingBuffer: true }); renderer.setPixelRatio(Math.max(1, Math.min(1.5, devicePixelRatio, Math.sqrt(4e6 / (innerWidth * innerHeight))))); renderer.setSize(innerWidth, innerHeight);
       renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.NoToneMapping; setupPost();
       cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.3, 4000);
@@ -1549,7 +1566,8 @@
   }
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), UPY = new THREE.Vector3(0, 1, 0), LS3 = 0.3;
   function syncArmies() {
-    const lists = new Map(); LIVE.arms = [];
+    const lists = new Map(); LIVE.arms = []; LIVE.gar = new Map();
+    if (EMB.seeGar) for (const a of EMB.state.armies) if (EMB.seeGar(a)) { const g = LIVE.gar.get(a.at) || { n: 0, f: a.f, ids: [] }; g.n += count(a.u); g.ids.push(a.id); LIVE.gar.set(a.at, g); }
     for (const a of EMB.state.armies) {
       if (a.at === null && a.to == null) continue; if (!EMB.seeArmy(a)) continue;
       const g = armyG(a); if (!g || !isFinite(g[0])) continue;
@@ -1614,15 +1632,45 @@
     applyPolit();
   }
   // obras terminadas, ciudades fundadas o tomadas: el mundo se rearma (cuando la cámara está quieta, como mucho cada 20 s)
-  const worldSig = S2 => { let s2 = ''; for (const p of S2.provs) if (p.city || p.capital || (p.b && Object.keys(p.b).length)) s2 += p.id + (p.capital ? 'K' : p.city ? 'C' : '') + p.owner + JSON.stringify(p.b || {}) + ';'; return s2; };
+  // qué cambia el mundo: ciudades fundadas o que cambian de dueño en todo el mapa; obras nuevas solo cerca de la cámara (lo lejano se pone al día en el próximo rearmado)
+  const citySig = S2 => { let s2 = ''; for (const p of S2.provs) if (p.city || p.capital) s2 += p.id + (p.capital ? 'K' : 'C') + p.owner + ';'; return s2; };
+  const bSig = p => p.b ? JSON.stringify(p.b) + (p.breach ? 'b' : '') : '';
+  const snapB = S2 => { LIVE.bm = new Map(S2.provs.map(p => [p.id, bSig(p) + '|' + (p.city || p.capital ? p.owner : '')])); LIVE.bw = new Map(S2.provs.map(p => [p.id, wallSig(p)])); LIVE.bo = new Map(S2.provs.map(p => [p.id, p.owner])); };
+  const wallSig = p => (p.b && (p.b.muro || 0)) + (p.b && p.b.supermuro ? 's' : '') + (p.breach ? 'b' : '');
+  // rearmar congela unos segundos: solo por lo que se ve y le importa al jugador (ciudades cerca de la cámara que cambian de dueño, murallas cerca, obras propias cerca)
+  const worldDirty = S2 => { const me = S2.player; for (const p of S2.provs) { const old = LIVE.bm.get(p.id); if (old === undefined || old === bSig(p) + '|' + (p.city || p.capital ? p.owner : '')) continue;
+      const [x, z] = wOf(p.x * RS / S, p.y * RS / S); if (nearCam(x, z, 0) >= 0.8) continue; const was = LIVE.bw.get(p.id);
+      if ((p.city || p.capital) && LIVE.bo.get(p.id) !== p.owner) return true; if (was !== wallSig(p)) return true; if (p.owner === me) return true; } return false; };
   function syncWorld(now) {
-    if (now - (LIVE.wt || 0) < 2000) return; LIVE.wt = now; const sg = worldSig(EMB.state); if (LIVE.ws === undefined) { LIVE.ws = sg; return; }
-    if (sg === LIVE.ws || now - lastIn < 1500 || now - (LIVE.built || 0) < 20000) return;
-    LIVE.ws = sg; LIVE.built = now; const v = { ...view };
-    init(EMB.state.seed, JSON.parse(JSON.stringify(EMB.state))); LIVE.pools = new Map(); LIVE.rings = []; LIVE.path = null; LIVE.pathKey = ''; LIVE.own = ''; LIVE.last = 0;
-    Object.assign(view, v); camUpdate(); renderer.shadowMap.needsUpdate = true;
+    if (now - (LIVE.wt || 0) < 2000) return; LIVE.wt = now; if (!LIVE.bm) { snapB(EMB.state); return; }
+    if (LIVE.busy || now - lastIn < 3000 || now - (LIVE.built || 0) < 60000 || !worldDirty(EMB.state)) return;   // se rearma con la cámara quieta, como mucho cada 45 s, y solo si cambió algo que se ve
+    snapB(EMB.state); LIVE.built = now; LIVE.busy = true;
+    let b = $('upd'); if (!b) { b = document.createElement('div'); b.id = 'upd'; b.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);padding:6px 14px;border-radius:8px;background:rgba(20,14,8,.82);color:#f1e3c2;font:14px system-ui,sans-serif;pointer-events:none;z-index:9'; document.body.appendChild(b); }
+    b.textContent = 'Actualizando las ciudades del mapa…'; b.hidden = false;   // se avisa antes de la pausa de unos segundos
+    setTimeout(() => { const v = { ...view }, tI = performance.now();
+      try { init(EMB.state.seed, JSON.parse(JSON.stringify(EMB.state))); } finally { LIVE.busy = false; b.hidden = true; }
+      LIVE.initMs = Math.round(performance.now() - tI); LIVE.nb = (LIVE.nb || 0) + 1; LIVE.tents = null; LIVE.tentKey = ''; LIVE.pools = new Map(); LIVE.rings = []; LIVE.path = null; LIVE.pathKey = ''; LIVE.own = ''; LIVE.last = 0;
+      Object.assign(view, v); camUpdate(); renderer.shadowMap.needsUpdate = true; }, 80);
   }
-  function liveSync(now) { if (!terrain || now - LIVE.last < 120) return; LIVE.last = now; try { syncWorld(now); syncOwners(); syncArmies(); syncSel(); } catch (e) { if (!LIVE.err) { LIVE.err = 1; console.error(e); } } }
+  // asedios en 3D (v237): barras como en 2D y el campamento del sitiador (tiendas con su color) alrededor de la ciudad
+  const colOf = f => { const r = (F[f] || EMB.F[f] || { rgb: [150, 40, 30] }).rgb; return new THREE.Color(r[0] / 255, r[1] / 255, r[2] / 255); };
+  function syncSiege() {
+    const S2 = EMB.state; LIVE.sgl = []; if (!EMB.sgBars) return;
+    for (const p of S2.provs) if (p.siege || p.hg || p.wallDmg > 0) { const b = EMB.sgBars(p); if (b) LIVE.sgl.push([p.id, b]); }
+    const camp = LIVE.sgl.filter(([id, b]) => b.f && (b.sg != null || b.food != null || b.starve != null)), key = camp.map(([id, b]) => id + b.f).join(',');
+    if (key === LIVE.tentKey && LIVE.tents) return; LIVE.tentKey = key;
+    if (!LIVE.tents) { const body = new THREE.ConeGeometry(0.26, 0.38, 6, 1).translate(0, 0.19, 0), flag = new THREE.BoxGeometry(0.012, 0.42, 0.012).translate(0, 0.21, 0), pen = new THREE.BoxGeometry(0.12, 0.07, 0.008).translate(0.06, 0.38, 0);
+      const mB = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), mF = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 }); globeMat(mB); globeMat(mF);
+      const N = 400, tb = new THREE.InstancedMesh(body, mB, N), tf = new THREE.InstancedMesh(BGU.mergeBufferGeometries([flag, pen]), mF, N);
+      for (const m of [tb, tf]) { m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3); world.add(m); }
+      LIVE.tents = [tb, tf]; }
+    const [tb, tf] = LIVE.tents, cloth = new THREE.Color(0.78, 0.72, 0.6); let n = 0;
+    for (const [id, b] of camp) { const p = S2.provs[id]; if (!p) continue; const gx = p.x * RS / S, gy = p.y * RS / S, cd = CITYD.find(([cx, cy]) => Math.hypot(cx - gx, cy - gy) < 0.5), rr = (cd ? cd[2] / 0.85 : 2.4) + 0.9, col = colOf(b.f), body = cloth.clone().lerp(col, 0.5), r3 = mulberry32(id * 31 + 7);
+      for (let k = 0; k < 14 && n < 400; k++) { const a = k / 14 * 6.283 + (r3() - 0.5) * 0.3, rad = rr + (r3() - 0.5) * 0.7, x = gx + Math.cos(a) * rad, y = gy + Math.sin(a) * rad; if (hW(x, y) < 0.03 || (RMASK && RMASK[Math.round(y) * NX + Math.round(x)] > 0.3)) continue;
+        const [wx, wz] = wOf(x, y); m4.compose(new THREE.Vector3(wx, yOf(x, y), wz), q4.setFromAxisAngle(UPY, r3() * 6.283), new THREE.Vector3(1, 0.9 + r3() * 0.3, 1)); tb.setMatrixAt(n, m4); tf.setMatrixAt(n, m4); tb.setColorAt(n, body); tf.setColorAt(n, col); n++; } }
+    for (const m of [tb, tf]) { m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } renderer.shadowMap.needsUpdate = true;
+  }
+  function liveSync(now) { if (!terrain || now - LIVE.last < 120) return; LIVE.last = now; try { syncWorld(now); syncOwners(); syncArmies(); syncSel(); syncSiege(); } catch (e) { if (!LIVE.err) { LIVE.err = 1; console.error(e); } } }
   // clic: rayo desde la cámara hasta el suelo (en la vista cercana el mapa es plano), y el ejército más cercano en pantalla
   const rc = new THREE.Raycaster(), v2 = new THREE.Vector2(), v3 = new THREE.Vector3();
   function groundAt(cx, cy) {
