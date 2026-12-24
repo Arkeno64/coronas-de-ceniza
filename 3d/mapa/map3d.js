@@ -1451,9 +1451,9 @@
     c.textBaseline = 'alphabetic'; }
   // marca de cada ejército (escudo con el color del reino y cuántas tropas lleva): se lee desde cualquier distancia, como en 2D
   function drawArmyMarks(c, w, h) { const k = devicePixelRatio, sel = EMB.selArmy, grp = EMB.selGroup || []; LIVE.mk = [];
-    c.font = `bold ${Math.round(11 * k)}px Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
-    for (const a of LIVE.arms) { const v = gBend(new THREE.Vector3(a.x, a.y + 0.9, a.z)).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue;
-      const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h, on = a.id === sel || grp.includes(a.id), bw = 13 * k, bh = 15 * k;
+    c.font = `bold ${Math.round(10 * k)}px Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const fk = figK(); for (const a of LIVE.arms) { const v = gBend(new THREE.Vector3(a.x, a.y + 0.55 * fk, a.z)).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue;   // el escudo flota arriba de la tropa (su punta sobre las cabezas), no la tapa
+      const bw = 11 * k, bh = 12 * k, x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h - bh * 1.1, on = a.id === sel || grp.includes(a.id);
       LIVE.mk.push([a.id, x / k, y / k]);
       c.beginPath(); c.moveTo(x - bw, y - bh); c.lineTo(x + bw, y - bh); c.lineTo(x + bw, y + bh * 0.25); c.quadraticCurveTo(x + bw, y + bh, x, y + bh * 1.25); c.quadraticCurveTo(x - bw, y + bh, x - bw, y + bh * 0.25); c.closePath();
       c.fillStyle = a.col; c.fill(); c.lineWidth = (on ? 3 : 1.6) * k; c.strokeStyle = on ? '#f2c94c' : 'rgba(20,14,8,.9)'; c.stroke();
@@ -1530,7 +1530,8 @@
   // fluidez: antes se dibujaba el mundo entero en cada cuadro (20-40 millones de triángulos); ahora solo lo que está cerca de lo que mira la cámara
   const camR = () => view.dist * 1.9 + 14;
   const nearCam = (x, z, r) => { let dx = x - view.tx; dx -= Math.round(dx / WW) * WW; return (Math.hypot(dx, z - view.tz) - (r || 0)) / camR(); };   // < 1: a la vista
-  const figMax = () => view.dist < 30 ? 6 : view.dist < 55 ? 3 : view.dist < 90 ? 1 : 0;   // figuras por ejército según la distancia
+  const figMax = () => view.dist < 30 ? 6 : view.dist < 60 ? 3 : view.dist < 150 ? 2 : 0;
+  const figK = () => Math.max(1, Math.min(4, view.dist / 13));   // de lejos las tropas crecen (como fichas) para que se vean siempre   // figuras por ejército según la distancia
   let CULL = null, CULLG = null, CULLN = -1, CULLT = 0;
   function cullWorld(now) { if (now - CULLT < 200) return; CULLT = now;
     if (!CULL || CULLG !== groups || CULLN !== groups.length) { CULL = []; CULLG = groups; CULLN = groups.length; const bx = new THREE.Box3(), c = new THREE.Vector3(), sz = new THREE.Vector3();
@@ -1591,13 +1592,13 @@
       types.sort((x, y) => LANDU.indexOf(x) - LANDU.indexOf(y));
       const r3 = mulberry32(a.id * 7 + 1), cs = Math.cos(face), sn = Math.sin(face), f = a.f === 'neutral' ? 'neutral' : a.f;
       types.forEach((u, k) => { const row = Math.floor(k / 3), mnt = /^(cab|amo|cpe)$/.test(u), side = ((k % 3) - 1) * (mnt ? 0.62 : 0.5), fwd = -(row - 0.5) * (mnt ? 0.95 : 0.6);
-        const ox = side * cs + fwd * sn, oz = -side * sn + fwd * cs, gx = g[0] + ox / SC, gy = g[1] + oz / SC, key = f + '|' + u;
+        const fk = figK(), ox = (side * cs + fwd * sn) * fk, oz = (-side * sn + fwd * cs) * fk, gx = g[0] + ox / SC, gy = g[1] + oz / SC, key = f + '|' + u;
         if (!lists.has(key)) lists.set(key, []); lists.get(key).push([gx, gy, face + (a.at === null ? 0 : (r3() - 0.5) * 0.4)]); });
       const [wx, wz] = wOf(g[0], g[1]); const rgb = (F[a.f] || EMB.F[a.f] || { rgb: [140, 140, 140] }).rgb; LIVE.arms.push({ id: a.id, x: wx, z: wz, y: yOf(g[0], g[1]), n: count(a.u), col: `rgb(${rgb[0]},${rgb[1]},${rgb[2]})` });
     }
     for (const [key, p] of LIVE.pools) if (!lists.has(key)) p.im.count = 0;
     for (const [key, list] of lists) { const p = pool(key, list.length); if (!p) continue; p.im.count = list.length;
-      list.forEach(([gx, gy, fc, yy, sc], k) => { const [x, z] = wOf(gx, gy), S3 = sc || LS3; q4.setFromAxisAngle(UPY, fc); m4.compose(new THREE.Vector3(x, yy != null ? yy : yOf(gx, gy), z), q4, new THREE.Vector3(S3, S3, S3)); p.im.setMatrixAt(k, m4); });
+      list.forEach(([gx, gy, fc, yy, sc], k) => { const [x, z] = wOf(gx, gy), S3 = (sc || LS3) * figK(); q4.setFromAxisAngle(UPY, fc); m4.compose(new THREE.Vector3(x, yy != null ? yy : yOf(gx, gy), z), q4, new THREE.Vector3(S3, S3, S3)); p.im.setMatrixAt(k, m4); });
       p.im.instanceMatrix.needsUpdate = true; }
   }
   // anillo dorado bajo lo seleccionado y la ruta del ejército elegido
