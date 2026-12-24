@@ -11178,7 +11178,7 @@ function showStart() {
     saved && ['contBtn', _t('Continuar'), `${fName(saved.player)} · ${clockStr(saved.time)}`],
     // Escaramuza y Multijugador se eligen dentro de Nueva partida (Emiliano 2026-12-21); el Desafío del día queda también acá
     !saved && !inMP && isNewbie() && !(window.ONLINE && window.ONLINE.user) && ['playBtn', _t('Jugar ya'), _t('Una partida corta y guiada, sin elegir nada'), 1],
-    ['startBtn', _t('Nueva partida'), _t('Campaña, escaramuza, desafío del día o multijugador'), 1],
+    ['startBtn', _t('Nueva partida'), _t('Juego libre, escaramuza, desafío del día o multijugador'), 1],
     ['retoBtn', _t('Desafío del día'), _t('El mismo mapa para todos, ranking del día y créditos por racha'), 1],
     window.ONLINE && ['rankBtn', _t('Ranking'), _t('Los mejores jugadores de Valdmora'), 1],
     ['achBtn', _t('Logros'), _t('Tus logros y el rango de tu casa'), 1],
@@ -11790,7 +11790,7 @@ function showNewGame(st) { return baseView(() => showNewGame0(typeof st === 'num
 // Desafío del día y Multijugador tienen su propia pantalla: el paso 1 lleva ahí y «Volver» regresa al asistente.
 let lastMode = (() => { try { const v = localStorage.getItem('vm_mode'); return ['camp', 'esc', 'reto', 'mp'].includes(v) ? v : (localStorage.getItem('vm_esc_n') ? 'camp' : 'esc'); } catch (e) { return 'esc'; } })();
 const NG_MODES = () => [
-  { id: 'camp', ic: 'crown', n: _t('Campaña'), t: _t('Sin límite de días'), d: _t('La partida completa: eliges reino, reglas y mapa. Ganas por conquista, la corona, prestigio u objetivos.') },
+  { id: 'camp', ic: 'crown', n: _t('Juego libre'), t: _t('Sin límite de días'), d: _t('La partida completa: eliges reino, reglas y mapa. Ganas por conquista, la corona, prestigio u objetivos.') },
   { id: 'esc', ic: 'atk', n: _t('Escaramuza'), t: _t('Unos 30 minutos'), d: _t('4 reinos y 10 días. Al final gana el reino con más prestigio: para terminar en una sentada.') },
   { id: 'reto', ic: 'clock', n: _t('Desafío del día'), t: _t('Cambia cada día'), d: _t('El mismo mapa, reino y rivales para todos. Ranking del día y créditos por racha.') },
   window.MP && { id: 'mp', ic: 'user', n: _t('Multijugador'), t: _t('En vivo o por turnos'), d: _t('Con amigos o en salas públicas: crea una sala y comparte el código.') },
