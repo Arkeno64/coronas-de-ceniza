@@ -1075,6 +1075,7 @@ a.ylogo:hover{color:#fff}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>window.CORONAS_CFG={url:"https://dloylftqbuwdsntinblf.supabase.co",key:"sb_publishable_PsJV9Lq--5pfUuK_gotfXA_7o3z2hQr"};</script>
+<script>document.write('<script src="campana/mundo.js?' + VALD_VER + '"><\/script>')</script>
 <script>
 /*LOGIC-START*/
 // tamaño del mundo: estándar 3000×2100; el mapa enorme tiene 3 veces la superficie (lados ×√3).
@@ -1084,7 +1085,10 @@ const HUGE_BIT = 0x80000000;
 const isHugeSeed = s => (s >>> 0) >= HUGE_BIT;
 const MIX_BIT = 0x40000000; // reinos en lugares al azar
 const isMixSeed = s => !!((s >>> 0) & MIX_BIT) || isReefSeed(s);
-function setWorldSize(huge) { MS = huge ? Math.sqrt(3) : 1; RS = huge ? 0.55 : 0.75; W = Math.round(3000 * MS); H = Math.round(2100 * MS); GW = Math.round(W * RS); GH = Math.round(H * RS); }
+// Mapa de la campaña (campana/mundo.js): siempre el mismo mundo, con una semilla que el Juego libre nunca usa
+const CAMP_L = 1073741700, CAMP_SEED = CAMP_L, isCampSeed = s => ((s >>> 0) & 0x3fffffff) >= CAMP_L;
+let CAMPW = false;
+function setWorldSize(huge) { if (CAMPW) { const G = CAMPGEO; MS = G.MS; RS = G.RS; W = G.W; H = G.H; GW = Math.round(W * RS); GH = Math.round(H * RS); return; } MS = huge ? Math.sqrt(3) : 1; RS = huge ? 0.55 : 0.75; W = Math.round(3000 * MS); H = Math.round(2100 * MS); GW = Math.round(W * RS); GH = Math.round(H * RS); }
 const UT = ['lan', 'arq', 'cab', 'gua', 'tra', 'gal', 'nav', 'lev'];
 const LANDU = ['lan', 'arq', 'cab', 'gua'], SHIPU = ['tra', 'gal', 'nav', 'lev'];
 const EXTRA_U = []; // tipos de unidad agregados por una extensión (vista previa de unidades nuevas); vacío en la versión publicada
@@ -1152,6 +1156,7 @@ const PUEBLOS = {
   centauro: { name: _t('Tribus de Kethar'), race: 'centauro', people: _t('Centauros de la Estepa'), rgb: [210, 140, 70], adv: _t('Arqueros a caballo al precio de arqueros y ejércitos un 30 % más rápidos en llanuras. Murallas y obras de piedra un 30 % más caras.'), diff: _t('Se suman a los 8 reinos como un reino más, con 4 provincias propias lejos de las demás capitales.'), artF: 'centauro', artR: 'marcas' },
   triton: { name: _t('Reino de Nerath'), race: 'triton', people: _t('Tritones de Nerath'), rgb: [220, 100, 90], adv: _t('Cruzan el mar nadando desde cualquier costa, sin barcos ni Embarque, más rápido que cualquier nave, y entran y salen del agua sin perder tiempo. +25 % de oro en provincias costeras. En tierra marchan un 45 % más lento, −20 % de ataque tierra adentro y −30 % de hierro. Sus provincias en tierra firme dan un 30 % menos de prestigio. Su capital está hundida en un arrecife en medio del mar: solo se llega por agua, y hay más arrecifes repartidos por el mar para conquistar.'), diff: _t('Se suman a los 8 reinos como un reino más, con 4 provincias propias lejos de las demás capitales.'), artF: 'triton', artR: 'myrr' },
   gigante: { name: _t('Jarls de Hrimgard'), race: 'gigante', people: _t('Gigantes de Escarcha'), rgb: [120, 170, 210], adv: _t('Tropas +50 % de ataque y defensa. Tope de tropas al 60 %, reclutan un 30 % más lento y marchan un 20 % más lento. Lo que conquistan se vuelve tierra helada: defensa ×1,2 y frena a los demás, no a ellos.'), diff: _t('Se suman a los 8 reinos como un reino más, con 4 provincias propias lejos de las demás capitales.'), artF: 'gigante', artR: 'durn' },
+  osric: { name: _t('Guardia del Regente'), race: 'marcas', people: _t('Hombres de las Marcas'), rgb: [92, 84, 78], adv: '', diff: '', artF: 'aldric', artR: 'marcas' }, // solo en la campaña de Aldric (campana/campana.js); nunca se elige
 };
 // Pueblos publicados: solo los que ya tienen su arte propio (Emiliano 2026-12-12: "solo los trolls"). Los demás siguen definidos para partidas guardadas y se suman a medida que llegue su arte.
 const PB_LIVE = ['troll', 'gigante', 'hada', 'centauro', 'triton'];
@@ -1239,7 +1244,7 @@ const wdx = dx => WRAP ? dx - W * Math.round(dx / W) : dx; // diferencia en x m�
 const wmod = x => WRAP ? x - W * Math.floor(x / W) : x;
 const pdist = (A, B) => Math.hypot(wdx(B.x - A.x), B.y - A.y);
 const SEAM = 190; // franja de mar asegurado a cada lado de la costura
-const layoutOf = s => { const l = (s >>> 0) & 0x3fffffff; return l >= 1e9 ? WORLD_TYPES[(l - 1e9) % 8] || 'tres' : 'tres'; };
+const layoutOf = s => { if (isCampSeed(s)) return 'campana'; const l = (s >>> 0) & 0x3fffffff; return l >= 1e9 ? WORLD_TYPES[(l - 1e9) % 8] || 'tres' : 'tres'; };
 // Todos los mundos nuevos son redondos (Emiliano 2026-12-12: "todos los mapas deben de ser así"): sus semillas van por encima de WRAP_L,
 // donde las viejas nunca llegan, así una partida guardada antes conserva su mapa plano. El tipo sigue en (l - 1e9) % 8.
 const WRAP_L = 1e9 + 9e6 * 8;
@@ -1248,7 +1253,7 @@ const seedWithLayout = (rnd, type) => WRAP_L + Math.floor(rnd * 2e5) * 8 + Math.
 // Arrecife hundido de los tritones (Emiliano 2026-12-21): las partidas con tritones llevan 4 provincias submarinas en medio del mar.
 // La marca va en la semilla (un tramo que ninguna partida anterior usa), así guardados y multijugador recuperan el mismo mapa.
 const REEF_L = WRAP_L + 2e5 * 8, REEF_N = 17700;
-const isReefSeed = s => ((s >>> 0) & 0x3fffffff) >= REEF_L;
+const isReefSeed = s => ((s >>> 0) & 0x3fffffff) >= REEF_L && !isCampSeed(s);
 // Más arrecifes sueltos por el mar (Emiliano 2026-12-21): el tramo ya está lleno, así que la marca es no llevar MIX_BIT (las de v206 siempre lo llevan
 // y conservan su mapa con un solo arrecife); los reinos salen igual en lugares al azar.
 const manyReefs = s => isReefSeed(s) && !((s >>> 0) & MIX_BIT);
@@ -1284,6 +1289,7 @@ let CONT_NAMES = [['Silvaren', 520, 300], ['Valdmora', 1560, 300], [_t('Tierras 
 function genShape() {
   const r = mulberry32(WSEED * 7 + 1), R = (a, b) => a + r() * (b - a);
   LANDS.length = FAULTS.length = LAKES.length = 0;
+  if (CAMPW) { WLAY = LAYOUTS.tres; WRAP = true; CONT_NAMES = [['Silvaren', 420, 880], ['Valdmora', 1640, 1130], [_t('Tierras de Ceniza'), 2640, 940]]; const C = CAMPGEO.caps(); for (const f of BASE_FIDS) HOMES[f] = C[f]; return; }
   // reinos mezclados (Emiliano 2026-12-03): cada reino ocupa un lugar al azar; la Hueste de Umbral siempre en el este.
   // Solo con MIX_BIT en la semilla, así las partidas guardadas antes conservan su mapa.
   const LY = WLAY = LAYOUTS[layoutOf(WSEED)] || LAYOUTS.tres, H0 = LY.homes; CONT_NAMES = LY.names; WRAP = !!LY.wrap || isWrapSeed(WSEED);
@@ -1381,6 +1387,7 @@ function fbm(x, y) { return vnoise(x, y) * 0.5 + vnoise(x * 2.1 + 17, y * 2.1 + 
 
 // ---------- Geografía ----------
 function landVal(x, y) {
+  if (CAMPW) return CAMPGEO.landAt(x, y);
   // atajo: lejos de toda masa de tierra (contando la deformación máxima de ±205 px) es mar seguro
   let near = false;
   for (const L of LANDS) { const dx = x - L[0], dy = y - L[1], R = (L[2] > L[3] ? L[2] : L[3]) * 1.62 + 210; if (dx * dx + dy * dy < R * R) { near = true; break; } }
@@ -1450,9 +1457,9 @@ function markReef(land, R, fresh) {
 const reefEdge = (R, x, y) => { const dx = x - R.x, dy = y - R.y; return R.r * (0.9 + (vnoise(x / 42 + 8, y / 42 + 3) - 0.5) * 0.36) - Math.hypot(dx, dy); };
 function genSeeds() {
   if (SEEDS.length) return;
-  const rng = mulberry32(WSEED), D = 100, pts = [], TRIES = Math.round(50000 * MS * MS);
+  const rng = mulberry32(WSEED), D = 100, pts = [], TRIES = CAMPW ? 0 : Math.round(50000 * MS * MS);
   const far = (x, y, d) => pts.every(p => (p[0] - x) ** 2 + (p[1] - y) ** 2 >= d * d);
-  for (const f in HOMES) pts.push([HOMES[f][0], HOMES[f][1]]);
+  if (!CAMPW) for (const f in HOMES) pts.push([HOMES[f][0], HOMES[f][1]]);
   for (let t = 0; t < TRIES; t++) {
     const x = 30 + rng() * (W - 60), y = 30 + rng() * (H - 60);
     if (landVal(x, y) > 0.08 && far(x, y, D)) pts.push([x, y]);
@@ -1469,6 +1476,7 @@ function genSeeds() {
     return _t('Tierra ') + used.size;
   };
   genSeeds.nameFor = nameFor;
+  if (CAMPW) { SEEDS.push(...CAMPGEO.seeds(nameFor)); return; }
   const coastal = (x, y) => { for (let a = 0; a < 8; a++) { if (landVal(x + Math.cos(a * 0.785) * 75, y + Math.sin(a * 0.785) * 75) <= 0) return true; } return false; };
   pts.forEach(([x, y]) => {
     let ter;
@@ -1497,6 +1505,7 @@ function landMask() {
     if (v > 0) land[py * GW + px] = 1;
   } }
   REEFS = []; REEF = isReefSeed(WSEED) ? placeReef(land) : null;
+  if (CAMPW) { const [x, y] = CAMPGEO.caps().triton; REEF = { x, y, r: 150, n: 4, a: 0.6 }; REEFS = [REEF]; markReef(land, REEF, !SEEDS.some(s => s[3] === 'arrecife')); }
   let nc = 0; const st = [];
   for (let i = 0; i < GW * GH; i++) if (land[i] && lab[i] < 0) {
     lab[i] = nc; st.push(i);
@@ -1509,6 +1518,11 @@ const pix = (x, y) => Math.min(GH - 1, Math.max(0, Math.floor(y * RS))) * GW + M
 function rasterize() {
   const lab = landMask(), ids = new Int16Array(GW * GH).fill(-1);
   SEEDS.forEach(s => { s[10] = lab[pix(s[1], s[2])]; });
+  if (CAMPW) { // las provincias de la campaña ya vienen repartidas; aquí solo se suman las del arrecife de Nerath
+    const c = CAMPGEO.raster(GW, GH, RS, lab), rf = SEEDS.map((s, i) => i).filter(i => SEEDS[i][3] === 'arrecife');
+    if (REEF) for (let py = Math.floor((REEF.y - 170) * RS); py < (REEF.y + 170) * RS; py++) for (let px = Math.floor((REEF.x - 170) * RS); px < (REEF.x + 170) * RS; px++) { const i = py * GW + px; if (lab[i] < 0 || reefEdge(REEF, (px + 0.5) / RS, (py + 0.5) / RS) <= 0) continue; let b = -1, bd = 1e12; for (const k of rf) { const d = (SEEDS[k][1] - px / RS) ** 2 + (SEEDS[k][2] - py / RS) ** 2; if (d < bd) { bd = d; b = k; } } c[i] = b; }
+    return c;
+  }
   const C = 120, gw = Math.ceil(W / C) + 1, gh = Math.ceil(H / C) + 1, grid = Array.from({ length: gw * gh }, () => []);
   SEEDS.forEach((s, i) => grid[Math.floor(s[2] / C) * gw + Math.floor(s[1] / C)].push(i));
   const MAXD = 220 * 220;
@@ -1636,6 +1650,7 @@ function buildSea(ids, adj, N) {
   return { sids, coast, zones };
 }
 function assignWorld(geo, area) {
+  if (CAMPW) return campWorld(geo, area);
   if (SEEDS[0][0]) return;
   const rng = mulberry32(WSEED + 77), N = SEEDS.length, taken = new Set();
   const dist = (i, x, y) => Math.hypot(SEEDS[i][1] - x, SEEDS[i][2] - y);
@@ -1679,10 +1694,37 @@ function assignWorld(geo, area) {
   SEEDS.forEach(s => { if (typeof s[12] === 'string') { s[3] = s[12] === 'ceniza' ? 'llanura' : s[12]; s[12] = 1; } });
 }
 
+// Mundo de la campaña: capitales en su lugar, minas y rasgos sorteados siempre igual, y las zonas cerradas (CWILD) que ningún ejército pisa
+let CWILD = null, CEDGE = null;
+function campWorld(geo, area) {
+  const rng = mulberry32(WSEED + 77), N = SEEDS.length, tk = Object.keys(TRAITS), pref = { llanura: 'grano', bosque: 'madera', montana: 'hierro', colina: 'piedra', costa: 'oro', ceniza: 'hierro' };
+  CWILD = new Uint8Array(N); VALCORONA = UMBRAL_CAP = 0;
+  SEEDS.forEach((s, i) => {
+    const m = s.cm; if (!s[0]) s[0] = genSeeds.nameFor(s[3]);
+    if (m && m.wild) { CWILD[i] = 1; s[11] = null; return; }
+    if (m && m.kind && m.kind.includes('C')) { s[5] = 1; s[9] = 0; if (m.own === 'aldric') VALCORONA = i; if (m.own === 'umbral') UMBRAL_CAP = i; }
+    if (s[3] === 'arrecife') return;
+    if (area[i] > 2000 && rng() < 0.42) DEPOSITS[i] = rng() < 0.65 ? pref[s[3]] : RES[Math.floor(rng() * 5)];
+    if (s[5] || s[11] || rng() > 0.25) return;
+    const ok = tk.filter(k => k !== 'bandidos' && (!TRAITS[k].coast || geo.coast[i]) && !(k === 'caballos' && s[3] !== 'llanura') && !(k === 'pantano' && (s[3] === 'montana' || s[3] === 'ceniza')) && !(k === 'paso' && s[3] !== 'montana' && s[3] !== 'colina'));
+    if (ok.length) s[11] = ok[Math.floor(rng() * ok.length)];
+  });
+  CEDGE = [...CAMPGEO.model().edges.values()].filter(([a, b]) => geo.adj[a].includes(b));
+}
+const campId = k => { const v = CAMPGEO.model().byId[k]; return v === undefined ? -1 : v; }; // provincia de un lugar con nombre del mapa de la campaña
+// Campaña corta: solo se juega en state.camp.zone; al ganarla y seguir (state.camp.open) se abre el resto del mapa
+let CZ = { z: null, v: null };
+function campOut(id) {
+  if (!CAMPW || !state || !state.camp || state.camp.open || id == null || id < 0) return false;
+  const z = state.camp.zone; if (CZ.z !== z) { const v = new Uint8Array(GEO.adj.length); for (const i of z) { v[i] = 1; for (const n of GEO.adj[i]) if (n >= NL || CWILD[n]) v[n] = v[n] || 2; } CZ = { z, v }; }
+  return !CZ.v[id];
+}
+const campShort = () => CAMPW && !!state && !!state.camp && !state.camp.open; // se está jugando la campaña corta
+const campShut = id => CAMPW && ((id < NL && !!CWILD[id]) || campOut(id)); // ¿nadie puede entrar?
 function seaAt(x, y) { x = wmod(x); const px = Math.floor(x * RS), py = Math.floor(y * RS); if (px < 0 || py < 0 || px >= GW || py >= GH) return -1; const k = GEO.sids[py * GW + px]; return k < 0 ? -1 : NL + k; }
 // nuevo mundo para una partida: borra todo lo generado y lo vuelve a crear con otra semilla
 function resetWorld(seed) {
-  WSEED = seed >>> 0; setWorldSize(isHugeSeed(WSEED)); SEEDS.length = 0; LANDCOMP = null; for (const k in DEPOSITS) delete DEPOSITS[k];
+  WSEED = seed >>> 0; CAMPW = isCampSeed(WSEED) && typeof CAMPGEO !== 'undefined'; CWILD = CEDGE = null; setWorldSize(isHugeSeed(WSEED)); SEEDS.length = 0; LANDCOMP = null; for (const k in DEPOSITS) delete DEPOSITS[k];
   genShape(); GEO = buildGeo(); return GEO;
 }
 let PV_ART = false; // al hornear el mapa, el arrecife cuenta como agua (sin árboles, casas ni playas)
@@ -1711,7 +1753,7 @@ const wallMax = p => WALL_HP * (p.b.muro || 0);
 const wallHp = p => Math.max(0, wallMax(p) - (p.wallDmg || 0));
 const walledUp = p => !p.sea && p.owner !== 'neutral' && (p.b.muro || 0) > 0 && !p.breach;
 // ¿la muralla de q frena a f al entrar desde 'from'?
-const wallBlocks = (f, q, from) => walledUp(q) && f !== q.owner && rel(f, q.owner).st !== 'alianza' && (isCity(q) || !(from != null && from < NL && P(from).owner === q.owner)); // la muralla de una ciudad la rodea: frena se venga de donde se venga
+const wallBlocks = (f, q, from) => !(f === 'centauro' && campShort()) && walledUp(q) && f !== q.owner && rel(f, q.owner).st !== 'alianza' && (isCity(q) || !(from != null && from < NL && P(from).owner === q.owner)); // la muralla de una ciudad la rodea: frena se venga de donde se venga
 const owned = f => state.provs.filter(p => p.owner === f);
 const count = u => u.lan + u.arq + u.cab + (u.gua || 0) + (u.tra || 0) + (u.gal || 0) + (u.nav || 0) + (u.lev || 0) + (EXTRA_U.length ? xsum(u, () => 1) : 0);
 const landN = u => u.lan + u.arq + u.cab + (u.gua || 0) + (EXTRA_U.length ? xsum(u, (T, k) => isShip(k) ? 0 : 1) : 0);
@@ -2129,6 +2171,7 @@ function conqDo(p, f, mode, hun = !!(p.conq && p.conq.h != null)) { // por hambr
   if (mode === 'raze' && !canRaze(p)) mode = hun ? 'cap' : 'sack'; if (hun && mode === 'sack') mode = 'cap';
   delete p.conq;
   if (mode !== 'sack' && mode !== 'raze') return false;
+  if (state.camp && isHuman(f)) p.mem = mode; // la pista de una provincia con memoria queda a medias o se quema
   const loot = conqLoot(p, mode), R = state.factions[f].res; if (hun) for (const r of RES) loot[r] = 0;
   for (const r of RES) R[r] += loot[r];
   for (const k in p.b) if (k !== 'ciudad') p.b[k] = 0;
@@ -2644,6 +2687,8 @@ function seaSpeed(a) {
 // ¿puede este ejército hacerse a la mar? con transportes suficientes, o con la investigación Embarque
 function canSail(f, u) { const L = landN(u), S = shipN(u); if (S >= 0.5 && L <= capOf(u) + 0.01) return true; return L >= 0.5 && (has(f, 'embarque') || RACE(f) === 'triton'); }
 function canEnter(f, u, q) {
+  if (campShort() && q.owner === 'neutral' && !isHuman(f) && f !== 'neutral') return false; // en la corta, lo que no tiene dueño queda para el jugador
+  if (CAMPW && (campShut(q.id) || (campShort() && state.camp.ban && f !== q.owner && state.camp.ban.includes(q.id)))) return false;
   if (q.sea) return canSail(f, u);
   if (!passable(f, q)) return false;
   if (f === 'neutral' && walledUp(q)) return false; // los neutrales no cruzan murallas
@@ -2810,6 +2855,11 @@ const hasRoad = p => isCity(p) && p.terrain !== 'arrecife' && p.owner !== 'neutr
 const roadLink = (a, b) => a === b || (rel(a, b) || {}).st === 'alianza'; // un reino fuera de la partida no tiene relación
 function roadEdges() {
   if (ROADE.t === state.time && ROADE.st === state && ROADE.v === ROADV) return ROADE.m;
+  if (CAMPW && CEDGE) { // la campaña trae los caminos ya trazados: valen para todos desde el primer día
+    const sig = 'camp' + WSEED + (state.camp && !state.camp.open ? 'z' : ''), m = ROADE.sig === sig ? ROADE.m : new Map(CEDGE.filter(([a, b]) => !campOut(a) && !campOut(b)).map(e => [e[0] + '-' + e[1], e])), pl = [];
+    for (const [a, b] of m.values()) { const A = P(a), B = P(b); if (A.owner !== 'neutral' && B.owner !== 'neutral' && isCity(A) && isCity(B) && roadLink(A.owner, B.owner)) pl.push([A.owner, B.owner]); }
+    ROADE = { sig, m, pairs: pl, t: state.time, st: state, v: ROADV }; return m;
+  }
   const cs = state.provs.filter(p => !p.sea && p.id < NL && hasRoad(p)), own = [...new Set(cs.map(p => p.owner))].sort();
   const sig = cs.map(p => p.id + p.owner).join(',') + '|' + WSEED + '|' + own.flatMap((a, i) => own.slice(i + 1).map(b => roadLink(a, b) ? 1 : 0)).join('');
   if (sig === ROADE.sig) { ROADE.t = state.time; ROADE.st = state; ROADE.v = ROADV; return ROADE.m; }
@@ -4289,6 +4339,7 @@ function showAch() {
 }
 function checkEnd() {
   if (mpMode() !== 'single') return checkEndMP();
+  if (campShort()) return window.CAMP ? CAMP.checkEnd() : null;
   const pl = state.player;
   for (const f of FIDS) {
     const fs = state.factions[f];
@@ -4304,7 +4355,7 @@ function checkEnd() {
     const v = victoryOf(f);
     if (v === 'ceniza') return state.over = { win: false, why: _t('La ceniza cubre Valdmora. La Hueste de Umbral domina el 35 % del mapa y todos los reinos caen con ella.') };
     if (v === 'conquista') return state.over = { win: false, why: `${F[f].name}${_t(" tomó todas las capitales. Victoria por conquista para ellos.")}` };
-    if (v === 'corona') return state.over = { win: false, why: `${F[f].name}${_t(" se corona en Valcorona con el ")}${Math.round(coronaPct(f) * 100)}${_t(" % del mapa.")}` };
+    if (v === 'corona' && !state.camp) return state.over = { win: false, why: `${F[f].name}${_t(" se corona en Valcorona con el ")}${Math.round(coronaPct(f) * 100)}${_t(" % del mapa.")}` };
   }
   if (isEsc() && state.time >= ESC_DAY * 24 && !won.includes('escaramuza')) {
     const r = ranking(), best = r[0].f, mine = r.find(x => x.f === pl);
@@ -4358,6 +4409,7 @@ const snowDays = p => Math.ceil(snowLv(p) * SNOW_OUT / 24 - 1e-6);
 const snowNote = p => p.terrain === 'nieve' && !giantOf(p.owner) && p.ter0 ? `${_t(" (se deshiela: vuelve a ")}${TER[p.ter0].n.toLowerCase()}${_t(" en ")}${turnLen() ? fmtTurns(snowLv(p) * SNOW_OUT) : snowDays(p) + (snowDays(p) === 1 ? _t(' día') : _t(' días'))})` : p.terrain === 'arrecife' && RACE(state.player) !== 'triton' ? _t(' (rinde la mitad a quien no es tritón)') : '';
 function stepAsh(dt) {
   for (const p of state.provs) {
+    if (p.fix && p.owner !== 'umbral' && !giantOf(p.owner)) { p.terrain = p.fix; p.ash = p.fix === 'ceniza' ? 1 : 0; p.snow = p.fix === 'nieve' ? 1 : 0; continue; } // campaña: hielo y ceniza que estaban desde antes no se van
     if (p.terrain === 'arrecife') { p.ash = p.snow = 0; continue; } // ni la ceniza ni la nieve bajan al fondo del mar
     if (p.ter0 === undefined) { const t = SEEDS[p.id] ? SEEDS[p.id][3] : 'llanura'; p.ter0 = t === 'ceniza' ? 'llanura' : t; p.ash = p.terrain === 'ceniza' ? 1 : 0; } // partidas guardadas antes de la ceniza viva
     const giant = giantOf(p.owner);
@@ -4394,7 +4446,7 @@ function stepSim(playerAI = false, move = true) {
   stepResearch(dt);
   const T = state.timers;
   for (const f of FIDS) {
-    if (!state.factions[f].alive || (isHuman(f) && !playerAI)) continue;
+    if (!state.factions[f].alive || (isHuman(f) && !playerAI) || (state.camp && (state.camp.still || []).includes(f))) continue; // still: reinos que en la campaña solo se mueven cuando lo pide la historia
     T.ai[f] -= dt; if (T.ai[f] <= 0) { T.ai[f] += 3; aiThink(f); }
   }
   T.dip -= dt; if (T.dip <= 0) { T.dip += 6; diplomacyTick(); }
@@ -4402,7 +4454,7 @@ function stepSim(playerAI = false, move = true) {
   T.auto = (T.auto ?? 1) - dt; if (T.auto <= 0) { T.auto += 1; for (const h of humanList()) autoManage(h); }
   if (mpMode() === 'teams' && !state.teamWar && state.time >= 24) teamWar();
   T.raid = (T.raid ?? 12) - dt; if (T.raid <= 0) { T.raid += 12; neutralRaids(); }
-  T.check -= dt; if (T.check <= 0) { T.check += 1; calcHops(); mergeIdle(); aiEngines(); closeBattles(); sagaTick(); objTick(); checkEnd(); }
+  T.check -= dt; if (T.check <= 0) { T.check += 1; calcHops(); mergeIdle(); aiEngines(); closeBattles(); sagaTick(); objTick(); if (state.camp && window.CAMP) CAMP.tick(); checkEnd(); }
 }
 
 // ---------- Multijugador: partida con varios humanos ----------
@@ -5730,11 +5782,12 @@ const hideOn = () => !!(state && state.opt && state.opt.hidden);
 const anyFog = () => fogOn() || hideOn();
 const seenOf = () => (state.seen && state.seen[state.player]) || [];
 // ¿veo lo que pasa ahora en esta provincia o zona de mar?
-const canSee = id => { if (!anyFog() || !VIS || id == null || id < 0) return true; if (fogOn()) return VIS[id] > 0; return VIS[id] > 0 || !!seenOf()[id]; };
+const canSee = id => { if (campOut(id)) return false; if (!anyFog() || !VIS || id == null || id < 0) return true; if (fogOn()) return VIS[id] > 0; return VIS[id] > 0 || !!seenOf()[id]; };
 // ¿la conozco (aunque no vea lo que pasa)?
-const known = id => { if (!hideOn() || !VIS || id == null || id < 0) return true; return VIS[id] > 0 || !!seenOf()[id]; };
+const known = id => { if (campOut(id)) return false; if (!hideOn() || !VIS || id == null || id < 0) return true; return VIS[id] > 0 || !!seenOf()[id]; };
 const armyPlace = a => a.at !== null ? a.at : ((a.prog || 0) < 0.5 && a.from != null ? a.from : a.to);
 function seeArmy(a) {
+  if (CAMPW && campOut(armyPlace(a))) return false;
   if (!anyFog() || !VIS) return true;
   if (a.f === state.player) return true;
   if (a.f !== 'neutral' && state.factions[a.f] && rel(state.player, a.f).st === 'alianza') return true;
@@ -5785,7 +5838,19 @@ function paintFog() {
   }
 }
 let miniFogCv = null;
-function drawFog(c, w, h) { if (anyFog() && fogCv) { c.save(); c.imageSmoothingEnabled = true; c.drawImage(fogCv, 0, 0, w, h); c.restore(); } }
+// velo de la campaña corta: lo que queda fuera se ve como un pergamino sin dibujar
+let CVEIL = { k: '', cv: null };
+function campVeil() {
+  if (!CAMPW || !state || !state.camp || state.camp.open) return null;
+  if (CVEIL.k === state.camp.id) return CVEIL.cv;
+  const w = Math.ceil(GW / 4), h = Math.ceil(GH / 4), A = new Float32Array(w * h), z = document.createElement('canvas'); z.width = w; z.height = h;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const g = Math.min(GH - 1, y * 4 + 2) * GW + Math.min(GW - 1, x * 4 + 2); let id = GEO.ids[g]; if (id < 0) id = GEO.sids[g] >= 0 ? NL + GEO.sids[g] : -1; A[y * w + x] = id < 0 || campOut(id) ? 1 : 0; }
+  boxBlur(A, w, h, 5); boxBlur(A, w, h, 5);
+  const c = z.getContext('2d'), im = c.createImageData(w, h), d = im.data;
+  for (let i = 0; i < w * h; i++) { const x = i % w, y = (i / w) | 0, n = (vnoise(x / 34, y / 34) - 0.5) * 26 + (vnoise(x / 7 + 5, y / 7) - 0.5) * 12, k = A[i] + (vnoise(x / 10, y / 10 + 9) - 0.5) * 0.35; d[i * 4] = 203 + n; d[i * 4 + 1] = 180 + n; d[i * 4 + 2] = 134 + n * 0.8; d[i * 4 + 3] = 252 * Math.max(0, Math.min(1, (k - 0.42) / 0.3)); }
+  c.putImageData(im, 0, 0); CVEIL = { k: state.camp.id, cv: z }; return z;
+}
+function drawFog(c, w, h) { { const v = campVeil(); if (v) { c.save(); c.imageSmoothingEnabled = true; c.drawImage(v, 0, 0, w, h); c.restore(); } } if (anyFog() && fogCv) { c.save(); c.imageSmoothingEnabled = true; c.drawImage(fogCv, 0, 0, w, h); c.restore(); } }
 
 // ---------- Panel de perfil y opciones ----------
 function optsHtml(menu) {
@@ -6463,8 +6528,18 @@ function buildIcons() {
   ICONS.sort((a, b) => a.y - b.y);
 }
 let RIVPOLY = null, RIVGRID = null;
+function rivPoly(P, rng, k0) {
+  const n = P.length, Lf = [], Rt = [], ph2 = rng() * 40; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let i = 0; i < n; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, t = i / (n - 1);
+    const w = (0.45 + 2.1 * Math.pow(t, 1.1)) * k0 * (0.65 + 0.7 * vnoise(i * 0.05 + ph2, ph2)); // nace fino, cambia de ancho y se abre en la boca
+    Lf.push([P[i][0] - dy / l * w, P[i][1] + dx / l * w]); Rt.push([P[i][0] + dy / l * w, P[i][1] - dx / l * w]);
+    x0 = Math.min(x0, P[i][0]); y0 = Math.min(y0, P[i][1]); x1 = Math.max(x1, P[i][0]); y1 = Math.max(y1, P[i][1]);
+    const kk = Math.floor(P[i][0] / 16) + ',' + Math.floor(P[i][1] / 16); let g = RIVGRID.get(kk); if (!g) RIVGRID.set(kk, g = []); g.push(P[i]); }
+  const path = new Path2D(); Lf.forEach(([px, py], i) => i ? path.lineTo(px, py) : path.moveTo(px, py)); for (let i = n - 1; i >= 0; i--) path.lineTo(Rt[i][0], Rt[i][1]); path.closePath();
+  RIVERS.push(P); RIVPOLY.push({ path, x0: x0 - 4, y0: y0 - 4, x1: x1 + 4, y1: y1 + 4 });
+}
 function buildRiversIlu() {
-  RIVERS = []; RIVPOLY = []; RIVGRID = new Map();
+  RIVERS = []; RIVPOLY = []; RIVGRID = new Map(); if (CAMPW) return CAMPGEO.rivers().forEach((P, i) => rivPoly(P, mulberry32(900 + i), 2.2));
   const N = GW * GH, ids = GEO.ids, ld = new Float32Array(N), md = new Float32Array(N), cham = A => { for (let y = 1; y < GH; y++) for (let x = 1; x < GW - 1; x++) { const i = y * GW + x; if (!A[i]) continue; A[i] = Math.min(A[i], A[i - 1] + 1, A[i - GW] + 1, A[i - GW - 1] + 1.41, A[i - GW + 1] + 1.41); } for (let y = GH - 2; y >= 0; y--) for (let x = GW - 2; x > 0; x--) { const i = y * GW + x; if (!A[i]) continue; A[i] = Math.min(A[i], A[i + 1] + 1, A[i + GW] + 1, A[i + GW + 1] + 1.41, A[i + GW - 1] + 1.41); } };
   for (let i = 0; i < N; i++) { const a = ids[i]; ld[i] = a >= 0 ? 1e6 : 0; const t = a >= 0 ? SEEDS[a][3] : ''; md[i] = t === 'montana' || t === 'colina' || t === 'ceniza' ? 0 : 1e6; }
   cham(ld); cham(md);
@@ -6485,14 +6560,7 @@ function buildRiversIlu() {
     }
     if (!ok || pts.length < 22) continue;
     let P = pts; for (let it = 0; it < 2; it++) { const Q = [P[0]]; for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1]; Q.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } Q.push(P[P.length - 1]); P = Q; }
-    const n = P.length, Lf = [], Rt = [], ph2 = rng() * 40; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-    for (let i = 0; i < n; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, t = i / (n - 1);
-      const w = (0.45 + 2.1 * Math.pow(t, 1.1)) * (0.65 + 0.7 * vnoise(i * 0.05 + ph2, ph2)); // nace fino, cambia de ancho y se abre en la boca
-      Lf.push([P[i][0] - dy / l * w, P[i][1] + dx / l * w]); Rt.push([P[i][0] + dy / l * w, P[i][1] - dx / l * w]);
-      x0 = Math.min(x0, P[i][0]); y0 = Math.min(y0, P[i][1]); x1 = Math.max(x1, P[i][0]); y1 = Math.max(y1, P[i][1]);
-      const kk = Math.floor(P[i][0] / 16) + ',' + Math.floor(P[i][1] / 16); let g = RIVGRID.get(kk); if (!g) RIVGRID.set(kk, g = []); g.push(P[i]); }
-    const path = new Path2D(); Lf.forEach(([px, py], i) => i ? path.lineTo(px, py) : path.moveTo(px, py)); for (let i = n - 1; i >= 0; i--) path.lineTo(Rt[i][0], Rt[i][1]); path.closePath();
-    RIVERS.push(P); RIVPOLY.push({ path, x0: x0 - 4, y0: y0 - 4, x1: x1 + 4, y1: y1 + 4 });
+    rivPoly(P, rng, 1);
   }
 }
 const rivHit = (x, y, w, h) => { if (!RIVGRID) return false; for (let gy = Math.floor((y - h) / 16); gy <= Math.floor((y + 6) / 16); gy++) for (let gx = Math.floor((x - w / 2) / 16); gx <= Math.floor((x + w / 2) / 16); gx++) for (const [px, py] of RIVGRID.get(gx + ',' + gy) || []) if (Math.abs(px - x) < w * 0.5 + 2 && py > y - h * 0.85 && py < y + 5) return true; return false; };
@@ -6888,6 +6956,7 @@ function buildTerrain() {
       const n = G2[Math.floor(ra() * G2.length)]; if (addD(n, x, y, n === 'z9' || n === 'z12' ? 18 : 22, 1, true)) { na++; decoPts.push([x, y]); } }
     for (let i = n0; i < TERR.length; i++) TERR[i].ao = 1; }
   ashTerr(rng, clearOf, put, placedPk);
+  if (CAMPW) { TERR = TERR.filter(t => !CAMPGEO.occ(t.x, t.y - t.h * 0.3)); for (const o of CAMPGEO.marks()) TERR.push({ spr: o.spr, x: o.x, y: o.y + o.h * 0.5, w: o.w, h: o.h, lod: 0, flip: false, kind: 'hito' }); } // accidentes de la campaña
   TERR.sort((a, b) => a.y - b.y);
   // falda de cordillera (Emiliano 2026-12-12: "se nota que están colocadas encima"): mancha de acuarela más oscura bajo cada montaña, dibujada antes que todo el relieve; las que se pisan se suman y la cordillera se lee como una sola masa
   if (false) { const rs = mulberry32(91), SK = {}, blob = (col, seed) => { const r = mulberry32(seed), c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d');
@@ -9927,7 +9996,7 @@ const selEl = document.getElementById('sel'), drawer = document.getElementById('
 
 function renderBar() {
   const me = state.player, fs = state.factions[me], inc = income(me);
-  document.getElementById('crest').innerHTML = `<span class="plaque"></span><span class="cname">${esc(F[me].name)}<small>${owned(me).length}${_t(" de ")}${state.provs.length}${_t(" provincias</small></span><span class=\"shield\" style=\"background:")}${rgb(me)}">${embSvg(me)}</span>`;
+  document.getElementById('crest').innerHTML = `<span class="plaque"></span><span class="cname">${esc(F[me].name)}<small>${owned(me).length}${_t(" de ")}${campShort() ? state.camp.zone.length : state.provs.length}${_t(" provincias</small></span><span class=\"shield\" style=\"background:")}${rgb(me)}">${embSvg(me)}</span>`;
   const troops = Math.round(state.armies.filter(a => a.f === me).reduce((s, a) => s + count(a.u), 0));
   const tile = (art, lbl, val, inc, tip, c) => `<div class="rt" title="${tip}" style="--c:${c}">${RESIMG[art] ? `<span class="art med"><img src="${RESIMG[art]}" alt=""></span>` : `<span class="art med svg"><svg><use href="#a-${art}"/></svg></span>`}<span class="lbl">${lbl}</span><span class="val">${val}${typeof inc === 'string' ? `<i>${inc}</i>` : inc === null ? '' : `<i class="${inc < 0 ? 'neg' : ''}">${inc >= 0 ? '+' : ''}${Math.round(inc * 4)}${_t("/día</i>")}`}</span></div>`;
   const RORD = ['oro', 'grano', 'madera', 'hierro', 'piedra'];
@@ -10319,6 +10388,7 @@ function renderSel() {
     cmds = sgCmds(a) + cmdTile('ainfo', 'help', _t('Ficha'), _t('Información completa del ejército: tropas, general, fuerza, batallas')) + cmdTile('split', 'split', _t('Dividir'), `${_t("Separa la mitad de las tropas")}${armyRoom(me) ? '' : _t(' · llegaste al límite de ') + armyCap(me) + _t(' ejércitos')}`, a.at === null || !armyRoom(me)) + (() => { const mates = a.at === null ? [] : a.gar != null ? [] : state.armies.filter(x => x.f === me && x.id !== a.id && x.at === a.at && !x.path.length && x.gar == null); const room = armySize(me) - count(a.u), ok = mates.some(x => count(x.u) <= room + 0.01); return cmdTile('mergehere', 'split', mates.length ? `${_t("Unir (")}${mates.length + 1})` : _t('Unir'), !mates.length ? _t('No hay otro ejército tuyo detenido en esta provincia') : ok ? `${_t("Suma a este ejército los otros ")}${mates.length}${_t(" que están en ")}${esc(P(a.at).name)}${_t(", hasta ")}${armySize(me)}${_t(" tropas")}` : `${_t("Juntos superan el máximo de ")}${armySize(me)}${_t(" tropas")}`, !mates.length || !ok || !!a.path.length); })() + cmdTile('chain', 'chain', chainMode ? _t('Encadenar ✓') : _t('Encadenar'), _t('Suma destinos en orden: marcha, toma la provincia y sigue con la siguiente. En la compu también con Mayús + clic'), false, chainMode) + (inCombat(a) ? cmdTile('retreat', 'next', _t('Retirada'), `${_t("Sale del combate hacia ")}${a.meet ? _t('atrás por el camino') : (() => { const t = retreatTarget(a); return t >= 0 ? esc(P(t).name) : _t('ningún lado: no hay salida libre'); })()}${_t(". Si hay enemigos, la retaguardia pierde el 10 % y baja la moral")}`, !a.meet && retreatTarget(a) < 0) : '') + cmdTile('stop', 'stop', _t('Detener'), _t('Cancela la marcha y las órdenes encadenadas'), !(a.path.length || a.at === null || (a.ord && a.ord.length))) + cmdTile('eng', 'cat', _t('Asedio'), `${_t("Construir una máquina de asedio (")}${Object.entries(ENG_COST).map(([k, v]) => v + ' ' + RES_N[k].toLowerCase()).join(', ')}, ${fmtH(ENG_TIME)}${_t("). Acortan los asedios a ciudades amuralladas y pegan más fuerte contra murallas, pero el ejército marcha un 20 % más lento. Hacen falta para asaltar una ciudad con muralla de nivel 2 o más.")}${engBlock(a) ? ' · ' + engBlock(a) : ''}`, !!engBlock(a)) + cmdTile('center', 'target', _t('Centrar'), _t('Centra la cámara en el ejército')) + cmdTile('nextarmy', 'next', _t('Siguiente'), _t('Selecciona otro de tus ejércitos')) + cmdTile('desel', 'close', _t('Soltar'), _t('Deja de seleccionar (Esc)'));
   } else if (selProv >= 0) {
     const p = P(selProv), mine = p.owner === me, pr = provProd(p), dep = DEPOSITS[p.id];
+    if (campShut(p.id)) { selEl.innerHTML = `<div class="portrait" style="--fc:#3a3026">${ico('help', 'big')}</div><div class="sinfo"><div class="ttl"><h2>${esc(campOut(p.id) ? _t('Fuera de esta campaña') : p.name)}</h2><p>${campOut(p.id) ? _t('Esta parte del mapa se abre cuando ganes la campaña y elijas seguir jugando.') : _t('Tierra cerrada: ningún ejército la cruza. Hay que rodearla.')}</p></div></div><div class="cmds"></div>`; selEl.dataset.k = 'w' + p.id; return; }
     if (!known(p.id)) { selEl.innerHTML = `<div class="portrait" style="--fc:#3a3026">${ico('help', 'big')}${_t("<span class=\"plabel\">?</span></div><div class=\"sinfo\"><div class=\"ttl\"><h2>Tierra sin explorar</h2><p>Nadie de tu reino ha llegado hasta aquí. Envía un ejército cerca o construye una atalaya para descubrirla.</p></div></div><div class=\"cmds\"></div>")}`; selEl.dataset.k = 'u' + p.id; return; }
     portrait = sceneHtml(p);
     const here = armiesAt(p.id).filter(seeArmy);
@@ -10631,8 +10701,8 @@ function realmsHtml() {
   h += FIDS.map(f => {
     const fs = state.factions[f], n = owned(f).length, str = Math.round(strength(f));
     if (f === me) return `<div class="realm"><span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span><div class="info"><strong>${esc(F[f].name)}${_t(" (tú)</strong><span class=\"meta\">")}${n}${_t(" provincias · fuerza ")}${str}</span></div></div>`;
-    if (!fs.alive) return `<div class="realm dead"><span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span><div class="info"><strong>${esc(F[f].name)}${_t("</strong><span class=\"meta\">Ha caído</span></div></div>")}`;
-    const r = rel(me, f); let btns = '';
+    if (!fs.alive) return f === 'osric' ? '' : `<div class="realm dead"><span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span><div class="info"><strong>${esc(F[f].name)}${_t("</strong><span class=\"meta\">Ha caído</span></div></div>")}`;
+    if (f === 'osric' && !owned(f).length) return ''; const r = rel(me, f); let btns = '';
     if (f === 'umbral' || me === 'umbral') btns = `${_t("<span class=\"meta\">No hay trato posible.</span>")}`;
     else if (r.st === 'guerra') btns = `<button class="gbtn" data-act="prop" data-f="${f}${_t("\" data-k=\"paz\">Proponer la paz</button>")}`;
     else if (r.st === 'paz') btns = `<button class="gbtn" data-act="prop" data-f="${f}${_t("\" data-k=\"alianza\">Alianza</button><button class=\"gbtn red\" data-act=\"war\" data-f=\"")}${f}${_t("\">Guerra</button>")}`;
@@ -10785,6 +10855,7 @@ function genShow() {
 function genHide() { if (!genEl) return; const el = genEl, wait = Math.max(0, 2600 - (performance.now() - genAt)); setTimeout(() => { clearInterval(genTick); el.classList.add('out'); setTimeout(() => { if (el.classList.contains('out')) { el.remove(); if (genEl === el) genEl = null; } }, 700); }, wait); }
 function rebuildWorld(seed, then) {
   genShow();
+  if (isCampSeed(seed) && typeof CAMPGEO !== 'undefined' && !rebuildWorld.ok) { CAMPGEO.load().then(() => { rebuildWorld.ok = 1; rebuildWorld(seed, then); }); return; } // la campaña trae sus propios dibujos
   setTimeout(() => { resetWorld(seed); CITY_CACHE.clear(); HARBOR.clear(); CSITE.clear(); YARD.clear(); RURAL.clear(); TT.clear(); TT_KEY = ''; TGRID = null; buildArt(); DISP.clear(); resize(); tintDirty = true; document.getElementById('loading').hidden = true; then && then(); genHide(); }, 60);
 }
 // tamaño de mapa elegido (se recuerda): el bit alto de la semilla marca el mapa enorme
@@ -11014,7 +11085,7 @@ function v3dSet(on) {
 }
 function add3dToggle() {
   const g = document.querySelector('.zoomgrp'); if (!g) return; let b = document.getElementById('z3d');
-  if (!PLAY3D() || NET) { if (b) b.hidden = true; if (V3D.on) v3dSet(false); return; }
+  if (!PLAY3D() || NET || CAMPW) { if (b) b.hidden = true; if (V3D.on) v3dSet(false); return; }
   if (!b) { b = document.createElement('button'); b.id = 'z3d'; b.title = _t('Jugar en 3D (prueba)'); b.setAttribute('aria-label', _t('Jugar en 3D')); b.textContent = '3D'; g.appendChild(b); b.addEventListener('click', () => { SND.play('click'); v3dSet(!V3D.on); }); }
   b.hidden = false;
 }
@@ -11425,8 +11496,9 @@ const mapHint = () => mapType === 'random' ? _t('Tipo de mundo al azar.') : `<b>
 function showNewGame(st) { return baseView(() => showNewGame0(typeof st === 'number' ? st : 1)); }
 // Nueva partida en tres pasos (Emiliano 2026-12-21): 1) modo de juego, 2) facción con su información al costado, 3) opciones.
 // Desafío del día y Multijugador tienen su propia pantalla: el paso 1 lleva ahí y «Volver» regresa al asistente.
-let lastMode = (() => { try { const v = localStorage.getItem('vm_mode'); return ['camp', 'esc', 'reto', 'mp'].includes(v) ? v : (localStorage.getItem('vm_esc_n') ? 'camp' : 'esc'); } catch (e) { return 'esc'; } })();
+let lastMode = (() => { try { const v = localStorage.getItem('vm_mode'); return ['camp', 'esc', 'reto', 'mp', 'hist'].includes(v) ? v : (localStorage.getItem('vm_esc_n') ? 'camp' : 'esc'); } catch (e) { return 'esc'; } })();
 const NG_MODES = () => [
+  window.CAMP && { id: 'hist', ic: 'scroll', n: _t('Campaña'), t: _t('De 1 a 2 horas'), d: _t('La historia de Valdmora, contada por cada facción: misiones, diálogos y decisiones. Empieza con Casa Aldric.') },
   { id: 'camp', ic: 'crown', n: _t('Juego libre'), t: _t('Sin límite de días'), d: _t('La partida completa: eliges reino, reglas y mapa. Ganas por conquista, la corona, prestigio u objetivos.') },
   { id: 'esc', ic: 'atk', n: _t('Escaramuza'), t: _t('Unos 30 minutos'), d: _t('4 reinos y 10 días. Al final gana el reino con más prestigio: para terminar en una sentada.') },
   { id: 'reto', ic: 'clock', n: _t('Desafío del día'), t: _t('Cambia cada día'), d: _t('El mismo mapa, reino y rivales para todos. Ranking del día y créditos por racha.') },
@@ -11456,6 +11528,7 @@ function showNewGame0(st) {
   const modeGo = () => {
     SND.play('click');
     if (mode === 'reto') { showReto(() => showNewGame()); return; }
+    if (mode === 'hist') { CAMP.screen(); return; }
     if (mode === 'mp') { window.MP_BACK = () => showNewGame(); window.MP.showMenu(); return; }
     if (mode === 'esc' && pick !== 'random' && !ESC_POOL.includes(pick)) { pick = lastPick = 'random'; ov.querySelectorAll('.fac').forEach(x => x.classList.toggle('on', x.dataset.f === 'random')); detail(); } // en escaramuza no van Umbral ni los pueblos
     step(2);
@@ -11537,6 +11610,7 @@ function endStatsHtml() {
     + (bat.length ? `<section class="endbat"><h2>${_t('Batallas para la historia')}</h2><div>${bat.map(b => `<article class="${b.win === f ? 'win' : 'loss'}"><h3>${esc(b.name)}</h3><small>${cap1(dayS(b.t))} · ${b.win === f ? _t('victoria') : _t('derrota')} · ${b.dead}${_t(' muertos')}</small><p>${esc(b.story)}</p></article>`).join('')}</div></section>` : '');
 }
 function showEnd() {
+  if (campShort() && window.CAMP) return CAMP.showEnd();
   document.getElementById('overlay').scrollTop = 0;
   if (!NET) try { closeBattles(true); } catch (e) { }
   const ov = document.getElementById('overlay'), o = state.over;
@@ -11554,6 +11628,7 @@ function showEnd() {
   if (reto) { ov.querySelector('#retoNew').addEventListener('click', () => out(showNewGame)); }
   else { ov.querySelector('#againBtn').addEventListener('click', () => out(showNewGame));
   ov.querySelector('#lookBtn').addEventListener('click', () => ov.hidden = true); }
+  if (state.camp) return; // la campaña no suma al ranking ni a los logros de una partida normal
   achEnd(); retoEnd(ov);
   { const eb = ov.querySelector('#escAgain'); if (eb) eb.addEventListener('click', () => { SND.play('click'); playing = false; state.speed = 0; showStart(); quickGame(); }); } // el menú tapa el mapa mientras se genera el nuevo
   if (window.ONLINE) { if (!again) window.ONLINE.onEnd(state, ov); else if (window.ONLINE.dropCloud) window.ONLINE.dropCloud(state.gid); } // el resultado se anota una sola vez por partida
@@ -11590,7 +11665,7 @@ function frameBody(now) {
   fogAcc += dt; if (fogAcc > 0.4 && playing) { fogAcc = 0; updateFog(); }
   updateDisp(dt);
   emitSmoke(dt);
-  if (V3D.on && (V3D.seed !== state.seed || NET || !playing)) v3dSet(playing && !NET); const covered = menuCovers(); if (!covered && !V3D.on) { APOS = null; render(); }
+  if (V3D.on && (V3D.seed !== state.seed || NET || !playing)) v3dSet(playing && !NET && !CAMPW); const covered = menuCovers(); if (!covered && !V3D.on) { APOS = null; render(); }
   uiAcc += dt; if (uiAcc > 0.5) { uiAcc = 0; if (playing) { renderBar(); if (!panelPress && performance.now() - selScrollT > 1500) renderSel(); if (tab === 'reinos' || tab === 'ejercitos' || tab === 'investigacion' || tab === 'ranking' || tab === 'provincias') { if (!panelPress) renderDrawer(); } renderLog(); } }
   miniAcc += dt; if (miniAcc > 0.2 && !covered) { miniAcc = 0; renderMini(); }
   saveAcc += dt; if (saveAcc > 5 && playing) { saveAcc = 0; save(); }
@@ -11600,7 +11675,7 @@ function simTick(dt, net) {
   const ovHidden = document.getElementById('overlay').hidden;
   if (net && NET && NET.tick) NET.tick(dt);
   if (NET && NET.noSim) { if (playing && !state.over && state.speed > 0) { const hrs = dt * state.speed / SEC_PER_HOUR; stepMove(hrs); state.time += hrs; } }
-  else if (playing && !state.over && state.speed > 0 && (ovHidden || (NET && NET.role === 'host'))) {
+  else if (playing && !state.over && state.speed > 0 && !(window.CAMP && CAMP.busy()) && (ovHidden || (NET && NET.role === 'host'))) {
     const hrs = dt * state.speed / SEC_PER_HOUR;
     stepMove(hrs);
     acc += hrs; let n = 0;
@@ -11638,6 +11713,7 @@ function start(data) {
   const loading = document.getElementById('loading');
   setTimeout(() => {
     const hotSt = data && data.state && data.state.v === 5 && data.state.seed ? data.state : null, sv = hotSt || load();
+    if (sv && isCampSeed(sv.seed) && typeof CAMPGEO !== 'undefined' && !rebuildWorld.ok) { CAMPGEO.load().then(() => { rebuildWorld.ok = 1; start(data); }); return; }
     resetWorld(sv ? sv.seed : isNewbie() ? quickSeed() : newSeed());
     const fontsReady = document.fonts ? Promise.race([Promise.all([document.fonts.load('15px "IM Fell English SC"'), document.fonts.load('italic 15px "IM Fell English"'), document.fonts.load('700 12px "Alegreya Sans"')]), new Promise(r => setTimeout(r, 2500))]) : Promise.resolve();
     fontsReady.catch(() => { }).then(() => {
@@ -12314,5 +12390,6 @@ window.MP = MP;
 
 </script>
 
+<script>document.write('<script src="campana/campana.js?' + VALD_VER + '"><\/script>')</script>
 <script src="snd.js" async></script>
 </body></html>
