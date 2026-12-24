@@ -1,5 +1,5 @@
-/* Introducción de la campaña de Valdmora: 12 escenas ilustradas con cámara, humo, brasas, textos y música.
-   Uso: const i = ValdIntro.abrir({ base: 'campana/intro/', lang: 'es', alTerminar() {}, alSaltar() {} });
+/* Introducción de la campaña de Valdmora: escenas ilustradas con cámara, humo, brasas, textos y música.
+   Uso: const i = ValdIntro.abrir({ base: 'campana/intro/', lang: 'es', version: 'corta' | 'larga', alTerminar() {}, alSaltar() {} });
    Hay que llamarla desde un clic, para que el navegador deje sonar la música.
    Locución: cuando existan los audios, poner en cada escena voz: { es: 'voz/es-01.mp3', ... }. Mientras una voz habla, la música baja sola.
    Los tiempos van en compases porque la música está compuesta sobre ellos. Si una voz necesita más lugar, se cambia "c" y se vuelve a
@@ -8,7 +8,7 @@
   const BAR = 4 * 60 / 76; // 4 tiempos a 76 por minuto
   // c: compases · cam: [x, y, zoom] al empezar y al terminar · alto: foco horizontal en pantallas verticales · p: partículas
   // t: textos, con el compás en que entran y salen · golpes: compases en que tiembla la imagen · rel: cuánto relieve (menos donde hay columnas, que si no se doblan)
-  const ESC = [
+  const LARGA = [
     { c: 3, cam: [[.46, .5, 1.04], [.5, .5, 1.2]], alto: [.35, .55], p: { ceniza: 90, brasa: 40 }, t: [
       [0.25, 1.5, 'Hace más de dos siglos, el cielo del este se volvió gris.', 'More than two centuries ago, the eastern sky turned grey.', 'Há mais de dois séculos, o céu do leste ficou cinza.'],
       [1.6, 2.92, 'De las grietas de Umbral salió un ejército de ceniza.', 'Out of the cracks of Umbral marched an army of ash.', 'Das fendas de Umbral saiu um exército de cinza.']] },
@@ -45,12 +45,26 @@
     { c: 5, rel: .22, cam: [[.5, .56, 1.34], [.5, .5, 1.06]], alto: [.5, .5], p: { ceniza: 80, polvo: 50 }, t: [
       [0.2, 1.85, 'El Trono de Sal está vacío.', 'The Salt Throne is empty.', 'O Trono de Sal está vazio.']], titulo: 2 },
   ];
+  // Versión corta (22 compases, 1:10): una sola frase por escena. n: número de ilustración; lo que no se repite acá sale de la larga.
+  const CORTA = [
+    { n: 1, c: 2, t: [[0.25, 1.95, 'Hace más de dos siglos, un ejército de ceniza salió del este.', 'More than two centuries ago, an army of ash came out of the east.', 'Há mais de dois séculos, um exército de cinza saiu do leste.']] },
+    { n: 3, c: 2, t: [[0.1, 1.95, 'Seis pueblos antiguos salvaron a los reinos', 'Six ancient peoples saved the kingdoms', 'Seis povos antigos salvaram os reinos']] },
+    { n: 4, c: 2, golpes: [1], t: [[0.1, 1.95, 'y encerraron la ceniza tras el Gran Cerrojo.', 'and locked the ash behind the Great Lock.', 'e trancaram a cinza atrás do Grande Ferrolho.']] },
+    { n: 5, c: 2, t: [[0.1, 1.95, 'A cambio, los reinos les prometieron seis sillas junto al trono.', 'In return, the kingdoms promised them six seats beside the throne.', 'Em troca, os reinos lhes prometeram seis cadeiras junto ao trono.']] },
+    { n: 6, c: 2, t: [[0.1, 1.95, 'Nunca los dejaron sentarse.', 'They were never allowed to sit.', 'Nunca os deixaram sentar.']] },
+    { n: 9, c: 3, t: [[0.1, 1.5, 'Hace tres inviernos murió el rey, sin heredero.', 'Three winters ago the king died without an heir.', 'Há três invernos o rei morreu, sem herdeiro.'], [1.55, 2.93, 'La llave del Cerrojo desapareció con él.', 'The key to the Lock vanished with him.', 'A chave do Ferrolho desapareceu com ele.']] },
+    { n: 10, c: 2, t: [[0.08, 1.95, 'Ahora todos quieren su corona.', 'Now everyone wants his crown.', 'Agora todos querem a sua coroa.']] },
+    { n: 11, c: 3, golpes: [1.25, 1.4, 1.55, 2.2, 2.35, 2.5], t: [[0.1, 1.2, 'Y en el este, la puerta empieza a ceder.', 'And in the east, the door begins to give way.', 'E no leste, a porta começa a ceder.'], [1.7, 2.93, 'Del otro lado, alguien golpea.', 'On the other side, someone is knocking.', 'Do outro lado, alguém está batendo.']] },
+    { n: 12, c: 4, titulo: 1, t: [[0.05, 0.95, 'El Trono de Sal está vacío.', 'The Salt Throne is empty.', 'O Trono de Sal está vazio.']] },
+  ].map(e => ({ ...LARGA[e.n - 1], ...e }));
+  const VERS = { larga: { esc: LARGA, mus: 'musica.mp3' }, corta: { esc: CORTA, mus: 'musica-corta.mp3' } };
+  LARGA.forEach((e, i) => { e.n = i + 1; });
   const UI = {
     es: { saltar: 'Saltar', pausa: 'Pausar', seguir: 'Seguir', son: 'Sonido', escena: 'Escena', sub: 'El trono ya no se hereda: se conquista.<br>¿Te atreves a tomarlo?', empezar: 'Comenzar', otra: 'Ver de nuevo' },
     en: { saltar: 'Skip', pausa: 'Pause', seguir: 'Resume', son: 'Sound', escena: 'Scene', sub: 'The throne is no longer inherited. It is conquered.<br>Do you dare to take it?', empezar: 'Begin', otra: 'Watch again' },
     pt: { saltar: 'Pular', pausa: 'Pausar', seguir: 'Continuar', son: 'Som', escena: 'Cena', sub: 'O trono já não se herda: se conquista.<br>Você ousa tomá-lo?', empezar: 'Começar', otra: 'Ver de novo' },
   };
-  { let t = 0; for (const e of ESC) { e.ini = t; e.dur = e.c * BAR; t += e.dur; } ESC.total = t; }
+  for (const { esc } of Object.values(VERS)) { let t = 0; for (const e of esc) { e.ini = t; e.dur = e.c * BAR; t += e.dur; } esc.total = t; }
   const FUN = .9; // segundos de fundido entre escenas
 
   const CSS = `
@@ -106,6 +120,7 @@ void main(){
   const azar = i => { const x = Math.sin(i * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
 
   function abrir(op = {}) {
+    const { esc: ESC, mus: MUS } = VERS[op.version] || VERS.corta, FINAL = ESC.length - 1;
     const base = op.base || '', lang = UI[op.lang] ? op.lang : 'es', L = UI[lang], iT = { es: 2, en: 3, pt: 4 }[lang];
     const quietud = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!document.getElementById('vintcss')) { const s = document.createElement('style'); s.id = 'vintcss'; s.textContent = CSS; document.head.append(s); }
@@ -117,7 +132,7 @@ void main(){
     const $ = s => el.querySelector(s), [cv, cp] = el.querySelectorAll('canvas'), g2 = cp.getContext('2d'), txt = $('.txt'), tit = $('.tit'), fin = $('.fin'), us = [...el.querySelectorAll('.pts u')];
 
     // ---------- reloj: lo marca la música; sin música (o muda por error) sigue solo ----------
-    const mus = new Audio(base + 'musica.mp3'); mus.preload = 'auto';
+    const mus = new Audio(base + MUS); mus.preload = 'auto';
     let t = op.desde || 0, corre = false, vivo = true, ult = 0, mudo = !!op.mudo, vol = op.volumen ?? 1, voz = null, vozI = -1, duck = 1;
     mus.muted = mudo;
     const tocar = () => { corre = true; if (Math.abs(mus.currentTime - t) > .1) mus.currentTime = Math.min(t, ESC.total); const p = mus.play(); p && p.catch(() => { }); if (voz && !voz.ended) voz.play().catch(() => { }); pinta(); };
@@ -136,7 +151,7 @@ void main(){
       U = {}; for (const k of 'IPCSOTADBF') U[k] = gl.getUniformLocation(pr, k); gl.uniform1i(U.I, 0); gl.uniform1i(U.P, 1);
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     } else c2 = cv.getContext('2d');
-    const img = u => { const i = new Image(); i.src = base + u; return i; }, G = ESC.map(() => null), nn = i => String(i + 1).padStart(2, '0');
+    const img = u => { const i = new Image(); i.src = base + u; return i; }, G = ESC.map(() => null), nn = i => String(ESC[i].n).padStart(2, '0');
     const pedir = i => { if (i < ESC.length && !G[i]) G[i] = { a: img('img/' + nn(i) + '.webp'), b: img('prof/' + nn(i) + '.png') }; return G[i]; };
     const tex = im => { const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im); for (const [k, w] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, w); return x; };
     const lista = im => im.complete && im.naturalWidth > 0;
@@ -205,7 +220,7 @@ void main(){
     }
     // ---------- controles ----------
     let tq; const mover = () => { el.classList.remove('quieto'); clearTimeout(tq); tq = setTimeout(() => el.classList.add('quieto'), 2600); };
-    const tecla = ev => { if (ev.key === 'Escape') { ev.stopPropagation(); saltar(); } else if (ev.key === ' ' && ev.target.tagName !== 'BUTTON') { ev.preventDefault(); corre ? parar() : tocar(); } else if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { let i = ESC.findIndex(e => t < e.ini + e.dur); if (i < 0) i = 11; ir(ESC[lim(i + (ev.key === 'ArrowRight' ? 1 : t - ESC[i].ini > 1.5 ? 0 : -1), 0, 11)].ini); } mover(); };
+    const tecla = ev => { if (ev.key === 'Escape') { ev.stopPropagation(); saltar(); } else if (ev.key === ' ' && ev.target.tagName !== 'BUTTON') { ev.preventDefault(); corre ? parar() : tocar(); } else if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { let i = ESC.findIndex(e => t < e.ini + e.dur); if (i < 0) i = FINAL; ir(ESC[lim(i + (ev.key === 'ArrowRight' ? 1 : t - ESC[i].ini > 1.5 ? 0 : -1), 0, FINAL)].ini); } mover(); };
     const saltar = () => { cerrar(op.alSaltar || op.alTerminar); }, oculto = () => { if (document.hidden && corre) parar(); };
     $('.pau').onclick = () => corre ? parar() : tocar(); $('.sal').onclick = saltar; $('.ok').onclick = () => cerrar(op.alTerminar); $('.otra').onclick = () => ir(0);
     $('.son').onclick = () => { mudo = !mudo; mus.muted = mudo; if (voz) voz.muted = mudo; pinta(); };
@@ -216,5 +231,5 @@ void main(){
     requestAnimationFrame(bucle); tocar();
     return { cerrar, ir, parar, tocar, get t() { return t; }, get corre() { return corre; } };
   }
-  window.ValdIntro = { abrir, ESCENAS: ESC, precargar(base = '') { for (const u of ['img/01.webp', 'img/02.webp']) new Image().src = base + u; } };
+  window.ValdIntro = { abrir, VERSIONES: VERS, precargar(base = '') { for (const u of ['img/01.webp', 'img/03.webp']) new Image().src = base + u; } };
 })();
