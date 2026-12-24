@@ -1161,6 +1161,7 @@ const PUEBLOS = {
   gigante: { name: _t('Jarls de Hrimgard'), race: 'gigante', people: _t('Gigantes de Escarcha'), rgb: [120, 170, 210], adv: _t('Tropas +50 % de ataque y defensa. Tope de tropas al 60 %, reclutan un 30 % más lento y marchan un 20 % más lento. Lo que conquistan se vuelve tierra helada: defensa ×1,2 y frena a los demás, no a ellos.'), diff: _t('Se suman a los 8 reinos como un reino más, con 4 provincias propias lejos de las demás capitales.'), artF: 'gigante', artR: 'durn' },
   osric: { name: _t('Guardia del Regente'), race: 'marcas', people: _t('Hombres de las Marcas'), rgb: [92, 84, 78], adv: '', diff: '', artF: 'aldric', artR: 'marcas' }, // solo en la campaña de Aldric (campana/campana.js); nunca se elige
   antorcha: { name: _t('Hombres con antorchas'), race: 'marcas', people: _t('Hombres de las Marcas'), rgb: [150, 74, 40], adv: '', diff: '', artF: 'aldric', artR: 'marcas' }, // solo en la campaña de las hadas (campana/hadas.js); nunca se elige
+  gharrak: { name: _t('Hueste de Gharrak'), race: 'umbral', people: _t('Grauls'), rgb: [92, 40, 34], adv: '', diff: '', artF: 'umbral', artR: 'umbral' }, // solo en las campañas; nunca se elige
 };
 // Pueblos publicados: solo los que ya tienen su arte propio (Emiliano 2026-12-12: "solo los trolls"). Los demás siguen definidos para partidas guardadas y se suman a medida que llegue su arte.
 const PB_LIVE = ['troll', 'gigante', 'hada', 'centauro', 'triton', 'gnomo'];
@@ -1715,7 +1716,7 @@ function campWorld(geo, area) {
   });
   CEDGE = [...CAMPGEO.model().edges.values()].filter(([a, b]) => geo.adj[a].includes(b));
 }
-const campId = k => { const v = CAMPGEO.model().byId[k]; return v === undefined ? -1 : v; }; // provincia de un lugar con nombre del mapa de la campaña
+const campId = k => { const v = CAMPGEO.model().byId[k]; return v !== undefined ? v : k === 'triton' ? SEEDS.findIndex(s => s[3] === 'arrecife') : -1; }; // provincia de un lugar con nombre del mapa de la campaña
 // Campaña corta: solo se juega en state.camp.zone; al ganarla y seguir (state.camp.open) se abre el resto del mapa
 let CZ = { z: null, v: null };
 function campOut(id) {
@@ -2622,6 +2623,7 @@ function stepRing(p, l, dt) {
   if (!f || by[f] < garLim(p) - 0.01) { if (p.hg) p.hg = null; return; }
   if (!p.hg || p.hg.f !== f) { p.hg = { f, t0: state.time, st: 0 }; addLog(`${fname(f)}${_t(" cerca ")}${p.name}${_t(": nadie entra ni sale.")}`, '', { [f]: 'me', [p.owner]: 'bad' }); }
   if (f !== 'umbral') { const r = state.factions[f].res; r.grano = Math.max(0, r.grano - SIEGE_FOOD * by[f] * dt); }
+  if (campShort() && state.camp.tale && p.owner === state.player) return; // en las campañas cortas la columna rompe la muralla; tu ciudad no muere de hambre
   const had = foodOf(p); p.food = Math.max(0, had - dt);
   if (p.food > 0) return;
   if (!p.hg.st) addLog(`${_t("Se acabaron los víveres en ")}${p.name}${_t(": la ciudad empieza a morir de hambre.")}`, '', { [f]: 'me', [p.owner]: 'bad' });
@@ -2694,7 +2696,7 @@ function seaSpeed(a) {
 // ¿puede este ejército hacerse a la mar? con transportes suficientes, o con la investigación Embarque
 function canSail(f, u) { const L = landN(u), S = shipN(u); if (S >= 0.5 && L <= capOf(u) + 0.01) return true; return L >= 0.5 && (has(f, 'embarque') || RACE(f) === 'triton'); }
 function canEnter(f, u, q) {
-  if (campShort() && q.owner === 'neutral' && !isHuman(f) && f !== 'neutral') return false; // en la corta, lo que no tiene dueño queda para el jugador
+  if (campShort() && !state.camp.tale && q.owner === 'neutral' && !isHuman(f) && f !== 'neutral') return false; // en la corta, lo que no tiene dueño queda para el jugador
   if (CAMPW && (campShut(q.id) || (campShort() && state.camp.ban && f !== q.owner && state.camp.ban.includes(q.id)))) return false;
   if (q.sea) return canSail(f, u);
   if (!passable(f, q)) return false;
@@ -3142,6 +3144,7 @@ function stepEconomy(dt) {
   }
 }
 function umbralSpawn() {
+  if (state.camp && state.camp.tale) return; // en las campañas cortas las columnas las pone la historia
   if (!state.factions.umbral.alive) return;
   if (umbAsleep()) return umbBands();
   if (day() < 2 || tutHold()) return;
@@ -12790,6 +12793,6 @@ window.MP = MP;
 
 </script>
 
-<script>for (const f of ['campana', 'trolls', 'hadas']) document.write('<script src="campana/' + f + '.js?' + VALD_VER + '"><\/script>')</script>
+<script>for (const f of ['campana', 'trolls', 'hadas', 'piezas', 'varn', 'thalyr', 'eldwen', 'khardun', 'durnhal', 'myrr', 'saltmar', 'umbral', 'gnomo', 'centauro', 'triton', 'gigante']) document.write('<script src="campana/' + f + '.js?' + VALD_VER + '"><\/script>')</script>
 <script src="snd.js" async></script>
 </body></html>
