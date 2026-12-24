@@ -8209,8 +8209,9 @@ var ROADTEX3D="data:image/webp;base64,UklGRlY3AABXRUJQVlA4IEo3AADQvACdASoAAQABPm
     (Array.isArray(im.material) ? im.material : [im.material]).forEach(globeMat); world.add(im); p = { im, cap }; LIVE.pools.set(key, p); return p;
   }
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), UPY = new THREE.Vector3(0, 1, 0), LS3 = 0.3;
+  const RACEK = { gigante: 1.3, hada: 0.72, gnomo: 0.78 };   // Emiliano 2026-12-24: gigantes un poco más grandes que el resto, hadas y gnomos más chicos
   function syncArmies() {
-    const lists = new Map(); LIVE.arms = []; LIVE.gar = new Map();
+    const lists = new Map(), bases = []; LIVE.arms = []; LIVE.gar = new Map();
     if (EMB.seeGar) for (const a of EMB.state.armies) if (EMB.seeGar(a)) { const g = LIVE.gar.get(a.at) || { n: 0, f: a.f, ids: [] }; g.n += count(a.u); g.ids.push(a.id); LIVE.gar.set(a.at, g); }
     for (const a of EMB.state.armies) {
       if (a.at === null && a.to == null) continue; if (!EMB.seeArmy(a)) continue;
@@ -8237,12 +8238,18 @@ var ROADTEX3D="data:image/webp;base64,UklGRlY3AABXRUJQVlA4IEo3AADQvACdASoAAQABPm
       types.forEach((u, k) => { const row = Math.floor(k / 3), mnt = /^(cab|amo|cpe)$/.test(u), side = ((k % 3) - 1) * (mnt ? 0.62 : 0.5), fwd = -(row - 0.5) * (mnt ? 0.95 : 0.6);
         const fk = figK(), ox = (side * cs + fwd * sn) * fk, oz = (-side * sn + fwd * cs) * fk, gx = g[0] + ox / SC, gy = g[1] + oz / SC, key = f + '|' + u;
         if (!lists.has(key)) lists.set(key, []); lists.get(key).push([gx, gy, face + (a.at === null ? 0 : (r3() - 0.5) * 0.4)]); });
-      const [wx, wz] = wOf(g[0], g[1]); const rgb = (F[a.f] || EMB.F[a.f] || { rgb: [140, 140, 140] }).rgb; LIVE.arms.push({ id: a.id, x: wx, z: wz, y: yOf(g[0], g[1]), n: count(a.u), col: `rgb(${rgb[0]},${rgb[1]},${rgb[2]})` });
+      const [wx, wz] = wOf(g[0], g[1]); const rgb = (F[a.f] || EMB.F[a.f] || { rgb: [140, 140, 140] }).rgb; bases.push([wx, yOf(g[0], g[1]), wz, rgb]); LIVE.arms.push({ id: a.id, x: wx, z: wz, y: yOf(g[0], g[1]), n: count(a.u), col: `rgb(${rgb[0]},${rgb[1]},${rgb[2]})` });
     }
     for (const [key, p] of LIVE.pools) if (!lists.has(key)) p.im.count = 0;
-    for (const [key, list] of lists) { const p = pool(key, list.length); if (!p) continue; p.im.count = list.length;
-      list.forEach(([gx, gy, fc, yy, sc], k) => { const [x, z] = wOf(gx, gy), S3 = (sc || LS3) * figK(); q4.setFromAxisAngle(UPY, fc); m4.compose(new THREE.Vector3(x, yy != null ? yy : yOf(gx, gy), z), q4, new THREE.Vector3(S3, S3, S3)); p.im.setMatrixAt(k, m4); });
+    for (const [key, list] of lists) { const p = pool(key, list.length); if (!p) continue; p.im.count = list.length; const rk = RACEK[key.split('|')[0]] || 1;
+      list.forEach(([gx, gy, fc, yy, sc], k) => { const [x, z] = wOf(gx, gy), S3 = (sc || LS3 * rk) * figK(); q4.setFromAxisAngle(UPY, fc); m4.compose(new THREE.Vector3(x, yy != null ? yy : yOf(gx, gy), z), q4, new THREE.Vector3(S3, S3, S3)); p.im.setMatrixAt(k, m4); });
       p.im.instanceMatrix.needsUpdate = true; }
+    // disco del color del reino bajo cada tropa: se lee a media distancia, aunque la tropa esté en sombra o en el bosque
+    if (!LIVE.base) { const g2 = new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), m2 = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.42, depthWrite: false, toneMapped: false }); globeMat(m2);
+      LIVE.base = new THREE.InstancedMesh(g2, m2, 512); LIVE.base.count = 0; LIVE.base.frustumCulled = false; LIVE.base.renderOrder = 4; LIVE.base.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(512 * 3), 3); world.add(LIVE.base); }
+    const bm = LIVE.base, bk = 0.62 * figK(), bc = new THREE.Color(); bm.count = Math.min(512, bases.length);
+    for (let i = 0; i < bm.count; i++) { const [x, y, z, rgb] = bases[i]; m4.makeScale(bk, 1, bk).setPosition(x, y + 0.03, z); bm.setMatrixAt(i, m4); bc.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255); bm.setColorAt(i, bc); }
+    bm.instanceMatrix.needsUpdate = true; if (bm.instanceColor) bm.instanceColor.needsUpdate = true;
   }
   // anillo dorado bajo lo seleccionado y la ruta del ejército elegido
   const ringGeo = new THREE.RingGeometry(0.62, 0.78, 48).rotateX(-Math.PI / 2), ringMat = new THREE.MeshBasicMaterial({ color: 0xf2c94c, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false });
@@ -8293,7 +8300,7 @@ var ROADTEX3D="data:image/webp;base64,UklGRlY3AABXRUJQVlA4IEo3AADQvACdASoAAQABPm
     b.textContent = 'Actualizando las ciudades del mapa…'; b.hidden = false;   // se avisa antes de la pausa de unos segundos
     setTimeout(() => { const v = { ...view }, tI = performance.now();
       try { init(EMB.state.seed, JSON.parse(JSON.stringify(EMB.state))); } finally { LIVE.busy = false; b.hidden = true; }
-      LIVE.initMs = Math.round(performance.now() - tI); LIVE.nb = (LIVE.nb || 0) + 1; LIVE.tents = null; LIVE.tentKey = ''; LIVE.pools = new Map(); LIVE.rings = []; LIVE.path = null; LIVE.pathKey = ''; LIVE.own = ''; LIVE.last = 0;
+      LIVE.initMs = Math.round(performance.now() - tI); LIVE.nb = (LIVE.nb || 0) + 1; LIVE.tents = null; LIVE.tentKey = ''; LIVE.base = null; LIVE.pools = new Map(); LIVE.rings = []; LIVE.path = null; LIVE.pathKey = ''; LIVE.own = ''; LIVE.last = 0;
       Object.assign(view, v); camUpdate(); renderer.shadowMap.needsUpdate = true; }, 80);
   }
   // asedios en 3D (v237): barras como en 2D y el campamento del sitiador (tiendas con su color) alrededor de la ciudad
