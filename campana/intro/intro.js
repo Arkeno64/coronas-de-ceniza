@@ -28,8 +28,8 @@
       [0.1, 1, 'Las seis sillas se tallaron.', 'The six seats were carved.', 'As seis cadeiras foram talhadas.'],
       [1.05, 1.95, 'Nadie los llamó a sentarse.', 'No one was ever called to sit.', 'Ninguém os chamou para sentar.']] },
     { c: 3, cam: [[.5, .54, 1.08], [.36, .44, 1.34]], alto: [.55, .33], p: { niebla: 1, polvo: 20 }, t: [
-      [0.1, 1.4, 'Les secaron la ciénaga y les cercaron la estepa.', 'Their marsh was drained. Their steppe was fenced.', 'Secaram o pântano deles e cercaram a estepe.'],
-      [1.45, 2.92, 'Los pueblos antiguos se fueron sin hacer ruido.', 'The ancient peoples left without a sound.', 'Os povos antigos foram embora sem fazer barulho.']] },
+      [0.1, 1.55, 'Los reinos les quitaron la tierra a quienes los habían salvado.', 'The kingdoms took the land of those who had saved them.', 'Os reinos tomaram a terra de quem os havia salvado.'],
+      [1.6, 2.92, 'Y los pueblos antiguos se fueron sin hacer ruido.', 'And the ancient peoples left without a sound.', 'E os povos antigos foram embora sem fazer barulho.']] },
     { c: 3, cam: [[.5, .5, 1.05], [.42, .5, 1.36]], alto: [.72, .39], p: { polvo: 40 }, t: [
       [0.15, 1.1, 'Pasaron dos siglos.', 'Two centuries went by.', 'Passaram-se dois séculos.'],
       [1.15, 2.92, 'El rey Aldemar llevaba al cuello la única llave del Cerrojo.', 'King Aldemar wore the only key to the Lock around his neck.', 'O rei Aldemar levava no pescoço a única chave do Ferrolho.']] },
