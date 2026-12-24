@@ -697,7 +697,7 @@
       // pueblos comprables en la prueba: cada uno toma una región neutral alejada de las capitales (en el juego real vendrán de la partida)
       const PSEED = []; if (!window.__game) { const caps = state.provs.filter(q => q.capital), cand = state.provs.filter(q => q.city && !q.capital && !q.sea).map(q => [Math.min(...caps.map(c => Math.hypot(c.x - q.x, c.y - q.y))), q]).sort((a, b) => b[0] - a[0]);
         for (const r of ['triton', 'hada', 'gigante', 'gnomo', 'centauro', 'troll']) for (const [, q] of cand) { if (PSEED.some(s2 => Math.hypot(s2[0] - q.x, s2[1] - q.y) < 160)) continue; PSEED.push([q.x, q.y, r]); break; } }
-      for (const p of state.provs) {
+      const provLoop = LIST => { for (const p of LIST) {   // una ciudad o provincia con edificios; se reusa para rearmar solo las que cambian durante la partida
         const RESP = !p.city && !p.capital; if (RESP && (p.sea || !ASSET.e_granja)) continue; BLK = false; SUBR = null;
         const gx = p.x * RS / S, gy = p.y * RS / S; if (gx < 0 || gy < 0 || gx >= NX || gy >= NY) continue;
         const base = hAt(gx, gy), r2 = mulberry32(p.id + 3), buckets = new Map(), owner = p.owner || 'neutral'; const sprs = [];
@@ -807,6 +807,7 @@
             for (let k = 0; k < n; k++) { const [x0, y0] = pts[k], [x1, y1] = pts[(k + 1) % n], L = Math.hypot(x1 - x0, y1 - y0), a = Math.atan2(y1 - y0, x1 - x0), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
               if (!land(mx, my, 0.8)) continue;
               if (gates.includes(k)) { const [qx, qz] = P2(gateName, mx, my, a, 1), l = Math.hypot(qx, qz); GATES.set(p.id, [gx + qx * (l + 0.7) / l * 1.15 / SC, gy + qz * (l + 0.7) / l * 1.15 / SC, gx, gy, l * 1.12 * 1.15 / SC]); const sl = (L - gateLen) / 2; for (const sg of [-1, 1]) if (sl > 0.1) P2(seg, mx + sg * (gateLen / 2 + sl / 2) * Math.cos(a), my + sg * (gateLen / 2 + sl / 2) * Math.sin(a), a, 1, sl * 1.02); }
+              else if (p.breach && gates.length && (k === (gates[0] + (n >> 1)) % n || k === (gates[0] + (n >> 1) + 1) % n)) { for (const sg of [-1, 1]) P2(seg, mx + sg * L * 0.36 * Math.cos(a), my + sg * L * 0.36 * Math.sin(a), a, 1, L * 0.28); }   // muralla rota: brecha frente a la puerta, quedan los muñones
               else P2(seg, mx, my, a, 1, L * 1.02);
               for (let t = 0; t <= 1; t += 0.25) occ(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 0.7);
               if (land(x0, y0, 0.8)) { P2(tw, x0, y0, 0, tsc); occ(x0, y0, 1.0 * tsc); } } };
@@ -861,6 +862,7 @@
           if (walled) { for (let k = 0; k < N; k++) { const [x0, z0] = V[k], [x1, z1] = V[(k + 1) % N], L = Math.hypot(x1 - x0, z1 - z0), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, rot = Math.atan2(-(z1 - z0), x1 - x0);
               if (gates.includes(k)) { put('puerta', mx, mz, rot, 0.42); const sl = (L - 0.46) / 2; if (sl > 0.08) { const ex = (x1 - x0) / L, ez = (z1 - z0) / L; put('muralla', x0 + ex * sl / 2, z0 + ez * sl / 2, rot, 0.42, sl / 0.42); put('muralla', x1 - ex * sl / 2, z1 - ez * sl / 2, rot, 0.42, sl / 0.42); }
                 if (k === g1) { const l = Math.hypot(mx, mz); GATES.set(p.id, [gx + mx * (l + 0.45) / l * 1.15 / SC, gy + mz * (l + 0.45) / l * 1.15 / SC, gx, gy, Rr * 1.12 * 1.15 / SC]); } }
+              else if (p.breach && (k === (g1 + (N >> 1)) % N || k === (g1 + (N >> 1) + 1) % N)) { const sl = L * 0.22; put('muralla', x0 + (x1 - x0) * 0.11, z0 + (z1 - z0) * 0.11, rot, 0.42, sl / 0.42); for (let t = 0; t < 3; t++) { const u = 0.35 + t * 0.22; put(['roca_a', 'roca_b', 'roca_c'][t], x0 + (x1 - x0) * u, z0 + (z1 - z0) * u, k * 1.7 + t, 0.2 + 0.04 * t); } }   // muralla rota: tramo derrumbado con escombros
               else put('muralla', mx, mz, rot, 0.42, L / 0.42 * 1.04);
               put(k % 3 === 0 || varn ? 'torre' : 'torre_baja', x0, z0, r2() * 6, k % 3 === 0 || varn ? 0.3 : 0.34); placed.push([x0, z0, 0.2]);
               for (let t = 0; t <= 1; t += 0.12) placed.push([x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, 0.1]); } }
@@ -887,7 +889,8 @@
               const ox = cx || 0, oz = cz || 0; while (r > 0.6 && !(W2(ox + Math.cos(a) * r, oz + Math.sin(a) * r) > 0.17 && W2(ox + Math.cos(a) * (r + 0.25), oz + Math.sin(a) * (r + 0.25)) > 0.12 && steep(ox + Math.cos(a) * r, oz + Math.sin(a) * r, 0.2) < 0.22)) r -= 0.06; V.push([ox + Math.cos(a) * r, oz + Math.sin(a) * r]); } return V; };
           const edgeTo = (V, dx, dz, not, cx, cz) => { let bk = 0, bv = -9; const N = V.length; for (let k = 0; k < N; k++) { if (not && not.includes(k)) continue; const mx = (V[k][0] + V[(k + 1) % N][0]) / 2 - (cx || 0), mz = (V[k][1] + V[(k + 1) % N][1]) / 2 - (cz || 0), c = (mx * dx + mz * dz) / (Math.hypot(mx, mz) || 1); if (c > bv) { bv = c; bk = k; } } return bk; };
           // muralla sobre el polígono V: tramos, puertas en los lados de gates, torres en los vértices (tw(k) -> [nombre, escala] o null)
-          const wallUp = (V, gates, ws, tw, mat, cx, cz, R, main, ruin) => { const N = V.length; for (let k = 0; k < N; k++) { const [x0, z0] = V[k], [x1, z1] = V[(k + 1) % N], L = Math.hypot(x1 - x0, z1 - z0), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, rot = Math.atan2(-(z1 - z0), x1 - x0);
+          const wallUp = (V, gates, ws, tw, mat, cx, cz, R, main, ruin) => { const N = V.length, g0 = main >= 0 ? main : gates[0] || 0, BRK = p.breach && main !== -1 ? [(g0 + (N >> 1)) % N, (g0 + (N >> 1) + 1) % N] : []; for (let k = 0; k < N; k++) { const [x0, z0] = V[k], [x1, z1] = V[(k + 1) % N], L = Math.hypot(x1 - x0, z1 - z0), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, rot = Math.atan2(-(z1 - z0), x1 - x0);
+              if (p.breach && BRK.includes(k) && !gates.includes(k)) { put('muralla', x0 + (x1 - x0) * 0.11, z0 + (z1 - z0) * 0.11, rot, ws, L * 0.22 / ws, mat); for (let t = 0; t < 3; t++) { const u = 0.35 + t * 0.22; put(['roca_a', 'roca_b', 'roca_c'][t], x0 + (x1 - x0) * u, z0 + (z1 - z0) * u, k * 1.7 + t, ws * 0.5 + 0.04 * t); } const t2 = tw(k); if (t2) { put(t2[0], x0, z0, r2() * 6, t2[1], 1, mat); placed.push([x0, z0, 0.2]); } for (let q = 0; q <= 1; q += 0.12) placed.push([x0 + (x1 - x0) * q, z0 + (z1 - z0) * q, 0.1]); continue; }   // muralla rota: tramo derrumbado frente a la puerta principal, con escombros
               if (ruin && !gates.includes(k) && r2() < ruin) { for (let t = 0; t < 3; t++) { const u = 0.2 + t * 0.3 + (r2() - 0.5) * 0.1; put(['roca_a', 'roca_b', 'roca_c'][t % 3], x0 + (x1 - x0) * u, z0 + (z1 - z0) * u, r2() * 6, 0.18 + r2() * 0.1); } const sl = L * (0.15 + r2() * 0.2); put('muralla', x0 + (x1 - x0) * sl / L / 2, z0 + (z1 - z0) * sl / L / 2, rot, ws, sl / ws, mat); const t2 = tw(k); if (t2) put(t2[0], x0, z0, r2() * 6, t2[1], 1, mat); continue; }   // tramo derrumbado: escombros
               if (gates.includes(k)) { put('puerta', mx, mz, rot, ws, 1, mat); const sl = (L - ws * 1.1) / 2; if (sl > 0.08) { const ex = (x1 - x0) / L, ez = (z1 - z0) / L; put('muralla', x0 + ex * sl / 2, z0 + ez * sl / 2, rot, ws, sl / ws, mat); put('muralla', x1 - ex * sl / 2, z1 - ez * sl / 2, rot, ws, sl / ws, mat); }
                 if (k === main) { const ox = mx - (cx || 0), oz = mz - (cz || 0), l = Math.hypot(ox, oz) || 1; GATES.set(p.id, [gx + (mx + ox / l * 0.45) * 1.15 / SC, gy + (mz + oz / l * 0.45) * 1.15 / SC, gx + (cx || 0) * 1.15 / SC, gy + (cz || 0) * 1.15 / SC, R * 1.12 * 1.15 / SC]); } }
@@ -957,6 +960,7 @@
           let gate = 0, gb = -9; for (let k = 0; k < N; k++) { const [x0, z0] = V2[k], [x1, z1] = V2[(k + 1) % N], c = ((x0 + x1) * ux + (z0 + z1) * uz) / Math.hypot(x0 + x1, z0 + z1); if (c > gb) { gb = c; gate = k; } }
           for (let k = 0; k < N; k++) { const [x0, z0] = V2[k], [x1, z1] = V2[(k + 1) % N], L = Math.hypot(x1 - x0, z1 - z0), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, rot = Math.atan2(-(z1 - z0), x1 - x0);
             if (k === gate) { put('puerta', mx, mz, rot, 0.55); { const l = Math.hypot(mx, mz); const rM = Math.max(...V2.map(v => v[3])); GATES.set(p.id, [gx + mx * (l + 0.5) / l * 1.15 / SC, gy + mz * (l + 0.5) / l * 1.15 / SC, gx, gy, rM * 1.08 * 1.15 / SC]); } const sl = (L - 0.6) / 2; if (sl > 0.1) { const ex = (x1 - x0) / L, ez = (z1 - z0) / L; put('muralla', x0 + ex * sl / 2, z0 + ez * sl / 2, rot, 0.55, sl / 0.55); put('muralla', x1 - ex * sl / 2, z1 - ez * sl / 2, rot, 0.55, sl / 0.55); } }
+            else if (p.breach && (k === (gate + (N >> 1)) % N || k === (gate + (N >> 1) + 1) % N)) { put('muralla', x0 + (x1 - x0) * 0.11, z0 + (z1 - z0) * 0.11, rot, 0.55, L * 0.22 / 0.55); for (let t = 0; t < 3; t++) { const u = 0.35 + t * 0.22; put(['roca_a', 'roca_b', 'roca_c'][t], x0 + (x1 - x0) * u, z0 + (z1 - z0) * u, k * 1.7 + t, 0.24 + 0.05 * t); } }   // muralla rota: tramo derrumbado con escombros
             else put('muralla', mx, mz, rot, 0.55, L / 0.55 * 1.04);
             put(k % 3 === 0 ? 'torre' : 'torre_baja', x0, z0, r2() * 6, k % 3 === 0 ? 0.42 : 0.48); placed.push([x0, z0, 0.25]); }
           for (let k = 0; k < N; k++) { const [x0, z0] = V2[k], [x1, z1] = V2[(k + 1) % N]; for (let t = 0; t <= 1; t += 0.2) placed.push([x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, 0.12]); }
@@ -1020,8 +1024,8 @@
           const pg = new THREE.PlaneGeometry(w, h); pg.translate(0, h / 2 - h * 0.06, 0); const ms = new THREE.Mesh(pg, m); ms.customDepthMaterial = d; ms.castShadow = true; ms.receiveShadow = false;
           ms.position.set(x, y, z); ms.rotation.order = 'YXZ'; g.add(ms); window.__spr.push(ms); }
         if (p.capital) { const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.26), new THREE.MeshStandardMaterial({ color: new THREE.Color(...F[p.owner].rgb.map(v => v / 255)), side: THREE.DoubleSide })); fl.position.set((window.__kp || [0])[0] + 0.21, ASSET.palacio ? 10.2 * 0.27 : 1.72, (window.__kp || [0, 0])[1]); fl.userData.flag = true; g.add(fl); }
-        g.position.set((gx - NX / 2) * SC, base, (gy - NY / 2) * SC); g.scale.setScalar(1.15); if (!RESP) (window.__towns = window.__towns || []).push({ x: g.position.x, z: g.position.z, y: base, aldric: p.capital && p.owner === 'aldric', c: coast, t: p.capital ? 'capital' : coast ? 'puerto' : hilly ? 'colina' : p.id % 2 ? 'calle' : 'damero', r: RACE }); g.userData.cr = p.capital ? 7 : 4.5; scene.add(g); groups.push(g);
-      }
+        g.position.set((gx - NX / 2) * SC, base, (gy - NY / 2) * SC); g.scale.setScalar(1.15); if (!RESP) (window.__towns = window.__towns || []).push({ x: g.position.x, z: g.position.z, y: base, aldric: p.capital && p.owner === 'aldric', c: coast, t: p.capital ? 'capital' : coast ? 'puerto' : hilly ? 'colina' : p.id % 2 ? 'calle' : 'damero', r: RACE }); g.userData.cr = p.capital ? 7 : 4.5; g.userData.pid = p.id; scene.add(g); groups.push(g);
+      } }; LIVE.occ0 = OCC ? OCC.slice() : null; provLoop(state.provs); LIVE.provLoop = provLoop;
     }
       // explanadas con la forma de cada edificio: el suelo se nivela justo bajo su huella (rectángulo girado) y se funde en 1,5 muestras
       if (FP.length) { const H = terrain.geometry.userData.H, idg = terrain.geometry.userData.idg;
@@ -1651,17 +1655,27 @@
   const worldDirty = S2 => { const me = S2.player; for (const p of S2.provs) { const old = LIVE.bm.get(p.id); if (old === undefined || old === bSig(p) + '|' + (p.city || p.capital ? p.owner : '')) continue;
       const [x, z] = wOf(p.x * RS / S, p.y * RS / S); if (nearCam(x, z, 0) >= 0.8) continue; const was = LIVE.bw.get(p.id);
       if (was !== wallSig(p)) return true; if (p.owner === me && old.slice(0, old.lastIndexOf('|')) !== bSig(p)) return true; } return false; };
+  // una muralla rota o una obra terminada rearma solo esa ciudad (antes se rearmaba todo el mapa y la pantalla se congelaba varios segundos)
+  function reCity(ids) { const S2 = EMB.state;
+    for (const id of ids) { if (S2.provs[id]) state.provs[id] = JSON.parse(JSON.stringify(S2.provs[id]));
+      for (const g of groups.slice()) if (g.userData.pid === id) { if (g.parent) g.parent.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); groups.splice(groups.indexOf(g), 1); } }
+    if (OCC && LIVE.occ0) for (const id of ids) { const p = state.provs[id]; if (!p) continue; const cx = p.x * RS / S, cy = p.y * RS / S, R0 = (p.capital ? 8 : 5.5) * 1.15 / SC;   // el suelo vuelve a estar libre como antes de levantar esta ciudad: así sale igual que antes, con los cambios
+      for (let j = Math.max(0, Math.floor(cy - R0)); j <= Math.min(NY - 1, Math.ceil(cy + R0)); j++) for (let i = Math.max(0, Math.floor(cx - R0)); i <= Math.min(NX - 1, Math.ceil(cx + R0)); i++) if (Math.hypot(i - cx, j - cy) <= R0) OCC[j * NX + i] = LIVE.occ0[j * NX + i]; }
+    const before = new Set(scene.children); LIVE.provLoop(ids.map(id => state.provs[id]).filter(Boolean));
+    for (const o of scene.children.slice()) if (!before.has(o)) { world.add(o); o.traverse(m => { if (m.material) { m.frustumCulled = false; [].concat(m.material).forEach(globeMat); } }); }
+    CULL = null; renderer.shadowMap.needsUpdate = true; }
   function syncWorld(now) {
-    if (now - (LIVE.wt || 0) < 2000) return; LIVE.wt = now; if (!LIVE.bm) { snapB(EMB.state); return; }
-    if (LIVE.busy || now - lastIn < 3000 || now - (LIVE.built || 0) < 60000 || !worldDirty(EMB.state)) return;   // se rearma con la cámara quieta, como mucho cada 45 s, y solo si cambió algo que se ve
-    snapB(EMB.state); LIVE.built = now; LIVE.busy = true;
-    let b = $('upd'); if (!b) { b = document.createElement('div'); b.id = 'upd'; b.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);padding:6px 14px;border-radius:8px;background:rgba(20,14,8,.82);color:#f1e3c2;font:14px system-ui,sans-serif;pointer-events:none;z-index:9'; document.body.appendChild(b); }
-    b.textContent = 'Actualizando las ciudades del mapa…'; b.hidden = false;   // se avisa antes de la pausa de unos segundos
-    setTimeout(() => { const v = { ...view }, tI = performance.now();
-      try { init(EMB.state.seed, JSON.parse(JSON.stringify(EMB.state))); } finally { LIVE.busy = false; b.hidden = true; }
-      LIVE.initMs = Math.round(performance.now() - tI); LIVE.nb = (LIVE.nb || 0) + 1; LIVE.tents = null; LIVE.tentKey = ''; LIVE.base = null; LIVE.pools = new Map(); LIVE.rings = []; LIVE.path = null; LIVE.pathKey = ''; LIVE.own = ''; LIVE.last = 0;
-      Object.assign(view, v); camUpdate(); renderer.shadowMap.needsUpdate = true; }, 80);
+    if (now - (LIVE.wt || 0) < 1000) return; LIVE.wt = now; if (!LIVE.bm) { snapB(EMB.state); return; } if (!LIVE.provLoop) return;
+    const S2 = EMB.state, ids = [];
+    for (const p of S2.provs) { const old = LIVE.bm.get(p.id); if (old === undefined) continue;
+      if (LIVE.bw.get(p.id) === wallSig(p) && old.slice(0, old.lastIndexOf('|')) === bSig(p)) continue;
+      const [x, z] = wOf(p.x * RS / S, p.y * RS / S); if (nearCam(x, z, 0) >= 1.2) continue;   // lo lejano se pone al día cuando la cámara se acerca
+      ids.push(p.id); if (ids.length >= 2) break; }
+    if (!ids.length) return; const tI = performance.now(); reCity(ids);
+    for (const id of ids) { const p = S2.provs[id]; LIVE.bm.set(id, bSig(p) + '|' + (p.city || p.capital ? p.owner : '')); LIVE.bw.set(id, wallSig(p)); }
+    LIVE.initMs = Math.round(performance.now() - tI); LIVE.nb = (LIVE.nb || 0) + 1; LIVE.ncity = (LIVE.ncity || 0) + ids.length;
   }
+
   // asedios en 3D (v237): barras como en 2D y el campamento del sitiador (tiendas con su color) alrededor de la ciudad
   const colOf = f => { const r = (F[f] || EMB.F[f] || { rgb: [150, 40, 30] }).rgb; return new THREE.Color(r[0] / 255, r[1] / 255, r[2] / 255); };
   function syncSiege() {
