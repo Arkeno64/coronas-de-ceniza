@@ -303,6 +303,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .toast.tip{border-left-color:#7fb3d0;max-width:340px}.toast.tip b{color:var(--gold)}
 .objend{text-align:left;margin:10px 0 4px;max-width:620px;font-size:13px}.objend h3{font-size:14px;margin:0 0 6px;color:var(--gold)}.objend li{margin:3px 0;list-style:none}.objend .shield{display:inline-block;width:12px;height:15px;vertical-align:-2px;margin-right:5px}.objend .ok{color:#8fc36a}
 #tut{position:absolute;left:max(12px,env(safe-area-inset-left,0px));top:118px;z-index:8;width:min(310px,calc(100% - 90px));padding:8px 12px 10px;color:var(--parch);font-size:13px;line-height:1.38}#tut .tuth{display:flex;align-items:center;gap:8px}#tut .tuth b{font-family:var(--f-title);color:var(--gold);font-size:14px;letter-spacing:.02em}.tutdots{display:flex;gap:4px;flex:1}.tutdots i{width:8px;height:8px;border-radius:50%;border:1px solid var(--gold-dim);background:rgba(0,0,0,.35)}.tutdots i.ok{background:#8fc36a;border-color:#8fc36a}.tutdots i.cur{background:var(--gold);border-color:var(--gold);box-shadow:0 0 6px rgba(241,199,91,.7)}#tut .tutmin,#tut .tutx{background:none;border:0;color:var(--parch-dim);cursor:pointer;font-size:13px;padding:0 3px}#tut .tutmin:hover,#tut .tutx:hover{color:var(--gold)}#tut .tutt{font-size:15px;font-weight:700;margin-top:4px}#tut p{margin:4px 0 6px;color:#e9dcbd}#tut p b{color:var(--gold)}.tutf{display:flex;align-items:center;justify-content:space-between;gap:8px}.tutf small{color:var(--parch-dim);font-size:12px}.tutf .ic{width:14px;height:14px;vertical-align:-3px;margin-left:3px}.tutf .btn,.tutf .ghost{padding:4px 12px;font-size:13px}.tutf .btn{background:linear-gradient(#f0cf7c,#b98a3a);color:#24190b;border:1px solid #6a4a1a;font-weight:700;border-radius:4px;cursor:pointer}#tut .tutnote{display:block;margin-top:6px;color:var(--parch-dim);font-size:11.5px}
+#tut.bar{display:flex;align-items:center;gap:8px;padding:4px 6px 4px 10px;width:auto;max-width:calc(100% - 90px)}#tut.bar[hidden]{display:none}#tut.bar .tutn{color:var(--gold);font-size:13px}#tut.bar .tuts{flex:1;min-width:0;padding:6px 0;border:0;background:none;color:var(--parch);font:700 14px/1.2 inherit;font-family:inherit;text-align:left;cursor:pointer}#tut.bar .btn{flex:none;padding:7px 12px;font-size:13px;background:linear-gradient(#f0cf7c,#b98a3a);color:#24190b;border:1px solid #6a4a1a;font-weight:700;border-radius:4px;cursor:pointer}
 #rankBadge{position:absolute;left:max(12px,env(safe-area-inset-left,0px));top:70px;z-index:5;display:flex;align-items:center;gap:6px;padding:4px 12px 4px 8px;border:0;color:var(--parch)}
 #rankBadge .star{color:var(--gold);font-size:18px;line-height:1}#rankBadge .escd{font-style:normal;font-size:12px;color:#fff3d6;background:rgba(217,164,65,.25);border-radius:4px;padding:1px 6px}#rankBadge b{font-family:var(--f-title);font-weight:400;font-size:17px;color:#fff3d6}#rankBadge small{font-size:12px;color:var(--parch-dim)}
 #rankBadge:hover{box-shadow:inset 0 0 0 1px var(--gold),0 6px 18px rgba(0,0,0,.55)}
@@ -643,6 +644,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   #drawer{top:64px!important;max-height:calc(100% - 74px)!important}
   #rankBadge{top:84px!important}#rankBadge small{display:none}
   #feed{top:120px!important}
+  body:has(#tut.bar:not([hidden])) #sel{max-height:calc(100vh - 170px)}
 }
 @media (hover:none){#tip.pcard{display:none!important}}
 @media (hover:none){#rail button[data-tip]:hover::before,#menuBtn[data-tip]:hover::before{display:none}}
@@ -4065,8 +4067,8 @@ function victoryOf(f) {
 // ---------- Escaramuza (Emiliano 2026-12-20): partida corta de 10 días para terminar en una sentada ----------
 const ESC_DAY = 10, ESC_CAP = 60;
 const isEsc = () => !!(state && state.opt && state.opt.esc);
-// con tutorial o en escaramuza el reloj arranca a ×4: la primera marcha tarda un minuto y no cinco
-const startSpeed = () => (state.tut || isEsc()) ? 4 : 1;
+// el reloj arranca siempre a ×4: a ×1 la primera marcha tarda cinco minutos y parecía que no pasaba nada (Emiliano 2026-12-24)
+const startSpeed = () => 4;
 // Desde Nueva partida (Emiliano 2026-12-21) la escaramuza se elige con reino y dificultad; «Otra escaramuza» repite esa elección
 let lastEsc = null;
 function quickGame(pick, dif) {
@@ -4081,6 +4083,25 @@ function quickGame(pick, dif) {
     seedUsed = true; newGame(real, opt, []); state.gid = newGid(); state.speed = 0; VIS = null; visKey = '';
     showCapPick(real); toast(pool.includes(pick) ? `${_t("Escaramuza con ")}${F[real].name}` : `${_t("Escaramuza: el destino te da ")}${F[real].name}`);
   });
+}
+// ---------- «Jugar ya» (Emiliano 2026-12-24): quien abre el juego por primera vez entra directo a una escaramuza fácil con tutorial, sin elegir nada ----------
+const PLAYED = 'vm_played';
+const markPlayed = () => { try { localStorage.setItem(PLAYED, '1'); } catch (e) { } };
+// nunca jugó en este navegador: ni la marca nueva ni rastros de versiones anteriores
+const isNewbie = () => { try { return ![PLAYED, 'vm_esc_n', 'vm_ach', 'vm_tips', 'vm_tut_never', SAVE].some(k => localStorage.getItem(k)); } catch (e) { return false; } };
+const quickSeed = () => (seedWithLayout(Math.random(), 'pangea') | MIX_BIT) >>> 0; // un solo continente: la primera aldea siempre queda cerca y por tierra
+function quickStart() {
+  if (NET && window.MP) window.MP.leave();
+  try { localStorage.setItem('vm_esc_n', String(+(localStorage.getItem('vm_esc_n') || 0) + 1)); } catch (e) { }
+  lastEsc = null;
+  const f = 'aldric', opt = { fog: false, hidden: false, tut: true, obj: false, mode: 'single', sp: 'real', turnH: TURN_HOURS, pace: 'rapida', dif: 'facil', realms: 4, esc: 1, quick: 1 };
+  const go = () => {
+    seedUsed = true; newGame(f, opt, []); state.gid = newGid(); VIS = null; visKey = '';
+    const os = capOptions(f), o = os.find(x => x.tag === 'corazon') || os[0]; setCapital(f, o.p.id, o.tag);
+    playing = true; state.tut = { i: 0, did: {} }; selProv = -1; selArmy = -1; tab = ''; tintDirty = true; lastLogLen = -1; updateFog(true); camHome(); beginGame();
+  };
+  // el mundo que ya se generó al abrir el juego sirve si es de un solo continente: así se entra al instante
+  if (!seedUsed && layoutOf(WSEED) === 'pangea' && !isHugeSeed(WSEED)) go(); else rebuildWorld(quickSeed(), go);
 }
 // ---------- Desafío del día (Emiliano 2026-12-20): el mismo mapa, reino y rivales para todos cada día ----------
 // Reglas de escaramuza (10 días, gana el prestigio). Puntaje = tu prestigio al final. Con cuenta suma al ranking del día
@@ -4499,6 +4520,18 @@ function runCmd(f, c) {
 // ---------- Tutorial (Emiliano 2026-12-09): misiones cortas al empezar; mientras duran, la IA no recluta ----------
 const TUT_DAYS = 8; // tope: pasado este día la IA vuelve a reclutar aunque falten misiones
 const tutHold = () => !!(state && state.tut && !state.tut.done && state.time < TUT_DAYS * 24);
+// el ejército más cercano que puede ganar en t; si ninguno puede, el más fuerte (o null con sure)
+function tutArmy(t, sure) {
+  const me = state.player, d = x => Math.hypot(P(x.at).x - t.x, P(x.at).y - t.y), gar = defInfo(t, me).gar, ap = x => power(x.u, null, 'atk', me, false) * (0.4 + 0.6 * (x.mor ?? 1));
+  const all = state.armies.filter(x => x.f === me && x.at !== null && !P(x.at).sea && count(x.u) >= 1);
+  return all.filter(x => ap(x) >= gar * (sure ? 1.5 : 1.1)).sort((x, y) => d(x) - d(y))[0] || (sure ? null : all.sort((x, y) => ap(y) - ap(x))[0]) || null;
+}
+// en qué va la primera conquista: '' sin orden todavía, 'va' en camino, 'pelea' ya en la aldea; null si no es la misión actual
+function tutConq() {
+  const T = state && state.tut; if (!T || T.done || NET || !playing || TUT[T.i || 0].k !== 'conq' || !(T.target >= 0)) return null;
+  const mine = state.armies.filter(a => a.f === state.player);
+  return mine.some(a => a.at === T.target) ? 'pelea' : mine.some(a => (a.path.length || a.at === null) && lastStop(a) === T.target) ? 'va' : '';
+}
 // aldea neutral más cercana a tus provincias, por tierra (sin ruinas, ciudades ni bandidos)
 function tutTarget(f) {
   const cap = state.provs.find(p => p.capital && p.owner === f) || owned(f)[0]; if (!cap) return -1;
@@ -4509,7 +4542,8 @@ function tutTarget(f) {
     while (layer.length) {
       const next = [], hits = [];
       for (const id of layer) for (const n of GEO.adj[id]) if (n < NL && !vis.has(n)) { vis.add(n); next.push(n); if (ok(P(n), strict)) hits.push(P(n)); }
-      if (hits.length) { hits.sort((a, b) => pdist(a, cap) - pdist(b, cap)); return hits[0].id; }
+      // primero las que algún ejército tuyo puede tomar ya, y de esas la más cercana a ese ejército
+      if (hits.length) { const v = p => { const a = tutArmy(p, true); return a ? pdist(P(a.at), p) : 1e6 + pdist(p, cap); }; return hits.map(p => [v(p), p.id]).sort((a, b) => a[0] - b[0])[0][1]; }
       layer = next;
     }
   }
@@ -4796,6 +4830,7 @@ const METR = (() => {
   function order(c) {
     const k = c.k === 'move' || c.k === 'retreat' ? 'mov' : c.k === 'build' ? (c.b === 'ciudad' ? 'fun' : 'obr') : c.k === 'rec' ? 'rec' : c.k === 'war' ? 'gue' : c.k === 'tech' ? 'tec' : 'otr';
     did[k] = (did[k] || 0) + 1;
+    const m = typeof state !== 'undefined' && state && state.mt; if (k === 'mov' && m && !m.o1) { m.o1 = 1; ev('ord1', { s: Math.round((m.ms || 0) / 1000) }); } // segundos hasta la primera marcha
   }
   function snap(st) {
     try {
@@ -4807,7 +4842,7 @@ const METR = (() => {
   }
   const DAYS = [2, 3, 5, 7, 10, 15, 20, 30, 50, 75, 100, 150, 200, 300];
   let gid = null, visMs = 0, lastT = Date.now(), pingAt = Date.now();
-  const gameInfo = st => { const o = st.opt || {}; return { f: st.player, mode: o.mode || 'single', sp: o.sp || 'real', pace: o.pace || null, size: typeof NL !== 'undefined' ? NL : null, realms: o.realms || null, diff: o.dif || null, turns: o.turns ? 1 : 0, world: (typeof layoutOf === 'function' && st.seed != null) ? layoutOf(st.seed) : null, tut: st.tut ? 1 : 0, obj: st.obj ? 1 : 0, fog: o.fog ? 1 : 0, esc: o.esc ? 1 : 0, reto: o.reto || null }; };
+  const gameInfo = st => { const o = st.opt || {}; return { f: st.player, mode: o.mode || 'single', sp: o.sp || 'real', pace: o.pace || null, size: typeof NL !== 'undefined' ? NL : null, realms: o.realms || null, diff: o.dif || null, turns: o.turns ? 1 : 0, world: (typeof layoutOf === 'function' && st.seed != null) ? layoutOf(st.seed) : null, tut: st.tut ? 1 : 0, obj: st.obj ? 1 : 0, fog: o.fog ? 1 : 0, esc: o.esc ? 1 : 0, quick: o.quick ? 1 : 0, reto: o.reto || null }; };
   function watch() {
     const now = Date.now(), dt = now - lastT; lastT = now;
     const vis = document.visibilityState !== 'hidden'; if (vis) visMs += dt;
@@ -4826,7 +4861,7 @@ const METR = (() => {
       if (typeof owned === 'function' && st.factions[st.player].alive) {
         const mine = owned(st.player), n = mine.length, c = mine.filter(p => p.city || p.capital).length;
         if (m.n0 == null) m.n0 = n;
-        if (n > (m.n0 || 0) && !m.c1) { m.c1 = 1; ev('conq1', { gm, d: day }); }
+        if (n > (m.n0 || 0) && !m.c1) { m.c1 = 1; ev('conq1', { gm, d: day, s: Math.round((m.ms || 0) / 1000) }); }
         if (c > (m.c || c) && c >= 2) ev('city', { n: c, d: day });
         if (c < (m.c || 0)) ev('city_lost', { n: c, d: day });
         m.c = c; if (n > (m.nx || 0)) m.nx = n;
@@ -8435,7 +8470,7 @@ function renderOver(k, s, lw, lod, isc, pol) {
     if (form) drawFormation(a, x, y, k, sel, mine, fighting, now); else drawChip(a, x, y, k, sel, mine, fighting, now);
   }
   drawFx(k, 1);
-  drawOrders(k);
+  drawOrders(k); drawTutMark(k, now);
   if (lasso && lasso.pts.length > 1) { // lazo de selección
     ctx.beginPath(); lasso.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath();
     ctx.fillStyle = 'rgba(241,199,91,0.12)'; ctx.fill(); ctx.setLineDash([6 / k, 4 / k]); ctx.lineDashOffset = -now * 20 / k; ctx.lineWidth = 2 / k; ctx.strokeStyle = '#f1c75b'; ctx.stroke(); ctx.setLineDash([]);
@@ -8528,6 +8563,15 @@ function drawSharedWalls(k, vx0, vy0, vx1, vy1) {
     for (const o of walls) for (let i = 0; i < o.R.length; i += towerEvery) { const [x, y] = o.R[i], r = w * 0.8; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.lineWidth = Math.max(0.6, w * 0.3); c.stroke(); c.beginPath(); c.arc(x, y, r * 0.35, 0, 7); c.fillStyle = '#2e2010'; c.fill(); c.fillStyle = 'rgba(232,220,190,0.85)'; }
   }
   c.restore();
+}
+// la aldea de la primera misión: anillo que late y flecha que baja
+function drawTutMark(k, now) {
+  if (tutConq() !== '') return;
+  const p = P(state.tut.target), w = (1 + Math.sin(now * 5)) / 2, r = (26 + 7 * w) / k, y = p.y - (44 + 9 * w) / k, z = 11 / k;
+  ctx.save(); ctx.lineWidth = 7 / k; ctx.strokeStyle = 'rgba(30,18,6,0.55)'; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.stroke();
+  ctx.lineWidth = 3.5 / k; ctx.strokeStyle = '#ffd86b'; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(p.x, y + z); ctx.lineTo(p.x - z, y - z * 0.5); ctx.lineTo(p.x - z * 0.4, y - z * 0.5); ctx.lineTo(p.x - z * 0.4, y - z * 1.8); ctx.lineTo(p.x + z * 0.4, y - z * 1.8); ctx.lineTo(p.x + z * 0.4, y - z * 0.5); ctx.lineTo(p.x + z, y - z * 0.5); ctx.closePath();
+  ctx.lineWidth = 3 / k; ctx.strokeStyle = 'rgba(30,18,6,0.8)'; ctx.stroke(); ctx.fillStyle = '#ffd86b'; ctx.fill(); ctx.restore();
 }
 function drawOrders(k) {
   for (const a of state.armies) {
@@ -9587,6 +9631,8 @@ function clickAt(wx, wy, a, shift = false) {
     if (dest < 0 || dest === null) { selArmy = -1; renderPanel(); return; }
     sendTo(mineSel, dest, shift || chainMode); return;
   }
+  // primera misión: tocar la aldea alcanza, aunque no haya ejército elegido
+  if (tutConq() === '' && (a && a.at !== null ? a.at : id) === state.tut.target) { const b = tutArmy(P(state.tut.target)); if (b) { sendTo(b, state.tut.target); return; } }
   if (a) { selProv = a.at !== null ? a.at : a.to; selArmy = -1; }
   else selProv = id;
   tintDirty = true; renderPanel();
@@ -9620,7 +9666,7 @@ function sendTo(army, dest, chain = false) {
   pendingWar = null;
   if (!cmd({ k: 'move', a: army.id, dest })) toast(`${_t("No hay camino hacia ")}${q.name}${noPathWhy(army, dest) || _t(': hay provincias en paz o defendidas en medio')}.`, 'bad');
   else if (army.at !== null && !army.path.length) toast(`${_t("El ejército ya está en ")}${q.name}.`);
-  else { toast(`${_t("En marcha hacia ")}${q.name}${_t(" · llega en ")}${fmtH(etaOf(army))}`, 'me'); SND.play(q.sea || q.owner === state.player ? 'march' : 'attack'); selArmy = -1; selGroup = []; previewPath = null; }
+  else { tip.hidden = true; toast(`${_t("En marcha hacia ")}${q.name}${_t(" · llega en ")}${fmtH(etaOf(army))}`, 'me'); SND.play(q.sea || q.owner === state.player ? 'march' : 'attack'); selArmy = -1; selGroup = []; previewPath = null; }
   previewDest = -2; renderPanel();
 }
 // clic derecho con un ejército tuyo elegido: marchar hacia ahí (2D y 3D)
@@ -9658,7 +9704,8 @@ window.addEventListener('keydown', e => {
 const tutCap = () => owned(state.player).find(p => p.capital) || owned(state.player)[0];
 // orden (Emiliano 2026-12-20, que los jugadores vuelvan): primero la conquista con el ejército que ya tienes, para que haya acción en los primeros minutos
 const TUT = [
-  { k: 'conq', t: () => state.tut.target >= 0 ? `${_t("Conquista ")}${P(state.tut.target).name}` : _t('Conquista una aldea'), h: () => _t('Pulsa Mostrar: se elige el ejército más cercano que puede ganar. Haz clic en la aldea para marchar, vence a su guarnición y espera a que termine el asedio.'), rw: { oro: 100, madera: 60, piedra: 40 } },
+  { k: 'conq', t: () => state.tut.target >= 0 ? `${_t("Conquista ")}${P(state.tut.target).name}` : _t('Conquista una aldea'), s: () => { const n = state.tut.target >= 0 ? P(state.tut.target).name : ''; return { va: `${_t('En camino a ')}${n}…`, pelea: `${_t('Conquistando ')}${n}…` }[tutConq()] || `${_t('Toca ')}${n}${_t(' en el mapa')}`; },
+    h: () => { const c = tutConq(); return c === 'pelea' ? _t('Tu ejército ya está en la aldea. Cuando venza a la guarnición y termine el asedio, será tuya.') : c === 'va' ? (spTurns() ? _t('Tu ejército va en camino. Pulsa «Terminar turno» para que pase el tiempo.') : _t('Tu ejército va en camino. El reloj corre más rápido hasta que la conquistes.')) : _t('Toca la aldea que brilla en el mapa: tu ejército marchará hacia ella.'); }, rw: { oro: 100, madera: 60, piedra: 40 } },
   { k: 'rec', t: () => _t('Recluta tus primeras tropas'), h: () => _t('En el panel de tu capital elige una tropa en la fila Tropas (en el celular, pestaña Reclutar). Las tropas tardan unas horas en salir.'), rw: { oro: 60, madera: 40 } },
   { k: 'split', t: () => _t('Divide tu ejército'), h: () => _t('Selecciona el ejército de tu capital y pulsa Dividir: una mitad defiende y la otra puede salir a conquistar.'), rw: { grano: 40, hierro: 40 } },
   { k: 'build', t: () => (tutCap() || {}).b?.mercado ? _t('Mejora tu mercado') : _t('Construye un mercado'), h: () => _t('En tu capital elige Mercado en la fila Obras: +3 de oro cada 6 h por nivel. Los mercados solo van en ciudades.'), rw: { oro: 150, madera: 100 } },
@@ -9679,29 +9726,43 @@ function tutCheck() {
   const me = state.player; T.did = T.did || {}; T.i = T.i || 0;
   if (T.target == null || (T.target >= 0 && P(T.target).owner !== 'neutral' && P(T.target).owner !== me)) T.target = tutTarget(me);
   if (T.target < 0 || P(T.target).owner === me) T.did.conq = 1;
+  // hasta la primera conquista el reloj se apura solo (una vez): si el jugador cambia la velocidad, manda la suya
+  if (!T.fast && !spTurns() && state.speed === 4 && tutConq()) { T.fast = 1; state.speed = 12; }
+  let show = false;
   while (T.i < TUT.length && T.did[TUT[T.i].k]) {
     const st = TUT[T.i], res = state.factions[me].res; for (const k in st.rw) res[k] += st.rw[k];
     toast(`${_t("Misión cumplida: ")}${st.t()}. ${rwTxt(st.rw)}.`, 'good'); T.i++;
+    if (st.k === 'conq') { if (T.fast === 1 && state.speed === 12) state.speed = 4; T.fast = 2; show = true; }
   }
   if (T.i >= TUT.length) { T.done = true; addLog(_t('Tutorial completado. Los otros reinos vuelven a reclutar.'), 'me'); toast(_t('Tutorial completado. Los otros reinos vuelven a reclutar.')); SND.play('turn'); renderLog(); }
   else if (!T.free && !tutHold()) { T.free = 1; addLog(`${_t("Pasó el día ")}${TUT_DAYS}${_t(": los otros reinos vuelven a reclutar.")}`, 'bad'); renderLog(); }
+  // tras la primera conquista se muestra sola la misión siguiente, si el jugador no estaba mirando otra cosa
+  if (show && !T.done && T.i === 1 && selArmy < 0 && !tab && (selProv < 0 || selProv === T.target)) tutGo(true);
 }
-function tutGo() {
+const isPhone = () => matchMedia('(max-width:760px),(max-height:520px)').matches;
+function setSelMin(on) { document.body.classList.toggle('selmin', on); const b = document.getElementById('selMin'); if (b) b.textContent = on ? _t('▴ Desplegar') : _t('▾ Plegar'); }
+function tutGo(quiet) {
   const T = state.tut, st = TUT[T.i], me = state.player, cap = tutCap(); if (!st || !cap) return;
   selGroup = []; pendingWar = null;
+  if (isPhone()) setSelMin(st.k === 'conq'); // en el celular el panel tapa la aldea que hay que tocar
   if (st.k === 'rec' || st.k === 'build') { selProv = cap.id; selArmy = -1; cityTab = st.k; centerOn(cap.x, cap.y); }
   else if (st.k === 'split') { const a = state.armies.filter(x => x.f === me && x.at !== null).sort((x, y) => (y.at === cap.id) - (x.at === cap.id) || count(y.u) - count(x.u))[0]; if (a) { selArmy = a.id; selProv = -1; centerOn(P(a.at).x, P(a.at).y); } }
   else if (st.k === 'tech') { tab = 'investigacion'; }
   else if (st.k === 'obj') { T.did.obj = 1; if (state.obj && state.obj[me]) objOpenModal(); else tab = 'ranking'; tutCheck(); }
-  else if (st.k === 'conq' && T.target >= 0) { const t = P(T.target), d = x => Math.hypot(P(x.at).x - t.x, P(x.at).y - t.y); const gar = defInfo(t, me).gar, ap = x => power(x.u, null, 'atk', me, false) * (0.4 + 0.6 * (x.mor ?? 1)), all = state.armies.filter(x => x.f === me && x.at !== null && count(x.u) >= 1); const a = all.filter(x => ap(x) >= gar * 1.1).sort((x, y) => d(x) - d(y))[0] || all.sort((x, y) => ap(y) - ap(x))[0]; /* el más cercano que pueda ganar */ if (a) { selArmy = a.id; selProv = -1; } centerOn(t.x, t.y); }
-  SND.play('click'); renderPanel();
+  else if (st.k === 'conq' && T.target >= 0) { // el ejército elegido y la aldea, los dos a la vista
+    const t = P(T.target), a = tutConq() ? null : tutArmy(t); selProv = -1; selArmy = a ? a.id : -1;
+    if (a) { const o = P(a.at), dx = WRAP ? wdx(t.x - o.x) : t.x - o.x; centerOn(o.x + dx / 2, (o.y + t.y) / 2); } else centerOn(t.x, t.y);
+  }
+  if (!quiet) SND.play('click'); renderPanel();
 }
 function tutRender() {
   const el = document.getElementById('tut'), T = state && state.tut; if (!el) return;
   const on = !!(playing && T && !T.done && !NET && !(state.capWait && state.capWait.length)); el.hidden = !on; if (!on) return;
   tutCheck(); if (T.done) { el.hidden = true; return; }
   const st = TUT[T.i];
-  const html = `<div class="tuth"><b>Tutorial · ${T.i + 1}/${TUT.length}</b><span class="tutdots">${TUT.map((x, i) => `<i class="${i < T.i ? 'ok' : i === T.i ? 'cur' : ''}"></i>`).join('')}</span><button class="tutmin" data-tut="min" title="${T.min ? _t('Desplegar') : _t('Plegar')}">${T.min ? '▸' : '▾'}</button><button class="tutx" data-tut="ask" title="Saltar el tutorial">✕</button></div>
+  // celular: una barra de un renglón; al tocarla se abre la tarjeta completa
+  const bar = isPhone() && !T.open && !T.ask; el.classList.toggle('bar', bar);
+  const html = bar ? `<b class="tutn">${T.i + 1}/${TUT.length}</b><button class="tuts" data-tut="open">${esc(st.s ? st.s() : st.t())}</button><button class="btn" data-tut="go">${_t('Mostrar')}</button>` : `<div class="tuth"><b>Tutorial · ${T.i + 1}/${TUT.length}</b><span class="tutdots">${TUT.map((x, i) => `<i class="${i < T.i ? 'ok' : i === T.i ? 'cur' : ''}"></i>`).join('')}</span><button class="tutmin" data-tut="min" title="${T.min ? _t('Desplegar') : _t('Plegar')}">${T.min ? '▸' : '▾'}</button><button class="tutx" data-tut="ask" title="Saltar el tutorial">✕</button></div>
     <div class="tutt">${esc(st.t())}</div>${T.min ? '' : T.ask ? `${_t("<p>¿Saltar el tutorial? Los otros reinos empiezan a reclutar ya.</p><div class=\"tutf\"><button class=\"btn\" data-tut=\"skip\">Saltar</button><button class=\"ghost\" data-tut=\"stay\">Seguir</button></div>")}`
     : `<p>${st.h()}${_t("</p><div class=\"tutf\"><small>Premio: ")}${Object.keys(st.rw).map(k => `${ico(k)}${st.rw[k]}`).join(' ')}${_t("</small><button class=\"btn\" data-tut=\"go\">Mostrar</button></div>")}${tutHold() ? `${_t("<small class=\"tutnote\">Los otros reinos no reclutan hasta que termines (o hasta el día ")}${TUT_DAYS}).</small>` : ''}`}`;
   if (el.__h !== html) { el.__h = html; el.innerHTML = html; }
@@ -9872,9 +9933,10 @@ function tipsCheck() {
 document.getElementById('tut').addEventListener('click', e => {
   const b = e.target.closest('[data-tut]'), T = state.tut; if (!b || !T) return;
   const a = b.dataset.tut;
-  if (a === 'go') tutGo();
-  else if (a === 'min') T.min = !T.min;
-  else if (a === 'ask') { T.ask = !T.ask; T.min = false; }
+  if (a === 'go') { T.open = false; tutGo(); }
+  else if (a === 'open') { T.open = true; T.min = false; }
+  else if (a === 'min') { if (isPhone()) T.open = false; else T.min = !T.min; }
+  else if (a === 'ask') { T.ask = !T.ask; T.min = false; T.open = false; }
   else if (a === 'stay') T.ask = false;
   else if (a === 'skip') { T.done = T.skipped = true; addLog(_t('Tutorial omitido.'), 'me'); renderLog(); }
   tutRender(); renderBar();
@@ -9953,6 +10015,7 @@ function spBar() {
   b.hidden = false; const busy = state.turnEnd != null;
   const t = busy ? `${_t("Pasando el tiempo… ")}${Math.max(0, Math.ceil(state.turnEnd - state.time))} h` : `${_t("Terminar turno ")}${state.turnNo || 1}`;
   if (b.textContent !== t) b.textContent = t; b.disabled = busy || !!state.over;
+  b.classList.toggle('tutpulse', !busy && !state.over && (state.turnNo || 1) <= 2 && tutConq() !== ''); // los dos primeros turnos el botón titila (con tutorial, después de dar la orden)
   b.title = busy ? _t('El turno se está resolviendo') : `${_t("Pasan ")}${state.opt.turnH || 6}${_t(" horas (1 turno) y el reloj se vuelve a pausar (Enter)")}`;
 }
 function setSpeed(s) { if (spTurns()) { toast(_t('Partida por turnos: el reloj avanza al pulsar «Terminar turno».'), 'bad'); return; } if (NET && NET.speedOk && !NET.speedOk()) { toast(NET.role === 'turns' ? _t('En las partidas por turnos el reloj avanza al cerrar cada turno.') : _t('Solo el anfitrión controla la velocidad.'), 'bad'); return; } if (NET && state.capWait && state.capWait.length) { toast(_t('Esperando a que todos elijan su capital.'), 'bad'); return; } if (s) state.lastSpeed = s; state.speed = s; renderBar(); }
@@ -10799,6 +10862,7 @@ function showStart() {
     inMP && ['mpBackBtn', _t('Volver a la partida'), _t('Tu partida multijugador sigue en curso')],
     saved && ['contBtn', _t('Continuar'), `${fName(saved.player)} · ${clockStr(saved.time)}`],
     // Escaramuza y Multijugador se eligen dentro de Nueva partida (Emiliano 2026-12-21); el Desafío del día queda también acá
+    !saved && !inMP && isNewbie() && !(window.ONLINE && window.ONLINE.user) && ['playBtn', _t('Jugar ya'), _t('Una partida corta y guiada, sin elegir nada'), 1],
     ['startBtn', _t('Nueva partida'), _t('Campaña, escaramuza, desafío del día o multijugador'), 1],
     ['retoBtn', _t('Desafío del día'), _t('El mismo mapa para todos, ranking del día y créditos por racha'), 1],
     window.ONLINE && ['rankBtn', _t('Ranking'), _t('Los mejores jugadores de Valdmora'), 1],
@@ -10820,7 +10884,7 @@ function showStart() {
   <div class="card mainmenu" id="mainMenu">
     <div class="mmhead"><h1>${MI.logo ? `<img class="mmlogo" src="${MI.logo}" alt="Valdmora" draggable="false">` : `<span class="mml1">Valdmora<svg class="mmcrown"><use href="#i-crown"/></svg></span>`}</h1></div>
     <section class="mmplay">${inMP ? mmHero('mpBackBtn', state.player, _t('Volver a la partida'), `${fName(state.player)}${_t(" · multijugador")}`, window.MP && window.MP.canQuit && window.MP.canQuit() ? _t('Abandonar la partida') : '') : saved ? mmHero('contBtn', saved.player, _t('Continuar'), `${fName(saved.player)} · ${saved.opt && saved.opt.sp === 'turns' ? _t('por turnos · ') : ''}${clockStr(saved.time)}`, _t('Abandonar y borrar esta partida')) : ''}
-    <nav class="mmlist">${items.filter(it => ['startBtn', 'retoBtn', 'loginBtn'].includes(it[0])).map(it => `<button class="mmbtn${!saved && !inMP && it[0] === 'startBtn' ? ' prime' : ''}" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b>${it[3] ? '<span class="mmchev">›</span>' : ''}</button>`).join('')}</nav></section>
+    <nav class="mmlist">${items.filter(it => ['playBtn', 'startBtn', 'retoBtn', 'loginBtn'].includes(it[0])).map((it, i) => `<button class="mmbtn${!saved && !inMP && !i ? ' prime' : ''}" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b>${it[3] ? '<span class="mmchev">›</span>' : ''}</button>`).join('')}</nav></section>
     <div id="mmGames" class="mmgames" hidden></div>
     <nav class="mmmeta">${MM_META.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mmtab" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}">${MI['ic-' + id.slice(0, -3)] ? `<img class="mmicon" src="${MI['ic-' + id.slice(0, -3)]}" alt="" draggable="false">` : `<svg><use href="#${ic}"/></svg>`}<b>${esc(l)}</b></button>`).join('')}</nav>
     <nav class="mmsys">${MM_SYS.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mini" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}<span class="mmadm" hidden><button class="mmbtn mini" id="admBtn" title="${_t('Herramientas de administración')}"><svg><use href="#i-lock"/></svg><b>Admin</b></button><span class="mmadmlist" hidden>${items.filter(it => MM_ADMIN.includes(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</span></span>${langPicker('mmlang')}</nav>
@@ -10880,6 +10944,7 @@ function showStart() {
     if (saved.seed !== WSEED) rebuildWorld(saved.seed, go); else go();
   });
   // cada partida nueva arranca en un mapa nuevo (si este mapa ya se usó, se genera otro)
+  on('playBtn', quickStart);
   on('startBtn', () => { if (playing && !NET && state && !state.over) { state.speed = 0; save(); if (window.ONLINE && window.ONLINE.saveNow) window.ONLINE.saveNow(state); } showNewGame(); }); // el mapa se genera recién al empezar (Emiliano 2026-12-06)
   on('retoBtn', () => showReto());
   on('cfgBtn', showConfig);
@@ -11485,9 +11550,18 @@ function showCapPick(pick, onChoose) {
     playing = true; const cap = owned(pick).find(p => p.capital);
     selProv = cap.id; selArmy = -1; tab = ''; tintDirty = true; lastLogLen = -1; updateFog(true);
     camHome();
-    tutAsk(() => { state.speed = spTurns() ? 0 : startSpeed(); ov.hidden = true; renderAll(); if (state.speed === 4) toast(_t('El reloj corre a ×4 para empezar con acción. Espacio pausa; ▶ va más lento.')); if (state.opt && state.opt.esc) { addLog(`${_t("Escaramuza: dura ")}${ESC_DAY}${_t(" días. Al final gana el reino con más prestigio; cada capital enemiga que tengas suma +")}${ESC_CAP}.`, 'me'); renderLog(); } });
+    tutAsk(beginGame);
     renderAll();
   }));
+}
+// arranca el reloj y, con tutorial, deja elegido el ejército de la primera conquista
+function beginGame() {
+  const ov = document.getElementById('overlay');
+  markPlayed(); ov.classList.remove('ovmenu'); state.speed = spTurns() ? 0 : startSpeed(); ov.hidden = true;
+  if (state.tut) { tutCheck(); tutGo(true); }
+  renderAll();
+  if (spTurns()) toast(_t('El tiempo pasa cuando pulsas «Terminar turno».'));
+  if (!state.tut && state.speed === 4) toast(_t('El reloj corre a ×4 para empezar con acción. Espacio pausa; ▶ va más lento.')); if (state.opt && state.opt.esc) { addLog(`${_t("Escaramuza: dura ")}${ESC_DAY}${_t(" días. Al final gana el reino con más prestigio; cada capital enemiga que tengas suma +")}${ESC_CAP}.`, 'me'); renderLog(); }
 }
 // justo después de elegir la capital: ¿hacer el tutorial? (con "no volver a mostrar", guardado en este navegador)
 const TUT_NEVER = 'vm_tut_never';
@@ -11612,7 +11686,7 @@ function start(data) {
   const loading = document.getElementById('loading');
   setTimeout(() => {
     const hotSt = data && data.state && data.state.v === 5 && data.state.seed ? data.state : null, sv = hotSt || load();
-    resetWorld(sv ? sv.seed : newSeed());
+    resetWorld(sv ? sv.seed : isNewbie() ? quickSeed() : newSeed());
     const fontsReady = document.fonts ? Promise.race([Promise.all([document.fonts.load('15px "IM Fell English SC"'), document.fonts.load('italic 15px "IM Fell English"'), document.fonts.load('700 12px "Alegreya Sans"')]), new Promise(r => setTimeout(r, 2500))]) : Promise.resolve();
     fontsReady.catch(() => { }).then(() => {
       buildArt(); resize(); loading.hidden = true;
