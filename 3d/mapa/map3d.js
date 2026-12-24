@@ -8,7 +8,7 @@
   const K = S / 3;                     // escala para que el ruido tenga el mismo tamaño que antes
   const HS = 1.35;                     // escala vertical
   let GRND = null;   // altura del suelo en coordenadas del mundo (para que la cámara no se meta bajo tierra)
-  let RMASK = null, OCC = null, WALLC = [], FREEC = new Map(), BMID = [], ocean = null, atmo = null, world = null, PAR = { tex: null, k: 0, cv: null }, RIV = [], veg = [], NX, NY, SC, renderer, scene, cam, sun, hemi, terrain, terrMat, water, waterMat, sky, groups = [], labels = [], polit = false, t0 = performance.now();
+  let RMASK = null, CITYD = [], OCC = null, WALLC = [], FREEC = new Map(), BMID = [], ocean = null, atmo = null, world = null, PAR = { tex: null, k: 0, cv: null }, RIV = [], veg = [], NX, NY, SC, renderer, scene, cam, sun, hemi, terrain, terrMat, water, waterMat, sky, groups = [], labels = [], polit = false, t0 = performance.now();
   const sunDir = new THREE.Vector3(0.5, 0.8, 0.3);
   const view = { tx: 0, tz: 0, dist: 120, yaw: 0.35, pitch: 0.95 };
   // dentro del juego (iframe con ?embed): la ventana del juego, que tiene la partida en vivo
@@ -161,6 +161,10 @@
             vec3 sandC = mix(vec3(0.70,0.64,0.47), vec3(0.80,0.74,0.56), n2);
             sandC = mix(sandC*0.72, sandC, smoothstep(0.15,0.55,y));
             col = mix(col, sandC, sand*(1.-rk));
+            // orillas del río: barro húmedo y canto rodado, el agua queda metida en su cauce
+            float bank = smoothstep(0.05, 0.75, vX4.w + (n2-.5)*0.35);
+            vec3 mud = mix(vec3(0.22,0.19,0.13), vec3(0.34,0.30,0.22), n3) * (0.8 + 0.4*smoothstep(0.6,0.8,vnz(p*6.)));
+            col = mix(col, mud, bank*0.85*(1.-rk*0.5));
             col = mix(col, mix(vec3(0.45,0.44,0.33), vec3(0.18,0.24,0.24), smoothstep(-0.3,-5.,y)), smoothstep(0.1,-0.2,y));
             // nieve: arriba, en caras poco empinadas, con borde irregular
             float sl = 3.6 + (n1-.5)*0.8 - nw.z*0.25;
@@ -445,10 +449,14 @@
       for (let i = 0; i < N; i++) if (idg[i] >= 0) H[i] = Math.max(0.12, H[i]); }
     { const H2 = blur(H, 2); for (let i = 0; i < N; i++) { const k = idg[i] >= 0 ? 0.6 : 0.6; H[i] = mix(H[i], H2[i], k); } }
     // ríos: los mismos cauces que el mapa 2D, tallados en el relieve
-    RIV = rivers3D(); const rmask = RMASK = new Float32Array(N); OCC = new Uint8Array(N); FREEC.clear();
-    for (const pts of RIV) pts.forEach(([x, y], k) => { const t = k / pts.length, w = 0.9 + 1.6 * t, r = Math.ceil(w + 1);
+    RIV = rivers3D(); const rmask = RMASK = new Float32Array(N), RBANK = new Float32Array(N); OCC = new Uint8Array(N); FREEC.clear();
+    for (const pts of RIV) pts.forEach(([x, y], k) => { const t = k / pts.length, w = 0.9 + 1.6 * t, r = Math.ceil(w + 2);
       for (let yy = Math.floor(y) - r; yy <= Math.ceil(y) + r; yy++) for (let xx = Math.floor(x) - r; xx <= Math.ceil(x) + r; xx++) { if (xx < 1 || yy < 1 || xx >= NX - 1 || yy >= NY - 1) continue; const i = yy * NX + xx; if (idg[i] < 0) continue;
-        const d = Math.hypot(xx - x, yy - y); if (d > w + 1) continue; const f = d < w ? 1 : 1 - (d - w); rmask[i] = Math.max(rmask[i], f); } });
+        const d = Math.hypot(xx - x, yy - y); if (d < w + 2) RBANK[i] = Math.max(RBANK[i], Math.min(1, 1 - (d - w - 0.2) / 1.8)); if (d > w + 1) continue; const f = d < w ? 1 : 1 - (d - w); rmask[i] = Math.max(rmask[i], f); } });
+    // dentro de las ciudades el río va bajo tierra (canal): ahí no se talla el cauce, las casas y la muralla siguen sin huecos
+    CITYD = state.provs.filter(p => !p.sea && (p.capital || p.city)).map(p => [p.x * RS / S, p.y * RS / S, (p.capital ? 4.4 : 2.9) * 1.15 / SC * 0.85]);
+    const inCityD = (x, y) => CITYD.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r);
+    for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) { const i = y * NX + x; if (rmask[i] > 0 && idg[i] >= 0 && H[i] * HS > 0.1 && inCityD(x, y)) { rmask[i] = 0; RBANK[i] = 0; } }
     { const lo = blur(H, 2); for (let i = 0; i < N; i++) if (rmask[i] > 0) H[i] = Math.max(0.14, mix(H[i], Math.min(H[i], lo[i]) - 0.2, rmask[i])); }
     // explanadas: el terreno de cada ciudad (y de cada edificio de provincia) se nivela suavemente para que nada quede enterrado ni flotando
     for (const p of state.provs) { if (p.sea) continue;
@@ -473,7 +481,7 @@
     for (let i = 0; i < N; i++) { const land = idg[i] >= 0;
       aW[i * 4] = land ? frs[i] : 0; aW[i * 4 + 1] = land ? mtnW[i] : 0; aW[i * 4 + 2] = land ? ash[i] : 0;
       aW[i * 4 + 3] = land ? Math.min(1, Math.max(0, 1 - dl[i] / 1.7) * (1 - mtn[i]) + cst[i] * 0.15) : 0;
-      aX[i * 4] = AO[i]; aX[i * 4 + 1] = land ? hil[i] : 0; }
+      aX[i * 4] = AO[i]; aX[i * 4 + 1] = land ? hil[i] : 0; aX[i * 4 + 3] = land ? RBANK[i] : 0; }
     geo.setAttribute('aW', new THREE.BufferAttribute(aW, 4)); geo.setAttribute('aX', new THREE.BufferAttribute(aX, 4)); geo.setAttribute('aP', new THREE.BufferAttribute(aP, 4));
     geo.userData = { idg, H };
     terrMat = makeTerrainMat();
@@ -579,26 +587,36 @@
     // agua pintada por Gemini (Emiliano 2026-12-23: «que se note que es agua en serio»): textura sin costuras que corre a lo largo del cauce
     const RAGUA = window.TEXB && TEXB.agua_rio ? (() => { const t = new THREE.TextureLoader().load(TEXB.agua_rio); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.42, 0.42); t.anisotropy = 8; return t; })() : null;
     const hMx = (sx, sy) => Math.max(hAt(sx, sy), hAt(Math.floor(sx), Math.floor(sy)), hAt(Math.ceil(sx), Math.floor(sy)), hAt(Math.floor(sx), Math.ceil(sy)), hAt(Math.ceil(sx), Math.ceil(sy)));   // el punto más alto de la celda: la cinta nunca queda bajo el terreno
-    const rmat = new THREE.MeshStandardMaterial({ map: RAGUA || rtex, vertexColors: true, color: 0xffffff, emissive: RAGUA ? 0x04141a : 0x0b2a36, roughness: RAGUA ? 0.32 : 0.3, metalness: 0.0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    const rmat = new THREE.MeshStandardMaterial({ map: RAGUA || rtex, vertexColors: true, color: 0xffffff, emissive: RAGUA ? 0x000000 : 0x0b2a36, roughness: RAGUA ? 0.42 : 0.3, transparent: !!RAGUA, depthWrite: !RAGUA, metalness: 0.0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     if (RAGUA) rmat.onBeforeCompile = sh => {   // color del vértice: r = espuma de orilla, g = hondura (el centro más oscuro)
       sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `float lum = dot(diffuseColor.rgb, vec3(0.333));
-        diffuseColor.rgb = clamp((diffuseColor.rgb - lum) * 1.35 + (lum - 0.42) * 1.5 + 0.42, 0.0, 1.0) * vec3(0.62, 0.8, 0.86) * mix(1.0, 0.62, vColor.g);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.9, 0.88), clamp(vColor.r * (0.2 + lum * 1.4), 0.0, 1.0));`); };
+        diffuseColor.rgb = mix(vec3(0.05, 0.17, 0.21), vec3(0.19, 0.36, 0.38), smoothstep(0.25, 0.85, lum)) * mix(1.0, 0.7, vColor.g);   // mismos tonos que el mar (Emiliano 2026-12-24: «se ve raro los ríos»)
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.26, 0.29, 0.24), clamp(vColor.r * (0.3 + lum), 0.0, 1.0));   // orilla: agua baja turbia, no espuma blanca
+        diffuseColor.a *= vColor.b;`); };
     rmat.userData.flow = true; window.__rtex = RAGUA || rtex;
-    const RIVD = [];   // cauces guardados para los canales bajo las ciudades
+    const RIVD = [], BURP = [];   // cauces guardados para los canales bajo las ciudades
     for (const pts1 of RIV) { let pts0 = pts1.slice(); while (pts0.length > 3 && hAt(...pts0[pts0.length - 2]) < 0.07) pts0.pop();   // hasta entrar al mar: la boca queda bajo el agua del mar
       let pts = pts0; for (let it = 0; it < 3; it++) { const q2 = [pts[0]]; for (let k = 0; k < pts.length - 1; k++) { const [a, b] = [pts[k], pts[k + 1]]; q2.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } q2.push(pts[pts.length - 1]); pts = q2; }
       const NP = pts.length, T = pts.map((_, k) => { const a = pts[Math.max(0, k - 2)], b = pts[Math.min(NP - 1, k + 2)]; let tx = b[0] - a[0], ty = b[1] - a[1]; const l = Math.hypot(tx, ty) || 1; return [tx / l, ty / l]; });
       const Wd = pts.map((_, k) => { let w = (0.9 + 1.6 * k / NP) * 0.7; for (const dk of [3, 6]) { const a = Math.max(0, k - dk), b = Math.min(NP - 1, k + dk); const ang = Math.acos(Math.max(-1, Math.min(1, T[a][0] * T[b][0] + T[a][1] * T[b][1]))); let len = 0; for (let q = a; q < b; q++) len += Math.hypot(pts[q + 1][0] - pts[q][0], pts[q + 1][1] - pts[q][1]); if (ang > 0.01) w = Math.min(w, len / ang * 0.8); } return Math.max(0.25, w); });
       for (let it = 0; it < 4; it++) for (let k = 1; k < NP - 1; k++) Wd[k] = Math.min(Wd[k], (Wd[k - 1] + Wd[k] + Wd[k + 1]) / 3 + 0.02);
+      for (let k = 0; k < NP; k++) Wd[k] *= 0.86 + 0.28 * vn(pts[k][0] * 0.35 + 7.3, pts[k][1] * 0.35);   // el cauce se ensancha y se angosta
       const HR = pts.map(([x, y], k) => { const [tx, ty] = T[k], w = Wd[k]; return Math.max(0.07, hMx(x, y), hMx(x - ty * w * 0.3, y + tx * w * 0.3), hMx(x + ty * w * 0.3, y - tx * w * 0.3)) + 0.03; });
+      { const inC = pts.map(([x, y]) => CITYD.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r) && hAt(x, y) > 0.1);
+        for (let k = 0; k < NP; k++) if (inC[k]) { let a = k, b = k; while (a >= 0 && inC[a]) a--; while (b < NP && inC[b]) b++; HR[k] = a >= 0 && b < NP ? Math.min(HR[a], HR[b]) : a >= 0 ? HR[a] : b < NP ? HR[b] : HR[k]; } }
       const HC = HR.map((h, k) => { let a = 0, n = 0; for (let q = Math.max(0, k - 4); q <= Math.min(NP - 1, k + 4); q++) { a += HR[q]; n++; } return Math.max(a / n, h - 0.02); });   // sin escalones a lo largo
-      const pos = [], idx = [], col = [], uvs = [], AC = [-1, -0.55, 0, 0.55, 1]; let along = 0;
+      // la boca se abre y entra en el mar desvaneciéndose (antes terminaba en un corte recto sobre la playa)
+      const NR = NP; if (pts1.length > pts0.length || hAt(...pts[NP - 1]) < 0.1) { const [tx, ty] = T[NP - 1], [lx, ly] = pts[NP - 1]; for (let q = 1; q <= 3; q++) { const d = q * 0.4; pts.push([lx + tx * d, ly + ty * d]); T.push([tx, ty]); Wd.push(Wd[NP - 1] * (1 + q * 0.08)); HR.push(HR[NP - 1]); HC.push(HC[NP - 1]); } }
+      const NA = pts.length, mouth = NA > NR;
+      const pos = [], idx = [], col = [], uvs = [], AC = [-1, -0.8, 0, 0.8, 1]; let along = 0; const prevS = AC.map(() => null);
       pts.forEach(([x, y], k) => { const [tx, ty] = T[k], w = Wd[k] * Math.min(1, 0.35 + k / 6); if (k) along += Math.hypot(x - pts[k - 1][0], y - pts[k - 1][1]) * SC;
         const hc = HC[k];   // agua plana de orilla a orilla: la barranca la recorta con una línea limpia
-        for (const sg of AC) { const px = x - ty * w * sg, py = y + tx * w * sg;
+        const fade = Math.min(1, k / 4) * (mouth && k >= NR - 3 ? Math.max(0, 1 - (k - NR + 3) / (NA - NR + 2)) : 1);   // nace de a poco y se pierde en el mar
+        AC.forEach((sg, c) => { let px = x - ty * w * sg, py = y + tx * w * sg; const pv = prevS[c];
+          if (pv && (px - pv[0]) * tx + (py - pv[1]) * ty < 0.02) { px = pv[0] + tx * 0.02; py = pv[1] + ty * 0.02; }   // en la curva cerrada el lado de adentro no retrocede: sin pliegues ni muescas
+          prevS[c] = [px, py];
           pos.push((px - NX / 2) * SC, hc, (py - NY / 2) * SC); uvs.push((sg + 1) * 0.5 * Math.max(0.5, w * SC * 0.9), along * 0.55);
-          const e = Math.abs(sg), deep = 1 - e; if (RAGUA) col.push(e ** 14 * 0.8, deep * Math.min(1, w * SC * 0.6), 0); else col.push(0.09 + 0.45 * e ** 6, 0.28 + 0.4 * e ** 6, 0.38 + 0.34 * e ** 6); }
+          const e = Math.abs(sg), deep = 1 - e; if (RAGUA) col.push(e ** 4 * 0.8, deep * Math.min(1, w * SC * 0.6), (e > 0.9 ? 0 : 1) * fade); else col.push(0.09 + 0.45 * e ** 6, 0.28 + 0.4 * e ** 6, 0.38 + 0.34 * e ** 6); });
         if (k) { const o = (k - 1) * 5; for (let c = 0; c < 4; c++) idx.push(o + c, o + c + 1, o + 5 + c, o + c + 1, o + 6 + c, o + 5 + c); } });
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals();
       const m = new THREE.Mesh(g, rmat); m.receiveShadow = true; scene.add(m); groups.push(m); RIVD.push({ pts, T, W: pts.map((_, k) => Wd[k] * Math.min(1, 0.35 + k / 6)), HC, m }); }
@@ -691,7 +709,7 @@
         if (p.capital && p.owner === 'aldric' && window.CAPMAX !== false) Object.assign(p.b = p.b || {}, { muro: 5, supermuro: 1, mercado: 5, cuartel: 5, establo: 5, supercuartel: 1, hospital: 5, atalaya: 1, prod: 5, puerto: 5, superastillero: 1, coloso: 1 });
         const placed = [], free = (x, z, r) => !placed.some(([a, b2, rr]) => Math.hypot(a - x, b2 - z) < r + rr);
         // ---- trazados: cada pueblo según su lugar (calle, damero, colina, puerto); capital con muralla irregular ----
-        const W2 = (x, z) => hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC), steep = (x, z, r) => { let a = 1e9, b = -1e9; for (const [u, w] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) { const h = W2(x + u, z + w); a = Math.min(a, h); b = Math.max(b, h); } return b - a; }, okLand = (x, z, r) => { r = r || 0.3; return !(RMASK && RMASK[Math.round(gy + z * 1.15 / SC) * NX + Math.round(gx + x * 1.15 / SC)] > 0.3) && steep(x, z, r) < 0.1 + r * 0.15 && W2(x, z) > 0.17 && W2(x + r, z) > 0.13 && W2(x - r, z) > 0.13 && W2(x, z + r) > 0.13 && W2(x, z - r) > 0.13; };
+        const W2 = (x, z) => hAt(gx + x * 1.15 / SC, gy + z * 1.15 / SC), steep = (x, z, r) => { let a = 1e9, b = -1e9; for (const [u, w] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) { const h = W2(x + u, z + w); a = Math.min(a, h); b = Math.max(b, h); } return b - a; }, rivAt = (x, z) => RMASK && RMASK[Math.round(gy + z * 1.15 / SC) * NX + Math.round(gx + x * 1.15 / SC)] > 0.3, okLand = (x, z, r) => { r = r || 0.3; return !rivAt(x, z) && !rivAt(x + r, z) && !rivAt(x - r, z) && !rivAt(x, z + r) && !rivAt(x, z - r) && steep(x, z, r) < 0.1 + r * 0.15 && W2(x, z) > 0.17 && W2(x + r, z) > 0.13 && W2(x - r, z) > 0.13 && W2(x, z + r) > 0.13 && W2(x, z - r) > 0.13; };
         let nH = 0; const EC = ['e_casa_a', 'e_casa_b', 'e_casa_a', 'e_casa_b', 'e_casa_c', 'e_casa_d', 'e_casa_e', 'e_casa_e', 'e_casa_d', 'e_casa_f'], HN = ['casa_a', 'casa_b', 'casa_c', 'casa_d'], strips = [], face = (dx, dz) => Math.atan2(dx, dz);
         const house1 = (x, z, rot, sc) => { if (r2() < 0.08) return false; x += (r2() - 0.5) * 0.24; z += (r2() - 0.5) * 0.24; rot += (r2() - 0.5) * 0.6 + (r2() < 0.15 ? Math.PI / 2 : 0); sc *= 0.85 + r2() * 0.3; if (!free(x, z, 0.27 * sc / 0.5) || !okLand(x, z)) return false; placed.push([x, z, 0.26 * sc / 0.5]); nH++;
           if (ASSET.e_casa_a) put(EC[Math.floor(r2() * EC.length)], x, z, rot + (r2() - 0.5) * 0.14, sc * 0.66 * (0.9 + r2() * 0.2), 1, wallPick(r2)); else put(HN[Math.floor(r2() * 4)], x, z, rot + (r2() - 0.5) * 0.14, sc * (0.9 + r2() * 0.2), 1, wallPick(r2)); return true; };
@@ -764,7 +782,7 @@
           if (p.trait === 'caballos') nm = 'e_rancho'; else if (p.trait === 'santuario') nm = 'e_santuario'; else if (p.trait === 'bandidos') nm = 'e_bandidos';
           const KR = 0.62; let ok = false;
           if ((p.trait === 'puerto' || (coast && r2() < 0.35)) && coast) { const d = shoreAt(0, 0, wx, wz); put('e_puerto', wx * (d - 0.35), wz * (d - 0.35), Math.atan2(-wx, -wz), KR); ok = true; nm = 'e_puerto'; }
-          for (let t = 0; !ok && t < 40; t++) { const a = r2() * 6.283, d = t ? r2() * 1.6 : 0, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!okLand(x, z, 0.6)) continue; const ra = r2() * 6.283; put(nm, x, z, ra, KR); ok = true;
+          for (let t = 0; !ok && t < 60; t++) { const a = r2() * 6.283, d = t ? r2() * (1.6 + t * 0.03) : 0, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!okLand(x, z, 1.0)) continue; const ra = r2() * 6.283; put(nm, x, z, ra, KR); ok = true;
             if (nm === 'e_granja') { placed.push([x, z, 1.25]); const a2 = r2() * 6.283; fieldZone(x + Math.cos(a2) * 2.5, z + Math.sin(a2) * 2.5, a2 + (r2() - 0.5) * 0.6, 4, 3, 0.8); if (r2() < 0.6) { const a3 = a2 + 1.8 + r2() * 1.2; fieldZone(x + Math.cos(a3) * 2.3, z + Math.sin(a3) * 2.3, a3, 3, 2, 0.75); } } }
           if (ok) (window.__res = window.__res || []).push({ x: (gx - NX / 2) * SC, z: (gy - NY / 2) * SC, y: base, t: nm });
         } else if (p.capital && ASSET.palacio) {
@@ -1007,16 +1025,20 @@
       if (RIVD.length) { const H = terrain.geometry.userData.H, idg = terrain.geometry.userData.idg, nvc = mm => { mm.vertexColors = false; mm.normalMap = null; mm.color.set(0xd8d0c0); mm.needsUpdate = true; return mm; }, cM = nvc(wallM('muro_gris', 2.2, 2.2, 0xa8a090)), capM = nvc(wallM('sillar', 2.5, 1, 0xbdb3a0)), darkM = new THREE.MeshBasicMaterial({ color: 0x030405 });
         const hMy = (sx, sy) => Math.max(hAt(sx, sy), hAt(Math.floor(sx), Math.floor(sy)), hAt(Math.ceil(sx), Math.floor(sy)), hAt(Math.floor(sx), Math.ceil(sy)), hAt(Math.ceil(sx), Math.ceil(sy)));
         let nTun = 0; const tun = window.__tun = [];
-        const CIT = groups.filter(g => g.userData.cr).map(g => [g.position.x / SC + NX / 2, g.position.z / SC + NY / 2, g.userData.cr * 0.8 / SC]), inCity = (x, y) => CIT.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r);
+        const inCity = (x, y) => CITYD.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r);   // las mismas explanadas donde no se talló el cauce
         for (const R of RIVD) { const { pts, T, W, HC, m } = R, n = pts.length;
-          const bur = pts.map(([x, y], k) => { const [tx, ty] = T[k], w = W[k]; return inCity(x, y) && Math.max(hMy(x, y), hMy(x - ty * w * 0.35, y + tx * w * 0.35), hMy(x + ty * w * 0.35, y - tx * w * 0.35)) > HC[k] + 0.01; });
+          const bur = pts.map(([x, y]) => inCity(x, y) && hAt(x, y) > 0.1);   // dentro de la ciudad el río va siempre por canal (antes quedaba abierto entre las casas si el suelo era bajo)
           for (let k = 1; k < n; k++) if (!bur[k] && bur[k - 1]) { let j = k; while (j < n && !bur[j]) j++; if (j < n && j - k <= 10) for (let q = k; q < j; q++) bur[q] = true; }
           const ps = m.geometry.attributes.position; let moved = false;
           for (let k = 0; k < n; k++) { if (!bur[k]) continue; let j = k; while (j < n && bur[j]) j++; let a = k, b = j - 1; k = j;
             { let L = 0; for (let q = a; q < b; q++) L += Math.hypot(pts[q + 1][0] - pts[q][0], pts[q + 1][1] - pts[q][1]);   // un roce corto del suelo no es un canal: el agua sube apenas y lo cubre
               let occ = false; for (let q = a; q <= b && !occ; q++) for (let dy = -1; dy <= 1 && !occ; dy++) for (let dx = -1; dx <= 1; dx++) { const ix = Math.round(pts[q][0]) + dx, iy = Math.round(pts[q][1]) + dy; if (ix >= 0 && iy >= 0 && ix < NX && iy < NY && OCC[iy * NX + ix]) { occ = true; break; } }   // solo hay canal si encima hay edificios
               if (!occ || L < 1.5 || Math.hypot(pts[b][0] - pts[a][0], pts[b][1] - pts[a][1]) < 2 || (a < 2 && L < 3)) { for (let q = Math.max(0, a - 4); q <= Math.min(n - 1, b + 4); q++) { const [x, y] = pts[q], lift = hMy(x, y) + 0.015; for (let c = 0; c < 5; c++) if (ps.getY(q * 5 + c) < lift) { ps.setY(q * 5 + c, lift); moved = true; } } continue; } }
-            if (a < 2 || b > n - 3) { if (a < 2) a = 0; if (b > n - 3) b = n - 1; }
+            for (let q = Math.max(0, a - 2); q <= Math.min(n - 1, b + 2); q++) BURP.push([pts[q][0], pts[q][1], W[q] + 0.8]);   // ahí el río va por canal: el camino pasa por encima, sin puente
+            const src = a < 2; if (src) {   // nace bajo la ciudad: sin boca suelta en el campo; el agua brota de a poco pasando las casas
+              a = 0; for (let q = 0; q <= b; q++) for (let c = 0; c < 5; c++) { ps.setY(q * 5 + c, HC[q] - 0.3); moved = true; }
+              const ca = m.geometry.attributes.color; for (let q = 0; q <= Math.min(n - 1, b + 7); q++) for (let c = 0; c < 5; c++) ca.setZ(q * 5 + c, ca.getZ(q * 5 + c) * Math.max(0, q - b - 1) / 7); ca.needsUpdate = true; }
+            if (b > n - 3) { let e = b; while (e > a + 1 && hAt(...pts[e]) < 0.12) e--; b = e; }   // desemboca en una ciudad de la costa: el canal sale al mar por una boca en la orilla
             // techo continuo: el suelo cubre todo el tramo, cortado en plano justo en cada boca
             const ends = [[a, -1], [b, 1]];
             let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let q = a; q <= b; q++) { const r = W[q] + 1.4; x0 = Math.min(x0, pts[q][0] - r); x1 = Math.max(x1, pts[q][0] + r); y0 = Math.min(y0, pts[q][1] - r); y1 = Math.max(y1, pts[q][1] + r); }
@@ -1028,7 +1050,7 @@
               const tg = (HC[bq] + 0.05) / HS; if (H[i] < tg) H[i] = mix(H[i], tg, t * t * (3 - 2 * t)); }
             for (let q = a + 1; q < b; q++) for (let c = 0; c < 5; c++) { ps.setY(q * 5 + c, HC[q] - 0.2); moved = true; }
             // bocas: muro de piedra con arco de medio punto, interior oscuro, coronación de sillar
-            for (const [e, sg] of ends) { if ((sg < 0 && a === 0) || (sg > 0 && b === n - 1)) continue;
+            for (const [e, sg] of ends) { if ((sg < 0 && a === 0) || (sg > 0 && (b === n - 1 || src))) continue;
               const [ex, ey] = pts[e], [tx, ty] = T[e], w = W[e] * SC, hw = w * 1.02, yb = HC[e] - 0.09;
               let top = HC[e] + 0.05; for (const s of [-1.6, -0.8, 0, 0.8, 1.6]) top = Math.max(top, hMy(ex - ty * W[e] * s - tx * sg * 0.6, ey + tx * W[e] * s - ty * sg * 0.6));
               const ah = Math.min(hw * 0.9, Math.max(0.05, top - HC[e] - 0.04)), Wh = hw + Math.max(0.08, w * 0.45), Ht = top - yb + 0.07;
@@ -1192,14 +1214,17 @@
       for (const [path, A0, B0, GA, GB] of RPS) {
         const cum = [0]; for (let k = 1; k < path.length; k++) cum.push(cum[k - 1] + Math.hypot(path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1]));
         const TL = cum[cum.length - 1], c0 = GA ? 0 : (A0.capital ? 2.4 : 1.1) / SC, c1 = TL - (GB ? 0 : (B0.capital ? 2.4 : 1.1) / SC); if (c1 - c0 < 2) continue;
-        const n = Math.max(16, Math.round((c1 - c0) / 0.22)); let seg = 0, acc = 0, px0 = null, py0, wasDry = true, span = null, sawSea = false;
+        const n = Math.max(16, Math.round((c1 - c0) / 0.22)); let seg = 0, acc = 0, px0 = null, py0, wasDry = true, span = null, sawSea = false, pend = null;
         const at = d => { while (seg < path.length - 2 && cum[seg + 1] < d) seg++; const t = (d - cum[seg]) / Math.max(1e-6, cum[seg + 1] - cum[seg]); return [path[seg][0] + (path[seg + 1][0] - path[seg][0]) * t, path[seg][1] + (path[seg + 1][1] - path[seg][1]) * t]; };
         for (let k = 0; k <= n; k++) { const dd = c0 + (c1 - c0) * k / n, [x, y] = at(dd), sv = seg, [x2, y2] = at(Math.min(TL, dd + 0.3)); seg = sv;
           let tx = x2 - x, ty = y2 - y; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l; if (px0 !== null) acc += Math.hypot(x - px0, y - py0) * SC; px0 = x; py0 = y; const w = 0.19 / SC;
           for (const sg of [-1, 0, 1]) { const qx = x - ty * w * sg, qy = y + tx * w * sg; pos.push((qx - NX / 2) * SC, Math.max(0.14, hAt(qx, qy)) + 0.025, (qy - NY / 2) * SC); uv.push((sg + 1) / 2, acc * 0.6); }   // tres puntos de lado a lado, cada uno sobre el suelo
           const ix = Math.round(x), iy = Math.round(y), ii = iy * NX + ix, river = (rmask[ii] || 0) > 0.85, sea = idg[ii] < 0 && !river, wet = river || sea; const dry = !wet;   // río: puente; mar: sin camino
           if (k && dry && wasDry) { const o = vo + (k - 1) * 3; idx.push(o, o + 3, o + 1, o + 1, o + 3, o + 4, o + 1, o + 4, o + 2, o + 2, o + 4, o + 5); }
-          if (sea) span = null, sawSea = true; else if (wet && wasDry && k) { span = [k - 1, dd - (c1 - c0) / n]; sawSea = false; } if (dry && !wasDry && span && !sawSea) { const L0 = dd - span[1]; if (L0 * SC < 3.6) { const md = (span[1] + dd) / 2; let q = 0; while (q < path.length - 2 && cum[q + 1] < md) q++; const tq = (md - cum[q]) / Math.max(1e-6, cum[q + 1] - cum[q]), mx = path[q][0] + (path[q + 1][0] - path[q][0]) * tq, my = path[q][1] + (path[q + 1][1] - path[q][1]) * tq; if (!bridges.some(b => Math.hypot(b[4] - mx, b[5] - my) * SC < 2.2)) bridges.push([span[1], dd, path, cum.slice(), mx, my]); } span = null; }
+          // un islote corto en medio del cruce no parte el puente en dos (antes quedaban dos medios puentes con un hueco sobre el agua)
+          const close = de => { const L0 = de - span[1]; if (L0 * SC < 3.6) { const md = (span[1] + de) / 2; let q = 0; while (q < path.length - 2 && cum[q + 1] < md) q++; const tq = (md - cum[q]) / Math.max(1e-6, cum[q + 1] - cum[q]), mx = path[q][0] + (path[q + 1][0] - path[q][0]) * tq, my = path[q][1] + (path[q + 1][1] - path[q][1]) * tq; if (!bridges.some(b => Math.hypot(b[4] - mx, b[5] - my) * SC < 2.2) && !BURP.some(([bx, by, br]) => Math.hypot(bx - mx, by - my) < br)) bridges.push([span[1], de, path, cum.slice(), mx, my]); } span = null; pend = null; };
+          if (sea) span = null, pend = null, sawSea = true; else if (wet && wasDry && k) { if (span && pend != null && (dd - pend) * SC < 0.9) pend = null; else { span = [k - 1, dd - (c1 - c0) / n]; pend = null; sawSea = false; } }
+          if (dry && !wasDry && span && !sawSea) pend = dd; if (dry && span && pend != null && ((dd - pend) * SC >= 0.9 || k === n)) close(pend);
           wasDry = dry; }   // sin calzada sobre el agua: ahí va un puente
         vo += (n + 1) * 3; }
             if (pos.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
@@ -1595,11 +1620,11 @@
   function focus(x, y, d) { const [gx, gy] = gOf(x, y), [wx, wz] = wOf(gx, gy); view.tx = wx; view.tz = wz; view.ty = 0; if (d) view.dist = d; else if (view.dist > 60) view.dist = 34; camUpdate(); }
   if (EMB) { addEventListener('keydown', e => { if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return; try { parent.document.dispatchEvent(new parent.KeyboardEvent('keydown', { key: e.key, code: e.code, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, bubbles: true })); } catch (err) { } });
     document.documentElement.classList.add('embed'); }
-  window.MAP3D = { focus, groundAt, screenAt(x, y) { const [gx, gy] = gOf(x, y), [wx, wz] = wOf(gx, gy); v3.set(wx, yOf(gx, gy), wz).project(cam); const r = $('gl').getBoundingClientRect(); return [(v3.x + 1) / 2 * r.width + r.left, (1 - v3.y) / 2 * r.height + r.top]; }, screenOf(id) { const a = LIVE.arms.find(q => q.id === id); if (!a) return null; v3.set(a.x, a.y + 0.35, a.z).project(cam); const r = $('gl').getBoundingClientRect(); return [(v3.x + 1) / 2 * r.width + r.left, (1 - v3.y) / 2 * r.height + r.top]; }, get live() { return LIVE; }, stats() { renderer.info.autoReset = false; renderer.info.reset(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam); const r = Object.assign({}, renderer.info.render); renderer.info.autoReset = true; let ms = 0, vis = 0, inst = 0; scene.traverse(o => { if (o.isMesh) { ms++; if (o.isInstancedMesh) inst += o.count; } }); return JSON.stringify(r) + ' geo ' + renderer.info.memory.geometries + ' tex ' + renderer.info.memory.textures + ' meshes ' + ms + ' inst ' + inst; }, get scene() { return scene; }, info() { return JSON.stringify(renderer.info.render) + ' prog ' + renderer.info.programs.length; }, get veg() { return veg; }, view, camUpdate, setSun, init, get polit() { return polit; }, togglePolit() { $('pol').click(); },
+  window.MAP3D = { focus, groundAt, screenAt(x, y) { const [gx, gy] = gOf(x, y), [wx, wz] = wOf(gx, gy); v3.set(wx, yOf(gx, gy), wz).project(cam); const r = $('gl').getBoundingClientRect(); return [(v3.x + 1) / 2 * r.width + r.left, (1 - v3.y) / 2 * r.height + r.top]; }, screenOf(id) { const a = LIVE.arms.find(q => q.id === id); if (!a) return null; v3.set(a.x, a.y + 0.35, a.z).project(cam); const r = $('gl').getBoundingClientRect(); return [(v3.x + 1) / 2 * r.width + r.left, (1 - v3.y) / 2 * r.height + r.top]; }, get live() { return LIVE; }, stats() { renderer.info.autoReset = false; renderer.info.reset(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam); const r = Object.assign({}, renderer.info.render); renderer.info.autoReset = true; let ms = 0, vis = 0, inst = 0; scene.traverse(o => { if (o.isMesh) { ms++; if (o.isInstancedMesh) inst += o.count; } }); return JSON.stringify(r) + ' geo ' + renderer.info.memory.geometries + ' tex ' + renderer.info.memory.textures + ' meshes ' + ms + ' inst ' + inst; }, get scene() { return scene; }, get provs() { return state.provs; }, info() { return JSON.stringify(renderer.info.render) + ' prog ' + renderer.info.programs.length; }, get veg() { return veg; }, view, camUpdate, setSun, init, get polit() { return polit; }, togglePolit() { $('pol').click(); },
     riv() { return RIV; }, g2w(x, y) { return { x: (x - NX / 2) * SC, z: (y - NY / 2) * SC }; },
     toWorld(p) { return { x: (p.x * RS / S - NX / 2) * SC, z: (p.y * RS / S - NY / 2) * SC }; },
     peak() { const { H } = terrain.geometry.userData; let m = 0, mi = 0; for (let i = 0; i < H.length; i++) if (H[i] > m) { m = H[i]; mi = i; } return { x: ((mi % NX) - NX / 2) * SC, z: (((mi / NX) | 0) - NY / 2) * SC, h: m * HS }; } };
   if (EMB) { polit = true; $('bar').hidden = true; $('info').hidden = true; const hp = $('help'); if (hp) hp.hidden = true; }
   if (GAME) { $('cerca').textContent = 'Mi capital'; $('nuevo').hidden = $('grande').hidden = true; const a = document.createElement('a'); a.href = '../'; a.textContent = '← Volver al juego'; a.className = 'volver'; $('bar').prepend(a); }
-  setTimeout(() => loadTex(() => loadAssets(() => { if (GAME) init(GAME.seed, GAME); else init((seedWithLayout(Math.random(), 'tres') | MIX_BIT) >>> 0); $('wait').hidden = true; if (!GAME && /[?&]partida/.test(location.search)) $('info').textContent = 'No encontré una partida guardada en este navegador: muestro un mapa de prueba.'; $('cerca').click(); loop(); })), 30);
+  setTimeout(() => loadTex(() => loadAssets(() => { if (GAME) init(GAME.seed, GAME); else { const qs = /[?&]semilla=(\d+)/.exec(location.search); init(qs ? +qs[1] >>> 0 : (seedWithLayout(Math.random(), 'tres') | MIX_BIT) >>> 0); } $('wait').hidden = true; if (!GAME && /[?&]partida/.test(location.search)) $('info').textContent = 'No encontré una partida guardada en este navegador: muestro un mapa de prueba.'; $('cerca').click(); loop(); })), 30);
 })();
