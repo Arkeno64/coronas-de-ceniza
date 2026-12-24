@@ -67,5 +67,5 @@ cambiar('cierre', /<\/body><\/html>\s*$/, `${fin}</body></html>\n`);
 rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
 writeFileSync(join(dir, 'index.html'), html);
 for (const f of ['i18n.js', 'snd.js', 'favicon.png', 'apple-touch-icon.png']) copyFileSync(join(raiz, f), join(dir, f));
-for (const d of ['img/tienda', 'img/gala', 'img/fin', 'img/centros', 'img/prov']) cpSync(join(raiz, d), join(dir, d), { recursive: true }); // arte de la Tienda y de las pantallas finales
+for (const d of ['img/tienda', 'img/gala', 'img/fin', 'img/centros', 'img/prov', 'img/gnomo', 'img/espias']) cpSync(join(raiz, d), join(dir, d), { recursive: true }); // arte de la Tienda y de las pantallas finales
 console.log(`${portal}: listo en ${dir} (${(html.length / 1e6).toFixed(1)} MB de index.html)`);

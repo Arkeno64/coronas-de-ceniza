@@ -15,7 +15,7 @@ texb={os.path.basename(f)[:-5]:uri(f) for f in sorted(glob.glob(H+'/texb/*.webp'
 flags={os.path.basename(f)[:-5]:uri(f) for f in sorted(glob.glob(H+'/banderas/*.webp'))}
 texbn={os.path.basename(f)[:-5]:uri(f) for f in sorted(glob.glob(H+'/texbn/*.webp'))}
 extra=('var FLAGS='+json.dumps(flags)+';\nvar TEXBN='+json.dumps(texbn)+';\nvar ASSET_GLB="'+glb(R+'/kit/assets.glb')+'";\nvar UNIT_GLB='+json.dumps({os.path.basename(f)[:-4]: glb(f) for f in sorted(glob.glob(R+'/unidades/tropas/*.glb'))})+
- ';\nvar KIT2_GLB="'+glb(R+'/kit/kit-capital.glb')+'";\nvar KIT3_GLB="'+glb(R+'/edificios/kit-edificios.glb')+'";\nvar ROADTEX3D="'+uri(H+'/camino.webp')+'";\n'+('var SPR_IMG='+open(R+'/sprites/spr.json').read()+';\n' if os.environ.get('SPR') and os.path.exists(R+'/sprites/spr.json') else ''))
+ ';\nvar KIT2_GLB="'+glb(R+'/kit/kit-capital.glb')+'";\nvar KIT3_GLB="'+glb(R+'/edificios/kit-edificios.glb')+'";\n'+('var KIT4_GLB="'+glb(R+'/edificios/kit-codex.glb')+'";\n' if os.path.exists(R+'/edificios/kit-codex.glb') else '')+'var ROADTEX3D="'+uri(H+'/camino.webp')+'";\n'+('var SPR_IMG='+open(R+'/sprites/spr.json').read()+';\n' if os.environ.get('SPR') and os.path.exists(R+'/sprites/spr.json') else ''))
 page=open(H+'/shell.html').read().replace('/*THREE*/',open(H+'/three149-gltf.js').read()).replace('/*JS*/',
  'var _t=window._t||(s=>s),_sx=window._sx||(a=>a?"a":"o"),_pr=window._pr||(a=>a?"la":"lo"),bgRan=true;\n'+open(H+'/logic.js').read()+'\nvar TEX3D='+json.dumps(tex3)+';\nvar TEXB='+json.dumps(texb)+';\n'+extra+open(H+'/map3d.js').read())
 out=sys.argv[1] if len(sys.argv)>1 else H+'/mapa-3d.html'
