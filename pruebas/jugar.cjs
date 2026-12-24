@@ -134,6 +134,39 @@ async function jugar(nav, nombre, url) {
       exigir(await p.evaluate(i => isCity(P(i)), id), 'terminó la obra y la provincia no es ciudad');
       await revisar('el panel de la ciudad'); await foto('5-ciudad');
     },
+    'decidir un evento': async () => {
+      const oro = await p.evaluate(() => {
+        const me = state.player, c = owned(me).find(q => q.capital); selProv = -1; selArmy = -1; renderPanel();
+        (state.ev || (state.ev = {}))[me] = { k: 'peste', p: c.id, x: 1, until: state.time + 24 }; conqRender(); return state.factions[me].res.oro;
+      });
+      await p.waitForSelector('#conqBox [data-act="ev"]'); await revisar('el evento'); await foto('6a-evento');
+      await tocar('#conqBox [data-act="ev"][data-i="1"]');
+      exigir(await p.evaluate(o => !state.ev[state.player] && state.factions[state.player].res.oro < o, oro), 'elegir en el evento no lo resolvió o no cobró');
+    },
+    'diplomacia y espías': async () => {
+      const [r, id, mia] = await p.evaluate(() => {
+        const me = state.player, c = owned(me).find(q => q.capital), rs = FIDS.filter(f => f !== me && f !== 'umbral' && state.factions[f].alive);
+        for (const f of rs) rel(me, f).op = 60; c.b.espias = 2; state.factions[me].res.oro = 5000; state.dirty = true;
+        const city = owned(rs[0]).find(q => q.capital), mine = owned(me).find(q => isCity(q) && !q.capital); mine.unr = { v: 55, of: rs[1] }; spyOf(me).see[city.id] = state.time + 48; // se ve el lugar, como si ya lo hubieran explorado
+       
+        state.proposals.push({ from: rs[1], to: me, kind: 'trade', t: state.time }); return [rs[0], city.id, mine.id];
+      });
+      await tocar('#rail button[data-tab="reinos"]'); await p.waitForSelector(`[data-act="gift"][data-f="${r}"]`);
+      await revisar('la pestaña Reinos'); await foto('6b-reinos');
+      await tocar('[data-act="ans"][data-k="trade"][data-y="1"]');
+      exigir(await p.evaluate(() => tradeList(state.player).length === 1), 'aceptar el comercio no abrió la ruta');
+      const op = await p.evaluate(f => rel(state.player, f).op, r); await tocar(`[data-act="gift"][data-f="${r}"]`);
+      exigir(await p.evaluate(([f, o]) => rel(state.player, f).op > o, [r, op]), 'el regalo no subió la opinión');
+      await tocar('#rail button[data-tab="reinos"]');
+      await p.evaluate(i => { const q = P(i); selArmy = -1; selProv = i; centerOn(q.x, q.y); renderPanel(); }, id);
+      await p.waitForSelector('#sel [data-act="spy"][data-k="espiar"]'); await revisar('las misiones de espías'); await foto('6c-espias');
+      await tocar('#sel [data-act="spy"][data-k="espiar"]');
+      exigir(await p.evaluate(() => spyOf(state.player).m.length === 1), 'el espía no salió');
+      await p.evaluate(i => { const s = spyOf(state.player); s.m = []; s.see[i] = state.time + 48; (s.rep = {})[P(i).owner] = state.time + 48; state.dirty = true; }, id);
+      await p.evaluate(i => { const q = P(i); selProv = i; centerOn(q.x, q.y); renderPanel(); }, mia);
+      await revisar('la ciudad descontenta'); await foto('6d-descontento');
+      await p.evaluate(i => { delete P(i).unr; selProv = -1; renderPanel(); }, mia);
+    },
     'guarnecer y salir a pelear': async () => {
       const [cap, id] = await p.evaluate(() => {
         const me = state.player, c = owned(me).find(q => q.capital); c.b.muro = 2; c.b.almacen = 2; c.breach = false; c.wallDmg = 0;
