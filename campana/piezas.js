@@ -32,9 +32,12 @@
     a.path = findPath(q.f, from, to, a.u, true) || []; state.armies = state.armies.filter(x => x.f !== 'neutral' || !a.path.includes(x.at)); return { id: a.id, to, f: q.f, t: state.time };
   }
   function march(cols, max = 110) {
-    return cols.filter(c => { const a = get(c.id); if (!a) return false; c.n = c.n || landN(a.u); if (landN(a.u) < Math.max(1, c.n * 0.12) && !a.meet) { a.u = zero(); state.dirty = true; return false; } if (state.time - c.t > max) { a.u = zero(); state.dirty = true; return false; }
+    return cols.filter(c => { const a = get(c.id); if (!a) return false; c.n = c.n || landN(a.u); if (landN(a.u) < Math.max(1, c.n * 0.3) && !a.meet) { a.u = zero(); state.dirty = true; return false; } if (state.time - c.t > max) { a.u = zero(); state.dirty = true; return false; }
       // ante una muralla no se quedan a esperar que la ciudad muera de hambre: a las 12 horas la rompen y se pelea
       if (a.at === null && a.atWall != null && a.atWall === a.to) { const p = P(a.to); p.food = Math.max(foodMax(p), 24); if (p.hg) p.hg.st = 0; if (!c.w) { c.w = state.time; if (mine(p)) K.toastBad(`${a.name}: ${T('llegaron a la muralla de', 'have reached the wall of', 'chegaram à muralha de')} ${p.name}.`); } if (state.time - c.w > 12 && !p.breach) { p.breach = true; p.wallDmg = wallMax(p); state.dirty = true; if (mine(p)) K.toastBad(`${T('Rompieron la muralla de', 'They have broken the wall of', 'Quebraram a muralha de')} ${p.name}.`); } }
+      // una columna rechazada que se queda a rumiar en el camino se retira: si no, la misión siguiente tarda días en llegar
+      if (a.at === null || a.at !== c.sa || c.hold > state.time || foesOf(c.f, a.at)) { c.sa = a.at; c.st = state.time; }
+      else if (state.time - c.st > 18 && (c.w || landN(a.u) < c.n)) { a.u = zero(); state.dirty = true; return false; }
       if (c.hold > state.time) { if (a.at === null) a.prog = Math.min(a.prog, c.pr); else a.path = []; }
       else if (a.at !== null && a.at !== c.to && !a.path.length && !foesOf(c.f, a.at)) { const q = findPath(c.f, a.at, c.to, a.u, true); if (q && q.length) orderMove(a, canEnter(c.f, a.u, P(q[0])) ? q[0] : c.to); }
       return true; });
@@ -273,20 +276,20 @@
   // ---------- Armar una campaña ----------
   const TALES = {};
   function tale(Q) {
-    TALES[Q.id] = Q; const MI = Q.missions;
-    const others = () => Object.keys(Q.lands).filter(f => f !== Q.id);
+    TALES[Q.id] = Q; const MI = Q.missions, ME = Q.fac || Q.id; // fac: la facción que juega, cuando el capítulo es común a todas
+    const others = () => Object.keys(Q.lands).filter(f => f !== ME);
     function setup(d) {
-      newGame(Q.id, { mode: 'single', sp: 'real', pace: 'rapida', dif: d, tut: false, obj: false, live: false, umbAwake: !!Q.umb, outFix: BASE_FIDS.filter(f => f !== Q.id && f !== 'umbral' && !Q.lands[f]) }, [...new Set([Q.id, ...Object.keys(Q.lands), ...(Q.add || [])])].filter(f => typeof PUEBLOS !== 'undefined' && PUEBLOS[f]));
+      newGame(ME, { mode: 'single', sp: 'real', pace: 'rapida', dif: d, tut: false, obj: false, live: false, umbAwake: !!Q.umb, outFix: BASE_FIDS.filter(f => f !== ME && f !== 'umbral' && !Q.lands[f]) }, [...new Set([ME, ...Object.keys(Q.lands), ...(Q.add || [])])].filter(f => typeof PUEBLOS !== 'undefined' && PUEBLOS[f]));
       MEMO = {}; REEFS_ = null; K.blank();
       const zone = [...new Set([...K.zoneOf(Q.zone.links || [], []), ...(Q.zone.at || []).map(id), ...Object.values(Q.lands).flatMap(l => [...(l.at || []), ...Object.keys(l.towns || {})].map(id)), ...Object.values(Q.lands).flatMap(l => (l.links || []).flatMap(K.link)), ...Q.armies.map(a => id(a[1])), ...places(Q), ...roads(Q)])].filter(i => i >= 0 && !(i < NL && CWILD[i]));
       for (const [a, b] of Q.zone.sea || []) for (const i of seaWay(id(a), id(b))) if (!zone.includes(i)) zone.push(i);
-      state.camp = { id: Q.id, tale: 1, v: 1, m: 0, zone, open: false, ban: [], still: [...others(), 'umbral'].filter(f => f !== Q.id), st: {}, cl: {}, rel: {} }; state.umb = state.umb || {}; state.umb.wake = state.umb.next = 1e9; if (Q.id === 'umbral') Object.assign(state.umb, { woke: true, at: -1e6 }); // jugada por la persona, Umbral está despierto
+      state.camp = { id: Q.id, ...(Q.ctx ? { ctx: Q.ctx } : {}), tale: 1, v: 1, m: 0, zone, open: false, ban: [], still: [...others(), 'umbral'].filter(f => f !== ME), st: {}, cl: {}, rel: {} }; state.umb = state.umb || {}; state.umb.wake = state.umb.next = 1e9; if (ME === 'umbral') Object.assign(state.umb, { woke: true, at: -1e6 }); // jugada por la persona, Umbral está despierto
       state.home = {};
       for (const f in Q.lands) { const L = Q.lands[f]; for (const k of L.links || []) for (const i of K.link(k)) if (!CWILD[i]) K.own(f, i); for (const v of L.at || []) K.own(f, id(v));
         for (const k in L.towns || {}) { const b = L.towns[k], i = id(k), cap = k === L.cap; K.own(f, i, cap, b); if (!cap) { P(i).city = true; P(i).pop = popInit(P(i)); } } state.factions[f].alive = true; }
-      for (const [f, v, u, n] of Q.armies) army(f, id(v), f === Q.id ? u : Object.fromEntries(Object.entries(u).map(([k, x]) => [k, n1(x)])), n && txt(n));
+      for (const [f, v, u, n] of Q.armies) army(f, id(v), f === ME ? u : Object.fromEntries(Object.entries(u).map(([k, x]) => [k, n1(x)])), n && txt(n));
       for (const i of zone) { const p = state.provs[i]; if (p && p.owner === 'neutral' && p.terrain !== 'arrecife' && !armiesAt(i).length) K.wildMen(p, Q.wild ?? 0.8); }
-      Object.assign(state.factions[Q.id].res, { grano: 320, madera: 300, hierro: 220, oro: 300, piedra: 180, ...(Q.res || {}) }); state.factions.umbral.alive = true;
+      Object.assign(state.factions[ME].res, { grano: 320, madera: 300, hierro: 220, oro: 300, piedra: 180, ...(Q.res || {}) }); state.factions.umbral.alive = true;
       if (Q.after) Q.after(HLP); ROADV++; state.dirty = true;
     }
     function start(m, s, c) {
@@ -307,10 +310,10 @@
     function decide(k) {
       const c = C(), e = Q.ends[k]; c.dec = k; if (e.res) K.addRes(e.res); if (e.fx) e.fx(HLP, c); K.forceRel(); K.redraw();
       const fin = () => K.win({ talk: c.talk }), let2 = () => Q.letter ? scene({ title: T('La carta del rey', 'The King\'s Letter', 'A carta do rei'), sub: T('Llegó con tres años de demora', 'It came three years late', 'Chegou com três anos de atraso'), img: 'esc-cartas', lines: txt(Q.letter) }, fin) : fin();
-      scene({ title: txt(e.title), sub: T('Final', 'Ending', 'Final'), img: e.img, lines: txt(e.lines) }, () => Q.clue ? (c.cl[Q.clue] = 1, K.clueScene(Q.clue, 1, let2)) : let2());
+      scene({ title: txt(e.title), sub: T('Final', 'Ending', 'Final'), img: e.img, lines: txt(e.lines) }, () => Q.last ? Q.last(k, fin) : Q.clue ? (c.cl[Q.clue] = 1, K.clueScene(Q.clue, 1, let2)) : let2());
     }
     CAMP.add(() => ({
-      id: Q.id, me: Q.me, home: Q.home || Q.id, keep: [...others(), 'umbral'], hush: [Q.clue, ...(Q.hush || [])].filter(Boolean), setup, start, tick, art: Q.art, css: Q.css,
+      id: Q.id, ctx: Q.ctx, me: Q.me, home: Q.home || Q.id, keep: [...others(), 'umbral'], hush: [Q.clue, ...(Q.hush || [])].filter(Boolean), setup, start, tick, art: Q.art, css: Q.css,
       M: () => [null, ...MI.map(q => ({ t: txt(q.t), img: q.img, go: q.go && txt(q.go) }))], INTRO: () => [null, ...MI.map(q => txt(q.intro))],
       goals(c, s, g) { MI[c.m - 1].parts.forEach((x, i) => { if (s.q[i] && s.q[i].on) { if (s.q[i].done) { const o = []; PARTS[x.p].goals(s.q[i], x, o); if (o[0]) g.push({ t: o[0].t, ok: 1 }); } else PARTS[x.p].goals(s.q[i], x, g); } }); if (!g.length) g.push({ t: txt(MI[c.m - 1].t), info: 1 }); },
       acts(c, s) { const q = MI[c.m - 1], o = []; q.parts.forEach((x, i) => { if (s.q[i].on && !s.q[i].done && PARTS[x.p].acts) for (const a of PARTS[x.p].acts(s.q[i], x)) o.push({ ...a, k: `p${i}` }); });
@@ -320,7 +323,7 @@
       key(k) { if (!S().q || !document.querySelector('#campOv .mz')) return; const [s, q] = cur('maze'); return s && PARTS.maze.key(s, q, k); },
       after: () => openAuto(), focus: m => { const f = MI[m - 1].focus; return f == null ? null : id(f); }, lose: () => mine(PV(Q.home || Q.id)) ? '' : txt(Q.lose),
       draw: x => marks(x), pow: Q.pow, swamp: Q.swamp, cast: () => txt(Q.cast), lee: () => txt(Q.lee || {}), place: () => txt(Q.place), decName: d => txt(Q.ends[d].name),
-      end: c => ({ lede: txt(Q.lede), board: txt(Q.board), cards: [[T('Tu decisión', 'Your decision', 'Sua decisão'), txt(Q.ends[c.dec].card[0]), txt(Q.ends[c.dec].card[1])], ...(Q.card ? [txt(Q.card)] : [])] }),
+      end: c => ({ over: Q.over, lede: txt(Q.lede), board: txt(Q.board), cards: [[T('Tu decisión', 'Your decision', 'Sua decisão'), txt(Q.ends[c.dec].card[0]), txt(Q.ends[c.dec].card[1])], ...(Q.card ? [txt(Q.card)] : [])] }),
       world: c => ({ ...(Q.ends[c.dec].world || {}), line: txt(Q.line), still: Object.keys(Q.lands).filter(f => XTRA.includes(f)) }),
       _p: { PARTS, Q, id, cur, skillOk, useSkill, sight, tour, cell },
     }));

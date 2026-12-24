@@ -11090,6 +11090,7 @@ function realmsHtml() {
   myProposals().forEach(pr => { h += `<div class="proposal"><strong>${esc(F[pr.from].name)}${isHuman(pr.from) && state.humans && state.humans[pr.from] ? ` (${esc(state.humans[pr.from].name || _t('jugador'))})` : ''}${esc(propTxt(pr))}.</strong><div class="btns"><button class="gbtn gold" data-act="ans" data-f="${pr.from}" data-k="${pr.kind}" data-y="1">${_t('Aceptar')}</button><button class="gbtn" data-act="ans" data-f="${pr.from}" data-k="${pr.kind}" data-y="0">${_t('Rechazar')}</button></div></div>`; });
   if (spyCap(me)) { const S = spyOf(me); h += `<div class="spybox"><img class="spyfig" src="img/espias/espia-${spyArt(me)}.webp" alt=""><div class="spyr"><b>${_t('Espías libres: ')}${spyFree(me)}/${spyCap(me)}</b>${S.m.map(m => `<small>${SPY[m.k].n}${_t(' en ')}<button class="linkbtn" data-act="goprov" data-p="${m.p}">${esc(P(m.p).name)}</button>: ${fmtH(Math.max(0, m.end - state.time))}</small>`).join('')}${S.lost.length ? `<small>${_t('Atrapados: ')}${S.lost.length}${_t(', el próximo se reemplaza en ')}${fmtH(Math.max(0, Math.min(...S.lost) - state.time))}</small>` : ''}${S.m.length || S.lost.length ? '' : `<small>${_t('Elige una provincia de otro reino para mandar uno.')}</small>`}</div></div>`; }
   h += FIDS.map(f => {
+    if (f === 'gharrak' && !owned(f).length) return '';
     const fs = state.factions[f], n = owned(f).length, str = Math.round(strength(f));
     if (f === me) return `<div class="realm"><span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span><div class="info"><strong>${esc(F[f].name)}${_t(" (tú)</strong><span class=\"meta\">")}${n}${_t(" provincias · fuerza ")}${str}</span></div></div>`;
     if (!fs.alive) return f === 'osric' || f === 'antorcha' ? '' : `<div class="realm dead"><span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span><div class="info"><strong>${esc(F[f].name)}${_t("</strong><span class=\"meta\">Ha caído</span></div></div>")}`;
@@ -11901,7 +11902,7 @@ function showNewGame(st) { return baseView(() => showNewGame0(typeof st === 'num
 // Desafío del día y Multijugador tienen su propia pantalla: el paso 1 lleva ahí y «Volver» regresa al asistente.
 let lastMode = (() => { try { const v = localStorage.getItem('vm_mode'); return ['camp', 'esc', 'reto', 'mp', 'hist'].includes(v) ? v : (localStorage.getItem('vm_esc_n') ? 'camp' : 'esc'); } catch (e) { return 'esc'; } })();
 const NG_MODES = () => [
-  window.CAMP && { id: 'hist', ic: 'scroll', n: _t('Campaña'), t: _t('De 1 a 2 horas'), d: _t('La historia de Valdmora, contada por cada facción: misiones, diálogos y decisiones. Ya se juegan Casa Aldric, los trolls y las hadas.') },
+  window.CAMP && { id: 'hist', ic: 'scroll', n: _t('Campaña'), t: _t('De 1 a 2 horas'), d: _t('La historia de Valdmora, contada por cada facción. La corta son cuatro misiones; la larga sigue por el mapa entero hasta la puerta de Umbral.') },
   { id: 'camp', ic: 'crown', n: _t('Juego libre'), t: _t('Sin límite de días'), d: _t('La partida completa: eliges reino, reglas y mapa. Ganas por conquista, la corona, prestigio u objetivos.') },
   { id: 'esc', ic: 'atk', n: _t('Escaramuza'), t: _t('Unos 30 minutos'), d: _t('4 reinos y 10 días. Al final gana el reino con más prestigio: para terminar en una sentada.') },
   { id: 'reto', ic: 'clock', n: _t('Desafío del día'), t: _t('Cambia cada día'), d: _t('El mismo mapa, reino y rivales para todos. Ranking del día y créditos por racha.') },
@@ -12793,6 +12794,6 @@ window.MP = MP;
 
 </script>
 
-<script>for (const f of ['campana', 'trolls', 'hadas', 'piezas', 'varn', 'thalyr', 'eldwen', 'khardun', 'durnhal', 'myrr', 'saltmar', 'umbral', 'gnomo', 'centauro', 'triton', 'gigante']) document.write('<script src="campana/' + f + '.js?' + VALD_VER + '"><\/script>')</script>
+<script>for (const f of ['campana', 'trolls', 'hadas', 'piezas', 'varn', 'thalyr', 'eldwen', 'khardun', 'durnhal', 'myrr', 'saltmar', 'umbral', 'gnomo', 'centauro', 'triton', 'gigante', 'larga']) document.write('<script src="campana/' + f + '.js?' + VALD_VER + '"><\/script>')</script>
 <script src="snd.js" async></script>
 </body></html>
