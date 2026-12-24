@@ -16,7 +16,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 <main><h1>Valdmora</h1><p id="sub"></p><button id="ver"></button><div class="l"><button data-l="es">Español</button><button data-l="en">English</button><button data-l="pt">Português</button></div></main>
 <script src="intro.js"></script>
 <script>{
-  const T = { es: ['El trono vacío', 'Ver la introducción'], en: ['The empty throne', 'Watch the intro'], pt: ['O trono vazio', 'Ver a introdução'] };
+  const T = { es: ['Introducción de la campaña', 'Ver la introducción'], en: ['Campaign intro', 'Watch the intro'], pt: ['Introdução da campanha', 'Ver a introdução'] };
   let l = 'es'; const $ = s => document.querySelector(s);
   const pon = x => { l = x; document.documentElement.lang = x; $('#sub').textContent = T[x][0]; $('#ver').textContent = T[x][1]; document.querySelectorAll('[data-l]').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === x)); };
   document.querySelectorAll('[data-l]').forEach(b => b.onclick = () => pon(b.dataset.l)); pon('es');

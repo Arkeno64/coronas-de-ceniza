@@ -46,9 +46,9 @@
       [0.2, 1.85, 'El Trono de Sal está vacío.', 'The Salt Throne is empty.', 'O Trono de Sal está vazio.']], titulo: 2 },
   ];
   const UI = {
-    es: { saltar: 'Saltar', pausa: 'Pausar', seguir: 'Seguir', son: 'Sonido', escena: 'Escena', sub: 'El trono vacío', empezar: 'Comenzar', otra: 'Ver de nuevo' },
-    en: { saltar: 'Skip', pausa: 'Pause', seguir: 'Resume', son: 'Sound', escena: 'Scene', sub: 'The empty throne', empezar: 'Begin', otra: 'Watch again' },
-    pt: { saltar: 'Pular', pausa: 'Pausar', seguir: 'Continuar', son: 'Som', escena: 'Cena', sub: 'O trono vazio', empezar: 'Começar', otra: 'Ver de novo' },
+    es: { saltar: 'Saltar', pausa: 'Pausar', seguir: 'Seguir', son: 'Sonido', escena: 'Escena', sub: 'El trono espera. ¿Te atreves a reclamarlo?', empezar: 'Comenzar', otra: 'Ver de nuevo' },
+    en: { saltar: 'Skip', pausa: 'Pause', seguir: 'Resume', son: 'Sound', escena: 'Scene', sub: 'The throne awaits. Do you dare to claim it?', empezar: 'Begin', otra: 'Watch again' },
+    pt: { saltar: 'Pular', pausa: 'Pausar', seguir: 'Continuar', son: 'Som', escena: 'Cena', sub: 'O trono espera. Você ousa reclamá-lo?', empezar: 'Começar', otra: 'Ver de novo' },
   };
   { let t = 0; for (const e of ESC) { e.ini = t; e.dur = e.c * BAR; t += e.dur; } ESC.total = t; }
   const FUN = .9; // segundos de fundido entre escenas
@@ -60,7 +60,7 @@
 @media(max-aspect-ratio:9/10){.vint .txt{bottom:auto;top:71%}}
 .vint .tit{position:absolute;left:0;right:0;top:9%;text-align:center;pointer-events:none;opacity:0;padding:0 16px}
 .vint .tit b{display:block;font:700 clamp(42px,9vw,124px)/1 "Cinzel Decorative",Georgia,serif;color:#f0cd78;text-shadow:0 2px 0 #3b2506,0 0 40px rgba(0,0,0,.9),0 0 90px rgba(233,170,70,.35)}
-.vint .tit span{display:block;margin-top:.5em;font-size:clamp(20px,2.5vw,34px);font-weight:500;text-shadow:0 1px 3px #000,0 0 20px #000}
+.vint .tit span{display:block;margin-top:.45em;font-size:clamp(23px,3vw,42px);line-height:1.2;font-weight:700;text-wrap:balance;text-shadow:0 1px 3px #000,0 0 20px #000}
 .vint .fin{position:absolute;left:0;right:0;bottom:max(12vh,84px);display:flex;flex-wrap:wrap;gap:12px;justify-content:center;opacity:0;visibility:hidden;transition:opacity .8s}
 .vint .fin.ver{opacity:1;visibility:visible}
 .vint button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;min-height:44px;min-width:44px;touch-action:manipulation}
@@ -109,7 +109,7 @@ void main(){
     const base = op.base || '', lang = UI[op.lang] ? op.lang : 'es', L = UI[lang], iT = { es: 2, en: 3, pt: 4 }[lang];
     const quietud = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!document.getElementById('vintcss')) { const s = document.createElement('style'); s.id = 'vintcss'; s.textContent = CSS; document.head.append(s); }
-    const el = document.createElement('div'); el.className = 'vint'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Valdmora: ' + L.sub);
+    const el = document.createElement('div'); el.className = 'vint'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Valdmora');
     el.innerHTML = `<canvas></canvas><canvas></canvas><div class="tit"><b>Valdmora</b><span>${L.sub}</span></div><p class="txt" aria-live="polite"></p>
       <div class="fin"><button class="ok">${L.empezar}</button><button class="otra">${L.otra}</button></div>
       <div class="bar"><button class="pau" aria-label="${L.pausa}">${ICO.pausa}</button><div class="pts">${ESC.map((e, i) => `<button style="flex-grow:${e.c}" aria-label="${L.escena} ${i + 1}"><i><u></u></i></button>`).join('')}</div><button class="son" aria-label="${L.son}">${ICO.son}</button><button class="sal">${L.saltar}</button></div>`;
