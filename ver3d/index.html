@@ -7230,14 +7230,14 @@ var ROADTEX3D="data:image/webp;base64,UklGRlY3AABXRUJQVlA4IEo3AADQvACdASoAAQABPm
     // agua pintada por Gemini (Emiliano 2026-12-23: «que se note que es agua en serio»): textura sin costuras que corre a lo largo del cauce
     const RAGUA = window.TEXB && TEXB.agua_rio ? (() => { const t = new THREE.TextureLoader().load(TEXB.agua_rio); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.42, 0.42); t.anisotropy = 8; return t; })() : null;
     const hMx = (sx, sy) => Math.max(hAt(sx, sy), hAt(Math.floor(sx), Math.floor(sy)), hAt(Math.ceil(sx), Math.floor(sy)), hAt(Math.floor(sx), Math.ceil(sy)), hAt(Math.ceil(sx), Math.ceil(sy)));   // el punto más alto de la celda: la cinta nunca queda bajo el terreno
-    const rmat = new THREE.MeshStandardMaterial({ map: RAGUA || rtex, vertexColors: true, color: 0xffffff, emissive: RAGUA ? 0x000000 : 0x0b2a36, roughness: RAGUA ? 0.42 : 0.3, transparent: !!RAGUA, depthWrite: !RAGUA, metalness: 0.0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    const rmat = new THREE.MeshStandardMaterial({ map: RAGUA || rtex, vertexColors: true, color: 0xffffff, emissive: RAGUA ? 0x000000 : 0x0b2a36, roughness: RAGUA ? 0.55 : 0.3, transparent: !!RAGUA, depthWrite: !RAGUA, metalness: 0.0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     if (RAGUA) rmat.onBeforeCompile = sh => {   // color del vértice: r = espuma de orilla, g = hondura (el centro más oscuro)
       sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `float lum = dot(diffuseColor.rgb, vec3(0.333));
         diffuseColor.rgb = mix(vec3(0.05, 0.17, 0.21), vec3(0.19, 0.36, 0.38), smoothstep(0.25, 0.85, lum)) * mix(1.0, 0.7, vColor.g);   // mismos tonos que el mar (Emiliano 2026-12-24: «se ve raro los ríos»)
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.26, 0.29, 0.24), clamp(vColor.r * (0.3 + lum), 0.0, 1.0));   // orilla: agua baja turbia, no espuma blanca
         diffuseColor.a *= vColor.b;`); };
     rmat.userData.flow = true; window.__rtex = RAGUA || rtex;
-    const RIVD = [], BURP = [];   // cauces guardados para los canales bajo las ciudades
+    const RIVD = [], BURP = []; let bedMoved = false;   // cauces guardados para los canales bajo las ciudades
     for (const pts1 of RIV) { let pts0 = pts1.slice(); while (pts0.length > 3 && hAt(...pts0[pts0.length - 2]) < 0.07) pts0.pop();   // hasta entrar al mar: la boca queda bajo el agua del mar
       let pts = pts0; for (let it = 0; it < 3; it++) { const q2 = [pts[0]]; for (let k = 0; k < pts.length - 1; k++) { const [a, b] = [pts[k], pts[k + 1]]; q2.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } q2.push(pts[pts.length - 1]); pts = q2; }
       const NP = pts.length, T = pts.map((_, k) => { const a = pts[Math.max(0, k - 2)], b = pts[Math.min(NP - 1, k + 2)]; let tx = b[0] - a[0], ty = b[1] - a[1]; const l = Math.hypot(tx, ty) || 1; return [tx / l, ty / l]; });
@@ -7247,7 +7247,10 @@ var ROADTEX3D="data:image/webp;base64,UklGRlY3AABXRUJQVlA4IEo3AADQvACdASoAAQABPm
       const HR = pts.map(([x, y], k) => { const [tx, ty] = T[k], w = Wd[k]; return Math.max(0.07, hMx(x, y), hMx(x - ty * w * 0.3, y + tx * w * 0.3), hMx(x + ty * w * 0.3, y - tx * w * 0.3)) + 0.03; });
       { const inC = pts.map(([x, y]) => CITYD.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r) && hAt(x, y) > 0.1);
         for (let k = 0; k < NP; k++) if (inC[k]) { let a = k, b = k; while (a >= 0 && inC[a]) a--; while (b < NP && inC[b]) b++; HR[k] = a >= 0 && b < NP ? Math.min(HR[a], HR[b]) : a >= 0 ? HR[a] : b < NP ? HR[b] : HR[k]; } }
-      const HC = HR.map((h, k) => { let a = 0, n = 0; for (let q = Math.max(0, k - 4); q <= Math.min(NP - 1, k + 4); q++) { a += HR[q]; n++; } return Math.max(a / n, h - 0.02); });   // sin escalones a lo largo
+      // pendiente pareja: el agua baja en una rampa suave (antes, a la altura máxima de cada celda, quedaba escalonada en las laderas);
+      // donde el suelo queda por encima de esa rampa se rebaja el lecho, no se sube el agua (Emiliano 2026-12-24: «arreglá el detalle»)
+      let HC = HR.slice(); for (let pass = 0; pass < 3; pass++) HC = HC.map((h, k) => { let a = 0, n = 0; for (let q = Math.max(0, k - 5); q <= Math.min(NP - 1, k + 5); q++) { a += HC[q]; n++; } return a / n; });
+      for (let k = 0; k < NP; k++) HC[k] = Math.max(0.1, HC[k]);
       // la boca se abre y entra en el mar desvaneciéndose (antes terminaba en un corte recto sobre la playa)
       const NR = NP; if (pts1.length > pts0.length || hAt(...pts[NP - 1]) < 0.1) { const [tx, ty] = T[NP - 1], [lx, ly] = pts[NP - 1]; for (let q = 1; q <= 3; q++) { const d = q * 0.4; pts.push([lx + tx * d, ly + ty * d]); T.push([tx, ty]); Wd.push(Wd[NP - 1] * (1 + q * 0.08)); HR.push(HR[NP - 1]); HC.push(HC[NP - 1]); } }
       const NA = pts.length, mouth = NA > NR;
@@ -7262,7 +7265,11 @@ var ROADTEX3D="data:image/webp;base64,UklGRlY3AABXRUJQVlA4IEo3AADQvACdASoAAQABPm
           const e = Math.abs(sg), deep = 1 - e; if (RAGUA) col.push(e ** 4 * 0.8, deep * Math.min(1, w * SC * 0.6), (e > 0.9 ? 0 : 1) * fade); else col.push(0.09 + 0.45 * e ** 6, 0.28 + 0.4 * e ** 6, 0.38 + 0.34 * e ** 6); });
         if (k) { const o = (k - 1) * 5; for (let c = 0; c < 4; c++) idx.push(o + c, o + c + 1, o + 5 + c, o + c + 1, o + 6 + c, o + 5 + c); } });
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals();
+      for (let k = 0; k < NP; k++) { const [x, y] = pts[k], r = Wd[k] * 1.15 + 0.6, top = (HC[k] - 0.035) / HS;   // lecho rebajado bajo la rampa
+        for (let yy = Math.floor(y - r); yy <= Math.ceil(y + r); yy++) for (let xx = Math.floor(x - r); xx <= Math.ceil(x + r); xx++) { if (xx < 0 || yy < 0 || xx >= NX || yy >= NY) continue; const i = yy * NX + xx; if (H[i] <= top) continue;
+          const d = Math.hypot(xx - x, yy - y), t = d < Wd[k] * 1.15 ? 1 : 1 - (d - Wd[k] * 1.15) / 0.6; if (t <= 0) continue; H[i] = mix(H[i], top, t * t * (3 - 2 * t)); bedMoved = true; } }
       const m = new THREE.Mesh(g, rmat); m.receiveShadow = true; scene.add(m); groups.push(m); RIVD.push({ pts, T, W: pts.map((_, k) => Wd[k] * Math.min(1, 0.35 + k / 6)), HC, m }); }
+    if (bedMoved) { const ps = terrain.geometry.attributes.position; for (let k = 0; k < NX * NY; k++) ps.setY(k, H[k] * HS); ps.needsUpdate = true; terrain.geometry.computeVertexNormals(); }
     // ciudades y capitales
     // texturas de muros: sillar en torres y torre del homenaje, piedra gris en la muralla, lajas y ladrillo en las casas
     const TB = window.TEXB || {}, texB = (k, rx, ry) => { if (!TB[k]) return null; const t = new THREE.TextureLoader().load(TB[k]); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; return t; };
