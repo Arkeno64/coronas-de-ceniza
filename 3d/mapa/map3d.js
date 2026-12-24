@@ -811,7 +811,7 @@
               for (let t = 0; t <= 1; t += 0.25) occ(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 0.7);
               if (land(x0, y0, 0.8)) { P2(tw, x0, y0, 0, tsc); occ(x0, y0, 1.0 * tsc); } } };
           // palacio en el centro, catedral y plaza
-          P2('palacio', 0, 1.5, 0, 1); occ(0, 1.5, 3.4); window.__kp = rp(0, -1.5 * K); if (p.capital && F[p.owner]) for (const sg of [-1, 1]) { const [bx2, bz2] = rp(sg * 2.6 * K, -5.2 * K); BAN.push(['e', p.owner, gx + bx2 * 1.15 / SC, gy + bz2 * 1.15 / SC, -rot0]); }   // estandartes del reino ante el palacio
+          P2('palacio', 0, 1.5, 0, 1); occ(0, 1.5, 3.4); window.__kp = rp(0, -1.5 * K); if (p.capital && F[p.owner]) for (const sg of [-1, 1]) { const [bx2, bz2] = rp(sg * 2.6 * K, -5.2 * K); BAN.push(['e', p.owner, gx + bx2 * 1.15 / SC, gy + bz2 * 1.15 / SC, -rot0, p.id]); }   // estandartes del reino ante el palacio
           if (land(-4.6, -1, 2)) { P2('catedral', -4.6, -1, 0, 1); occ(-4.6, -1, 2.6); }
           if (b.mercado) { P2('lonja', 3.2, -3.4, 0, 1); occ(3.2, -3.4, 1.7); for (let k = 0; k < 2 + b.mercado * 2; k++) { const a = r2() * 6.28, d = 0.6 + r2() * 1.2, x = 3.2 + Math.cos(a) * d * 1.6, y = -5.4 + Math.sin(a) * d * 0.8; if (freeB(x, y, 0.35)) { P2(['puesto_a', 'puesto_b', 'puesto_c', 'puesto_d'][k % 4], x, y, r2() - 0.5, 1); occ(x, y, 0.35); } } }
           plaza(...rp(1.2 * K, 5.6 * K));
@@ -1171,11 +1171,11 @@
       const MM = {}, mat = (k, f) => MM[k] || (MM[k] = (() => { const t = tex(k) || tex(f); const c = new THREE.Color(...(F[f] || (window.PUEBLOS || {})[f] || { rgb: [150, 150, 150] }).rgb.map(v => v / 255));
         return new THREE.MeshStandardMaterial({ map: t, color: t ? 0xffffff : c, side: THREE.DoubleSide, roughness: 0.75, alphaTest: 0.5 }); })());
       const wave = (g, ax, amp) => { const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const u = ax === 'x' ? P.getX(i) : P.getY(i); P.setZ(i, Math.sin(u * 7.5) * amp * Math.abs(u)); } g.computeVertexNormals(); return g; };
-      for (const [kind, f, bx, by, yaw] of BAN) { if (bx < 1 || by < 1 || bx >= NX - 1 || by >= NY - 1) continue; const g = new THREE.Group(), y0 = hAt(bx, by);
+      LIVE.banMat = mat; LIVE.banE = []; for (const [kind, f, bx, by, yaw, pid] of BAN) { if (bx < 1 || by < 1 || bx >= NX - 1 || by >= NY - 1) continue; const g = new THREE.Group(), y0 = hAt(bx, by);
         if (kind === 'e') { const H = 1.9, pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, H, 6), poleM); pole.position.y = H / 2;
           const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.48, 5), poleM); bar.rotation.z = Math.PI / 2; bar.position.y = H - 0.06;
           const tip = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.12, 6), goldM); tip.position.y = H + 0.06;
-          const ok = tex(f + '_e'), w = 0.42, h = ok ? w * 3 : w * 1.5, fl = new THREE.Mesh(wave(new THREE.PlaneGeometry(w, h, 1, 8), 'y', 0.02), mat(f + '_e', f)); fl.position.set(0, H - 0.08 - h / 2, 0.03);
+          const ok = tex(f + '_e'), w = 0.42, h = ok ? w * 3 : w * 1.5, fl = new THREE.Mesh(wave(new THREE.PlaneGeometry(w, h, 1, 8), 'y', 0.02), mat(f + '_e', f)); fl.position.set(0, H - 0.08 - h / 2, 0.03); if (pid != null) LIVE.banE.push([pid, f, fl]);
           g.add(pole, bar, tip, fl); }
         else { const H = 1.6, pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, H, 5), poleM); pole.position.y = H / 2;
           const tip = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.14, 5), goldM); tip.position.y = H + 0.07;
@@ -1638,6 +1638,7 @@
     const S2 = EMB.state; let sig = ''; for (const p of S2.provs) sig += p.owner + ','; if (sig === LIVE.own) return; LIVE.own = sig;
     S2.provs.forEach((p, i) => { if (state.provs[i]) { state.provs[i].owner = p.owner; state.provs[i].city = p.city; state.provs[i].capital = p.capital; } });
     applyPolit();
+    if (LIVE.banE && LIVE.banMat) for (const b of LIVE.banE) { const o = (S2.provs[b[0]] || {}).owner; if (o && o !== b[1] && F[o]) { b[1] = o; b[2].material = LIVE.banMat(o + '_e', o); renderer.shadowMap.needsUpdate = true; } }
   }
   // obras terminadas, ciudades fundadas o tomadas: el mundo se rearma (cuando la cámara está quieta, como mucho cada 20 s)
   // qué cambia el mundo: ciudades fundadas o que cambian de dueño en todo el mapa; obras nuevas solo cerca de la cámara (lo lejano se pone al día en el próximo rearmado)
@@ -1646,9 +1647,10 @@
   const snapB = S2 => { LIVE.bm = new Map(S2.provs.map(p => [p.id, bSig(p) + '|' + (p.city || p.capital ? p.owner : '')])); LIVE.bw = new Map(S2.provs.map(p => [p.id, wallSig(p)])); LIVE.bo = new Map(S2.provs.map(p => [p.id, p.owner])); };
   const wallSig = p => (p.b && (p.b.muro || 0)) + (p.b && p.b.supermuro ? 's' : '') + (p.breach ? 'b' : '');
   // rearmar congela unos segundos: solo por lo que se ve y le importa al jugador (ciudades cerca de la cámara que cambian de dueño, murallas cerca, obras propias cerca)
+  // una ciudad que cambia de dueño ya no rearma el mundo: conserva su arquitectura, y el color político y los estandartes cambian al instante
   const worldDirty = S2 => { const me = S2.player; for (const p of S2.provs) { const old = LIVE.bm.get(p.id); if (old === undefined || old === bSig(p) + '|' + (p.city || p.capital ? p.owner : '')) continue;
       const [x, z] = wOf(p.x * RS / S, p.y * RS / S); if (nearCam(x, z, 0) >= 0.8) continue; const was = LIVE.bw.get(p.id);
-      if ((p.city || p.capital) && LIVE.bo.get(p.id) !== p.owner) return true; if (was !== wallSig(p)) return true; if (p.owner === me) return true; } return false; };
+      if (was !== wallSig(p)) return true; if (p.owner === me && old.slice(0, old.lastIndexOf('|')) !== bSig(p)) return true; } return false; };
   function syncWorld(now) {
     if (now - (LIVE.wt || 0) < 2000) return; LIVE.wt = now; if (!LIVE.bm) { snapB(EMB.state); return; }
     if (LIVE.busy || now - lastIn < 3000 || now - (LIVE.built || 0) < 60000 || !worldDirty(EMB.state)) return;   // se rearma con la cámara quieta, como mucho cada 45 s, y solo si cambió algo que se ve
