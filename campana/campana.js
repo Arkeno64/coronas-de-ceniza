@@ -105,9 +105,10 @@
     scene({ img: 'pista-' + id, title: n, sub: `${T('Pista', 'Clue', 'Pista')} · ${QS().find(q => q.id === c.q).t}`, lines: l, last: T('Guardar en el tablero', 'Add to the board', 'Guardar no quadro') }, then);
   }
   const learnNo = id => { (C().burnt = C().burnt || {})[id] = 1; };
+  const SPIES = () => typeof spyCap === 'function'; // ¿el juego ya tiene espías? Si no, los textos no los nombran
   function boardHtml() {
     const t = truth(), CL = CLUES(), pts = CAMPGEO.model(), burnt = (typeof state !== 'undefined' && state && state.camp && state.camp.burnt) || {};
-    return `<p class="cplede">${T('Doce provincias guardan un recuerdo de la noche en que murió el rey. Captúralas, o manda un espía, para leerlo. Lo que descubras queda aquí para todas tus campañas.', 'Twelve provinces hold a memory of the night the king died. Capture them, or send a spy, to read it. What you find stays here for all your campaigns.', 'Doze províncias guardam uma lembrança da noite em que o rei morreu. Capture-as, ou envie um espião, para lê-la. O que você descobrir fica aqui para todas as suas campanhas.')}</p>
+    return `<p class="cplede">${T(`Doce provincias guardan un recuerdo de la noche en que murió el rey. Captúralas${SPIES() ? ', o manda un espía,' : ''} para leerlo. Lo que descubras queda aquí para todas tus campañas.`, `Twelve provinces hold a memory of the night the king died. Capture them${SPIES() ? ', or send a spy,' : ''} to read it. What you find stays here for all your campaigns.`, `Doze províncias guardam uma lembrança da noite em que o rei morreu. Capture-as${SPIES() ? ', ou envie um espião,' : ''} para lê-la. O que você descobrir fica aqui para todas as suas campanhas.`)}</p>
     <p class="cpcount"><b>${clueN()}</b> ${T('de 12 pistas', 'of 12 clues', 'de 12 pistas')}</p>
     ${QS().map(q => `<section class="cpq"><h2>${esc(q.t)}</h2><div class="cpcl">${Object.keys(CL).filter(k => CL[k].q === q.id).map(k => { const o = t[k], c = CL[k], n = pts.pts[pts.byId[k]].name;
       return o ? `<article class="on${o.how < 1 ? ' half' : ''}">${art('pista-' + k, 'cpth')}<h3>${esc(n)}</h3><p>${esc(c.see)}</p>${o.how === 1 ? `<p class="pr">${esc(c.proof)}</p>` : `<p class="pr no">${T('Incompleta: parte de los papeles se perdió.', 'Incomplete: some of the papers were lost.', 'Incompleta: parte dos papéis se perdeu.')}</p>`}</article>`
@@ -383,7 +384,7 @@ subScreen(T('Campaña larga', 'Long campaign', 'Campanha longa'), `<div class="c
     templo: { n: T('El templo', 'The temple', 'O templo'), ev: 0, r: T('El sacerdote jura que rezó junto al rey hasta el final. Después admite que nunca le vio la cara. No quiere decir más.', 'The priest swears he prayed beside the king to the end. Then he admits he never saw his face. He will say no more.', 'O sacerdote jura que rezou junto do rei até o fim. Depois admite que nunca viu o rosto dele. Não quer dizer mais.') },
     despacho: { n: T('El despacho del regente', 'The regent\'s study', 'O gabinete do regente'), office: 1 },
   });
-  const agents = () => 2 + (spyCap('aldric') > 1 ? 1 : 0), evN = s => Object.keys(s.ev).filter(k => (PLACES()[k] || {}).ev).length;
+  const agents = () => 2 + (SPIES() && spyCap('aldric') > 1 ? 1 : 0), evN = s => Object.keys(s.ev).filter(k => (PLACES()[k] || {}).ev).length;
   const COST = 40, H_SLOW = 14, H_FAST = 5, SUS_SLOW = 8, SUS_FAST = 26;
   function nightHtml() {
     const s = S(), free = agents() - s.ag.length, gold = state.factions.aldric.res.oro, lock = s.lock > state.time;
