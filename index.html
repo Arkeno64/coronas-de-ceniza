@@ -487,6 +487,11 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .nickask{grid-column:1/-1;display:flex;flex-direction:column;gap:5px;padding:8px 10px;border:1px solid var(--gold);border-radius:6px;background:rgba(232,192,106,.12)}.nickask b{color:var(--gold);font-family:var(--f-title);font-weight:400;font-size:16px}
 .nickrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.nickrow span{font-size:13px;color:var(--gold)}.nickrow input{flex:1;min-width:140px;max-width:260px;padding:6px 8px;background:rgba(0,0,0,.35);border:1px solid var(--gold-dim);border-radius:5px;color:inherit;font:inherit}
 .nickedit{margin-left:6px;padding:1px 7px;font-size:11px;vertical-align:middle}
+.provtabs{flex:none}.provtabs .ghost,.pfilters .ghost,.pall>.ghost{background:rgba(10,8,6,.45);border:1px solid var(--gold-dim);border-radius:6px;color:var(--parch)}.provtabs .ghost.on,.pfilters .ghost.on{background:linear-gradient(#f0cf7c,#b98a3a);border-color:#f6dc98;color:#24190b}.findbox{flex:none;position:relative}.findbox .ic{position:absolute;left:11px;top:12px;width:18px;height:18px;color:var(--gold);pointer-events:none}
+.findbox input{width:100%;height:42px;box-sizing:border-box;padding:0 12px 0 38px;border-radius:8px;border:1px solid var(--gold-dim);background:#1c1610;color:#f6ead0;font:16px var(--f-body)}.findbox input::placeholder{color:var(--parch-dim)}.findbox input:focus{outline:2px solid var(--gold);outline-offset:-1px}
+.findrow{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:6px 4px;border:0;border-top:1px solid rgba(160,122,60,.2);background:none;color:#fff3d6;font-family:var(--f-body);text-align:left;cursor:pointer;content-visibility:auto;contain-intrinsic-size:auto 46px}.findrow:hover,.findrow.sel{background:rgba(232,192,106,.09)}
+.findrow .shield{flex:none;width:20px;height:24px}.findrow b{display:block;font-size:15.5px;font-weight:600}.findrow small{display:block;font-size:13px;color:var(--parch-dim)}.findrow em{flex:none;margin-left:auto;font-style:normal;font-size:12px;color:var(--gold);border:1px solid var(--gold-dim);border-radius:999px;padding:2px 8px}
+@media (max-width:760px),(max-height:820px){#zfind{display:none!important}}
 .prow{padding:8px 0;border-top:1px solid rgba(160,122,60,.2);display:flex;flex-direction:column;gap:5px}.prow.sel{background:rgba(232,192,106,.07)}
 .prow .ph{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.pname{background:none;border:0;padding:0;color:#fff3d6;font-family:var(--f-title);font-size:15px;cursor:pointer;text-align:left}.pname:hover{color:var(--gold)}
 .ptag{font-size:11px;color:var(--parch-dim);border:1px solid rgba(160,122,60,.4);border-radius:3px;padding:0 4px}
@@ -965,6 +970,7 @@ a.ylogo:hover{color:#fff}
 <symbol id="i-cuartel" viewBox="0 0 24 24"><path fill="currentColor" d="M12 6l10 15H2zM11 1h2v5h-2zm2 0l5 2-5 2z"/><path fill="#2a1d10" d="M12 13l3 8H9z"/></symbol>
 <symbol id="i-split" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 22v-8M12 14L5 6M12 14l7-8"/></g><path fill="currentColor" d="M3 3h6L3 9zM21 3h-6l6 6z"/></symbol>
 <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></symbol>
+<symbol id="i-find" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></g></symbol>
 <symbol id="i-target" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6"/></g><circle cx="12" cy="12" r="2" fill="currentColor"/></symbol>
 <symbol id="i-next" viewBox="0 0 24 24"><path fill="currentColor" d="M4 4l8 8-8 8zM12 4l8 8-8 8z"/></symbol>
 <symbol id="i-close" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M5 5l14 14M19 5L5 19"/></symbol>
@@ -1063,7 +1069,7 @@ a.ylogo:hover{color:#fff}
     <button data-tab="cronica" title="Crónica" aria-label="Crónica"><svg class="ic"><use href="#i-scroll"/></svg></button>
     <button data-tab="ayuda" title="Cómo jugar" aria-label="Cómo jugar"><svg class="ic"><use href="#i-help"/></svg></button>
     <button data-tab="opciones" title="Perfil, sonido y vista del mapa" aria-label="Perfil y opciones"><svg class="ic"><use href="#i-user"/></svg></button>
-    <div class="zoomgrp"><button id="zin" title="Acercar" aria-label="Acercar">+</button><button id="zout" title="Alejar" aria-label="Alejar">−</button><button id="zval" title="Ver el valor de las provincias (V)" aria-label="Ver el valor de las provincias">★</button><button id="zfit" title="Ver todo" aria-label="Ver todo el mapa"><svg class="ic"><use href="#i-target"/></svg></button></div>
+    <div class="zoomgrp"><button id="zfind" title="Buscar una provincia" aria-label="Buscar una provincia"><svg class="ic"><use href="#i-find"/></svg></button><button id="zin" title="Acercar" aria-label="Acercar">+</button><button id="zout" title="Alejar" aria-label="Alejar">−</button><button id="zval" title="Ver el valor de las provincias (V)" aria-label="Ver el valor de las provincias">★</button><button id="zfit" title="Ver todo" aria-label="Ver todo el mapa"><svg class="ic"><use href="#i-target"/></svg></button></div>
   </nav>
   <aside id="drawer" class="frame" hidden><div class="dhead"><h3 id="drawerTitle"></h3><button id="drawerClose" aria-label="Cerrar"><svg class="ic"><use href="#i-close"/></svg></button></div><div id="drawerBody"></div></aside>
   <div class="bottom">
@@ -6265,12 +6271,17 @@ var DECOIM = {x1:[163,196,''],x2:[212,193,''],x3:[220,159,''],x6:[178,213,''],x7
 // murallas pintadas de Emiliano (Gemini, 2026-12-12): tiras que se repiten a lo largo del borde + torres en cada quiebre
 { const WI = {mw_w1:[864,84,''],mw_w2:[864,57,''],mw_w3:[864,118,''],mw_w4:[864,142,''],mw_w5:[864,144,''],mw_w6:[864,159,''],mw_t1:[135,229,''],mw_t2:[120,223,''],mw_t3:[127,211,''],mw_t4:[92,258,''],mw_t5:[203,220,''],mw_t6:[197,254,''],mw_t7:[261,188,''],mw_t8:[265,180,''],mw_t9:[263,196,''],mw_t10:[224,227,''],mw_t11:[220,232,''],mw_t12:[260,196,'']}; for (const n in WI) { const im = new Image(); im.src = WI[n][2]; WI[n][3] = im; DECOIM[n] = WI[n]; } }
 // sprites grandes dibujados muy chicos: se reducen de a mitades (Safari ignora imageSmoothingQuality y sin esto el borde y la tinta quedan dentados, con puntitos claros)
-let MIPS = new WeakMap();
+// Memoria de lienzos (falla en el iPhone de Emiliano, 2026-12-25): Safari tiene un tope para todos los lienzos juntos y, al pasarlo, los nuevos quedan
+// vacíos y el mapa se dibuja mal. Soltar la variable no alcanza porque la memoria vuelve cuando pasa el recolector: dropCv la devuelve en el momento.
+const LOWMEM = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+const dropCv = c => { if (c && c.cv) c = c.cv; if (c && c.getContext) c.width = c.height = 0; };
+const capCache = (M, n) => { while (M.size > n) { const [k, c] = M.entries().next().value; M.delete(k); dropCv(c); } }; // saca los más viejos
+let MIPS = new WeakMap(), MIPL = [];
 function mipFor(im, dw) { const w0 = im.width || im.naturalWidth; if (!w0 || !(dw > 0) || dw * 2 > w0) return im; if (im.naturalWidth !== undefined && !im.complete) return im;
   let L = MIPS.get(im); if (!L) MIPS.set(im, L = [im]); let i = 0;
-  while (L[i].width / 2 >= dw && L[i].width >= 4) { if (!L[i + 1]) { const s = L[i], n = document.createElement('canvas'); n.width = Math.max(1, Math.round(s.width / 2)); n.height = Math.max(1, Math.round((s.height || s.naturalHeight) / 2)); const g = n.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, n.width, n.height); L[i + 1] = n; } i++; }
+  while (L[i].width / 2 >= dw && L[i].width >= 4) { if (!L[i + 1]) { const s = L[i], n = document.createElement('canvas'); n.width = Math.max(1, Math.round(s.width / 2)); n.height = Math.max(1, Math.round((s.height || s.naturalHeight) / 2)); const g = n.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, n.width, n.height); L[i + 1] = n; MIPL.push(n); } i++; }
   return L[i]; }
-function decoCv(n) { let c = DECOCV[n]; if (c) return c; const D = DECOIM[n]; if (!D) return null; const im = D[3]; c = DECOCV[n] = document.createElement('canvas'); c.width = D[0]; c.height = D[1]; const paint = late => { const g = c.getContext('2d'); g.filter = 'sepia(0.15) brightness(0.86) contrast(1.1) saturate(1.05)'; g.drawImage(im, 0, 0); if (late) artRedraw(); }; if (im.complete && im.naturalWidth) paint(false); else im.addEventListener('load', () => paint(true)); return c; }
+function decoCv(n) { let c = DECOCV[n]; if (c) return c; const D = DECOIM[n]; if (!D) return null; const im = D[3]; c = DECOCV[n] = document.createElement('canvas'); c.width = D[0]; c.height = D[1]; const paint = late => { const g = c.getContext('2d'); g.filter = 'sepia(0.15) brightness(0.86) contrast(1.1) saturate(1.05)'; g.drawImage(im, 0, 0); if (late) artRedraw(); }; if (im.complete && im.naturalWidth) paint(false); else im.addEventListener('load', () => paint(true), { once: true }); return c; }
 // campos de cultivo pintados de Emiliano (Gemini, 2026-12-12): reemplazan los rectángulos rayados en el mapa pergamino
 var FIELDIM = ['','','','','','','','','','','',''].map(u => { const im = new Image(); im.src = u; return im; }), FIELDCV = [];
 const NEWART = typeof NEW_ART !== 'undefined' && NEW_ART; // arte 2D nuevo del mapa (publicado 2026-12-06)
@@ -6374,7 +6385,7 @@ function buildCoast() {
   for (let i = 0; i < N; i++) { const x = i % GW, y = (i / GW) | 0, L0 = ids[i] >= 0; for (const j of [x > 0 ? i - 1 : -1, x < GW - 1 ? i + 1 : -1, y > 0 ? i - GW : -1, y < GH - 1 ? i + GW : -1]) if (j >= 0 && (ids[j] >= 0) !== L0) { near[i] = j; dist[i] = 1; fr.push(i); break; } }
   for (let d = 2; d <= 3; d++) { const nf = []; for (const i of fr) { const x = i % GW, y = (i / GW) | 0, L0 = ids[i] >= 0; for (const j of [x > 0 ? i - 1 : -1, x < GW - 1 ? i + 1 : -1, y > 0 ? i - GW : -1, y < GH - 1 ? i + GW : -1]) if (j >= 0 && dist[j] === 255 && (ids[j] >= 0) === L0) { dist[j] = d; near[j] = near[i]; nf.push(j); } } fr = nf; }
   const bandL = [], bandS = []; for (let i = 0; i < N; i++) if (near[i] >= 0) (ids[i] >= 0 ? bandL : bandS).push(i, near[i]);
-  COAST = { path, rings, rpaths, bandL: Int32Array.from(bandL), bandS: Int32Array.from(bandS), key: WSEED }; SEACV = null;
+  COAST = { path, rings, rpaths, bandL: Int32Array.from(bandL), bandS: Int32Array.from(bandS), key: WSEED }; dropCv(SEACV); SEACV = null;
 }
 // caminos de tierra entre ciudades (Emiliano 2026-12-08): red mínima entre ciudades vecinas por tierra, trazada con textura
 let ROADS = { sig: '', list: [] }, ROADIM = null;
@@ -6789,7 +6800,7 @@ function buildArt0() {
   for (let y = 0; y < GH; y++) for (let x = 0; x < EXT; x++) { const t = x / EXT, u = t * t * (3 - 2 * t), q = (y * EXT + x) * 3, j = (y * GW + x) * 4; for (let c = 0; c < 3; c++) b[j + c] = XB[q + c] * (1 - u) + b[j + c] * u; }
   relief(b, ids);
   const ground0 = new Uint8ClampedArray(b); // suelo sin relieve dibujado, para la versión de ceniza
-  tintCv = document.createElement('canvas'); tintCv.width = GW; tintCv.height = GH; tintCtx = tintCv.getContext('2d');
+  dropCv(tintCv); dropCv(SEACV); SEACV = null; tintCv = document.createElement('canvas'); tintCv.width = GW; tintCv.height = GH; tintCtx = tintCv.getContext('2d');
   tintImg = new ImageData(GW, GH);
   buildHamlets(); buildIcons(); buildRivers(); buildTerrain(); buildAmbient(dist); buildLanes();
   // el detalle lejano se hornea en el fondo; de cerca se dibuja en vectorial encima
@@ -6808,7 +6819,7 @@ function buildArt0() {
     o.setTransform(1, 0, 0, 1, 0, 0); o.putImageData(a, 0, 0); o.setTransform(RS, 0, 0, RS, 0, 0);
     for (const ic of ICONS) if (ic.lod === 0 && !ashIc(ic, ALL)) drawIcon(o, ic, 0.9, 1);
     for (const t of TERR) if (t.lod <= 1) drawTerr(o, t, ALL);
-    ashImg = o.getImageData(0, 0, GW, GH); ASHF = null; tintDirty = true; }
+    ashImg = o.getImageData(0, 0, GW, GH); dropCv(oc); ASHF = null; tintDirty = true; }
   // nieve viva: el mundo entero helado (lo de arriba, ya con árboles y montañas, pasado a nieve); paintTint lo mezcla por provincia
   { const a = new ImageData(GW, GH), d = a.data, sb = baseImg.data;
     for (let i = 0, j = 0; i < GW * GH; i++, j += 4) { const r = sb[j], g = sb[j + 1], bl = sb[j + 2]; d[j + 3] = 255; if (ids[i] < 0) { d[j] = r; d[j + 1] = g; d[j + 2] = bl; continue; }
@@ -7181,7 +7192,7 @@ function buildSprites() {
       const ld = (n, tint, foot) => { const [w0, h0] = MTNIMG[n], im = MTNIM[n], c = document.createElement('canvas'); c.width = w0; c.height = foot ? Math.round(h0 * 1.2) : h0; if (foot) c.foot = true; const paint = (late) => { const g = c.getContext('2d'); g.filter = 'sepia(0.15) brightness(0.86) contrast(1.1) saturate(1.05)'; g.drawImage(im, 0, 0); g.filter = 'none'; if (foot) { // el pie se funde con el suelo y deja una sombra suave: la montaña queda apoyada en el mapa
         g.globalCompositeOperation = 'destination-out'; const fg = g.createLinearGradient(0, h0 * 0.78, 0, h0); fg.addColorStop(0, 'rgba(0,0,0,0)'); fg.addColorStop(1, 'rgba(0,0,0,0.75)'); g.fillStyle = fg; g.fillRect(0, h0 * 0.78, w0, h0 * 0.22 + 1);
         g.globalCompositeOperation = 'source-over'; }
-        if (Array.isArray(tint)) { g.globalCompositeOperation = 'source-atop'; g.globalAlpha = tint[3]; g.fillStyle = `rgb(${tint[0]},${tint[1]},${tint[2]})`; g.fillRect(0, 0, c.width, c.height); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; } if (late) artRedraw(); }; if (im.complete && im.naturalWidth) paint(false); else im.addEventListener('load', () => paint(true)); return c; };
+        if (Array.isArray(tint)) { g.globalCompositeOperation = 'source-atop'; g.globalAlpha = tint[3]; g.fillStyle = `rgb(${tint[0]},${tint[1]},${tint[2]})`; g.fillRect(0, 0, c.width, c.height); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; } if (late) artRedraw(); }; if (im.complete && im.naturalWidth) paint(false); else im.addEventListener('load', () => paint(true), { once: true }); return c; };
       const PK = ['p1', 'p2', 'p3', 'p4', 'm1', 'm2', 'm3', 'm4', 'p1', 'p2', 'p3', 'p4', 'm1', 'm4', 's1']; S.peak = PK.map(n => ld(n, null, 1));
       // el color acompaña al bioma de alrededor: verde musgo junto a bosques, ocre junto a llanuras y costas, gris frío en el norte
       S.peakV = { verde: PK.map(n => ld(n, [74, 104, 52, 0.3], 1)), ocre: PK.map(n => ld(n, [196, 150, 70, 0.2], 1)), gris: PK.map(n => ld(n, [120, 128, 136, 0.32], 1)) };
@@ -7431,33 +7442,37 @@ function groundReady() { if (GROUND.ok === undefined) { GROUND.ok = NEWART && ty
 // suelo de la nieve viva: sale de la textura de colinas pasada a blanco azulado (conserva el trazo pintado)
 function snowTex(src) { if (!src) return; const mk = () => { try { const c = document.createElement('canvas'); c.width = src.naturalWidth; c.height = src.naturalHeight; const g = c.getContext('2d'); g.drawImage(src, 0, 0); const im = g.getImageData(0, 0, c.width, c.height), d = im.data;
   for (let j = 0; j < d.length; j += 4) { const L = 0.3 * d[j] + 0.59 * d[j + 1] + 0.11 * d[j + 2], k = Math.max(0.7, Math.min(1.2, 0.45 + L / 260)); d[j] = 158 * k; d[j + 1] = 163 * k; d[j + 2] = 172 * k; /* se pinta en 'overlay': gris medio = no cambia el tono, solo le da el trazo */ } g.putImageData(im, 0, 0);
-  const o = new Image(); o.onload = () => { GROUND.key = null; }; o.src = c.toDataURL('image/webp', 0.9); GROUND.img.nieve = o; } catch (e) { } }; if (src.complete && src.naturalWidth) mk(); else src.addEventListener('load', mk, { once: true }); }
+  const o = new Image(); o.onload = () => { GROUND.key = null; }; o.src = c.toDataURL('image/webp', 0.9); dropCv(c); GROUND.img.nieve = o; } catch (e) { } }; if (src.complete && src.naturalWidth) mk(); else src.addEventListener('load', mk, { once: true }); }
 function groundLayer(k, vx0, vy0, vx1, vy1) {
   // dos resoluciones fijas que no dependen del zoom exacto: al acercar o alejar no se borra nada; si falta una baldosa se usa la de la otra resolución
-  if (GROUND.key !== WSEED) { GROUND.L = [new Map(), new Map()]; GROUND.key = WSEED; }
-  const lv = DPR * k > 2.6 ? 1 : 0, ZB = [1.5, 4], ids = GEO.ids, t0 = performance.now(), PX = 512, aq = ashQ(); let nb = 0; // al menos una baldosa nueva por cuadro: si dibujar las ya hechas tarda más que el presupuesto, el suelo quedaba incompleto y el mapa pedía 60 cuadros por segundo para siempre
+  if (GROUND.key !== WSEED) { for (const M of GROUND.L || []) capCache(M, 0); GROUND.L = [new Map(), new Map(), new Map()]; GROUND.key = WSEED; }
+  // en celulares, de lejos, una tercera resolución más gruesa: el mundo entero a 1.5 eran 300 MB
+  const lv = DPR * k > 2.6 ? 1 : LOWMEM && DPR * k < 0.8 ? 2 : 0, ZB = [1.5, 4, 0.6], olv = lv ? 0 : 1, ids = GEO.ids, t0 = performance.now(), PX = 512, aq = ashQ(); let nb = 0; // al menos una baldosa nueva por cuadro: si dibujar las ya hechas tarda más que el presupuesto, el suelo quedaba incompleto y el mapa pedía 60 cuadros por segundo para siempre
   const tileAt = (L, tx, ty, make) => { const Mp = GROUND.L[L], id = tx + ',' + ty; let t = Mp.get(id), old = null; if (t && ashStale(t, aq)) { old = t; t = null; } // ceniza nueva o que se va: se rehace, mientras tanto sirve la vieja
-    if (t) { Mp.delete(id); Mp.set(id, t); return t; } if (!make || (nb > 0 && performance.now() - t0 > 8)) { if (old) needFrame = true; return old; } nb++; t = buildGround(ZB[L], tx, ty, aq); Mp.delete(id); if (Mp.size > gcap) Mp.delete(Mp.keys().next().value); Mp.set(id, t); return t; };
-  const zb = ZB[lv], TS = PX / zb, oz = ZB[1 - lv], OTS = PX / oz;
+    if (t) { Mp.delete(id); Mp.set(id, t); return t; } if (!make || (nb > 0 && performance.now() - t0 > 8)) { if (old) needFrame = true; return old; } nb++; t = buildGround(ZB[L], tx, ty, aq); Mp.delete(id); Mp.set(id, t); dropCv(old); capCache(Mp, gcap); return t; };
+  const zb = ZB[lv], TS = PX / zb, oz = ZB[olv], OTS = PX / oz;
   const tx0 = Math.floor(vx0 / TS), tx1 = Math.floor(vx1 / TS), ty0 = Math.floor(vy0 / TS), ty1 = Math.floor(vy1 / TS);
   // la caché tiene que poder guardar todas las baldosas del fondo: si era más chica, en pantallas grandes se borraban y rehacían en cada cuadro sin parar
-  const gcap = Math.max(70, Math.ceil((tx1 - tx0 + 3) * (ty1 - ty0 + 3) * 1.3));
+  const gcap = LOWMEM ? Math.ceil((tx1 - tx0 + 1) * (ty1 - ty0 + 1) * 1.15) + 2 : Math.max(70, Math.ceil((tx1 - tx0 + 3) * (ty1 - ty0 + 3) * 1.3));
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     if (tx < 0 || ty < 0 || tx * TS > W || ty * TS > H) continue;
     const t = tileAt(lv, tx, ty, true);
     if (t) { ctx.drawImage(t, tx * TS, ty * TS, TS, TS); continue; }
     needFrame = true; const x0 = tx * TS, y0 = ty * TS;
     ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, TS, TS); ctx.clip();
-    for (let oy = Math.floor(y0 / OTS); oy <= Math.floor((y0 + TS) / OTS); oy++) for (let ox = Math.floor(x0 / OTS); ox <= Math.floor((x0 + TS) / OTS); ox++) { const o = tileAt(1 - lv, ox, oy, false); if (o) ctx.drawImage(o, ox * OTS, oy * OTS, OTS, OTS); }
+    for (let oy = Math.floor(y0 / OTS); oy <= Math.floor((y0 + TS) / OTS); oy++) for (let ox = Math.floor(x0 / OTS); ox <= Math.floor((x0 + TS) / OTS); ox++) { const o = tileAt(olv, ox, oy, false); if (o) ctx.drawImage(o, ox * OTS, oy * OTS, OTS, OTS); }
     ctx.restore();
   }
   // precarga la resolución gruesa alrededor de la vista
+  if (LOWMEM) { if (!needFrame) GROUND.L.forEach((M, i) => { if (i !== lv) capCache(M, i === 0 ? 8 : 0); }); return; } // sin precarga: con la vista completa se sueltan las otras resoluciones
   if (performance.now() - t0 < 4) { const T0 = PX / ZB[0]; for (let ty = Math.floor(vy0 / T0) - 1; ty <= Math.floor(vy1 / T0) + 1; ty++) for (let tx = Math.floor(vx0 / T0) - 1; tx <= Math.floor(vx1 / T0) + 1; tx++) if (tx >= 0 && ty >= 0 && tx * T0 <= W && ty * T0 <= H) tileAt(0, tx, ty, true); }
 }
 // la textura se achica en pasos de a la mitad hasta el tamaño exacto en pantalla (sin esto el patrón se ve granulado)
 function groundScaled(k, im, px) { const key = k + '|' + px; GROUND.S = GROUND.S || new Map(); let c = GROUND.S.get(key); if (c) return c;
-  let cur = im, w = im.naturalWidth; while (w / 2 >= px) { w = Math.round(w / 2); const n = document.createElement('canvas'); n.width = n.height = w; const g = n.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(cur, 0, 0, w, w); cur = n; }
-  c = document.createElement('canvas'); c.width = c.height = Math.max(8, px); const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.filter = 'blur(' + (px < 260 ? 0.6 : 0.35) + 'px)'; g.drawImage(cur, 0, 0, c.width, c.height); GROUND.S.set(key, c); return c; }
+  let cur = im, w = im.naturalWidth; while (w / 2 >= px) { w = Math.round(w / 2); const n = document.createElement('canvas'); n.width = n.height = w; const g = n.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(cur, 0, 0, w, w); dropCv(cur); cur = n; }
+  c = document.createElement('canvas'); c.width = c.height = Math.max(8, px); const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.filter = 'blur(' + (px < 260 ? 0.6 : 0.35) + 'px)'; g.drawImage(cur, 0, 0, c.width, c.height); dropCv(cur);
+  if (LOWMEM) { let n = c.width * c.height; for (const o of GROUND.S.values()) n += o.width * o.height; for (const [q, o] of GROUND.S) { if (n < 3e6) break; n -= o.width * o.height; GROUND.S.delete(q); dropCv(o); } } // hasta 12 MB de texturas achicadas
+  GROUND.S.set(key, c); return c; }
 function buildGround(zb, tx, ty, aq) {
   const PX = 512, TS = PX / zb, ids = GEO.vids, pids = new Set(); let t;
   {
@@ -7476,18 +7491,18 @@ function buildGround(zb, tx, ty, aq) {
         const inv = L.t === 'ceniza' || L.t === 'nieve'; // la ceniza usa el ruido invertido: sus manchas llenan justo los huecos que deja el bioma real
         const sn = L.t === 'nieve' || (L.t === 'ceniza' && ASF0);
         for (let q = 0; q < n * n; q++) { let w = A[q]; if (w <= 0.01) continue; w = sn ? (w > 0.995 ? 1 : Math.max(0, Math.min(1, (w - 0.5 + (0.5 - NZ[q]) * 0.9) * 1.15 + 0.5)) * Math.min(1, w * 1.8)) : Math.max(0, Math.min(1, (w - 0.5 + ((inv ? 1 - NZ[q] : NZ[q]) - 0.5) * 0.9) * 3.2 + 0.5)); if (L.patch === 1) w *= Math.max(0, Math.min(1, (P1[q] - 0.5) * 5 + 0.3)); if (L.patch === 2) w *= Math.max(0, Math.min(1, (P2[q] - 0.55) * 5)); if (w > 0) { md.data[q * 4 + 3] = w * 255; any = true; } }
-        if (!any) continue; mc.putImageData(md, 0, 0);
+        if (!any) { dropCv(m); continue; } mc.putImageData(md, 0, 0);
         const tmp = document.createElement('canvas'); tmp.width = tmp.height = PX; const c = tmp.getContext('2d'), WU = WRAP ? W / Math.max(1, Math.round(W / (L.wu || 150))) : L.wu || 150;
         const src = groundScaled(L.tex, im, Math.round(zb * WU)), pat = c.createPattern(src, 'repeat'), sc = zb * WU / src.width; pat.setTransform(new DOMMatrix([sc, 0, 0, sc, -((x0 * zb) % (WU * zb)), -((y0 * zb) % (WU * zb))]));
         c.fillStyle = pat; c.fillRect(0, 0, PX, PX); c.globalCompositeOperation = 'destination-in'; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
-        c.drawImage(m, (gx0 / RS - x0) * zb, (gy0 / RS - y0) * zb, n / RS * zb, n / RS * zb); g.drawImage(tmp, 0, 0); }
+        c.drawImage(m, (gx0 / RS - x0) * zb, (gy0 / RS - y0) * zb, n / RS * zb, n / RS * zb); g.drawImage(tmp, 0, 0); dropCv(m); dropCv(tmp); }
     }
   }
   if (aq) { if (aq === ASHQ && SNQ) for (const a of [...pids]) for (const b of GEO.adj[a] || []) if (b < SNQ.length) pids.add(b); ashMark(t, pids, aq); }
   return t;
 }
 // Rendimiento (2026-12-04): el relieve (iconos + bosques y montañas) se dibuja en baldosas cacheadas por nivel de zoom
-const TT = new Map(); { const clr = TT.clear.bind(TT); TT.clear = () => { MIPS = new WeakMap(); clr(); }; } let TT_KEY = '', TGRID = null, needFrame = false, RIV_CH = { src: null, ch: [] };
+const TT = new Map(); { const clr = TT.clear.bind(TT); TT.clear = () => { MIPS = new WeakMap(); for (const c of MIPL) dropCv(c); MIPL = []; for (const c of TT.values()) dropCv(c); clr(); }; } let TT_KEY = '', TGRID = null, needFrame = false, RIV_CH = { src: null, ch: [] };
 // baldosas cacheadas: guardan el nivel de ceniza de sus provincias para rehacerse solo cuando cambia
 // nieve viva (Emiliano 2026-12-14): la nieve no termina en la frontera, se va deshaciendo en manchas a lo largo de ~40 unidades a cada lado
 let SNF = null, SNF_K = '', ASF = null, ASF_K = '';
@@ -7518,7 +7533,7 @@ function terrLayer(k, vx0, vy0, vx1, vy1, lod, tl, isc, lw) {
   const t0 = performance.now(), aq = ashQ(); let budget = true, nb = 0;
   const PX = zb >= 2.4 ? 256 : 512, TS = PX / zb, kk = zb / DPR, lw2 = Math.max(0.35, 1.05 / kk), isc2 = kk > 1.4 ? Math.pow(1.4 / kk, 0.35) : 1;
   const tx0 = Math.floor(vx0 / TS), tx1 = Math.floor(vx1 / TS), ty0 = Math.floor(vy0 / TS), ty1 = Math.floor(vy1 / TS);
-  const tcap = Math.max(PX === 256 ? 220 : 70, Math.ceil((tx1 - tx0 + 1) * (ty1 - ty0 + 1) * 1.3)); // ídem: nunca menos que las baldosas visibles
+  const tcap = Math.max(LOWMEM ? 0 : PX === 256 ? 220 : 70, Math.ceil((tx1 - tx0 + 1) * (ty1 - ty0 + 1) * 1.3)); // ídem: nunca menos que las baldosas visibles
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     if (tx < 0 || ty < 0 || tx * TS > W || ty * TS > H) continue;
     const id = tx + ',' + ty; let t = TT.get(id), old = null;
@@ -7535,8 +7550,7 @@ function terrLayer(k, vx0, vy0, vx1, vy1, lod, tl, isc, lw) {
       const pids = new Set();
       for (const o of L) { if (o.ic) { const ic = o.ic; if (ic.lod > lod || ic.x < x0 - 40 || ic.x > x1 + 40 || ic.y < y0 - 40 || ic.y > y1 + 40) continue; if (ashIc(ic, aq)) { pids.add(ic.pid); continue; } if (ic.pid >= 0) pids.add(ic.pid); drawIcon(g, ic, lw2, isc2); } else { const e = o.te; if (e.lod > tl || e.x + e.w / 2 < x0 || e.x - e.w / 2 > x1 || e.y < y0 || e.y - e.h > y1) continue; if (e.pid >= 0) pids.add(e.pid); drawTerr(g, e, aq); } }
       ashMark(t, pids, aq);
-      if (TT.size > tcap) TT.delete(TT.keys().next().value);
-      TT.set(id, t);
+      if (old) TT.delete(id); TT.set(id, t); dropCv(old); capCache(TT, tcap);
     } else { TT.delete(id); TT.set(id, t); } // LRU
     ctx.drawImage(t, tx * TS, ty * TS, TS, TS);
   }
@@ -8159,11 +8173,11 @@ function czCoast(pts, lim, m) {
 }
 function citySprite(p) {
   const lv = cityLevel(p), key = p.id + '|' + Math.round(lv * 2) + '|' + p.b.muro + '|' + p.owner + '|' + (p.b.supermuro ? 1 : 0) + '|' + (p.capital ? 1 : 0) + '|' + (p.breach ? 1 : 0) + '|' + (p.b.almacen ? 1 : 0);
-  let c = CITY_CACHE.get(key); if (c) return c;
+  let c = CITY_CACHE.get(key); if (c) { if (LOWMEM) { CITY_CACHE.delete(key); CITY_CACHE.set(key, c); } return c; }
   if (czLeft > 0) return null; // las láminas todavía cargan
   if (cityBudget <= 0) { for (const [k, v] of CITY_CACHE) if (k.startsWith(p.id + '|')) return v; return null; } // se pinta en un cuadro siguiente
   cityBudget--;
-  for (const k of CITY_CACHE.keys()) if (k.startsWith(p.id + '|')) CITY_CACHE.delete(k);
+  for (const k of CITY_CACHE.keys()) if (k.startsWith(p.id + '|')) { dropCv(CITY_CACHE.get(k)); CITY_CACHE.delete(k); }
   const R = cityR(p) * CITY_SCALE, rng = mulberry32(p.id * 977 + 13 + WSEED), race = cityRace(p), neutral = p.owner === 'neutral';
   const art = capArt(p, race, lv); if (art === false) { cityBudget++; return null; } // la ilustración todavía está cargando
   const cen = p.capital ? null : centroArt(p); if (cen === false) { cityBudget++; return null; }
@@ -8383,7 +8397,7 @@ function citySprite(p) {
   items.sort((a, b) => a.y - b.y);
   for (const it of items) it.f();
   c.ox = Mx; c.oy = top; c.cw = Mx * 2; c.ch = top + bot; c.M = Mx;
-  CITY_CACHE.set(key, c); return c;
+  CITY_CACHE.set(key, c); if (LOWMEM) capCache(CITY_CACHE, 60); return c;
 }
 // aldeas: grupitos de tejados con sombra
 let HAMLETS = [];
@@ -8696,14 +8710,14 @@ function label(c, text, x, y, fz, font, lw, sc, fc) {
   const sx = DPR * cam.z, px = Math.max(4, Math.round(fz * sx)), key = text + '|' + px + '|' + font + '|' + lw + '|' + sc + '|' + fc;
   let e = LBL.get(key);
   if (!e) {
-    if (LBL.size > 1500) LBL.clear();
+    if (LBL.size > 1500) LBL.clear(); if (LOWMEM) capCache(LBL, 300);
     const m = document.createElement('canvas').getContext('2d'); m.font = font.replace('$', px); const w = Math.ceil(m.measureText(text).width + px * lw + 4), h = Math.ceil(px * 1.5 + px * lw);
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d');
     g.font = font.replace('$', px); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     if (sc && sc.startsWith('shadow:')) { g.shadowColor = sc.slice(7); g.shadowBlur = px * 0.18; g.shadowOffsetY = px * 0.06; }
     else if (lw) { g.lineWidth = px * lw; g.strokeStyle = sc; g.strokeText(text, w / 2, h / 2); }
     g.fillStyle = fc; g.fillText(text, w / 2, h / 2); e = { cv, w, h }; LBL.set(key, e);
-  }
+  } else if (LOWMEM) { LBL.delete(key); LBL.set(key, e); }
   c.drawImage(e.cv, x - e.w / sx / 2, y - e.h / sx / 2, e.w / sx, e.h / sx);
 }
 // cinta de la capital: placa oscura con borde dorado, en el color del reino
@@ -8731,7 +8745,7 @@ function baseLayer(k, s, lw, lod, isc, pol) {
   // con el zoom quieto se pinta un margen alrededor para que arrastrar el mapa no obligue a repintar en cada cuadro; mientras se hace zoom, solo lo visible
   const M = B.k === k || !B.cv ? Math.round(Math.min(cw, ch) * 0.3) : 0, bw = cw + 2 * M, bh = ch + 2 * M;
   FW_ZOOM = M === 0;
-  if (!B.cv || B.cv.width < bw || B.cv.height < bh || B.cv.width > bw * 1.6 || B.cv.height > bh * 1.6) { B.cv = document.createElement('canvas'); B.cv.width = bw; B.cv.height = bh; B.g = B.cv.getContext('2d'); }
+  if (!B.cv || B.cv.width < bw || B.cv.height < bh || B.cv.width > bw * 1.6 || B.cv.height > bh * 1.6) { dropCv(B.cv); B.cv = document.createElement('canvas'); B.cv.width = bw; B.cv.height = bh; B.g = B.cv.getContext('2d'); }
   const x0 = cam.x - M / s, y0 = cam.y - M / s, W2 = B.cv.width, H2 = B.cv.height;
   B.k = k; B.x0 = x0; B.y0 = y0; B.t = now; B.key = key;
   const nf = needFrame; needFrame = false;
@@ -8917,7 +8931,7 @@ function renderOver(k, s, lw, lod, isc, pol) {
     if (form) drawFormation(a, x, y, k, sel, mine, fighting, now); else drawChip(a, x, y, k, sel, mine, fighting, now);
   }
   drawFx(k, 1);
-  drawOrders(k); drawTutMark(k, now);
+  drawOrders(k); drawTutMark(k, now); drawFindMark(k, now);
   if (lasso && lasso.pts.length > 1) { // lazo de selección
     ctx.beginPath(); lasso.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath();
     ctx.fillStyle = 'rgba(241,199,91,0.12)'; ctx.fill(); ctx.setLineDash([6 / k, 4 / k]); ctx.lineDashOffset = -now * 20 / k; ctx.lineWidth = 2 / k; ctx.strokeStyle = '#f1c75b'; ctx.stroke(); ctx.setLineDash([]);
@@ -9012,6 +9026,13 @@ function drawSharedWalls(k, vx0, vy0, vx1, vy1) {
   c.restore();
 }
 // la aldea de la primera misión: anillo que late y flecha que baja
+// provincia elegida en el buscador: un anillo la señala unos segundos (y su nombre, si el mapa ahí no lo escribe)
+function drawFindMark(k, now) {
+  if (findMark.id < 0) return; if (performance.now() > findMark.until) { findMark.id = -1; return; }
+  const p = P(findMark.id), r = (30 + 8 * (1 + Math.sin(now * 5)) / 2) / k;
+  ctx.save(); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.lineWidth = 8 / k; ctx.strokeStyle = 'rgba(30,18,6,0.6)'; ctx.stroke(); ctx.lineWidth = 4 / k; ctx.strokeStyle = '#ffd86b'; ctx.stroke(); ctx.restore();
+  if (!known(p.id)) label(ctx, p.name, p.x, p.y - 52 / k, 20 / k, '$px "IM Fell English SC", Georgia, serif', 0.3, 'rgba(28,17,8,0.92)', '#f4e7c6');
+}
 function drawTutMark(k, now) {
   if (tutConq() !== '') return;
   const p = P(state.tut.target), w = (1 + Math.sin(now * 5)) / 2, r = (26 + 7 * w) / k, y = p.y - (44 + 9 * w) / k, z = 11 / k;
@@ -9590,7 +9611,7 @@ function figSprite(t, f, ph, atk) {
   let c = FIG_CACHE.get(key); if (c) return c;
   c = document.createElement('canvas'); c.width = 28 * FPX; c.height = 24 * FPX;
   const g = c.getContext('2d'); g.setTransform(FPX, 0, 0, FPX, 13 * FPX, 19 * FPX);
-  figArt(g, t, f, fr / 3 - 1, aq / 2); FIG_CACHE.set(key, c); return c;
+  figArt(g, t, f, fr / 3 - 1, aq / 2); FIG_CACHE.set(key, c); if (LOWMEM) capCache(FIG_CACHE, 300); return c;
 }
 function figure(c, t, x, y, s, f, face, ph, atk = 0) {
   const im = window.SQUADIMG && SQ_KEY[t] ? sqImg(f, SQ_KEY[t]) : null;
@@ -9795,7 +9816,7 @@ function globeLut(N, lat) {
 }
 function globeSky(w, h) {
   const G = GLOBE; if (G.sky && G.sky.width === w && G.sky.height === h) return G.sky;
-  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.hypot(w, h) / 2);
+  dropCv(G.sky); const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.hypot(w, h) / 2);
   gr.addColorStop(0, '#1c2a40'); gr.addColorStop(1, '#06080e'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
   const r = mulberry32(7); for (let i = 0; i < w * h / 2600; i++) { const a = 0.25 + r() * 0.65, z = r() < 0.08 ? 1.6 : 0.9; g.fillStyle = `rgba(240,236,220,${a})`; g.fillRect(r() * w, r() * h, z * DPR, z * DPR); }
   return G.sky = c;
@@ -9811,8 +9832,10 @@ function drawGlobe() {
   const sig = [G.lon.toFixed(4), G.lat.toFixed(4), N, Math.round(R), G.tVer, viewW, viewH].join('|');
   if (sig === G.sig && now - G.sigT < 250) return; G.sig = sig; G.sigT = now;
   const c = CTX0; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  if (LOWMEM && GROUND.L) for (const M of GROUND.L) capCache(M, 0); // mirando el planeta no hace falta el suelo de cerca
+  c.fillStyle = '#06080e'; c.fillRect(0, 0, cv.width, cv.height); // borra siempre el cuadro anterior, aunque falte el cielo
   c.drawImage(globeSky(cv.width, cv.height), 0, 0);
-  if (!G.cv || G.cv.width !== N) { G.cv = document.createElement('canvas'); G.cv.width = G.cv.height = N; G.img = G.cv.getContext('2d').createImageData(N, N); }
+  if (!G.cv || G.cv.width !== N) { dropCv(G.cv); G.cv = document.createElement('canvas'); G.cv.width = G.cv.height = N; G.img = G.cv.getContext('2d').createImageData(N, N); }
   if (!G.ice) { G.ice = new Int8Array(128 * 128); for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) G.ice[j * 128 + i] = Math.round((vnoise(i / 14, j / 14) - 0.5) * 26 + (vnoise(i / 6 + 7, j / 6) - 0.5) * 10); }
   if (!G.pN || G.pK !== WSEED) { G.pK = WSEED; const mk = o0 => { const o = new Float32Array(65536); for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) o[j * 256 + i] = fbm(i / 22 + o0, j / 22 + o0 * 0.7) * 0.75 + vnoise(i / 6 + o0, j / 6) * 0.25; return o; }; G.pN = mk(311); G.pS = mk(577); }
   if (G.fVer !== G.tVer) { // luz del casquete por longitud según la niebla del borde del mapa (suavizada)
@@ -10836,7 +10859,7 @@ function renderSel() {
     cmds = sgCmds(a) + cmdTile('ainfo', 'help', _t('Ficha'), _t('Información completa del ejército: tropas, general, fuerza, batallas')) + cmdTile('split', 'split', _t('Dividir'), `${_t("Separa la mitad de las tropas")}${armyRoom(me) ? '' : _t(' · llegaste al límite de ') + armyCap(me) + _t(' ejércitos')}`, a.at === null || !armyRoom(me)) + (() => { const mates = a.at === null ? [] : a.gar != null ? [] : state.armies.filter(x => x.f === me && x.id !== a.id && x.at === a.at && !x.path.length && x.gar == null); const room = armySize(me) - count(a.u), ok = mates.some(x => count(x.u) <= room + 0.01); return cmdTile('mergehere', 'split', mates.length ? `${_t("Unir (")}${mates.length + 1})` : _t('Unir'), !mates.length ? _t('No hay otro ejército tuyo detenido en esta provincia') : ok ? `${_t("Suma a este ejército los otros ")}${mates.length}${_t(" que están en ")}${esc(P(a.at).name)}${_t(", hasta ")}${armySize(me)}${_t(" tropas")}` : `${_t("Juntos superan el máximo de ")}${armySize(me)}${_t(" tropas")}`, !mates.length || !ok || !!a.path.length); })() + cmdTile('chain', 'chain', chainMode ? _t('Encadenar ✓') : _t('Encadenar'), _t('Suma destinos en orden: marcha, toma la provincia y sigue con la siguiente. En la compu también con Mayús + clic'), false, chainMode) + (inCombat(a) ? cmdTile('retreat', 'next', _t('Retirada'), `${_t("Sale del combate hacia ")}${a.meet ? _t('atrás por el camino') : (() => { const t = retreatTarget(a); return t >= 0 ? esc(P(t).name) : _t('ningún lado: no hay salida libre'); })()}${_t(". Si hay enemigos, la retaguardia pierde el 10 % y baja la moral")}`, !a.meet && retreatTarget(a) < 0) : '') + cmdTile('stop', 'stop', _t('Detener'), _t('Cancela la marcha y las órdenes encadenadas'), !(a.path.length || a.at === null || (a.ord && a.ord.length))) + cmdTile('eng', 'cat', _t('Asedio'), `${_t("Construir una máquina de asedio (")}${Object.entries(ENG_COST).map(([k, v]) => v + ' ' + RES_N[k].toLowerCase()).join(', ')}, ${fmtH(ENG_TIME)}${_t("). Acortan los asedios a ciudades amuralladas y pegan más fuerte contra murallas, pero el ejército marcha un 20 % más lento. Hacen falta para asaltar una ciudad con muralla de nivel 2 o más.")}${engBlock(a) ? ' · ' + engBlock(a) : ''}`, !!engBlock(a)) + cmdTile('center', 'target', _t('Centrar'), _t('Centra la cámara en el ejército')) + cmdTile('nextarmy', 'next', _t('Siguiente'), _t('Selecciona otro de tus ejércitos')) + cmdTile('desel', 'close', _t('Soltar'), _t('Deja de seleccionar (Esc)'));
   } else if (selProv >= 0) {
     const p = P(selProv), mine = p.owner === me, pr = provProd(p), dep = DEPOSITS[p.id];
-    if (campShut(p.id)) { selEl.innerHTML = `<div class="portrait" style="--fc:#3a3026">${ico('help', 'big')}</div><div class="sinfo"><div class="ttl"><h2>${esc(campOut(p.id) ? _t('Fuera de esta campaña') : p.name)}</h2><p>${campOut(p.id) ? _t('Esta parte del mapa se abre cuando ganes la campaña y elijas seguir jugando.') : _t('Tierra cerrada: ningún ejército la cruza. Hay que rodearla.')}</p></div></div><div class="cmds"></div>`; selEl.dataset.k = 'w' + p.id; return; }
+    if (campShut(p.id)) { selEl.innerHTML = `<div class="portrait" style="--fc:#3a3026">${ico('help', 'big')}</div><div class="sinfo"><div class="ttl"><h2>${esc(p.name)}</h2><p>${campOut(p.id) ? _t('Fuera de esta campaña') + '. ' + _t('Esta parte del mapa se abre cuando ganes la campaña y elijas seguir jugando.') : _t('Tierra cerrada: ningún ejército la cruza. Hay que rodearla.')}</p></div></div><div class="cmds"></div>`; selEl.dataset.k = 'w' + p.id; return; }
     if (!known(p.id)) { selEl.innerHTML = `<div class="portrait" style="--fc:#3a3026">${ico('help', 'big')}${_t("<span class=\"plabel\">?</span></div><div class=\"sinfo\"><div class=\"ttl\"><h2>Tierra sin explorar</h2><p>Nadie de tu reino ha llegado hasta aquí. Envía un ejército cerca o construye una atalaya para descubrirla.</p></div></div><div class=\"cmds\"></div>")}`; selEl.dataset.k = 'u' + p.id; return; }
     portrait = sceneHtml(p);
     const here = armiesAt(p.id).filter(seeArmy);
@@ -11059,19 +11082,67 @@ function renderDrawer() {
   document.body.classList.toggle('tfull', tab === 'investigacion');
   if (tab === 'investigacion') { const th = techHtml(); if (drawerBody.__th !== th) { const tw = drawerBody.querySelector('.ttwrap'), sl = tw ? tw.scrollLeft : 0, sT = tw ? tw.scrollTop : 0; drawerBody.__th = th; drawerBody.innerHTML = th; techLayout(); const tw2 = drawerBody.querySelector('.ttwrap'); if (tw2) { tw2.scrollLeft = sl; tw2.scrollTop = sT; } const tl = drawerBody.querySelector('.tlrow'); if (tl) tl.scrollLeft = tl.scrollWidth; } drawerBody.scrollTop = keepTop; return; }
   drawerBody.__th = null;
+  if (tab === 'provincias' && provMap) { document.getElementById('drawerTitle').textContent = _t('Provincias'); findRender(); return; }
   drawerBody.innerHTML = tab === 'provincias' ? provsHtml() : tab === 'ranking' ? rankHtml() : tab === 'investigacion' ? techHtml() : tab === 'reinos' ? realmsHtml() : tab === 'mercado' ? marketHtml() : tab === 'ayuda' ? helpHtml() : tab === 'ejercitos' ? armiesHtml() : tab === 'opciones' ? optsHtml() : chronicleHtml();
   if (tab === 'opciones') fillProfile();
   if (tab === 'ranking' && window.ONLINE) window.ONLINE.fillRank();
   if (tab === 'cronica' && (chronView === 'news' || drawerBody.dataset.cv !== chronView)) drawerBody.scrollTop = drawerBody.scrollHeight; else drawerBody.scrollTop = keepTop; drawerBody.dataset.cv = chronView;
 }
 let provFilter = 'todas';
+// ---------- Buscador de provincias (Emiliano 2026-12-25) ----------
+// Segunda pestaña del cajón Provincias: todas las del mapa, con un campo para buscar por nombre o por reino. Elegir una lleva el mapa hasta ella.
+// Con mapa oculto no se listan las que nadie de tu reino descubrió. En la campaña el mapa es siempre el mismo y no guarda secretos: se listan
+// también las que quedan fuera de la campaña corta (sin decir de quién son), y arriba van los lugares que nombra la historia.
+let provMap = false, findQ = '', findMark = { id: -1, until: 0 };
+const provTabs = () => `<div class="segbtn provtabs"><button class="ghost small${provMap ? '' : ' on'}" data-act="pvmap" data-on="0">${_t('Tus provincias')}</button><button class="ghost small${provMap ? ' on' : ''}" data-act="pvmap" data-on="1">${_t('Todo el mapa')}</button></div>`;
+const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+function findList() {
+  const camp = CAMPW && state.camp && window.CAMP, goal = new Set(), clue = new Set();
+  if (camp) { for (const g of window.CAMP._.goals()) if (g.go != null && !g.ok) goal.add(+g.go); for (const k of window.CAMP.clues()) clue.add(campId(k)); }
+  let hid = 0; const L = [], q = plain(findQ);
+  for (const p of state.provs) {
+    if (CAMPW && CWILD[p.id]) continue; // cumbres y hielos cerrados: nadie entra y se llaman todos igual
+    const out = campOut(p.id); if (!out && !known(p.id)) { hid++; continue; }
+    const own = out ? '' : p.owner === 'neutral' ? _t('Neutral') : F[p.owner].name, n = plain(p.name);
+    const m = !q ? 0 : n.startsWith(q) ? 0 : n.includes(' ' + q) ? 1 : n.includes(q) ? 2 : plain(own).includes(q) ? 3 : -1; if (m < 0) continue;
+    L.push({ p, out, own, m, tag: goal.has(p.id) ? 0 : clue.has(p.id) ? 1 : 2 });
+  }
+  L.sort((a, b) => a.m - b.m || a.tag - b.tag || a.out - b.out || a.p.name.localeCompare(b.p.name, 'es'));
+  return { L, hid };
+}
+function findRender() {
+  let inp = document.getElementById('findQ');
+  if (!inp) { // el campo se crea una sola vez: el cajón se redibuja cada medio segundo y no puede perder lo que se está escribiendo
+    drawerBody.innerHTML = `${provTabs()}<div class="findbox">${ico('find')}<input id="findQ" type="search" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="${_t('Buscar por nombre o reino')}" aria-label="${_t('Buscar una provincia')}"></div><div id="findL"></div>`;
+    inp = document.getElementById('findQ'); inp.value = findQ;
+    inp.addEventListener('input', () => { findQ = inp.value; findRender(); drawerBody.scrollTop = 0; });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { const b = document.querySelector('#findL .findrow'); if (findQ.trim() && b) b.click(); } else if (e.key === 'Escape') { tab = ''; renderDrawer(); } });
+  }
+  const { L, hid } = findList(), box = document.getElementById('findL');
+  const h = L.map(({ p, out, own, tag }) => `<button class="findrow${p.id === selProv ? ' sel' : ''}" data-act="findgo" data-p="${p.id}">${own && p.owner !== 'neutral' ? `<span class="shield" style="background:${rgb(p.owner)}">${embSvg(p.owner)}</span>` : '<span class="shield" style="background:#6f634e"></span>'}<span><b>${esc(p.name)}</b><small>${out ? _t('Fuera de esta campaña') : `${esc(own)} · ${p.capital ? _t('capital') : isCity(p) ? _t('ciudad') : _t('aldea')}`}</small></span>${tag === 0 ? `<em>${_t('Misión')}</em>` : tag === 1 ? `<em>${_t('Pista')}</em>` : ''}</button>`).join('')
+    + (L.length ? '' : `<p class="hint">${_t('Ninguna provincia conocida se llama así.')}</p>`) + (hid ? `<p class="hint">${_t('Provincias sin explorar, que no aparecen en la lista: ')}${hid}.</p>` : '');
+  if (box.__h !== h) { box.__h = h; box.innerHTML = h; }
+}
+function findGo(p) {
+  const far = campOut(p.id); selProv = p.id; selArmy = -1; selGroup = []; tintDirty = true; findMark = { id: p.id, until: performance.now() + 7000 };
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  if (isPhone()) tab = '';
+  renderPanel(); calcPads(); // el mapa se centra en lo que queda libre con el panel ya abierto
+  if (far) { // fuera de la campaña corta el mapa está tapado: se aleja hasta que entren tu capital y el lugar, para ver hacia dónde queda
+    const c = owned(state.player).find(q => q.capital) || owned(state.player)[0] || p, vw = viewW - PADS.l - PADS.r, vh = viewH - PADS.t - PADS.b, m = 70;
+    cam.z = Math.max(zMin, Math.min(1.1, (vw - 2 * m) / Math.max(1, Math.abs(c.x - p.x)), (vh - 2 * m) / Math.max(1, Math.abs(c.y - p.y))));
+    const mid = (a, b, v) => { const h = Math.max(0, v / 2 - m) / cam.z; return Math.max(b - h, Math.min(b + h, (a + b) / 2)); }; // si no entran los dos, manda el lugar buscado
+    centerOn(mid(c.x, p.x, vw), mid(c.y, p.y, vh));
+  } else { cam.z = Math.max(cam.z, Math.min(zMax(), isPhone() ? 0.9 : 1.2)); centerOn(p.x, p.y); }
+  needFrame = true;
+}
 function provsHtml() {
   const me = state.player, fs = state.factions[me];
   let list = owned(me).sort((a, b) => (b.capital - a.capital) || (isCity(b) - isCity(a)) || (b.pop - a.pop));
   const total = list.length, cities = list.filter(isCity).length, idle = list.filter(p => !p.queue.length).length, autos = list.filter(p => p.auto).length;
   if (provFilter === 'ciudades') list = list.filter(isCity); else if (provFilter === 'libres') list = list.filter(p => !p.queue.length);
   const fb = (k, l) => `<button class="ghost small${provFilter === k ? ' on' : ''}" data-act="pfilter" data-k="${k}">${l}</button>`;
-  let h = `<div class="pfilters">${fb('todas', `${_t("Todas ")}${total}`)}${fb('ciudades', `${_t("Ciudades ")}${cities}/${cityCap(me)}`)}${fb('libres', `${_t("Sin cola ")}${idle}`)}${_t("</div>\n  <div class=\"pall\"><span>Gestión automática en ")}${autos}${_t(" de ")}${total}${_t("</span><button class=\"ghost small\" data-act=\"autoall\" data-on=\"1\">Activar en todas</button><button class=\"ghost small\" data-act=\"autoall\" data-on=\"0\">Apagar todas</button><span class=\"afrow\"><span>Reserva</span>")}${autoResBtns()}</span></div>`;
+  let h = `${provTabs()}<div class="pfilters">${fb('todas', `${_t("Todas ")}${total}`)}${fb('ciudades', `${_t("Ciudades ")}${cities}/${cityCap(me)}`)}${fb('libres', `${_t("Sin cola ")}${idle}`)}${_t("</div>\n  <div class=\"pall\"><span>Gestión automática en ")}${autos}${_t(" de ")}${total}${_t("</span><button class=\"ghost small\" data-act=\"autoall\" data-on=\"1\">Activar en todas</button><button class=\"ghost small\" data-act=\"autoall\" data-on=\"0\">Apagar todas</button><span class=\"afrow\"><span>Reserva</span>")}${autoResBtns()}</span></div>`;
   for (const p of list) {
     const q = p.queue[0];
     const recK = (canRecruit(p, 'lan') ? LANDU : []).concat(p.b.puerto ? SHIPU : []).concat(p.b.superastillero && !p.b.puerto ? ['lev'] : []).filter(k => canRecruit(p, k));
@@ -11248,6 +11319,8 @@ document.addEventListener('click', ev => {
   if (act === 'build') cmd({ k: 'build', p: bp.id, b: b.dataset.k });
   if (act === 'unq') cmd({ k: 'unq', p: bp.id, i: +b.dataset.i });
   if (act === 'conq') cmd({ k: 'conq', p: bp.id, m: b.dataset.m });
+  if (act === 'pvmap') { provMap = b.dataset.on === '1'; drawerBody.scrollTop = 0; }
+  if (act === 'findgo') { findGo(bp); renderBar(); return; }
   if (act === 'pfilter') provFilter = b.dataset.k;
   if (act === 'autoprov') cmd({ k: 'auto', p: bp.id, on: b.checked });
   if (act === 'autoall') cmd({ k: 'autoall', on: b.dataset.on === '1' });
@@ -11292,6 +11365,7 @@ document.addEventListener('click', ev => {
 });
 document.getElementById('rankBadge').addEventListener('click', () => { tab = tab === 'ranking' ? '' : 'ranking'; if (tab === 'ranking' && state.tut && !state.tut.done && TUT[state.tut.i] && TUT[state.tut.i].k === 'obj') { state.tut.did.obj = 1; tutCheck(); renderBar(); } renderDrawer(); });
 document.getElementById('rail').addEventListener('click', ev => { const b = ev.target.closest('button[data-tab]'); if (!b) return; tab = tab === b.dataset.tab ? '' : b.dataset.tab; renderDrawer(); });
+document.getElementById('zfind').addEventListener('click', () => { if (!playing) return; SND.play('click'); if (tab === 'provincias' && provMap) tab = ''; else { tab = 'provincias'; provMap = true; } renderDrawer(); const i = document.getElementById('findQ'); if (tab && i) { i.focus(); i.select(); } });
 document.getElementById('drawerClose').addEventListener('click', () => { tab = ''; renderDrawer(); });
 document.getElementById('speed').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b && playing) setSpeed(+b.dataset.s); });
 document.getElementById('menuBtn').addEventListener('click', () => showStart());
@@ -12195,10 +12269,10 @@ window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude
 
 // iconos ilustrados del menú lateral y botones
 (function () {
-  const put = (el, k) => { if (el) el.dataset.tip = el.getAttribute('aria-label') || el.title || ''; if (!el || !ICONIMG[k]) return; const sv = el.querySelector('svg.ic'); if (sv) sv.outerHTML = `<img class="ic pic" src="${ICONIMG[k]}" alt="">`; el.classList.add('picbtn'); };
+  const put = (el, k) => { if (el) el.dataset.tip = _t(el.getAttribute('aria-label') || el.title || ''); if (!el || !ICONIMG[k]) return; const sv = el.querySelector('svg.ic'); if (sv) sv.outerHTML = `<img class="ic pic" src="${ICONIMG[k]}" alt="">`; el.classList.add('picbtn'); };
   document.querySelectorAll('#rail button[data-tab]').forEach(b => put(b, b.dataset.tab));
   put(document.getElementById('menuBtn'), 'menu'); put(document.getElementById('zfit'), 'mapa');
-  ['zin', 'zout'].forEach(id => { const e = document.getElementById(id); if (e) e.dataset.tip = e.getAttribute('aria-label'); });
+  ['zfind', 'zin', 'zout'].forEach(id => { const e = document.getElementById(id); if (e) e.dataset.tip = _t(e.getAttribute('aria-label')); });
 })();
 
 Object.assign(UNITIMG,{"aldric-amo": "img/arte/aldric-amo-086c0e8a.webp", "aldric-bru": "img/arte/aldric-bru-7fde0d06.webp", "aldric-cle": "img/arte/aldric-cle-bc993065.webp", "aldric-cpe": "img/arte/aldric-cpe-107ef201.webp", "durnhal-amo": "img/arte/durnhal-amo-06dc12eb.webp", "durnhal-bal": "img/arte/durnhal-bal-0a13a491.webp", "durnhal-bru": "img/arte/durnhal-bru-5515cf44.webp", "durnhal-cle": "img/arte/durnhal-cle-5f8624ab.webp", "durnhal-cpe": "img/arte/durnhal-cpe-01e135ee.webp", "durnhal-exp": "img/arte/durnhal-exp-26187a3e.webp", "eldwen-bal": "img/arte/eldwen-bal-51db4739.webp", "eldwen-exp": "img/arte/eldwen-exp-0f924a74.webp", "khardun-amo": "img/arte/khardun-amo-96c36bbc.webp", "khardun-bal": "img/arte/khardun-bal-29bee8bd.webp", "khardun-bru": "img/arte/khardun-bru-04c95c94.webp", "khardun-cle": "img/arte/khardun-cle-b303a881.webp", "khardun-cpe": "img/arte/khardun-cpe-5e5f2c43.webp", "khardun-exp": "img/arte/khardun-exp-9c826e1f.webp", "myrr-amo": "img/arte/myrr-amo-31e870e1.webp", "myrr-bal": "img/arte/myrr-bal-cbb4009f.webp", "myrr-bru": "img/arte/myrr-bru-80507ae3.webp", "myrr-cle": "img/arte/myrr-cle-f363ff34.webp", "myrr-cpe": "img/arte/myrr-cpe-e3136cdd.webp", "myrr-exp": "img/arte/myrr-exp-56368815.webp", "saltmar-amo": "img/arte/saltmar-amo-f8c7b17b.webp", "saltmar-bal": "img/arte/saltmar-bal-3b2c8ce9.webp", "saltmar-bru": "img/arte/saltmar-bru-0bd760b4.webp", "saltmar-cle": "img/arte/saltmar-cle-f80664c1.webp", "saltmar-cpe": "img/arte/saltmar-cpe-8ac6cc58.webp", "saltmar-exp": "img/arte/saltmar-exp-4b5e024e.webp", "thalyr-amo": "img/arte/thalyr-amo-b4b1ac48.webp", "thalyr-bal": "img/arte/thalyr-bal-cf7ab592.webp", "thalyr-bru": "img/arte/thalyr-bru-9b36884e.webp", "thalyr-cle": "img/arte/thalyr-cle-0a33dacd.webp", "thalyr-cpe": "img/arte/thalyr-cpe-d61b6f58.webp", "thalyr-exp": "img/arte/thalyr-exp-b76ab0a3.webp", "varn-amo": "img/arte/varn-amo-b7e4490e.webp", "varn-bal": "img/arte/varn-bal-6d35ba4e.webp", "varn-bru": "img/arte/varn-bru-7d1c26d1.webp", "varn-cle": "img/arte/varn-cle-cb1999a0.webp", "varn-cpe": "img/arte/varn-cpe-f0f7cc8b.webp", "varn-exp": "img/arte/varn-exp-8fa378cd.webp"});
