@@ -487,6 +487,11 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .nickask{grid-column:1/-1;display:flex;flex-direction:column;gap:5px;padding:8px 10px;border:1px solid var(--gold);border-radius:6px;background:rgba(232,192,106,.12)}.nickask b{color:var(--gold);font-family:var(--f-title);font-weight:400;font-size:16px}
 .nickrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.nickrow span{font-size:13px;color:var(--gold)}.nickrow input{flex:1;min-width:140px;max-width:260px;padding:6px 8px;background:rgba(0,0,0,.35);border:1px solid var(--gold-dim);border-radius:5px;color:inherit;font:inherit}
 .nickedit{margin-left:6px;padding:1px 7px;font-size:11px;vertical-align:middle}
+.provtabs{flex:none}.provtabs .ghost,.pfilters .ghost,.pall>.ghost{background:rgba(10,8,6,.45);border:1px solid var(--gold-dim);border-radius:6px;color:var(--parch)}.provtabs .ghost.on,.pfilters .ghost.on{background:linear-gradient(#f0cf7c,#b98a3a);border-color:#f6dc98;color:#24190b}.findbox{flex:none;position:relative}.findbox .ic{position:absolute;left:11px;top:12px;width:18px;height:18px;color:var(--gold);pointer-events:none}
+.findbox input{width:100%;height:42px;box-sizing:border-box;padding:0 12px 0 38px;border-radius:8px;border:1px solid var(--gold-dim);background:#1c1610;color:#f6ead0;font:16px var(--f-body)}.findbox input::placeholder{color:var(--parch-dim)}.findbox input:focus{outline:2px solid var(--gold);outline-offset:-1px}
+.findrow{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:6px 4px;border:0;border-top:1px solid rgba(160,122,60,.2);background:none;color:#fff3d6;font-family:var(--f-body);text-align:left;cursor:pointer;content-visibility:auto;contain-intrinsic-size:auto 46px}.findrow:hover,.findrow.sel{background:rgba(232,192,106,.09)}
+.findrow .shield{flex:none;width:20px;height:24px}.findrow b{display:block;font-size:15.5px;font-weight:600}.findrow small{display:block;font-size:13px;color:var(--parch-dim)}.findrow em{flex:none;margin-left:auto;font-style:normal;font-size:12px;color:var(--gold);border:1px solid var(--gold-dim);border-radius:999px;padding:2px 8px}
+@media (max-width:760px),(max-height:820px){#zfind{display:none!important}}
 .prow{padding:8px 0;border-top:1px solid rgba(160,122,60,.2);display:flex;flex-direction:column;gap:5px}.prow.sel{background:rgba(232,192,106,.07)}
 .prow .ph{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.pname{background:none;border:0;padding:0;color:#fff3d6;font-family:var(--f-title);font-size:15px;cursor:pointer;text-align:left}.pname:hover{color:var(--gold)}
 .ptag{font-size:11px;color:var(--parch-dim);border:1px solid rgba(160,122,60,.4);border-radius:3px;padding:0 4px}
@@ -965,6 +970,7 @@ a.ylogo:hover{color:#fff}
 <symbol id="i-cuartel" viewBox="0 0 24 24"><path fill="currentColor" d="M12 6l10 15H2zM11 1h2v5h-2zm2 0l5 2-5 2z"/><path fill="#2a1d10" d="M12 13l3 8H9z"/></symbol>
 <symbol id="i-split" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 22v-8M12 14L5 6M12 14l7-8"/></g><path fill="currentColor" d="M3 3h6L3 9zM21 3h-6l6 6z"/></symbol>
 <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></symbol>
+<symbol id="i-find" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></g></symbol>
 <symbol id="i-target" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6"/></g><circle cx="12" cy="12" r="2" fill="currentColor"/></symbol>
 <symbol id="i-next" viewBox="0 0 24 24"><path fill="currentColor" d="M4 4l8 8-8 8zM12 4l8 8-8 8z"/></symbol>
 <symbol id="i-close" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M5 5l14 14M19 5L5 19"/></symbol>
@@ -1063,7 +1069,7 @@ a.ylogo:hover{color:#fff}
     <button data-tab="cronica" title="Crónica" aria-label="Crónica"><svg class="ic"><use href="#i-scroll"/></svg></button>
     <button data-tab="ayuda" title="Cómo jugar" aria-label="Cómo jugar"><svg class="ic"><use href="#i-help"/></svg></button>
     <button data-tab="opciones" title="Perfil, sonido y vista del mapa" aria-label="Perfil y opciones"><svg class="ic"><use href="#i-user"/></svg></button>
-    <div class="zoomgrp"><button id="zin" title="Acercar" aria-label="Acercar">+</button><button id="zout" title="Alejar" aria-label="Alejar">−</button><button id="zval" title="Ver el valor de las provincias (V)" aria-label="Ver el valor de las provincias">★</button><button id="zfit" title="Ver todo" aria-label="Ver todo el mapa"><svg class="ic"><use href="#i-target"/></svg></button></div>
+    <div class="zoomgrp"><button id="zfind" title="Buscar una provincia" aria-label="Buscar una provincia"><svg class="ic"><use href="#i-find"/></svg></button><button id="zin" title="Acercar" aria-label="Acercar">+</button><button id="zout" title="Alejar" aria-label="Alejar">−</button><button id="zval" title="Ver el valor de las provincias (V)" aria-label="Ver el valor de las provincias">★</button><button id="zfit" title="Ver todo" aria-label="Ver todo el mapa"><svg class="ic"><use href="#i-target"/></svg></button></div>
   </nav>
   <aside id="drawer" class="frame" hidden><div class="dhead"><h3 id="drawerTitle"></h3><button id="drawerClose" aria-label="Cerrar"><svg class="ic"><use href="#i-close"/></svg></button></div><div id="drawerBody"></div></aside>
   <div class="bottom">
@@ -8925,7 +8931,7 @@ function renderOver(k, s, lw, lod, isc, pol) {
     if (form) drawFormation(a, x, y, k, sel, mine, fighting, now); else drawChip(a, x, y, k, sel, mine, fighting, now);
   }
   drawFx(k, 1);
-  drawOrders(k); drawTutMark(k, now);
+  drawOrders(k); drawTutMark(k, now); drawFindMark(k, now);
   if (lasso && lasso.pts.length > 1) { // lazo de selección
     ctx.beginPath(); lasso.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath();
     ctx.fillStyle = 'rgba(241,199,91,0.12)'; ctx.fill(); ctx.setLineDash([6 / k, 4 / k]); ctx.lineDashOffset = -now * 20 / k; ctx.lineWidth = 2 / k; ctx.strokeStyle = '#f1c75b'; ctx.stroke(); ctx.setLineDash([]);
@@ -9020,6 +9026,13 @@ function drawSharedWalls(k, vx0, vy0, vx1, vy1) {
   c.restore();
 }
 // la aldea de la primera misión: anillo que late y flecha que baja
+// provincia elegida en el buscador: un anillo la señala unos segundos (y su nombre, si el mapa ahí no lo escribe)
+function drawFindMark(k, now) {
+  if (findMark.id < 0) return; if (performance.now() > findMark.until) { findMark.id = -1; return; }
+  const p = P(findMark.id), r = (30 + 8 * (1 + Math.sin(now * 5)) / 2) / k;
+  ctx.save(); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.lineWidth = 8 / k; ctx.strokeStyle = 'rgba(30,18,6,0.6)'; ctx.stroke(); ctx.lineWidth = 4 / k; ctx.strokeStyle = '#ffd86b'; ctx.stroke(); ctx.restore();
+  if (!known(p.id)) label(ctx, p.name, p.x, p.y - 52 / k, 20 / k, '$px "IM Fell English SC", Georgia, serif', 0.3, 'rgba(28,17,8,0.92)', '#f4e7c6');
+}
 function drawTutMark(k, now) {
   if (tutConq() !== '') return;
   const p = P(state.tut.target), w = (1 + Math.sin(now * 5)) / 2, r = (26 + 7 * w) / k, y = p.y - (44 + 9 * w) / k, z = 11 / k;
@@ -10846,7 +10859,7 @@ function renderSel() {
     cmds = sgCmds(a) + cmdTile('ainfo', 'help', _t('Ficha'), _t('Información completa del ejército: tropas, general, fuerza, batallas')) + cmdTile('split', 'split', _t('Dividir'), `${_t("Separa la mitad de las tropas")}${armyRoom(me) ? '' : _t(' · llegaste al límite de ') + armyCap(me) + _t(' ejércitos')}`, a.at === null || !armyRoom(me)) + (() => { const mates = a.at === null ? [] : a.gar != null ? [] : state.armies.filter(x => x.f === me && x.id !== a.id && x.at === a.at && !x.path.length && x.gar == null); const room = armySize(me) - count(a.u), ok = mates.some(x => count(x.u) <= room + 0.01); return cmdTile('mergehere', 'split', mates.length ? `${_t("Unir (")}${mates.length + 1})` : _t('Unir'), !mates.length ? _t('No hay otro ejército tuyo detenido en esta provincia') : ok ? `${_t("Suma a este ejército los otros ")}${mates.length}${_t(" que están en ")}${esc(P(a.at).name)}${_t(", hasta ")}${armySize(me)}${_t(" tropas")}` : `${_t("Juntos superan el máximo de ")}${armySize(me)}${_t(" tropas")}`, !mates.length || !ok || !!a.path.length); })() + cmdTile('chain', 'chain', chainMode ? _t('Encadenar ✓') : _t('Encadenar'), _t('Suma destinos en orden: marcha, toma la provincia y sigue con la siguiente. En la compu también con Mayús + clic'), false, chainMode) + (inCombat(a) ? cmdTile('retreat', 'next', _t('Retirada'), `${_t("Sale del combate hacia ")}${a.meet ? _t('atrás por el camino') : (() => { const t = retreatTarget(a); return t >= 0 ? esc(P(t).name) : _t('ningún lado: no hay salida libre'); })()}${_t(". Si hay enemigos, la retaguardia pierde el 10 % y baja la moral")}`, !a.meet && retreatTarget(a) < 0) : '') + cmdTile('stop', 'stop', _t('Detener'), _t('Cancela la marcha y las órdenes encadenadas'), !(a.path.length || a.at === null || (a.ord && a.ord.length))) + cmdTile('eng', 'cat', _t('Asedio'), `${_t("Construir una máquina de asedio (")}${Object.entries(ENG_COST).map(([k, v]) => v + ' ' + RES_N[k].toLowerCase()).join(', ')}, ${fmtH(ENG_TIME)}${_t("). Acortan los asedios a ciudades amuralladas y pegan más fuerte contra murallas, pero el ejército marcha un 20 % más lento. Hacen falta para asaltar una ciudad con muralla de nivel 2 o más.")}${engBlock(a) ? ' · ' + engBlock(a) : ''}`, !!engBlock(a)) + cmdTile('center', 'target', _t('Centrar'), _t('Centra la cámara en el ejército')) + cmdTile('nextarmy', 'next', _t('Siguiente'), _t('Selecciona otro de tus ejércitos')) + cmdTile('desel', 'close', _t('Soltar'), _t('Deja de seleccionar (Esc)'));
   } else if (selProv >= 0) {
     const p = P(selProv), mine = p.owner === me, pr = provProd(p), dep = DEPOSITS[p.id];
-    if (campShut(p.id)) { selEl.innerHTML = `<div class="portrait" style="--fc:#3a3026">${ico('help', 'big')}</div><div class="sinfo"><div class="ttl"><h2>${esc(campOut(p.id) ? _t('Fuera de esta campaña') : p.name)}</h2><p>${campOut(p.id) ? _t('Esta parte del mapa se abre cuando ganes la campaña y elijas seguir jugando.') : _t('Tierra cerrada: ningún ejército la cruza. Hay que rodearla.')}</p></div></div><div class="cmds"></div>`; selEl.dataset.k = 'w' + p.id; return; }
+    if (campShut(p.id)) { selEl.innerHTML = `<div class="portrait" style="--fc:#3a3026">${ico('help', 'big')}</div><div class="sinfo"><div class="ttl"><h2>${esc(p.name)}</h2><p>${campOut(p.id) ? _t('Fuera de esta campaña') + '. ' + _t('Esta parte del mapa se abre cuando ganes la campaña y elijas seguir jugando.') : _t('Tierra cerrada: ningún ejército la cruza. Hay que rodearla.')}</p></div></div><div class="cmds"></div>`; selEl.dataset.k = 'w' + p.id; return; }
     if (!known(p.id)) { selEl.innerHTML = `<div class="portrait" style="--fc:#3a3026">${ico('help', 'big')}${_t("<span class=\"plabel\">?</span></div><div class=\"sinfo\"><div class=\"ttl\"><h2>Tierra sin explorar</h2><p>Nadie de tu reino ha llegado hasta aquí. Envía un ejército cerca o construye una atalaya para descubrirla.</p></div></div><div class=\"cmds\"></div>")}`; selEl.dataset.k = 'u' + p.id; return; }
     portrait = sceneHtml(p);
     const here = armiesAt(p.id).filter(seeArmy);
@@ -11069,19 +11082,67 @@ function renderDrawer() {
   document.body.classList.toggle('tfull', tab === 'investigacion');
   if (tab === 'investigacion') { const th = techHtml(); if (drawerBody.__th !== th) { const tw = drawerBody.querySelector('.ttwrap'), sl = tw ? tw.scrollLeft : 0, sT = tw ? tw.scrollTop : 0; drawerBody.__th = th; drawerBody.innerHTML = th; techLayout(); const tw2 = drawerBody.querySelector('.ttwrap'); if (tw2) { tw2.scrollLeft = sl; tw2.scrollTop = sT; } const tl = drawerBody.querySelector('.tlrow'); if (tl) tl.scrollLeft = tl.scrollWidth; } drawerBody.scrollTop = keepTop; return; }
   drawerBody.__th = null;
+  if (tab === 'provincias' && provMap) { document.getElementById('drawerTitle').textContent = _t('Provincias'); findRender(); return; }
   drawerBody.innerHTML = tab === 'provincias' ? provsHtml() : tab === 'ranking' ? rankHtml() : tab === 'investigacion' ? techHtml() : tab === 'reinos' ? realmsHtml() : tab === 'mercado' ? marketHtml() : tab === 'ayuda' ? helpHtml() : tab === 'ejercitos' ? armiesHtml() : tab === 'opciones' ? optsHtml() : chronicleHtml();
   if (tab === 'opciones') fillProfile();
   if (tab === 'ranking' && window.ONLINE) window.ONLINE.fillRank();
   if (tab === 'cronica' && (chronView === 'news' || drawerBody.dataset.cv !== chronView)) drawerBody.scrollTop = drawerBody.scrollHeight; else drawerBody.scrollTop = keepTop; drawerBody.dataset.cv = chronView;
 }
 let provFilter = 'todas';
+// ---------- Buscador de provincias (Emiliano 2026-12-25) ----------
+// Segunda pestaña del cajón Provincias: todas las del mapa, con un campo para buscar por nombre o por reino. Elegir una lleva el mapa hasta ella.
+// Con mapa oculto no se listan las que nadie de tu reino descubrió. En la campaña el mapa es siempre el mismo y no guarda secretos: se listan
+// también las que quedan fuera de la campaña corta (sin decir de quién son), y arriba van los lugares que nombra la historia.
+let provMap = false, findQ = '', findMark = { id: -1, until: 0 };
+const provTabs = () => `<div class="segbtn provtabs"><button class="ghost small${provMap ? '' : ' on'}" data-act="pvmap" data-on="0">${_t('Tus provincias')}</button><button class="ghost small${provMap ? ' on' : ''}" data-act="pvmap" data-on="1">${_t('Todo el mapa')}</button></div>`;
+const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+function findList() {
+  const camp = CAMPW && state.camp && window.CAMP, goal = new Set(), clue = new Set();
+  if (camp) { for (const g of window.CAMP._.goals()) if (g.go != null && !g.ok) goal.add(+g.go); for (const k of window.CAMP.clues()) clue.add(campId(k)); }
+  let hid = 0; const L = [], q = plain(findQ);
+  for (const p of state.provs) {
+    if (CAMPW && CWILD[p.id]) continue; // cumbres y hielos cerrados: nadie entra y se llaman todos igual
+    const out = campOut(p.id); if (!out && !known(p.id)) { hid++; continue; }
+    const own = out ? '' : p.owner === 'neutral' ? _t('Neutral') : F[p.owner].name, n = plain(p.name);
+    const m = !q ? 0 : n.startsWith(q) ? 0 : n.includes(' ' + q) ? 1 : n.includes(q) ? 2 : plain(own).includes(q) ? 3 : -1; if (m < 0) continue;
+    L.push({ p, out, own, m, tag: goal.has(p.id) ? 0 : clue.has(p.id) ? 1 : 2 });
+  }
+  L.sort((a, b) => a.m - b.m || a.tag - b.tag || a.out - b.out || a.p.name.localeCompare(b.p.name, 'es'));
+  return { L, hid };
+}
+function findRender() {
+  let inp = document.getElementById('findQ');
+  if (!inp) { // el campo se crea una sola vez: el cajón se redibuja cada medio segundo y no puede perder lo que se está escribiendo
+    drawerBody.innerHTML = `${provTabs()}<div class="findbox">${ico('find')}<input id="findQ" type="search" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="${_t('Buscar por nombre o reino')}" aria-label="${_t('Buscar una provincia')}"></div><div id="findL"></div>`;
+    inp = document.getElementById('findQ'); inp.value = findQ;
+    inp.addEventListener('input', () => { findQ = inp.value; findRender(); drawerBody.scrollTop = 0; });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { const b = document.querySelector('#findL .findrow'); if (findQ.trim() && b) b.click(); } else if (e.key === 'Escape') { tab = ''; renderDrawer(); } });
+  }
+  const { L, hid } = findList(), box = document.getElementById('findL');
+  const h = L.map(({ p, out, own, tag }) => `<button class="findrow${p.id === selProv ? ' sel' : ''}" data-act="findgo" data-p="${p.id}">${own && p.owner !== 'neutral' ? `<span class="shield" style="background:${rgb(p.owner)}">${embSvg(p.owner)}</span>` : '<span class="shield" style="background:#6f634e"></span>'}<span><b>${esc(p.name)}</b><small>${out ? _t('Fuera de esta campaña') : `${esc(own)} · ${p.capital ? _t('capital') : isCity(p) ? _t('ciudad') : _t('aldea')}`}</small></span>${tag === 0 ? `<em>${_t('Misión')}</em>` : tag === 1 ? `<em>${_t('Pista')}</em>` : ''}</button>`).join('')
+    + (L.length ? '' : `<p class="hint">${_t('Ninguna provincia conocida se llama así.')}</p>`) + (hid ? `<p class="hint">${_t('Provincias sin explorar, que no aparecen en la lista: ')}${hid}.</p>` : '');
+  if (box.__h !== h) { box.__h = h; box.innerHTML = h; }
+}
+function findGo(p) {
+  const far = campOut(p.id); selProv = p.id; selArmy = -1; selGroup = []; tintDirty = true; findMark = { id: p.id, until: performance.now() + 7000 };
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  if (isPhone()) tab = '';
+  renderPanel(); calcPads(); // el mapa se centra en lo que queda libre con el panel ya abierto
+  if (far) { // fuera de la campaña corta el mapa está tapado: se aleja hasta que entren tu capital y el lugar, para ver hacia dónde queda
+    const c = owned(state.player).find(q => q.capital) || owned(state.player)[0] || p, vw = viewW - PADS.l - PADS.r, vh = viewH - PADS.t - PADS.b, m = 70;
+    cam.z = Math.max(zMin, Math.min(1.1, (vw - 2 * m) / Math.max(1, Math.abs(c.x - p.x)), (vh - 2 * m) / Math.max(1, Math.abs(c.y - p.y))));
+    const mid = (a, b, v) => { const h = Math.max(0, v / 2 - m) / cam.z; return Math.max(b - h, Math.min(b + h, (a + b) / 2)); }; // si no entran los dos, manda el lugar buscado
+    centerOn(mid(c.x, p.x, vw), mid(c.y, p.y, vh));
+  } else { cam.z = Math.max(cam.z, Math.min(zMax(), isPhone() ? 0.9 : 1.2)); centerOn(p.x, p.y); }
+  needFrame = true;
+}
 function provsHtml() {
   const me = state.player, fs = state.factions[me];
   let list = owned(me).sort((a, b) => (b.capital - a.capital) || (isCity(b) - isCity(a)) || (b.pop - a.pop));
   const total = list.length, cities = list.filter(isCity).length, idle = list.filter(p => !p.queue.length).length, autos = list.filter(p => p.auto).length;
   if (provFilter === 'ciudades') list = list.filter(isCity); else if (provFilter === 'libres') list = list.filter(p => !p.queue.length);
   const fb = (k, l) => `<button class="ghost small${provFilter === k ? ' on' : ''}" data-act="pfilter" data-k="${k}">${l}</button>`;
-  let h = `<div class="pfilters">${fb('todas', `${_t("Todas ")}${total}`)}${fb('ciudades', `${_t("Ciudades ")}${cities}/${cityCap(me)}`)}${fb('libres', `${_t("Sin cola ")}${idle}`)}${_t("</div>\n  <div class=\"pall\"><span>Gestión automática en ")}${autos}${_t(" de ")}${total}${_t("</span><button class=\"ghost small\" data-act=\"autoall\" data-on=\"1\">Activar en todas</button><button class=\"ghost small\" data-act=\"autoall\" data-on=\"0\">Apagar todas</button><span class=\"afrow\"><span>Reserva</span>")}${autoResBtns()}</span></div>`;
+  let h = `${provTabs()}<div class="pfilters">${fb('todas', `${_t("Todas ")}${total}`)}${fb('ciudades', `${_t("Ciudades ")}${cities}/${cityCap(me)}`)}${fb('libres', `${_t("Sin cola ")}${idle}`)}${_t("</div>\n  <div class=\"pall\"><span>Gestión automática en ")}${autos}${_t(" de ")}${total}${_t("</span><button class=\"ghost small\" data-act=\"autoall\" data-on=\"1\">Activar en todas</button><button class=\"ghost small\" data-act=\"autoall\" data-on=\"0\">Apagar todas</button><span class=\"afrow\"><span>Reserva</span>")}${autoResBtns()}</span></div>`;
   for (const p of list) {
     const q = p.queue[0];
     const recK = (canRecruit(p, 'lan') ? LANDU : []).concat(p.b.puerto ? SHIPU : []).concat(p.b.superastillero && !p.b.puerto ? ['lev'] : []).filter(k => canRecruit(p, k));
@@ -11258,6 +11319,8 @@ document.addEventListener('click', ev => {
   if (act === 'build') cmd({ k: 'build', p: bp.id, b: b.dataset.k });
   if (act === 'unq') cmd({ k: 'unq', p: bp.id, i: +b.dataset.i });
   if (act === 'conq') cmd({ k: 'conq', p: bp.id, m: b.dataset.m });
+  if (act === 'pvmap') { provMap = b.dataset.on === '1'; drawerBody.scrollTop = 0; }
+  if (act === 'findgo') { findGo(bp); renderBar(); return; }
   if (act === 'pfilter') provFilter = b.dataset.k;
   if (act === 'autoprov') cmd({ k: 'auto', p: bp.id, on: b.checked });
   if (act === 'autoall') cmd({ k: 'autoall', on: b.dataset.on === '1' });
@@ -11302,6 +11365,7 @@ document.addEventListener('click', ev => {
 });
 document.getElementById('rankBadge').addEventListener('click', () => { tab = tab === 'ranking' ? '' : 'ranking'; if (tab === 'ranking' && state.tut && !state.tut.done && TUT[state.tut.i] && TUT[state.tut.i].k === 'obj') { state.tut.did.obj = 1; tutCheck(); renderBar(); } renderDrawer(); });
 document.getElementById('rail').addEventListener('click', ev => { const b = ev.target.closest('button[data-tab]'); if (!b) return; tab = tab === b.dataset.tab ? '' : b.dataset.tab; renderDrawer(); });
+document.getElementById('zfind').addEventListener('click', () => { if (!playing) return; SND.play('click'); if (tab === 'provincias' && provMap) tab = ''; else { tab = 'provincias'; provMap = true; } renderDrawer(); const i = document.getElementById('findQ'); if (tab && i) { i.focus(); i.select(); } });
 document.getElementById('drawerClose').addEventListener('click', () => { tab = ''; renderDrawer(); });
 document.getElementById('speed').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b && playing) setSpeed(+b.dataset.s); });
 document.getElementById('menuBtn').addEventListener('click', () => showStart());
@@ -12205,10 +12269,10 @@ window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude
 
 // iconos ilustrados del menú lateral y botones
 (function () {
-  const put = (el, k) => { if (el) el.dataset.tip = el.getAttribute('aria-label') || el.title || ''; if (!el || !ICONIMG[k]) return; const sv = el.querySelector('svg.ic'); if (sv) sv.outerHTML = `<img class="ic pic" src="${ICONIMG[k]}" alt="">`; el.classList.add('picbtn'); };
+  const put = (el, k) => { if (el) el.dataset.tip = _t(el.getAttribute('aria-label') || el.title || ''); if (!el || !ICONIMG[k]) return; const sv = el.querySelector('svg.ic'); if (sv) sv.outerHTML = `<img class="ic pic" src="${ICONIMG[k]}" alt="">`; el.classList.add('picbtn'); };
   document.querySelectorAll('#rail button[data-tab]').forEach(b => put(b, b.dataset.tab));
   put(document.getElementById('menuBtn'), 'menu'); put(document.getElementById('zfit'), 'mapa');
-  ['zin', 'zout'].forEach(id => { const e = document.getElementById(id); if (e) e.dataset.tip = e.getAttribute('aria-label'); });
+  ['zfind', 'zin', 'zout'].forEach(id => { const e = document.getElementById(id); if (e) e.dataset.tip = _t(e.getAttribute('aria-label')); });
 })();
 
 Object.assign(UNITIMG,{"aldric-amo": "img/arte/aldric-amo-086c0e8a.webp", "aldric-bru": "img/arte/aldric-bru-7fde0d06.webp", "aldric-cle": "img/arte/aldric-cle-bc993065.webp", "aldric-cpe": "img/arte/aldric-cpe-107ef201.webp", "durnhal-amo": "img/arte/durnhal-amo-06dc12eb.webp", "durnhal-bal": "img/arte/durnhal-bal-0a13a491.webp", "durnhal-bru": "img/arte/durnhal-bru-5515cf44.webp", "durnhal-cle": "img/arte/durnhal-cle-5f8624ab.webp", "durnhal-cpe": "img/arte/durnhal-cpe-01e135ee.webp", "durnhal-exp": "img/arte/durnhal-exp-26187a3e.webp", "eldwen-bal": "img/arte/eldwen-bal-51db4739.webp", "eldwen-exp": "img/arte/eldwen-exp-0f924a74.webp", "khardun-amo": "img/arte/khardun-amo-96c36bbc.webp", "khardun-bal": "img/arte/khardun-bal-29bee8bd.webp", "khardun-bru": "img/arte/khardun-bru-04c95c94.webp", "khardun-cle": "img/arte/khardun-cle-b303a881.webp", "khardun-cpe": "img/arte/khardun-cpe-5e5f2c43.webp", "khardun-exp": "img/arte/khardun-exp-9c826e1f.webp", "myrr-amo": "img/arte/myrr-amo-31e870e1.webp", "myrr-bal": "img/arte/myrr-bal-cbb4009f.webp", "myrr-bru": "img/arte/myrr-bru-80507ae3.webp", "myrr-cle": "img/arte/myrr-cle-f363ff34.webp", "myrr-cpe": "img/arte/myrr-cpe-e3136cdd.webp", "myrr-exp": "img/arte/myrr-exp-56368815.webp", "saltmar-amo": "img/arte/saltmar-amo-f8c7b17b.webp", "saltmar-bal": "img/arte/saltmar-bal-3b2c8ce9.webp", "saltmar-bru": "img/arte/saltmar-bru-0bd760b4.webp", "saltmar-cle": "img/arte/saltmar-cle-f80664c1.webp", "saltmar-cpe": "img/arte/saltmar-cpe-8ac6cc58.webp", "saltmar-exp": "img/arte/saltmar-exp-4b5e024e.webp", "thalyr-amo": "img/arte/thalyr-amo-b4b1ac48.webp", "thalyr-bal": "img/arte/thalyr-bal-cf7ab592.webp", "thalyr-bru": "img/arte/thalyr-bru-9b36884e.webp", "thalyr-cle": "img/arte/thalyr-cle-0a33dacd.webp", "thalyr-cpe": "img/arte/thalyr-cpe-d61b6f58.webp", "thalyr-exp": "img/arte/thalyr-exp-b76ab0a3.webp", "varn-amo": "img/arte/varn-amo-b7e4490e.webp", "varn-bal": "img/arte/varn-bal-6d35ba4e.webp", "varn-bru": "img/arte/varn-bru-7d1c26d1.webp", "varn-cle": "img/arte/varn-cle-cb1999a0.webp", "varn-cpe": "img/arte/varn-cpe-f0f7cc8b.webp", "varn-exp": "img/arte/varn-exp-8fa378cd.webp"});
