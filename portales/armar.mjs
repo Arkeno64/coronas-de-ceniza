@@ -61,11 +61,20 @@ if (portal === 'itch') {
   // se anotan los contextos de audio que crea el juego para poder silenciarlos
   cambiar('inicio del cuerpo', '</script></head><body>', `</script><script>window.__acs=[];for(const k of ['AudioContext','webkitAudioContext']){const A=window[k];if(A)window[k]=class extends A{constructor(...a){super(...a);window.__acs.push(this);}};}</script></head><body>`);
 }
+// la web guarda al abrir el menú y al salir solo si está la parte online: acá se guarda siempre que se deja la página
+fin += `<script>
+(() => {
+  const guardar = () => { try { if (typeof playing !== 'undefined' && playing && state && !state.over) save(); } catch (e) { } };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') guardar(); });
+  addEventListener('pagehide', guardar);
+})();
+</script>`;
 cambiar('estilos del portal', '</head><body>', `<style>${css}</style></head><body>`);
 cambiar('cierre', /<\/body><\/html>\s*$/, `${fin}</body></html>\n`);
 
 rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
+mkdirSync(join(dir, 'img'));
 writeFileSync(join(dir, 'index.html'), html);
-for (const f of ['i18n.js', 'snd.js', 'favicon.png', 'apple-touch-icon.png']) copyFileSync(join(raiz, f), join(dir, f));
-for (const d of ['img/tienda', 'img/gala', 'img/fin', 'img/centros', 'img/prov', 'img/gnomo', 'img/espias', 'campana']) cpSync(join(raiz, d), join(dir, d), { recursive: true }); // arte de la Tienda y de las pantallas finales
+for (const f of ['i18n.js', 'snd.js', 'favicon.png', 'apple-touch-icon.png', 'img/agua_rio.webp']) copyFileSync(join(raiz, f), join(dir, f));
+for (const d of ['img/tienda', 'img/gala', 'img/fin', 'img/centros', 'img/prov', 'img/gnomo', 'img/espias', 'img/conq', 'img/arte', 'arte', 'campana']) cpSync(join(raiz, d), join(dir, d), { recursive: true }); // arte de la Tienda y de las pantallas finales
 console.log(`${portal}: listo en ${dir} (${(html.length / 1e6).toFixed(1)} MB de index.html)`);
