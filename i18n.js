@@ -848,7 +848,7 @@ window.I18N_DICT = {
 "Juego libre": ["Free play", "Jogo livre"],
 "Campaña": ["Campaign", "Campanha"],
 "De 1 a 2 horas": ["1 to 2 hours", "De 1 a 2 horas"],
-"La historia de Valdmora, contada por cada facción. La corta son cuatro misiones; la larga sigue por el mapa entero hasta la puerta de Umbral.": ["The story of Valdmora as told by each faction. The short one is four missions; the long one goes on across the whole map to the door of Umbral.", "A história de Valdmora contada por cada facção. A curta tem quatro missões; a longa segue pelo mapa inteiro até a porta de Umbral."],
+"La historia de Valdmora, contada por cada facción. Son cuatro misiones; después puedes seguir con tu reino por el mapa entero hasta la puerta de Umbral.": ["The story of Valdmora as told by each faction. It is four missions; after that you can go on with your realm across the whole map to the door of Umbral.", "A história de Valdmora contada por cada facção. São quatro missões; depois você pode continuar com o seu reino pelo mapa inteiro até a porta de Umbral."],
 "Hueste de Gharrak": ["Gharrak's Host", "Hoste de Gharrak"],
 "Fuera de esta campaña": ["Outside this campaign", "Fora desta campanha"],
 "Esta parte del mapa se abre cuando ganes la campaña y elijas seguir jugando.": ["This part of the map opens once you win the campaign and choose to keep playing.", "Esta parte do mapa se abre quando você vencer a campanha e escolher continuar jogando."],
