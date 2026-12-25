@@ -6812,17 +6812,55 @@ function buildIcons() {
   ICONS.sort((a, b) => a.y - b.y);
 }
 let RIVPOLY = null, RIVGRID = null;
+// ¿el punto cae en agua según la costa ya suavizada? (la grilla se aparta hasta 2 celdas de la línea que se ve)
+function seaVec(x, y) {
+  if (!COAST) return wetAt(x, y);
+  let c = false; for (let k = 0; k < COAST.rings.length; k++) { const b = COAST.rpaths[k]; if (y < b.y0 || y > b.y1 || x < b.x0 || x > b.x1) continue; const R = COAST.rings[k];
+    for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const p = R[i], q = R[j]; if ((p[1] > y) !== (q[1] > y) && x < (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1]) + p[0]) c = !c; } }
+  return !c;
+}
+// el río va solo por tierra (Emiliano 2026-12-25: "un río sobre un lago... raro"): se parte en cada lago que cruza y en cada orilla deja una boca
+const RIV_IN = 26, RIV_OUT = 9; // cuánto antes de la orilla empieza a tomar el color del agua y cuánto entra en ella hasta desaparecer
 function rivPoly(P, rng, k0) {
-  const n = P.length, Lf = [], Rt = [], wd = [], ph2 = rng() * 40; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-  for (let i = 0; i < n; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, t = i / (n - 1);
-    const w = (0.45 + 2.1 * Math.pow(t, 1.1)) * k0 * (0.65 + 0.7 * vnoise(i * 0.05 + ph2, ph2)); // nace fino, cambia de ancho y se abre en la boca
-    wd.push(w); Lf.push([P[i][0] - dy / l * w, P[i][1] + dx / l * w]); Rt.push([P[i][0] + dy / l * w, P[i][1] - dx / l * w]);
+  const ph2 = rng() * 40; P = P.slice();
+  { const n = P.length, e = P[n - 1], a = P[Math.max(0, n - 4)], l = Math.hypot(e[0] - a[0], e[1] - a[1]) || 1, ux = (e[0] - a[0]) / l, uy = (e[1] - a[1]) / l; // si el cauce termina justo antes de la orilla, llega hasta el agua
+    const x = []; for (let d = 2; d <= 24 && !seaVec(e[0], e[1]); d += 2) { const q = [e[0] + ux * d, e[1] + uy * d]; x.push(q); if (seaVec(q[0], q[1])) { P.push(...x); break; } } }
+  const n = P.length, at = [0], wet = P.map(q => wetAt(q[0], q[1])), wd = [];
+  for (let i = 1; i < n; i++) at.push(at[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  for (let i = 0; i < n; i++) wd.push((0.45 + 2.1 * Math.pow(i / (n - 1), 1.1)) * k0 * (0.65 + 0.7 * vnoise(i * 0.05 + ph2, ph2))); // nace fino, cambia de ancho y se abre en la boca
+  const near = new Set(); for (let i = 1; i < n; i++) if (wet[i] !== wet[i - 1]) { for (let j = i; j < n && at[j] - at[i] < 9; j++) near.add(j); for (let j = i - 1; j >= 0 && at[i] - at[j] < 9; j--) near.add(j); }
+  near.add(n - 1); for (const j of near) wet[j] = seaVec(P[j][0], P[j][1]);
+  let run = []; for (let i = 0; i < n; i++) { const r = run[run.length - 1]; if (r && r.wet === wet[i]) r.b = i; else run.push({ wet: wet[i], a: i, b: i }); }
+  const lands = []; for (const r of run) if (!r.wet) { const l = lands[lands.length - 1]; if (l && at[r.a] - at[l.b] < 6) l.b = r.b; else lands.push({ a: r.a, b: r.b }); } // un roce con la costa no lo corta
+  for (const { a, b } of lands) if (at[b] - at[a] >= 12) rivPiece(P, wd, at, a, b, a > 0, b < n - 1);
+}
+function rivMouth(P, at, i, o, w) { // orilla entre el último punto en tierra (i) y el primero en agua (o); u = rumbo hacia el agua
+  let a = P[i], b = P[o]; for (let k = 0; k < 6; k++) { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (seaVec(m[0], m[1])) b = m; else a = m; }
+  const st = i < o ? -1 : 1; let j = i; while (P[j + st] && Math.abs(at[j] - at[i]) < 7) j += st; const dx = b[0] - P[j][0], dy = b[1] - P[j][1], l = Math.hypot(dx, dy) || 1;
+  const ux = dx / l, uy = dy / l; let nx = ux * 2, ny = uy * 2; for (let t = 0; t < 16; t++) { const q = t / 16 * 6.283, cx = Math.cos(q), cy = Math.sin(q); if (seaVec(b[0] + cx * 6, b[1] + cy * 6)) { nx += cx; ny += cy; } } // n = rumbo hacia aguas abiertas
+  const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+  let sx = b[0] + nx * 5, sy = b[1] + ny * 5; for (const d of [14, 11, 8, 6]) { const x = b[0] + nx * d, y = b[1] + ny * d; if ([[-4, -4], [4, -4], [-4, 4], [4, 4], [0, 0]].every(([p, q]) => seaVec(x + p, y + q))) { sx = x; sy = y; break; } } // de dónde se toma el color del agua
+  return { x: b[0], y: b[1], ux, uy, nx, ny, sx, sy, w };
+}
+function rivPiece(P0, wd0, at0, a, b, mA, mB) {
+  const P = P0.slice(a, b + 1), wd = wd0.slice(a, b + 1), mouths = [], ext = m => { const o = []; let x = m.x, y = m.y; for (let d = 0; d <= RIV_OUT + 2; d += 1.5) { o.push([x, y]); const t = Math.min(1, (d + 1.5) / 5), ex = m.ux + (m.nx - m.ux) * t, ey = m.uy + (m.ny - m.uy) * t, l = Math.hypot(ex, ey) || 1; x += ex / l * 1.5; y += ey / l * 1.5; } return o; };
+  if (mA) { const m = rivMouth(P0, at0, a, a - 1, wd0[a]), o = ext(m).reverse(); mouths.push(m); P.unshift(...o); wd.unshift(...o.map(() => wd0[a])); }
+  if (mB) { const m = rivMouth(P0, at0, b, b + 1, wd0[b]), o = ext(m); mouths.push(m); P.push(...o); wd.push(...o.map(() => wd0[b])); }
+  const n = P.length, at = [0]; for (let i = 1; i < n; i++) at.push(at[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  const T = at[n - 1], E = RIV_OUT + 2, flare = d => { const t = Math.max(0, Math.min(1, (d + 15) / 20)); return 1 + 1.15 * t * t * (3 - 2 * t); }; // d = distancia pasada la orilla
+  const Lf = [], Rt = []; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let i = 0; i < n; i++) { const p = P[Math.max(0, i - 1)], q = P[Math.min(n - 1, i + 1)], dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1;
+    if (mA) wd[i] *= flare(E - at[i]); if (mB) wd[i] *= flare(at[i] - (T - E)); const w = wd[i];
+    Lf.push([P[i][0] - dy / l * w, P[i][1] + dx / l * w]); Rt.push([P[i][0] + dy / l * w, P[i][1] - dx / l * w]);
     x0 = Math.min(x0, P[i][0]); y0 = Math.min(y0, P[i][1]); x1 = Math.max(x1, P[i][0]); y1 = Math.max(y1, P[i][1]);
     const kk = Math.floor(P[i][0] / 16) + ',' + Math.floor(P[i][1] / 16); let g = RIVGRID.get(kk); if (!g) RIVGRID.set(kk, g = []); g.push(P[i]); }
-  const path = new Path2D(); Lf.forEach(([px, py], i) => i ? path.lineTo(px, py) : path.moveTo(px, py)); for (let i = n - 1; i >= 0; i--) path.lineTo(Rt[i][0], Rt[i][1]); path.closePath();
+  for (const m of mouths) m.w = m === mouths[0] && mA ? wd[0] : wd[n - 1];
+  const path = new Path2D(), edge = new Path2D(); Lf.forEach(([px, py], i) => { if (i) { path.lineTo(px, py); edge.lineTo(px, py); } else { path.moveTo(px, py); edge.moveTo(px, py); } });
+  if (!mB) edge.lineTo(Rt[n - 1][0], Rt[n - 1][1]); else edge.moveTo(Rt[n - 1][0], Rt[n - 1][1]);
+  for (let i = n - 1; i >= 0; i--) { path.lineTo(Rt[i][0], Rt[i][1]); edge.lineTo(Rt[i][0], Rt[i][1]); } path.closePath(); if (!mA) edge.lineTo(Lf[0][0], Lf[0][1]);
   // tramos del agua: centro, rumbo, largo recorrido y medio ancho, para que la textura corra a lo largo del cauce
   const seg = []; for (let i = 0, u = 0; i < n - 1;) { let j = i + 1; while (j < n - 1 && Math.hypot(P[j][0] - P[i][0], P[j][1] - P[i][1]) < 3) j++; const dx = P[j][0] - P[i][0], dy = P[j][1] - P[i][1], L = Math.hypot(dx, dy) || 0.01; let w = 0; for (let q = i; q <= j; q++) w = Math.max(w, wd[q]); seg.push([P[i][0], P[i][1], dx / L, dy / L, L, u, w + 1.5]); u += L; i = j; }
-  RIVERS.push(P); RIVPOLY.push({ path, seg, w: wd[n - 1], x0: x0 - 4, y0: y0 - 4, x1: x1 + 4, y1: y1 + 4 });
+  RIVERS.push(P); RIVPOLY.push({ path, edge, seg, mouths, x0: x0 - 6, y0: y0 - 6, x1: x1 + 6, y1: y1 + 6 });
 }
 // agua de los ríos: la misma textura pintada del mapa 3D (Emiliano 2026-12-24), con las ondas siguiendo la corriente
 let RIVTEX = null;
@@ -6831,21 +6869,40 @@ function rivTex() {
     g.globalCompositeOperation = 'soft-light'; g.fillStyle = 'rgba(96,120,120,0.35)'; g.fillRect(0, 0, 512, 512); g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(112,138,134,0.3)'; g.fillRect(0, 0, 512, 512); RIVTEX.cv = c; BASE.key = ''; needFrame = true; }; im.src = 'img/agua_rio.webp'; }
   return RIVTEX.cv;
 }
+let RIVCV = null, RIVM = null;
 function drawRivers(c, s, vx0, vy0, vx1, vy1) {
-  const tx = s >= 0.7 ? rivTex() : null, pat = tx && c.createPattern(tx, 'repeat'), WU = 34; if (pat) pat.setTransform(new DOMMatrix([WU / 512, 0, 0, WU / 512, WU / 2, 0]));
-  for (const r of RIVPOLY) {
-    if (r.x1 < vx0 || r.x0 > vx1 || r.y1 < vy0 || r.y0 > vy1) continue;
-    // barranca: tierra húmeda que se funde con el terreno
-    c.strokeStyle = 'rgba(92,74,40,0.055)'; for (const lw of s >= 1 ? [7, 6, 5, 4, 3, 2.2, 1.5] : [4, 2]) { c.lineWidth = lw; c.stroke(r.path); }
-    c.fillStyle = '#5f9190'; c.fill(r.path);
-    if (pat) {
-      c.save(); c.clip(r.path); c.fillStyle = pat;
-      for (const [x, y, ux, uy, L, u, w] of r.seg) { if (x < vx0 - L - w || x > vx1 + L + w || y < vy0 - L - w || y > vy1 + L + w) continue; c.save(); c.transform(uy, -ux, ux, uy, x, y); c.translate(0, -u); c.fillRect(-w, u - w * 0.5, 2 * w, L + w); c.restore(); } // eje y = corriente
-      c.strokeStyle = 'rgba(20,48,56,0.16)'; c.lineWidth = 3; c.stroke(r.path); c.strokeStyle = 'rgba(20,48,56,0.2)'; c.lineWidth = 1.2; c.stroke(r.path); // orilla en sombra: el agua queda metida en su cauce
-      c.restore();
+  const vis = RIVPOLY.filter(r => !(r.x1 < vx0 || r.x0 > vx1 || r.y1 < vy0 || r.y0 > vy1)); if (!vis.length) return;
+  const tx = s >= 0.7 ? rivTex() : null, land = COAST && COAST.vis, onLand = f => { c.save(); if (land) c.clip(land); f(); c.restore(); };
+  // barranca: tierra húmeda que se funde con el terreno
+  onLand(() => { c.strokeStyle = 'rgba(92,74,40,0.055)'; for (const r of vis) for (const lw of s >= 1 ? [7, 6, 5, 4, 3, 2.2, 1.5] : [4, 2]) { c.lineWidth = lw; c.stroke(r.path); } });
+  const water = g => {
+    const pat = tx && g.createPattern(tx, 'repeat'), WU = 34; if (pat) pat.setTransform(new DOMMatrix([WU / 512, 0, 0, WU / 512, WU / 2, 0]));
+    for (const r of vis) {
+      g.fillStyle = '#5f9190'; g.fill(r.path); if (!pat) continue;
+      g.save(); g.clip(r.path); g.fillStyle = pat;
+      for (const [x, y, ux, uy, L, u, w] of r.seg) { if (x < vx0 - L - w || x > vx1 + L + w || y < vy0 - L - w || y > vy1 + L + w) continue; g.save(); g.transform(uy, -ux, ux, uy, x, y); g.translate(0, -u); g.fillRect(-w, u - w * 0.5, 2 * w, L + w); g.restore(); } // eje y = corriente
+      g.strokeStyle = 'rgba(20,48,56,0.16)'; g.lineWidth = 3; g.stroke(r.path); g.strokeStyle = 'rgba(20,48,56,0.2)'; g.lineWidth = 1.2; g.stroke(r.path); // orilla en sombra: el agua queda metida en su cauce
+      g.restore();
     }
-    c.strokeStyle = 'rgba(52,40,26,0.5)'; c.lineWidth = Math.max(0.22, 0.9 / s); c.stroke(r.path);
+  };
+  const mouths = tx ? vis.flatMap(r => r.mouths.filter(m => m.x > vx0 - 40 && m.x < vx1 + 40 && m.y > vy0 - 40 && m.y < vy1 + 40).map(m => [r, m])) : [];
+  if (!tx) onLand(() => water(c)); else if (!mouths.length) water(c); else {
+    // bocas (Emiliano 2026-12-25: "necesitamos que se fusionen mejor"): el río toma de a poco el color del mar o lago y se desvanece pasada la orilla
+    const W2 = c.canvas.width, H2 = c.canvas.height; if (!RIVCV) RIVCV = document.createElement('canvas'); if (RIVCV.width !== W2 || RIVCV.height !== H2) { RIVCV.width = W2; RIVCV.height = H2; }
+    const g = RIVCV.getContext('2d'), I = RIV_IN, O = RIV_OUT; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W2, H2); g.setTransform(c.getTransform()); water(g);
+    if (!RIVM) RIVM = [2, 64].map(w => { const e = document.createElement('canvas'); e.width = w; e.height = 2; return e.getContext('2d'); });
+    const [t0, t1] = RIVM, M = c.getTransform();
+    for (const [r, m] of mouths) { const h = m.w * 1.6 + 8, L = I + O + 6;
+      // un parche del agua de enfrente, ya con su textura, promediado y con transparencia creciente hacia la orilla
+      t0.clearRect(0, 0, 2, 2); t0.drawImage(c.canvas, (m.sx - 3) * s + M.e, (m.sy - 3) * s + M.f, 6 * s, 6 * s, 0, 0, 2, 2);
+      t1.globalCompositeOperation = 'copy'; t1.drawImage(t0.canvas, 0, 0, 2, 2, 0, 0, 64, 2);
+      let q = t1.createLinearGradient(0, 0, 64, 0); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(0.5 * I / L, 'rgba(0,0,0,0.4)'); q.addColorStop(I / L, 'rgba(0,0,0,0.95)'); q.addColorStop(1, '#000'); t1.globalCompositeOperation = 'destination-in'; t1.fillStyle = q; t1.fillRect(0, 0, 64, 2);
+      g.save(); g.clip(r.path); g.transform(m.nx, m.ny, -m.ny, m.nx, m.x, m.y); g.drawImage(t1.canvas, -I, -h, L, 2 * h); g.restore();
+      g.save(); g.transform(m.nx, m.ny, -m.ny, m.nx, m.x, m.y); g.globalCompositeOperation = 'destination-out'; q = g.createLinearGradient(0.5, 0, O, 0); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(1, '#000'); g.fillStyle = q; g.fillRect(0.5, -h, O + 6, 2 * h);
+      g.beginPath(); g.rect(0.8, -h, O + 6, 2 * h); g.clip(); g.setTransform(M); g.strokeStyle = 'rgba(0,0,0,0.3)'; for (const lw of [4, 3, 2, 1]) { g.lineWidth = lw; g.stroke(r.path); } g.restore(); } // ya en el agua, los costados también se deshacen
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(RIVCV, 0, 0); c.restore();
   }
+  onLand(() => { c.strokeStyle = 'rgba(52,40,26,0.5)'; c.lineWidth = Math.max(0.22, 0.9 / s); for (const r of vis) c.stroke(r.edge); });
 }
 // el cauce de la campaña viene en tramos rectos: se redondea y se le da un vaivén suave, más tranquilo en la fuente y en la boca
 function rivCurve(P, k) {
