@@ -386,23 +386,67 @@
     despacho: { n: T('El despacho del regente', 'The regent\'s study', 'O gabinete do regente'), office: 1 },
   });
   const agents = () => 2 + (SPIES() && spyCap('aldric') > 1 ? 1 : 0), evN = s => Object.keys(s.ev).filter(k => (PLACES()[k] || {}).ev).length;
-  const COST = 40, H_SLOW = 14, H_FAST = 5, SUS_SLOW = 8, SUS_FAST = 26;
+  // Reglas de los agentes, iguales para todas las campañas que averiguan algo (Emiliano 2026-12-25: «son relativamente baratas y fáciles de conseguir»).
+  // Cada visita cuesta más que la anterior y el agente puede caer preso: el riesgo sube con la sospecha y se ve antes de mandarlo.
+  const AG = {
+    slow: 14, fast: 5, ss: 15, sf: 32,
+    price: s => 60 + 25 * Math.min(5, s.nv || 0),
+    ransom: s => 120 + 60 * Math.min(3, s.np || 0),
+    risk: (s, fast) => Math.min(75, Math.round(((fast ? 20 : 5) + s.sus * 0.35) * sc())),
+    jail: s => (s.pr || []).filter(t => t > state.time).length,
+    bump(s, n, shut) { s.sus += n; if (s.sus >= 100) { s.sus = 40; s.lock = state.time + 24; s.ag = []; K.toastBad(shut); } },
+    send(s, k, fast, hands, shut) {
+      const r = state.factions[state.player].res, c = AG.price(s); if (!k || r.oro < c || s.ag.length + AG.jail(s) >= hands || s.lock > state.time) return false;
+      r.oro -= c; s.nv = (s.nv || 0) + 1; s.ag.push({ k, end: state.time + (fast ? AG.fast : AG.slow), r: AG.risk(s, fast) }); SND.play('coin'); AG.bump(s, fast ? AG.sf : AG.ss, shut); return true;
+    },
+    // los que ya volvieron; el que cayó preso no trae nada y pide una decisión
+    back(s, by, place, shut) {
+      const b = s.ag.filter(g => g.end <= state.time); if (!b.length) return b; s.ag = s.ag.filter(g => g.end > state.time);
+      return b.filter(g => { if (!(Math.random() * 100 < (g.r || 0))) return true; AG.caught(s, by, place(g.k), shut); return false; });
+    },
+    // qué sale mal es distinto en cada campaña (Emiliano 2026-12-25: «riesgo, diferentes entre sí»). res: con qué se arregla; si no se paga: sus, out (horas sin ese agente), op (opinión de los reinos), men (tropas que se pierden)
+    fates: () => ({
+      aldric: { t: T('Un agente no volvió', 'An Agent Did Not Return', 'Um agente não voltou'), l: T('La guardia del regente lo tiene en el calabozo. Un carcelero acepta oro, si es bastante.', 'The regent\'s guard has them in the dungeon. A jailer will take gold, if it is enough.', 'A guarda do regente o prendeu na masmorra. Um carcereiro aceita ouro, se for bastante.'),
+        res: 'oro', pay: T('Comprar al carcelero', 'Buy off the jailer', 'Comprar o carcereiro'), no: T('Dejarlo preso', 'Leave them in jail', 'Deixá-lo preso'), sus: 20, out: 36 },
+      khardun: { t: T('Se corrió la voz', 'Word Got Out', 'A notícia se espalhou'), l: T('Un viejo escriba oyó la pregunta y la repitió en la forja. Ahora medio clan cree que la muralla se cae.', 'An old scribe heard the question and repeated it at the forge. Now half the clan believes the wall is falling.', 'Um velho escriba ouviu a pergunta e a repetiu na forja. Agora metade do clã acha que a muralha vai cair.'),
+        res: 'piedra', pay: T('Reforzar la muralla a la vista de todos', 'Shore up the wall where all can see', 'Reforçar a muralha à vista de todos'), no: T('Dejar que hablen', 'Let them talk', 'Deixar que falem'), sus: 38, out: 0 },
+      myrr: { t: T('Una red al descubierto', 'A Network Exposed', 'Uma rede descoberta'), l: T('Un embajador reconoció a tu agente en un banquete. Escribió a todas las cortes, y todas leyeron la carta.', 'An ambassador recognised your agent at a banquet. He wrote to every court, and every court read the letter.', 'Um embaixador reconheceu o seu agente num banquete. Escreveu a todas as cortes, e todas leram a carta.'),
+        res: 'oro', pay: T('Mandar regalos a las cortes', 'Send gifts to the courts', 'Enviar presentes às cortes'), no: T('Negarlo todo', 'Deny everything', 'Negar tudo'), sus: 12, out: 0, op: 15 },
+      saltmar: { t: T('Pelea en la taberna', 'Tavern Brawl', 'Briga na taverna'), l: T('Los curiosos rodearon a tu marinero. La tripulación entró a sacarlo, y ellos eran más.', 'The snoops surrounded your sailor. The crew went in to get him out, and there were more of them.', 'Os curiosos cercaram o seu marinheiro. A tripulação entrou para tirá-lo, e eles eram mais.'),
+        res: 'madera', pay: T('Pagar los destrozos y salir', 'Pay for the damage and leave', 'Pagar os estragos e sair'), no: T('Pelear hasta el final', 'Fight it out', 'Lutar até o fim'), sus: 8, out: 0, men: 6 },
+      gigante: { t: T('Un techo menos', 'One Roof Fewer', 'Um telhado a menos'), l: T('Se apoyó en una casa para preguntar. La casa ya no está, y el pueblo salió con antorchas.', 'They leaned on a house to ask a question. The house is gone, and the town came out with torches.', 'Apoiou-se numa casa para perguntar. A casa já não existe, e o povoado saiu com tochas.'),
+        res: 'piedra', pay: T('Levantar la casa de nuevo', 'Build the house again', 'Erguer a casa de novo'), no: T('Pedir perdón e irse', 'Apologise and leave', 'Pedir desculpas e ir embora'), sus: 30, out: 12 },
+      umbral: { t: T('Gharrak manda buscarlo', 'Gharrak Sends for Them', 'Gharrak manda buscá-lo'), l: T('Los cazadores de Gharrak encontraron a uno de los nuestros con una muñeca en la mano. Quieren saber para qué la guardaba.', 'Gharrak\'s hunters found one of ours holding a doll. They want to know why it was being kept.', 'Os caçadores de Gharrak encontraram um dos nossos com uma boneca na mão. Querem saber para que a guardava.'),
+        res: 'hierro', pay: T('Darles hierro para que callen', 'Give them iron to keep quiet', 'Dar ferro para que se calem'), no: T('Que se esconda', 'Tell them to hide', 'Mandar que se esconda'), sus: 10, out: 60 },
+    }),
+    caught(s, by, where, shut) {
+      const q = AG.fates()[C().id] || AG.fates().aldric, c = Math.round((q.res === 'oro' ? 1 : 1.6) * AG.ransom(s) / 10) * 10, r = state.factions[state.player].res; s.np = (s.np || 0) + 1; SND.play('bad'); if (q.out) s.pr = [...(s.pr || []).filter(t => t > state.time), state.time + q.out];
+      const pay = { t: `${q.pay} · ${c} ${({ oro: T('de oro', 'gold', 'de ouro'), piedra: T('de piedra', 'stone', 'de pedra'), madera: T('de madera', 'wood', 'de madeira'), hierro: T('de hierro', 'iron', 'de ferro') })[q.res]}`, d: T('Nada más se sabe. La sospecha sube 5.', 'Nothing more comes of it. Suspicion rises by 5.', 'Nada mais se sabe. A suspeita sobe 5.'), go: () => { if (r[q.res] < c) return; r[q.res] -= c; if (q.out) s.pr.pop(); AG.bump(s, 5, shut); renderBar(); } };
+      const men = q.men ? Math.round(q.men * sc()) : 0, bits = [`${T('La sospecha sube', 'Suspicion rises by', 'A suspeita sobe')} ${q.sus}`]; if (q.out) bits.unshift(`${T('Tendrás uno menos durante', 'You will have one fewer for', 'Você terá um a menos por')} ${q.out} h`); if (q.op) bits.push(`${T('la opinión de los reinos sobre ti baja', 'every realm thinks less of you by', 'a opinião dos reinos sobre você cai')} ${q.op}`); if (men) bits.push(`${T('pierdes hasta', 'you lose up to', 'você perde até')} ${men} ${T('tropas', 'troops', 'tropas')}`);
+      const no = { t: q.no, d: bits.map(b => b[0].toUpperCase() + b.slice(1) + '.').join(' '), go: () => {
+        if (q.op) for (const f of FIDS) { const x = f !== state.player && f !== 'umbral' && state.factions[f] && state.factions[f].alive && rel(state.player, f); if (x) x.op = Math.max(-100, (x.op || 0) - q.op); }
+        if (men) { const a = state.armies.filter(x => x.f === state.player && x.at !== null && !P(x.at).sea).sort((x, y) => landN(y.u) - landN(x.u))[0]; if (a) { let n = Math.min(men, Math.floor(landN(a.u) - 1)); for (const k of LANDU) { const m = Math.max(0, Math.min(n, Math.floor(a.u[k]))); a.u[k] -= m; n -= m; } state.dirty = true; } }
+        AG.bump(s, q.sus, shut); } };
+      scene({ title: q.t, sub: where, lines: [[by, q.l]], ch: r[q.res] >= c ? [pay, no] : [no] });
+    },
+    btn: (s, k, dis, cp) => [0, 1].map(f => `<button class="gbtn" data-cp="${cp}" data-k="${k}"${cp === 'send' ? f ? ' data-fast="1"' : '' : ` data-f="${f}"`} ${dis ? 'disabled' : ''}>${f ? T('Rápido', 'Quickly', 'Rápido') : T('Con cuidado', 'Carefully', 'Com cuidado')} · ${ico('oro')}${AG.price(s)} · ${fmtH(f ? AG.fast : AG.slow)}<br><small>${T('Sospecha', 'Suspicion', 'Suspeita')} +${f ? AG.sf : AG.ss} · ${T('riesgo', 'risk', 'risco')} ${AG.risk(s, f)} %</small></button>`).join(''),
+    hint: () => T('Cada visita cuesta más que la anterior. El riesgo es que lo descubran y vuelva sin nada. Crece con la sospecha, que baja sola con las horas.', 'Each visit costs more than the last. The risk is being found out and coming back with nothing. It grows with suspicion, which fades by itself over time.', 'Cada visita custa mais que a anterior. O risco é ser descoberto e voltar sem nada. Cresce com a suspeita, que baixa sozinha com as horas.'),
+  };
+  const SHUT3 = () => T('Osric sospecha: cerró el palacio por un día y tus agentes tuvieron que huir.', 'Osric is suspicious: he locked down the palace for a day and your agents had to flee.', 'Osric desconfia: fechou o palácio por um dia e seus agentes tiveram que fugir.');
   function nightHtml() {
-    const s = S(), free = agents() - s.ag.length, gold = state.factions.aldric.res.oro, lock = s.lock > state.time;
+    const s = S(), free = agents() - s.ag.length - AG.jail(s), gold = state.factions.aldric.res.oro, lock = s.lock > state.time;
     return `<div class="cpin cpnight"><header><small>${T('Misión 3', 'Mission 3', 'Missão 3')}</small><h1>${T('Valcorona de noche', 'Valcorona by Night', 'Valcorona à noite')}</h1></header>
       <p>${T('Manda a los agentes de Edda a averiguar qué pasó con el rey. Con tres pruebas podrás entrar al despacho de tu padre. Cada visita levanta sospechas: si llegan a 100, Osric cierra el palacio.', 'Send Edda\'s agents to find out what happened to the king. With three pieces of evidence you can enter your father\'s study. Every visit raises suspicion: at 100, Osric locks down the palace.', 'Mande os agentes de Edda descobrir o que aconteceu com o rei. Com três provas você poderá entrar no gabinete do seu pai. Cada visita levanta suspeitas: se chegarem a 100, Osric fecha o palácio.')}</p>
       <div class="cpbars"><span>${T('Pruebas', 'Evidence', 'Provas')} <b>${Math.min(3, evN(s))}/3</b></span><span>${T('Agentes libres', 'Free agents', 'Agentes livres')} <b>${free}/${agents()}</b></span><span>${T('Sospecha', 'Suspicion', 'Suspeita')} <b>${Math.round(s.sus)}/100</b><i class="cpbar"><i style="width:${Math.min(100, s.sus)}%"></i></i></span></div>
       ${lock ? `<p class="cpwarn">${T('El palacio está cerrado. Se podrá volver a entrar en ', 'The palace is locked down. You can go back in ', 'O palácio está fechado. Dará para voltar em ')}${fmtH(s.lock - state.time)}.</p>` : ''}
-      <div class="cppl">${Object.entries(PLACES()).map(([k, p]) => { const g = s.ag.find(a => a.k === k), got = s.ev[k], shut = p.office && evN(s) < 3, dis = lock || free < 1 || gold < COST || shut;
-        return `<article class="${got ? 'ok' : ''}${p.office ? ' off' : ''}"><h3>${esc(p.n)}</h3>${got ? `<p>${esc(p.r)}</p>` : g ? `<p class="go">${T('Un agente trabaja ahí. Vuelve en ', 'An agent is at work there. Back in ', 'Um agente trabalha ali. Volta em ')}${fmtH(Math.max(0, g.end - state.time))}.</p>` : `${p.office ? `<p>${shut ? T('Siempre hay luz. Hacen falta tres pruebas para saber qué buscar.', 'There is always a light on. You need three pieces of evidence to know what to look for.', 'Sempre há luz. São necessárias três provas para saber o que procurar.') : T('Edda sabe qué cajón abrir.', 'Edda knows which drawer to open.', 'Edda sabe qual gaveta abrir.')}</p>` : ''}<div class="btns"><button class="gbtn" data-cp="send" data-k="${k}" ${dis ? 'disabled' : ''}>${T('Con cuidado', 'Carefully', 'Com cuidado')} · ${ico('oro')}${COST} · ${fmtH(H_SLOW)} · +${SUS_SLOW}</button><button class="gbtn" data-cp="send" data-k="${k}" data-fast="1" ${dis ? 'disabled' : ''}>${T('Rápido', 'Quickly', 'Rápido')} · ${ico('oro')}${COST} · ${fmtH(H_FAST)} · +${SUS_FAST}</button></div>`}</article>`; }).join('')}</div>
-      <p class="hint">${T('El número con + es la sospecha que suma. Baja sola con las horas.', 'The number with a + is the suspicion it adds. It fades by itself over time.', 'O número com + é a suspeita que soma. Ela baixa sozinha com as horas.')}</p>
+      <div class="cppl">${Object.entries(PLACES()).map(([k, p]) => { const g = s.ag.find(a => a.k === k), got = s.ev[k], shut = p.office && evN(s) < 3, dis = lock || free < 1 || gold < AG.price(s) || shut;
+        return `<article class="${got ? 'ok' : ''}${p.office ? ' off' : ''}"><h3>${esc(p.n)}</h3>${got ? `<p>${esc(p.r)}</p>` : g ? `<p class="go">${T('Un agente trabaja ahí. Vuelve en ', 'An agent is at work there. Back in ', 'Um agente trabalha ali. Volta em ')}${fmtH(Math.max(0, g.end - state.time))}.</p>` : `${p.office ? `<p>${shut ? T('Siempre hay luz. Hacen falta tres pruebas para saber qué buscar.', 'There is always a light on. You need three pieces of evidence to know what to look for.', 'Sempre há luz. São necessárias três provas para saber o que procurar.') : T('Edda sabe qué cajón abrir.', 'Edda knows which drawer to open.', 'Edda sabe qual gaveta abrir.')}</p>` : ''}<div class="btns">${AG.btn(s, k, dis, 'send')}</div>`}</article>`; }).join('')}</div>
+      <p class="hint">${AG.hint()}</p>
       <div class="btns"><button class="btn" data-cp="close">${T('Volver al mapa', 'Back to the map', 'Voltar ao mapa')}</button></div></div>`;
   }
   const night = () => { SND.play('click'); box(nightHtml(), 'wide'); };
   function sendAgent(k, fast) {
-    const s = S(), r = state.factions.aldric.res; if (r.oro < COST || s.ag.length >= agents() || s.lock > state.time) return;
-    r.oro -= COST; s.ag.push({ k, end: state.time + (fast ? H_FAST : H_SLOW) }); s.sus += fast ? SUS_FAST : SUS_SLOW; SND.play('coin');
-    if (s.sus >= 100) { s.sus = 55; s.lock = state.time + 24; s.ag = []; toast(T('Osric sospecha: cerró el palacio por un día y tus agentes tuvieron que huir.', 'Osric is suspicious: he locked down the palace for a day and your agents had to flee.', 'Osric desconfia: fechou o palácio por um dia e seus agentes tiveram que fugir.'), 'bad'); }
+    if (!AG.send(S(), k, fast, agents(), SHUT3())) return;
     box(nightHtml(), 'wide'); renderBar();
   }
   function tick3(s) {
@@ -411,8 +455,7 @@
       if (a) s.at = a.at === null ? a.to : a.at;
       if (!a || state.time - s.t0 > 24 * 12) { s.rob = null; if (a) a.u = zero(); addRes({ oro: 150 });
         scene({ title: T('Los ladrones', 'The Thieves', 'Os ladrões'), sub: T('La tumba abierta', 'The Open Tomb', 'O túmulo aberto'), lines: [['ladron', T('¡No robamos nada! Nos pagaron por la llave, y no había llave. No había rey tampoco. Solo sal, hasta el borde.', 'We stole nothing! They paid us for the key, and there was no key. There was no king either. Only salt, up to the brim.', 'Não roubamos nada! Pagaram a gente pela chave, e não havia chave. Também não havia rei. Só sal, até a borda.')], ['maren', T('Todos preguntan por la llave. ¿Nadie pregunta dónde está el rey?', 'Everyone asks about the key. Does no one ask where the king is?', 'Todos perguntam pela chave. Ninguém pergunta onde está o rei?')]] }); } }
-    const back = s.ag.filter(g => g.end <= state.time); if (!back.length) return; s.ag = s.ag.filter(g => g.end > state.time);
-    for (const g of back) {
+    for (const g of AG.back(s, 'edda', k => PLACES()[k].n, SHUT3())) {
       if (g.k === 'despacho') { s.letters = 1; continue; }
       const p = PLACES()[g.k]; s.ev[g.k] = 1; const n = evN(s);
       scene({ title: p.n, sub: p.ev ? `${T('Prueba', 'Evidence', 'Prova')} ${Math.min(n, 3)}/3` : T('Nada útil', 'Nothing useful', 'Nada útil'), lines: [['edda', p.r], ...(p.ev && n === 3 ? [['edda', T('Ya sabemos qué buscar: el cajón que tu padre no deja limpiar. Puedo entrar al despacho cuando lo ordenes.', 'Now we know what to look for: the drawer your father lets no one clean. I can enter the study whenever you say.', 'Agora sabemos o que procurar: a gaveta que o seu pai não deixa limpar. Posso entrar no gabinete quando você mandar.')]] : [])] });
@@ -646,7 +689,7 @@
 
   // lo que usan los archivos de las otras campañas
   const face = k => { const w = CAST()[k]; return w ? art('ret-' + (w.img || k), 'cppic') || (w.p && PORTRAIT[w.p] ? `<img class="cppic" src="${PORTRAIT[w.p]}" alt="" draggable="false">` : '') : ''; };
-  const K = { T, C, S, pv, mine, cityN, sc, link, zoneOf, own, army, blank, wildMen, scene, clueScene, learn, box, close, fail, win, focus, forceRel, home, capTroops, addRes, startMission, hud, pvId: k => campId(k), art, face,
+  const K = { AG, T, C, S, pv, mine, cityN, sc, link, zoneOf, own, army, blank, wildMen, scene, clueScene, learn, box, close, fail, win, focus, forceRel, home, capTroops, addRes, startMission, hud, pvId: k => campId(k), art, face,
     toastBad: t => { toast(t, 'bad'); addLog(t, 'bad', state.player); }, toastGood: t => toast(t, 'good'),
     redraw: () => { tintDirty = true; if (typeof BASE !== 'undefined') BASE.dirty = true; state.dirty = true; needFrame = true; } };
   function add(mk) { const d = mk(K); DEF[d.id] = d; for (const a of d.art || []) HAVE.add(a); Object.assign(ALIAS, d.alias || {}); if (d.css) css.textContent += d.css; }
