@@ -11428,7 +11428,7 @@ function genShow() {
 }
 function genHide() { if (!genEl) return; const el = genEl, wait = Math.max(0, 2600 - (performance.now() - genAt)); setTimeout(() => { clearInterval(genTick); el.classList.add('out'); setTimeout(() => { if (el.classList.contains('out')) { el.remove(); if (genEl === el) genEl = null; } }, 700); }, wait); }
 function rebuildWorld(seed, then) {
-  genShow();
+  genShow(); try { if (V3D.on) v3dSet(false); } catch (e) { } // cada partida nueva o cargada abre en 2D (Emiliano 2026-12-25)
   if (isCampSeed(seed) && typeof CAMPGEO !== 'undefined' && !rebuildWorld.ok) { CAMPGEO.load().then(() => { rebuildWorld.ok = 1; rebuildWorld(seed, then); }); return; } // la campaña trae sus propios dibujos
   setTimeout(() => { resetWorld(seed); CITY_CACHE.clear(); HARBOR.clear(); CSITE.clear(); YARD.clear(); RURAL.clear(); TT.clear(); TT_KEY = ''; TGRID = null; buildArt(); DISP.clear(); resize(); tintDirty = true; document.getElementById('loading').hidden = true; then && then(); genHide(); }, 60);
 }
@@ -11671,7 +11671,8 @@ function v3dSet(on) {
 }
 function add3dToggle() {
   const g = document.querySelector('.zoomgrp'); if (!g) return; let b = document.getElementById('z3d');
-  if (!PLAY3D() || NET || CAMPW) { if (b) b.hidden = true; if (V3D.on) v3dSet(false); return; }
+  if (!PLAY3D() || NET) { if (b) b.hidden = true; if (V3D.on) v3dSet(false); return; }   // también en la campaña: el 3D carga su mapa (campana/mundo.js)
+  if (b) b.hidden = false;
   if (!b) { b = document.createElement('button'); b.id = 'z3d'; b.title = _t('Jugar en 3D (prueba)'); b.setAttribute('aria-label', _t('Jugar en 3D')); b.textContent = '3D'; g.appendChild(b); b.addEventListener('click', () => { SND.play('click'); v3dSet(!V3D.on); }); }
   b.hidden = false;
 }
@@ -12219,7 +12220,7 @@ function showEnd() {
   { const eb = ov.querySelector('#escAgain'); if (eb) eb.addEventListener('click', () => { SND.play('click'); playing = false; state.speed = 0; showStart(); quickGame(); }); } // el menú tapa el mapa mientras se genera el nuevo
   if (window.ONLINE) { if (!again) window.ONLINE.onEnd(state, ov); else if (window.ONLINE.dropCloud) window.ONLINE.dropCloud(state.gid); } // el resultado se anota una sola vez por partida
 }
-function renderAll() { syncPueblos(); renderBar(); renderPanel(); renderLog(); }
+function renderAll() { syncPueblos(); renderBar(); renderPanel(); renderLog(); try { add3dToggle(); } catch (e) { } } // el botón 3D se repasa en cada partida (antes solo al iniciar sesión, por eso aparecía en unas y en otras no)
 
 let last = performance.now(), acc = 0, uiAcc = 0, saveAcc = 0, miniAcc = 0, endShown = false;
 let frameErr = 0, lastFrame = 0, lastInput = 0;
