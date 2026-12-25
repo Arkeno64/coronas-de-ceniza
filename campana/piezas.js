@@ -218,7 +218,7 @@
     auto: 1,
     load(s, q) { q.levels[s.lv].g.forEach((r, y) => { const x = r.indexOf('S'); if (x >= 0) { s.y = y; s.x = x; } }); s.n = 0; s.zz = null; s.d = 1; s.it = {}; s.msg = ''; },
     init(s, q) { s.lv = 0; s.seen = 0; this.load(s, q); }, tick() {}, ok: s => !!s.out,
-    goals(s, q, g) { g.push({ t: `${txt(q.t)}: ${s.lv}/${q.levels.length}`, ok: !!s.out }); },
+    goals(s, q, g) { g.push({ t: `${txt(q.t)}: ${T('tramo', 'stretch', 'trecho')} ${Math.min(s.lv + 1, q.levels.length)}/${q.levels.length}`, ok: !!s.out }); },
     acts(s, q) { return s.out ? [] : [{ k: 'open', keep: 1, t: txt(q.n) }]; }, act(s, q) { if (s.out) return; SND.play('click'); this.show(s, q); },
     spot: (s, lv) => cell(lv, s.y, s.x) !== 'b' && sight(lv, s, s.n).has(s.y + ',' + s.x),
     hop(s, q, dy, dx) {
@@ -230,13 +230,9 @@
     },
     show(s, q) {
       const lv = q.levels[s.lv], see = sight(lv, s, s.n), G = {}; lv.r.forEach((_, i) => { const g = guard(lv, i, gn(s, i, s.n)); G[g.y + ',' + g.x] = { ...g, i, sl: s.zz && s.zz.i === i && s.n < s.zz.n }; }); const lf = left(lv, s);
-      let h = ''; lv.g.forEach((row, y) => { for (let x = 0; x < row.length; x++) { const c = row[x], k = y + ',' + x, my = s.y === y && s.x === x, g = G[k], adj = c !== '#' && Math.abs(y - s.y) + Math.abs(x - s.x) === 1;
-        h += `<button class="${c === '#' ? 'r' : c === 'b' ? 'b' : c === 'X' ? lf ? 'xx' : 'x' : ''}${see.has(k) && c !== '#' ? ' s' : ''}${adj ? ' a' : ''}" ${adj || g ? `data-cp="x" ${g && s.d && !adj ? `data-z="${g.i}"` : adj ? `data-y="${y - s.y}" data-x="${x - s.x}"` : 'disabled'}` : 'tabindex="-1" disabled'}>${my ? '<i class="me"></i>' : g ? `<i class="gd${g.sl ? ' zz' : ''}" style="--a:${g.dx > 0 ? 0 : g.dy > 0 ? 90 : g.dx < 0 ? 180 : 270}deg"></i>` : c === 'o' && !s.it[k] ? '<i class="it"></i>' : ''}</button>`; } });
-      const B = (y, x, a, t) => `<button class="gbtn" data-cp="x" data-y="${y}" data-x="${x}" aria-label="${a}">${t || a}</button>`;
-      box(`<div class="cpin cpst2 mz mz-${q.look || 'cueva'}"><header><small>${esc(txt(mission().t))} · ${s.lv + 1}/${q.levels.length}</small><h1>${esc(txt(lv.t))}</h1></header><div class="hsw"><div class="hsg" style="--c:${lv.g[0].length}">${h}</div><div class="hsd">
-      <p>${esc(txt(q.lede))} ${T('Tú te mueves una casilla y después se mueven ellos. En lo amarillo te ven.', 'You move one square, then they move. In the yellow they see you.', 'Você se move uma casa e depois eles se movem. No amarelo eles veem você.')}</p>${lf ? `<p><b>${esc(txt(q.item))}: ${lf}</b></p>` : ''}
-      <p class="${s.msg ? 'cpwarn' : 'hint'}">${esc(s.msg || (s.d ? txt(q.trick) : T('Ya usaste tu recurso en este tramo.', 'You have used your trick on this stretch.', 'Você já usou o seu recurso neste trecho.')))}</p>
-      <div class="hsk"><span></span>${B(-1, 0, T('Arriba', 'Up', 'Cima'), '▲')}<span></span>${B(0, -1, T('Izquierda', 'Left', 'Esquerda'), '◀')}${B(0, 0, T('Esperar', 'Wait', 'Esperar'))}${B(0, 1, T('Derecha', 'Right', 'Direita'), '▶')}<span></span>${B(1, 0, T('Abajo', 'Down', 'Baixo'), '▼')}<span></span></div></div></div></div>`, 'wide');
+      box(K.sigilo({ look: q.look || 'cueva', small: `${esc(txt(mission().t))} · ${T('Tramo', 'Stretch', 'Trecho')} ${s.lv + 1}/${q.levels.length}`, title: esc(txt(lv.t)), face: K.face(q.me), lv, y: s.y, x: s.x, see, gd: G, got: s.it, item: q.ico, hide: q.look === 'mar' ? 'coral' : 'roca',
+        w: { it: esc(txt(q.item)), gd: esc(txt(q.guard)), hd: esc(txt(q.hide)) }, d: s.d, trick: esc(txt(q.trick)), used: T('Ya usaste tu recurso en este tramo.', 'You have used your trick on this stretch.', 'Você já usou o seu recurso neste trecho.'), msg: esc(s.msg),
+        safe: (dy, dx) => { const y = s.y + dy, x = s.x + dx, c = cell(lv, y, x), k = y + ',' + x; return c === 'b' || !see.has(k) && (c === 'X' && !lf || !sight(lv, s, s.n + 1).has(k)); } }), 'wide');
     },
     click(s, q, d) { if (d.z != null) { if (!s.d) return; s.d = 0; s.zz = { i: +d.z, at: s.n, n: s.n + 6 }; SND.play('select'); return this.show(s, q); } if (d.y != null) this.hop(s, q, +d.y, +d.x); },
     key(s, q, k) { const d = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1], ' ': [0, 0] }[k]; if (d) { this.hop(s, q, ...d); return true; } },
@@ -348,11 +344,6 @@
 
   const css = document.createElement('style'); css.textContent = `
 .cpans{display:grid;gap:9px}#campOv .cpans .gbtn{text-align:left;font-size:16.5px;line-height:1.4;padding:12px 15px}.cpcalm{display:inline-flex;gap:4px;margin-left:8px;vertical-align:middle}.cpcalm i{width:16px;height:16px;border-radius:50%;background:rgba(0,0,0,.5);border:1px solid var(--gold-dim)}.cpcalm .on{background:radial-gradient(circle at 40% 35%,#ffe7a8,#d39a35)}
-.hsg .it{inset:26%;border-radius:4px;transform:rotate(45deg);background:linear-gradient(135deg,#fff3c4,#e0a53a);box-shadow:0 0 10px 3px rgba(255,214,110,.6)}.hsg .xx{background:radial-gradient(circle,#8d7a55 0 26%,#5a4a30 60%,#39415c 100%)}
-.mz-cueva .hsg{background:#0c0a08}.mz-cueva .hsg button{background:#4a4038}.mz-cueva .hsg .r{background:linear-gradient(135deg,#1c1713 48%,#2a221b 50%)}.mz-cueva .hsg .b{background:radial-gradient(circle at 32% 60%,#7b6a58 0 26%,transparent 28%),radial-gradient(circle at 66% 44%,#6a5a4a 0 28%,transparent 30%),#332b24}.mz-cueva .hsg .me{background:radial-gradient(circle at 50% 40%,#fff 0 24%,#ffd48a 45%,#c9782a 100%);box-shadow:0 0 14px 4px rgba(255,190,100,.8)}
-.mz-ceniza .hsg{background:#0d0808}.mz-ceniza .hsg button{background:#4b3a38}.mz-ceniza .hsg .r{background:linear-gradient(135deg,#1d1212 48%,#33201c 50%)}.mz-ceniza .hsg .b{background:radial-gradient(circle at 40% 50%,#8a8580 0 30%,transparent 32%),#332626}.mz-ceniza .hsg .me{background:radial-gradient(circle at 50% 40%,#fff 0 20%,#c9c5c0 45%,#6d6864 100%);box-shadow:0 0 14px 4px rgba(255,140,80,.7)}
-.mz-mar .hsg{background:#04141c}.mz-mar .hsg button{background:#1d5a6b}.mz-mar .hsg .r{background:linear-gradient(135deg,#0a2a35 48%,#103c49 50%)}.mz-mar .hsg .b{background:radial-gradient(circle at 34% 40%,#e08a7a 0 20%,transparent 22%),radial-gradient(circle at 64% 60%,#c9657a 0 26%,transparent 28%),#17424f}.mz-mar .hsg .me{background:radial-gradient(circle at 50% 40%,#fff 0 24%,#9df0e6 45%,#1f9c92 100%);box-shadow:0 0 14px 4px rgba(120,240,225,.8)}
-.mz-hielo .hsg{background:#0b1520}.mz-hielo .hsg button{background:#5d7f97}.mz-hielo .hsg .r{background:linear-gradient(135deg,#1f3447 48%,#2c475e 50%)}.mz-hielo .hsg .b{background:radial-gradient(circle at 40% 50%,#eef7ff 0 32%,transparent 34%),#3f5d73}
 @media (max-width:760px),(max-height:520px){#campOv .cpans .gbtn{font-size:15.5px;padding:10px 12px}}`; document.head.appendChild(css);
   CAMP.tale = tale; CAMP.pz = { PARTS, id, column, march, HLP, ring, army: army, txt, H, tour, sight, cell, MZ };
 })();
