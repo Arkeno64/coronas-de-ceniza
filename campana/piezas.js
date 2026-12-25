@@ -159,12 +159,12 @@
   };
 
   // ---------- ask: averiguar con agentes ----------
-  const ASK = { cost: 35, slow: 14, fast: 5, ss: 8, sf: 26 };
+  const { AG } = K; // precio, riesgo y presos: las mismas reglas que Aldric
   PARTS.ask = {
     init(s) { s.sus = 0; s.ag = []; s.ev = {}; },
     n: (s, q) => Object.keys(s.ev).filter(k => (q.places[k] || {}).ev).length, hands: q => q.hands || 2,
     tick(s, q) {
-      s.sus = Math.max(0, s.sus - 0.6); const back = s.ag.filter(x => x.end <= state.time); if (!back.length) return; s.ag = s.ag.filter(x => x.end > state.time);
+      s.sus = Math.max(0, s.sus - 0.6); const back = AG.back(s, q.by, k => txt(q.places[k].n), txt(q.shut));
       for (const x of back) { if (s.ev[x.k]) continue; const p = q.places[x.k]; s.ev[x.k] = 1; const n = this.n(s, q); scene({ title: txt(p.n), sub: p.end ? txt(mission().t) : p.ev ? `${T('Prueba', 'Evidence', 'Prova')} ${Math.min(n, q.need)}/${q.need}` : T('Nada útil', 'Nothing useful', 'Nada útil'), img: p.img, lines: p.lines ? txt(p.lines) : [[q.by, txt(p.r)], ...(p.ev && n === q.need && q.ready ? [[q.by, txt(q.ready)]] : [])] }); }
     },
     ok(s, q) { const e = Object.keys(q.places).find(k => q.places[k].end); return e ? !!s.ev[e] : this.n(s, q) >= q.need; },
@@ -172,16 +172,16 @@
     acts(s, q) { return this.ok(s, q) ? [] : [{ k: 'open', keep: 1, t: `${txt(q.n)}${s.ag.length ? ` · ${s.ag.length}` : ''}` }]; },
     act(s, q) { SND.play('click'); this.show(s, q); },
     show(s, q) {
-      const free = this.hands(q) - s.ag.length, gold = state.factions[me()].res.oro, lock = s.lock > state.time, n = this.n(s, q);
+      const free = this.hands(q) - s.ag.length - AG.jail(s), gold = state.factions[me()].res.oro, lock = s.lock > state.time, n = this.n(s, q);
       box(`<div class="cpin cpnight"><header><small>${T('Misión', 'Mission', 'Missão')} ${C().m}</small><h1>${esc(txt(q.n))}</h1></header><p>${esc(txt(q.lede))}</p>
       <div class="cpbars"><span>${T('Pruebas', 'Evidence', 'Provas')} <b>${Math.min(q.need, n)}/${q.need}</b></span><span>${T('Agentes libres', 'Free agents', 'Agentes livres')} <b>${free}/${this.hands(q)}</b></span><span>${esc(txt(q.sus) || T('Sospecha', 'Suspicion', 'Suspeita'))} <b>${Math.round(s.sus)}/100</b><i class="cpbar"><i style="width:${Math.min(100, s.sus)}%"></i></i></span></div>
       ${lock ? `<p class="cpwarn">${esc(txt(q.shut))} ${T('Podrás seguir en ', 'You can go on in ', 'Você poderá continuar em ')}${H(s.lock - state.time)}.</p>` : ''}
-      <div class="cppl">${Object.entries(q.places).map(([k, p]) => { const g = s.ag.find(a => a.k === k), got = s.ev[k], shut = p.end && n < q.need, dis = lock || free < 1 || gold < ASK.cost || shut;
-        return `<article class="${got ? 'ok' : ''}${p.end ? ' off' : ''}"><h3>${esc(txt(p.n))}</h3>${got ? `<p>${esc(txt(p.r) || '')}</p>` : g ? `<p class="go">${T('Hay alguien ahí. Vuelve en ', 'Someone is there. Back in ', 'Há alguém ali. Volta em ')}${H(g.end - state.time)}.</p>` : `${p.d ? `<p>${esc(txt(p.d))}</p>` : ''}<div class="btns">${[0, 1].map(f => `<button class="gbtn" data-cp="x" data-k="${k}" data-f="${f}" ${dis ? 'disabled' : ''}>${f ? T('Rápido', 'Quickly', 'Rápido') : T('Con cuidado', 'Carefully', 'Com cuidado')} · ${ico('oro')}${ASK.cost} · ${fmtH(f ? ASK.fast : ASK.slow)} · +${f ? ASK.sf : ASK.ss}</button>`).join('')}</div>`}</article>`; }).join('')}</div>
-      <p class="hint">${T('El número con + es la sospecha que suma. Baja sola con las horas.', 'The number with a + is the suspicion it adds. It fades by itself over time.', 'O número com + é a suspeita que soma. Ela baixa sozinha com as horas.')}</p>
+      <div class="cppl">${Object.entries(q.places).map(([k, p]) => { const g = s.ag.find(a => a.k === k), got = s.ev[k], shut = p.end && n < q.need, dis = lock || free < 1 || gold < AG.price(s) || shut;
+        return `<article class="${got ? 'ok' : ''}${p.end ? ' off' : ''}"><h3>${esc(txt(p.n))}</h3>${got ? `<p>${esc(txt(p.r) || '')}</p>` : g ? `<p class="go">${T('Hay alguien ahí. Vuelve en ', 'Someone is there. Back in ', 'Há alguém ali. Volta em ')}${H(g.end - state.time)}.</p>` : `${p.d ? `<p>${esc(txt(p.d))}</p>` : ''}<div class="btns">${AG.btn(s, k, dis, 'x')}</div>`}</article>`; }).join('')}</div>
+      <p class="hint">${AG.hint()}</p>
       <div class="btns"><button class="btn" data-cp="close">${T('Volver al mapa', 'Back to the map', 'Voltar ao mapa')}</button></div></div>`, 'wide');
     },
-    click(s, q, d) { const r = state.factions[me()].res, f = +d.f; if (!d.k || r.oro < ASK.cost || s.ag.length >= this.hands(q) || s.lock > state.time) return; r.oro -= ASK.cost; s.ag.push({ k: d.k, end: state.time + (f ? ASK.fast : ASK.slow) }); s.sus += f ? ASK.sf : ASK.ss; SND.play('coin'); if (s.sus >= 100) { s.sus = 55; s.lock = state.time + 24; s.ag = []; K.toastBad(txt(q.shut)); } this.show(s, q); renderBar(); },
+    click(s, q, d) { if (!AG.send(s, d.k, +d.f, this.hands(q), txt(q.shut))) return; this.show(s, q); renderBar(); },
   };
 
   // ---------- talk: una reunión tensa ----------
