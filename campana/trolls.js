@@ -82,7 +82,7 @@ CAMP.add(K => {
     c.rel = { varn: 'guerra' };
     if (m === 1) { s.w = 0; s.next = state.time + 10; s.col = []; s.dry = 0; s.done = 0; }
     if (m === 2) {
-      const a = army('troll', ID('troll'), { lan: 6 }, T('Thokk y su escolta', 'Thokk and His Escort', 'Thokk e sua escolta')); s.tk = a.id; s.end = state.time + 24 * 11; s.at = a.at;
+      const a = army('troll', ID('troll'), { lan: 6 }, T('Thokk y su escolta', 'Thokk and His Escort', 'Thokk e sua escolta')); s.tk = a.id; s.end = state.time + 24 * 11; s.at = a.at; s.z = { k: 1, d: K.tar.trip.len(ID('troll'), [l.hoguera, ID('troll')]) };
       s.pat = [[l.prado, l.loma, l.senda], [l.costado, l.hoguera, l.loma]].map((r, i) => ({ id: army('varn', r[0], { lan: n(5), arq: n(i ? 3 : 2) }, T('Patrulla de Varn', 'Varn Patrol', 'Patrulha de Varn')).id, r, k: 0 }));
     }
     if (m === 3) {
@@ -109,13 +109,13 @@ CAMP.add(K => {
   function dryUp(p) { p.trait = null; p.terrain = p.ter0 = 'llanura'; K.redraw(); }
   function wet(p) { p.trait = 'pantano'; p.terrain = p.ter0 = 'bosque'; K.redraw(); }
   function win1(s) {
-    K.addRes({ madera: 200, grano: 150, hierro: 120 });
+    K.addRes({ madera: 100, grano: 80, hierro: 60 });
     scene({ title: T('Los cavadores se fueron', 'The Diggers Are Gone', 'Os cavadores foram embora'), sub: T('Misión cumplida', 'Mission complete', 'Missão cumprida'), img: 'esc-lodo', lines: [
       ['brandt', T('¡Me rindo! Yo solo cumplo órdenes. Dicen que con este pedazo se completa el campo.', 'I yield! I only follow orders. They say this piece completes the field.', 'Eu me rendo! Só cumpro ordens. Dizem que com este pedaço se completa o campo.')],
       ['murga', T('¿Y tú qué ves aquí? ¿Un campo?', 'And what do you see here? A field?', 'E o que você vê aqui? Um campo?')],
       ['brandt', T('Barro.', 'Mud.', 'Lama.')],
       ['murga', T('Debajo de ese barro está mi madre. Vete, y cuéntaselo a tu señor.', 'My mother lies beneath that mud. Go, and tell that to your lord.', 'Debaixo dessa lama está a minha mãe. Vá, e conte isso ao seu senhor.')],
-      [null, `${s.dry ? `${T('Provincias de ciénaga perdidas: ', 'Swamp provinces lost: ', 'Províncias de pântano perdidas: ')}${s.dry}. ` : T('No se perdió ni un charco. ', 'Not a single puddle was lost. ', 'Não se perdeu nem uma poça. ')}${T('Con lo que dejaron tirado recibes +200 de madera, +150 de grano y +120 de hierro.', 'From what they left behind you get +200 wood, +150 grain and +120 iron.', 'Com o que deixaram para trás você recebe +200 de madeira, +150 de grão e +120 de ferro.')}`]] }, () => K.startMission(2));
+      [null, `${s.dry ? `${T('Provincias de ciénaga perdidas: ', 'Swamp provinces lost: ', 'Províncias de pântano perdidas: ')}${s.dry}. ` : T('No se perdió ni un charco. ', 'Not a single puddle was lost. ', 'Não se perdeu nem uma poça. ')}${T('Con lo que dejaron tirado recibes +100 de madera, +80 de grano y +60 de hierro.', 'From what they left behind you get +100 wood, +80 grain and +60 iron.', 'Com o que deixaram para trás você recebe +100 de madeira, +80 de grão e +60 de ferro.')}`]] }, () => K.startMission(2));
   }
 
   // --- misión 2: llevar a Thokk y traerlo
@@ -129,6 +129,7 @@ CAMP.add(K => {
     if (state.time > s.end) return K.fail(T('A Thokk se le acabó el tiempo antes de volver a casa.', 'Thokk ran out of time before he got home.', 'O tempo de Thokk acabou antes de ele voltar para casa.'));
     for (const p of s.pat) { const x = get(p.id); if (!x || x.at === null || x.path.length || armiesAt(x.at).some(b => b.f === 'troll') || state.time < (p.w || 0)) continue; p.k = (p.k + 1) % p.r.length; p.w = state.time + 8; const to = p.r[p.k]; if (GEO.adj[x.at].includes(to)) x.path = [to]; else { const q = findPath('varn', x.at, to, x.u, true); if (q) x.path = q; } }
     if (s.hunt) s.hunt = march(s.hunt.map(c => ({ ...c, to: s.at })), 72);
+    if (s.z) tar.trip.tick(s.z, 0, a, s.at);
     if (a.at === null || armiesAt(a.at).some(b => hostile('troll', b.f))) return;
     if (!s.seen && a.at === h) { s.seen = 1; monument(s); } else if (s.seen && a.at === home) win2(s);
   }
@@ -146,31 +147,31 @@ CAMP.add(K => {
   function win2(s) {
     const a = get(s.tk); if (a) a.name = T('La escolta de Thokk', 'Thokk\'s Escort', 'A escolta de Thokk');
     for (const c of s.hunt || []) { const x = get(c.id); if (x) x.u = zero(); }
-    K.addRes({ oro: 150, grano: 150 });
+    K.addRes({ oro: 80, grano: 80 });
     scene({ title: T('De vuelta en Grumvald', 'Back in Grumvald', 'De volta a Grumvald'), sub: T('Misión cumplida', 'Mission complete', 'Missão cumprida'), img: 'esc-lodo', lines: [
       ['thokk', T('Ya está. Ahora escucha, que esto no se lo conté a nadie: yo cargué la piedra del medio.', 'It is done. Now listen, for I have told this to no one: I carried the middle stone.', 'Pronto. Agora escute, que isto eu nunca contei a ninguém: fui eu que carreguei a pedra do meio.')],
       ['murga', T('¿Qué piedra?', 'What stone?', 'Que pedra?')],
       ['thokk', T('La que sostiene todas las demás.', 'The one that holds up all the others.', 'A que sustenta todas as outras.')],
-      [null, T('Los clanes trajeron regalos para despedir a Thokk: +150 de oro y +150 de grano.', 'The clans brought gifts to bid Thokk farewell: +150 gold and +150 grain.', 'Os clãs trouxeram presentes para se despedir de Thokk: +150 de ouro e +150 de grão.')]] }, () => K.startMission(3));
+      [null, T('Los clanes trajeron regalos para despedir a Thokk: +80 de oro y +80 de grano.', 'The clans brought gifts to bid Thokk farewell: +80 gold and +80 grain.', 'Os clãs trouxeram presentes para se despedir de Thokk: +80 de ouro e +80 de grão.')]] }, () => K.startMission(3));
   }
 
   // --- misión 3: tomar el dique sin romperlo
   const RATE = [7, 4, 2, 0], openGates = () => gates().filter(i => mine(state.provs[i])).length;
   const onDam = () => state.armies.some(a => a.f === 'troll' && (a.at === ID('dique') || a.atWall === ID('dique')));
   function tick3(s) {
-    const p = pv('dique'), n = openGates();
+    const p = pv('dique'), n = openGates(); tar.siege.tick(s.z = s.z || {}, () => 0);
     if (p.owner !== 'troll' && onDam()) { const v = RATE[n]; if (v) { const b = s.crack; s.crack = Math.min(100, s.crack + v); if (b < 50 && s.crack >= 50) K.toastBad(T('El dique cruje. Retírate y toma más compuertas antes de seguir.', 'The dam is groaning. Pull back and take more sluices before you go on.', 'O dique está rangendo. Recue e tome mais comportas antes de continuar.')); } }
     else s.crack = Math.max(0, s.crack - 0.5);
     if (s.crack >= 100) return K.fail(T('El dique se partió con toda el agua detrás. Se llevó las vegas de Varn y también Grumvald.', 'The dam broke with all the water behind it. It swept away Varn\'s lowlands, and Grumvald with them.', 'O dique se partiu com toda a água atrás. Levou as várzeas de Varn e também Grumvald.'));
     if (state.time >= s.next && s.rl < 4) { const g = gates().filter(i => mine(state.provs[i])); if (g.length) { const to = g[s.rl % g.length]; s.col.push(column(ID('varn'), to, { lan: 5, arq: 2, cab: 1 + s.rl }, T('Refuerzo de Varnholt', 'Relief from Varnholt', 'Reforço de Varnholt'))); s.rl++; s.next = state.time + 36; K.toastBad(`${T('Varn manda hombres a recuperar la compuerta de', 'Varn is sending men to win back the sluice at', 'Varn manda homens para retomar a comporta de')} ${P(to).name}.`); } }
     s.col = march(s.col, 80);
     if (mine(p) && p.mem === 'raze') return K.fail(T('Tus trolls arrasaron el dique y el agua bajó de golpe. Se llevó las vegas de Varn y también Grumvald.', 'Your trolls razed the dam and the water came down all at once. It swept away Varn\'s lowlands, and Grumvald with them.', 'Os seus trolls arrasaram o dique e a água desceu de uma vez. Levou as várzeas de Varn e também Grumvald.'));
-    if (mine(p) && !p.conq) { K.addRes({ oro: 200, piedra: 200, hierro: 100 });
+    if (mine(p) && !p.conq) { K.addRes({ oro: 100, piedra: 100, hierro: 50 });
       for (const c of s.col) { const x = get(c.id); if (x) x.u = zero(); }
       scene({ title: T('El dique, entero', 'The Dam, Whole', 'O dique, inteiro'), sub: T('Misión cumplida', 'Mission complete', 'Missão cumprida'), img: 'esc-dique', lines: [
         ['ulda', T('Encontré la piedra del medio, jefa. Tiene una mano marcada. Una mano nuestra.', 'I found the middle stone, chief. It has a handprint on it. One of ours.', 'Achei a pedra do meio, chefa. Tem a marca de uma mão. Uma mão nossa.')],
         ['murga', T('Es la de Thokk. Que nadie la toque hasta que yo lo diga.', 'It is Thokk\'s. Let no one touch it until I say so.', 'É a de Thokk. Que ninguém a toque até eu mandar.')],
-        [null, T('En los depósitos del dique encuentras +200 de oro, +200 de piedra y +100 de hierro.', 'In the dam\'s stores you find +200 gold, +200 stone and +100 iron.', 'Nos depósitos do dique você encontra +200 de ouro, +200 de pedra e +100 de ferro.')]] }, () => K.startMission(4)); }
+        [null, T('En los depósitos del dique encuentras +100 de oro, +100 de piedra y +50 de hierro.', 'In the dam\'s stores you find +100 gold, +100 stone and +50 iron.', 'Nos depósitos do dique você encontra +100 de ouro, +100 de pedra e +50 de ferro.')]] }, () => K.startMission(4)); }
   }
 
   // --- misión 4: resistir con la mano en la piedra
@@ -182,6 +183,7 @@ CAMP.add(K => {
       BACK[s.w].forEach((u, i) => s.col.push(column(i ? l.vera : ID('varn'), ID('dique'), u, [T('Vanguardia de Varn', 'Varn\'s Vanguard', 'Vanguarda de Varn'), T('Lanzas de Varnholt', 'Spears of Varnholt', 'Lanças de Varnholt'), T('La mesnada de Roderic', 'Roderic\'s Host', 'A hoste de Roderic')][s.w])));
       s.w++; K.toastBad(`${T('Varn ataca Dique Viejo', 'Varn is attacking Dique Viejo', 'Varn ataca Dique Viejo')} (${s.w}/3)`);
     }
+    tar.fort.tick(s.z = s.z || {}, p.id, s.col.map(c => get(c.id)));
     const b = s.col.length; s.col = march(s.col, 90); if (b && !s.col.length) { s.next = state.time + 20; if (s.w === 3 && !s.lost) return win4(s); }
     if (s.w === 3 && !s.col.length && !s.lost) win4(s);
   }
@@ -240,8 +242,10 @@ CAMP.add(K => {
     if (c.m === 4) { g.push({ t: `${T('Defiende Dique Viejo', 'Defend Dique Viejo', 'Defenda Dique Viejo')}: ${Math.max(0, s.w - (s.col.length ? 1 : 0))}/3`, ok: 0, go: ID('dique') });
       if (s.lost) g.push({ t: `${T('¡Recupera el dique! Quedan ', 'Win back the dam! Time left: ', 'Retome o dique! Restam ')}${f(30 - state.time + s.lost)}`, bad: 1, go: ID('dique') }); else if (s.col.length) { const a = get(s.col[0].id); g.push({ t: T('Varn viene hacia el dique', 'Varn is marching on the dam', 'Varn vem em direção ao dique'), bad: 1, go: a ? where(a) : null }); } else if (s.w < 3) g.push({ t: `${T('Próximo ataque en ', 'Next attack in ', 'Próximo ataque em ')}${f(s.next - state.time)}`, info: 1 }); mud(); }
   }
-  const PLK = 60;
-  function planks() { const s = C().st, r = state.factions.troll.res; if (r.madera < PLK || !s.col.length || s.pk === s.w) return; r.madera -= PLK; s.pk = s.w; holdAll(s.col, 10); SND.play('coin'); K.toastGood(T('Rompiste los tablones: la cuadrilla queda atascada 10 horas.', 'You broke the planks: the crew is stuck for 10 hours.', 'Você quebrou as tábuas: a turma fica atolada por 10 horas.')); K.hud(true); renderBar(); }
+  const tar = K.tar, plk = () => tar.grow({ madera: 50 });
+  function planks() { const s = C().st; if (!s.col.length || s.pk === s.w || !tar.pay(plk())) return; s.pk = s.w; holdAll(s.col, 10); SND.play('coin'); K.toastGood(T('Rompiste los tablones: la cuadrilla queda atascada 10 horas.', 'You broke the planks: the crew is stuck for 10 hours.', 'Você quebrou as tábuas: a turma fica atolada por 10 horas.')); K.hud(true); renderBar(); }
+
+  const fort = s => ({ ...tar.fort.btn(s.z = s.z || {}, ID('dique')), k: 'fort' });
 
   return {
     id: 'troll', me: 'murga', home: 'troll', keep: [], setup, M, INTRO, start, goals,
@@ -261,9 +265,9 @@ CAMP.add(K => {
     lose: () => mine(pv('troll')) ? '' : T('Grumvald cayó. De la ciénaga solo queda un campo más de trigo.', 'Grumvald has fallen. All that is left of the swamp is one more wheat field.', 'Grumvald caiu. Do pântano só resta mais um campo de trigo.'),
     swamp: f => f === 'troll' ? 1.5 : 0, // los trolls no se hunden en su barro
     pow: (f, p) => f === 'troll' && p.trait === 'pantano' ? night() ? MUD.night : MUD.day : 1,
-    acts: (c, s) => c.m === 1 && s.col.length && s.pk !== s.w ? [{ k: 'planks', keep: 1, dis: state.factions.troll.res.madera < PLK, t: `${T('Romper los tablones', 'Break the planks', 'Quebrar as tábuas')} · ${ico('madera')}${PLK}`, d: T('Detiene 10 horas a la cuadrilla que viene.', 'Holds up the coming crew for 10 hours.', 'Detém por 10 horas a turma que vem.') }]
-      : c.m === 4 && s.agua ? [{ k: 'flood', keep: 1, dis: !s.col.length, t: `${T('Abrir una compuerta', 'Open a sluice', 'Abrir uma comporta')} · ${s.agua}`, d: T('El agua se lleva cuatro de cada diez hombres de la columna que viene.', 'The water takes four men in ten from the coming column.', 'A água leva quatro em cada dez homens da coluna que vem.') }] : [],
-    act: a => a === 'planks' ? planks() : a === 'flood' ? flood() : 0,
+    acts: (c, s) => c.m === 1 && s.col.length && s.pk !== s.w ? [{ k: 'planks', keep: 1, dis: !tar.can(plk()), t: `${T('Romper los tablones', 'Break the planks', 'Quebrar as tábuas')} · ${tar.tag(plk())}`, d: T('Detiene 10 horas a la cuadrilla que viene.', 'Holds up the coming crew for 10 hours.', 'Detém por 10 horas a turma que vem.') }]
+      : c.m === 4 && s.agua ? [{ k: 'flood', keep: 1, dis: !s.col.length, t: `${T('Abrir una compuerta', 'Open a sluice', 'Abrir uma comporta')} · ${s.agua}`, d: T('El agua se lleva cuatro de cada diez hombres de la columna que viene.', 'The water takes four men in ten from the coming column.', 'A água leva quatro em cada dez homens da coluna que vem.') }, fort(s)] : c.m === 4 && s.w < 3 ? [fort(s)] : c.m === 2 && s.z ? [{ ...tar.trip.btn(s.z), k: 'trip' }] : c.m === 3 && !mine(pv('dique')) ? [{ ...tar.siege.btn(s.z = s.z || {}, ID('dique')), k: 'siege' }] : [],
+    act: a => a === 'planks' ? planks() : a === 'flood' ? flood() : a === 'fort' ? tar.fort.open(C().st.z, ID('dique'), M()[4].t) : a === 'trip' ? C().st.z.m || tar.trip.open(C().st.z, M()[2].t) : a === 'siege' ? tar.siege.open(C().st.z, ID('dique'), { pact: 0 }) : 0,
     end: c => { const e = c.dec === 'avisar'; return { lede: T('Lo que el agua recuerda · Campaña de los trolls completa', 'What the Water Remembers · Troll campaign complete', 'O que a água lembra · Campanha dos trolls completa'), board: T('Siete soldados cobraron por volver sin el rey. ¿Quién lo ordenó?', 'Seven soldiers were paid to return without the king. Who gave the order?', 'Sete soldados foram pagos para voltar sem o rei. Quem deu a ordem?'), cards: [
       [T('Tu decisión', 'Your decision', 'Sua decisão'), e ? T('Avisaste antes de abrir', 'You gave warning first', 'Você avisou antes de abrir') : T('Abriste el dique de noche', 'You opened the dam by night', 'Você abriu o dique à noite'), e ? T('Varn es tu aliado.', 'Varn is your ally.', 'Varn é seu aliado.') : T('Tienes el doble de tierra y muchos enemigos.', 'You have twice the land and many enemies.', 'Você tem o dobro de terra e muitos inimigos.')],
       [T('El monumento', 'The monument', 'O monumento'), c.mon === 'tallar' ? T('Tallaste los nombres', 'You carved the names', 'Você talhou os nomes') : T('Lo derribaste', 'You tore it down', 'Você o derrubou'), T('Lo último que dijo Thokk sirve para el resto de la historia.', 'Thokk\'s last words will matter in the rest of the story.', 'As últimas palavras de Thokk servirão no resto da história.')]] }; },

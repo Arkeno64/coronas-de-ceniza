@@ -158,6 +158,7 @@
     if (a === 'next') { SND.play('click'); nextLine(); } else if (a === 'skip') { SND.play('click'); nextLine(true); }
     else if (a === 'ch') { SND.play('select'); const c = cur.s.ch[+b.dataset.i]; cur = null; open = false; c.go(); if (!open) close(); }
     else if (a === 'close') { SND.play('click'); close(); }
+    else if (a === 'pl') K.planPick(+b.dataset.i);
     else if (a === 'send') sendAgent(b.dataset.k, b.dataset.fast === '1');
     else if (a === 'x' && state.camp && state.camp.open && state.camp.long) CAMP.larga.click(b.dataset);
     else if (a === 'x' && state.camp && D().click) D().click(b.dataset);
@@ -271,7 +272,7 @@
     scene({ ...head, lines: d.INTRO()[m], last: h.go || T('A la misión', 'Begin the mission', 'À missão') }, () => { state.speed = startSpeed(); const f = d.focus(m, s); if (f != null) focus(f); if (d.after) d.after(m, s); renderAll(); });
   }
   function startAldric(m, s, c) {
-    if (m === 1) { c.rel = { varn: 'guerra', centauro: 'paz' }; forceRel(); }
+    if (m === 1) { c.rel = { varn: 'guerra', centauro: 'paz' }; forceRel(); for (const k of ['rey', 'oeste']) K.tar.siege.alert(campId(k)); }
     if (m === 2) { c.rel = { varn: 'paz', centauro: 'guerra' }; s.w = 0; s.next = state.time + 14; forceRel(); }
     if (m === 3) { c.rel = { centauro: 'paz' }; forceRel(); robbers(s); s.sus = 0; s.ag = []; s.ev = {}; }
     if (m === 4) { c.rel = { osric: 'guerra', centauro: s.senna ? 'alianza' : 'paz' }; splitGuard(s); forceRel(); }
@@ -313,27 +314,29 @@
   const roadIds = () => { const r = new Set([...link('rey aldric'), ...link('aldric oeste')]); return [...r]; };
   function tick1(s) {
     capTroops('varn', Math.round((30 + (state.time - s.t0) / 80) * sc()));
+    K.tar.siege.tick(s.z = s.z || {}, i => { for (const a of armiesAt(i)) if (hostile(state.player, a.f)) a.u = zero(); state.armies = state.armies.filter(a => count(a.u) > 0); const p = P(i); p.owner = 'aldric'; p.queue = []; p.siege = null; delete p.conq; ROADV++; tintDirty = true; });
     const need = ['rey', 'oeste']; for (const k of need) if (mine(pv(k)) && !s['d' + k]) { s['d' + k] = 1; if (k === 'rey') scene({ title: cityN(k), sub: T('Los caminos del rey', 'The King\'s Roads', 'As estradas do rei'), lines: [['bruno', T('El puente es nuestro. Un prisionero dice que Varn no quiere la guerra: quiere saber qué se hizo con el tributo de estos tres años.', 'The bridge is ours. A prisoner says Varn does not want war: he wants to know what became of three years of tribute.', 'A ponte é nossa. Um prisioneiro diz que Varn não quer guerra: quer saber o que foi feito do tributo destes três anos.')], ['maren', T('Yo también querría saberlo. Sigamos hacia Puerto Oeste.', 'So would I. On to Puerto Oeste.', 'Eu também gostaria de saber. Vamos para Puerto Oeste.')]] }); }
     // cada tramo del camino que se abre queda contado, aunque Varn vuelva a pisarlo: si no, había que correr de una punta a la otra
     s.rd = s.rd || {}; for (const i of roadIds()) if (mine(state.provs[i])) s.rd[i] = 1;
     if (roadLeft(s).length === 0 && mine(pv('rey')) && mine(pv('oeste'))) win1();
   }
+  const roadCity = () => { const k = ['rey', 'oeste'].find(k => !mine(pv(k))); return k ? campId(k) : -1; };
   const roadLeft = s => roadIds().filter(i => !(s.rd || {})[i] && !mine(state.provs[i]));
   function win1() {
     for (const i of roadIds()) { const p = state.provs[i]; if (!mine(p)) { state.armies = state.armies.filter(a => a.at !== i || a.f !== 'neutral'); p.owner = 'aldric'; p.siege = null; p.queue = []; delete p.conq; } } ROADV++; // la tregua devuelve todo el camino
-    addRes({ oro: 250, grano: 200, hierro: 100 });
+    addRes({ oro: 130, grano: 100, hierro: 50 });
     scene({ title: T('Los caminos están abiertos', 'The roads are open', 'As estradas estão abertas'), sub: T('Misión cumplida', 'Mission complete', 'Missão cumprida'), img: 'esc-caminos', lines: [
       ['roderic', T('Basta. Firmo la tregua. Pero pregúntale a tu padre por qué mi familia tiene que pagarle a un trono vacío.', 'Enough. I will sign the truce. But ask your father why my family must pay an empty throne.', 'Basta. Assino a trégua. Mas pergunte ao seu pai por que a minha família tem que pagar a um trono vazio.')],
       ['maren', T('Porque alguien tiene que cuidarlo.', 'Because someone has to guard it.', 'Porque alguém precisa guardá-lo.')],
       ['roderic', T('¿Cuidarlo de quién?', 'Guard it from whom?', 'Guardá-lo de quem?')],
-      [null, T('Varn respeta la tregua y vuelve el comercio: +250 de oro, +200 de grano y +100 de hierro. Puedes romper la tregua cuando quieras desde la pestaña Reinos.', 'Varn honours the truce and trade returns: +250 gold, +200 grain and +100 iron. You may break the truce whenever you like from the Realms tab.', 'Varn respeita a trégua e o comércio volta: +250 de ouro, +200 de grão e +100 de ferro. Você pode romper a trégua quando quiser na aba Reinos.')]] }, () => startMission(2));
+      [null, T('Varn respeta la tregua y vuelve el comercio: +130 de oro, +100 de grano y +50 de hierro. Puedes romper la tregua cuando quieras desde la pestaña Reinos.', 'Varn honours the truce and trade returns: +130 gold, +100 grain and +50 iron. You may break the truce whenever you like from the Realms tab.', 'Varn respeita a trégua e o comércio volta: +130 de ouro, +100 de grão e +50 de ferro. Você pode romper a trégua quando quiser na aba Reinos.')]] }, () => startMission(2));
   }
   const addRes = o => { const r = state.factions[state.player].res; for (const k in o) r[k] += o[k]; };
 
   // --- misión 2
   const WAVES = [{ cab: 5, arq: 5 }, { cab: 8, arq: 8 }, { cab: 11, arq: 12 }];
   function tick2(s) {
-    const p = pv('cerca'), w = s.a != null ? state.armies.find(a => a.id === s.a) : null;
+    const p = pv('cerca'), w = s.a != null ? state.armies.find(a => a.id === s.a) : null; K.tar.fort.tick(s.z = s.z || {}, p.id, [w]);
     if (!mine(p)) { s.lost = s.lost || state.time; if (state.time - s.lost > 30) return fail(T('El Cercado Alto cayó y no llegaste a recuperarlo. Los centauros ya cabalgan hacia Valcorona.', 'Cercado Alto fell and you did not win it back in time. The centaurs are already riding for Valcorona.', 'Cercado Alto caiu e você não conseguiu retomá-lo a tempo. Os centauros já cavalgam rumo a Valcorona.')); return; }
     if (s.lost) { s.lost = 0; }
     if (s.a != null) {
@@ -343,7 +346,7 @@
       return;
     }
     if (s.w < 3 && s.next && state.time >= s.next) {
-      const f = sc() * (s.w === 2 && C().senna === 'vuelve' ? 0.6 : 1), u = {}; for (const k in WAVES[s.w]) u[k] = Math.round(WAVES[s.w][k] * f);
+      const f = K.tar.WAVE * sc() * (s.w === 2 && C().senna === 'vuelve' ? 0.6 : 1), u = {}; for (const k in WAVES[s.w]) u[k] = Math.round(WAVES[s.w][k] * f);
       const a = army('centauro', campId('centauro'), u, [T('Jinetes de la noche', 'Night Riders', 'Cavaleiros da noite'), T('Hijos de la estepa', 'Children of the Steppe', 'Filhos da estepe'), T('La carga de Ayla', 'Ayla\'s Charge', 'A carga de Ayla')][s.w]);
       a.path = [link('cerca centauro')[1], p.id]; a.at = a.path.shift(); s.a = a.id; s.went = state.time; if (P(a.at).owner !== 'centauro') { state.armies = state.armies.filter(x => !(x.at === a.at && x.f === 'neutral')); P(a.at).owner = 'centauro'; ROADV++; }
       toast(`${T('¡Los centauros atacan el Cercado Alto!', 'The centaurs are attacking Cercado Alto!', 'Os centauros atacam Cercado Alto!')} (${s.w + 1}/3)`, 'bad'); addLog(T('Los centauros de Kethar cargan contra el Cercado Alto.', 'The centaurs of Kethar charge Cercado Alto.', 'Os centauros de Kethar atacam Cercado Alto.'), 'bad', 'aldric'); state.dirty = true;
@@ -360,12 +363,12 @@
         { t: T('Pedirle que enseñe a tus jinetes', 'Ask her to teach your riders', 'Pedir que ensine os seus cavaleiros'), d: T('Se queda en el Cercado. Recibes 6 jinetes ahora. Su madre atacará con todo.', 'She stays at Cercado. You get 6 riders now. Her mother will attack with everything she has.', 'Ela fica no Cercado. Você recebe 6 cavaleiros agora. A mãe dela atacará com tudo.'), go: () => { C().senna = 'queda'; const a = armiesAt(campId('cerca')).find(x => x.f === 'aldric'); if (a) a.u.cab += 6; else army('aldric', campId('cerca'), { cab: 6 }); renderAll(); } },
         { t: T('Dejarla volver con un mensaje', 'Send her back with a message', 'Deixá-la voltar com uma mensagem'), d: T('Le cuentas que quieres hablar de las cercas. El último ataque será más débil, y Senna no lo olvidará.', 'You tell her you want to talk about the fences. The last attack will be weaker, and Senna will not forget it.', 'Você diz que quer conversar sobre as cercas. O último ataque será mais fraco, e Senna não vai esquecer.'), go: () => { C().senna = 'vuelve'; renderAll(); } }] });
     else if (s.w === 3) {
-      addRes({ oro: 200, madera: 200, piedra: 150 });
+      addRes({ oro: 100, madera: 100, piedra: 80 });
       const free = C().senna === 'vuelve';
       scene({ title: T('El Cercado resiste', 'Cercado holds', 'O Cercado resiste'), sub: T('Misión cumplida', 'Mission complete', 'Missão cumprida'), img: 'esc-cercas', lines: [
         ['ayla', free ? T('Me devolviste a mi hija sin pedir nada. Kethar no va a saltar tus cercas mientras vivas. Pero siguen siendo cercas, Maren Aldric.', 'You gave me back my daughter and asked for nothing. Kethar will not jump your fences while you live. But they are still fences, Maren Aldric.', 'Você me devolveu a minha filha sem pedir nada. Kethar não vai pular as suas cercas enquanto você viver. Mas continuam sendo cercas, Maren Aldric.') : T('Devuélveme a mi hija y no habrá más noches como esta. Pero siguen siendo cercas, Maren Aldric.', 'Give me back my daughter and there will be no more nights like this one. But they are still fences, Maren Aldric.', 'Devolva a minha filha e não haverá mais noites como esta. Mas continuam sendo cercas, Maren Aldric.')],
         ['senna', T('Hace tres años se habló de una carta. Decía que las cercas iban a bajar. Pregúntale a tu padre qué pasó con ella.', 'Three years ago there was talk of a letter. It said the fences would come down. Ask your father what became of it.', 'Três anos atrás falava-se de uma carta. Dizia que as cercas iam cair. Pergunte ao seu pai o que aconteceu com ela.')],
-        [null, T('Los centauros se retiran a la estepa. Recibes +200 de oro, +200 de madera y +150 de piedra.', 'The centaurs withdraw to the steppe. You receive +200 gold, +200 wood and +150 stone.', 'Os centauros se retiram para a estepe. Você recebe +200 de ouro, +200 de madeira e +150 de pedra.')]] }, () => startMission(3));
+        [null, T('Los centauros se retiran a la estepa. Recibes +100 de oro, +100 de madera y +80 de piedra.', 'The centaurs withdraw to the steppe. You receive +100 gold, +100 wood and +80 stone.', 'Os centauros se retiram para a estepe. Você recebe +100 de ouro, +100 de madeira e +80 de pedra.')]] }, () => startMission(3));
     } else toast(T('El Cercado resistió. Falta un ataque, el más fuerte.', 'Cercado held. One attack left, the strongest.', 'O Cercado resistiu. Falta um ataque, o mais forte.'), 'good');
   }
 
@@ -453,7 +456,7 @@
     s.sus = Math.max(0, s.sus - 0.6);
     if (s.rob != null) { const a = state.armies.find(x => x.id === s.rob);
       if (a) s.at = a.at === null ? a.to : a.at;
-      if (!a || state.time - s.t0 > 24 * 12) { s.rob = null; if (a) a.u = zero(); addRes({ oro: 150 });
+      if (!a || state.time - s.t0 > 24 * 12) { s.rob = null; if (a) a.u = zero(); addRes({ oro: 80 });
         scene({ title: T('Los ladrones', 'The Thieves', 'Os ladrões'), sub: T('La tumba abierta', 'The Open Tomb', 'O túmulo aberto'), lines: [['ladron', T('¡No robamos nada! Nos pagaron por la llave, y no había llave. No había rey tampoco. Solo sal, hasta el borde.', 'We stole nothing! They paid us for the key, and there was no key. There was no king either. Only salt, up to the brim.', 'Não roubamos nada! Pagaram a gente pela chave, e não havia chave. Também não havia rei. Só sal, até a borda.')], ['maren', T('Todos preguntan por la llave. ¿Nadie pregunta dónde está el rey?', 'Everyone asks about the key. Does no one ask where the king is?', 'Todos perguntam pela chave. Ninguém pergunta onde está o rei?')]] }); } }
     for (const g of AG.back(s, 'edda', k => PLACES()[k].n, SHUT3())) {
       if (g.k === 'despacho') { s.letters = 1; continue; }
@@ -497,8 +500,8 @@
     if (state.time >= s.burn) { s.left--; s.burn = state.time + 12; if (s.left <= 0) return fail(T('La última carta ardió antes de que llegaras al salón del trono. Nadie sabrá nunca lo que pidió el rey.', 'The last letter burned before you reached the throne room. No one will ever know what the king asked for.', 'A última carta queimou antes que você chegasse à sala do trono. Ninguém jamais saberá o que o rei pediu.')); toast(`${T('Arde una carta. Quedan ', 'A letter burns. Remaining: ', 'Uma carta arde. Restam ')}${s.left}.`, 'bad'); }
     if (!owned('aldric').length) fail(T('No te queda tierra ni guardia. Osric conserva el trono y el silencio.', 'You have no land and no guard left. Osric keeps the throne and the silence.', 'Você não tem mais terra nem guarda. Osric fica com o trono e com o silêncio.'));
   }
-  const POST_COST = 150;
-  function postern() { const s = S(), r = state.factions.aldric.res; if (s.post || r.oro < POST_COST) return; r.oro -= POST_COST; s.post = state.time + 10; SND.play('coin'); toast(T('Edda entra a la ciudad. En unas horas abrirá el portillo.', 'Edda slips into the city. In a few hours she will open the postern.', 'Edda entra na cidade. Em algumas horas abrirá a poterna.'), 'good'); hud(true); renderBar(); }
+  const postCost = () => K.tar.grow({ oro: 120 });
+  function postern() { const s = S(); if (s.post || !K.tar.pay(postCost())) return; s.post = state.time + 10; SND.play('coin'); toast(T('Edda entra a la ciudad. En unas horas abrirá el portillo.', 'Edda slips into the city. In a few hours she will open the postern.', 'Edda entra na cidade. Em algumas horas abrirá a poterna.'), 'good'); hud(true); renderBar(); }
   function win4(s) {
     const n = s.left; C().letters = n;
     scene({ title: T('El salón del trono', 'The Throne Room', 'A sala do trono'), sub: T('La guardia dividida', 'The Guard Divided', 'A guarda dividida'), img: 'esc-trono', lines: [
@@ -602,8 +605,9 @@
     focus: (m, s) => m === 1 ? 'rey' : m === 2 ? 'cerca' : m === 3 ? s.at : 'aldric',
     tick: (m, s) => { if (m > 1) capTroops('varn', 40 + state.time / 24); [null, tick1, tick2, tick3, tick4][m](s); },
     acts: (c, s) => c.m === 3 ? [{ k: 'night', t: `${T('Valcorona de noche', 'Valcorona by Night', 'Valcorona à noite')}${s.ag.length ? ` · ${s.ag.length}` : ''}` }]
-      : c.m === 4 && !s.post ? [{ k: 'post', dis: state.factions.aldric.res.oro < POST_COST, t: `${T('Que Edda abra el portillo', 'Have Edda open the postern', 'Que Edda abra a poterna')} · ${ico('oro')}${POST_COST}` }] : [],
-    act: a => a === 'night' ? night() : a === 'post' ? postern() : 0,
+      : c.m === 4 && !s.post ? [{ k: 'post', dis: !K.tar.can(postCost()), t: `${T('Que Edda abra el portillo', 'Have Edda open the postern', 'Que Edda abra a poterna')} · ${K.tar.tag(postCost())}` }]
+      : c.m === 1 && roadCity() >= 0 ? [K.tar.siege.btn(s.z = s.z || {}, roadCity())].map(a => ({ ...a, k: 'siege' })) : c.m === 2 && s.w < 3 ? [{ ...K.tar.fort.btn(s.z = s.z || {}, campId('cerca')), k: 'fort' }] : [],
+    act: a => a === 'night' ? night() : a === 'post' ? postern() : a === 'siege' ? K.tar.siege.open(S().z, roadCity(), {}) : a === 'fort' ? K.tar.fort.open(S().z, campId('cerca'), M()[2].t) : 0,
     end: c => { const e = c.dec === 'entregar'; return { lede: `${ROLES()[0].t} · ${T('Campaña de Casa Aldric completa', 'House Aldric campaign complete', 'Campanha da Casa Aldric completa')}`, board: T('El rey salió vivo hacia el Cerrojo. ¿Dónde está?', 'The king left for the Lock alive. Where is he?', 'O rei partiu vivo para o Ferrolho. Onde ele está?'), cards: [
       [T('Tu decisión', 'Your decision', 'Sua decisão'), e ? T('Entregaste las cartas', 'You delivered the letters', 'Você entregou as cartas') : T('Guardaste las cartas', 'You kept the letters', 'Você guardou as cartas'), e ? T('Kethar es tu aliado.', 'Kethar is your ally.', 'Kethar é sua aliada.') : T('Conservas toda tu tierra.', 'You keep all your land.', 'Você mantém toda a sua terra.')],
       [T('Cartas salvadas', 'Letters saved', 'Cartas salvas'), `${c.letters} ${T('de', 'of', 'de')} 6`, T('Quedan guardadas para el resto de la historia.', 'They are kept for the rest of the story.', 'Ficam guardadas para o resto da história.')]] }; },
