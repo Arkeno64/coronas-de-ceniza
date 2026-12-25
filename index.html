@@ -30,7 +30,7 @@
 <meta name="twitter:image" content="https://valdmora.com/img/valdmora-compartir.jpg">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://valdmora.com/#web","url":"https://valdmora.com/","name":"Valdmora","inLanguage":["en","es","pt-BR"],"publisher":{"@id":"https://valdmora.com/#yumio"}},{"@type":"Organization","@id":"https://valdmora.com/#yumio","name":"Yumio Games","url":"https://yumiodesign.com"},{"@type":["VideoGame","WebApplication"],"@id":"https://valdmora.com/#game","name":"Valdmora","url":"https://valdmora.com/","description":"Medieval fantasy grand strategy game in your browser: choose a realm, conquer provinces, forge alliances and claim the Salt Throne, in real time or turn-based, solo or with friends.","image":"https://valdmora.com/img/valdmora-compartir.jpg","screenshot":"https://valdmora.com/img/valdmora-partida.webp","inLanguage":["en","es","pt-BR"],"genre":["Strategy","Grand strategy","Medieval fantasy"],"gamePlatform":["Web browser","PC","Mobile"],"applicationCategory":"GameApplication","operatingSystem":"Web, Windows, macOS, Linux, Android, iOS","playMode":["SinglePlayer","MultiPlayer"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","availability":"https://schema.org/InStock"},"author":{"@id":"https://valdmora.com/#yumio"},"publisher":{"@id":"https://valdmora.com/#yumio"}}]}</script>
 <!-- con la versión en la dirección, el navegador no usa el diccionario viejo (se guarda 7 días) -->
-<script>var VALD_VER="v246";</script><script>/* preprod (pre.valdmora.com): sin métricas, ranking ni compras reales */var VALD_PRE=location.hostname==="pre.valdmora.com";/* app de Android (Capacitor, packaging/mobile): sin compras, login por el navegador del sistema, enlaces a valdmora.com */var VALD_APP=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());if(VALD_APP){document.documentElement.classList.add('vapp');document.write('<style>.vapp a[href="/pricing"],.vapp .ysep:has(+ a[href="/pricing"]){display:none!important}</style>');}if(VALD_APP)document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(!h||h[0]==='#'||/^(javascript|mailto|tel):/i.test(h))return;var u=/^https?:/i.test(h)?h:h[0]==='/'?'https://valdmora.com'+h:null;if(!u||/^https?:\/\/localhost/i.test(u))return;e.preventDefault();Capacitor.Plugins.Browser.open({url:u});},true);</script><script>document.write('<script src="i18n.js?' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
+<script>var VALD_VER="v247";</script><script>/* preprod (pre.valdmora.com): sin métricas, ranking ni compras reales */var VALD_PRE=location.hostname==="pre.valdmora.com";/* app de Android (Capacitor, packaging/mobile): sin compras, login por el navegador del sistema, enlaces a valdmora.com */var VALD_APP=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());if(VALD_APP){document.documentElement.classList.add('vapp');document.write('<style>.vapp a[href="/pricing"],.vapp .ysep:has(+ a[href="/pricing"]){display:none!important}</style>');}if(VALD_APP)document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(!h||h[0]==='#'||/^(javascript|mailto|tel):/i.test(h))return;var u=/^https?:/i.test(h)?h:h[0]==='/'?'https://valdmora.com'+h:null;if(!u||/^https?:\/\/localhost/i.test(u))return;e.preventDefault();Capacitor.Plugins.Browser.open({url:u});},true);</script><script>document.write('<script src="i18n.js?' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
 window.PWA = (() => {
   let prompt = null;
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -2048,7 +2048,7 @@ const BLD = {
   muro:    { n: _t('Murallas'), max: 5, d: _t('Más defensa y asedios más largos. Dos provincias tuyas vecinas con murallas comparten el muro y resisten más. En ciudades, entran 10 soldados de guarnición por nivel; desde el nivel 2 no se asaltan sin máquinas'), cost: l => ({ piedra: 150 + 150 * l, madera: 40 + 30 * l, oro: 30 + 30 * l }), time: l => 20 + 14 * l },
   cuartel: { n: _t('Cuartel'), max: 5, city: true, d: _t('Permite reclutar lanceros y arqueros. Solo en ciudades. Cada nivel extra entrena las tropas de tierra un 10 % más rápido'), cost: l => l ? ({ madera: 30 + 20 * l, piedra: 25 * l, oro: 25 + 20 * l }) : ({ madera: 35, oro: 25 }), time: l => 12 + 8 * l },
   establo: { n: _t('Establos'), max: 5, city: true, need: 'cuartel', d: _t('Permite reclutar caballería. Cada nivel extra entrena la caballería un 10 % más rápido'), cost: l => l ? ({ madera: 35 + 20 * l, piedra: 20 * l, oro: 35 + 20 * l, grano: 25 + 12 * l }) : ({ madera: 40, oro: 35, grano: 25 }), time: l => 16 + 8 * l },
-  almacen: { n: _t('Almacenes'), max: 5, city: true, d: _t('Cada nivel sube la capacidad de todos los recursos. Solo en ciudades. Cada nivel da víveres para resistir un cerco; sin almacenes no hay guarnición'), cost: l => ({ madera: 64 + 40 * l, piedra: 40 + 32 * l, oro: 24 + 24 * l }), time: l => 14 + 10 * l },
+  almacen: { n: _t('Almacenes'), max: 5, city: true, d: _t('Cada nivel sube la capacidad de todos los recursos. Solo en ciudades. Cada nivel da víveres para resistir un asedio; sin almacenes no hay guarnición'), cost: l => ({ madera: 64 + 40 * l, piedra: 40 + 32 * l, oro: 24 + 24 * l }), time: l => 14 + 10 * l },
   espias:  { n: _t('Casa de espías'), max: 3, city: true, d: _t('Cada nivel da un espía para mandar a otros reinos y ayuda a atrapar a los que lleguen al tuyo'), cost: l => ({ madera: 40 + 20 * l, oro: 55 + 35 * l }), time: l => 18 + 10 * l },
   atalaya: { n: _t('Atalaya'), max: 1, fog: true, d: _t('Torre de vigía: con niebla de guerra ves a 3 provincias de distancia'), cost: () => ({ madera: 100, piedra: 80, oro: 40 }), time: () => 20 },
   puerto:  { n: _t('Astillero'), max: 5, coast: true, d: _t('Construye barcos: transportes y galeras. Nivel 2: carracas. Desde el nivel 3, cada nivel bota los barcos un 10 % más rápido'), cost: l => ({ madera: 52 + 40 * l, oro: 32 + 26 * l }), time: l => 18 + 10 * l },
@@ -2634,7 +2634,7 @@ function stepRing(p, l, dt) {
   const by = {}; if (isCity(p) && !p.breach && !(umbAsleep() && l.every(a => a.f === 'umbral'))) for (const a of l) if (a.f !== 'neutral') by[a.f] = (by[a.f] || 0) + count(a.u);
   const f = Object.keys(by).sort((x, y) => by[y] - by[x])[0];
   if (!f || by[f] < garLim(p) - 0.01) { if (p.hg) p.hg = null; return; }
-  if (!p.hg || p.hg.f !== f) { p.hg = { f, t0: state.time, st: 0 }; addLog(`${fname(f)}${_t(" cerca ")}${p.name}${_t(": nadie entra ni sale.")}`, '', { [f]: 'me', [p.owner]: 'bad' }); }
+  if (!p.hg || p.hg.f !== f) { p.hg = { f, t0: state.time, st: 0 }; addLog(`${fname(f)}${_t(" asedia ")}${p.name}${_t(": nadie entra ni sale.")}`, '', { [f]: 'me', [p.owner]: 'bad' }); }
   if (f !== 'umbral') { const r = state.factions[f].res; r.grano = Math.max(0, r.grano - SIEGE_FOOD * by[f] * dt); }
   if (campShort() && state.camp.tale && p.owner === state.player) return; // en las campañas cortas la columna rompe la muralla; tu ciudad no muere de hambre
   const had = foodOf(p); p.food = Math.max(0, had - dt);
@@ -3079,7 +3079,7 @@ function capture(p, f, hun = false) { // hun: cayó por hambre, vacía y sin pel
   }
   const old = p.owner; p.owner = f; ROADV++; if (old !== f) { tally(f, 'take', 1); tally(old, 'lost', 1); } if (old !== 'neutral' && old !== f) { const r = rel(f, old); if (r.st === 'guerra') { r.tk = state.time; r.net = (r.net || 0) + (f < old ? 1 : -1); } } p.siege = null; p.queue = []; if (hun) { p.pop = 0; p.wallDmg = 0; p.breach = false; p.slow = state.time + ASE.slowH; p.hunT = 1; } else { p.pop = Math.max(1, (p.pop ?? popInit(p)) * 0.75); p.b.muro = Math.max(0, p.b.muro - 1); p.wallDmg = wallMax(p); p.breach = p.b.muro > 0; } p.b.prod = Math.max(0, p.b.prod - 1); state.dirty = true;
   if (isCity(p) && old !== 'neutral') { p.roadAt = state.time + 48; if (isHuman(f)) addLog(`${_t("Construyendo los caminos de ")}${p.name}${_t(": 2 días antes de cualquier otra obra.")}`, '', f); }
-  if (hun) addLog(`${F[f].name}${_t(" cercó ")}${p.name}${_t(" hasta que todos murieron de hambre. La ciudad cayó sin pelea.")}`, 'me', { [f]: 'me', [old]: 'bad' });
+  if (hun) addLog(`${F[f].name}${_t(" asedió ")}${p.name}${_t(" hasta que todos murieron de hambre. La ciudad cayó sin pelea.")}`, 'me', { [f]: 'me', [old]: 'bad' });
   else addLog(`${F[f].name}${_t(" toma ")}${p.name}${old === 'neutral' ? '' : _t(' de ') + F[old].name}.`, '', { [f]: 'good', [old]: 'bad' });
   sagaEvent('take', f, old, p); delete p.hunT; objTake(f, old);
   if (p.capital && old !== 'neutral') addLog(`${_t("¡Cae la capital ")}${p.name}${_t("! El estandarte de ")}${F[old].name}${_t(" arde.")}`, 'me', { [f]: 'good', [old]: 'bad' });
@@ -10146,7 +10146,7 @@ function sendGroup(dest, chain) {
   previewDest = -2; renderPanel();
 }
 function sendTo(army, dest, chain = false) {
-  if (trapped(army)) { toast(_t('Cercados: solo pueden salir a pelear'), 'bad'); return; }
+  if (trapped(army)) { toast(_t('Asediados: solo pueden salir a pelear'), 'bad'); return; }
   const q = P(dest);
   if (chain && (army.at === null || army.path.length || (army.ord && army.ord.length))) {
     if (!q.sea && !passable(state.player, q)) { toast(`${_t("Estás en paz con ")}${F[q.owner].name}${_t(": declara la guerra antes de encadenar esa orden.")}`, 'bad'); return; }
@@ -10316,7 +10316,7 @@ function umbNotice() {
 }
 // ciudad tomada por hambre (Emiliano 2026-12-23): el texto tiene que pesar. {c} ciudad, {n} habitantes que tenía
 const HUN_TXT = [
-  () => [_t('El silencio de {c}'), _t('Las puertas se abrieron desde adentro. No quedaba nadie con fuerzas para defenderlas.'), _t('Primero se comieron los caballos. Después, el cuero de las monturas. La última semana, las madres hervían agua vacía para que los chicos se durmieran creyendo que había cena.'), _t('Tus soldados entraron sin desenvainar la espada. Ninguno festejó.'), _t('En {c} vivían <b>{n} personas</b>. Podrías haber levantado el cerco cualquiera de esos días.')],
+  () => [_t('El silencio de {c}'), _t('Las puertas se abrieron desde adentro. No quedaba nadie con fuerzas para defenderlas.'), _t('Primero se comieron los caballos. Después, el cuero de las monturas. La última semana, las madres hervían agua vacía para que los chicos se durmieran creyendo que había cena.'), _t('Tus soldados entraron sin desenvainar la espada. Ninguno festejó.'), _t('En {c} vivían <b>{n} personas</b>. Podrías haber levantado el asedio cualquiera de esos días.')],
   () => [_t('Las campanas de {c}'), _t('Hacía dos días que no sonaban las campanas. Ya no quedaba quien las tocara.'), _t('En cada casa había una mesa puesta con los platos vacíos, y alguien que se había quedado sentado, esperando.'), _t('Tus soldados buscaron enemigos calle por calle. Encontraron familias.'), _t('En {c} vivían <b>{n} personas</b>. La orden de no dejar pasar ni un carro de pan fue tuya.')],
   () => [_t('El último pan de {c}'), _t('Repartieron el pan en mitades. Después, en migas.'), _t('Los viejos dejaron de comer primero, para que alcanzara. No alcanzó.'), _t('Al entrar, tus soldados se quitaron el casco. Uno preguntó a qué habían venido. Nadie supo contestarle.'), _t('En {c} vivían <b>{n} personas</b>. Casi ninguna había empuñado jamás una espada.')],
   () => [_t('La carta de {c}'), _t('En la plaza encontraron una carta sin sello: «Nos queda harina para un día. Si alguien lee esto, díganle a mi hermana que la esperé en la puerta».'), _t('Tenía fecha de la semana pasada. La puerta estaba cerrada porque afuera estaba tu ejército.'), _t('Tus soldados la leyeron en voz baja. Ninguno quiso guardarla.'), _t('En {c} vivían <b>{n} personas</b>. Ahora la carta es tuya.')],
@@ -10329,7 +10329,7 @@ function hungerNotice() {
   HUN_SEEN.add(key(p));
   const n = new Intl.NumberFormat(document.documentElement.lang || 'es', { useGrouping: 'always' }).format(Math.round(p.conq.h * 1000)), T = HUN_TXT[p.id % HUN_TXT.length]().map(t => t.replace(/\{c\}/g, esc(p.name)).replace('{n}', n));
   ov.innerHTML = `<div class="card objmodal hgmodal"><div class="hgart"><img src="img/conq/hambre.webp" alt="" onerror="this.parentNode.remove()"></div><h1>${T[0]}</h1>
-    <div class="ot">${_t('La cercaste hasta que todos murieron de hambre')}</div>${T.slice(1).map(t => `<p>${t}</p>`).join('')}
+    <div class="ot">${_t('La asediaste hasta que todos murieron de hambre')}</div>${T.slice(1).map(t => `<p>${t}</p>`).join('')}
     <p class="hgfx">${ico('pop')}${_t('Población 0 · Sin botín · Todo tarda el doble durante 4 días')}</p>
     <div class="btns"><button class="btn" data-hg="cap">${_t('Tomar la ciudad vacía')}</button>${canRaze(p) ? `<button class="ghost" data-hg="raze">${_t('Borrarla del mapa')}</button>` : ''}</div></div>`;
   ov.hidden = false; ov.scrollTop = 0;
@@ -10397,7 +10397,7 @@ const TIPS = {
   batalla: () => _t('Primera batalla. Gana quien conserva más fuerza. Puedes mandar refuerzos a la misma provincia o pulsar Retirada (pierdes un 10 %). La moral baja lejos de tu territorio.'),
   asedio: () => _t('Tu primer asedio. Vencida la milicia, la provincia cae cuando se completa el asedio. Las máquinas de asedio lo aceleran y el campamento come grano.'),
   asediado: p => `${_t("Asedian ")}${p.name}${_t(". Manda un ejército a romper el asedio, o sal a pelear con el que está en la ciudad.")}`,
-  muro2: () => _t('Murallas enemigas. Con máquinas de asedio las derribas; sin máquinas solo puedes asaltar las de nivel 1. También puedes cercar la ciudad hasta que se quede sin víveres.'),
+  muro2: () => _t('Murallas enemigas. Con máquinas de asedio las derribas; sin máquinas solo puedes asaltar las de nivel 1. También puedes asediar la ciudad hasta que se quede sin víveres.'),
   guerra: g => `${_t("Estás en guerra con ")}${F[g].name}${_t(". En Reinos puedes buscar aliados o, más adelante, proponer la paz.")}`,
   hambre: () => _t('Te queda grano para menos de un día y tus tropas comen cada hora. Sube la producción o compra grano en el mercado.'),
   umbral: () => _t('La Hueste de Umbral está en tu frontera. No negocia, y si llega al 35 % del mapa pierden todos los reinos.'),
@@ -10534,13 +10534,13 @@ function worthHtml(p, mine) {
 // ---------- Asedios y guarnición: lo que ve el jugador ----------
 const sgWall = (p, eng = 1) => wallHours(p, ASE.ref, eng) * (1 + ASE.garWall * garOcc(p));
 // los dos relojes de una ciudad: cuánto resiste la muralla y cuánto aguanta cercada
-const sgHelp = () => `<h4>${_t('Murallas, guarnición y hambre')}</h4><ul><li>${_t('<b>Asaltar</b>: 30 soldados derriban una muralla de ciudad de nivel 1 en {a} sin máquinas, {b} con 1, {c} con 2 y {d} con 3. Cada nivel suma lo mismo. Más soldados y más nivel de tropa la acortan. Desde el nivel 2 hace falta una máquina. Las aldeas amuralladas resisten la mitad.').replace('{a}', fmtH(ASE.hours[0] * asT())).replace('{b}', fmtH(ASE.hours[1] * asT())).replace('{c}', fmtH(ASE.hours[2] * asT())).replace('{d}', fmtH(ASE.hours[3] * asT()))}</li><li>${_t('<b>Cercar</b>: con 10 soldados por nivel de muralla nadie entra ni sale. La ciudad tiene {a} de víveres por nivel de Almacenes y cae {b} después de que se acaban. Queda con población 0, sin botín, y todo tarda el doble durante 4 días.').replace('{a}', fmtH(ASE.foodH * asT())).replace('{b}', fmtH(starveT()))}</li><li>${_t('<b>Guarnecer</b>: un ejército entra en tu ciudad y pelea desde la muralla. Entran 10 soldados por nivel, tarda 6 horas en acomodarse y hacen falta Almacenes. Si la ciudad cae, se pierde entero.')}</li><li>${_t('<b>Salir a pelear</b>: el ejército de la ciudad ataca a los sitiadores en campo abierto, sin el bono de la muralla.')}</li><li>${_t('<b>Supermuralla</b>: la muralla resiste 2,5 veces más, los víveres duran el doble y entran 20 soldados más.')}</li></ul>`;
+const sgHelp = () => `<h4>${_t('Murallas, guarnición y hambre')}</h4><ul><li>${_t('<b>Asaltar</b>: 30 soldados derriban una muralla de ciudad de nivel 1 en {a} sin máquinas, {b} con 1, {c} con 2 y {d} con 3. Cada nivel suma lo mismo. Más soldados y más nivel de tropa la acortan. Desde el nivel 2 hace falta una máquina. Las aldeas amuralladas resisten la mitad.').replace('{a}', fmtH(ASE.hours[0] * asT())).replace('{b}', fmtH(ASE.hours[1] * asT())).replace('{c}', fmtH(ASE.hours[2] * asT())).replace('{d}', fmtH(ASE.hours[3] * asT()))}</li><li>${_t('<b>Asediar</b>: con 10 soldados por nivel de muralla nadie entra ni sale. La ciudad tiene {a} de víveres por nivel de Almacenes y cae {b} después de que se acaban. Queda con población 0, sin botín, y todo tarda el doble durante 4 días.').replace('{a}', fmtH(ASE.foodH * asT())).replace('{b}', fmtH(starveT()))}</li><li>${_t('<b>Guarnecer</b>: un ejército entra en tu ciudad y pelea desde la muralla. Entran 10 soldados por nivel, tarda 6 horas en acomodarse y hacen falta Almacenes. Si la ciudad cae, se pierde entero.')}</li><li>${_t('<b>Salir a pelear</b>: el ejército de la ciudad ataca a los sitiadores en campo abierto, sin el bono de la muralla.')}</li><li>${_t('<b>Supermuralla</b>: la muralla resiste 2,5 veces más, los víveres duran el doble y entran 20 soldados más.')}</li></ul>`;
 function balHtml(p) {
   if (p.sea || !isCity(p) || !((p.b.muro || 0) + (p.b.almacen || 0))) return '';
   const m = p.b.muro || 0, al = p.b.almacen || 0, gu = canSee(p.id) ? Math.round(garUsed(p)) : '?', L = garLim(p);
   const st = !m ? ['bad', _t('Faltan murallas')] : !al || m - al >= 2 ? ['bad', _t('Faltan almacenes')] : al - m >= 2 ? ['bad', _t('Faltan murallas')] : ['ok', _t('Equilibrada')];
-  const tip = `${_t('Muralla: lo que resiste ante 30 soldados con 1 máquina. Cercada: lo que aguanta hasta caer por hambre.')} ${L ? _t('Guarnición: soldados adentro y límite (10 por nivel de muralla).') : ''}`;
-  return `<span class="sgb ${st[0]}" title="${esc(tip)}">${m ? `${ico('muro')}${_t('Muralla')} ${fmtH(sgWall(p))} <i>·</i> ` : ''}${ico('grano')}${_t('Cercada')} ${fmtH(foodMax(p) + starveT())}${L ? ` <i>·</i> ${ico('atk')}${gu}/${L}` : ''} <i>·</i> <b>${st[1]}</b></span>`;
+  const tip = `${_t('Muralla: lo que resiste ante 30 soldados con 1 máquina. Asediada: lo que aguanta hasta caer por hambre.')} ${L ? _t('Guarnición: soldados adentro y límite (10 por nivel de muralla).') : ''}`;
+  return `<span class="sgb ${st[0]}" title="${esc(tip)}">${m ? `${ico('muro')}${_t('Muralla')} ${fmtH(sgWall(p))} <i>·</i> ` : ''}${ico('grano')}${_t('Asediada')} ${fmtH(foodMax(p) + starveT())}${L ? ` <i>·</i> ${ico('atk')}${gu}/${L}` : ''} <i>·</i> <b>${st[1]}</b></span>`;
 }
 // estado del sitio de una ciudad, en horas
 function sgInfo(p) {
@@ -10553,7 +10553,7 @@ function sgText(p, S, mine) { // mine: lo mira quien asedia
   const o = [];
   if (S.ring) { o.push(`${S.food > 0 ? _t('cae por hambre en ') : _t('mueren de hambre, cae en ')}${fmtH(S.die)}`); if (S.food > 0) o.push(`${_t('víveres para ')}${fmtH(S.food)}`); }
   if (S.wall != null) o.push(`${_t('la muralla cae en ')}${fmtH(S.wall)}`); else if (!S.ring && !S.can && isCity(p)) o.push(_t('sin máquinas no se puede asaltar'));
-  if (!S.ring && mine && S.need) o.push(`${_t('faltan ')}${S.need}${_t(' soldados para cercar')}`);
+  if (!S.ring && mine && S.need) o.push(`${_t('faltan ')}${S.need}${_t(' soldados para asediar')}`);
   return o.join(' · ');
 }
 // lo que el jugador puede hacer con un ejército en una ciudad o ante una muralla
@@ -10564,13 +10564,13 @@ function sgCmds(a) {
     const mine = wallMen(p).filter(b => b.f === a.f), can = canAssault(p, mine), asl = isAssault(a, p, mine), need = Math.max(0, Math.ceil(garLim(p) - menSum(mine) - 0.01));
     const wH = wallHours(p, menSum(mine), engSum(mine), vetOf(mine)) * (1 + ASE.garWall * garOcc(p)) / wallSpd(mine) * wallHp(p) / wallMax(p);
     return (isCity(p) ? cmdTile('sgas', 'cat', _t('Asaltar'), can ? `${_t('Derriba la muralla en ')}${fmtH(wH)}` : _t('Desde murallas de nivel 2 hace falta una máquina de asedio'), !can, can && asl)
-      + cmdTile('sgce', 'muro', _t('Cercar'), need ? `${_t('Faltan ')}${need}${_t(' soldados: para cercar hacen falta ')}${garLim(p)}` : `${_t('Nadie entra ni sale. Cae por hambre en ')}${fmtH(foodOf(p) + Math.max(0, starveT() - (p.hg ? p.hg.st : 0)))}`, !!need, !asl && !need) : '')
+      + cmdTile('sgce', 'muro', _t('Asediar'), need ? `${_t('Faltan ')}${need}${_t(' soldados: para asediar hacen falta ')}${garLim(p)}` : `${_t('Nadie entra ni sale. Cae por hambre en ')}${fmtH(foodOf(p) + Math.max(0, starveT() - (p.hg ? p.hg.st : 0)))}`, !!need, !asl && !need) : '')
       + cmdTile('sgno', 'next', _t('Levantar sitio'), `${_t('Vuelve a ')}${esc(P(a.from).name)}`);
   }
   const p = P(a.at); if (p.sea || p.owner !== a.f || !isCity(p) || a.path.length) return '';
   let h = '';
   if (wallMen(p).length) h += cmdTile('sally', 'atk', _t('Salir a pelear'), _t('Pelea contra los sitiadores en campo abierto, sin el bono de la muralla. Si gana, vuelve a la ciudad'));
-  if (inGar(a)) h += cmdTile('ungar', 'next', _t('Dejar guarnición'), trapped(a) ? _t('Cercados: solo pueden salir a pelear') : _t('El ejército vuelve al campo'), trapped(a), true);
+  if (inGar(a)) h += cmdTile('ungar', 'next', _t('Dejar guarnición'), trapped(a) ? _t('Asediados: solo pueden salir a pelear') : _t('El ejército vuelve al campo'), trapped(a), true);
   else { const why = garWhy(a), room = Math.floor(garLim(p) - garUsed(p) + 0.01); h += cmdTile('gar', 'muro', _t('Guarnecer'), why || `${_t('Entra en la ciudad y pelea desde la muralla. Tarda ')}${fmtH(ASE.settle)}${_t('. Lugar: ')}${room}${_t('. Si la ciudad cae, se pierde entero')}`, !!why); }
   return h;
 }
@@ -10625,7 +10625,7 @@ function nextLvMut(p, k) { return () => { p.b = { ...p.b }; if (k === 'ciudad') 
 const RES_ICO = r => `${ico(r)}${RES_N[r]}`;
 function sgRows(p, k) { // cuánto resiste ante 30 soldados, cuántos entran y cuánto aguanta cercada
   const c = isCity(p), S = () => [p.b.muro ? c && p.b.muro >= ASE.assaultMin ? _t('Imposible') : fmtH(wallHours(p, ASE.ref, 0)) : '—', p.b.muro ? fmtH(wallHours(p, ASE.ref, 1)) : '—', p.b.muro ? fmtH(wallHours(p, ASE.ref, 3)) : '—', garLim(p) || '—', p.b.almacen ? fmtH(foodMax(p)) : '—', fmtH(foodMax(p) + starveT())];
-  const a = S(), b = withB(p, nextLvMut(p, k), S), n = [_t('Asaltarla sin máquinas'), _t('Asaltarla con 1 máquina'), _t('Asaltarla con 3 máquinas'), _t('Soldados en la guarnición'), _t('Víveres si la cercan'), _t('Cercada, cae en')];
+  const a = S(), b = withB(p, nextLvMut(p, k), S), n = [_t('Asaltarla sin máquinas'), _t('Asaltarla con 1 máquina'), _t('Asaltarla con 3 máquinas'), _t('Soldados en la guarnición'), _t('Víveres si la asedian'), _t('Asediada, cae en')];
   return n.map((x, i) => [x, a[i], b[i]]).filter((x, i) => (c || i < 3) && x[1] !== x[2]);
 }
 function bldFx(p, k) { // filas [qué, ahora, después]
@@ -10864,7 +10864,7 @@ function renderSel() {
   if (none) return;
   if (a) {
     const SG = a.at === null && a.atWall === a.to && !a.meet ? sgInfo(P(a.to)) : null;
-    const loc = SG ? `${_t('Ante las murallas de ')}${esc(P(a.to).name)}${sgText(P(a.to), SG, true) ? ' · ' + sgText(P(a.to), SG, true) : ''}` : inGar(a) && !a.path.length ? `${_t('Guarnecido en ')}${esc(P(a.at).name)}${state.time < a.garAt ? `${_t(' · se acomoda en ')}${fmtH(a.garAt - state.time)}` : ''}${trapped(a) ? ` · <b class="warn">${_t('cercado')}</b>` : ''}` : a.at !== null ? (a.path.length ? `${_t("Parte hacia ")}${esc(P(a.path[a.path.length - 1]).name)}` : `${_t("Acampado en ")}${esc(P(a.at).name)}`) : `${_t("Marcha a ")}${esc(P(a.path.length ? a.path[a.path.length - 1] : a.to).name)}${_t(" · llega en ")}${fmtH(etaOf(a))}`;
+    const loc = SG ? `${_t('Ante las murallas de ')}${esc(P(a.to).name)}${sgText(P(a.to), SG, true) ? ' · ' + sgText(P(a.to), SG, true) : ''}` : inGar(a) && !a.path.length ? `${_t('Guarnecido en ')}${esc(P(a.at).name)}${state.time < a.garAt ? `${_t(' · se acomoda en ')}${fmtH(a.garAt - state.time)}` : ''}${trapped(a) ? ` · <b class="warn">${_t('asediado')}</b>` : ''}` : a.at !== null ? (a.path.length ? `${_t("Parte hacia ")}${esc(P(a.path[a.path.length - 1]).name)}` : `${_t("Acampado en ")}${esc(P(a.at).name)}`) : `${_t("Marcha a ")}${esc(P(a.path.length ? a.path[a.path.length - 1] : a.to).name)}${_t(" · llega en ")}${fmtH(etaOf(a))}`;
     const fighting = a.at !== null && armiesAt(a.at).some(b => hostile(a.f, b.f));
     const embTxt = a.emb ? ` · <b class="warn">${a.emb.kind === 'up' ? _t('preparando el embarque') : _t('preparando el desembarco')}, ${fmtH(a.emb.left)}</b>` : '';
     const mor = Math.round((a.mor ?? 1) * 100), morTxt = `${_t(" · moral <b style=\"color:")}${mor >= 80 ? '#8fc36a' : mor >= 55 ? '#e8c06a' : '#e0715a'}${_t("\" title=\"La moral baja lejos de tu territorio y de tu capital y se recupera en tierra propia. Con moral baja pelea peor.\">")}${mor} %</b>`;
