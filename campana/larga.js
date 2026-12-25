@@ -1,4 +1,4 @@
-// Campaña larga (guion aprobado por Emiliano 2026-12-24).
+// Segunda parte de la campaña, para quien sigue con su reino después de las cuatro misiones (guion aprobado por Emiliano 2026-12-24).
 // Acto 1: las cuatro misiones de la facción. Acto 2: el mundo entero, doce pistas y seis sillas. Final: «La puerta», con tres finales.
 (() => {
   const K = CAMP.kit, { T, C, scene } = K, t = (a, b, c) => () => T(a, b, c);
@@ -50,7 +50,7 @@
   const costTx = c => Object.keys(c).map(x => `${ico(x)}${c[x]}`).join(' ');
   function panel() {
     const n = done().length, k = known().length;
-    K.box(`<div class="cpin"><header><small>${T('Campaña larga · Acto 2', 'Long campaign · Act 2', 'Campanha longa · Ato 2')}</small><h1>${T('Las seis sillas', 'The six chairs', 'As seis cadeiras')}</h1></header>
+    K.box(`<div class="cpin"><header><small>${T('Valdmora abierta', 'All of Valdmora', 'Valdmora aberta')}</small><h1>${T('Las seis sillas', 'The six chairs', 'As seis cadeiras')}</h1></header>
       <p>${T('Salda la deuda, entrega la carta del rey y el pueblo ocupa su silla. Cada silla ocupada es un ejército a tu lado en la puerta.', 'Settle the debt, deliver the king\'s letter and the people take their chair. Each chair taken is an army beside you at the door.', 'Salde a dívida, entregue a carta do rei e o povo ocupa a sua cadeira. Cada cadeira ocupada é um exército ao seu lado na porta.')}</p>
       <div class="cpbars"><span>${T('Sillas ocupadas', 'Chairs taken', 'Cadeiras ocupadas')} <b>${n}/6</b></span><span>${T('Pistas', 'Clues', 'Pistas')} <b>${k}/12</b></span></div>
       <div class="cppl">${SEATS().map(s => { const q = look(s), st = q.o.ok ? T('Silla ocupada', 'Chair taken', 'Cadeira ocupada') : q.o.t ? `${T('El mensajero llega en ', 'The messenger arrives in ', 'O mensageiro chega em ')}${H(q.o.t - state.time)}` : q.dead ? T('Este pueblo ya no existe. Su silla queda vacía.', 'This people no longer exists. Their chair stays empty.', 'Este povo já não existe. A cadeira fica vazia.') : '';
@@ -76,6 +76,7 @@
     g.push({ t: `${T('Sillas ocupadas', 'Chairs taken', 'Cadeiras ocupadas')}: ${n}/6 (${T('mínimo', 'at least', 'mínimo')} ${NEED})`, ok: n >= NEED });
     if (w) g.push({ t: `${T('Mensajero a ', 'Messenger to ', 'Mensageiro para ')}${nameOf(w.f)}: ${H(L().s[w.f].t - state.time)}`, info: 1 });
     g.push({ t: `${T('Pistas del tablero', 'Clues on the board', 'Pistas do quadro')}: ${k}/12`, ok: k === 12, info: 1 });
+    const caps = state.provs.filter(p => p.capital); g.push({ t: `${T('O conquista todas las capitales', 'Or conquer every capital', 'Ou conquiste todas as capitais')}: ${caps.filter(p => p.owner === me()).length}/${caps.length}`, info: 1 });
     return g;
   }
   const acts = () => [{ k: 'sillas', keep: 1, t: T('Las seis sillas', 'The six chairs', 'As seis cadeiras') }, ...(done().length >= NEED ? [{ k: 'puerta', keep: 1, t: T('Ir a la puerta', 'Go to the door', 'Ir à porta') }] : [])];
@@ -174,7 +175,7 @@
           win: { title: t('La llave', 'The Key', 'A chave'), img: 'esc-puerta', lines: () => finale } }],
       ends, last: (k, fin) => k !== 'rehacer' && x.trono ? throne(fin) : fin(),
       cast: () => ({ yo: { n: yo, r: you.r, p: ME, img: you.k, me: 1 }, rey: { n: T('El Rey de Ceniza', 'The King of Ash', 'O Rei de Cinza'), r: '', p: 'umbral', img: 'ceniza' }, rey2: { n: 'Aldemar', r: T('El rey que esperó tres años', 'The king who waited three years', 'O rei que esperou três anos'), p: 'umbral', img: 'ceniza' } }),
-      place: t('en la puerta', 'at the door', 'na porta'), lede: t('La puerta · Campaña larga completa', 'The Door · Long campaign complete', 'A porta · Campanha longa completa'), board: () => n >= 12 ? T('No queda nada por averiguar.', 'There is nothing left to find out.', 'Não resta nada a descobrir.') : T('Con las doce pistas aparece un tercer final.', 'With all twelve clues, a third ending appears.', 'Com as doze pistas aparece um terceiro final.'),
+      place: t('en la puerta', 'at the door', 'na porta'), lede: t('La puerta · Campaña completa', 'The Door · Campaign complete', 'A porta · Campanha completa'), board: () => n >= 12 ? T('No queda nada por averiguar.', 'There is nothing left to find out.', 'Não resta nada a descobrir.') : T('Con las doce pistas aparece un tercer final.', 'With all twelve clues, a third ending appears.', 'Com as doze pistas aparece um terceiro final.'),
       card: () => [T('Sillas ocupadas', 'Chairs taken', 'Cadeiras ocupadas'), `${seats} ${T('de', 'of', 'de')} 6`, all ? T('Vinieron los seis.', 'All six came.', 'Vieram os seis.') : T('Cada silla ocupada cambia el final.', 'Every chair taken changes the ending.', 'Cada cadeira ocupada muda o final.')],
       line: () => ['yo', ''],
       art: ['ret-ceniza', 'ret-aldemar', 'esc-hogueras', 'esc-puente', 'esc-puerta', 'esc-reyceniza', 'esc-cerrar', 'esc-abrir-puerta', 'esc-rehacer', 'esc-mesa-seis', 'esc-mesa-vacia', 'esc-fogata', 'esc-trono', 'esc-cartas'],
