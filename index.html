@@ -6265,12 +6265,17 @@ var DECOIM = {x1:[163,196,''],x2:[212,193,''],x3:[220,159,''],x6:[178,213,''],x7
 // murallas pintadas de Emiliano (Gemini, 2026-12-12): tiras que se repiten a lo largo del borde + torres en cada quiebre
 { const WI = {mw_w1:[864,84,''],mw_w2:[864,57,''],mw_w3:[864,118,''],mw_w4:[864,142,''],mw_w5:[864,144,''],mw_w6:[864,159,''],mw_t1:[135,229,''],mw_t2:[120,223,''],mw_t3:[127,211,''],mw_t4:[92,258,''],mw_t5:[203,220,''],mw_t6:[197,254,''],mw_t7:[261,188,''],mw_t8:[265,180,''],mw_t9:[263,196,''],mw_t10:[224,227,''],mw_t11:[220,232,''],mw_t12:[260,196,'']}; for (const n in WI) { const im = new Image(); im.src = WI[n][2]; WI[n][3] = im; DECOIM[n] = WI[n]; } }
 // sprites grandes dibujados muy chicos: se reducen de a mitades (Safari ignora imageSmoothingQuality y sin esto el borde y la tinta quedan dentados, con puntitos claros)
-let MIPS = new WeakMap();
+// Memoria de lienzos (falla en el iPhone de Emiliano, 2026-12-25): Safari tiene un tope para todos los lienzos juntos y, al pasarlo, los nuevos quedan
+// vacíos y el mapa se dibuja mal. Soltar la variable no alcanza porque la memoria vuelve cuando pasa el recolector: dropCv la devuelve en el momento.
+const LOWMEM = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+const dropCv = c => { if (c && c.cv) c = c.cv; if (c && c.getContext) c.width = c.height = 0; };
+const capCache = (M, n) => { while (M.size > n) { const [k, c] = M.entries().next().value; M.delete(k); dropCv(c); } }; // saca los más viejos
+let MIPS = new WeakMap(), MIPL = [];
 function mipFor(im, dw) { const w0 = im.width || im.naturalWidth; if (!w0 || !(dw > 0) || dw * 2 > w0) return im; if (im.naturalWidth !== undefined && !im.complete) return im;
   let L = MIPS.get(im); if (!L) MIPS.set(im, L = [im]); let i = 0;
-  while (L[i].width / 2 >= dw && L[i].width >= 4) { if (!L[i + 1]) { const s = L[i], n = document.createElement('canvas'); n.width = Math.max(1, Math.round(s.width / 2)); n.height = Math.max(1, Math.round((s.height || s.naturalHeight) / 2)); const g = n.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, n.width, n.height); L[i + 1] = n; } i++; }
+  while (L[i].width / 2 >= dw && L[i].width >= 4) { if (!L[i + 1]) { const s = L[i], n = document.createElement('canvas'); n.width = Math.max(1, Math.round(s.width / 2)); n.height = Math.max(1, Math.round((s.height || s.naturalHeight) / 2)); const g = n.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, n.width, n.height); L[i + 1] = n; MIPL.push(n); } i++; }
   return L[i]; }
-function decoCv(n) { let c = DECOCV[n]; if (c) return c; const D = DECOIM[n]; if (!D) return null; const im = D[3]; c = DECOCV[n] = document.createElement('canvas'); c.width = D[0]; c.height = D[1]; const paint = late => { const g = c.getContext('2d'); g.filter = 'sepia(0.15) brightness(0.86) contrast(1.1) saturate(1.05)'; g.drawImage(im, 0, 0); if (late) artRedraw(); }; if (im.complete && im.naturalWidth) paint(false); else im.addEventListener('load', () => paint(true)); return c; }
+function decoCv(n) { let c = DECOCV[n]; if (c) return c; const D = DECOIM[n]; if (!D) return null; const im = D[3]; c = DECOCV[n] = document.createElement('canvas'); c.width = D[0]; c.height = D[1]; const paint = late => { const g = c.getContext('2d'); g.filter = 'sepia(0.15) brightness(0.86) contrast(1.1) saturate(1.05)'; g.drawImage(im, 0, 0); if (late) artRedraw(); }; if (im.complete && im.naturalWidth) paint(false); else im.addEventListener('load', () => paint(true), { once: true }); return c; }
 // campos de cultivo pintados de Emiliano (Gemini, 2026-12-12): reemplazan los rectángulos rayados en el mapa pergamino
 var FIELDIM = ['','','','','','','','','','','',''].map(u => { const im = new Image(); im.src = u; return im; }), FIELDCV = [];
 const NEWART = typeof NEW_ART !== 'undefined' && NEW_ART; // arte 2D nuevo del mapa (publicado 2026-12-06)
@@ -6374,7 +6379,7 @@ function buildCoast() {
   for (let i = 0; i < N; i++) { const x = i % GW, y = (i / GW) | 0, L0 = ids[i] >= 0; for (const j of [x > 0 ? i - 1 : -1, x < GW - 1 ? i + 1 : -1, y > 0 ? i - GW : -1, y < GH - 1 ? i + GW : -1]) if (j >= 0 && (ids[j] >= 0) !== L0) { near[i] = j; dist[i] = 1; fr.push(i); break; } }
   for (let d = 2; d <= 3; d++) { const nf = []; for (const i of fr) { const x = i % GW, y = (i / GW) | 0, L0 = ids[i] >= 0; for (const j of [x > 0 ? i - 1 : -1, x < GW - 1 ? i + 1 : -1, y > 0 ? i - GW : -1, y < GH - 1 ? i + GW : -1]) if (j >= 0 && dist[j] === 255 && (ids[j] >= 0) === L0) { dist[j] = d; near[j] = near[i]; nf.push(j); } } fr = nf; }
   const bandL = [], bandS = []; for (let i = 0; i < N; i++) if (near[i] >= 0) (ids[i] >= 0 ? bandL : bandS).push(i, near[i]);
-  COAST = { path, rings, rpaths, bandL: Int32Array.from(bandL), bandS: Int32Array.from(bandS), key: WSEED }; SEACV = null;
+  COAST = { path, rings, rpaths, bandL: Int32Array.from(bandL), bandS: Int32Array.from(bandS), key: WSEED }; dropCv(SEACV); SEACV = null;
 }
 // caminos de tierra entre ciudades (Emiliano 2026-12-08): red mínima entre ciudades vecinas por tierra, trazada con textura
 let ROADS = { sig: '', list: [] }, ROADIM = null;
@@ -6789,7 +6794,7 @@ function buildArt0() {
   for (let y = 0; y < GH; y++) for (let x = 0; x < EXT; x++) { const t = x / EXT, u = t * t * (3 - 2 * t), q = (y * EXT + x) * 3, j = (y * GW + x) * 4; for (let c = 0; c < 3; c++) b[j + c] = XB[q + c] * (1 - u) + b[j + c] * u; }
   relief(b, ids);
   const ground0 = new Uint8ClampedArray(b); // suelo sin relieve dibujado, para la versión de ceniza
-  tintCv = document.createElement('canvas'); tintCv.width = GW; tintCv.height = GH; tintCtx = tintCv.getContext('2d');
+  dropCv(tintCv); dropCv(SEACV); SEACV = null; tintCv = document.createElement('canvas'); tintCv.width = GW; tintCv.height = GH; tintCtx = tintCv.getContext('2d');
   tintImg = new ImageData(GW, GH);
   buildHamlets(); buildIcons(); buildRivers(); buildTerrain(); buildAmbient(dist); buildLanes();
   // el detalle lejano se hornea en el fondo; de cerca se dibuja en vectorial encima
@@ -6808,7 +6813,7 @@ function buildArt0() {
     o.setTransform(1, 0, 0, 1, 0, 0); o.putImageData(a, 0, 0); o.setTransform(RS, 0, 0, RS, 0, 0);
     for (const ic of ICONS) if (ic.lod === 0 && !ashIc(ic, ALL)) drawIcon(o, ic, 0.9, 1);
     for (const t of TERR) if (t.lod <= 1) drawTerr(o, t, ALL);
-    ashImg = o.getImageData(0, 0, GW, GH); ASHF = null; tintDirty = true; }
+    ashImg = o.getImageData(0, 0, GW, GH); dropCv(oc); ASHF = null; tintDirty = true; }
   // nieve viva: el mundo entero helado (lo de arriba, ya con árboles y montañas, pasado a nieve); paintTint lo mezcla por provincia
   { const a = new ImageData(GW, GH), d = a.data, sb = baseImg.data;
     for (let i = 0, j = 0; i < GW * GH; i++, j += 4) { const r = sb[j], g = sb[j + 1], bl = sb[j + 2]; d[j + 3] = 255; if (ids[i] < 0) { d[j] = r; d[j + 1] = g; d[j + 2] = bl; continue; }
@@ -7181,7 +7186,7 @@ function buildSprites() {
       const ld = (n, tint, foot) => { const [w0, h0] = MTNIMG[n], im = MTNIM[n], c = document.createElement('canvas'); c.width = w0; c.height = foot ? Math.round(h0 * 1.2) : h0; if (foot) c.foot = true; const paint = (late) => { const g = c.getContext('2d'); g.filter = 'sepia(0.15) brightness(0.86) contrast(1.1) saturate(1.05)'; g.drawImage(im, 0, 0); g.filter = 'none'; if (foot) { // el pie se funde con el suelo y deja una sombra suave: la montaña queda apoyada en el mapa
         g.globalCompositeOperation = 'destination-out'; const fg = g.createLinearGradient(0, h0 * 0.78, 0, h0); fg.addColorStop(0, 'rgba(0,0,0,0)'); fg.addColorStop(1, 'rgba(0,0,0,0.75)'); g.fillStyle = fg; g.fillRect(0, h0 * 0.78, w0, h0 * 0.22 + 1);
         g.globalCompositeOperation = 'source-over'; }
-        if (Array.isArray(tint)) { g.globalCompositeOperation = 'source-atop'; g.globalAlpha = tint[3]; g.fillStyle = `rgb(${tint[0]},${tint[1]},${tint[2]})`; g.fillRect(0, 0, c.width, c.height); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; } if (late) artRedraw(); }; if (im.complete && im.naturalWidth) paint(false); else im.addEventListener('load', () => paint(true)); return c; };
+        if (Array.isArray(tint)) { g.globalCompositeOperation = 'source-atop'; g.globalAlpha = tint[3]; g.fillStyle = `rgb(${tint[0]},${tint[1]},${tint[2]})`; g.fillRect(0, 0, c.width, c.height); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; } if (late) artRedraw(); }; if (im.complete && im.naturalWidth) paint(false); else im.addEventListener('load', () => paint(true), { once: true }); return c; };
       const PK = ['p1', 'p2', 'p3', 'p4', 'm1', 'm2', 'm3', 'm4', 'p1', 'p2', 'p3', 'p4', 'm1', 'm4', 's1']; S.peak = PK.map(n => ld(n, null, 1));
       // el color acompaña al bioma de alrededor: verde musgo junto a bosques, ocre junto a llanuras y costas, gris frío en el norte
       S.peakV = { verde: PK.map(n => ld(n, [74, 104, 52, 0.3], 1)), ocre: PK.map(n => ld(n, [196, 150, 70, 0.2], 1)), gris: PK.map(n => ld(n, [120, 128, 136, 0.32], 1)) };
@@ -7431,33 +7436,37 @@ function groundReady() { if (GROUND.ok === undefined) { GROUND.ok = NEWART && ty
 // suelo de la nieve viva: sale de la textura de colinas pasada a blanco azulado (conserva el trazo pintado)
 function snowTex(src) { if (!src) return; const mk = () => { try { const c = document.createElement('canvas'); c.width = src.naturalWidth; c.height = src.naturalHeight; const g = c.getContext('2d'); g.drawImage(src, 0, 0); const im = g.getImageData(0, 0, c.width, c.height), d = im.data;
   for (let j = 0; j < d.length; j += 4) { const L = 0.3 * d[j] + 0.59 * d[j + 1] + 0.11 * d[j + 2], k = Math.max(0.7, Math.min(1.2, 0.45 + L / 260)); d[j] = 158 * k; d[j + 1] = 163 * k; d[j + 2] = 172 * k; /* se pinta en 'overlay': gris medio = no cambia el tono, solo le da el trazo */ } g.putImageData(im, 0, 0);
-  const o = new Image(); o.onload = () => { GROUND.key = null; }; o.src = c.toDataURL('image/webp', 0.9); GROUND.img.nieve = o; } catch (e) { } }; if (src.complete && src.naturalWidth) mk(); else src.addEventListener('load', mk, { once: true }); }
+  const o = new Image(); o.onload = () => { GROUND.key = null; }; o.src = c.toDataURL('image/webp', 0.9); dropCv(c); GROUND.img.nieve = o; } catch (e) { } }; if (src.complete && src.naturalWidth) mk(); else src.addEventListener('load', mk, { once: true }); }
 function groundLayer(k, vx0, vy0, vx1, vy1) {
   // dos resoluciones fijas que no dependen del zoom exacto: al acercar o alejar no se borra nada; si falta una baldosa se usa la de la otra resolución
-  if (GROUND.key !== WSEED) { GROUND.L = [new Map(), new Map()]; GROUND.key = WSEED; }
-  const lv = DPR * k > 2.6 ? 1 : 0, ZB = [1.5, 4], ids = GEO.ids, t0 = performance.now(), PX = 512, aq = ashQ(); let nb = 0; // al menos una baldosa nueva por cuadro: si dibujar las ya hechas tarda más que el presupuesto, el suelo quedaba incompleto y el mapa pedía 60 cuadros por segundo para siempre
+  if (GROUND.key !== WSEED) { for (const M of GROUND.L || []) capCache(M, 0); GROUND.L = [new Map(), new Map(), new Map()]; GROUND.key = WSEED; }
+  // en celulares, de lejos, una tercera resolución más gruesa: el mundo entero a 1.5 eran 300 MB
+  const lv = DPR * k > 2.6 ? 1 : LOWMEM && DPR * k < 0.8 ? 2 : 0, ZB = [1.5, 4, 0.6], olv = lv ? 0 : 1, ids = GEO.ids, t0 = performance.now(), PX = 512, aq = ashQ(); let nb = 0; // al menos una baldosa nueva por cuadro: si dibujar las ya hechas tarda más que el presupuesto, el suelo quedaba incompleto y el mapa pedía 60 cuadros por segundo para siempre
   const tileAt = (L, tx, ty, make) => { const Mp = GROUND.L[L], id = tx + ',' + ty; let t = Mp.get(id), old = null; if (t && ashStale(t, aq)) { old = t; t = null; } // ceniza nueva o que se va: se rehace, mientras tanto sirve la vieja
-    if (t) { Mp.delete(id); Mp.set(id, t); return t; } if (!make || (nb > 0 && performance.now() - t0 > 8)) { if (old) needFrame = true; return old; } nb++; t = buildGround(ZB[L], tx, ty, aq); Mp.delete(id); if (Mp.size > gcap) Mp.delete(Mp.keys().next().value); Mp.set(id, t); return t; };
-  const zb = ZB[lv], TS = PX / zb, oz = ZB[1 - lv], OTS = PX / oz;
+    if (t) { Mp.delete(id); Mp.set(id, t); return t; } if (!make || (nb > 0 && performance.now() - t0 > 8)) { if (old) needFrame = true; return old; } nb++; t = buildGround(ZB[L], tx, ty, aq); Mp.delete(id); Mp.set(id, t); dropCv(old); capCache(Mp, gcap); return t; };
+  const zb = ZB[lv], TS = PX / zb, oz = ZB[olv], OTS = PX / oz;
   const tx0 = Math.floor(vx0 / TS), tx1 = Math.floor(vx1 / TS), ty0 = Math.floor(vy0 / TS), ty1 = Math.floor(vy1 / TS);
   // la caché tiene que poder guardar todas las baldosas del fondo: si era más chica, en pantallas grandes se borraban y rehacían en cada cuadro sin parar
-  const gcap = Math.max(70, Math.ceil((tx1 - tx0 + 3) * (ty1 - ty0 + 3) * 1.3));
+  const gcap = LOWMEM ? Math.ceil((tx1 - tx0 + 1) * (ty1 - ty0 + 1) * 1.15) + 2 : Math.max(70, Math.ceil((tx1 - tx0 + 3) * (ty1 - ty0 + 3) * 1.3));
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     if (tx < 0 || ty < 0 || tx * TS > W || ty * TS > H) continue;
     const t = tileAt(lv, tx, ty, true);
     if (t) { ctx.drawImage(t, tx * TS, ty * TS, TS, TS); continue; }
     needFrame = true; const x0 = tx * TS, y0 = ty * TS;
     ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, TS, TS); ctx.clip();
-    for (let oy = Math.floor(y0 / OTS); oy <= Math.floor((y0 + TS) / OTS); oy++) for (let ox = Math.floor(x0 / OTS); ox <= Math.floor((x0 + TS) / OTS); ox++) { const o = tileAt(1 - lv, ox, oy, false); if (o) ctx.drawImage(o, ox * OTS, oy * OTS, OTS, OTS); }
+    for (let oy = Math.floor(y0 / OTS); oy <= Math.floor((y0 + TS) / OTS); oy++) for (let ox = Math.floor(x0 / OTS); ox <= Math.floor((x0 + TS) / OTS); ox++) { const o = tileAt(olv, ox, oy, false); if (o) ctx.drawImage(o, ox * OTS, oy * OTS, OTS, OTS); }
     ctx.restore();
   }
   // precarga la resolución gruesa alrededor de la vista
+  if (LOWMEM) { if (!needFrame) GROUND.L.forEach((M, i) => { if (i !== lv) capCache(M, i === 0 ? 8 : 0); }); return; } // sin precarga: con la vista completa se sueltan las otras resoluciones
   if (performance.now() - t0 < 4) { const T0 = PX / ZB[0]; for (let ty = Math.floor(vy0 / T0) - 1; ty <= Math.floor(vy1 / T0) + 1; ty++) for (let tx = Math.floor(vx0 / T0) - 1; tx <= Math.floor(vx1 / T0) + 1; tx++) if (tx >= 0 && ty >= 0 && tx * T0 <= W && ty * T0 <= H) tileAt(0, tx, ty, true); }
 }
 // la textura se achica en pasos de a la mitad hasta el tamaño exacto en pantalla (sin esto el patrón se ve granulado)
 function groundScaled(k, im, px) { const key = k + '|' + px; GROUND.S = GROUND.S || new Map(); let c = GROUND.S.get(key); if (c) return c;
-  let cur = im, w = im.naturalWidth; while (w / 2 >= px) { w = Math.round(w / 2); const n = document.createElement('canvas'); n.width = n.height = w; const g = n.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(cur, 0, 0, w, w); cur = n; }
-  c = document.createElement('canvas'); c.width = c.height = Math.max(8, px); const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.filter = 'blur(' + (px < 260 ? 0.6 : 0.35) + 'px)'; g.drawImage(cur, 0, 0, c.width, c.height); GROUND.S.set(key, c); return c; }
+  let cur = im, w = im.naturalWidth; while (w / 2 >= px) { w = Math.round(w / 2); const n = document.createElement('canvas'); n.width = n.height = w; const g = n.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(cur, 0, 0, w, w); dropCv(cur); cur = n; }
+  c = document.createElement('canvas'); c.width = c.height = Math.max(8, px); const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.filter = 'blur(' + (px < 260 ? 0.6 : 0.35) + 'px)'; g.drawImage(cur, 0, 0, c.width, c.height); dropCv(cur);
+  if (LOWMEM) { let n = c.width * c.height; for (const o of GROUND.S.values()) n += o.width * o.height; for (const [q, o] of GROUND.S) { if (n < 3e6) break; n -= o.width * o.height; GROUND.S.delete(q); dropCv(o); } } // hasta 12 MB de texturas achicadas
+  GROUND.S.set(key, c); return c; }
 function buildGround(zb, tx, ty, aq) {
   const PX = 512, TS = PX / zb, ids = GEO.vids, pids = new Set(); let t;
   {
@@ -7476,18 +7485,18 @@ function buildGround(zb, tx, ty, aq) {
         const inv = L.t === 'ceniza' || L.t === 'nieve'; // la ceniza usa el ruido invertido: sus manchas llenan justo los huecos que deja el bioma real
         const sn = L.t === 'nieve' || (L.t === 'ceniza' && ASF0);
         for (let q = 0; q < n * n; q++) { let w = A[q]; if (w <= 0.01) continue; w = sn ? (w > 0.995 ? 1 : Math.max(0, Math.min(1, (w - 0.5 + (0.5 - NZ[q]) * 0.9) * 1.15 + 0.5)) * Math.min(1, w * 1.8)) : Math.max(0, Math.min(1, (w - 0.5 + ((inv ? 1 - NZ[q] : NZ[q]) - 0.5) * 0.9) * 3.2 + 0.5)); if (L.patch === 1) w *= Math.max(0, Math.min(1, (P1[q] - 0.5) * 5 + 0.3)); if (L.patch === 2) w *= Math.max(0, Math.min(1, (P2[q] - 0.55) * 5)); if (w > 0) { md.data[q * 4 + 3] = w * 255; any = true; } }
-        if (!any) continue; mc.putImageData(md, 0, 0);
+        if (!any) { dropCv(m); continue; } mc.putImageData(md, 0, 0);
         const tmp = document.createElement('canvas'); tmp.width = tmp.height = PX; const c = tmp.getContext('2d'), WU = WRAP ? W / Math.max(1, Math.round(W / (L.wu || 150))) : L.wu || 150;
         const src = groundScaled(L.tex, im, Math.round(zb * WU)), pat = c.createPattern(src, 'repeat'), sc = zb * WU / src.width; pat.setTransform(new DOMMatrix([sc, 0, 0, sc, -((x0 * zb) % (WU * zb)), -((y0 * zb) % (WU * zb))]));
         c.fillStyle = pat; c.fillRect(0, 0, PX, PX); c.globalCompositeOperation = 'destination-in'; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
-        c.drawImage(m, (gx0 / RS - x0) * zb, (gy0 / RS - y0) * zb, n / RS * zb, n / RS * zb); g.drawImage(tmp, 0, 0); }
+        c.drawImage(m, (gx0 / RS - x0) * zb, (gy0 / RS - y0) * zb, n / RS * zb, n / RS * zb); g.drawImage(tmp, 0, 0); dropCv(m); dropCv(tmp); }
     }
   }
   if (aq) { if (aq === ASHQ && SNQ) for (const a of [...pids]) for (const b of GEO.adj[a] || []) if (b < SNQ.length) pids.add(b); ashMark(t, pids, aq); }
   return t;
 }
 // Rendimiento (2026-12-04): el relieve (iconos + bosques y montañas) se dibuja en baldosas cacheadas por nivel de zoom
-const TT = new Map(); { const clr = TT.clear.bind(TT); TT.clear = () => { MIPS = new WeakMap(); clr(); }; } let TT_KEY = '', TGRID = null, needFrame = false, RIV_CH = { src: null, ch: [] };
+const TT = new Map(); { const clr = TT.clear.bind(TT); TT.clear = () => { MIPS = new WeakMap(); for (const c of MIPL) dropCv(c); MIPL = []; for (const c of TT.values()) dropCv(c); clr(); }; } let TT_KEY = '', TGRID = null, needFrame = false, RIV_CH = { src: null, ch: [] };
 // baldosas cacheadas: guardan el nivel de ceniza de sus provincias para rehacerse solo cuando cambia
 // nieve viva (Emiliano 2026-12-14): la nieve no termina en la frontera, se va deshaciendo en manchas a lo largo de ~40 unidades a cada lado
 let SNF = null, SNF_K = '', ASF = null, ASF_K = '';
@@ -7518,7 +7527,7 @@ function terrLayer(k, vx0, vy0, vx1, vy1, lod, tl, isc, lw) {
   const t0 = performance.now(), aq = ashQ(); let budget = true, nb = 0;
   const PX = zb >= 2.4 ? 256 : 512, TS = PX / zb, kk = zb / DPR, lw2 = Math.max(0.35, 1.05 / kk), isc2 = kk > 1.4 ? Math.pow(1.4 / kk, 0.35) : 1;
   const tx0 = Math.floor(vx0 / TS), tx1 = Math.floor(vx1 / TS), ty0 = Math.floor(vy0 / TS), ty1 = Math.floor(vy1 / TS);
-  const tcap = Math.max(PX === 256 ? 220 : 70, Math.ceil((tx1 - tx0 + 1) * (ty1 - ty0 + 1) * 1.3)); // ídem: nunca menos que las baldosas visibles
+  const tcap = Math.max(LOWMEM ? 0 : PX === 256 ? 220 : 70, Math.ceil((tx1 - tx0 + 1) * (ty1 - ty0 + 1) * 1.3)); // ídem: nunca menos que las baldosas visibles
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     if (tx < 0 || ty < 0 || tx * TS > W || ty * TS > H) continue;
     const id = tx + ',' + ty; let t = TT.get(id), old = null;
@@ -7535,8 +7544,7 @@ function terrLayer(k, vx0, vy0, vx1, vy1, lod, tl, isc, lw) {
       const pids = new Set();
       for (const o of L) { if (o.ic) { const ic = o.ic; if (ic.lod > lod || ic.x < x0 - 40 || ic.x > x1 + 40 || ic.y < y0 - 40 || ic.y > y1 + 40) continue; if (ashIc(ic, aq)) { pids.add(ic.pid); continue; } if (ic.pid >= 0) pids.add(ic.pid); drawIcon(g, ic, lw2, isc2); } else { const e = o.te; if (e.lod > tl || e.x + e.w / 2 < x0 || e.x - e.w / 2 > x1 || e.y < y0 || e.y - e.h > y1) continue; if (e.pid >= 0) pids.add(e.pid); drawTerr(g, e, aq); } }
       ashMark(t, pids, aq);
-      if (TT.size > tcap) TT.delete(TT.keys().next().value);
-      TT.set(id, t);
+      if (old) TT.delete(id); TT.set(id, t); dropCv(old); capCache(TT, tcap);
     } else { TT.delete(id); TT.set(id, t); } // LRU
     ctx.drawImage(t, tx * TS, ty * TS, TS, TS);
   }
@@ -8159,11 +8167,11 @@ function czCoast(pts, lim, m) {
 }
 function citySprite(p) {
   const lv = cityLevel(p), key = p.id + '|' + Math.round(lv * 2) + '|' + p.b.muro + '|' + p.owner + '|' + (p.b.supermuro ? 1 : 0) + '|' + (p.capital ? 1 : 0) + '|' + (p.breach ? 1 : 0) + '|' + (p.b.almacen ? 1 : 0);
-  let c = CITY_CACHE.get(key); if (c) return c;
+  let c = CITY_CACHE.get(key); if (c) { if (LOWMEM) { CITY_CACHE.delete(key); CITY_CACHE.set(key, c); } return c; }
   if (czLeft > 0) return null; // las láminas todavía cargan
   if (cityBudget <= 0) { for (const [k, v] of CITY_CACHE) if (k.startsWith(p.id + '|')) return v; return null; } // se pinta en un cuadro siguiente
   cityBudget--;
-  for (const k of CITY_CACHE.keys()) if (k.startsWith(p.id + '|')) CITY_CACHE.delete(k);
+  for (const k of CITY_CACHE.keys()) if (k.startsWith(p.id + '|')) { dropCv(CITY_CACHE.get(k)); CITY_CACHE.delete(k); }
   const R = cityR(p) * CITY_SCALE, rng = mulberry32(p.id * 977 + 13 + WSEED), race = cityRace(p), neutral = p.owner === 'neutral';
   const art = capArt(p, race, lv); if (art === false) { cityBudget++; return null; } // la ilustración todavía está cargando
   const cen = p.capital ? null : centroArt(p); if (cen === false) { cityBudget++; return null; }
@@ -8383,7 +8391,7 @@ function citySprite(p) {
   items.sort((a, b) => a.y - b.y);
   for (const it of items) it.f();
   c.ox = Mx; c.oy = top; c.cw = Mx * 2; c.ch = top + bot; c.M = Mx;
-  CITY_CACHE.set(key, c); return c;
+  CITY_CACHE.set(key, c); if (LOWMEM) capCache(CITY_CACHE, 60); return c;
 }
 // aldeas: grupitos de tejados con sombra
 let HAMLETS = [];
@@ -8696,14 +8704,14 @@ function label(c, text, x, y, fz, font, lw, sc, fc) {
   const sx = DPR * cam.z, px = Math.max(4, Math.round(fz * sx)), key = text + '|' + px + '|' + font + '|' + lw + '|' + sc + '|' + fc;
   let e = LBL.get(key);
   if (!e) {
-    if (LBL.size > 1500) LBL.clear();
+    if (LBL.size > 1500) LBL.clear(); if (LOWMEM) capCache(LBL, 300);
     const m = document.createElement('canvas').getContext('2d'); m.font = font.replace('$', px); const w = Math.ceil(m.measureText(text).width + px * lw + 4), h = Math.ceil(px * 1.5 + px * lw);
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d');
     g.font = font.replace('$', px); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     if (sc && sc.startsWith('shadow:')) { g.shadowColor = sc.slice(7); g.shadowBlur = px * 0.18; g.shadowOffsetY = px * 0.06; }
     else if (lw) { g.lineWidth = px * lw; g.strokeStyle = sc; g.strokeText(text, w / 2, h / 2); }
     g.fillStyle = fc; g.fillText(text, w / 2, h / 2); e = { cv, w, h }; LBL.set(key, e);
-  }
+  } else if (LOWMEM) { LBL.delete(key); LBL.set(key, e); }
   c.drawImage(e.cv, x - e.w / sx / 2, y - e.h / sx / 2, e.w / sx, e.h / sx);
 }
 // cinta de la capital: placa oscura con borde dorado, en el color del reino
@@ -8731,7 +8739,7 @@ function baseLayer(k, s, lw, lod, isc, pol) {
   // con el zoom quieto se pinta un margen alrededor para que arrastrar el mapa no obligue a repintar en cada cuadro; mientras se hace zoom, solo lo visible
   const M = B.k === k || !B.cv ? Math.round(Math.min(cw, ch) * 0.3) : 0, bw = cw + 2 * M, bh = ch + 2 * M;
   FW_ZOOM = M === 0;
-  if (!B.cv || B.cv.width < bw || B.cv.height < bh || B.cv.width > bw * 1.6 || B.cv.height > bh * 1.6) { B.cv = document.createElement('canvas'); B.cv.width = bw; B.cv.height = bh; B.g = B.cv.getContext('2d'); }
+  if (!B.cv || B.cv.width < bw || B.cv.height < bh || B.cv.width > bw * 1.6 || B.cv.height > bh * 1.6) { dropCv(B.cv); B.cv = document.createElement('canvas'); B.cv.width = bw; B.cv.height = bh; B.g = B.cv.getContext('2d'); }
   const x0 = cam.x - M / s, y0 = cam.y - M / s, W2 = B.cv.width, H2 = B.cv.height;
   B.k = k; B.x0 = x0; B.y0 = y0; B.t = now; B.key = key;
   const nf = needFrame; needFrame = false;
@@ -9590,7 +9598,7 @@ function figSprite(t, f, ph, atk) {
   let c = FIG_CACHE.get(key); if (c) return c;
   c = document.createElement('canvas'); c.width = 28 * FPX; c.height = 24 * FPX;
   const g = c.getContext('2d'); g.setTransform(FPX, 0, 0, FPX, 13 * FPX, 19 * FPX);
-  figArt(g, t, f, fr / 3 - 1, aq / 2); FIG_CACHE.set(key, c); return c;
+  figArt(g, t, f, fr / 3 - 1, aq / 2); FIG_CACHE.set(key, c); if (LOWMEM) capCache(FIG_CACHE, 300); return c;
 }
 function figure(c, t, x, y, s, f, face, ph, atk = 0) {
   const im = window.SQUADIMG && SQ_KEY[t] ? sqImg(f, SQ_KEY[t]) : null;
@@ -9795,7 +9803,7 @@ function globeLut(N, lat) {
 }
 function globeSky(w, h) {
   const G = GLOBE; if (G.sky && G.sky.width === w && G.sky.height === h) return G.sky;
-  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.hypot(w, h) / 2);
+  dropCv(G.sky); const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.hypot(w, h) / 2);
   gr.addColorStop(0, '#1c2a40'); gr.addColorStop(1, '#06080e'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
   const r = mulberry32(7); for (let i = 0; i < w * h / 2600; i++) { const a = 0.25 + r() * 0.65, z = r() < 0.08 ? 1.6 : 0.9; g.fillStyle = `rgba(240,236,220,${a})`; g.fillRect(r() * w, r() * h, z * DPR, z * DPR); }
   return G.sky = c;
@@ -9811,8 +9819,10 @@ function drawGlobe() {
   const sig = [G.lon.toFixed(4), G.lat.toFixed(4), N, Math.round(R), G.tVer, viewW, viewH].join('|');
   if (sig === G.sig && now - G.sigT < 250) return; G.sig = sig; G.sigT = now;
   const c = CTX0; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  if (LOWMEM && GROUND.L) for (const M of GROUND.L) capCache(M, 0); // mirando el planeta no hace falta el suelo de cerca
+  c.fillStyle = '#06080e'; c.fillRect(0, 0, cv.width, cv.height); // borra siempre el cuadro anterior, aunque falte el cielo
   c.drawImage(globeSky(cv.width, cv.height), 0, 0);
-  if (!G.cv || G.cv.width !== N) { G.cv = document.createElement('canvas'); G.cv.width = G.cv.height = N; G.img = G.cv.getContext('2d').createImageData(N, N); }
+  if (!G.cv || G.cv.width !== N) { dropCv(G.cv); G.cv = document.createElement('canvas'); G.cv.width = G.cv.height = N; G.img = G.cv.getContext('2d').createImageData(N, N); }
   if (!G.ice) { G.ice = new Int8Array(128 * 128); for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) G.ice[j * 128 + i] = Math.round((vnoise(i / 14, j / 14) - 0.5) * 26 + (vnoise(i / 6 + 7, j / 6) - 0.5) * 10); }
   if (!G.pN || G.pK !== WSEED) { G.pK = WSEED; const mk = o0 => { const o = new Float32Array(65536); for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) o[j * 256 + i] = fbm(i / 22 + o0, j / 22 + o0 * 0.7) * 0.75 + vnoise(i / 6 + o0, j / 6) * 0.25; return o; }; G.pN = mk(311); G.pS = mk(577); }
   if (G.fVer !== G.tVer) { // luz del casquete por longitud según la niebla del borde del mapa (suavizada)
