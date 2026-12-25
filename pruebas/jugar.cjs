@@ -79,7 +79,7 @@ async function jugar(nav, nombre, url) {
       await revisar('el menú'); await foto('1-menu');
     },
     'empezar una partida': async () => {
-      await tocar('#startBtn'); await tocar('.ngmode[data-m="camp"]'); await tocar('#modeNext');
+      await tocar('#startBtn'); await tocar('.ngmode[data-m="camp"]');
       await tocar('.fac[data-f="aldric"]'); await revisar('la elección de facción'); await tocar('#nextBtn');
       await p.selectOption('#mapType', 'pangea'); await revisar('las opciones de partida');
       // azar fijo desde acá: siempre el mismo mundo, para que un fallo se pueda repetir
