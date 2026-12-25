@@ -568,7 +568,13 @@
   };
 
   // ---------- Tarjeta de la misión ----------
-  let card = null, cardH = '', mini = false;
+  let card = null, cardH = '', mini = false, touched = 0;
+  // en celular la misión es una ficha chica al lado del puesto: se abre al tocarla y se cierra sola a los 8 segundos o al tocar el mapa (Emiliano 2026-12-25)
+  document.addEventListener('pointerdown', e => { if (!card || mini || !isPhone()) return; if (card.contains(e.target)) touched = Date.now(); else { mini = true; hud(true); } }, true);
+  function place(chip) {
+    const st = card.style, r = document.getElementById('rankBadge'), o = card.offsetParent; if (!isPhone() || !r || r.hidden || !r.offsetWidth || !o) { st.left = st.top = ''; return; }
+    const q = r.getBoundingClientRect(), b = o.getBoundingClientRect(); st.left = chip ? `${Math.round(q.right - b.left + 8)}px` : ''; st.top = `${Math.round((chip ? q.top : q.bottom + 8) - b.top)}px`;
+  }
   function goals() {
     const c = C(), s = c.st, g = [];
     if (c.open && c.long) return CAMP.larga.goals(c);
@@ -585,13 +591,17 @@
   function hudOff() { if (card) card.hidden = true; }
   function hud(force) {
     if (!card) { card = document.createElement('div'); card.id = 'campCard'; card.className = 'frame'; (document.getElementById('tut') || document.body).insertAdjacentElement('afterend', card); mini = isPhone(); card.addEventListener('click', e => { const b = e.target.closest('[data-cc]'); if (!b) return; const a = b.dataset.cc; e.stopPropagation();
-      if (a === 'min') { mini = !mini; SND.play('click'); hud(true); } else if (a === 'go') { SND.play('click'); focus(+b.dataset.p); if (isPhone()) { mini = true; hud(true); } } else if (a === 'board') board(); else if (C().open) CAMP.larga.act(a); else D().act(a); }); }
+      touched = Date.now(); if (a === 'min') { mini = !mini; SND.play('click'); hud(true); } else if (a === 'go') { SND.play('click'); focus(+b.dataset.p); if (isPhone()) { mini = true; hud(true); } } else if (a === 'board') board(); else if (C().open) CAMP.larga.act(a); else D().act(a); }); }
     const on = playing && state && state.camp && CAMPW && !state.over && !NET && (state.camp.m > 0 || state.camp.open); card.hidden = !on; if (!on) return;
     const c = C(), s = c.st, g = goals(), next = g.find(x => !x.ok && !x.info) || g[0], ttl = c.open && c.long ? T('Valdmora abierta', 'All of Valdmora', 'Valdmora aberta') : c.open ? T('Conquistar todo', 'Conquer it all', 'Conquistar tudo') : `${c.m}/4 · ${D().M()[c.m].t}`;
     const acts = c.open && !c.long ? '' : (c.open ? CAMP.larga.acts(c) : D().acts(c, s)).filter(a => !mini || a.keep).map(a => `<button class="btn" data-cc="${a.k}" ${a.dis ? 'disabled' : ''}>${a.t}</button>${a.d ? `<small class="ccd">${esc(a.d)}</small>` : ''}`).join('');
     const h = `<div class="cch"><b>${esc(ttl)}</b><button data-cc="board" title="${T('Tablero de la verdad', 'Board of truth', 'Quadro da verdade')}">${ico('scroll')}</button><button data-cc="min" aria-label="${mini ? T('Desplegar', 'Expand', 'Expandir') : T('Plegar', 'Collapse', 'Recolher')}">${mini ? '▸' : '▾'}</button></div>`
       + (mini ? `<button class="ccone${next.bad ? ' bad' : ''}" data-cc="${next.go != null ? 'go' : 'min'}" data-p="${next.go}">${esc(next.t)}</button>${acts}` : `<ul>${g.map(x => `<li class="${x.ok ? 'ok' : x.bad ? 'bad' : x.info ? 'info' : ''}">${x.go != null && !x.ok ? `<button data-cc="go" data-p="${x.go}">${esc(x.t)}</button>` : `<span>${esc(x.t)}</span>`}</li>`).join('')}</ul>${acts}`);
-    if (h !== cardH || force) { cardH = h; card.classList.toggle('ccmini', mini); card.innerHTML = h; }
+    if (!mini && isPhone() && Date.now() - touched > 8000) mini = true;
+    const chip = mini && isPhone(), lb = !c.open ? `${T('Misión', 'Mission', 'Missão')} ${c.m}/4` : c.long ? `${T('Sillas', 'Chairs', 'Cadeiras')} ${CAMP.larga.done().length}/6` : ttl;
+    const w = chip ? `<button class="ccchip${next.bad ? ' bad' : ''}" data-cc="min" title="${esc(ttl)}">${ico('scroll')}<b>${esc(lb)}</b>${/data-cc="[^"]+" >/.test(acts) && !c.open ? '<i></i>' : ''}</button>` : h; // el punto avisa que hay una acción para usar
+    if (w !== cardH || force) { cardH = w; card.classList.toggle('ccmini', mini); card.classList.toggle('chip', chip); card.innerHTML = w; }
+    place(chip);
   }
   setInterval(() => { try { if (typeof state === 'undefined' || !state) return; const ov = document.getElementById('overlay'); if (playing && state.camp && CAMPW && ov && ov.hidden) { hud(); if (open && el && !el.hidden && !cur && el.querySelector('.cpnight')) { /* el tiempo está detenido mientras se decide */ } } else hudOff(); } catch (e) { console.error(e); } }, 400);
 
@@ -630,6 +640,7 @@
 .cpside{display:flex;flex-direction:column;gap:12px;min-height:0;max-height:calc(96vh - 110px)}#cpDet{overflow-y:auto;min-height:0}#cpDet h4{margin:12px 0 2px;font-size:14px;color:var(--gold);letter-spacing:.02em}#cpDet p{margin:0 0 6px;font-size:16px;line-height:1.48}#cpDet .cpwho{font-size:18px;font-weight:700}#cpDet .cpask{margin:12px 0;padding:10px 14px;border-left:3px solid var(--gold);background:rgba(0,0,0,.24);font-size:18px}#cpDet .hint{font-size:14px;margin-top:8px}
 .cphead{display:flex;gap:14px;align-items:center}.cphead img{width:104px;height:104px;object-fit:cover;object-position:50% 22%;border-radius:8px;border:1px solid var(--gold-dim)}.cphead small{font-size:14px;color:var(--parch-dim)}.cphead h2{margin:2px 0 0;font-size:clamp(22px,2.6vw,30px);line-height:1.12;color:var(--gold)}
 .cpres{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;width:100%}.cpres article{padding:12px 14px;border:1px solid var(--gold-dim);border-radius:8px;background:rgba(10,7,4,.72);text-align:left}.cpres small{color:var(--parch-dim);font-size:13.5px}.cpres b{display:block;font-size:19px;color:var(--gold)}.cpres p{margin:4px 0 0;font-size:15px}.cpgoon{font-size:16.5px;line-height:1.45}
+#campCard.chip{width:auto;padding:0}.ccchip{display:flex;align-items:center;gap:6px;height:32px;padding:0 11px 0 8px;border:0;background:none;color:var(--gold);font:700 14px var(--f-body);cursor:pointer}.ccchip .ic{width:17px;height:17px}.ccchip.bad{color:#f2a08a}.ccchip i{width:9px;height:9px;border-radius:50%;background:#ffce5c}
 @media (max-width:760px),(max-height:520px){#campOv{padding:10px 10px max(12px,env(safe-area-inset-bottom,0px))}.cpin{padding:16px;gap:12px}.cpart{width:calc(100% + 32px);margin:-16px -16px 0;height:min(34vh,260px)}.pick .cpart{height:19vh}.pick .cppic{width:60px;height:70px}.pick header small{display:none}.cpch button{padding:11px 13px}.cptalk{gap:12px;align-items:flex-start;min-height:0}.cppic{width:78px;height:92px}.cpch{grid-template-columns:1fr}.cpres{grid-template-columns:1fr}.cpgrid2{display:flex;flex-direction:column}.cpfac{max-height:none;overflow:visible;grid-template-columns:repeat(3,1fr)}.cpfac .kcard{height:92px}.cpfac .kname{font-size:12px}.cpfac .kname{max-width:100%;box-sizing:border-box;white-space:normal;font-size:11px;line-height:1.1;padding:3px 4px}.cpst:not(.ok){display:none}.cpst.ok{font-size:10.5px;padding:1px 5px}.cpside{max-height:none}#cpDet{overflow:visible}.card.cpcard{max-height:none}.cpside .btns{position:sticky;bottom:0;padding:10px 0;background:linear-gradient(transparent,var(--iron-2) 30%)}#campCard{top:calc(118px + env(safe-area-inset-top,0px));font-size:14px;padding:6px 10px 8px}.cch b{font-size:14px}}
 `; document.head.appendChild(css);
 

@@ -598,9 +598,9 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 @media (max-width:760px){
   .topstrip{height:38px}
   #crest{width:96px;height:76px}#crest .cname{font-size:11px;top:5px}#crest .cname small{display:none}#crest .shield{top:28px;width:28px;height:34px;margin-left:-14px}
-  #res.frame{order:3;flex-basis:100%;justify-content:space-around;gap:2px;margin-top:-30px;padding-left:96px}
+  #res.frame{order:3;flex-basis:100%;justify-content:space-around;gap:2px;margin-top:-35px;padding-left:96px}
   .rt{width:auto;flex:1;max-width:60px}.rt .art{width:40px;height:32px;border-radius:7px 7px 3px 3px}.rt .art svg{width:28px;height:28px}.rt .lbl{display:none}.rt .val{min-width:0;font-size:12px;padding:0 3px}.rt .val i{display:none}.rt .art.med{width:34px;height:34px}
-  #astro{width:64px;height:64px}#clock{display:none}
+  #astro{width:46px;height:46px;margin-top:-4px}#clock{display:none}
   #rail{top:118px}#rankBadge{top:96px!important}#feed{top:150px!important}
 }
 .uart{position:relative;width:100%;height:44px;margin:-2px 0 2px;border-radius:4px;display:grid;place-items:center;background:linear-gradient(180deg,#9fc0d8 0%,#d9d2b0 52%,#7d8a4a 53%,#4f5a2c 100%);box-shadow:inset 0 0 0 1px #000,inset 0 0 10px rgba(0,0,0,.45);overflow:hidden}
@@ -6836,8 +6836,10 @@ function buildArt0() {
   tintImg = new ImageData(GW, GH);
   buildHamlets(); buildIcons(); buildRivers(); buildTerrain(); buildAmbient(dist); buildLanes();
   // el detalle lejano se hornea en el fondo; de cerca se dibuja en vectorial encima
+  // si las láminas todavía no bajaron, se vuelve a hornear cuando estén (baseLayer)
+  const bake = () => {
   const oc = document.createElement('canvas'); oc.width = GW; oc.height = GH; const o = oc.getContext('2d');
-  o.putImageData(baseImg, 0, 0); o.setTransform(RS, 0, 0, RS, 0, 0);
+  o.setTransform(1, 0, 0, 1, 0, 0); o.putImageData(new ImageData(new Uint8ClampedArray(ground0), GW, GH), 0, 0); o.setTransform(RS, 0, 0, RS, 0, 0);
   for (const ic of ICONS) if (ic.lod === 0) drawIcon(o, ic, 0.9, 1);
   for (const t of TERR) if (t.lod <= 1) drawTerr(o, t);
   baseImg = o.getImageData(0, 0, GW, GH);
@@ -6855,6 +6857,8 @@ function buildArt0() {
     for (let i = 0, j = 0; i < GW * GH; i++, j += 4) { const r = sb[j], g = sb[j + 1], bl = sb[j + 2]; d[j + 3] = 255; if (ids[i] < 0) { d[j] = r; d[j + 1] = g; d[j + 2] = bl; continue; }
       const k = Math.max(0.5, Math.min(1.1, 0.2 + (0.3 * r + 0.59 * g + 0.11 * bl) / 220)); d[j] = r + (224 * k - r) * 0.78; d[j + 1] = g + (233 * k - g) * 0.78; d[j + 2] = bl + (245 * k - bl) * 0.78; }
     snowImg = a; tintDirty = true; } // el tinte pintado antes de tener la nieve horneada se rehace
+  };
+  FARBAKE = artReady() ? null : bake; bake();
 }
 function buildIcons() {
   ICONS = [];
@@ -7542,6 +7546,8 @@ const snowAt = (f, gx, gy) => { const fx = Math.min(f.w - 1.001, Math.max(0, gx 
 const aqKey = (aq, i) => aq[i] + (aq === ASHQ && SNQ ? 11 * SNQ[i] : 0); // ceniza y nieve en un solo número por provincia
 function ashMark(t, pids, aq) { t.pids = Int32Array.from(pids); t.aqv = Uint8Array.from(t.pids, i => aqKey(aq, i)); }
 function ashStale(t, aq) { const p = t.pids; if (!p) return false; for (let i = 0; i < p.length; i++) if (aqKey(aq, p[i]) !== t.aqv[i]) return true; return false; }
+// desde qué zoom se dibujan los árboles nítidos en vez de los horneados en el fondo: en pantallas densas (celulares) el fondo se ve borroso antes
+const TERR_K = () => 1.1 / Math.max(1, Math.min(1.6, DPR));
 function terrLayer(k, vx0, vy0, vx1, vy1, lod, tl, isc, lw) {
   const zb = Math.pow(2, Math.round(Math.log2(DPR * k) * 3) / 3), key = zb + '|' + lod + '|' + tl + '|' + WSEED;
   ashQ(); snowField(); ashField(); // los árboles y montañas cerca de la nieve o la ceniza también cambian
@@ -8756,7 +8762,10 @@ function capRibbon(c, p, x, y, fz) {
 // ---------- fondo estático en caché ----------
 const BASE = { cv: null, g: null, key: '', k: 0, x0: 0, y0: 0, t: 0, dirty: true };
 let tintVer = 0;
+let FARBAKE = null;
+const artReady = () => { for (const n in MTNIM) if (!MTNIM[n].naturalWidth) return false; return true; };
 function baseLayer(k, s, lw, lod, isc, pol) {
+  if (FARBAKE && !artLate && artReady()) { const f = FARBAKE; FARBAKE = null; f(); }
   const now = performance.now(), cw = cv.width, ch = cv.height;
   const key = [k, VIEW.style, typeof FW_MODE === 'undefined' ? '' : FW_MODE, selProv, tintVer, BORD.length, ROADS.sig, visKey, cw, ch, GROUND.key, SHARED_KEY, czLeft, wtLeft].join('|');
   const B = BASE; if (WRAP && B.cv) B.x0 += W * Math.round((cam.x - B.x0) / W); // la vista dio la vuelta: el fondo ya pintado sirve igual
@@ -8799,7 +8808,7 @@ function paintBase(x0, y0, s, k, W2, H2, lw, lod, isc, pol) {
     }
     if (pol) { ctx.save(); ctx.globalAlpha = 0.22; }
     if (NEWART && !pol) drawRoads(k, vx0, vy0, vx1, vy1);
-    if (k >= 1.1) terrLayer(k, vx0, vy0, vx1, vy1, lod, k > 2.2 ? 2 : 1, isc, lw);
+    if (k >= TERR_K()) terrLayer(k, vx0, vy0, vx1, vy1, lod, k > 2.2 ? 2 : 1, isc, lw);
     if (pol) ctx.restore();
     if (NEWART && !pol && BORD.length) drawBorders(k, vx0, vy0, vx1, vy1);
   }
