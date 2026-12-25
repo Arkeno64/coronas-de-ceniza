@@ -182,7 +182,7 @@
     dif = dif || lastDif || 'medio'; const ov = document.getElementById('overlay'), R = ROLES(), done = ls(K_DONE) || {};
     ov.innerHTML = `<div class="card ngcard cpcard"><div class="nghead"><h1>${T('Campaña', 'Campaign', 'Campanha')}</h1></div>
       <div class="cpgrid2"><div class="cpfac">${R.map(r => `<button class="fac kcard cpf${r.on ? '' : ' soon'}${unpaid(r.f) ? ' locked' : ''}" data-f="${r.f}">${PORTRAIT[r.f] ? `<img src="${PORTRAIT[r.f]}" alt="" draggable="false">` : ''}<span class="kemb shield" style="background:rgb(${rgbOf(r.f)})">${emb(r.f)}</span><span class="kname">${esc(nameOf(r.f))}</span>${unpaid(r.f) ? `<span class="klk">${ico('lock')}${shopCost(shopIdOf(buyKey(r.f)))}</span>` : done[r.f] ? `<span class="cpst ok">${T('Ganada', 'Won', 'Vencida')}</span>` : r.on ? `<span class="cpst">${T('Lista para jugar', 'Ready to play', 'Pronta para jogar')}</span>` : ''}</button>`).join('')}</div>
-      <div class="cpside"><div id="cpDet"></div><div class="btns"><button class="btn" id="cpGo"></button><button class="btn" id="cpGoL">${T('Campaña larga', 'Long campaign', 'Campanha longa')}</button><button class="ghost" id="cpBoard">${T('Tablero de la verdad', 'Board of truth', 'Quadro da verdade')} · ${clueN()}/12</button><button class="ghost" id="cpBack">${T('Volver', 'Back', 'Voltar')}</button></div></div></div></div>`;
+      <div class="cpside"><div id="cpDet"></div><div class="btns"><button class="btn" id="cpGo"></button><button class="ghost" id="cpNew">${T('Empezar de nuevo', 'Start over', 'Começar de novo')}</button><button class="ghost" id="cpBoard">${T('Tablero de la verdad', 'Board of truth', 'Quadro da verdade')} · ${clueN()}/12</button><button class="ghost" id="cpBack">${T('Volver', 'Back', 'Voltar')}</button></div></div></div></div>`;
     ov.hidden = false; ov.scrollTop = 0;
     const det = () => { const r = R.find(x => x.f === pick), go = ov.querySelector('#cpGo'), d = done[r.f];
       ov.querySelectorAll('.cpf').forEach(b => b.classList.toggle('on', b.dataset.f === pick));
@@ -191,17 +191,15 @@
         <h4>${T('Enfrente', 'Against', 'Contra')}</h4><p>${esc(cap1(r.vs))}.</p>
         <p class="cpask">${esc(r.q)}</p>
         ${r.on && DEF[r.f] ? `<h4>${T('Dificultad', 'Difficulty', 'Dificuldade')}</h4><div class="segbtn">${Object.keys(DIFS).map(k => `<button class="ghost small${k === dif ? ' on' : ''}" data-d="${k}">${DIFS[k].n}</button>`).join('')}</div>
-        <p class="hint">${T('La corta: 4 misiones y una decisión, de 1 a 2 horas, ', 'The short one: 4 missions and one decision, 1 to 2 hours, ', 'A curta: 4 missões e uma decisão, de 1 a 2 horas, ')}${esc(DEF[r.f].place())}.</p><p class="hint">${T('La larga empieza con esas mismas misiones. Después se abre el mapa entero: juntas las doce pistas, llenas las seis sillas y vas a la puerta. Tiene tres finales.', 'The long one starts with those same missions. Then the whole map opens: you gather the twelve clues, fill the six chairs and go to the door. It has three endings.', 'A longa começa com essas mesmas missões. Depois se abre o mapa inteiro: você junta as doze pistas, enche as seis cadeiras e vai à porta. Tem três finais.')}</p>${done['larga_' + r.f] ? `<p class="hint">${T('Larga ganada. Final: ', 'Long campaign won. Ending: ', 'Longa vencida. Final: ')}<b>${esc({ cerrar: T('cerrar la puerta', 'close the door', 'fechar a porta'), abrir: T('abrir la puerta', 'open the door', 'abrir a porta'), rehacer: T('rehacer el Cerrojo', 'remake the Lock', 'refazer o Ferrolho') }[done['larga_' + r.f].dec] || '')}</b>.</p>` : ''}${d ? `<p class="hint">${T('Ya la ganaste. Tu decisión: ', 'You already won it. Your decision: ', 'Você já venceu. Sua decisão: ')}<b>${esc(DEF[r.f].decName(d.dec))}</b>.</p>` : ''}` : `<p class="hint">${T('Esta campaña todavía no está lista. Por ahora se pueden jugar las de Casa Aldric, los trolls y las hadas.', 'This campaign is not ready yet. For now you can play House Aldric, the trolls and the fairies.', 'Esta campanha ainda não está pronta. Por enquanto dá para jogar as da Casa Aldric, dos trolls e das fadas.')}</p>`}`;
-      go.textContent = T('Campaña corta', 'Short campaign', 'Campanha curta'); go.disabled = ov.querySelector('#cpGoL').disabled = !r.on || unpaid(r.f); bindLock(ov, buyKey(r.f), screen);
+        <p class="hint">${T('Cuatro misiones y una decisión, de 1 a 2 horas, ', 'Four missions and one decision, 1 to 2 hours, ', 'Quatro missões e uma decisão, de 1 a 2 horas, ')}${esc(DEF[r.f].place())}. ${T('Al ganarlas eliges: cierras con la victoria o sigues con tu reino por el mapa entero.', 'Once you win them you choose: end with the victory, or go on with your realm across the whole map.', 'Ao vencê-las você escolhe: encerra com a vitória ou continua com o seu reino pelo mapa inteiro.')}</p>${done['larga_' + r.f] ? `<p class="hint">${T('Llegaste a la puerta. Final: ', 'You reached the door. Ending: ', 'Você chegou à porta. Final: ')}<b>${esc({ cerrar: T('cerrar la puerta', 'close the door', 'fechar a porta'), abrir: T('abrir la puerta', 'open the door', 'abrir a porta'), rehacer: T('rehacer el Cerrojo', 'remake the Lock', 'refazer o Ferrolho') }[done['larga_' + r.f].dec] || '')}</b>.</p>` : ''}${d ? `<p class="hint">${T('Ya ganaste las cuatro misiones. Tu decisión: ', 'You already won the four missions. Your decision: ', 'Você já venceu as quatro missões. Sua decisão: ')}<b>${esc(DEF[r.f].decName(d.dec))}</b>. ${T('Si sigues la historia, empiezas con el mapa abierto.', 'If you continue the story, you start with the map open.', 'Se continuar a história, você começa com o mapa aberto.')}</p>` : ''}` : `<p class="hint">${T('Esta campaña todavía no está lista. Por ahora se pueden jugar las de Casa Aldric, los trolls y las hadas.', 'This campaign is not ready yet. For now you can play House Aldric, the trolls and the fairies.', 'Esta campanha ainda não está pronta. Por enquanto dá para jogar as da Casa Aldric, dos trolls e das fadas.')}</p>`}`;
+      const nw = ov.querySelector('#cpNew'); go.textContent = d ? T('Seguir la historia', 'Continue the story', 'Continuar a história') : T('Empezar la campaña', 'Start the campaign', 'Começar a campanha'); nw.hidden = !d; go.disabled = nw.disabled = !r.on || unpaid(r.f); bindLock(ov, buyKey(r.f), screen);
       ov.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => { dif = b.dataset.d; SND.play('select'); det(); })); };
     det();
     ov.querySelectorAll('.cpf').forEach(b => b.addEventListener('click', () => { pick = b.dataset.f; SND.play('select'); det(); if (isPhone()) ov.querySelector('.cpside').scrollIntoView({ behavior: 'smooth' }); }));
     ov.querySelector('#cpBack').addEventListener('click', () => { SND.play('click'); showNewGame(1); });
     ov.querySelector('#cpBoard').addEventListener('click', () => board(screen));
-    ov.querySelector('#cpGo').addEventListener('click', () => { SND.play('click'); const f = pick; intro(() => begin(dif, f)); });
-    ov.querySelector('#cpGoL').addEventListener('click', () => { SND.play('click'); const f = pick; if (!done[f]) return intro(() => begin(dif, f, 1));
-subScreen(T('Campaña larga', 'Long campaign', 'Campanha longa'), `<div class="cplong"><p>${T('Ya ganaste la campaña corta de esta facción, que es el acto 1. Tu decisión fue ', 'You have already won this faction\'s short campaign, which is act 1. Your decision was to ', 'Você já venceu a campanha curta desta facção, que é o ato 1. A sua decisão foi ')}<b>${esc(DEF[f].decName(done[f].dec))}</b>.</p><div class="btns"><button class="btn" data-lg="2">${T('Empezar en el acto 2', 'Start at act 2', 'Começar no ato 2')}</button><button class="ghost" data-lg="1">${T('Jugar desde el acto 1', 'Play from act 1', 'Jogar desde o ato 1')}</button></div></div>`, '', screen);
-      ov.querySelectorAll('[data-lg]').forEach(b => b.addEventListener('click', () => { SND.play('click'); intro(() => begin(dif, f, +b.dataset.lg)); })); });
+    ov.querySelector('#cpGo').addEventListener('click', () => { SND.play('click'); const f = pick; intro(() => begin(dif, f, !!done[f])); });
+    ov.querySelector('#cpNew').addEventListener('click', () => { SND.play('click'); const f = pick; intro(() => begin(dif, f)); });
   }
   // la introducción se baja recién acá; si todavía no está publicada, se empieza directo
   function intro(then) {
@@ -210,18 +208,18 @@ subScreen(T('Campaña larga', 'Long campaign', 'Campanha longa'), `<div class="c
     if (window.ValdIntro) return run();
     const s = document.createElement('script'); s.src = 'campana/intro/intro.js?' + window.VALD_VER; s.onload = () => window.ValdIntro ? run() : then(); s.onerror = () => { s.remove(); then(); }; document.head.appendChild(s);
   }
-  // mode: 1 campaña larga desde el acto 1 · 2 campaña larga directo en el acto 2, con la decisión de la corta ya ganada
-  function begin(d, f = 'aldric', mode = 0) {
+  // on: sigue directo en el mapa abierto, con la decisión que ya tomó al ganar las cuatro misiones
+  function begin(d, f = 'aldric', on = false) {
     if (NET && window.MP) window.MP.leave();
     const go = () => { seedUsed = true; DEF[f].setup(d); state.gid = newGid(); state.speed = 0; VIS = null; visKey = ''; playing = true; selProv = pv(DEF[f].home).id; selArmy = -1; tab = ''; tintDirty = true; lastLogLen = -1; ROADV++; updateFog(true); camHome();
       const ov = document.getElementById('overlay'); ov.classList.remove('ovmenu'); ov.hidden = true; ov.innerHTML = ''; markPlayed(); renderAll();
-      if (mode === 2) return act2(f); startMission(1); if (mode) { state.camp.long1 = 1; checkpoint(); } };
+      if (on) return act2(f); startMission(1); };
     if (WSEED === CAMP_SEED) go(); else rebuildWorld(CAMP_SEED, go);
   }
 
   function act2(f) {
-    const c = C(), o = (ls(K_DONE) || {})[f]; Object.assign(c, { m: 4, won: 1, long1: 1, st: {}, dec: o.dec, letters: o.letters, mon: o.mon, groves: o.groves, stump: o.stump, talk: o.talk });
-    army(f, pv(DEF[f].home).id, f === 'centauro' ? { cab: 14, arq: 8 } : { lan: 16, arq: 9, cab: 4 }, T('Los que siguieron', 'Those Who Went On', 'Os que seguiram')); addRes({ oro: 400, grano: 300, madera: 200, hierro: 150, piedra: 150 }); openWorld(1);
+    const c = C(), o = (ls(K_DONE) || {})[f]; Object.assign(c, { m: 4, won: 1, st: {}, dec: o.dec, letters: o.letters, mon: o.mon, groves: o.groves, stump: o.stump, talk: o.talk });
+    army(f, pv(DEF[f].home).id, f === 'centauro' ? { cab: 14, arq: 8 } : { lan: 16, arq: 9, cab: 4 }, T('Los que siguieron', 'Those Who Went On', 'Os que seguiram')); addRes({ oro: 400, grano: 300, madera: 200, hierro: 150, piedra: 150 }); openWorld();
   }
 
   // ---------- Preparar la partida ----------
@@ -484,7 +482,7 @@ subScreen(T('Campaña larga', 'Long campaign', 'Campanha longa'), `<div class="c
   }
 
   // ---------- Reloj, fin y reintento ----------
-  // la campaña quedó ganada: se guarda la decisión para la campaña larga
+  // la campaña quedó ganada: se guarda la decisión para seguir la historia después
   function win(extra) { const c = C(), o = ls(K_DONE) || {}; o[c.ctx ? 'larga_' + state.player : c.id] = { dec: c.dec, ...extra, day: Math.floor(state.time / 24) + 1, t: Date.now() }; ls(K_DONE, o); c.won = 1; state.dirty = true; tintDirty = true; renderAll(); checkEnd(); }
   function fail(why) { C().fail = why; checkEnd(); }
   function tick() {
@@ -495,7 +493,7 @@ subScreen(T('Campaña larga', 'Long campaign', 'Campanha longa'), `<div class="c
     for (const k of Object.keys(CLUES())) { if (c.cl[k]) continue; const p = pv(k); if (!p) continue;
       if (p.owner === state.player && !p.conq && !(!c.open && (D().hush || []).includes(k))) { c.cl[k] = 1; if (k !== state.player) clueScene(k, p.mem === 'raze' ? 0 : p.mem === 'sack' ? 0.5 : 1); }
       else if (see[p.id] > state.time && !campShut(p.id)) { c.cl[k] = 1; clueScene(k, 1); } }
-    if (c.open) { if (c.long) CAMP.larga.tick(c); return; }
+    if (c.open) { CAMP.sucesos.cols(); if (c.long) CAMP.larga.tick(c); return; }
     D().tick(c.m, c.st); hud();
   }
   function campEnd() {
@@ -513,22 +511,23 @@ subScreen(T('Campaña larga', 'Long campaign', 'Campanha longa'), `<div class="c
       ov.innerHTML = `<div class="card endcard lose"><h1>${_t('Derrota')}</h1><p class="lede">${esc(state.over.why)}</p><p class="hint">${T('Misión', 'Mission', 'Missão')} ${c.m} · ${esc(D().M()[c.m].t)}</p><div class="btns"><button class="btn" id="cpRetry">${T('Reintentar la misión', 'Retry the mission', 'Tentar a missão de novo')}</button><button class="ghost" id="cpMenu">${_t('Ir al menú principal')}</button></div></div>`;
       ov.hidden = false; ov.querySelector('#cpRetry').addEventListener('click', retry); ov.querySelector('#cpMenu').addEventListener('click', toMenu); return;
     }
-    const E = D().end(c), card = x => `<article><small>${x[0]}</small><b>${esc(x[1])}</b><p>${esc(x[2])}</p></article>`;
+    const nm = esc(F[state.player].name), E = D().end(c), card = x => `<article><small>${x[0]}</small><b>${esc(x[1])}</b><p>${esc(x[2])}</p></article>`;
     ov.innerHTML = `<div class="card endcard win cpend"><h1>${_t('Victoria')}</h1><p class="lede">${esc(E.lede)}</p>
       <div class="cpres">${[...E.cards, [T('Tablero de la verdad', 'Board of truth', 'Quadro da verdade'), `${clueN()} ${T('de', 'of', 'de')} 12`, E.board]].map(card).join('')}</div>
-      ${endStatsHtml()}${E.over ? '' : c.long1 ? `<p class="cpgoon">${T('Terminó el acto 1. En el acto 2 se abre el mapa entero: junta las pistas y llena las seis sillas antes de ir a la puerta.', 'Act 1 is over. In act 2 the whole map opens: gather the clues and fill the six chairs before you go to the door.', 'Terminou o ato 1. No ato 2 abre-se o mapa inteiro: junte as pistas e encha as seis cadeiras antes de ir à porta.')}</p>` : `<p class="cpgoon">${T('Si sigues, se abre el resto del mapa y ganas al conquistar todas las capitales.', 'If you go on, the rest of the map opens and you win by conquering every capital.', 'Se continuar, abre-se o resto do mapa e você vence ao conquistar todas as capitais.')}</p>`}
-      <div class="btns">${E.over ? '' : `<button class="btn" id="cpLong">${c.long1 ? T('Seguir con el acto 2', 'Continue with act 2', 'Continuar com o ato 2') : T('Seguir con la campaña larga', 'Continue with the long campaign', 'Continuar com a campanha longa')}</button>${c.long1 ? '' : `<button class="${'ghost'}" id="cpOn">${T('Seguir jugando y conquistar todo', 'Keep playing and conquer it all', 'Continuar jogando e conquistar tudo')}</button>`}`}<button class="ghost" id="cpBd">${T('Ver el tablero', 'See the board', 'Ver o quadro')}</button><button class="ghost" id="cpMenu">${_t('Ir al menú principal')}</button></div></div>`;
+      ${endStatsHtml()}${E.over ? '' : `<p class="cpgoon">${T('Si sigues, se abre el resto del mapa: seis sillas vacías y una puerta que golpea sola.', 'If you go on, the rest of the map opens: six empty chairs and a door that knocks by itself.', 'Se continuar, abre-se o resto do mapa: seis cadeiras vazias e uma porta que bate sozinha.')}</p>`}
+      <div class="btns">${E.over ? '' : `<button class="btn" id="cpLong">${T('Seguir con ', 'Go on with ', 'Continuar com ')}${nm}</button>`}<button class="${E.over ? 'btn' : 'ghost'}" id="cpOther">${E.over ? T('Empezar con otro reino', 'Start with another realm', 'Começar com outro reino') : T('Cerrar con la victoria y empezar con otro reino', 'Take the victory and start with another realm', 'Encerrar com a vitória e começar com outro reino')}</button><button class="ghost" id="cpBd">${T('Ver el tablero', 'See the board', 'Ver o quadro')}</button><button class="ghost" id="cpMenu">${_t('Ir al menú principal')}</button></div></div>`;
     ov.hidden = false; save();
-    const on = (id, lg) => { const b = ov.querySelector(id); if (b) b.addEventListener('click', () => { SND.play('select'); ov.hidden = true; ov.innerHTML = ''; openWorld(lg); }); }; on('#cpOn'); on('#cpLong', 1);
+    const go = ov.querySelector('#cpLong'); if (go) go.addEventListener('click', () => { SND.play('select'); ov.hidden = true; ov.innerHTML = ''; openWorld(); });
+    ov.querySelector('#cpOther').addEventListener('click', () => { const was = state.player, done = ls(K_DONE) || {}, R = ROLES().filter(r => r.on && r.f !== was && !unpaid(r.f)), n = R.find(r => !done[r.f]) || R[0]; toMenu(); if (n) pick = n.f; screen(); });
     ov.querySelector('#cpBd').addEventListener('click', () => board(showCampEnd)); ov.querySelector('#cpMenu').addEventListener('click', toMenu);
   }
   function retry() { const s = ls(K_CP); SND.play('click'); if (!s || !s.camp || s.seed !== WSEED) { toMenu(); return; } const g = state.gid; state = s; state.gid = g; state.over = null; for (const a of state.armies) fixU(a.u); playing = true; selArmy = -1; selProv = -1; tintDirty = true; lastLogLen = -1; ROADV++; state.speed = startSpeed(); DISP.clear(); const ov = document.getElementById('overlay'); ov.hidden = true; ov.innerHTML = ''; camHome(); renderAll(); save(); hud(true); }
 
   // ---------- Seguir jugando: se abre el mundo entero ----------
-  function openWorld(lg) { // lg: sigue la campaña larga (acto 2)
+  function openWorld() {
     const c = C(), w = D().world(c), base = ['aldric', 'varn', 'thalyr', 'eldwen', 'khardun', 'durnhal', 'myrr', 'saltmar'], pbs = ['centauro', 'troll', 'gigante', 'hada', 'gnomo'], d = state.time / 24;
     c.open = true; delete c.ban; delete c.free; c.zone = w.zone || c.zone; c.still = w.still || []; c.rel = {}; state.over = null; state.gid = newGid();
-    state.won = ['corona', 'prestigio', 'objetivo']; // solo queda conquistar todas las capitales
+    state.won = ['corona', 'prestigio', 'objetivo']; // quedan dos caminos: la puerta y conquistar todas las capitales
     state.out = []; state.pueblos = {}; for (const p of [...pbs, 'triton', ...c.still]) state.pueblos[p] = p; syncPueblos();
     const pers = assignPers(); state.pers = state.pers || {};
     FIDS.forEach((f, i) => { if (!state.pers[f] && pers[f]) state.pers[f] = pers[f]; if (!state.factions[f]) state.factions[f] = { res: { grano: 260, madera: 220, hierro: 220, oro: 260, piedra: 160 }, alive: true, tech: {}, study: null }; if (state.timers.ai[f] == null) state.timers.ai[f] = 0.5 + i * 0.25; });
@@ -547,11 +546,10 @@ subScreen(T('Campaña larga', 'Long campaign', 'Campanha longa'), `<div class="c
     state.umb = null; state.factions.umbral.alive = true;
     for (const p of state.provs) if (free(p)) wildMen(p, 1.3);
     delete state.regs; ROADV++; VIS = null; visKey = ''; DISP.clear(); tintDirty = true; if (typeof BASE !== 'undefined') BASE.dirty = true; state.dirty = true; needFrame = true;
-    const act2 = lg ? CAMP.larga.open(c, c.dec) : null;
-    addLog(T('Se abre el resto de Valdmora. Conquista todas las capitales.', 'The rest of Valdmora opens up. Conquer every capital.', 'Abre-se o resto de Valdmora. Conquiste todas as capitais.'), 'me');
+    const act2 = CAMP.larga.open(c, c.dec);
+    addLog(T('Se abre el resto de Valdmora. Llega a la puerta o conquista todas las capitales.', 'The rest of Valdmora opens up. Reach the door or conquer every capital.', 'Abre-se o resto de Valdmora. Chegue à porta ou conquiste todas as capitais.'), 'me');
     lastLogLen = -1; cam.z = Math.max(zMin, isPhone() ? 0.25 : 0.4); const v = pv(D().home); centerOn(v.x, v.y); renderAll(); save(); state.speed = 0;
-    if (act2) return scene({ title: T('Las seis sillas', 'The Six Chairs', 'As seis cadeiras'), sub: T('Campaña larga · Acto 2', 'Long campaign · Act 2', 'Campanha longa · Ato 2'), img: 'esc-mesa-vacia', lines: [w.line, ...act2] }, () => { state.speed = startSpeed(); hud(true); renderAll(); save(); });
-    scene({ title: T('Todo Valdmora', 'All of Valdmora', 'Toda Valdmora'), sub: T('La partida sigue', 'The game goes on', 'A partida continua'), lines: [w.line, [null, T('El mapa entero está abierto. Ganas cuando todas las capitales sean tuyas. En doce provincias todavía hay algo que averiguar sobre el rey: mira el tablero.', 'The whole map is open. You win when every capital is yours. In twelve provinces there is still something to learn about the king: check the board.', 'O mapa inteiro está aberto. Você vence quando todas as capitais forem suas. Em doze províncias ainda há algo a descobrir sobre o rei: veja o quadro.')]] }, () => { state.speed = startSpeed(); hud(true); renderAll(); });
+    scene({ title: T('Las seis sillas', 'The Six Chairs', 'As seis cadeiras'), sub: T('Se abre el mapa entero', 'The Whole Map Opens', 'Abre-se o mapa inteiro'), img: 'esc-mesa-vacia', lines: [w.line, ...act2] }, () => { state.speed = startSpeed(); hud(true); renderAll(); save(); });
   }
 
   DEF.aldric = {
@@ -565,7 +563,7 @@ subScreen(T('Campaña larga', 'Long campaign', 'Campanha longa'), `<div class="c
     act: a => a === 'night' ? night() : a === 'post' ? postern() : 0,
     end: c => { const e = c.dec === 'entregar'; return { lede: `${ROLES()[0].t} · ${T('Campaña de Casa Aldric completa', 'House Aldric campaign complete', 'Campanha da Casa Aldric completa')}`, board: T('El rey salió vivo hacia el Cerrojo. ¿Dónde está?', 'The king left for the Lock alive. Where is he?', 'O rei partiu vivo para o Ferrolho. Onde ele está?'), cards: [
       [T('Tu decisión', 'Your decision', 'Sua decisão'), e ? T('Entregaste las cartas', 'You delivered the letters', 'Você entregou as cartas') : T('Guardaste las cartas', 'You kept the letters', 'Você guardou as cartas'), e ? T('Kethar es tu aliado.', 'Kethar is your ally.', 'Kethar é sua aliada.') : T('Conservas toda tu tierra.', 'You keep all your land.', 'Você mantém toda a sua terra.')],
-      [T('Cartas salvadas', 'Letters saved', 'Cartas salvas'), `${c.letters} ${T('de', 'of', 'de')} 6`, T('Quedan guardadas para la campaña larga.', 'They are kept for the long campaign.', 'Ficam guardadas para a campanha longa.')]] }; },
+      [T('Cartas salvadas', 'Letters saved', 'Cartas salvas'), `${c.letters} ${T('de', 'of', 'de')} 6`, T('Quedan guardadas para el resto de la historia.', 'They are kept for the rest of the story.', 'Ficam guardadas para o resto da história.')]] }; },
     world: () => ({ still: ['osric'], line: ['maren', T('El rey salió vivo por esa puerta y nadie fue a buscarlo. Si quiero saber por qué, voy a tener que preguntarle a cada reino.', 'The king went through that door alive and no one went to look for him. If I want to know why, I will have to ask every realm.', 'O rei passou vivo por aquela porta e ninguém foi procurá-lo. Se quero saber por quê, vou ter que perguntar a cada reino.')] }),
   };
 
@@ -589,7 +587,7 @@ subScreen(T('Campaña larga', 'Long campaign', 'Campanha longa'), `<div class="c
     if (!card) { card = document.createElement('div'); card.id = 'campCard'; card.className = 'frame'; (document.getElementById('tut') || document.body).insertAdjacentElement('afterend', card); mini = isPhone(); card.addEventListener('click', e => { const b = e.target.closest('[data-cc]'); if (!b) return; const a = b.dataset.cc; e.stopPropagation();
       if (a === 'min') { mini = !mini; SND.play('click'); hud(true); } else if (a === 'go') { SND.play('click'); focus(+b.dataset.p); if (isPhone()) { mini = true; hud(true); } } else if (a === 'board') board(); else if (C().open) CAMP.larga.act(a); else D().act(a); }); }
     const on = playing && state && state.camp && CAMPW && !state.over && !NET && (state.camp.m > 0 || state.camp.open); card.hidden = !on; if (!on) return;
-    const c = C(), s = c.st, g = goals(), next = g.find(x => !x.ok && !x.info) || g[0], ttl = c.open && c.long ? T('Campaña larga · Acto 2', 'Long campaign · Act 2', 'Campanha longa · Ato 2') : c.open ? T('Conquistar todo', 'Conquer it all', 'Conquistar tudo') : `${c.m}/4 · ${D().M()[c.m].t}`;
+    const c = C(), s = c.st, g = goals(), next = g.find(x => !x.ok && !x.info) || g[0], ttl = c.open && c.long ? T('Valdmora abierta', 'All of Valdmora', 'Valdmora aberta') : c.open ? T('Conquistar todo', 'Conquer it all', 'Conquistar tudo') : `${c.m}/4 · ${D().M()[c.m].t}`;
     const acts = c.open && !c.long ? '' : (c.open ? CAMP.larga.acts(c) : D().acts(c, s)).filter(a => !mini || a.keep).map(a => `<button class="btn" data-cc="${a.k}" ${a.dis ? 'disabled' : ''}>${a.t}</button>${a.d ? `<small class="ccd">${esc(a.d)}</small>` : ''}`).join('');
     const h = `<div class="cch"><b>${esc(ttl)}</b><button data-cc="board" title="${T('Tablero de la verdad', 'Board of truth', 'Quadro da verdade')}">${ico('scroll')}</button><button data-cc="min" aria-label="${mini ? T('Desplegar', 'Expand', 'Expandir') : T('Plegar', 'Collapse', 'Recolher')}">${mini ? '▸' : '▾'}</button></div>`
       + (mini ? `<button class="ccone${next.bad ? ' bad' : ''}" data-cc="${next.go != null ? 'go' : 'min'}" data-p="${next.go}">${esc(next.t)}</button>${acts}` : `<ul>${g.map(x => `<li class="${x.ok ? 'ok' : x.bad ? 'bad' : x.info ? 'info' : ''}">${x.go != null && !x.ok ? `<button data-cc="go" data-p="${x.go}">${esc(x.t)}</button>` : `<span>${esc(x.t)}</span>`}</li>`).join('')}</ul>${acts}`);
@@ -622,7 +620,6 @@ subScreen(T('Campaña larga', 'Long campaign', 'Campanha longa'), `<div class="c
 .cpboard .cplede{margin:0 0 12px;font-family:var(--f-body);font-style:normal;font-size:17px;line-height:1.5;max-width:70ch}.cpin .hint,.cpcard .hint{font-family:var(--f-body);font-style:normal}
 .cpboard h2{margin:0 0 8px;font-size:20px;color:var(--gold)}.cpcount{font-size:17px}.cpcount b{font-size:24px;color:var(--gold)}.cpq{margin-top:6px}
 .cpcl{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}.cpcl article{padding:12px 14px;border:1px dashed rgba(160,122,60,.4);border-radius:8px;color:var(--parch-dim)}.cpcl article.on{border:1px solid var(--gold-dim);background:rgba(0,0,0,.28);color:var(--parch)}.cpcl h3{margin:0 0 5px;font-size:16.5px}.cpcl p{margin:0 0 6px;font-size:15px;line-height:1.42}.cpcl .pr{color:var(--gold)}.cpcl .pr.no{color:#ef8f75}.cpth{display:block;width:calc(100% + 28px);margin:-12px -14px 10px;aspect-ratio:16/9;object-fit:cover;border-radius:7px 7px 0 0}
-.cplong{font-size:17px;line-height:1.5}.cplong .btns{margin-top:18px}
 #campCard{position:absolute;left:max(12px,env(safe-area-inset-left,0px));top:126px;z-index:8;width:min(318px,calc(100% - 84px));padding:9px 12px 11px;color:var(--parch);font-size:14.5px;line-height:1.38}
 .cch{display:flex;align-items:center;gap:6px}.cch b{flex:1;min-width:0;color:var(--gold);font-size:15.5px}.cch button{flex:none;width:28px;height:28px;padding:0;display:grid;place-items:center;background:none;border:0;color:var(--gold);cursor:pointer;font-size:14px}.cch .ic{width:18px;height:18px}
 #campCard ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}#campCard li{position:relative;padding-left:20px}#campCard li:before{content:'';position:absolute;left:2px;top:5px;width:9px;height:9px;border:1.5px solid var(--gold);border-radius:50%}#campCard li.ok{color:var(--parch-dim)}#campCard li.ok:before{background:#8fc36a;border-color:#8fc36a}#campCard li.info:before{display:none}#campCard li.bad,.ccone.bad{color:#f2a08a}#campCard li button,.ccone{padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:rgba(232,192,106,.45);text-underline-offset:3px}
@@ -632,7 +629,7 @@ subScreen(T('Campaña larga', 'Long campaign', 'Campanha longa'), `<div class="c
 .cpst{position:absolute;right:5px;top:5px;padding:2px 7px;border-radius:9px;background:rgba(14,10,6,.86);border:1px solid var(--gold);color:var(--gold);font-size:12px;font-weight:700}.cpst.ok{border-color:#8fc36a;color:#a9d889}
 .cpside{display:flex;flex-direction:column;gap:12px;min-height:0;max-height:calc(96vh - 110px)}#cpDet{overflow-y:auto;min-height:0}#cpDet h4{margin:12px 0 2px;font-size:14px;color:var(--gold);letter-spacing:.02em}#cpDet p{margin:0 0 6px;font-size:16px;line-height:1.48}#cpDet .cpwho{font-size:18px;font-weight:700}#cpDet .cpask{margin:12px 0;padding:10px 14px;border-left:3px solid var(--gold);background:rgba(0,0,0,.24);font-size:18px}#cpDet .hint{font-size:14px;margin-top:8px}
 .cphead{display:flex;gap:14px;align-items:center}.cphead img{width:104px;height:104px;object-fit:cover;object-position:50% 22%;border-radius:8px;border:1px solid var(--gold-dim)}.cphead small{font-size:14px;color:var(--parch-dim)}.cphead h2{margin:2px 0 0;font-size:clamp(22px,2.6vw,30px);line-height:1.12;color:var(--gold)}
-.cpres{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:100%}.cpres article{padding:12px 14px;border:1px solid var(--gold-dim);border-radius:8px;background:rgba(10,7,4,.72);text-align:left}.cpres small{color:var(--parch-dim);font-size:13.5px}.cpres b{display:block;font-size:19px;color:var(--gold)}.cpres p{margin:4px 0 0;font-size:15px}.cpgoon{font-size:16.5px;line-height:1.45}
+.cpres{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;width:100%}.cpres article{padding:12px 14px;border:1px solid var(--gold-dim);border-radius:8px;background:rgba(10,7,4,.72);text-align:left}.cpres small{color:var(--parch-dim);font-size:13.5px}.cpres b{display:block;font-size:19px;color:var(--gold)}.cpres p{margin:4px 0 0;font-size:15px}.cpgoon{font-size:16.5px;line-height:1.45}
 @media (max-width:760px),(max-height:520px){#campOv{padding:10px 10px max(12px,env(safe-area-inset-bottom,0px))}.cpin{padding:16px;gap:12px}.cpart{width:calc(100% + 32px);margin:-16px -16px 0;height:min(34vh,260px)}.pick .cpart{height:19vh}.pick .cppic{width:60px;height:70px}.pick header small{display:none}.cpch button{padding:11px 13px}.cptalk{gap:12px;align-items:flex-start;min-height:0}.cppic{width:78px;height:92px}.cpch{grid-template-columns:1fr}.cpres{grid-template-columns:1fr}.cpgrid2{display:flex;flex-direction:column}.cpfac{max-height:none;overflow:visible;grid-template-columns:repeat(3,1fr)}.cpfac .kcard{height:92px}.cpfac .kname{font-size:12px}.cpfac .kname{max-width:100%;box-sizing:border-box;white-space:normal;font-size:11px;line-height:1.1;padding:3px 4px}.cpst:not(.ok){display:none}.cpst.ok{font-size:10.5px;padding:1px 5px}.cpside{max-height:none}#cpDet{overflow:visible}.card.cpcard{max-height:none}.cpside .btns{position:sticky;bottom:0;padding:10px 0;background:linear-gradient(transparent,var(--iron-2) 30%)}#campCard{top:calc(118px + env(safe-area-inset-top,0px));font-size:14px;padding:6px 10px 8px}.cch b{font-size:14px}}
 `; document.head.appendChild(css);
 
