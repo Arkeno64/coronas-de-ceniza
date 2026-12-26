@@ -6256,6 +6256,7 @@ function optsHtml(menu) {
   return `${langPicker('cfglang')}${_t("<div id=\"profBox\"><p class=\"hint\">Cargando perfil…</p></div>\n  <h4>Sonido</h4>\n  ")}${sl('sfx', _t('Efectos'))}${sl('music', _t('Música de fondo'))}
   <div class="segbtn"><button class="ghost small${c.style === 'epica' ? ' on' : ''}${_t("\" data-mstyle=\"epica\">Música épica</button><button class=\"ghost small")}${c.style !== 'epica' ? ' on' : ''}${_t("\" data-mstyle=\"ambiental\">Música ambiental</button></div>\n  <p class=\"hint\">La banda sonora tiene cinco temas que se encadenan según el momento: <i>Los valles de Valdmora</i>, <i>El juramento de las casas</i>, <i>Sombras de Umbral</i>, <i>Lamento por el Trono de Sal</i> y <i>Amanecer de la corona</i>. En guerra suena más intensa.")}${SND.track ? `${_t(" Sonando ahora: <b>")}${esc(SND.track)}</b>.` : ''}</p>
   <label class="optrow chk"><input type="checkbox" data-snd="mute" ${c.mute ? 'checked' : ''}${_t("><span>Silenciar todo</span></label>\n  <h4>Vista del mapa</h4>\n  <div class=\"segbtn\"><button class=\"ghost small")}${!polView() ? ' on' : ''}${_t("\" data-act=\"mapstyle\" data-k=\"clasico\">Clásica</button><button class=\"ghost small")}${polView() ? ' on' : ''}${_t("\" data-act=\"mapstyle\" data-k=\"politico\">Política</button><button class=\"ghost small")}${valView() ? ' on' : ''}${_t("\" data-act=\"mapstyle\" data-k=\"valor\">Valor</button></div>\n  <p class=\"hint\">La vista política pinta cada reino con su color y apaga el terreno en grises. También con la tecla <b>V</b>.</p>\n  <h4>Partidas de un jugador</h4>\n  <label class=\"optrow chk\"><input type=\"checkbox\" data-live ")}${liveCfgOn() ? 'checked' : ''}${_t("><span>El reino sigue sin ti</span></label>\n  <p class=\"hint\">Al volver, el mundo avanzó un día por cada hora que no jugaste (hasta 3 días). ")}${playing && liveEligible() ? _t('Cambiarlo afecta a esta partida y a las nuevas.') : _t('Es la opción por defecto de las partidas nuevas.')}</p>
+  ${ANIM_DEV ? `<h4>${_t('Tropas')}</h4><label class="optrow chk"><input type="checkbox" data-mov ${animOn ? 'checked' : ''}><span>${_t('Tropas animadas al acercar el mapa')}</span></label>` : ''}
   ${menu && !playing ? '' : `${_t("<h4>Esta partida</h4>\n  <p class=\"hint\">Niebla de guerra: <b>")}${o.fog ? _t('sí') : 'no'}${_t("</b> · Mapa oculto: <b>")}${o.hidden ? _t('sí') : 'no'}</b>${o.mode && o.mode !== 'single' ? `${_t(" · Modo: <b>")}${esc(MODE_N[o.mode] || o.mode)}</b>` : ''}</p>`}`;
 }
 // "El reino sigue sin ti": activado por defecto; el jugador puede apagarlo (Configuración o Nueva partida)
@@ -9423,7 +9424,7 @@ function drawChip(a, x, y, k, sel, mine, fighting, now) {
   countPill(a, x, y + R * 1.3, R, mine); engMark(a, x - R * 1.75, y + R * 1.3, R);
 }
 // Escuadrón representativo (vista previa, Emiliano 2026-12-04): hasta 6 figuras según la composición del ejército
-const SQ_KEY = { lan: 'lan', arq: 'arq', cab: 'cab', gua: 'gua', exp: 'cab', bal: 'bal', amo: 'amo', cpe: 'cpe', cle: 'cle', tra: 'tra', gal: 'gal', nav: 'nav', bru: 'bru', lev: 'lev' };
+const SQ_KEY = { lan: 'lan', arq: 'arq', cab: 'cab', gua: 'gua', exp: 'exp', bal: 'bal', amo: 'amo', cpe: 'cpe', cle: 'cle', tra: 'tra', gal: 'gal', nav: 'nav', bru: 'bru', lev: 'lev' };
 // tamaño de las tropas de tierra según el pueblo (Emiliano 2026-12-24): gigantes más grandes, hadas y gnomos más chicos; los barcos y el estandarte no cambian
 const SQ_SIZE = { gigante: 1.25, hada: 0.8, gnomo: 0.75 };
 const SQ_IMG = {};
@@ -9445,12 +9446,24 @@ function sqOut(im) {
   g.globalAlpha = 0.8; for (let i = 0; i < 8; i++) { const t = i / 8 * 6.2832; g.drawImage(sil, Math.cos(t) * o, Math.sin(t) * o); } g.globalAlpha = 1;
   g.drawImage(im, pd, pd); cv.pd = pd; cv.iw = w; cv.ih = h; im._o = cv; return cv;
 }
+// tropas avanzadas: si el ejército tiene alguna, siempre se la ve en el escuadrón (Emiliano 2026-12-26)
+const ADV_U = ['gua', 'cpe', 'amo', 'bal', 'exp', 'cle'];
+// n figuras de tierra (hasta max): una por cada avanzada, una de la tropa común más numerosa y el resto según la cantidad
+function pickTroops(u, n, max) {
+  const ks = LANDU.filter(k => u[k] >= 0.5 && SQ_KEY[k]); if (!ks.length) return [];
+  const adv = ks.filter(k => ADV_U.includes(k)).sort((a, b) => u[b] - u[a]).slice(0, max), com = ks.filter(k => !ADV_U.includes(k)).sort((a, b) => u[b] - u[a]), q = {};
+  n = Math.min(max, Math.max(n, adv.length + (com.length ? 1 : 0)));
+  const add = k => { q[k] = (q[k] || 0) + 1; n--; };
+  adv.forEach(add); if (com.length && n > 0) add(com[0]);
+  while (n > 0) add(ks.reduce((a, b) => u[b] / ((q[b] || 0) + 1) > u[a] / ((q[a] || 0) + 1) ? b : a));
+  return ks.filter(k => q[k]).sort((a, b) => u[b] - u[a]).flatMap(k => Array(q[k]).fill(k));
+}
 function squadSlots(u) {
   const ks = Object.keys(u).filter(k => u[k] >= 0.5 && SQ_KEY[k]), tot = ks.reduce((s, k) => s + u[k], 0); if (!tot) return [];
   const land = ks.filter(k => !isShip(k)), ships = ks.filter(isShip);
   const n = Math.max(2, Math.min(3, Math.round(Math.sqrt(tot)))), out = [];
   const share = (list, m) => { if (!list.length || m <= 0) return; const t = list.reduce((s, k) => s + u[k], 0), q = list.map(k => [k, u[k] / t * m]); q.forEach(e => { const c = Math.max(1, Math.floor(e[1])); e[2] = c; }); let sum = q.reduce((s, e) => s + e[2], 0); q.sort((x, y) => (y[1] - y[2]) - (x[1] - x[2])); while (sum > m) { const e = q.slice().reverse().find(e => e[2] > 1) || q[q.length - 1]; e[2]--; sum--; } let i = 0; while (sum < m) { q[i % q.length][2]++; sum++; i++; } q.sort((x, y) => u[y[0]] - u[x[0]]); for (const [k, , c] of q) for (let j = 0; j < c; j++) out.push(k); };
-  if (ships.length && land.length) { const ns = Math.max(1, Math.min(2, Math.round(n * 0.5))); share(ships, ns); share(land, n - ns); } else share(ships.length ? ships : land, n);
+  if (ships.length && land.length) { const ns = Math.max(1, Math.min(2, Math.round(n * 0.5))); share(ships, ns); out.push(...pickTroops(u, n - ns, 5)); } else if (ships.length) share(ships, n); else out.push(...pickTroops(u, n, 5));
   return out;
 }
 // peana: anillo con el color del reino; borde dorado si es tuyo, rojo si está en guerra contigo
@@ -9559,8 +9572,7 @@ function drawFormation(a, x, y, k, sel, mine, fighting, now) {
   const d = DISP.get(a.id) || { face: 1, faceS: 1, moving: false, walk: 0 }, c = ctx;
   const fs = 25 * Math.pow(k, 0.45) / k * armyScale(a), tot = Math.max(0.01, landN(a.u));
   const nf = NEWART ? Math.max(1, Math.min(4, Math.round(Math.sqrt(tot)))) : Math.max(1, Math.min(12, Math.round(tot / 2)));
-  let types = [];
-  LANDU.forEach(t => { const n = Math.round(nf * a.u[t] / tot); for (let i = 0; i < n; i++) types.push(t); });
+  let types = pickTroops(a.u, nf, NEWART ? 7 : 12);
   if (!types.length) types.push(dominant(a.u));
   types = types.slice(0, 12).sort((p, q) => 'cla'.indexOf(p[0]) - 'cla'.indexOf(q[0]));
   const face = d.face, fsx = d.faceS === undefined ? face : d.faceS;
@@ -9599,12 +9611,13 @@ function drawFormation(a, x, y, k, sel, mine, fighting, now) {
     const t = types[i]; let [px, py] = pos[i];
     let ph = 0, atk = 0, lift = 0;
     if (d.moving) { const sp = t === 'cab' ? 1.3 : 1; ph = Math.sin(d.walk * sp + i * 1.9); lift = Math.abs(ph) * fs * (t === 'cab' ? 0.08 : 0.05); }
+    else if (foe && animOf(a.f, t)) { /* ataca con su propia animación */ }
     else if (foe) { const cyc = (now * (1.6 + (i % 3) * 0.2) + i * 0.37) % 1; const lunge = cyc < 0.3 ? cyc / 0.3 : Math.max(0, 1 - (cyc - 0.3) / 0.5); px += fx0 * lunge * fs * 0.35; py += fy0 * lunge * fs * 0.2; atk = lunge; ph = Math.sin(now * 9 + i) * 0.4; }
     else { lift = Math.max(0, Math.sin(now * 1.7 + i * 2.1)) * fs * 0.012; }
     if (SWIM) lift = Math.sin(now * 1.8 + i * 1.7) * fs * 0.035; // flotan con las olas
     const fc = foe ? (fx0 >= 0 ? 1 : -1) : fsx;
     const s = pop < 1 ? fs * Math.min(1, pop * 1.4 - i * 0.04) : fs;
-    if (s > 0) figure(c, t, px, py - lift, s, a.f, fc, ph, atk);
+    if (s > 0 && !figAnim(c, t, px, py, s, a.f, fc, d.moving ? 'c' : 'a', d.moving ? d.walk / 6.2832 + i * 0.27 : foe && state.speed > 0 ? now + i * 0.53 : -1)) figure(c, t, px, py - lift, s, a.f, fc, ph, atk);
   }
   countPill(a, x, maxY + fs * 0.62, fs * 0.62, mine); engMark(a, x - fs * 1.1, maxY + fs * 0.62, fs * 0.62);
 }
@@ -9690,6 +9703,28 @@ function figSprite(t, f, ph, atk) {
   const g = c.getContext('2d'); g.setTransform(FPX, 0, 0, FPX, 13 * FPX, 19 * FPX);
   figArt(g, t, f, fr / 3 - 1, aq / 2); FIG_CACHE.set(key, c); if (LOWMEM) capCache(FIG_CACHE, 300); return c;
 }
+// Tropas animadas (Emiliano 2026-12-26): solo en computadora y con el mapa cerca; en celulares siguen como siempre.
+// Cada hoja tiene los cuadros de caminar (c) y atacar (a), ya con contorno; se baja recién cuando esa tropa aparece en pantalla.
+// c/a: [y en la hoja, cuadros, columnas, ancho, alto, x de los pies, y de los pies, segundos]. Se generan con Rigby2D.
+const TROPANIM = {"aldric-lan":{"f":"aldric-lan-692c815d.webp","c":[0,12,12,93,159,40.8,151.3,1],"a":[159,16,7,181,156,57.2,148.0,1.3]},"aldric-arq":{"f":"aldric-arq-919f49d0.webp","c":[0,12,12,101,162,44.8,153.5,1],"a":[162,19,9,142,170,45.8,161.5,1.6]},"aldric-bal":{"f":"aldric-bal-50df71a3.webp","c":[0,12,10,131,165,58.5,155.8,1],"a":[330,22,11,124,165,49.0,156.2,1.8]},"aldric-gua":{"f":"aldric-gua-b4bafb57.webp","c":[0,12,8,167,169,72.0,161.0,1],"a":[338,17,7,198,203,69.5,195.5,1.4]},"aldric-cle":{"f":"aldric-cle-1fe7d91b.webp","c":[0,12,12,107,143,39.0,134.2,1],"a":[143,19,12,115,158,38.5,149.8,1.6]}};
+const ANIM_DEV = !LOWMEM, ANIM_OFF = 'vm_mov_off', ANIM_IMG = {};
+let animOn = true; try { animOn = localStorage.getItem(ANIM_OFF) !== '1'; } catch (e) { }
+function animOf(f, t) {
+  if (!ANIM_DEV || !animOn || SWIM || (GALA_U.includes(SQ_KEY[t]) && (facGala(f) || galaOn(f)))) return null;
+  const m = TROPANIM[AF(f) + '-' + SQ_KEY[t]]; if (!m) return null;
+  let im = ANIM_IMG[m.f]; if (!im) { im = ANIM_IMG[m.f] = new Image(); im.src = 'img/tropas/' + m.f; im.decode().then(() => { im.ok = true; needFrame = true; }).catch(() => { }); } // mientras baja, se ve la tropa quieta
+  return im.ok ? m : null;
+}
+// t: vueltas de la caminata, o segundos del ataque; negativo = en guardia (primer cuadro del ataque)
+function figAnim(c, k, x, y, s, f, face, mv, t) {
+  const m = animOf(f, k); if (!m) return false;
+  const [y0, n, cols, w, h, ax, ay, dur] = m[mv], i = t < 0 ? 0 : Math.floor(t / dur * n) % n, sc = s * 1.5 / 160;
+  c.save(); c.translate(x, y + s * 0.38); c.scale(face * sc, sc); c.drawImage(ANIM_IMG[m.f], i % cols * w, y0 + Math.floor(i / cols) * h, w, h, -ax, -ay, w, h); c.restore(); return true;
+}
+document.addEventListener('change', e => {
+  const t = e.target; if (!t || !t.matches || !t.matches('input[data-mov]')) return;
+  animOn = t.checked; needFrame = true; try { if (animOn) localStorage.removeItem(ANIM_OFF); else localStorage.setItem(ANIM_OFF, '1'); } catch (er) { }
+});
 function figure(c, t, x, y, s, f, face, ph, atk = 0) {
   const im = window.SQUADIMG && SQ_KEY[t] ? sqImg(f, SQ_KEY[t]) : null;
   if (im) { const H = s * ((SQ_KEY[t] === 'cab' || SQ_KEY[t] === 'cpe') ? 1.75 : 1.5); c.save(); c.translate(x + atk * face * s * 0.15, y + s * 0.38); c.scale(face, 1); c.rotate(ph * 0.04); sqBlit(c, SWIM ? sqSwim(im) : im, 0, 0, H); c.restore(); return; }
