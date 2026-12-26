@@ -6335,10 +6335,10 @@ let DPR = Math.max(1, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(6e6 / 
 const DPR_FULL = DPR;
 // Modo liviano (Emiliano 2026-12-26: Chrome lentísimo y Safari bien en la misma Mac). Si el navegador dibuja sin placa de video, o si
 // los cuadros tardan demasiado durante unos segundos, el mapa baja de resolución y las tropas quedan quietas. Dura hasta recargar la página.
-let LIGHT = false, slowT = 0, paintMs = 0;
+let LIGHT = false, slowT = 0;
 function lightOn(why) {
   if (LIGHT) return; LIGHT = true; DPR = 1;
-  resize(); TT.clear(); TT_KEY = ''; BASE.key = ''; BASE.dirty = true; needFrame = true;
+  resize(); TT.clear(); TT_KEY = ''; BASE.dirty = true; needFrame = true;
   if (window.METR) METR.ev('liviano', { why });
   toast(why === 'soft' ? _t('Tu navegador está dibujando sin la placa de video y por eso el juego va lento. Bajamos el detalle del mapa. Para solucionarlo, activa la aceleración gráfica en la configuración del navegador y reinícialo.') : _t('El juego iba lento en este equipo: bajamos el detalle del mapa para que responda mejor.'), '', false, 12000);
 }
@@ -6359,8 +6359,6 @@ function slowWatch(gap, want) {
   slowT = gap > 110 ? slowT + gap : Math.max(0, slowT - gap * 2);
   if (slowT > 4000) lightOn('lento');
 }
-// tiempo por cuadro para dibujar baldosas nuevas: si repintar el fondo es caro, conviene hacer varias por repintada (salvo mientras se mueve el mapa)
-const tileMs = ms => performance.now() - lastInput < 400 ? ms : Math.max(ms, Math.min(150, paintMs * 0.5));
 let viewW = 800, viewH = 560, zMin = 0.8;
 const cam = { x: 0, y: 0, z: 1, init: false };
 let tintCv, tintCtx, tintImg, baseImg, ashImg = null, snowImg = null, ASHF = null, borderMask, ICONS = [], RIVERS = [];
@@ -6710,13 +6708,12 @@ function seaPos(from, to, prog) {
 function drawRoads(k, vx0, vy0, vx1, vy1) {
   if (k < 0.7 || typeof ROADTEX === 'undefined') return;
   if (!ROADIM) { ROADIM = new Image(); ROADIM.src = ROADTEX; }
-  ROADS.vis = null; const vis = buildRoads().filter(r => !(r.x1 < vx0 || r.x0 > vx1 || r.y1 < vy0 || r.y0 > vy1) && r.ids.every(id => known(id))); if (!vis.length) return;
+  const vis = buildRoads().filter(r => !(r.x1 < vx0 || r.x0 > vx1 || r.y1 < vy0 || r.y0 > vy1) && r.ids.every(id => known(id))); if (!vis.length) return;
   const c = ctx, w = Math.max(2.2, 4.6 / Math.sqrt(k)); c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
   c.lineWidth = w * 1.35; c.strokeStyle = 'rgba(84,66,44,0.28)'; for (const r of vis) c.stroke(r.path);
   c.lineWidth = w; c.strokeStyle = 'rgba(182,164,130,0.75)'; for (const r of vis) c.stroke(r.path); c.globalAlpha = 0.45;
   if (ROADIM.complete && ROADIM.naturalWidth) { const pat = c.createPattern(ROADIM, 'repeat'), sc = 26 / ROADIM.width; pat.setTransform(new DOMMatrix([sc, 0, 0, sc, 0, 0])); c.strokeStyle = pat; c.lineWidth = w; for (const r of vis) c.stroke(r.path); }
   c.globalAlpha = 1;
-  ROADS.vis = k >= 1.5 ? vis : null;
   c.restore();
 }
 // viajeros en los caminos (provisorios hasta tener los sprites de Emiliano): pocos, cada tanto
@@ -6752,7 +6749,6 @@ function roadFolk(c, vis, k) {
 const FRONT_WALLS = true, FW_MINK = 0.75, FW_H = 3.2, FW_T = 1.5, FW_TOWER = 16;
 let FW_MODE = 'una'; // 'una': un solo muro sobre la frontera (del reino del jugador, si no del reino más chico); 'doble': cada reino el suyo
 const FW_STY = new Map();
-let FW_ZOOM = false, FW_T0 = 0; // mientras se hace zoom van las líneas de siempre; al soltar se levantan los muros
 function realmWallStyle(f) {
   if (FW_STY.has(f)) return FW_STY.get(f);
   const cap = state.provs.find(p => p.capital && artOwner(p) === f) || state.provs.find(p => p.owner === f && (p.capital || p.city)) || state.provs.find(p => p.owner === f);
@@ -6831,9 +6827,8 @@ function drawBorders(k, vx0, vy0, vx1, vy1) {
   c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
   if (ILU) { c.setLineDash([0.01, 3.6 / Math.sqrt(k)]); c.lineWidth = Math.max(0.8, 1.6 / Math.sqrt(k)); c.strokeStyle = 'rgba(246,238,220,0.85)'; for (const e of inner) c.stroke(e.path); c.setLineDash([]); }
   else { c.setLineDash([3.2 / Math.sqrt(k), 2.6 / Math.sqrt(k)]); c.lineWidth = Math.max(0.5, 1.15 / Math.sqrt(k)); c.strokeStyle = 'rgba(58,40,22,0.55)'; for (const e of inner) c.stroke(e.path); c.setLineDash([]); }
-  if (FRONT_WALLS && FW_ZOOM && k >= FW_MINK && wallE.length) { clearTimeout(FW_T0); FW_T0 = setTimeout(() => { BASE.dirty = true; needFrame = true; }, 160); }
   // murallas por provincia (Emiliano 2026-12-09: «por provincia, como antes»): solo en los bordes de provincias amuralladas, con el muro de las ciudades
-  if (FRONT_WALLS && !FW_ZOOM && k >= FW_MINK) realmWalls(c, wallE, k); else if (FRONT_WALLS && FW_ZOOM && k >= FW_MINK) realm.push(...wallE.filter(e => own[e.a] !== own[e.b]));
+  if (FRONT_WALLS && k >= FW_MINK) realmWalls(c, wallE, k);
   if (ILU) { c.setLineDash([0.01, 5 / Math.sqrt(k)]); c.lineWidth = Math.max(1.4, 3.4 / Math.sqrt(k)); c.strokeStyle = 'rgba(32,20,10,0.9)'; for (const e of realm) c.stroke(e.path); c.setLineDash([]); }
   else { c.lineWidth = Math.max(0.9, 3.2 / Math.sqrt(k)); c.strokeStyle = 'rgba(244,234,208,0.5)'; for (const e of realm) c.stroke(e.path);
   c.lineWidth = Math.max(0.6, 1.9 / Math.sqrt(k)); c.strokeStyle = 'rgba(46,30,16,0.9)'; for (const e of realm) c.stroke(e.path); }
@@ -6914,7 +6909,7 @@ function* buildArt0() {
   // el detalle lejano se hornea en el fondo; de cerca se dibuja en vectorial encima
   // si las láminas todavía no bajaron, se vuelve a hornear cuando estén (baseLayer)
   const bake = function* () { let n = 0; const flush = () => { if (!(++n & 255)) o.getImageData(0, 0, 1, 1); return !(n & 31); }; // leer un punto obliga a pintar lo pendiente; si no, todo cae junto al final
-  const oc = document.createElement('canvas'); oc.width = GW; oc.height = GH; const o = oc.getContext('2d');
+  const oc = document.createElement('canvas'); oc.width = GW; oc.height = GH; const o = oc.getContext('2d', { willReadFrequently: true }); // sin placa de video a propósito: en Chrome cada lectura de un lienzo de la placa tardaba 19 ms, 12 s por mundo
   o.setTransform(1, 0, 0, 1, 0, 0); o.putImageData(new ImageData(new Uint8ClampedArray(ground0), GW, GH), 0, 0); o.setTransform(RS, 0, 0, RS, 0, 0);
   for (const ic of ICONS) if (ic.lod === 0) { if (flush()) yield; drawIcon(o, ic, 0.9, 1); }
   for (const t of TERR) if (t.lod <= 1) { if (flush()) yield; drawTerr(o, t); }
@@ -7025,7 +7020,7 @@ function rivPiece(P0, wd0, at0, a, b, mA, mB) {
 let RIVTEX = null;
 function rivTex() {
   if (!RIVTEX) { const im = new Image(); RIVTEX = { im, cv: null }; im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 512, 512);
-    g.globalCompositeOperation = 'soft-light'; g.fillStyle = 'rgba(96,120,120,0.35)'; g.fillRect(0, 0, 512, 512); g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(112,138,134,0.3)'; g.fillRect(0, 0, 512, 512); RIVTEX.cv = c; BASE.key = ''; needFrame = true; }; im.src = 'img/agua_rio.webp'; }
+    g.globalCompositeOperation = 'soft-light'; g.fillStyle = 'rgba(96,120,120,0.35)'; g.fillRect(0, 0, 512, 512); g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(112,138,134,0.3)'; g.fillRect(0, 0, 512, 512); RIVTEX.cv = c; BASE.dirty = true; needFrame = true; }; im.src = 'img/agua_rio.webp'; }
   return RIVTEX.cv;
 }
 let RIVCV = null, RIVM = null;
@@ -7560,11 +7555,11 @@ function groundLayer(k, vx0, vy0, vx1, vy1) {
   // en celulares, de lejos, una tercera resolución más gruesa: el mundo entero a 1.5 eran 300 MB
   const lv = DPR * k > 2.6 ? 1 : LOWMEM && DPR * k < 0.8 ? 2 : 0, ZB = [1.5, 4, 0.6], olv = lv ? 0 : 1, ids = GEO.ids, t0 = performance.now(), PX = 512, aq = ashQ(); let nb = 0; // al menos una baldosa nueva por cuadro: si dibujar las ya hechas tarda más que el presupuesto, el suelo quedaba incompleto y el mapa pedía 60 cuadros por segundo para siempre
   const tileAt = (L, tx, ty, make) => { const Mp = GROUND.L[L], id = tx + ',' + ty; let t = Mp.get(id), old = null; if (t && ashStale(t, aq)) { old = t; t = null; } // ceniza nueva o que se va: se rehace, mientras tanto sirve la vieja
-    if (t) { Mp.delete(id); Mp.set(id, t); return t; } if (!make || (nb > 0 && performance.now() - t0 > tileMs(8))) { if (old) needFrame = true; return old; } nb++; t = buildGround(ZB[L], tx, ty, aq); Mp.delete(id); Mp.set(id, t); dropCv(old); capCache(Mp, gcap); return t; };
+    if (t) { Mp.delete(id); Mp.set(id, t); return t; } if (!make || (nb > 0 && performance.now() - t0 > 8)) { if (old) needFrame = true; return old; } nb++; t = buildGround(ZB[L], tx, ty, aq); Mp.delete(id); Mp.set(id, t); dropCv(old); capCache(Mp, gcap); return t; };
   const zb = ZB[lv], TS = PX / zb, oz = ZB[olv], OTS = PX / oz;
   const tx0 = Math.floor(vx0 / TS), tx1 = Math.floor(vx1 / TS), ty0 = Math.floor(vy0 / TS), ty1 = Math.floor(vy1 / TS);
   // la caché tiene que poder guardar todas las baldosas del fondo: si era más chica, en pantallas grandes se borraban y rehacían en cada cuadro sin parar
-  const gcap = LOWMEM ? Math.ceil((tx1 - tx0 + 1) * (ty1 - ty0 + 1) * 1.15) + 2 : Math.max(70, Math.ceil((tx1 - tx0 + 3) * (ty1 - ty0 + 3) * 1.3));
+  const nv = baseTiles(TS, tx1 - tx0, ty1 - ty0), gcap = LOWMEM ? Math.ceil(nv * 1.15) + 2 : Math.max(70, Math.ceil(nv * 1.6));
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     if (tx < 0 || ty < 0 || tx * TS > W || ty * TS > H) continue;
     const t = tileAt(lv, tx, ty, true);
@@ -7574,9 +7569,7 @@ function groundLayer(k, vx0, vy0, vx1, vy1) {
     for (let oy = Math.floor(y0 / OTS); oy <= Math.floor((y0 + TS) / OTS); oy++) for (let ox = Math.floor(x0 / OTS); ox <= Math.floor((x0 + TS) / OTS); ox++) { const o = tileAt(olv, ox, oy, false); if (o) ctx.drawImage(o, ox * OTS, oy * OTS, OTS, OTS); }
     ctx.restore();
   }
-  // precarga la resolución gruesa alrededor de la vista
-  if (LOWMEM) { if (!needFrame) GROUND.L.forEach((M, i) => { if (i !== lv) capCache(M, i === 0 ? 8 : 0); }); return; } // sin precarga: con la vista completa se sueltan las otras resoluciones
-  if (performance.now() - t0 < 4) { const T0 = PX / ZB[0]; for (let ty = Math.floor(vy0 / T0) - 1; ty <= Math.floor(vy1 / T0) + 1; ty++) for (let tx = Math.floor(vx0 / T0) - 1; tx <= Math.floor(vx1 / T0) + 1; tx++) if (tx >= 0 && ty >= 0 && tx * T0 <= W && ty * T0 <= H) tileAt(0, tx, ty, true); }
+  if (LOWMEM && !needFrame) GROUND.L.forEach((M, i) => { if (i !== lv) capCache(M, i === 0 ? 8 : 0); }); // con la vista completa se sueltan las otras resoluciones
 }
 // la textura se achica en pasos de a la mitad hasta el tamaño exacto en pantalla (sin esto el patrón se ve granulado)
 function groundScaled(k, im, px) { const key = k + '|' + px; GROUND.S = GROUND.S || new Map(); let c = GROUND.S.get(key); if (c) return c;
@@ -7644,12 +7637,12 @@ function terrLayer(k, vx0, vy0, vx1, vy1, lod, tl, isc, lw) {
   const t0 = performance.now(), aq = ashQ(); let budget = true, nb = 0;
   const PX = zb >= 2.4 ? 256 : 512, TS = PX / zb, kk = zb / DPR, lw2 = Math.max(0.35, 1.05 / kk), isc2 = kk > 1.4 ? Math.pow(1.4 / kk, 0.35) : 1;
   const tx0 = Math.floor(vx0 / TS), tx1 = Math.floor(vx1 / TS), ty0 = Math.floor(vy0 / TS), ty1 = Math.floor(vy1 / TS);
-  const tcap = Math.max(LOWMEM ? 0 : PX === 256 ? 220 : 70, Math.ceil((tx1 - tx0 + 1) * (ty1 - ty0 + 1) * 1.3)); // ídem: nunca menos que las baldosas visibles
+  const tcap = Math.max(LOWMEM ? 0 : PX === 256 ? 220 : 70, Math.ceil(baseTiles(TS, tx1 - tx0, ty1 - ty0) * 1.3)); // ídem: nunca menos que las baldosas visibles
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     if (tx < 0 || ty < 0 || tx * TS > W || ty * TS > H) continue;
     const id = tx + ',' + ty; let t = TT.get(id), old = null;
     if (t && ashStale(t, aq)) { old = t; t = null; } // la ceniza cambió en alguna provincia de la baldosa: se rehace, y mientras tanto se ve la anterior
-    if (!t && budget && nb > 0 && performance.now() - t0 > tileMs(10)) budget = false; // como mucho ~10 ms de baldosas nuevas por cuadro
+    if (!t && budget && nb > 0 && performance.now() - t0 > 10) budget = false; // como mucho ~10 ms de baldosas nuevas por cuadro
     if (!t && !budget) { needFrame = true; if (old) ctx.drawImage(old, tx * TS, ty * TS, TS, TS); continue; }
     if (!t) {
       nb++; t = document.createElement('canvas'); t.width = t.height = PX; const g = t.getContext('2d');
@@ -8842,31 +8835,93 @@ function capRibbon(c, p, x, y, fz) {
   label(c, p.name, x, y + fz * 0.04, fz, '$px "IM Fell English SC", Georgia, serif', 0, '', '#f6e8c4');
 }
 // ---------- fondo estático en caché ----------
-const BASE = { cv: null, g: null, key: '', k: 0, x0: 0, y0: 0, t: 0, dirty: true };
+// Se pinta por celdas, unas pocas por cuadro (2026-12-26): repintarlo entero de una vez frenaba Chrome medio segundo en una pantalla grande.
+// Mientras falta algo se ve lo último pintado, estirado al zoom nuevo, y debajo el color del mapa.
+// ver: versión del contenido; cell[i]: versión con la que se pintó la celda i (0 = vacía); at[i]: cuándo; old: el fondo del zoom anterior
+const BASE = { cv: null, g: null, s: 0, x0: 0, y0: 0, nx: 0, ny: 0, ver: 2, cell: null, at: null, left: 0, seen: false, key: '', t: 0, dirty: true, lastS: 0, sAt: 0, old: null };
+const CELL = LOWMEM ? 384 : 512, CELLCV = [];
 let tintVer = 0;
 let FARBAKE = null;
 const artReady = () => { for (const n in MTNIM) if (!MTNIM[n].naturalWidth) return false; return true; };
+// cuántas baldosas de lado TS (unidades de mapa) entran en todo el fondo; nx, ny: las de la zona que se está pintando
+function baseTiles(TS, nx, ny) {
+  const B = BASE, w = B.s ? B.nx * CELL / B.s / TS : 0, h = B.s ? B.ny * CELL / B.s / TS : 0;
+  return Math.max((nx + 1) * (ny + 1), Math.ceil(w + 1) * Math.ceil(h + 1));
+}
+const newCv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 function baseLayer(k, s, lw, lod, isc, pol) {
   if (FARBAKE && !artLate && artReady()) { const f = FARBAKE; FARBAKE = null; f(); }
-  const now = performance.now(), cw = cv.width, ch = cv.height;
-  const key = [k, VIEW.style, typeof FW_MODE === 'undefined' ? '' : FW_MODE, selProv, tintVer, BORD.length, ROADS.sig, visKey, cw, ch, GROUND.key, SHARED_KEY, czLeft, wtLeft].join('|');
-  const B = BASE; if (WRAP && B.cv) B.x0 += W * Math.round((cam.x - B.x0) / W); // la vista dio la vuelta: el fondo ya pintado sirve igual
-  const fits = B.cv && B.k === k && cam.x >= B.x0 && cam.y >= B.y0 && (cam.x - B.x0) * s + cw <= B.cv.width + 0.5 && (cam.y - B.y0) * s + ch <= B.cv.height + 0.5;
-  if (fits && !B.dirty && B.key === key && now - B.t < 10000) return;
-  // con el zoom quieto se pinta un margen alrededor para que arrastrar el mapa no obligue a repintar en cada cuadro; mientras se hace zoom, solo lo visible
-  const M = B.k === k || !B.cv ? Math.round(Math.min(cw, ch) * 0.3) : 0, bw = cw + 2 * M, bh = ch + 2 * M;
-  FW_ZOOM = M === 0;
-  if (!B.cv || B.cv.width < bw || B.cv.height < bh || B.cv.width > bw * 1.6 || B.cv.height > bh * 1.6) { dropCv(B.cv); B.cv = document.createElement('canvas'); B.cv.width = bw; B.cv.height = bh; B.g = B.cv.getContext('2d'); }
-  const x0 = cam.x - M / s, y0 = cam.y - M / s, W2 = B.cv.width, H2 = B.cv.height;
-  B.k = k; B.x0 = x0; B.y0 = y0; B.t = now; B.key = key;
-  const nf = needFrame; needFrame = false;
-  ctx = B.g;
+  const B = BASE, now = performance.now(), cw = cv.width, ch = cv.height, M = Math.round(Math.min(cw, ch) * 0.3); // margen alrededor de la vista
+  const nx = Math.ceil((cw + 2 * M) / CELL) + 1, ny = Math.ceil((ch + 2 * M) / CELL) + 1;
+  const key = [VIEW.style, typeof FW_MODE === 'undefined' ? '' : FW_MODE, selProv, tintVer, BORD.length, ROADS.sig, visKey, GROUND.key, SHARED_KEY, czLeft, wtLeft].join('|');
+  if (WRAP && B.cv) B.x0 += W * Math.round((cam.x - B.x0) / W); // la vista dio la vuelta: el fondo ya pintado sirve igual
+  if (B.lastS !== s) { B.lastS = s; B.sAt = now; }
+  if (!B.cv || B.nx !== nx || B.ny !== ny || B.seed !== WSEED) { // primera vez, ventana de otro tamaño u otro mundo
+    dropCv(B.cv); if (B.old) dropCv(B.old.cv); B.old = null; B.cv = newCv(nx * CELL, ny * CELL); B.g = B.cv.getContext('2d'); B.nx = nx; B.ny = ny; B.seed = WSEED; B.s = 0;
+  }
+  if (B.s !== s) {
+    // con el zoom en movimiento se estira lo pintado; se repinta al soltar, o si ya quedó demasiado estirado
+    const q = B.s ? s / B.s : 0;
+    if (q > 0.55 && q < 1.8 && now - B.sAt < 90) { needFrame = true; return; }
+    if (B.s && B.seen) { const o = B.old || { cv: newCv(nx * CELL, ny * CELL) }, c = B.cv; B.cv = o.cv; B.g = B.cv.getContext('2d'); B.old = { cv: c, s: B.s, x0: B.x0, y0: B.y0 }; }
+    B.s = s; B.x0 = cam.x - M / s; B.y0 = cam.y - M / s; B.cell = new Uint32Array(nx * ny); B.at = new Float64Array(nx * ny); B.seen = false; B.t = now;
+    B.g.setTransform(1, 0, 0, 1, 0, 0); B.g.clearRect(0, 0, B.cv.width, B.cv.height);
+  } else {
+    // la vista se acerca al borde de lo pintado: se corre el fondo un número entero de celdas y se conserva lo que sirve
+    const e = M * 0.35, l = (cam.x - B.x0) * s, t = (cam.y - B.y0) * s;
+    const dx = l < e || l + cw > nx * CELL - e ? Math.floor((l - M) / CELL) : 0, dy = t < e || t + ch > ny * CELL - e ? Math.floor((t - M) / CELL) : 0;
+    if (dx || dy) {
+      B.g.setTransform(1, 0, 0, 1, 0, 0); B.g.globalCompositeOperation = 'copy'; B.g.drawImage(B.cv, -dx * CELL, -dy * CELL); B.g.globalCompositeOperation = 'source-over';
+      const c = new Uint32Array(nx * ny), at = new Float64Array(nx * ny);
+      for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const X = x + dx, Y = y + dy; if (X >= 0 && X < nx && Y >= 0 && Y < ny) { c[y * nx + x] = B.cell[Y * nx + X]; at[y * nx + x] = B.at[Y * nx + X]; } }
+      B.cell = c; B.at = at; B.x0 += dx * CELL / s; B.y0 += dy * CELL / s;
+    }
+  }
+  if (B.key !== key || B.dirty || now - B.t > 10000) { B.key = key; B.dirty = false; B.t = now; B.ver++; }
+  // primero lo que se ve (las vacías, y después las que hace más que no se pintan), del centro hacia afuera; el margen, al final
+  const l = (cam.x - B.x0) * s, t = (cam.y - B.y0) * s, todo = []; let holes = 0;
+  for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+    const i = y * nx + x; if (B.cell[i] === B.ver) continue;
+    const X = x * CELL - l, Y = y * CELL - t, vis = X < cw && X + CELL > 0 && Y < ch && Y + CELL > 0; if (vis && !B.cell[i]) holes++;
+    todo.push({ i, x, y, p: (vis ? 0 : 1e12) + (B.cell[i] ? 1e9 + B.at[i] : 0) * 10 + Math.hypot(X + CELL / 2 - cw / 2, Y + CELL / 2 - ch / 2) / 1e4 });
+  }
+  if (todo.length) {
+    todo.sort((a, b) => a.p - b.p); const nf = needFrame, ms = now - lastInput < 250 ? 8 : 14; let part = false;
+    for (const c of todo) {
+      needFrame = false; paintCell(c.x, c.y, k, s, lw, lod, isc, pol);
+      if (!B.cell[c.i]) { const X = c.x * CELL - l, Y = c.y * CELL - t; if (X < cw && X + CELL > 0 && Y < ch && Y + CELL > 0) holes--; }
+      B.at[c.i] = now; if (needFrame) { part = true; B.cell[c.i] = B.cell[c.i] || 1; } else { B.cell[c.i] = B.ver; B.left = 0; }
+      if (performance.now() - now > ms) break;
+    }
+    needFrame = nf; B.left = part ? 1 : 0; for (const c of todo) if (B.cell[c.i] !== B.ver) B.left++;
+    if (B.left) needFrame = true;
+  } else B.left = 0;
+  B.seen = holes === 0; if (B.seen && LOWMEM && B.old) { dropCv(B.old.cv); B.old = null; }
+}
+// una celda del fondo: se pinta en un lienzo chico y se copia. Cerca de una boca de río lleva un borde de más, porque el río toma el color del agua de enfrente
+function paintCell(cx, cy, k, s, lw, lod, isc, pol) {
+  const B = BASE, x = B.x0 + cx * CELL / s, y = B.y0 + cy * CELL / s, D = CELL / s, R = 75;
+  const boca = ILU && RIVPOLY && wrapOffs(x - R, x + D + R).some(o => RIVPOLY.some(r => r.mouths.some(m => m.x + o > x - R && m.x + o < x + D + R && m.y > y - R && m.y < y + D + R)));
+  const pad = boca ? Math.ceil(52 * s) : 0, n = CELL + 2 * pad, id = boca ? 1 : 0; let c = CELLCV[id]; if (!c || c.width !== n) { dropCv(c); c = CELLCV[id] = newCv(n, n); }
+  const x0 = x - pad / s, y0 = y - pad / s; ctx = c.getContext('2d');
   try {
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = ILU ? '#3e6d70' : '#a3b8ad'; ctx.fillRect(0, 0, W2, H2);
-    if (!WRAP) paintBase(x0, y0, s, k, W2, H2, lw, lod, isc, pol);
-    else for (const o of wrapOffs(x0, x0 + W2 / s)) { ctx.save(); ctx.setTransform(s, 0, 0, s, -(x0 - o) * s, -y0 * s); ctx.beginPath(); ctx.rect(0, y0 - 10, W, H2 / s + 20); ctx.clip(); paintBase(x0 - o, y0, s, k, W2, H2, lw, lod, isc, pol); ctx.restore(); }
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = ILU ? '#3e6d70' : '#a3b8ad'; ctx.fillRect(0, 0, n, n);
+    if (!WRAP) paintBase(x0, y0, s, k, n, n, lw, lod, isc, pol);
+    else for (const o of wrapOffs(x0, x0 + n / s)) { ctx.save(); ctx.setTransform(s, 0, 0, s, -(x0 - o) * s, -y0 * s); ctx.beginPath(); ctx.rect(0, y0 - 10, W, n / s + 20); ctx.clip(); paintBase(x0 - o, y0, s, k, n, n, lw, lod, isc, pol); ctx.restore(); }
   } finally { ctx = CTX0; }
-  paintMs = performance.now() - now; B.dirty = needFrame; needFrame = needFrame || nf;
+  B.g.setTransform(1, 0, 0, 1, 0, 0); B.g.imageSmoothingEnabled = false; B.g.drawImage(c, pad, pad, CELL, CELL, cx * CELL, cy * CELL, CELL, CELL);
+}
+// el fondo en pantalla: si falta alguna celda a la vista, abajo va el color del mapa y el fondo del zoom anterior
+function drawBase(s) {
+  const B = BASE; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingQuality = 'low';
+  const put = L => { const q = s / L.s; ctx.imageSmoothingEnabled = q !== 1; for (const o of WRAP && L !== B ? [-W, 0, W] : [0]) { const x = Math.round((L.x0 + o - cam.x) * s), y = Math.round((L.y0 - cam.y) * s), w = L.cv.width * q, h = L.cv.height * q; if (x < cv.width && x + w > 0) ctx.drawImage(L.cv, x, y, w, h); } };
+  const l = (cam.x - B.x0) * s, t = (cam.y - B.y0) * s, q = B.s ? s / B.s : 1;
+  if (!B.seen || l < 0 || t < 0 || l + cv.width > B.cv.width * q || t + cv.height > B.cv.height * q) {
+    ctx.fillStyle = ILU ? '#3e6d70' : '#a3b8ad'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.imageSmoothingEnabled = true;
+    for (const o of wrapOffs(cam.x, cam.x + cv.width / s)) ctx.drawImage(tintCv, (o - cam.x) * s, -cam.y * s, W * s, H * s);
+    if (B.old) put(B.old);
+  }
+  if (B.s) put(B);
 }
 // copias del mundo (desplazamientos múltiplos de W) que tocan el tramo [a, b] de x
 function wrapOffs(a, b) { if (!WRAP) return [0]; const o = []; for (let x = Math.floor(a / W) * W; x <= b; x += W) o.push(x); return o; }
@@ -8875,7 +8930,7 @@ function paintBase(x0, y0, s, k, W2, H2, lw, lod, isc, pol) {
   {
     ctx.setTransform(s, 0, 0, s, -x0 * s, -y0 * s);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; if (ILU && COAST && SEACV && SEACV.ver === tintVer) { const cx1 = x0 + W2 / s, cy1 = y0 + H2 / s, cp = new Path2D(); for (const r of COAST.rpaths) if (r.x1 >= x0 && r.x0 <= cx1 && r.y1 >= y0 && r.y0 <= cy1) cp.addPath(r.p); COAST.vis = cp; if (s < 1.1) ctx.drawImage(tintCv, 0, 0, W, H); else { ctx.drawImage(SEACV, 0, 0, W, H); ctx.save(); ctx.clip(cp); ctx.drawImage(tintCv, 0, 0, W, H); ctx.restore(); } ctx.strokeStyle = 'rgba(52,40,26,0.55)'; ctx.lineWidth = 1.1 / s; ctx.stroke(COAST.vis); } else ctx.drawImage(tintCv, 0, 0, W, H);
-    const vx0 = x0 - 20, vy0 = y0 - 20, vx1 = x0 + W2 / s + 20, vy1 = y0 + H2 / s + 20;
+    const vx0 = x0 - 30, vy0 = y0 - 30, vx1 = x0 + W2 / s + 30, vy1 = y0 + H2 / s + 30;
     if (NEWART && groundReady() && (ILU || k >= 1.3) && !pol) { ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = ILU ? 0.9 : Math.min(1, (k - 1.2) / 0.9) * 0.85; groundLayer(k, vx0, vy0, vx1, vy1); ctx.restore(); }
     if (!pol) drawReef(vx0, vy0, vx1, vy1);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -8920,15 +8975,14 @@ function render() {
   // fondo estático (color, suelo con texturas, ríos, caminos, relieve y fronteras) en un lienzo aparte: solo se repinta
   // cuando cambia el zoom, el dueño de algo, la niebla o la selección, o la cámara sale del margen ya pintado (calienta mucho menos el celular)
   baseLayer(k, s, lw, lod, isc, pol);
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(BASE.cv, Math.round((BASE.x0 - cam.x) * s), Math.round((BASE.y0 - cam.y) * s));
+  drawBase(s);
   if (!WRAP) return renderOver(k, s, lw, lod, isc, pol);
   const cx0 = cam.x; for (const o of wrapOffs(cam.x - 300, cam.x + viewW / k + 300)) { cam.x = cx0 - o; try { renderOver(k, s, lw, lod, isc, pol); } finally { cam.x = cx0; } }
 }
 function renderOver(k, s, lw, lod, isc, pol) {
   const vx0 = cam.x - 20, vy0 = cam.y - 20, vx1 = cam.x + viewW / k + 20, vy1 = cam.y + viewH / k + 20;
   ctx.imageSmoothingEnabled = true; ctx.setTransform(s, 0, 0, s, -cam.x * s, -cam.y * s);
-  if (NEWART && !pol && ROADS.vis) roadFolk(ctx, ROADS.vis, k);
+  if (NEWART && !pol && k >= 1.5 && typeof ROADTEX !== 'undefined') roadFolk(ctx, buildRoads().filter(r => r.seed <= 0.5 && !(r.x1 < vx0 || r.x0 > vx1 || r.y1 < vy0 || r.y0 > vy1) && r.ids.every(id => known(id))), k);
   if (!pol) { drawAmbientSea(k, performance.now() / 1000, vx0, vy0, vx1, vy1); drawShoals(k, performance.now() / 1000, vx0, vy0, vx1, vy1); decor(k); }
   drawSharedWalls(k, vx0, vy0, vx1, vy1);
   if (!pol) drawSparks(k, performance.now() / 1000, vx0, vy0, vx1, vy1);
