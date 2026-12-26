@@ -3,6 +3,8 @@
 // _t busca el texto en I18N_DICT y devuelve la traducción del idioma elegido; si no la encuentra, deja el español.
 // Para traducir un texto nuevo: envolverlo en _t(...) y agregar aquí una línea "español": ["English", "Português"].
 window.I18N_DICT = {
+"Tu navegador está dibujando sin la placa de video y por eso el juego va lento. Bajamos el detalle del mapa. Para solucionarlo, activa la aceleración gráfica en la configuración del navegador y reinícialo.": ["Your browser is drawing without the graphics card, so the game runs slowly. We lowered the map detail. To fix it, turn on graphics acceleration in your browser settings and restart it.", "Seu navegador está desenhando sem a placa de vídeo e por isso o jogo está lento. Reduzimos o detalhe do mapa. Para resolver, ative a aceleração gráfica nas configurações do navegador e reinicie-o."],
+"El juego iba lento en este equipo: bajamos el detalle del mapa para que responda mejor.": ["The game was running slowly on this device: we lowered the map detail so it responds better.", "O jogo estava lento neste aparelho: reduzimos o detalhe do mapa para que responda melhor."],
 "Granjas": ["Farms", "Fazendas"],
 "Tropas animadas al acercar el mapa": ["Animated troops when the map is zoomed in", "Tropas animadas ao aproximar o mapa"],
 "Ciudad": ["City", "Cidade"],

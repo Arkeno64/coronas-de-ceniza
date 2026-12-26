@@ -6327,7 +6327,36 @@ function cmd(c) {
 const cv = document.getElementById('map'), CTX0 = cv.getContext('2d'); let ctx = CTX0;
 const tip = document.getElementById('tip');
 // en pantallas grandes con retina se limita la resolución del mapa a unos 6 millones de píxeles
-const DPR = Math.max(1, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(6e6 / Math.max(1, (screen.width || 1440) * (screen.height || 900)))));
+let DPR = Math.max(1, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(6e6 / Math.max(1, (screen.width || 1440) * (screen.height || 900)))));
+const DPR_FULL = DPR;
+// Modo liviano (Emiliano 2026-12-26: Chrome lentísimo y Safari bien en la misma Mac). Si el navegador dibuja sin placa de video, o si
+// los cuadros tardan demasiado durante unos segundos, el mapa baja de resolución y las tropas quedan quietas. Dura hasta recargar la página.
+let LIGHT = false, slowT = 0, paintMs = 0;
+function lightOn(why) {
+  if (LIGHT) return; LIGHT = true; DPR = 1;
+  resize(); TT.clear(); TT_KEY = ''; BASE.key = ''; BASE.dirty = true; needFrame = true;
+  if (window.METR) METR.ev('liviano', { why });
+  toast(why === 'soft' ? _t('Tu navegador está dibujando sin la placa de video y por eso el juego va lento. Bajamos el detalle del mapa. Para solucionarlo, activa la aceleración gráfica en la configuración del navegador y reinícialo.') : _t('El juego iba lento en este equipo: bajamos el detalle del mapa para que responda mejor.'), '', false, 12000);
+}
+// true si WebGL solo funciona por software: señal de que el navegador no usa la placa de video
+function softGpu() {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl'); if (!gl) return false;
+    const x = gl.getExtension('WEBGL_debug_renderer_info'), n = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), e = gl.getExtension('WEBGL_lose_context'); if (e) e.loseContext();
+    return /swiftshader|llvmpipe|software|basic render/i.test(n);
+  } catch (e) { return false; }
+}
+// gap: lo que tardó de verdad el cuadro; want: lo que se le pedía. Hacen falta 4 s de cuadros muy lentos casi seguidos
+let softSeen = null;
+function slowWatch(gap, want) {
+  if (LIGHT || V3D.on || !playing || menuCovers()) { slowT = 0; return; }
+  if (softSeen === null) { softSeen = softGpu(); if (softSeen) { lightOn('soft'); return; } }
+  if (want > 50 || gap > 3000) return; // en pausa se dibuja poco a propósito; un salto largo es la pestaña oculta o la Mac dormida
+  slowT = gap > 110 ? slowT + gap : Math.max(0, slowT - gap * 2);
+  if (slowT > 4000) lightOn('lento');
+}
+// tiempo por cuadro para dibujar baldosas nuevas: si repintar el fondo es caro, conviene hacer varias por repintada (salvo mientras se mueve el mapa)
+const tileMs = ms => performance.now() - lastInput < 400 ? ms : Math.max(ms, Math.min(150, paintMs * 0.5));
 let viewW = 800, viewH = 560, zMin = 0.8;
 const cam = { x: 0, y: 0, z: 1, init: false };
 let tintCv, tintCtx, tintImg, baseImg, ashImg = null, snowImg = null, ASHF = null, borderMask, ICONS = [], RIVERS = [];
@@ -7527,7 +7556,7 @@ function groundLayer(k, vx0, vy0, vx1, vy1) {
   // en celulares, de lejos, una tercera resolución más gruesa: el mundo entero a 1.5 eran 300 MB
   const lv = DPR * k > 2.6 ? 1 : LOWMEM && DPR * k < 0.8 ? 2 : 0, ZB = [1.5, 4, 0.6], olv = lv ? 0 : 1, ids = GEO.ids, t0 = performance.now(), PX = 512, aq = ashQ(); let nb = 0; // al menos una baldosa nueva por cuadro: si dibujar las ya hechas tarda más que el presupuesto, el suelo quedaba incompleto y el mapa pedía 60 cuadros por segundo para siempre
   const tileAt = (L, tx, ty, make) => { const Mp = GROUND.L[L], id = tx + ',' + ty; let t = Mp.get(id), old = null; if (t && ashStale(t, aq)) { old = t; t = null; } // ceniza nueva o que se va: se rehace, mientras tanto sirve la vieja
-    if (t) { Mp.delete(id); Mp.set(id, t); return t; } if (!make || (nb > 0 && performance.now() - t0 > 8)) { if (old) needFrame = true; return old; } nb++; t = buildGround(ZB[L], tx, ty, aq); Mp.delete(id); Mp.set(id, t); dropCv(old); capCache(Mp, gcap); return t; };
+    if (t) { Mp.delete(id); Mp.set(id, t); return t; } if (!make || (nb > 0 && performance.now() - t0 > tileMs(8))) { if (old) needFrame = true; return old; } nb++; t = buildGround(ZB[L], tx, ty, aq); Mp.delete(id); Mp.set(id, t); dropCv(old); capCache(Mp, gcap); return t; };
   const zb = ZB[lv], TS = PX / zb, oz = ZB[olv], OTS = PX / oz;
   const tx0 = Math.floor(vx0 / TS), tx1 = Math.floor(vx1 / TS), ty0 = Math.floor(vy0 / TS), ty1 = Math.floor(vy1 / TS);
   // la caché tiene que poder guardar todas las baldosas del fondo: si era más chica, en pantallas grandes se borraban y rehacían en cada cuadro sin parar
@@ -7597,7 +7626,7 @@ const aqKey = (aq, i) => aq[i] + (aq === ASHQ && SNQ ? 11 * SNQ[i] : 0); // ceni
 function ashMark(t, pids, aq) { t.pids = Int32Array.from(pids); t.aqv = Uint8Array.from(t.pids, i => aqKey(aq, i)); }
 function ashStale(t, aq) { const p = t.pids; if (!p) return false; for (let i = 0; i < p.length; i++) if (aqKey(aq, p[i]) !== t.aqv[i]) return true; return false; }
 // desde qué zoom se dibujan los árboles nítidos en vez de los horneados en el fondo: en pantallas densas (celulares) el fondo se ve borroso antes
-const TERR_K = () => 1.1 / Math.max(1, Math.min(1.6, DPR));
+const TERR_K = () => 1.1 / Math.max(1, Math.min(1.6, DPR_FULL));
 function terrLayer(k, vx0, vy0, vx1, vy1, lod, tl, isc, lw) {
   const zb = Math.pow(2, Math.round(Math.log2(DPR * k) * 3) / 3), key = zb + '|' + lod + '|' + tl + '|' + WSEED;
   ashQ(); snowField(); ashField(); // los árboles y montañas cerca de la nieve o la ceniza también cambian
@@ -7616,7 +7645,7 @@ function terrLayer(k, vx0, vy0, vx1, vy1, lod, tl, isc, lw) {
     if (tx < 0 || ty < 0 || tx * TS > W || ty * TS > H) continue;
     const id = tx + ',' + ty; let t = TT.get(id), old = null;
     if (t && ashStale(t, aq)) { old = t; t = null; } // la ceniza cambió en alguna provincia de la baldosa: se rehace, y mientras tanto se ve la anterior
-    if (!t && budget && nb > 0 && performance.now() - t0 > 10) budget = false; // como mucho ~10 ms de baldosas nuevas por cuadro
+    if (!t && budget && nb > 0 && performance.now() - t0 > tileMs(10)) budget = false; // como mucho ~10 ms de baldosas nuevas por cuadro
     if (!t && !budget) { needFrame = true; if (old) ctx.drawImage(old, tx * TS, ty * TS, TS, TS); continue; }
     if (!t) {
       nb++; t = document.createElement('canvas'); t.width = t.height = PX; const g = t.getContext('2d');
@@ -8833,7 +8862,7 @@ function baseLayer(k, s, lw, lod, isc, pol) {
     if (!WRAP) paintBase(x0, y0, s, k, W2, H2, lw, lod, isc, pol);
     else for (const o of wrapOffs(x0, x0 + W2 / s)) { ctx.save(); ctx.setTransform(s, 0, 0, s, -(x0 - o) * s, -y0 * s); ctx.beginPath(); ctx.rect(0, y0 - 10, W, H2 / s + 20); ctx.clip(); paintBase(x0 - o, y0, s, k, W2, H2, lw, lod, isc, pol); ctx.restore(); }
   } finally { ctx = CTX0; }
-  B.dirty = needFrame; needFrame = needFrame || nf;
+  paintMs = performance.now() - now; B.dirty = needFrame; needFrame = needFrame || nf;
 }
 // copias del mundo (desplazamientos múltiplos de W) que tocan el tramo [a, b] de x
 function wrapOffs(a, b) { if (!WRAP) return [0]; const o = []; for (let x = Math.floor(a / W) * W; x <= b; x += W) o.push(x); return o; }
@@ -9710,7 +9739,7 @@ const TROPANIM = {"aldric-lan":{"f":"aldric-lan-692c815d.webp","c":[0,12,12,93,1
 const ANIM_DEV = !LOWMEM, ANIM_OFF = 'vm_mov_off', ANIM_IMG = {};
 let animOn = true; try { animOn = localStorage.getItem(ANIM_OFF) !== '1'; } catch (e) { }
 function animOf(f, t) {
-  if (!ANIM_DEV || !animOn || SWIM || (GALA_U.includes(SQ_KEY[t]) && (facGala(f) || galaOn(f)))) return null;
+  if (!ANIM_DEV || LIGHT || !animOn || SWIM || (GALA_U.includes(SQ_KEY[t]) && (facGala(f) || galaOn(f)))) return null;
   const m = TROPANIM[AF(f) + '-' + SQ_KEY[t]]; if (!m) return null;
   let im = ANIM_IMG[m.f]; if (!im) { im = ANIM_IMG[m.f] = new Image(); im.src = 'img/tropas/' + m.f; im.decode().then(() => { im.ok = true; needFrame = true; }).catch(() => { }); } // mientras baja, se ve la tropa quieta
   return im.ok ? m : null;
@@ -12353,11 +12382,11 @@ function frameGap(now) {
 }
 function frame(now) {
   requestAnimationFrame(frame);
-  if (now - lastFrame < frameGap(now) - 3) return;
-  lastFrame = now;
+  const want = frameGap(now); if (now - lastFrame < want - 3) return;
+  const gap = now - lastFrame; lastFrame = now;
   if (sinJuego !== sinMapa()) document.body.classList.toggle('sinjuego', sinJuego = !sinJuego);
   if (!state) return; // recién abierto: solo el menú
-  try { if (state && document.getElementById('overlay').hidden) syncPueblos(); frameBody(now); } catch (e) { if (frameErr++ < 3) { console.error(e); try { toast(_t('Error del juego: ') + (e && e.message ? e.message : e) + _t('. Mandale una captura a Claude.'), 'bad'); } catch (e2) { } } }
+  try { if (state && document.getElementById('overlay').hidden) syncPueblos(); frameBody(now); slowWatch(gap, want); } catch (e) { if (frameErr++ < 3) { console.error(e); try { toast(_t('Error del juego: ') + (e && e.message ? e.message : e) + _t('. Mandale una captura a Claude.'), 'bad'); } catch (e2) { } } }
 }
 function frameBody(now) {
   APOS = null;
