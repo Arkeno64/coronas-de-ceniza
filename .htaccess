@@ -11,8 +11,8 @@ RewriteCond %{HTTP_HOST} ^(www\.)?valdmora\.online$ [NC,OR]
 RewriteCond %{HTTP_HOST} ^corone\.emilianomaza\.com$ [NC]
 RewriteRule ^ https://valdmora.com%{REQUEST_URI} [R=301,L]
 
-# La prueba automática vive en el repo pero no se publica.
-RewriteRule ^pruebas(/|$) - [F,L]
+# La prueba automática y el armado de las apps viven en el repo pero no se publican.
+RewriteRule ^(pruebas|packaging)(/|$) - [F,L]
 
 # Páginas legales y precios con nombres en inglés (v205): /terms, /privacy, /refunds, /pricing.
 # Los nombres viejos en español redirigen (301) a los nuevos, conservando ?lang=.
