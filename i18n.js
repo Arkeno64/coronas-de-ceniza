@@ -3,6 +3,8 @@
 // _t busca el texto en I18N_DICT y devuelve la traducción del idioma elegido; si no la encuentra, deja el español.
 // Para traducir un texto nuevo: envolverlo en _t(...) y agregar aquí una línea "español": ["English", "Português"].
 window.I18N_DICT = {
+"Tu navegador está dibujando sin la placa de video y por eso el juego va lento. Bajamos el detalle del mapa. Para solucionarlo, activa la aceleración gráfica en la configuración del navegador y reinícialo.": ["Your browser is drawing without the graphics card, so the game runs slowly. We lowered the map detail. To fix it, turn on graphics acceleration in your browser settings and restart it.", "Seu navegador está desenhando sem a placa de vídeo e por isso o jogo está lento. Reduzimos o detalhe do mapa. Para resolver, ative a aceleração gráfica nas configurações do navegador e reinicie-o."],
+"El juego iba lento en este equipo: bajamos el detalle del mapa para que responda mejor.": ["The game was running slowly on this device: we lowered the map detail so it responds better.", "O jogo estava lento neste aparelho: reduzimos o detalhe do mapa para que responda melhor."],
 "Elige tu capital": ["Choose your capital", "Escolha sua capital"],
 "Modo": ["Mode", "Modo"],
 "Facción": ["Faction", "Facção"],
@@ -16,6 +18,7 @@ window.I18N_DICT = {
 "las súper obras piden ": ["great works need ", "as superobras pedem "],
 "Elegir esta capital": ["Choose this capital", "Escolher esta capital"],
 "Granjas": ["Farms", "Fazendas"],
+"Tropas animadas al acercar el mapa": ["Animated troops when the map is zoomed in", "Tropas animadas ao aproximar o mapa"],
 "Ciudad": ["City", "Cidade"],
 "S. muralla": ["Great Wall", "S. muralha"],
 "S. cuartel": ["Gr. Barr.", "S. quartel"],
@@ -749,6 +752,15 @@ window.I18N_DICT = {
 "Población al máximo.": ["Population at max.", "População no máximo."],
 "Todo el mapa a la vista.": ["The whole map in view.", "O mapa inteiro à vista."],
 "Volver": ["Back", "Voltar"],
+"Borrar mi cuenta": ["Delete my account", "Excluir minha conta"],
+"Se borran para siempre tu cuenta, tu perfil, tus partidas en la nube, tus créditos, lo que desbloqueaste en la tienda, tus logros y tu lugar en el ranking. No se puede deshacer.": ["This permanently deletes your account, profile, cloud saves, credits, everything you unlocked in the shop, your achievements and your place in the ranking. It cannot be undone.", "Isso apaga para sempre sua conta, seu perfil, suas partidas na nuvem, seus créditos, o que você desbloqueou na loja, suas conquistas e seu lugar no ranking. Não dá para desfazer."],
+"Tienes la membresía Corona activa: cancélala primero desde el correo de Paddle que recibiste al suscribirte, o escribe a contacto@valdmora.com.": ["Your Corona membership is active: cancel it first from the Paddle email you got when you subscribed, or write to contacto@valdmora.com.", "Sua assinatura Corona está ativa: cancele primeiro pelo e-mail da Paddle que você recebeu ao assinar, ou escreva para contacto@valdmora.com."],
+"Escribe BORRAR para confirmar": ["Type DELETE to confirm", "Digite EXCLUIR para confirmar"],
+"BORRAR": ["DELETE", "EXCLUIR"],
+"Borrando…": ["Deleting…", "Excluindo…"],
+"Primero cancela la membresía Corona.": ["Cancel your Corona membership first.", "Cancele primeiro a assinatura Corona."],
+"No se pudo borrar: ": ["Could not delete: ", "Não foi possível excluir: "],
+"Tu cuenta fue borrada.": ["Your account was deleted.", "Sua conta foi excluída."],
 "Volver al menú": ["Back to menu", "Voltar ao menu"],
 "<div class=\"rkpage\"><p class=\"hint\">Cada partida terminada suma: <b>100 por victoria</b>, un punto por cada 10 de prestigio y uno por provincia al final.</p><div class=\"rktabs\"><button class=\"ghost small on\" data-v=\"leaderboard\">Global</button><button class=\"ghost small\" data-v=\"season_leaderboard\">Temporada de ": ["<div class=\"rkpage\"><p class=\"hint\">Each finished game adds: <b>100 per victory</b>, one point per 10 prestige and one per province at the end.</p><div class=\"rktabs\"><button class=\"ghost small on\" data-v=\"leaderboard\">Global</button><button class=\"ghost small\" data-v=\"season_leaderboard\">Season of ", "<div class=\"rkpage\"><p class=\"hint\">Cada partida terminada soma: <b>100 por vitória</b>, um ponto a cada 10 de prestígio e um por província no final.</p><div class=\"rktabs\"><button class=\"ghost small on\" data-v=\"leaderboard\">Global</button><button class=\"ghost small\" data-v=\"season_leaderboard\">Temporada de "],
 "</button><button class=\"ghost small\" data-v=\"mp_leaderboard\">Multijugador</button></div><div id=\"rkBody\"><p class=\"hint\">Cargando ranking…</p></div></div>": ["</button><button class=\"ghost small\" data-v=\"mp_leaderboard\">Multiplayer</button></div><div id=\"rkBody\"><p class=\"hint\">Loading ranking…</p></div></div>", "</button><button class=\"ghost small\" data-v=\"mp_leaderboard\">Multijogador</button></div><div id=\"rkBody\"><p class=\"hint\">Carregando ranking…</p></div></div>"],

@@ -30,7 +30,7 @@
 <meta name="twitter:image" content="https://valdmora.com/img/valdmora-compartir.jpg">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://valdmora.com/#web","url":"https://valdmora.com/","name":"Valdmora","inLanguage":["en","es","pt-BR"],"publisher":{"@id":"https://valdmora.com/#yumio"}},{"@type":"Organization","@id":"https://valdmora.com/#yumio","name":"Yumio Games","url":"https://yumiodesign.com"},{"@type":["VideoGame","WebApplication"],"@id":"https://valdmora.com/#game","name":"Valdmora","url":"https://valdmora.com/","description":"Medieval fantasy grand strategy game in your browser: choose a realm, conquer provinces, forge alliances and claim the Salt Throne, in real time or turn-based, solo or with friends.","image":"https://valdmora.com/img/valdmora-compartir.jpg","screenshot":"https://valdmora.com/img/valdmora-partida.webp","inLanguage":["en","es","pt-BR"],"genre":["Strategy","Grand strategy","Medieval fantasy"],"gamePlatform":["Web browser","PC","Mobile"],"applicationCategory":"GameApplication","operatingSystem":"Web, Windows, macOS, Linux, Android, iOS","playMode":["SinglePlayer","MultiPlayer"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","availability":"https://schema.org/InStock"},"author":{"@id":"https://valdmora.com/#yumio"},"publisher":{"@id":"https://valdmora.com/#yumio"}}]}</script>
 <!-- con la versión en la dirección, el navegador no usa el diccionario viejo (se guarda 7 días) -->
-<script>var VALD_VER="v256";</script><script>document.write('<script src="i18n.js?' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=2"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
+<script>var VALD_VER="v256";</script><script>/* preprod (pre.valdmora.com): sin métricas, ranking ni compras reales */var VALD_PRE=location.hostname==="pre.valdmora.com";/* app de Android (Capacitor, packaging/mobile): sin compras, login por el navegador del sistema, enlaces a valdmora.com */var VALD_APP=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());if(VALD_APP){document.documentElement.classList.add('vapp');document.write('<style>.vapp a[href="/pricing"],.vapp .ysep:has(+ a[href="/pricing"]){display:none!important}</style>');}if(VALD_APP)document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(!h||h[0]==='#'||/^(javascript|mailto|tel):/i.test(h))return;var u=/^https?:/i.test(h)?h:h[0]==='/'?'https://valdmora.com'+h:null;if(!u||/^https?:\/\/localhost/i.test(u))return;e.preventDefault();Capacitor.Plugins.Browser.open({url:u});},true);</script><script>document.write('<script src="i18n.js?' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=2"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
 window.PWA = (() => {
   let prompt = null;
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -4534,7 +4534,7 @@ function retoEnd(ov) {
   card.insertBefore(box, card.querySelector('.btns'));
   (async () => {
     let res = null;
-    if (first && user && !cheat) { try { const r = await window.ONLINE.sb.rpc('reto_submit', { p_day: k, p_score: score, p_win: !!(state.over && state.over.win), p_f: state.player }); res = r.error ? { err: r.error.message } : r.data; } catch (e) { res = { err: String(e) }; } }
+    if (first && user && !cheat && !window.VALD_PRE) { try { const r = await window.ONLINE.sb.rpc('reto_submit', { p_day: k, p_score: score, p_win: !!(state.over && state.over.win), p_f: state.player }); res = r.error ? { err: r.error.message } : r.data; } catch (e) { res = { err: String(e) }; } }
     const el = box.querySelector('#retoRes');
     if (res && el) el.innerHTML = res.err ? (/dia_invalido/.test(res.err) ? _t('Este desafío ya cerró: el puntaje no entra al ranking.') : _t('No se pudo anotar el puntaje.')) : `${_t("Vas <b>")}${res.rank}.º</b> de ${res.total}${_t(" hoy · racha de <b>")}${res.streak}</b> ${res.streak === 1 ? _t('día') : _t('días')}${res.credits ? ` · +${res.credits}${_t(" créditos")}` : ''}${_t(". Mañana hay otro.")}`;
     if (window.METR && res && !res.err) METR.ev('reto_ok', { rank: res.rank, streak: res.streak, cr: res.credits });
@@ -5159,7 +5159,7 @@ var NEW_ART = true;
 // salvo el admin desde valdmora.com/dashboard (función admin_metrics). Sin Supabase o sin red, no hace nada.
 const METR = (() => {
   // los navegadores automáticos (pruebas con Playwright, robots) no cuentan como jugadores
-  const cfg = window.CORONAS_CFG || {}, on = !!(cfg.url && cfg.key) && !/^file:/.test(location.protocol) && !navigator.webdriver;
+  const cfg = window.CORONAS_CFG || {}, on = !!(cfg.url && cfg.key) && !/^file:/.test(location.protocol) && !navigator.webdriver && !window.VALD_PRE;
   const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
   const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
   let dev = LS('coronas-dev'); if (!dev) { dev = Math.random().toString(36).slice(2, 10); LS('coronas-dev', dev); }
@@ -5287,6 +5287,22 @@ const ONLINE = (() => {
   if (!window.supabase || !cfg.url || !cfg.key) return null;
   const CAME_BACK = /[?&]code=/.test(location.search); // esta pestaña vuelve de Google o del enlace del correo (supabase-js borra el código enseguida)
   const sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'pkce' } });
+  // Login en la app de Android (2026-12-23): Google no deja entrar dentro de la app, así que se abre el navegador del sistema
+  // y vuelve con el enlace com.valdmora.game://auth?code=… (también el enlace del correo); acá se cambia el código por la sesión.
+  const APP_AUTH = 'com.valdmora.game://auth';
+  const backTo = () => window.VALD_APP ? APP_AUTH : location.origin + location.pathname;
+  const googleIn = async () => {
+    if (!window.VALD_APP) return sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: backTo() } });
+    const r = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: APP_AUTH, skipBrowserRedirect: true } });
+    if (!r.error && r.data && r.data.url) await Capacitor.Plugins.Browser.open({ url: r.data.url });
+    return r;
+  };
+  if (window.VALD_APP && Capacitor.Plugins.App) Capacitor.Plugins.App.addListener('appUrlOpen', async ev => {
+    if (!ev || !String(ev.url).startsWith(APP_AUTH)) return;
+    try { await Capacitor.Plugins.Browser.close(); } catch (e) { }
+    let code = null; try { code = new URL(ev.url).searchParams.get('code'); } catch (e) { }
+    if (code) { const { error } = await sb.auth.exchangeCodeForSession(code); if (error) console.warn('login app:', error.message); }
+  });
   let rankCache = null, rankView = null, rankAt = 0, user = null, profile = null, stats = null, lastCloud = 0, cloudMeta = null, sentResult = false, ready = false, wallet = null, lastGain = 0;
   // partidas en la nube (Emiliano 2026-12-08): una fila por partida (gid), para seguir en el celular o en la compu
   let cloudGames = [], cloudBusy = false, cloudAgain = null, conflictGid = null;
@@ -5437,13 +5453,13 @@ const ONLINE = (() => {
     q('#invG').addEventListener('click', async () => {
       if (!joinArm(d, 'google')) { noSave(); return; }
       msg(_t('Abriendo Google…')); invEv('google', d); if (window.METR) METR.flush(true);
-      const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
+      const { error } = await googleIn();
       if (error) msg(_t('No se pudo entrar con Google: ') + error.message);
     });
     q('#invF').addEventListener('submit', async e => {
       e.preventDefault(); const mail = q('#invMail').value.trim(); if (!joinArm(d, 'correo')) { noSave(); return; }
       msg(_t('Enviando…')); invEv('mail', d);
-      const { error } = await sb.auth.signInWithOtp({ email: mail, options: { emailRedirectTo: location.origin + location.pathname } });
+      const { error } = await sb.auth.signInWithOtp({ email: mail, options: { emailRedirectTo: backTo() } });
       if (error) { msg(_t('No se pudo enviar: ') + error.message); return; }
       sent = true; msg(_t('Listo: abre el enlace del correo en este mismo navegador. Mientras llega, puedes seguir jugando.')); const b = q('#invNo'); if (b) b.textContent = _t('Seguir jugando');
     });
@@ -5457,12 +5473,12 @@ const ONLINE = (() => {
     ov.innerHTML = loginHtml(); ov.hidden = false;
     $('#gBtn').addEventListener('click', async () => {
       joinArm(0, 'google'); $('#acctMsg').textContent = _t('Abriendo Google…');
-      const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
+      const { error } = await googleIn();
       if (error) $('#acctMsg').textContent = _t('No se pudo entrar con Google: ') + error.message;
     });
     $('#acctForm').addEventListener('submit', async e => {
       e.preventDefault(); const mail = $('#acctMail').value.trim(); joinArm(0, 'correo'); $('#acctMsg').textContent = _t('Enviando…');
-      const { error } = await sb.auth.signInWithOtp({ email: mail, options: { emailRedirectTo: location.origin + location.pathname } });
+      const { error } = await sb.auth.signInWithOtp({ email: mail, options: { emailRedirectTo: backTo() } });
       $('#acctMsg').textContent = error ? _t('No se pudo enviar: ') + error.message : _t('Listo: revisa tu correo y abre el enlace para entrar.');
     });
     $('#guestBtn').addEventListener('click', () => { setGuest(true); showStart(); });
@@ -5507,6 +5523,32 @@ const ONLINE = (() => {
   // avatares ilustrados de la tienda (Emiliano 2026-12-10): en el perfil aparecen todos; los que no tienes, con candado y desbloqueo directo
   const PREM_AVA = { dragon: _t('Dragón'), lobo: _t('Lobo'), cuervo: _t('Cuervo'), ciervo: _t('Ciervo'), kraken: _t('Kraken'), golem: _t('Gólem'), fenix: _t('Fénix'), oso: _t('Oso'), serpiente: _t('Serpiente marina'), buho: _t('Búho'), corona: _t('Calavera coronada'), dama: _t('Dama de Sal') };
   const hasItem = id => !!(wallet && (wallet.admin || (wallet.unlocks || []).includes(id)));
+  // Borrar la cuenta (2026-12-23, lo pide Google Play): pantalla de confirmación y RPC delete_my_account (supabase/borrar-cuenta.sql)
+  function showDelete() {
+    const ov = document.getElementById('overlay'), corona = !!(wallet && wallet.corona);
+    ov.innerHTML = `<div class="card"><div><h1>${_t('Borrar mi cuenta')}</h1></div>
+      <p>${_t('Se borran para siempre tu cuenta, tu perfil, tus partidas en la nube, tus créditos, lo que desbloqueaste en la tienda, tus logros y tu lugar en el ranking. No se puede deshacer.')}</p>
+      ${corona ? `<p class="hint">${_t('Tienes la membresía Corona activa: cancélala primero desde el correo de Paddle que recibiste al suscribirte, o escribe a contacto@valdmora.com.')}</p>` : ''}
+      <label class="edname">${_t('Escribe BORRAR para confirmar')}<input id="delIn" maxlength="12" autocomplete="off"></label>
+      <p id="delMsg" class="hint"></p>
+      <div class="btns"><button class="btn danger" id="delOk" disabled>${_t('Borrar mi cuenta')}</button><button class="ghost" id="delBack">${_t('Volver')}</button></div></div>`;
+    ov.hidden = false;
+    const inp = $('#delIn'), ok = $('#delOk'), msg = t => { $('#delMsg').textContent = t; };
+    const word = _t('BORRAR');
+    inp.addEventListener('input', () => { ok.disabled = inp.value.trim().toUpperCase() !== word.toUpperCase(); });
+    $('#delBack').addEventListener('click', () => showEditor());
+    ok.addEventListener('click', async () => {
+      ok.disabled = true; msg(_t('Borrando…'));
+      const { error } = await sb.rpc('delete_my_account');
+      if (error) { msg(/corona_activa/.test(error.message) ? _t('Primero cancela la membresía Corona.') : _t('No se pudo borrar: ') + error.message); ok.disabled = false; return; }
+      if (window.METR) METR.ev('cuenta_borrada', {});
+      try { await sb.auth.signOut({ scope: 'local' }); } catch (e) { }
+      try { for (const k of Object.keys(localStorage)) if (/^sb-.*-auth-token/.test(k)) localStorage.removeItem(k); } catch (e) { }
+      user = null; profile = null; stats = null; wallet = null;
+      if (typeof toast === 'function') toast(_t('Tu cuenta fue borrada.'), 'me');
+      showStart();
+    });
+  }
   function showEditor(focusName) {
     const ov = document.getElementById('overlay'); let av = profile.avatar || 'yelmo', bg = profile.avatar_bg || AVA_BG[0], pav = /^avatar:/.test(myEq().avatar || '') ? myEq().avatar : null, ask = null;
     const eqPrev = () => ({ ...myEq(), avatar: pav });
@@ -5514,7 +5556,7 @@ const ONLINE = (() => {
     const premHtml = () => Object.keys(PREM_AVA).map(k => { const id = 'avatar:' + k, own = hasItem(id), c = cost(id);
       return `<button class="avapick prem${own ? '' : ' locked'}${pav === id ? ' on' : ''}${ask === id ? ' ask' : ''}" data-p="${id}" title="${PREM_AVA[k]}">${avaHtml(k, bg, '', { avatar: id })}${own ? `<span>${PREM_AVA[k]}</span>` : ask === id ? `${_t("<span class=\"avabuy\">Desbloquear ")}${credHtml(c)}</span>` : `<span class="avalk"><svg class="ic"><use href="#i-lock"/></svg>${credHtml(c)}</span>`}</button>`; }).join('');
     ov.innerHTML = `${_t("<div class=\"card\"><div><h1>Tu perfil</h1></div>\n      <div class=\"edtop\"><span id=\"edPrev\">")}${avaHtml(av, bg, 'huge', eqPrev())}${_t("</span><label class=\"edname\">Apodo<input id=\"edName\" maxlength=\"24\" value=\"")}${escH(nick())}"></label></div>
-      <div><h3>Avatar</h3><div class="avagrid">${Object.keys(AVATARS).map(k => `<button class="avapick ${k === av && !pav ? 'on' : ''}" data-a="${k}" title="${AVATARS[k]}">${avaHtml(k, bg)}<span>${AVATARS[k]}</span></button>`).join('')}${_t("</div>\n        <h3 class=\"premh\">Avatares de la tienda")}${wallet ? `${_t(" <small>· tienes ")}${credHtml(wallet.credits)}</small>` : ''}</h3><div class="avagrid" id="premGrid">${premHtml()}${_t("</div></div>\n      <div><h3>Color de fondo</h3><div class=\"bggrid\">")}${AVA_BG.map(c => `<button class="bgpick ${c === bg ? 'on' : ''}" data-c="${c}" style="background:${c}${_t("\" aria-label=\"Color ")}${c}"></button>`).join('')}${_t("</div></div>\n      <p id=\"edMsg\" class=\"hint\"></p>\n      <div class=\"btns\"><button class=\"btn\" id=\"edSave\">Guardar</button><button class=\"ghost\" id=\"edBack\">Volver</button></div></div>")}`;
+      <div><h3>Avatar</h3><div class="avagrid">${Object.keys(AVATARS).map(k => `<button class="avapick ${k === av && !pav ? 'on' : ''}" data-a="${k}" title="${AVATARS[k]}">${avaHtml(k, bg)}<span>${AVATARS[k]}</span></button>`).join('')}${_t("</div>\n        <h3 class=\"premh\">Avatares de la tienda")}${wallet ? `${_t(" <small>· tienes ")}${credHtml(wallet.credits)}</small>` : ''}</h3><div class="avagrid" id="premGrid">${premHtml()}${_t("</div></div>\n      <div><h3>Color de fondo</h3><div class=\"bggrid\">")}${AVA_BG.map(c => `<button class="bgpick ${c === bg ? 'on' : ''}" data-c="${c}" style="background:${c}${_t("\" aria-label=\"Color ")}${c}"></button>`).join('')}${_t("</div></div>\n      <p id=\"edMsg\" class=\"hint\"></p>\n      <div class=\"btns\"><button class=\"btn\" id=\"edSave\">Guardar</button><button class=\"ghost\" id=\"edBack\">Volver</button></div>\n      <p class=\"hint delacct\"><button class=\"linkbtn\" id=\"edDel\">Borrar mi cuenta</button></p></div>")}`;
     ov.hidden = false;
     if (focusName) { const i = $('#edName'); i.focus(); i.select(); }
     const msg = t => { $('#edMsg').textContent = t; };
@@ -5541,6 +5583,7 @@ const ONLINE = (() => {
     ov.querySelectorAll('.bgpick').forEach(b => b.addEventListener('click', () => { bg = b.dataset.c; repaint(); }));
     const back = () => { if (editFrom === 'game' && playing) { ov.hidden = true; renderPanel(); } else showStart(); };
     $('#edBack').addEventListener('click', back);
+    $('#edDel').addEventListener('click', () => showDelete());
     $('#edSave').addEventListener('click', async () => {
       const name = cleanNick($('#edName').value);
       if (name.length < 2) { msg(_t('El apodo necesita al menos 2 letras.')); return; }
@@ -5621,7 +5664,7 @@ const ONLINE = (() => {
   });
   window.addEventListener('pagehide', () => { if (user && typeof state !== 'undefined' && playing && cloudable(state) && !state.over) saveCloud(state, true); });
   async function sendResult(st) {
-    if (!user || sentResult || !st.over) return; sentResult = true;
+    if (!user || sentResult || !st.over || window.VALD_PRE) return; sentResult = true;
     const me = st.player, r = ranking();
     const row = { user_id: user.id, faction: me, win: !!st.over.win, path: st.over.path || null, day: Math.floor(st.time / 24) + 1, prestige: prestige(me), provinces: owned(me).length, rank: r.findIndex(x => x.f === me) + 1, mode: (st.opt && st.opt.mode) || 'single' };
     // hazañas que desbloquean pueblos gratis (las valida el servidor: partida de 10 días o más)
@@ -6217,6 +6260,7 @@ function optsHtml(menu) {
   return `${langPicker('cfglang')}${_t("<div id=\"profBox\"><p class=\"hint\">Cargando perfil…</p></div>\n  <h4>Sonido</h4>\n  ")}${sl('sfx', _t('Efectos'))}${sl('music', _t('Música de fondo'))}
   <div class="segbtn"><button class="ghost small${c.style === 'epica' ? ' on' : ''}${_t("\" data-mstyle=\"epica\">Música épica</button><button class=\"ghost small")}${c.style !== 'epica' ? ' on' : ''}${_t("\" data-mstyle=\"ambiental\">Música ambiental</button></div>\n  <p class=\"hint\">La banda sonora tiene cinco temas que se encadenan según el momento: <i>Los valles de Valdmora</i>, <i>El juramento de las casas</i>, <i>Sombras de Umbral</i>, <i>Lamento por el Trono de Sal</i> y <i>Amanecer de la corona</i>. En guerra suena más intensa.")}${SND.track ? `${_t(" Sonando ahora: <b>")}${esc(SND.track)}</b>.` : ''}</p>
   <label class="optrow chk"><input type="checkbox" data-snd="mute" ${c.mute ? 'checked' : ''}${_t("><span>Silenciar todo</span></label>\n  <h4>Vista del mapa</h4>\n  <div class=\"segbtn\"><button class=\"ghost small")}${!polView() ? ' on' : ''}${_t("\" data-act=\"mapstyle\" data-k=\"clasico\">Clásica</button><button class=\"ghost small")}${polView() ? ' on' : ''}${_t("\" data-act=\"mapstyle\" data-k=\"politico\">Política</button><button class=\"ghost small")}${valView() ? ' on' : ''}${_t("\" data-act=\"mapstyle\" data-k=\"valor\">Valor</button></div>\n  <p class=\"hint\">La vista política pinta cada reino con su color y apaga el terreno en grises. También con la tecla <b>V</b>.</p>\n  <h4>Partidas de un jugador</h4>\n  <label class=\"optrow chk\"><input type=\"checkbox\" data-live ")}${liveCfgOn() ? 'checked' : ''}${_t("><span>El reino sigue sin ti</span></label>\n  <p class=\"hint\">Al volver, el mundo avanzó un día por cada hora que no jugaste (hasta 3 días). ")}${playing && liveEligible() ? _t('Cambiarlo afecta a esta partida y a las nuevas.') : _t('Es la opción por defecto de las partidas nuevas.')}</p>
+  ${ANIM_DEV ? `<h4>${_t('Tropas')}</h4><label class="optrow chk"><input type="checkbox" data-mov ${animOn ? 'checked' : ''}><span>${_t('Tropas animadas al acercar el mapa')}</span></label>` : ''}
   ${menu && !playing ? '' : `${_t("<h4>Esta partida</h4>\n  <p class=\"hint\">Niebla de guerra: <b>")}${o.fog ? _t('sí') : 'no'}${_t("</b> · Mapa oculto: <b>")}${o.hidden ? _t('sí') : 'no'}</b>${o.mode && o.mode !== 'single' ? `${_t(" · Modo: <b>")}${esc(MODE_N[o.mode] || o.mode)}</b>` : ''}</p>`}`;
 }
 // "El reino sigue sin ti": activado por defecto; el jugador puede apagarlo (Configuración o Nueva partida)
@@ -6287,7 +6331,34 @@ function cmd(c) {
 const cv = document.getElementById('map'), CTX0 = cv.getContext('2d'); let ctx = CTX0;
 const tip = document.getElementById('tip');
 // en pantallas grandes con retina se limita la resolución del mapa a unos 6 millones de píxeles
-const DPR = Math.max(1, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(6e6 / Math.max(1, (screen.width || 1440) * (screen.height || 900)))));
+let DPR = Math.max(1, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(6e6 / Math.max(1, (screen.width || 1440) * (screen.height || 900)))));
+const DPR_FULL = DPR;
+// Modo liviano (Emiliano 2026-12-26: Chrome lentísimo y Safari bien en la misma Mac). Si el navegador dibuja sin placa de video, o si
+// los cuadros tardan demasiado durante unos segundos, el mapa baja de resolución y las tropas quedan quietas. Dura hasta recargar la página.
+let LIGHT = false, slowT = 0;
+function lightOn(why) {
+  if (LIGHT) return; LIGHT = true; DPR = 1;
+  resize(); TT.clear(); TT_KEY = ''; BASE.dirty = true; needFrame = true;
+  if (window.METR) METR.ev('liviano', { why });
+  toast(why === 'soft' ? _t('Tu navegador está dibujando sin la placa de video y por eso el juego va lento. Bajamos el detalle del mapa. Para solucionarlo, activa la aceleración gráfica en la configuración del navegador y reinícialo.') : _t('El juego iba lento en este equipo: bajamos el detalle del mapa para que responda mejor.'), '', false, 12000);
+}
+// true si WebGL solo funciona por software: señal de que el navegador no usa la placa de video
+function softGpu() {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl'); if (!gl) return false;
+    const x = gl.getExtension('WEBGL_debug_renderer_info'), n = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), e = gl.getExtension('WEBGL_lose_context'); if (e) e.loseContext();
+    return /swiftshader|llvmpipe|software|basic render/i.test(n);
+  } catch (e) { return false; }
+}
+// gap: lo que tardó de verdad el cuadro; want: lo que se le pedía. Hacen falta 4 s de cuadros muy lentos casi seguidos
+let softSeen = null;
+function slowWatch(gap, want) {
+  if (LIGHT || V3D.on || !playing || menuCovers()) { slowT = 0; return; }
+  if (softSeen === null) { softSeen = softGpu(); if (softSeen) { lightOn('soft'); return; } }
+  if (want > 50 || gap > 3000) return; // en pausa se dibuja poco a propósito; un salto largo es la pestaña oculta o la Mac dormida
+  slowT = gap > 110 ? slowT + gap : Math.max(0, slowT - gap * 2);
+  if (slowT > 4000) lightOn('lento');
+}
 let viewW = 800, viewH = 560, zMin = 0.8;
 const cam = { x: 0, y: 0, z: 1, init: false };
 let tintCv, tintCtx, tintImg, baseImg, ashImg = null, snowImg = null, ASHF = null, borderMask, ICONS = [], RIVERS = [];
@@ -6637,13 +6708,12 @@ function seaPos(from, to, prog) {
 function drawRoads(k, vx0, vy0, vx1, vy1) {
   if (k < 0.7 || typeof ROADTEX === 'undefined') return;
   if (!ROADIM) { ROADIM = new Image(); ROADIM.src = ROADTEX; }
-  ROADS.vis = null; const vis = buildRoads().filter(r => !(r.x1 < vx0 || r.x0 > vx1 || r.y1 < vy0 || r.y0 > vy1) && r.ids.every(id => known(id))); if (!vis.length) return;
+  const vis = buildRoads().filter(r => !(r.x1 < vx0 || r.x0 > vx1 || r.y1 < vy0 || r.y0 > vy1) && r.ids.every(id => known(id))); if (!vis.length) return;
   const c = ctx, w = Math.max(2.2, 4.6 / Math.sqrt(k)); c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
   c.lineWidth = w * 1.35; c.strokeStyle = 'rgba(84,66,44,0.28)'; for (const r of vis) c.stroke(r.path);
   c.lineWidth = w; c.strokeStyle = 'rgba(182,164,130,0.75)'; for (const r of vis) c.stroke(r.path); c.globalAlpha = 0.45;
   if (ROADIM.complete && ROADIM.naturalWidth) { const pat = c.createPattern(ROADIM, 'repeat'), sc = 26 / ROADIM.width; pat.setTransform(new DOMMatrix([sc, 0, 0, sc, 0, 0])); c.strokeStyle = pat; c.lineWidth = w; for (const r of vis) c.stroke(r.path); }
   c.globalAlpha = 1;
-  ROADS.vis = k >= 1.5 ? vis : null;
   c.restore();
 }
 // viajeros en los caminos (provisorios hasta tener los sprites de Emiliano): pocos, cada tanto
@@ -6679,7 +6749,6 @@ function roadFolk(c, vis, k) {
 const FRONT_WALLS = true, FW_MINK = 0.75, FW_H = 3.2, FW_T = 1.5, FW_TOWER = 16;
 let FW_MODE = 'una'; // 'una': un solo muro sobre la frontera (del reino del jugador, si no del reino más chico); 'doble': cada reino el suyo
 const FW_STY = new Map();
-let FW_ZOOM = false, FW_T0 = 0; // mientras se hace zoom van las líneas de siempre; al soltar se levantan los muros
 function realmWallStyle(f) {
   if (FW_STY.has(f)) return FW_STY.get(f);
   const cap = state.provs.find(p => p.capital && artOwner(p) === f) || state.provs.find(p => p.owner === f && (p.capital || p.city)) || state.provs.find(p => p.owner === f);
@@ -6758,9 +6827,8 @@ function drawBorders(k, vx0, vy0, vx1, vy1) {
   c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
   if (ILU) { c.setLineDash([0.01, 3.6 / Math.sqrt(k)]); c.lineWidth = Math.max(0.8, 1.6 / Math.sqrt(k)); c.strokeStyle = 'rgba(246,238,220,0.85)'; for (const e of inner) c.stroke(e.path); c.setLineDash([]); }
   else { c.setLineDash([3.2 / Math.sqrt(k), 2.6 / Math.sqrt(k)]); c.lineWidth = Math.max(0.5, 1.15 / Math.sqrt(k)); c.strokeStyle = 'rgba(58,40,22,0.55)'; for (const e of inner) c.stroke(e.path); c.setLineDash([]); }
-  if (FRONT_WALLS && FW_ZOOM && k >= FW_MINK && wallE.length) { clearTimeout(FW_T0); FW_T0 = setTimeout(() => { BASE.dirty = true; needFrame = true; }, 160); }
   // murallas por provincia (Emiliano 2026-12-09: «por provincia, como antes»): solo en los bordes de provincias amuralladas, con el muro de las ciudades
-  if (FRONT_WALLS && !FW_ZOOM && k >= FW_MINK) realmWalls(c, wallE, k); else if (FRONT_WALLS && FW_ZOOM && k >= FW_MINK) realm.push(...wallE.filter(e => own[e.a] !== own[e.b]));
+  if (FRONT_WALLS && k >= FW_MINK) realmWalls(c, wallE, k);
   if (ILU) { c.setLineDash([0.01, 5 / Math.sqrt(k)]); c.lineWidth = Math.max(1.4, 3.4 / Math.sqrt(k)); c.strokeStyle = 'rgba(32,20,10,0.9)'; for (const e of realm) c.stroke(e.path); c.setLineDash([]); }
   else { c.lineWidth = Math.max(0.9, 3.2 / Math.sqrt(k)); c.strokeStyle = 'rgba(244,234,208,0.5)'; for (const e of realm) c.stroke(e.path);
   c.lineWidth = Math.max(0.6, 1.9 / Math.sqrt(k)); c.strokeStyle = 'rgba(46,30,16,0.9)'; for (const e of realm) c.stroke(e.path); }
@@ -6841,7 +6909,7 @@ function* buildArt0() {
   // el detalle lejano se hornea en el fondo; de cerca se dibuja en vectorial encima
   // si las láminas todavía no bajaron, se vuelve a hornear cuando estén (baseLayer)
   const bake = function* () { let n = 0; const flush = () => { if (!(++n & 255)) o.getImageData(0, 0, 1, 1); return !(n & 31); }; // leer un punto obliga a pintar lo pendiente; si no, todo cae junto al final
-  const oc = document.createElement('canvas'); oc.width = GW; oc.height = GH; const o = oc.getContext('2d');
+  const oc = document.createElement('canvas'); oc.width = GW; oc.height = GH; const o = oc.getContext('2d', { willReadFrequently: true }); // sin placa de video a propósito: en Chrome cada lectura de un lienzo de la placa tardaba 19 ms, 12 s por mundo
   o.setTransform(1, 0, 0, 1, 0, 0); o.putImageData(new ImageData(new Uint8ClampedArray(ground0), GW, GH), 0, 0); o.setTransform(RS, 0, 0, RS, 0, 0);
   for (const ic of ICONS) if (ic.lod === 0) { if (flush()) yield; drawIcon(o, ic, 0.9, 1); }
   for (const t of TERR) if (t.lod <= 1) { if (flush()) yield; drawTerr(o, t); }
@@ -6952,7 +7020,7 @@ function rivPiece(P0, wd0, at0, a, b, mA, mB) {
 let RIVTEX = null;
 function rivTex() {
   if (!RIVTEX) { const im = new Image(); RIVTEX = { im, cv: null }; im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 512, 512);
-    g.globalCompositeOperation = 'soft-light'; g.fillStyle = 'rgba(96,120,120,0.35)'; g.fillRect(0, 0, 512, 512); g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(112,138,134,0.3)'; g.fillRect(0, 0, 512, 512); RIVTEX.cv = c; BASE.key = ''; needFrame = true; }; im.src = 'img/agua_rio.webp'; }
+    g.globalCompositeOperation = 'soft-light'; g.fillStyle = 'rgba(96,120,120,0.35)'; g.fillRect(0, 0, 512, 512); g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(112,138,134,0.3)'; g.fillRect(0, 0, 512, 512); RIVTEX.cv = c; BASE.dirty = true; needFrame = true; }; im.src = 'img/agua_rio.webp'; }
   return RIVTEX.cv;
 }
 let RIVCV = null, RIVM = null;
@@ -7491,7 +7559,7 @@ function groundLayer(k, vx0, vy0, vx1, vy1) {
   const zb = ZB[lv], TS = PX / zb, oz = ZB[olv], OTS = PX / oz;
   const tx0 = Math.floor(vx0 / TS), tx1 = Math.floor(vx1 / TS), ty0 = Math.floor(vy0 / TS), ty1 = Math.floor(vy1 / TS);
   // la caché tiene que poder guardar todas las baldosas del fondo: si era más chica, en pantallas grandes se borraban y rehacían en cada cuadro sin parar
-  const gcap = LOWMEM ? Math.ceil((tx1 - tx0 + 1) * (ty1 - ty0 + 1) * 1.15) + 2 : Math.max(70, Math.ceil((tx1 - tx0 + 3) * (ty1 - ty0 + 3) * 1.3));
+  const nv = baseTiles(TS, tx1 - tx0, ty1 - ty0), gcap = LOWMEM ? Math.ceil(nv * 1.15) + 2 : Math.max(70, Math.ceil(nv * 1.6));
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     if (tx < 0 || ty < 0 || tx * TS > W || ty * TS > H) continue;
     const t = tileAt(lv, tx, ty, true);
@@ -7501,9 +7569,7 @@ function groundLayer(k, vx0, vy0, vx1, vy1) {
     for (let oy = Math.floor(y0 / OTS); oy <= Math.floor((y0 + TS) / OTS); oy++) for (let ox = Math.floor(x0 / OTS); ox <= Math.floor((x0 + TS) / OTS); ox++) { const o = tileAt(olv, ox, oy, false); if (o) ctx.drawImage(o, ox * OTS, oy * OTS, OTS, OTS); }
     ctx.restore();
   }
-  // precarga la resolución gruesa alrededor de la vista
-  if (LOWMEM) { if (!needFrame) GROUND.L.forEach((M, i) => { if (i !== lv) capCache(M, i === 0 ? 8 : 0); }); return; } // sin precarga: con la vista completa se sueltan las otras resoluciones
-  if (performance.now() - t0 < 4) { const T0 = PX / ZB[0]; for (let ty = Math.floor(vy0 / T0) - 1; ty <= Math.floor(vy1 / T0) + 1; ty++) for (let tx = Math.floor(vx0 / T0) - 1; tx <= Math.floor(vx1 / T0) + 1; tx++) if (tx >= 0 && ty >= 0 && tx * T0 <= W && ty * T0 <= H) tileAt(0, tx, ty, true); }
+  if (LOWMEM && !needFrame) GROUND.L.forEach((M, i) => { if (i !== lv) capCache(M, i === 0 ? 8 : 0); }); // con la vista completa se sueltan las otras resoluciones
 }
 // la textura se achica en pasos de a la mitad hasta el tamaño exacto en pantalla (sin esto el patrón se ve granulado)
 function groundScaled(k, im, px) { const key = k + '|' + px; GROUND.S = GROUND.S || new Map(); let c = GROUND.S.get(key); if (c) return c;
@@ -7557,7 +7623,7 @@ const aqKey = (aq, i) => aq[i] + (aq === ASHQ && SNQ ? 11 * SNQ[i] : 0); // ceni
 function ashMark(t, pids, aq) { t.pids = Int32Array.from(pids); t.aqv = Uint8Array.from(t.pids, i => aqKey(aq, i)); }
 function ashStale(t, aq) { const p = t.pids; if (!p) return false; for (let i = 0; i < p.length; i++) if (aqKey(aq, p[i]) !== t.aqv[i]) return true; return false; }
 // desde qué zoom se dibujan los árboles nítidos en vez de los horneados en el fondo: en pantallas densas (celulares) el fondo se ve borroso antes
-const TERR_K = () => 1.1 / Math.max(1, Math.min(1.6, DPR));
+const TERR_K = () => 1.1 / Math.max(1, Math.min(1.6, DPR_FULL));
 function terrLayer(k, vx0, vy0, vx1, vy1, lod, tl, isc, lw) {
   const zb = Math.pow(2, Math.round(Math.log2(DPR * k) * 3) / 3), key = zb + '|' + lod + '|' + tl + '|' + WSEED;
   ashQ(); snowField(); ashField(); // los árboles y montañas cerca de la nieve o la ceniza también cambian
@@ -7571,7 +7637,7 @@ function terrLayer(k, vx0, vy0, vx1, vy1, lod, tl, isc, lw) {
   const t0 = performance.now(), aq = ashQ(); let budget = true, nb = 0;
   const PX = zb >= 2.4 ? 256 : 512, TS = PX / zb, kk = zb / DPR, lw2 = Math.max(0.35, 1.05 / kk), isc2 = kk > 1.4 ? Math.pow(1.4 / kk, 0.35) : 1;
   const tx0 = Math.floor(vx0 / TS), tx1 = Math.floor(vx1 / TS), ty0 = Math.floor(vy0 / TS), ty1 = Math.floor(vy1 / TS);
-  const tcap = Math.max(LOWMEM ? 0 : PX === 256 ? 220 : 70, Math.ceil((tx1 - tx0 + 1) * (ty1 - ty0 + 1) * 1.3)); // ídem: nunca menos que las baldosas visibles
+  const tcap = Math.max(LOWMEM ? 0 : PX === 256 ? 220 : 70, Math.ceil(baseTiles(TS, tx1 - tx0, ty1 - ty0) * 1.3)); // ídem: nunca menos que las baldosas visibles
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     if (tx < 0 || ty < 0 || tx * TS > W || ty * TS > H) continue;
     const id = tx + ',' + ty; let t = TT.get(id), old = null;
@@ -8769,31 +8835,93 @@ function capRibbon(c, p, x, y, fz) {
   label(c, p.name, x, y + fz * 0.04, fz, '$px "IM Fell English SC", Georgia, serif', 0, '', '#f6e8c4');
 }
 // ---------- fondo estático en caché ----------
-const BASE = { cv: null, g: null, key: '', k: 0, x0: 0, y0: 0, t: 0, dirty: true };
+// Se pinta por celdas, unas pocas por cuadro (2026-12-26): repintarlo entero de una vez frenaba Chrome medio segundo en una pantalla grande.
+// Mientras falta algo se ve lo último pintado, estirado al zoom nuevo, y debajo el color del mapa.
+// ver: versión del contenido; cell[i]: versión con la que se pintó la celda i (0 = vacía); at[i]: cuándo; old: el fondo del zoom anterior
+const BASE = { cv: null, g: null, s: 0, x0: 0, y0: 0, nx: 0, ny: 0, ver: 2, cell: null, at: null, left: 0, seen: false, key: '', t: 0, dirty: true, lastS: 0, sAt: 0, old: null };
+const CELL = LOWMEM ? 384 : 512, CELLCV = [];
 let tintVer = 0;
 let FARBAKE = null;
 const artReady = () => { for (const n in MTNIM) if (!MTNIM[n].naturalWidth) return false; return true; };
+// cuántas baldosas de lado TS (unidades de mapa) entran en todo el fondo; nx, ny: las de la zona que se está pintando
+function baseTiles(TS, nx, ny) {
+  const B = BASE, w = B.s ? B.nx * CELL / B.s / TS : 0, h = B.s ? B.ny * CELL / B.s / TS : 0;
+  return Math.max((nx + 1) * (ny + 1), Math.ceil(w + 1) * Math.ceil(h + 1));
+}
+const newCv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 function baseLayer(k, s, lw, lod, isc, pol) {
   if (FARBAKE && !artLate && artReady()) { const f = FARBAKE; FARBAKE = null; f(); }
-  const now = performance.now(), cw = cv.width, ch = cv.height;
-  const key = [k, VIEW.style, typeof FW_MODE === 'undefined' ? '' : FW_MODE, selProv, tintVer, BORD.length, ROADS.sig, visKey, cw, ch, GROUND.key, SHARED_KEY, czLeft, wtLeft].join('|');
-  const B = BASE; if (WRAP && B.cv) B.x0 += W * Math.round((cam.x - B.x0) / W); // la vista dio la vuelta: el fondo ya pintado sirve igual
-  const fits = B.cv && B.k === k && cam.x >= B.x0 && cam.y >= B.y0 && (cam.x - B.x0) * s + cw <= B.cv.width + 0.5 && (cam.y - B.y0) * s + ch <= B.cv.height + 0.5;
-  if (fits && !B.dirty && B.key === key && now - B.t < 10000) return;
-  // con el zoom quieto se pinta un margen alrededor para que arrastrar el mapa no obligue a repintar en cada cuadro; mientras se hace zoom, solo lo visible
-  const M = B.k === k || !B.cv ? Math.round(Math.min(cw, ch) * 0.3) : 0, bw = cw + 2 * M, bh = ch + 2 * M;
-  FW_ZOOM = M === 0;
-  if (!B.cv || B.cv.width < bw || B.cv.height < bh || B.cv.width > bw * 1.6 || B.cv.height > bh * 1.6) { dropCv(B.cv); B.cv = document.createElement('canvas'); B.cv.width = bw; B.cv.height = bh; B.g = B.cv.getContext('2d'); }
-  const x0 = cam.x - M / s, y0 = cam.y - M / s, W2 = B.cv.width, H2 = B.cv.height;
-  B.k = k; B.x0 = x0; B.y0 = y0; B.t = now; B.key = key;
-  const nf = needFrame; needFrame = false;
-  ctx = B.g;
+  const B = BASE, now = performance.now(), cw = cv.width, ch = cv.height, M = Math.round(Math.min(cw, ch) * 0.3); // margen alrededor de la vista
+  const nx = Math.ceil((cw + 2 * M) / CELL) + 1, ny = Math.ceil((ch + 2 * M) / CELL) + 1;
+  const key = [VIEW.style, typeof FW_MODE === 'undefined' ? '' : FW_MODE, selProv, tintVer, BORD.length, ROADS.sig, visKey, GROUND.key, SHARED_KEY, czLeft, wtLeft].join('|');
+  if (WRAP && B.cv) B.x0 += W * Math.round((cam.x - B.x0) / W); // la vista dio la vuelta: el fondo ya pintado sirve igual
+  if (B.lastS !== s) { B.lastS = s; B.sAt = now; }
+  if (!B.cv || B.nx !== nx || B.ny !== ny || B.seed !== WSEED) { // primera vez, ventana de otro tamaño u otro mundo
+    dropCv(B.cv); if (B.old) dropCv(B.old.cv); B.old = null; B.cv = newCv(nx * CELL, ny * CELL); B.g = B.cv.getContext('2d'); B.nx = nx; B.ny = ny; B.seed = WSEED; B.s = 0;
+  }
+  if (B.s !== s) {
+    // con el zoom en movimiento se estira lo pintado; se repinta al soltar, o si ya quedó demasiado estirado
+    const q = B.s ? s / B.s : 0;
+    if (q > 0.55 && q < 1.8 && now - B.sAt < 90) { needFrame = true; return; }
+    if (B.s && B.seen) { const o = B.old || { cv: newCv(nx * CELL, ny * CELL) }, c = B.cv; B.cv = o.cv; B.g = B.cv.getContext('2d'); B.old = { cv: c, s: B.s, x0: B.x0, y0: B.y0 }; }
+    B.s = s; B.x0 = cam.x - M / s; B.y0 = cam.y - M / s; B.cell = new Uint32Array(nx * ny); B.at = new Float64Array(nx * ny); B.seen = false; B.t = now;
+    B.g.setTransform(1, 0, 0, 1, 0, 0); B.g.clearRect(0, 0, B.cv.width, B.cv.height);
+  } else {
+    // la vista se acerca al borde de lo pintado: se corre el fondo un número entero de celdas y se conserva lo que sirve
+    const e = M * 0.35, l = (cam.x - B.x0) * s, t = (cam.y - B.y0) * s;
+    const dx = l < e || l + cw > nx * CELL - e ? Math.floor((l - M) / CELL) : 0, dy = t < e || t + ch > ny * CELL - e ? Math.floor((t - M) / CELL) : 0;
+    if (dx || dy) {
+      B.g.setTransform(1, 0, 0, 1, 0, 0); B.g.globalCompositeOperation = 'copy'; B.g.drawImage(B.cv, -dx * CELL, -dy * CELL); B.g.globalCompositeOperation = 'source-over';
+      const c = new Uint32Array(nx * ny), at = new Float64Array(nx * ny);
+      for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const X = x + dx, Y = y + dy; if (X >= 0 && X < nx && Y >= 0 && Y < ny) { c[y * nx + x] = B.cell[Y * nx + X]; at[y * nx + x] = B.at[Y * nx + X]; } }
+      B.cell = c; B.at = at; B.x0 += dx * CELL / s; B.y0 += dy * CELL / s;
+    }
+  }
+  if (B.key !== key || B.dirty || now - B.t > 10000) { B.key = key; B.dirty = false; B.t = now; B.ver++; }
+  // primero lo que se ve (las vacías, y después las que hace más que no se pintan), del centro hacia afuera; el margen, al final
+  const l = (cam.x - B.x0) * s, t = (cam.y - B.y0) * s, todo = []; let holes = 0;
+  for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+    const i = y * nx + x; if (B.cell[i] === B.ver) continue;
+    const X = x * CELL - l, Y = y * CELL - t, vis = X < cw && X + CELL > 0 && Y < ch && Y + CELL > 0; if (vis && !B.cell[i]) holes++;
+    todo.push({ i, x, y, p: (vis ? 0 : 1e12) + (B.cell[i] ? 1e9 + B.at[i] : 0) * 10 + Math.hypot(X + CELL / 2 - cw / 2, Y + CELL / 2 - ch / 2) / 1e4 });
+  }
+  if (todo.length) {
+    todo.sort((a, b) => a.p - b.p); const nf = needFrame, ms = now - lastInput < 250 ? 8 : 14; let part = false;
+    for (const c of todo) {
+      needFrame = false; paintCell(c.x, c.y, k, s, lw, lod, isc, pol);
+      if (!B.cell[c.i]) { const X = c.x * CELL - l, Y = c.y * CELL - t; if (X < cw && X + CELL > 0 && Y < ch && Y + CELL > 0) holes--; }
+      B.at[c.i] = now; if (needFrame) { part = true; B.cell[c.i] = B.cell[c.i] || 1; } else { B.cell[c.i] = B.ver; B.left = 0; }
+      if (performance.now() - now > ms) break;
+    }
+    needFrame = nf; B.left = part ? 1 : 0; for (const c of todo) if (B.cell[c.i] !== B.ver) B.left++;
+    if (B.left) needFrame = true;
+  } else B.left = 0;
+  B.seen = holes === 0; if (B.seen && LOWMEM && B.old) { dropCv(B.old.cv); B.old = null; }
+}
+// una celda del fondo: se pinta en un lienzo chico y se copia. Cerca de una boca de río lleva un borde de más, porque el río toma el color del agua de enfrente
+function paintCell(cx, cy, k, s, lw, lod, isc, pol) {
+  const B = BASE, x = B.x0 + cx * CELL / s, y = B.y0 + cy * CELL / s, D = CELL / s, R = 75;
+  const boca = ILU && RIVPOLY && wrapOffs(x - R, x + D + R).some(o => RIVPOLY.some(r => r.mouths.some(m => m.x + o > x - R && m.x + o < x + D + R && m.y > y - R && m.y < y + D + R)));
+  const pad = boca ? Math.ceil(52 * s) : 0, n = CELL + 2 * pad, id = boca ? 1 : 0; let c = CELLCV[id]; if (!c || c.width !== n) { dropCv(c); c = CELLCV[id] = newCv(n, n); }
+  const x0 = x - pad / s, y0 = y - pad / s; ctx = c.getContext('2d');
   try {
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = ILU ? '#3e6d70' : '#a3b8ad'; ctx.fillRect(0, 0, W2, H2);
-    if (!WRAP) paintBase(x0, y0, s, k, W2, H2, lw, lod, isc, pol);
-    else for (const o of wrapOffs(x0, x0 + W2 / s)) { ctx.save(); ctx.setTransform(s, 0, 0, s, -(x0 - o) * s, -y0 * s); ctx.beginPath(); ctx.rect(0, y0 - 10, W, H2 / s + 20); ctx.clip(); paintBase(x0 - o, y0, s, k, W2, H2, lw, lod, isc, pol); ctx.restore(); }
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = ILU ? '#3e6d70' : '#a3b8ad'; ctx.fillRect(0, 0, n, n);
+    if (!WRAP) paintBase(x0, y0, s, k, n, n, lw, lod, isc, pol);
+    else for (const o of wrapOffs(x0, x0 + n / s)) { ctx.save(); ctx.setTransform(s, 0, 0, s, -(x0 - o) * s, -y0 * s); ctx.beginPath(); ctx.rect(0, y0 - 10, W, n / s + 20); ctx.clip(); paintBase(x0 - o, y0, s, k, n, n, lw, lod, isc, pol); ctx.restore(); }
   } finally { ctx = CTX0; }
-  B.dirty = needFrame; needFrame = needFrame || nf;
+  B.g.setTransform(1, 0, 0, 1, 0, 0); B.g.imageSmoothingEnabled = false; B.g.drawImage(c, pad, pad, CELL, CELL, cx * CELL, cy * CELL, CELL, CELL);
+}
+// el fondo en pantalla: si falta alguna celda a la vista, abajo va el color del mapa y el fondo del zoom anterior
+function drawBase(s) {
+  const B = BASE; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingQuality = 'low';
+  const put = L => { const q = s / L.s; ctx.imageSmoothingEnabled = q !== 1; for (const o of WRAP && L !== B ? [-W, 0, W] : [0]) { const x = Math.round((L.x0 + o - cam.x) * s), y = Math.round((L.y0 - cam.y) * s), w = L.cv.width * q, h = L.cv.height * q; if (x < cv.width && x + w > 0) ctx.drawImage(L.cv, x, y, w, h); } };
+  const l = (cam.x - B.x0) * s, t = (cam.y - B.y0) * s, q = B.s ? s / B.s : 1;
+  if (!B.seen || l < 0 || t < 0 || l + cv.width > B.cv.width * q || t + cv.height > B.cv.height * q) {
+    ctx.fillStyle = ILU ? '#3e6d70' : '#a3b8ad'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.imageSmoothingEnabled = true;
+    for (const o of wrapOffs(cam.x, cam.x + cv.width / s)) ctx.drawImage(tintCv, (o - cam.x) * s, -cam.y * s, W * s, H * s);
+    if (B.old) put(B.old);
+  }
+  if (B.s) put(B);
 }
 // copias del mundo (desplazamientos múltiplos de W) que tocan el tramo [a, b] de x
 function wrapOffs(a, b) { if (!WRAP) return [0]; const o = []; for (let x = Math.floor(a / W) * W; x <= b; x += W) o.push(x); return o; }
@@ -8802,7 +8930,7 @@ function paintBase(x0, y0, s, k, W2, H2, lw, lod, isc, pol) {
   {
     ctx.setTransform(s, 0, 0, s, -x0 * s, -y0 * s);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; if (ILU && COAST && SEACV && SEACV.ver === tintVer) { const cx1 = x0 + W2 / s, cy1 = y0 + H2 / s, cp = new Path2D(); for (const r of COAST.rpaths) if (r.x1 >= x0 && r.x0 <= cx1 && r.y1 >= y0 && r.y0 <= cy1) cp.addPath(r.p); COAST.vis = cp; if (s < 1.1) ctx.drawImage(tintCv, 0, 0, W, H); else { ctx.drawImage(SEACV, 0, 0, W, H); ctx.save(); ctx.clip(cp); ctx.drawImage(tintCv, 0, 0, W, H); ctx.restore(); } ctx.strokeStyle = 'rgba(52,40,26,0.55)'; ctx.lineWidth = 1.1 / s; ctx.stroke(COAST.vis); } else ctx.drawImage(tintCv, 0, 0, W, H);
-    const vx0 = x0 - 20, vy0 = y0 - 20, vx1 = x0 + W2 / s + 20, vy1 = y0 + H2 / s + 20;
+    const vx0 = x0 - 30, vy0 = y0 - 30, vx1 = x0 + W2 / s + 30, vy1 = y0 + H2 / s + 30;
     if (NEWART && groundReady() && (ILU || k >= 1.3) && !pol) { ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = ILU ? 0.9 : Math.min(1, (k - 1.2) / 0.9) * 0.85; groundLayer(k, vx0, vy0, vx1, vy1); ctx.restore(); }
     if (!pol) drawReef(vx0, vy0, vx1, vy1);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -8847,15 +8975,14 @@ function render() {
   // fondo estático (color, suelo con texturas, ríos, caminos, relieve y fronteras) en un lienzo aparte: solo se repinta
   // cuando cambia el zoom, el dueño de algo, la niebla o la selección, o la cámara sale del margen ya pintado (calienta mucho menos el celular)
   baseLayer(k, s, lw, lod, isc, pol);
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(BASE.cv, Math.round((BASE.x0 - cam.x) * s), Math.round((BASE.y0 - cam.y) * s));
+  drawBase(s);
   if (!WRAP) return renderOver(k, s, lw, lod, isc, pol);
   const cx0 = cam.x; for (const o of wrapOffs(cam.x - 300, cam.x + viewW / k + 300)) { cam.x = cx0 - o; try { renderOver(k, s, lw, lod, isc, pol); } finally { cam.x = cx0; } }
 }
 function renderOver(k, s, lw, lod, isc, pol) {
   const vx0 = cam.x - 20, vy0 = cam.y - 20, vx1 = cam.x + viewW / k + 20, vy1 = cam.y + viewH / k + 20;
   ctx.imageSmoothingEnabled = true; ctx.setTransform(s, 0, 0, s, -cam.x * s, -cam.y * s);
-  if (NEWART && !pol && ROADS.vis) roadFolk(ctx, ROADS.vis, k);
+  if (NEWART && !pol && k >= 1.5 && typeof ROADTEX !== 'undefined') roadFolk(ctx, buildRoads().filter(r => r.seed <= 0.5 && !(r.x1 < vx0 || r.x0 > vx1 || r.y1 < vy0 || r.y0 > vy1) && r.ids.every(id => known(id))), k);
   if (!pol) { drawAmbientSea(k, performance.now() / 1000, vx0, vy0, vx1, vy1); drawShoals(k, performance.now() / 1000, vx0, vy0, vx1, vy1); decor(k); }
   drawSharedWalls(k, vx0, vy0, vx1, vy1);
   if (!pol) drawSparks(k, performance.now() / 1000, vx0, vy0, vx1, vy1);
@@ -9384,34 +9511,53 @@ function drawChip(a, x, y, k, sel, mine, fighting, now) {
   countPill(a, x, y + R * 1.3, R, mine); engMark(a, x - R * 1.75, y + R * 1.3, R);
 }
 // Escuadrón representativo (vista previa, Emiliano 2026-12-04): hasta 6 figuras según la composición del ejército
-const SQ_KEY = { lan: 'lan', arq: 'arq', cab: 'cab', gua: 'gua', exp: 'cab', bal: 'bal', amo: 'amo', cpe: 'cpe', cle: 'cle', tra: 'tra', gal: 'gal', nav: 'nav', bru: 'bru', lev: 'lev' };
+const SQ_KEY = { lan: 'lan', arq: 'arq', cab: 'cab', gua: 'gua', exp: 'exp', bal: 'bal', amo: 'amo', cpe: 'cpe', cle: 'cle', tra: 'tra', gal: 'gal', nav: 'nav', bru: 'bru', lev: 'lev' };
 // tamaño de las tropas de tierra según el pueblo (Emiliano 2026-12-24): gigantes más grandes, hadas y gnomos más chicos; los barcos y el estandarte no cambian
 const SQ_SIZE = { gigante: 1.25, hada: 0.8, gnomo: 0.75 };
 const SQ_IMG = {};
 // ejército de gala (cosmético): tus lanceros, arqueros y caballería con armadura de desfile
 const galaOn = f => f === state.player && !!(window.ONLINE && window.ONLINE.eq && window.ONLINE.eq.ejercito === 'ejercito:gala');
 const facGala = f => { if (f !== state.player || !window.ONLINE) return null; const af = AF(f), e = window.ONLINE.eq; return GALAS.includes(af) && e && e['gala_' + af] === 'gala:' + af ? af : null; };
+// dibujos cuyo original mira a la izquierda: sqOut los da vuelta para que todos miren a la derecha y nadie marche hacia atrás
+const SQ_IZQ = new Set(Object.entries({
+  aldric: 'lan bru tra nav', varn: 'lan bal exp cab bru tra gal nav', thalyr: 'lan cle exp cab cpe lev bru tra gal nav',
+  eldwen: 'lan gua bal cle exp arq cab amo cpe bru tra gal nav', khardun: 'lan bal cle exp bru tra gal nav', durnhal: 'lan bal cle exp cab bru tra gal nav',
+  saltmar: 'lan bal exp arq cab bru tra gal nav', myrr: 'lan bal exp arq cab bru tra gal nav', umbral: 'lan gua bal exp arq cab amo cpe bru tra gal nav',
+  troll: 'lan', gnomo: 'lev bru', centauro: 'lev nav', gigante: 'lev tra gal nav', gala: 'lan'
+}).flatMap(([f, ks]) => ks.split(' ').map(k => f + '-' + k)).concat('gala/eldwen-lev'));
 const sqImg = (f, k) => {
-  const gf = GALA_U.includes(k) && facGala(f); if (gf) { const id = 'gala/' + gf + '-' + k; let im = SQ_IMG[id]; if (!im) { im = SQ_IMG[id] = new Image(); im.onload = () => { needFrame = true; }; im.src = `img/gala/${gf}-${k}.webp`; } if (im.complete && im.naturalWidth) return sqOut(im); } // mientras baja, se ve la tropa normal
-   const af = AF(f), id = galaOn(f) && (k === 'lan' || k === 'arq' || k === 'cab') ? 'gala-' + k : af + '-' + k; if (!(id in SQ_IMG)) { const src = SQUADIMG[id] || COSIMG[id] || SQUADIMG[af + '-' + ({ lev: 'nav', cpe: 'cab', amo: 'arq', gua: 'exp', bal: 'arq', exp: 'cab', cle: 'lan', bru: 'gal' }[k] || 'lan')]; if (src) { const im = new Image(); im.src = src; SQ_IMG[id] = im; } else SQ_IMG[id] = null; } const im = SQ_IMG[id]; return im && im.complete && im.naturalWidth ? sqOut(im) : null; };
+  const gf = GALA_U.includes(k) && facGala(f); if (gf) { const id = 'gala/' + gf + '-' + k; let im = SQ_IMG[id]; if (!im) { im = SQ_IMG[id] = new Image(); im.izq = SQ_IZQ.has(id) || SQ_IZQ.has(gf + '-' + k); im.onload = () => { needFrame = true; }; im.src = `img/gala/${gf}-${k}.webp`; } if (im.complete && im.naturalWidth) return sqOut(im); } // mientras baja, se ve la tropa normal
+   const af = AF(f), id = galaOn(f) && (k === 'lan' || k === 'arq' || k === 'cab') ? 'gala-' + k : af + '-' + k; if (!(id in SQ_IMG)) { const src = SQUADIMG[id] || COSIMG[id] || SQUADIMG[af + '-' + ({ lev: 'nav', cpe: 'cab', amo: 'arq', gua: 'exp', bal: 'arq', exp: 'cab', cle: 'lan', bru: 'gal' }[k] || 'lan')]; if (src) { const im = new Image(); im.izq = SQ_IZQ.has(id); im.src = src; SQ_IMG[id] = im; } else SQ_IMG[id] = null; } const im = SQ_IMG[id]; return im && im.complete && im.naturalWidth ? sqOut(im) : null; };
 // contorno oscuro + halo claro, calculado una vez por imagen, para despegar las tropas del bosque
 // dibuja la figura con contorno: (x, y) es el centro de los pies, H la altura de la figura sin contorno
 function sqBlit(c, im, x, y, H) { const sc = H / im.ih, W = im.iw * sc; c.drawImage(im, x - W / 2 - im.pd * sc, y - H - im.pd * sc, im.width * sc, im.height * sc); }
 function sqOut(im) {
   if (im._o) return im._o; const w = im.naturalWidth, h = im.naturalHeight, pd = Math.max(2, Math.round(h * 0.022)), cv = document.createElement('canvas'); cv.width = w + pd * 2; cv.height = h + pd * 2;
-  const g = cv.getContext('2d'), sil = document.createElement('canvas'); sil.width = cv.width; sil.height = cv.height; const sg = sil.getContext('2d');
-  sg.drawImage(im, pd, pd); sg.globalCompositeOperation = 'source-in'; sg.fillStyle = 'rgba(250,238,205,1)'; sg.fillRect(0, 0, sil.width, sil.height);
+  const g = cv.getContext('2d'), sil = document.createElement('canvas'); sil.width = cv.width; sil.height = cv.height; const sg = sil.getContext('2d'), put = c => { c.save(); if (im.izq) { c.translate(cv.width, 0); c.scale(-1, 1); } c.drawImage(im, pd, pd); c.restore(); };
+  put(sg); sg.globalCompositeOperation = 'source-in'; sg.fillStyle = 'rgba(250,238,205,1)'; sg.fillRect(0, 0, sil.width, sil.height);
   g.filter = `blur(${pd * 0.8}px)`; g.globalAlpha = 0.35; g.drawImage(sil, 0, 0); g.filter = 'none'; g.globalAlpha = 1;
   sg.fillStyle = 'rgba(22,16,10,1)'; sg.fillRect(0, 0, sil.width, sil.height); const o = Math.max(1, h * 0.008); sg.globalAlpha = 1;
   g.globalAlpha = 0.8; for (let i = 0; i < 8; i++) { const t = i / 8 * 6.2832; g.drawImage(sil, Math.cos(t) * o, Math.sin(t) * o); } g.globalAlpha = 1;
-  g.drawImage(im, pd, pd); cv.pd = pd; cv.iw = w; cv.ih = h; im._o = cv; return cv;
+  put(g); cv.pd = pd; cv.iw = w; cv.ih = h; im._o = cv; return cv;
+}
+// tropas avanzadas: si el ejército tiene alguna, siempre se la ve en el escuadrón (Emiliano 2026-12-26)
+const ADV_U = ['gua', 'cpe', 'amo', 'bal', 'exp', 'cle'];
+// n figuras de tierra (hasta max): una por cada avanzada, una de la tropa común más numerosa y el resto según la cantidad
+function pickTroops(u, n, max) {
+  const ks = LANDU.filter(k => u[k] >= 0.5 && SQ_KEY[k]); if (!ks.length) return [];
+  const adv = ks.filter(k => ADV_U.includes(k)).sort((a, b) => u[b] - u[a]).slice(0, max), com = ks.filter(k => !ADV_U.includes(k)).sort((a, b) => u[b] - u[a]), q = {};
+  n = Math.min(max, Math.max(n, adv.length + (com.length ? 1 : 0)));
+  const add = k => { q[k] = (q[k] || 0) + 1; n--; };
+  adv.forEach(add); if (com.length && n > 0) add(com[0]);
+  while (n > 0) add(ks.reduce((a, b) => u[b] / ((q[b] || 0) + 1) > u[a] / ((q[a] || 0) + 1) ? b : a));
+  return ks.filter(k => q[k]).sort((a, b) => u[b] - u[a]).flatMap(k => Array(q[k]).fill(k));
 }
 function squadSlots(u) {
   const ks = Object.keys(u).filter(k => u[k] >= 0.5 && SQ_KEY[k]), tot = ks.reduce((s, k) => s + u[k], 0); if (!tot) return [];
   const land = ks.filter(k => !isShip(k)), ships = ks.filter(isShip);
   const n = Math.max(2, Math.min(3, Math.round(Math.sqrt(tot)))), out = [];
   const share = (list, m) => { if (!list.length || m <= 0) return; const t = list.reduce((s, k) => s + u[k], 0), q = list.map(k => [k, u[k] / t * m]); q.forEach(e => { const c = Math.max(1, Math.floor(e[1])); e[2] = c; }); let sum = q.reduce((s, e) => s + e[2], 0); q.sort((x, y) => (y[1] - y[2]) - (x[1] - x[2])); while (sum > m) { const e = q.slice().reverse().find(e => e[2] > 1) || q[q.length - 1]; e[2]--; sum--; } let i = 0; while (sum < m) { q[i % q.length][2]++; sum++; i++; } q.sort((x, y) => u[y[0]] - u[x[0]]); for (const [k, , c] of q) for (let j = 0; j < c; j++) out.push(k); };
-  if (ships.length && land.length) { const ns = Math.max(1, Math.min(2, Math.round(n * 0.5))); share(ships, ns); share(land, n - ns); } else share(ships.length ? ships : land, n);
+  if (ships.length && land.length) { const ns = Math.max(1, Math.min(2, Math.round(n * 0.5))); share(ships, ns); out.push(...pickTroops(u, n - ns, 5)); } else if (ships.length) share(ships, n); else out.push(...pickTroops(u, n, 5));
   return out;
 }
 // peana: anillo con el color del reino; borde dorado si es tuyo, rojo si está en guerra contigo
@@ -9520,8 +9666,7 @@ function drawFormation(a, x, y, k, sel, mine, fighting, now) {
   const d = DISP.get(a.id) || { face: 1, faceS: 1, moving: false, walk: 0 }, c = ctx;
   const fs = 25 * Math.pow(k, 0.45) / k * armyScale(a), tot = Math.max(0.01, landN(a.u));
   const nf = NEWART ? Math.max(1, Math.min(4, Math.round(Math.sqrt(tot)))) : Math.max(1, Math.min(12, Math.round(tot / 2)));
-  let types = [];
-  LANDU.forEach(t => { const n = Math.round(nf * a.u[t] / tot); for (let i = 0; i < n; i++) types.push(t); });
+  let types = pickTroops(a.u, nf, NEWART ? 7 : 12);
   if (!types.length) types.push(dominant(a.u));
   types = types.slice(0, 12).sort((p, q) => 'cla'.indexOf(p[0]) - 'cla'.indexOf(q[0]));
   const face = d.face, fsx = d.faceS === undefined ? face : d.faceS;
@@ -9560,12 +9705,13 @@ function drawFormation(a, x, y, k, sel, mine, fighting, now) {
     const t = types[i]; let [px, py] = pos[i];
     let ph = 0, atk = 0, lift = 0;
     if (d.moving) { const sp = t === 'cab' ? 1.3 : 1; ph = Math.sin(d.walk * sp + i * 1.9); lift = Math.abs(ph) * fs * (t === 'cab' ? 0.08 : 0.05); }
+    else if (foe && animOf(a.f, t)) { /* ataca con su propia animación */ }
     else if (foe) { const cyc = (now * (1.6 + (i % 3) * 0.2) + i * 0.37) % 1; const lunge = cyc < 0.3 ? cyc / 0.3 : Math.max(0, 1 - (cyc - 0.3) / 0.5); px += fx0 * lunge * fs * 0.35; py += fy0 * lunge * fs * 0.2; atk = lunge; ph = Math.sin(now * 9 + i) * 0.4; }
     else { lift = Math.max(0, Math.sin(now * 1.7 + i * 2.1)) * fs * 0.012; }
     if (SWIM) lift = Math.sin(now * 1.8 + i * 1.7) * fs * 0.035; // flotan con las olas
     const fc = foe ? (fx0 >= 0 ? 1 : -1) : fsx;
     const s = pop < 1 ? fs * Math.min(1, pop * 1.4 - i * 0.04) : fs;
-    if (s > 0) figure(c, t, px, py - lift, s, a.f, fc, ph, atk);
+    if (s > 0 && !figAnim(c, t, px, py, s, a.f, fc, d.moving ? 'c' : 'a', d.moving ? d.walk / 6.2832 + i * 0.27 : foe && state.speed > 0 ? now + i * 0.53 : -1)) figure(c, t, px, py - lift, s, a.f, fc, ph, atk);
   }
   countPill(a, x, maxY + fs * 0.62, fs * 0.62, mine); engMark(a, x - fs * 1.1, maxY + fs * 0.62, fs * 0.62);
 }
@@ -9651,6 +9797,29 @@ function figSprite(t, f, ph, atk) {
   const g = c.getContext('2d'); g.setTransform(FPX, 0, 0, FPX, 13 * FPX, 19 * FPX);
   figArt(g, t, f, fr / 3 - 1, aq / 2); FIG_CACHE.set(key, c); if (LOWMEM) capCache(FIG_CACHE, 300); return c;
 }
+// Tropas animadas (Emiliano 2026-12-26): solo en computadora y con el mapa cerca; en celulares siguen como siempre.
+// Cada hoja tiene los cuadros de caminar (c) y atacar (a), ya con contorno; se baja recién cuando esa tropa aparece en pantalla.
+// c/a: [y en la hoja, cuadros, columnas, ancho, alto, x de los pies, y de los pies, segundos]. Se generan con Rigby2D.
+const TROPANIM = {"aldric-lan":{"f":"aldric-lan-692c815d.webp","c":[0,12,12,93,159,40.8,151.3,1],"a":[159,16,7,181,156,57.2,148.0,1.3]},"aldric-arq":{"f":"aldric-arq-919f49d0.webp","c":[0,12,12,101,162,44.8,153.5,1],"a":[162,19,9,142,170,45.8,161.5,1.6]},"aldric-bal":{"f":"aldric-bal-50df71a3.webp","c":[0,12,10,131,165,58.5,155.8,1],"a":[330,22,11,124,165,49.0,156.2,1.8]},"aldric-gua":{"f":"aldric-gua-b4bafb57.webp","c":[0,12,8,167,169,72.0,161.0,1],"a":[338,17,7,198,203,69.5,195.5,1.4]},"aldric-cle":{"f":"aldric-cle-1fe7d91b.webp","c":[0,12,12,107,143,39.0,134.2,1],"a":[143,19,12,115,158,38.5,149.8,1.6]},"aldric-exp":{"f":"aldric-exp-51d90d6e.webp","c":[0,12,9,151,166,73.5,158.8,1],"a":[332,16,6,209,167,69.0,160.2,1.3]},"aldric-cab":{"f":"aldric-cab-79643393.webp","c":[0,11,9,142,177,59.5,170.5,0.9],"a":[354,17,8,164,178,60.5,171.5,1.4]},"aldric-amo":{"f":"aldric-amo-5fdf646f.webp","c":[0,11,8,168,170,87.0,162.0,0.9],"a":[340,19,7,188,180,77.5,172.0,1.6]},"aldric-cpe":{"f":"aldric-cpe-2a3e82f0.webp","c":[0,11,7,186,186,82.2,178.5,0.9],"a":[372,18,5,235,179,85.2,171.0,1.5]},"varn-lan":{"f":"varn-lan-3049ab65.webp","c":[0,12,12,103,170,42.5,161.5,1],"a":[170,17,6,203,168,69.0,160.0,1.4]},"varn-arq":{"f":"varn-arq-ddbe36a9.webp","c":[0,12,12,101,161,44.0,152.5,1],"a":[161,19,10,133,170,46.0,162.0,1.6]},"varn-cab":{"f":"varn-cab-9aad564f.webp","c":[0,11,8,170,184,71.8,176.0,0.9],"a":[368,17,6,202,182,76.2,174.0,1.4]},"thalyr-lan":{"f":"thalyr-lan-7135d9f3.webp","c":[0,12,11,120,170,55.0,161.5,1],"a":[340,17,7,198,169,59.5,160.5,1.4]},"thalyr-arq":{"f":"thalyr-arq-b65f609d.webp","c":[0,12,12,116,163,55.5,152.8,1],"a":[163,19,9,151,169,57.5,161.2,1.6]},"thalyr-cab":{"f":"thalyr-cab-20a215a2.webp","c":[0,11,7,183,184,91.0,175.5,0.9],"a":[368,17,6,214,184,95.0,176.0,1.4]},"eldwen-lan":{"f":"eldwen-lan-86cc3b7a.webp","c":[0,12,9,144,163,53.8,154.2,1],"a":[326,17,8,165,163,55.2,154.8,1.4]},"eldwen-arq":{"f":"eldwen-arq-3e76d9c6.webp","c":[0,12,10,134,168,59.2,160.0,1],"a":[336,19,8,160,189,60.2,181.0,1.6]},"eldwen-cab":{"f":"eldwen-cab-290f5dd0.webp","c":[0,11,7,178,178,87.8,169.8,0.9],"a":[356,17,6,204,183,82.8,174.2,1.4]},"khardun-lan":{"f":"khardun-lan-4f70a213.webp","c":[0,12,9,141,170,63.5,161.5,1],"a":[340,17,6,231,169,70.0,161.0,1.4]},"khardun-arq":{"f":"khardun-arq-78a298e8.webp","c":[0,12,10,135,161,58.0,153.0,1],"a":[322,19,8,163,171,59.0,163.0,1.6]},"khardun-cab":{"f":"khardun-cab-52aca368.webp","c":[0,11,8,173,175,84.2,167.5,0.9],"a":[350,17,6,226,168,93.8,160.5,1.4],"e":0.010937},"durnhal-lan":{"f":"durnhal-lan-5abc18f1.webp","c":[0,12,12,106,157,45.2,148.8,1],"a":[157,17,7,190,156,55.2,147.2,1.4]},"durnhal-arq":{"f":"durnhal-arq-372400cc.webp","c":[0,12,11,119,166,55.2,158.0,1],"a":[332,19,9,150,170,56.8,162.0,1.6]},"durnhal-cab":{"f":"durnhal-cab-614f3c00.webp","c":[0,11,8,171,174,67.2,166.0,0.9],"a":[348,17,7,198,173,70.8,164.5,1.4],"e":0.010937},"saltmar-lan":{"f":"saltmar-lan-849f4184.webp","c":[0,12,9,149,167,43.5,158.5,1],"a":[334,17,8,170,167,48.5,159.0,1.4]},"saltmar-arq":{"f":"saltmar-arq-eb3ce46a.webp","c":[0,12,10,133,167,62.5,158.8,1],"a":[334,19,8,169,168,63.5,159.8,1.6]},"saltmar-cab":{"f":"saltmar-cab-b124ffea.webp","c":[0,11,8,158,177,65.0,169.0,0.9],"a":[354,17,8,168,178,61.0,170.0,1.4]},"myrr-lan":{"f":"myrr-lan-89184869.webp","c":[0,12,10,138,165,54.0,160.5,1],"a":[330,17,8,158,165,61.5,159.5,1.4]},"myrr-arq":{"f":"myrr-arq-696948fc.webp","c":[0,12,12,98,137,35.0,132.5,1],"a":[137,19,10,139,154,40.0,148.5,1.6]},"myrr-cab":{"f":"myrr-cab-c6e0f0fe.webp","c":[0,11,8,165,177,77.0,168.2,0.9],"a":[354,17,7,184,178,81.5,169.2,1.4]},"umbral-lan":{"f":"umbral-lan-716014bb.webp","c":[0,12,8,169,165,63.0,156.2,1],"a":[330,17,6,216,165,85.5,156.2,1.4]},"umbral-arq":{"f":"umbral-arq-be340ade.webp","c":[0,12,11,127,160,56.0,151.8,1],"a":[320,19,9,155,176,58.0,168.2,1.6]},"umbral-cab":{"f":"umbral-cab-e36ff498.webp","c":[0,11,7,182,177,70.5,168.8,0.9],"a":[354,17,7,198,179,74.5,170.8,1.4]}};
+const ANIM_ESC = { cab: 1.75 / 170, cpe: 1.75 / 170, amo: 1.5 / 170 }; // tamaño por píxel de la hoja (o el campo e de la tropa); el resto, 1.5 / 160
+const ANIM_DEV = !LOWMEM, ANIM_OFF = 'vm_mov_off', ANIM_IMG = {};
+let animOn = true; try { animOn = localStorage.getItem(ANIM_OFF) !== '1'; } catch (e) { }
+function animOf(f, t) {
+  if (!ANIM_DEV || LIGHT || !animOn || SWIM || (GALA_U.includes(SQ_KEY[t]) && (facGala(f) || galaOn(f)))) return null;
+  const m = TROPANIM[AF(f) + '-' + SQ_KEY[t]]; if (!m) return null;
+  let im = ANIM_IMG[m.f]; if (!im) { im = ANIM_IMG[m.f] = new Image(); im.src = 'img/tropas/' + m.f; im.decode().then(() => createImageBitmap(im)).then(b => { im.ok = b; needFrame = true; }).catch(() => { }); } // mientras baja, se ve la tropa quieta
+  return im.ok ? m : null;
+}
+// t: vueltas de la caminata, o segundos del ataque; negativo = en guardia (primer cuadro del ataque)
+function figAnim(c, k, x, y, s, f, face, mv, t) {
+  const m = animOf(f, k); if (!m) return false;
+  const [y0, n, cols, w, h, ax, ay, dur] = m[mv], i = t < 0 ? 0 : Math.floor(t / dur * n) % n, sc = s * (m.e || ANIM_ESC[SQ_KEY[k]] || 1.5 / 160);
+  c.save(); c.translate(x, y + s * 0.38); c.scale(face * sc, sc); c.drawImage(ANIM_IMG[m.f].ok, i % cols * w, y0 + Math.floor(i / cols) * h, w, h, -ax, -ay, w, h); c.restore(); return true;
+}
+document.addEventListener('change', e => {
+  const t = e.target; if (!t || !t.matches || !t.matches('input[data-mov]')) return;
+  animOn = t.checked; needFrame = true; try { if (animOn) localStorage.removeItem(ANIM_OFF); else localStorage.setItem(ANIM_OFF, '1'); } catch (er) { }
+});
 function figure(c, t, x, y, s, f, face, ph, atk = 0) {
   const im = window.SQUADIMG && SQ_KEY[t] ? sqImg(f, SQ_KEY[t]) : null;
   if (im) { const H = s * ((SQ_KEY[t] === 'cab' || SQ_KEY[t] === 'cpe') ? 1.75 : 1.5); c.save(); c.translate(x + atk * face * s * 0.15, y + s * 0.38); c.scale(face, 1); c.rotate(ph * 0.04); sqBlit(c, SWIM ? sqSwim(im) : im, 0, 0, H); c.restore(); return; }
@@ -11533,7 +11702,7 @@ function showStart() {
     <nav class="mmsys">${MM_SYS.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mini" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}<span class="mmadm" hidden><button class="mmbtn mini" id="admBtn" title="${_t('Herramientas de administración')}"><svg><use href="#i-lock"/></svg><b>Admin</b></button><span class="mmadmlist" hidden>${items.filter(it => MM_ADMIN.includes(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</span></span>${langPicker('mmlang')}</nav>
     <p class="mmesc">${_t('¿Se ve muy chico? Tu navegador está en modo «Sitio de escritorio». Desactívalo en su menú para jugar más cómodo.')}</p>
     <p class="mmfoot">${_t('Flechas para moverte · Enter para elegir')}</p></div>
-  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}</small>`;
+  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? ' · PREPROD' : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
   ov.querySelectorAll('.mmsh').forEach(b => b.addEventListener('click', () => { SND.play('click'); showLore(b.dataset.f); }));
   // partidas "minimizadas" abajo: la partida guardada y las partidas por turnos en curso
@@ -11742,7 +11911,7 @@ const PAY = {
   // catálogo de pruebas (sandbox-vendors.paddle.com), por si hay que volver a probar: env 'sandbox', token test_f44f11372a6707cf2b64fa906b5
 };
 // mientras open es false (o en sandbox) solo lo ven las cuentas admin; abierto, todos los que tienen cuenta
-const payOn = () => !!(window.ONLINE && window.ONLINE.user && ((PAY.env === 'production' && PAY.open) || window.ONLINE.admin));
+const payOn = () => !window.VALD_PRE && !window.VALD_APP && !!(window.ONLINE && window.ONLINE.user && ((PAY.env === 'production' && PAY.open) || window.ONLINE.admin));
 let paddleP = null, payWait = null;
 function paddleReady() {
   if (paddleP) return paddleP;
@@ -12283,11 +12452,11 @@ function frameGap(now) {
 }
 function frame(now) {
   requestAnimationFrame(frame);
-  if (now - lastFrame < frameGap(now) - 3) return;
-  lastFrame = now;
+  const want = frameGap(now); if (now - lastFrame < want - 3) return;
+  const gap = now - lastFrame; lastFrame = now;
   if (sinJuego !== sinMapa()) document.body.classList.toggle('sinjuego', sinJuego = !sinJuego);
   if (!state) return; // recién abierto: solo el menú
-  try { if (state && document.getElementById('overlay').hidden) syncPueblos(); frameBody(now); } catch (e) { if (frameErr++ < 3) { console.error(e); try { toast(_t('Error del juego: ') + (e && e.message ? e.message : e) + _t('. Mandale una captura a Claude.'), 'bad'); } catch (e2) { } } }
+  try { if (state && document.getElementById('overlay').hidden) syncPueblos(); frameBody(now); slowWatch(gap, want); } catch (e) { if (frameErr++ < 3) { console.error(e); try { toast(_t('Error del juego: ') + (e && e.message ? e.message : e) + _t('. Mandale una captura a Claude.'), 'bad'); } catch (e2) { } } }
 }
 function frameBody(now) {
   APOS = null;
@@ -12475,7 +12644,7 @@ const MP = (() => {
   const fmtLeft = ms => { if (ms <= 0) return 'ya'; const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h} h ${m} min` : m ? `${m}${_t(" min ")}${s % 60} s` : `${s} s`; };
 
   // ---------- Pantalla principal de multijugador ----------
-  const inviteLink = code => location.origin + location.pathname + '?sala=' + encodeURIComponent(code);
+  const inviteLink = code => (window.VALD_APP ? 'https://valdmora.com/' : location.origin + location.pathname) + '?sala=' + encodeURIComponent(code);
   function joinCode(code) { code = String(code || '').trim().toUpperCase(); if (/^[A-Z0-9]{5}$/.test(code)) openRoom(code, false); else showMenu(_t('El enlace de invitación no es válido.')); }
   function showMenu(msg) {
     leave(true);
