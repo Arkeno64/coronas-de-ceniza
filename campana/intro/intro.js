@@ -26,10 +26,10 @@
     { n: 14, c: 2, cam: [[.33, .52, 1.3], [.6, .46, 1.1]], alto: [.26, .74], p: { polvo: 80, ceniza: 50 }, epico: 1, t: [
       ['Juntos hicieron retroceder a Umbral', 'Together they drove Umbral back', 'Juntos fizeram Umbral recuar'],
       ['hasta las montañas del este.', 'to the mountains of the east.', 'até as montanhas do leste.']] },
-    { n: 15, c: 3, rel: .5, cam: [[.5, .54, 1.06], [.505, .54, 1.42]], alto: [.44, .51], p: { nieve: 70, brasa: 80 }, golpes: [2.02, 2.52], epico: 1, t: [
+    { n: 15, c: 3, rel: .5, cam: [[.5, .54, 1.06], [.505, .54, 1.42]], alto: [.44, .51], p: { nieve: 70, brasa: 80 }, golpes: [1.07, 2.03], epico: 1, t: [
       ['La empujaron tras una puerta colosal', 'They forced it behind a colossal door', 'Empurraram-na para trás de uma porta colossal'],
       ['y entre todos la cerraron.', 'and, all as one, they closed it.', 'e, todos juntos, a fecharam.']] },
-    { n: 4, c: 3, cam: [[.5, .44, 1.04], [.515, .48, 1.34]], alto: [.5, .515], p: { nieve: 110 }, golpes: [2], epico: 1, t: [
+    { n: 4, c: 3, cam: [[.5, .44, 1.04], [.515, .48, 1.34]], alto: [.5, .515], p: { nieve: 110 }, golpes: [.4, 1.24], epico: 1, t: [
       ['Los gnomos la sellaron con el Gran Cerrojo.', 'The gnomes sealed it with the Great Lock.', 'Os gnomos a selaram com o Grande Ferrolho.'],
       ['Detrás, la ceniza quedó dormida.', 'Behind it, the ash fell asleep.', 'Atrás dele, a cinza adormeceu.']] },
     { n: 5, c: 4, rel: .22, cam: [[.52, .46, 1.36], [.52, .5, 1.1]], alto: [.38, .66], p: { polvo: 90 }, t: [
@@ -74,11 +74,11 @@
     { n: 11, c: 3, golpes: [1.25, 1.4, 1.55, 2.2, 2.35, 2.5], t: [[0.1, 1.2, 'Y en el este, la puerta empieza a ceder.', 'And in the east, the door begins to give way.', 'E no leste, a porta começa a ceder.'], [1.7, 2.93, 'Del otro lado, alguien golpea.', 'On the other side, someone is knocking.', 'Do outro lado, alguém está batendo.']] },
     { n: 12, c: 4, titulo: 1, t: [[0.05, 0.95, 'El Trono de Sal está vacío.', 'The Salt Throne is empty.', 'O Trono de Sal está vazio.']] },
   ].map(e => ({ ...LARGA.find(x => x.n === e.n), epico: 0, ...e }));
-  const VERS = { larga: { esc: LARGA, mus: l => `larga-${l}.mp3`, voz: VOZ }, corta: { esc: CORTA, mus: () => 'musica-corta.mp3' } };
+  const VERS = { larga: { esc: LARGA, mus: l => `narrada-${l}.mp3`, voz: VOZ, credito: 1 }, corta: { esc: CORTA, mus: () => 'musica-corta.mp3' } };
   const UI = {
-    es: { saltar: 'Saltar', pausa: 'Pausar', seguir: 'Seguir', son: 'Sonido', escena: 'Escena', sub: 'El trono ya no se hereda: se conquista.<br>¿Te atreves a tomarlo?', empezar: 'Comenzar', otra: 'Ver de nuevo' },
-    en: { saltar: 'Skip', pausa: 'Pause', seguir: 'Resume', son: 'Sound', escena: 'Scene', sub: 'The throne is no longer inherited. It is conquered.<br>Do you dare to take it?', empezar: 'Begin', otra: 'Watch again' },
-    pt: { saltar: 'Pular', pausa: 'Pausar', seguir: 'Continuar', son: 'Som', escena: 'Cena', sub: 'O trono já não se herda: se conquista.<br>Você ousa tomá-lo?', empezar: 'Começar', otra: 'Ver de novo' },
+    es: { saltar: 'Saltar', pausa: 'Pausar', seguir: 'Seguir', son: 'Sonido', escena: 'Escena', sub: 'El trono ya no se hereda: se conquista.<br>¿Te atreves a tomarlo?', empezar: 'Comenzar', otra: 'Ver de nuevo', cred: 'Música: fragmentos de Into The Wilds, Fate and Fortune y Memories Of Stone, de' },
+    en: { saltar: 'Skip', pausa: 'Pause', seguir: 'Resume', son: 'Sound', escena: 'Scene', sub: 'The throne is no longer inherited. It is conquered.<br>Do you dare to take it?', empezar: 'Begin', otra: 'Watch again', cred: 'Music: excerpts from Into The Wilds, Fate and Fortune and Memories Of Stone, by' },
+    pt: { saltar: 'Pular', pausa: 'Pausar', seguir: 'Continuar', son: 'Som', escena: 'Cena', sub: 'O trono já não se herda: se conquista.<br>Você ousa tomá-lo?', empezar: 'Começar', otra: 'Ver de novo', cred: 'Música: trechos de Into The Wilds, Fate and Fortune e Memories Of Stone, de' },
   };
   for (const { esc } of Object.values(VERS)) { let t = 0; for (const e of esc) { e.ini = t; e.dur = e.c * BAR; t += e.dur; } esc.total = t; }
   const FUN = .9; // segundos de fundido entre escenas
@@ -97,6 +97,7 @@
 .vint button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;min-height:44px;min-width:44px;touch-action:manipulation}
 .vint button:focus-visible{outline:2px solid #f0cd78;outline-offset:2px}
 .vint .fin button{font-size:19px;padding:11px 28px;border-radius:6px;border:1px solid rgba(240,205,120,.55);background:rgba(16,11,6,.72)}
+.vint .fin small{flex-basis:100%;text-align:center;font-size:15px;line-height:1.35;padding:0 20px;text-shadow:0 1px 3px #000,0 0 12px #000}.vint .fin a{color:#f0cd78}
 .vint .fin .ok{background:#d9a63f;border-color:#f3d488;color:#201304;font-weight:700}
 .vint .bar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:6px;padding:0 max(14px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));transition:opacity .5s}
 .vint.quieto .bar{opacity:.25}
@@ -145,7 +146,7 @@ void main(){
   }
 
   function abrir(op = {}) {
-    const { esc: ESC, mus: MUS, voz: VZ } = VERS[op.version] || VERS.larga, FINAL = ESC.length - 1;
+    const { esc: ESC, mus: MUS, voz: VZ, credito: CRED } = VERS[op.version] || VERS.larga, FINAL = ESC.length - 1;
     const base = op.base || '', lang = UI[op.lang] ? op.lang : 'es', L = UI[lang], iT = { es: 2, en: 3, pt: 4 }[lang];
     // textos de cada escena: segundo en que entran, segundo en que salen y qué dicen
     const TXT = ESC.map((e, i) => VZ ? e.t.map((x, k) => { const v = VZ[lang][i]; return [Math.max(0, v[k] - .15), k + 1 < e.t.length ? v[k + 1] - .15 : (e.titulo ?? e.c) * BAR - .2, x[iT - 2]]; }) : e.t.map(x => [x[0] * BAR, x[1] * BAR, x[iT]]));
@@ -153,7 +154,7 @@ void main(){
     if (!document.getElementById('vintcss')) { const s = document.createElement('style'); s.id = 'vintcss'; s.textContent = CSS; document.head.append(s); }
     const el = document.createElement('div'); el.className = 'vint'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Valdmora'); el.tabIndex = -1;
     el.innerHTML = `<canvas></canvas><canvas></canvas><div class="tit"><b>Valdmora</b><span>${L.sub}</span></div><p class="txt" aria-live="polite"></p>
-      <div class="fin"><button class="ok">${L.empezar}</button><button class="otra">${L.otra}</button></div>
+      <div class="fin"><button class="ok">${L.empezar}</button><button class="otra">${L.otra}</button>${CRED ? `<small>${L.cred} <a href="https://www.scottbuckley.com.au" target="_blank" rel="noopener">Scott Buckley</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></small>` : ''}</div>
       <div class="bar"><button class="pau" aria-label="${L.pausa}">${ICO.pausa}</button><div class="pts">${ESC.map((e, i) => `<button style="flex-grow:${e.c}" aria-label="${L.escena} ${i + 1}"><i><u></u></i></button>`).join('')}</div><button class="son" aria-label="${L.son}">${ICO.son}</button><button class="sal">${L.saltar}</button></div>`;
     (op.donde || document.body).append(el);
     const $ = s => el.querySelector(s), [cv, cp] = el.querySelectorAll('canvas'), g2 = cp.getContext('2d'), txt = $('.txt'), tit = $('.tit'), fin = $('.fin'), us = [...el.querySelectorAll('.pts u')];

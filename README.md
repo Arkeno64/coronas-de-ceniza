@@ -10,3 +10,7 @@ Versión web del juego (un solo index.html). Se publica en valdmora.com (valdmor
 - Para pasar a producción: PR de `preprod` a `main` con **merge commit** (no squash, así las ramas no se separan) y título `vNNN: …`. Después se publica valdmora.com.
 - Un arreglo urgente puede ir directo a `main`; enseguida se fusiona `main` en `preprod`.
 - En pre.valdmora.com (`VALD_PRE` en index.html) no se mandan métricas, no se anotan resultados en el ranking y no se puede comprar. Las cuentas y las partidas en la nube son las mismas que en producción.
+
+## Música de terceros
+
+- Introducción narrada de la campaña (`campana/intro/narrada-*.mp3`): fragmentos de «Into The Wilds», «Fate and Fortune» y «Memories Of Stone», de Scott Buckley (www.scottbuckley.com.au), con licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), recortados y mezclados con la voz. El crédito aparece en la pantalla final de la introducción y no se puede quitar.
