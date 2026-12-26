@@ -4,6 +4,7 @@
 // Para traducir un texto nuevo: envolverlo en _t(...) y agregar aquí una línea "español": ["English", "Português"].
 window.I18N_DICT = {
 "Granjas": ["Farms", "Fazendas"],
+"Tropas animadas al acercar el mapa": ["Animated troops when the map is zoomed in", "Tropas animadas ao aproximar o mapa"],
 "Ciudad": ["City", "Cidade"],
 "S. muralla": ["Great Wall", "S. muralha"],
 "S. cuartel": ["Gr. Barr.", "S. quartel"],
