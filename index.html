@@ -9464,20 +9464,27 @@ const SQ_IMG = {};
 // ejército de gala (cosmético): tus lanceros, arqueros y caballería con armadura de desfile
 const galaOn = f => f === state.player && !!(window.ONLINE && window.ONLINE.eq && window.ONLINE.eq.ejercito === 'ejercito:gala');
 const facGala = f => { if (f !== state.player || !window.ONLINE) return null; const af = AF(f), e = window.ONLINE.eq; return GALAS.includes(af) && e && e['gala_' + af] === 'gala:' + af ? af : null; };
+// dibujos cuyo original mira a la izquierda: sqOut los da vuelta para que todos miren a la derecha y nadie marche hacia atrás
+const SQ_IZQ = new Set(Object.entries({
+  aldric: 'lan bru tra nav', varn: 'lan bal exp cab bru tra gal nav', thalyr: 'lan cle exp cab cpe lev bru tra gal nav',
+  eldwen: 'lan gua bal cle exp arq cab amo cpe bru tra gal nav', khardun: 'lan bal cle exp bru tra gal nav', durnhal: 'lan bal cle exp cab bru tra gal nav',
+  saltmar: 'lan bal exp arq cab bru tra gal nav', myrr: 'lan bal exp arq cab bru tra gal nav', umbral: 'lan gua bal exp arq cab amo cpe bru tra gal nav',
+  troll: 'lan', gnomo: 'lev bru', centauro: 'lev nav', gigante: 'lev tra gal nav', gala: 'lan'
+}).flatMap(([f, ks]) => ks.split(' ').map(k => f + '-' + k)).concat('gala/eldwen-lev'));
 const sqImg = (f, k) => {
-  const gf = GALA_U.includes(k) && facGala(f); if (gf) { const id = 'gala/' + gf + '-' + k; let im = SQ_IMG[id]; if (!im) { im = SQ_IMG[id] = new Image(); im.onload = () => { needFrame = true; }; im.src = `img/gala/${gf}-${k}.webp`; } if (im.complete && im.naturalWidth) return sqOut(im); } // mientras baja, se ve la tropa normal
-   const af = AF(f), id = galaOn(f) && (k === 'lan' || k === 'arq' || k === 'cab') ? 'gala-' + k : af + '-' + k; if (!(id in SQ_IMG)) { const src = SQUADIMG[id] || COSIMG[id] || SQUADIMG[af + '-' + ({ lev: 'nav', cpe: 'cab', amo: 'arq', gua: 'exp', bal: 'arq', exp: 'cab', cle: 'lan', bru: 'gal' }[k] || 'lan')]; if (src) { const im = new Image(); im.src = src; SQ_IMG[id] = im; } else SQ_IMG[id] = null; } const im = SQ_IMG[id]; return im && im.complete && im.naturalWidth ? sqOut(im) : null; };
+  const gf = GALA_U.includes(k) && facGala(f); if (gf) { const id = 'gala/' + gf + '-' + k; let im = SQ_IMG[id]; if (!im) { im = SQ_IMG[id] = new Image(); im.izq = SQ_IZQ.has(id) || SQ_IZQ.has(gf + '-' + k); im.onload = () => { needFrame = true; }; im.src = `img/gala/${gf}-${k}.webp`; } if (im.complete && im.naturalWidth) return sqOut(im); } // mientras baja, se ve la tropa normal
+   const af = AF(f), id = galaOn(f) && (k === 'lan' || k === 'arq' || k === 'cab') ? 'gala-' + k : af + '-' + k; if (!(id in SQ_IMG)) { const src = SQUADIMG[id] || COSIMG[id] || SQUADIMG[af + '-' + ({ lev: 'nav', cpe: 'cab', amo: 'arq', gua: 'exp', bal: 'arq', exp: 'cab', cle: 'lan', bru: 'gal' }[k] || 'lan')]; if (src) { const im = new Image(); im.izq = SQ_IZQ.has(id); im.src = src; SQ_IMG[id] = im; } else SQ_IMG[id] = null; } const im = SQ_IMG[id]; return im && im.complete && im.naturalWidth ? sqOut(im) : null; };
 // contorno oscuro + halo claro, calculado una vez por imagen, para despegar las tropas del bosque
 // dibuja la figura con contorno: (x, y) es el centro de los pies, H la altura de la figura sin contorno
 function sqBlit(c, im, x, y, H) { const sc = H / im.ih, W = im.iw * sc; c.drawImage(im, x - W / 2 - im.pd * sc, y - H - im.pd * sc, im.width * sc, im.height * sc); }
 function sqOut(im) {
   if (im._o) return im._o; const w = im.naturalWidth, h = im.naturalHeight, pd = Math.max(2, Math.round(h * 0.022)), cv = document.createElement('canvas'); cv.width = w + pd * 2; cv.height = h + pd * 2;
-  const g = cv.getContext('2d'), sil = document.createElement('canvas'); sil.width = cv.width; sil.height = cv.height; const sg = sil.getContext('2d');
-  sg.drawImage(im, pd, pd); sg.globalCompositeOperation = 'source-in'; sg.fillStyle = 'rgba(250,238,205,1)'; sg.fillRect(0, 0, sil.width, sil.height);
+  const g = cv.getContext('2d'), sil = document.createElement('canvas'); sil.width = cv.width; sil.height = cv.height; const sg = sil.getContext('2d'), put = c => { c.save(); if (im.izq) { c.translate(cv.width, 0); c.scale(-1, 1); } c.drawImage(im, pd, pd); c.restore(); };
+  put(sg); sg.globalCompositeOperation = 'source-in'; sg.fillStyle = 'rgba(250,238,205,1)'; sg.fillRect(0, 0, sil.width, sil.height);
   g.filter = `blur(${pd * 0.8}px)`; g.globalAlpha = 0.35; g.drawImage(sil, 0, 0); g.filter = 'none'; g.globalAlpha = 1;
   sg.fillStyle = 'rgba(22,16,10,1)'; sg.fillRect(0, 0, sil.width, sil.height); const o = Math.max(1, h * 0.008); sg.globalAlpha = 1;
   g.globalAlpha = 0.8; for (let i = 0; i < 8; i++) { const t = i / 8 * 6.2832; g.drawImage(sil, Math.cos(t) * o, Math.sin(t) * o); } g.globalAlpha = 1;
-  g.drawImage(im, pd, pd); cv.pd = pd; cv.iw = w; cv.ih = h; im._o = cv; return cv;
+  put(g); cv.pd = pd; cv.iw = w; cv.ih = h; im._o = cv; return cv;
 }
 // tropas avanzadas: si el ejército tiene alguna, siempre se la ve en el escuadrón (Emiliano 2026-12-26)
 const ADV_U = ['gua', 'cpe', 'amo', 'bal', 'exp', 'cle'];
