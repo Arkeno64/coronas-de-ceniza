@@ -10,6 +10,8 @@ self.addEventListener('fetch', e => {
   if (u.hostname.endsWith('supabase.co')) return;
   // el mapa 3D en prueba pesa ~30 MB: no se guarda para jugar sin conexión
   if (u.pathname.startsWith('/ver3d/')) return;
+  // tramos de las hojas de tropas animadas: la caché no guarda respuestas parciales; sin conexión, la tropa se ve quieta
+  if (r.headers.has('range')) return;
   const same = u.origin === location.origin, lib = u.hostname === 'cdn.jsdelivr.net', fonts = /fonts\.(googleapis|gstatic)\.com$/.test(u.hostname);
   if (!same && !lib && !fonts) return;
   e.respondWith(fetch(r).then(res => { if (res && (res.ok || res.type === 'opaque')) { const cp = res.clone(); caches.open(CACHE).then(c => c.put(r, cp)); } return res; })
