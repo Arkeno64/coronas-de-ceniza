@@ -11679,7 +11679,9 @@ const v3dWin = () => { try { return V3D.fr && V3D.fr.contentWindow && V3D.fr.con
 const armyById = id => id == null ? null : state.armies.find(a => a.id === id) || null;
 // lo que el 3D lee de la partida (state y la selección son «let»: no están en window)
 window.V3DAPI = { get state() { return state; }, get selArmy() { return selArmy; }, get selProv() { return selProv; }, get selGroup() { return selGroup; }, F, dpos: a => dpos(a), seeArmy: a => !inGar(a) && seeArmy(a),
-  seeGar: a => inGar(a) && seeArmy(a),   // guarnecidos: en 3D se ven como un escudo con torre sobre la ciudad
+  seeGar: a => inGar(a) && seeArmy(a),
+  fight: a => !!a && (!!a.meet || (a.at !== null && armiesHere(a.at).some(b => hostile(a.f, b.f)))),   // en 3D: pulso rojo y espadas, como en 2D
+  batAt: p => !!p.battle && state.time - p.battle < 0.3 && canSee(p.id),   // guarnecidos: en 3D se ven como un escudo con torre sobre la ciudad
   sgBars: p => { if (p.sea || !canSee(p.id)) return null; const o = {};   // asedio en 3D: las mismas barras que en 2D (avance del asedio, muralla, víveres)
     if (p.siege) { o.sg = 1 - p.siege.left / p.siege.total; o.sgc = p.siege.f === 'umbral' ? '#c0392b' : rgb(p.siege.f); o.f = p.siege.f; }
     if (p.hg || (p.wallDmg > 0 && !p.breach && walledUp(p))) { if (wallMax(p)) o.wall = wallHp(p) / wallMax(p); if (p.hg) { const fm = foodMax(p), fo = foodOf(p); o.f = o.f || p.hg.f; if (fo > 0) o.food = fo / fm; else o.starve = 1 - p.hg.st / starveT(); } }

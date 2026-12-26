@@ -1449,16 +1449,24 @@
       c.lineTo(x + bw, y + bh * 0.25); c.quadraticCurveTo(x + bw, y + bh, x, y + bh * 1.25); c.quadraticCurveTo(x - bw, y + bh, x - bw, y + bh * 0.25); c.closePath();
       const cl = colOf(g.f); c.fillStyle = `rgb(${cl.r * 255 | 0},${cl.g * 255 | 0},${cl.b * 255 | 0})`; c.fill(); c.lineWidth = (sel ? 3 : 1.6) * k; c.strokeStyle = sel ? '#f2c94c' : 'rgba(20,14,8,.9)'; c.stroke();
       c.font = `bold ${Math.round(10.5 * k)}px Georgia, serif`; c.lineWidth = 3 * k; c.strokeStyle = 'rgba(20,14,8,.85)'; c.fillStyle = '#fff'; c.strokeText(Math.round(g.n), x, y + 1 * k); c.fillText(Math.round(g.n), x, y + 1 * k); }
+    if (LIVE.bat) for (const pid of LIVE.bat) { const L = labels[pid]; if (!L) continue; const q = prj(L); if (q) swords(c, q[0], q[1] - 24 * k, 11 * k); }
     if (LIVE.sgl) for (const [pid, b] of LIVE.sgl) { const L = labels[pid]; if (!L) continue; const q = prj(L); if (!q) continue; const bw = 52 * k, bh = 5 * k, x0 = q[0] - bw / 2; let y = q[1] + 9 * k;
       const bar = (v, col) => { c.fillStyle = 'rgba(30,20,10,.85)'; c.fillRect(x0 - k, y - k, bw + 2 * k, bh + 2 * k); c.fillStyle = col; c.fillRect(x0, y, bw * Math.max(0, Math.min(1, v)), bh); y += bh + 3 * k; };
       if (b.sg != null) bar(b.sg, b.sgc); if (b.wall != null) bar(b.wall, '#b9b2a2'); if (b.food != null) bar(b.food, '#e3b13f'); if (b.starve != null) bar(b.starve, '#c0392b'); }
     c.textBaseline = 'alphabetic'; }
   // marca de cada ejército (escudo con el color del reino y cuántas tropas lleva): se lee desde cualquier distancia, como en 2D
+  // espadas cruzadas (batalla), como en el mapa 2D
+  function swords(c, x, y, r) { const k = 1 + 0.08 * Math.sin(performance.now() / 120); r *= k; c.save(); c.translate(x, y); c.lineCap = 'round';
+    c.beginPath(); c.arc(0, 0, r * 1.15, 0, 7); c.fillStyle = 'rgba(60,20,14,.78)'; c.fill(); c.lineWidth = r * 0.14; c.strokeStyle = '#d9b25a'; c.stroke();
+    for (const sg of [-1, 1]) { c.save(); c.rotate(sg * Math.PI / 4); c.strokeStyle = '#eee3c8'; c.lineWidth = r * 0.2; c.beginPath(); c.moveTo(0, r * 0.75); c.lineTo(0, -r * 0.8); c.stroke();
+      c.strokeStyle = '#c9a04a'; c.lineWidth = r * 0.17; c.beginPath(); c.moveTo(-r * 0.32, r * 0.42); c.lineTo(r * 0.32, r * 0.42); c.stroke(); c.restore(); }
+    c.restore(); }
   function drawArmyMarks(c, w, h) { const k = devicePixelRatio, sel = EMB.selArmy, grp = EMB.selGroup || []; LIVE.mk = [];
     c.font = `bold ${Math.round(10 * k)}px Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
     const fk = figK(); for (const a of LIVE.arms) { const v = gBend(new THREE.Vector3(a.x, a.y + 0.55 * fk, a.z)).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue;   // el escudo flota arriba de la tropa (su punta sobre las cabezas), no la tapa
       const bw = 11 * k, bh = 12 * k, x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h - bh * 1.1, on = a.id === sel || grp.includes(a.id);
       LIVE.mk.push([a.id, x / k, y / k]);
+      if (a.fight) { const pr = (performance.now() / 1000 * 1.5) % 1; c.beginPath(); c.arc(x, y + bh * 0.2, bw * (1.3 + pr * 1.1), 0, 7); c.strokeStyle = `rgba(214,60,40,${0.9 * (1 - pr)})`; c.lineWidth = 2.5 * k; c.stroke(); if (!a.meet || a.id < a.meet) swords(c, x, y - bh * 2.1, bw * 0.95); }
       c.beginPath(); c.moveTo(x - bw, y - bh); c.lineTo(x + bw, y - bh); c.lineTo(x + bw, y + bh * 0.25); c.quadraticCurveTo(x + bw, y + bh, x, y + bh * 1.25); c.quadraticCurveTo(x - bw, y + bh, x - bw, y + bh * 0.25); c.closePath();
       c.fillStyle = a.col; c.fill(); c.lineWidth = (on ? 3 : 1.6) * k; c.strokeStyle = on ? '#f2c94c' : 'rgba(20,14,8,.9)'; c.stroke();
       c.lineWidth = 3 * k; c.strokeStyle = 'rgba(20,14,8,.85)'; c.fillStyle = '#fff'; c.strokeText(a.n, x, y); c.fillText(a.n, x, y); }
@@ -1601,6 +1609,7 @@
         if (!lists.has(key)) lists.set(key, []); lists.get(key).push([gx, gy, face + (a.at === null ? 0 : (r3() - 0.5) * 0.4)]); });
       const [wx, wz] = wOf(g[0], g[1]); const rgb = (F[a.f] || EMB.F[a.f] || { rgb: [140, 140, 140] }).rgb; bases.push([wx, yOf(g[0], g[1]), wz, rgb]); LIVE.arms.push({ id: a.id, x: wx, z: wz, y: yOf(g[0], g[1]), n: count(a.u), col: `rgb(${rgb[0]},${rgb[1]},${rgb[2]})` });
     }
+    if (EMB.fight) { const byId = new Map(EMB.state.armies.map(a => [a.id, a])); for (const r of LIVE.arms) { const a = byId.get(r.id); r.fight = !!a && EMB.fight(a); r.meet = a && a.meet; } }
     for (const [key, p] of LIVE.pools) if (!lists.has(key)) p.im.count = 0;
     for (const [key, list] of lists) { const p = pool(key, list.length); if (!p) continue; p.im.count = list.length; const rk = RACEK[key.split('|')[0]] || 1;
       list.forEach(([gx, gy, fc, yy, sc], k) => { const [x, z] = wOf(gx, gy), S3 = (sc || LS3 * rk) * figK(); q4.setFromAxisAngle(UPY, fc); m4.compose(new THREE.Vector3(x, yy != null ? yy : yOf(gx, gy), z), q4, new THREE.Vector3(S3, S3, S3)); p.im.setMatrixAt(k, m4); });
@@ -1631,7 +1640,7 @@
   }
   function syncSel() {
     let n = 0; const S2 = EMB.state, sel = S2.armies.find(a => a.id === EMB.selArmy), grp = (EMB.selGroup || []).map(id => S2.armies.find(a => a.id === id)).filter(Boolean);
-    for (const a of sel && !grp.includes(sel) ? [sel, ...grp] : grp.length ? grp : sel ? [sel] : []) { const r = LIVE.arms.find(q => q.id === a.id); if (r) ring(n++, r.x, r.y, r.z, 1.15, ringMat); }
+    for (const a of sel && !grp.includes(sel) ? [sel, ...grp] : grp.length ? grp : sel ? [sel] : []) { const r = LIVE.arms.find(q => q.id === a.id); if (r) ring(n++, r.x, r.y, r.z, 1.15 * figK(), ringMat); }
     if (!sel && EMB.selProv >= 0) { const p = P(EMB.selProv); if (p) { const gx = p.x * RS / S, gy = p.y * RS / S, [x, z] = wOf(gx, gy); ring(n++, x, yOf(gx, gy), z, p.capital ? 6 : p.city ? 4 : 2.5, ringProv); } }
     for (let i = n; i < LIVE.rings.length; i++) LIVE.rings[i].visible = false;
     // ruta: desde el ejército elegido por su camino y las órdenes encadenadas
@@ -1679,7 +1688,7 @@
   // asedios en 3D (v237): barras como en 2D y el campamento del sitiador (tiendas con su color) alrededor de la ciudad
   const colOf = f => { const r = (F[f] || EMB.F[f] || { rgb: [150, 40, 30] }).rgb; return new THREE.Color(r[0] / 255, r[1] / 255, r[2] / 255); };
   function syncSiege() {
-    const S2 = EMB.state; LIVE.sgl = []; if (!EMB.sgBars) return;
+    const S2 = EMB.state; LIVE.sgl = []; LIVE.bat = EMB.batAt ? S2.provs.filter(p => EMB.batAt(p)).map(p => p.id) : []; if (!EMB.sgBars) return;
     for (const p of S2.provs) if (p.siege || p.hg || p.wallDmg > 0) { const b = EMB.sgBars(p); if (b) LIVE.sgl.push([p.id, b]); }
     const camp = LIVE.sgl.filter(([id, b]) => b.f && (b.sg != null || b.food != null || b.starve != null)), key = camp.map(([id, b]) => id + b.f).join(',');
     if (key === LIVE.tentKey && LIVE.tents) return; LIVE.tentKey = key;
