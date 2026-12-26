@@ -1,9 +1,9 @@
-# Versión visible en el menú: al fusionar en main, toma el "vNNN" del título del commit
+# Versión visible en el menú: al fusionar en main o en preprod, toma el "vNNN" del título del commit
 # (por ejemplo "v117: versión en el menú (#30)") y lo escribe en VALD_VER de index.html.
 name: Versión del menú
 on:
   push:
-    branches: [main]
+    branches: [main, preprod]
 permissions:
   contents: write
 jobs:
