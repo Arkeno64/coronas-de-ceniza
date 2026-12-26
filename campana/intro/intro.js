@@ -97,7 +97,7 @@
 .vint button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;min-height:44px;min-width:44px;touch-action:manipulation}
 .vint button:focus-visible{outline:2px solid #f0cd78;outline-offset:2px}
 .vint .fin button{font-size:19px;padding:11px 28px;border-radius:6px;border:1px solid rgba(240,205,120,.55);background:rgba(16,11,6,.72)}
-.vint .fin small{flex-basis:100%;text-align:center;font-size:15px;line-height:1.35;padding:0 20px;text-shadow:0 1px 3px #000,0 0 12px #000}.vint .fin a{color:#f0cd78}
+.vint .fin small{flex-basis:100%;text-align:center;font-size:8pt;line-height:1.35;padding:0 20px;text-shadow:0 1px 3px #000,0 0 12px #000}.vint .fin a{color:#f0cd78}
 .vint .fin .ok{background:#d9a63f;border-color:#f3d488;color:#201304;font-weight:700}
 .vint .bar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:6px;padding:0 max(14px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));transition:opacity .5s}
 .vint.quieto .bar{opacity:.25}
