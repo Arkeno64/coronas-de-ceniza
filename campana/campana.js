@@ -179,6 +179,7 @@
   // Umbral y los pueblos se compran en la Tienda: sin comprarlos tampoco se juega su campaña (Emiliano 2026-12-25). La partida ya empezada se puede terminar.
   const buyKey = f => PUEBLOS[f] ? 'p:' + f : f, unpaid = f => !facOk(buyKey(f));
   function screen() {
+    preWorld(CAMP_SEED, '');
     const O = window.ONLINE; if (O && O.user && !O.wallet) O.loadWallet().then(() => { if (O.wallet && document.querySelector('#overlay .cpcard')) screen(); }); // la compra se sabe recién cuando baja la cuenta
     dif = dif || lastDif || 'medio'; const ov = document.getElementById('overlay'), R = ROLES(), done = ls(K_DONE) || {};
     ov.innerHTML = `<div class="card ngcard cpcard"><div class="nghead"><h1>${T('Campaña', 'Campaign', 'Campanha')}</h1></div>
@@ -212,10 +213,10 @@
   // on: sigue directo en el mapa abierto, con la decisión que ya tomó al ganar las cuatro misiones
   function begin(d, f = 'aldric', on = false) {
     if (NET && window.MP) window.MP.leave();
-    const go = () => { seedUsed = true; DEF[f].setup(d); state.gid = newGid(); state.speed = 0; VIS = null; visKey = ''; playing = true; selProv = pv(DEF[f].home).id; selArmy = -1; tab = ''; tintDirty = true; lastLogLen = -1; ROADV++; updateFog(true); camHome();
+    const go = () => { DEF[f].setup(d); state.gid = newGid(); state.speed = 0; VIS = null; visKey = ''; playing = true; selProv = pv(DEF[f].home).id; selArmy = -1; tab = ''; tintDirty = true; lastLogLen = -1; ROADV++; updateFog(true); camHome();
       const ov = document.getElementById('overlay'); ov.classList.remove('ovmenu'); ov.hidden = true; ov.innerHTML = ''; markPlayed(); renderAll();
       if (on) return act2(f); startMission(1); };
-    if (WSEED === CAMP_SEED) go(); else rebuildWorld(CAMP_SEED, go);
+    if (worldIs(CAMP_SEED)) go(); else rebuildWorld(CAMP_SEED, go);
   }
 
   function act2(f) {
@@ -567,7 +568,7 @@
     ov.querySelector('#cpOther').addEventListener('click', () => { const was = state.player, done = ls(K_DONE) || {}, R = ROLES().filter(r => r.on && r.f !== was && !unpaid(r.f)), n = R.find(r => !done[r.f]) || R[0]; toMenu(); if (n) pick = n.f; screen(); });
     ov.querySelector('#cpBd').addEventListener('click', () => board(showCampEnd)); ov.querySelector('#cpMenu').addEventListener('click', toMenu);
   }
-  function retry() { const s = ls(K_CP); SND.play('click'); if (!s || !s.camp || s.seed !== WSEED) { toMenu(); return; } const g = state.gid; state = s; state.gid = g; state.over = null; for (const a of state.armies) fixU(a.u); playing = true; selArmy = -1; selProv = -1; tintDirty = true; lastLogLen = -1; ROADV++; state.speed = startSpeed(); DISP.clear(); const ov = document.getElementById('overlay'); ov.hidden = true; ov.innerHTML = ''; camHome(); renderAll(); save(); hud(true); }
+  function retry() { const s = ls(K_CP); SND.play('click'); if (!s || !s.camp || !worldIs(s.seed)) { toMenu(); return; } const g = state.gid; state = s; state.gid = g; state.over = null; for (const a of state.armies) fixU(a.u); playing = true; selArmy = -1; selProv = -1; tintDirty = true; lastLogLen = -1; ROADV++; state.speed = startSpeed(); DISP.clear(); const ov = document.getElementById('overlay'); ov.hidden = true; ov.innerHTML = ''; camHome(); renderAll(); save(); hud(true); }
 
   // ---------- Seguir jugando: se abre el mundo entero ----------
   function openWorld() {
