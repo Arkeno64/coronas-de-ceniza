@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   const PARTS = {};
-  const K = CAMP.kit, { T, C, S, pv, mine, sc, army, scene, box } = K;
+  const K = CAMP.kit, { T, C, S, pv, mine, sc, army, scene, box, tar } = K; // tar: precio y riesgo de cada tarea (precios.js)
   const H = h => fmtH(Math.max(0, h));
   let MEMO = {}, REEFS_ = null;
   function id(v) {
@@ -26,8 +26,8 @@
 
   // ---------- Columnas que manda la historia ----------
   // siege: 1 marcha por el mar si hace falta; todas llevan nombre propio y se deshacen si no llegan
-  function column(q) {
-    const u = {}; for (const k in q.u) u[k] = n1(q.u[k]); const from = id(q.from), a = army(q.f, from, u, txt(q.name)), to = id(q.to); state.dirty = true;
+  function column(q, m = 1) {
+    const u = {}; for (const k in q.u) u[k] = n1(q.u[k] * m); const from = id(q.from), a = army(q.f, from, u, txt(q.name)), to = id(q.to); state.dirty = true;
     if (P(from).owner !== q.f && !P(from).sea && !q.guest) { state.armies = state.armies.filter(x => x === a || !(x.at === from && x.f === 'neutral')); if (P(from).owner !== me()) { P(from).owner = q.f; ROADV++; } }
     a.path = findPath(q.f, from, to, a.u, true) || []; state.armies = state.armies.filter(x => x.f !== 'neutral' || !a.path.includes(x.at)); return { id: a.id, to, f: q.f, t: state.time };
   }
@@ -49,8 +49,12 @@
 
   // ---------- take: tomar lugares ----------
   PARTS.take = {
-    init(s, q) { s.got = {}; s.col = []; s.t0 = state.time; s.rl = 0; },
+    init(s, q) { s.got = {}; s.col = []; s.t0 = state.time; s.rl = 0; s.z = {}; for (const v of q.at) tar.siege.alert(id(v)); },
+    next: (s, q) => { const v = q.at.find(v => !s.got[id(v)] && !mine(PV(v))); return v == null ? -1 : id(v); },
+    acts(s, q) { const i = this.next(s, q); return i < 0 || this.ok(s, q) ? [] : [tar.siege.btn(s.z = s.z || {}, i)]; },
+    act(s, q) { const i = this.next(s, q); if (i >= 0) { SND.play('click'); tar.siege.open(s.z, i, {}); } },
     tick(s, q) {
+      tar.siege.tick(s.z = s.z || {}, i => HLP.give(me(), [i]));
       for (const v of q.at) { const i = id(v), p = P(i); if (s.got[i]) continue;
         if (mine(p) && p.mem === 'raze' && q.whole) return K.fail(txt(q.whole));
         if (mine(p) && !p.conq) { s.got[i] = 1; if (p.mem === 'sack') s.sack = (s.sack || 0) + 1; const l = q.on && q.on[v]; if (l) scene({ title: p.name, sub: txt(mission().t), lines: txt(l) }); } }
@@ -71,12 +75,14 @@
 
   // ---------- hold: resistir oleadas ----------
   PARTS.hold = {
-    init(s, q) { s.w = 0; s.col = []; s.next = state.time + (q.first ?? 16); },
+    init(s, q) { s.w = 0; s.col = []; s.next = state.time + (q.first ?? 16); s.z = {}; },
+    spot: q => id(q.at.find(v => mine(PV(v))) ?? q.at[0]),
+    acts(s, q) { return s.w >= q.waves.length ? [] : [tar.fort.btn(s.z = s.z || {}, this.spot(q))]; }, act(s, q) { SND.play('click'); tar.fort.open(s.z, this.spot(q), txt(mission().t)); },
     tick(s, q) {
       const at = q.at.map(id), lost = at.filter(i => !mine(P(i)));
       if (lost.length > (q.spare || 0)) { s.lost = s.lost || state.time; if (state.time - s.lost > (q.grace ?? 30)) return K.fail(txt(q.lost)); } else s.lost = 0;
-      if (s.w < q.waves.length && !s.col.length && state.time >= s.next) { const W = [].concat(q.waves[s.w]); s.w++; for (const c of W) s.col.push(column(c)); s.wv = 1; K.toastBad(`${txt(W[0].name)} (${s.w}/${q.waves.length}): ${T('van hacia', 'marching on', 'vão para')} ${nm(W[0].to)}.`); }
-      s.col = march(s.col, q.max || 100);
+      if (s.w < q.waves.length && !s.col.length && state.time >= s.next) { const W = [].concat(q.waves[s.w]); s.w++; for (const c of W) s.col.push(column(c, tar.WAVE)); s.wv = 1; K.toastBad(`${txt(W[0].name)} (${s.w}/${q.waves.length}): ${T('van hacia', 'marching on', 'vão para')} ${nm(W[0].to)}.`); }
+      s.col = march(s.col, q.max || 100); tar.fort.tick(s.z = s.z || {}, this.spot(q), s.col.map(c => get(c.id)));
       if (s.wv && !s.col.length) { s.wv = 0; s.next = state.time + (q.gap ?? 20); const l = q.on && q.on[s.w]; if (l && !s.lost) scene({ title: nm(q.at[0]), sub: `${txt(mission().t)} · ${s.w}/${q.waves.length}`, ...(l.lines ? { ...l, lines: txt(l.lines), ch: l.ch && l.ch() } : { lines: txt(l) }) }); }
     },
     ok: (s, q) => s.w >= q.waves.length && !s.col.length && !s.lost,
@@ -96,8 +102,10 @@
     init(s, q) {
       s.t0 = state.time; s.rl = 0; s.col = [];
       s.g = q.who.map(w => { const a = army(me(), id(w.at), w.u, txt(w.n)); a.key = 1; return { id: a.id, at: a.at, i: 0, w: 0 }; });
+      s.z = { k: q.who.length, d: q.who.reduce((t, w) => t + tar.trip.len(id(w.at), w.stops.map(v => id(stop(v).at))), 0) };
       s.pat = (q.pat || []).map(r => ({ id: army(r.f, id(r.route[0]), Object.fromEntries(Object.entries(r.u).map(([k, v]) => [k, n1(v)])), txt(r.name)).id, r: r.route.map(id), k: 0, w: 0, f: r.f }));
     },
+    acts: (s, q) => s.z && !s.g.every(x => x.ok || x.dead) ? [tar.trip.btn(s.z)] : [], act(s, q) { if (!s.z || s.z.m) return; SND.play('click'); tar.trip.open(s.z, txt(mission().t)); },
     find(x) { let a = get(x.id); if (!a) { a = state.armies.find(y => y.f === me() && (y.at === x.at || y.at === null && (y.to === x.at || y.from === x.at))); if (a) x.id = a.id; } if (a) x.at = where(a); return a; },
     tick(s, q) {
       for (const p of s.pat) { const x = get(p.id); if (!x || x.at === null || x.path.length || foesOf(p.f, x.at) || state.time < p.w) continue; p.k = (p.k + 1) % p.r.length; p.w = state.time + 8; const r = findPath(p.f, x.at, p.r[p.k], x.u, true); if (r) x.path = r; }
@@ -105,6 +113,7 @@
       for (const c of s.col) if (q.hunt !== 0) { const t = s.g.find(x => !x.ok && !x.dead); if (t) c.to = t.at; } s.col = march(s.col, 72);
       s.g.forEach((x, k) => { if (x.ok || x.dead) return; const w = q.who[k], a = this.find(x);
         if (!a) { x.dead = 1; if (s.g.filter(y => !y.dead).length < (q.need || q.who.length)) return K.fail(txt(q.dead)); return K.toastBad(`${txt(w.n)}: ${T('no llegaron.', 'did not make it.', 'não chegaram.')}`); }
+        if (s.z) tar.trip.tick(s.z, k, a, x.at);
         const st = stop(w.stops[x.i]), i = id(st.at); if (a.at !== i || foes(i).length) { x.w = 0; return; }
         if (st.hrs) { x.w = x.w || state.time; if (state.time - x.w < st.hrs) return; }
         x.w = 0; x.i++; if (x.i >= w.stops.length) { x.ok = 1; if (w.stops.length === 1 && q.who.length > 1) K.toastGood(`${txt(w.n)}: ${T('llegaron a', 'reached', 'chegaram a')} ${P(i).name}.`); }
@@ -125,18 +134,24 @@
   // ---------- save: llegar a tiempo a cada sitio ----------
   PARTS.save = {
     init(s, q) { s.t0 = state.time; s.ok = {}; s.no = {}; s.w = {}; for (const f of q.foe || []) army(f.f, id(f.at), Object.fromEntries(Object.entries(f.u).map(([k, v]) => [k, n1(v)])), txt(f.name)); },
+    // sin grano para la gente, cada lugar lleva el doble de tiempo; con el precio en alza no alcanza para todos
+    hrs: (s, q, i) => (q.hrs ?? 6) * ((s.pay || {})[i] ? 1 : 2.2),
+    here: (s, q) => q.at.map(id).find(i => s.w[i] && !(s.pay || {})[i]),
+    price: s => tar.aid(Object.keys(s.pay || {}).length),
+    acts(s, q) { const i = this.here(s, q), c = this.price(s); return [{ keep: 1, dis: i == null || !tar.can(c), t: `${i == null ? T('Mandar grano', 'Send grain', 'Mandar grão') : `${T('Mandar grano a', 'Send grain to', 'Mandar grão a')} ${esc(P(i).name)}`} · ${tar.tag(c)}`, d: `${T('Con grano se tarda', 'With grain it takes', 'Com grão leva')} ${H(q.hrs ?? 6)}. ${T('Sin grano,', 'Without grain,', 'Sem grão,')} ${H((q.hrs ?? 6) * 2.2)}. ${T('Cada envío cuesta más.', 'Each shipment costs more.', 'Cada envio custa mais.')}` }]; },
+    act(s, q) { const i = this.here(s, q); if (i == null || !tar.pay(this.price(s))) return; (s.pay = s.pay || {})[i] = 1; K.hud(true); },
     end: (s, q, k) => s.t0 + (q.first ?? 48) + k * (q.every ?? 20),
     tick(s, q) {
       q.at.forEach((v, k) => { const i = id(v); if (s.ok[i] || s.no[i]) return;
         if (state.time >= this.end(s, q, k)) { s.no[i] = 1; if (q.burn) { const p = P(i); p.fix = q.burn; p.terrain = q.burn; K.redraw(); } return K.toastBad(`${P(i).name}: ${txt(q.miss)}`); }
         if (!armiesAt(i).some(a => a.f === me()) || foes(i).length) { s.w[i] = 0; return; }
-        s.w[i] = s.w[i] || state.time; if (state.time - s.w[i] >= (q.hrs ?? 6)) { s.ok[i] = 1; if (q.gain) K.addRes(q.gain); if (q.join) army(me(), i, q.join, txt(q.joinName)); const l = q.on && q.on[k]; K.toastGood(`${P(i).name}: ${txt(q.hit)}`); if (l) scene({ title: P(i).name, sub: txt(mission().t), lines: txt(l) }); } });
+        s.w[i] = s.w[i] || state.time; if (state.time - s.w[i] >= this.hrs(s, q, i)) { s.ok[i] = 1; if (q.gain) K.addRes(tar.half(q.gain)); if (q.join) army(me(), i, q.join, txt(q.joinName)); const l = q.on && q.on[k]; K.toastGood(`${P(i).name}: ${txt(q.hit)}`); if (l) scene({ title: P(i).name, sub: txt(mission().t), lines: txt(l) }); } });
       if (Object.keys(s.no).length > q.at.length - (q.need || q.at.length)) return K.fail(txt(q.lost));
     },
     ok: (s, q) => Object.keys(s.ok).length + Object.keys(s.no).length >= q.at.length || (q.quick && Object.keys(s.ok).length >= (q.need || q.at.length)),
     goals(s, q, g) {
       const n = Object.keys(s.ok).length; g.push({ t: `${txt(q.t)}: ${n}/${q.at.length} (${T('mínimo', 'at least', 'mínimo')} ${q.need || q.at.length})`, ok: n >= (q.need || q.at.length), go: id(q.at.find(v => !s.ok[id(v)] && !s.no[id(v)]) ?? q.at[0]) });
-      let c = 0; q.at.forEach((v, k) => { const i = id(v); if (s.ok[i] || s.no[i] || c++ > 2) return; const r = this.end(s, q, k) - state.time; g.push({ t: s.w[i] ? `${P(i).name}: ${T('listo en ', 'done in ', 'pronto em ')}${H((q.hrs ?? 6) - state.time + s.w[i])}` : `${P(i).name}: ${T('quedan ', 'time left ', 'restam ')}${H(r)}`, info: !(r < 20), bad: r < 20 && !s.w[i], go: i }); });
+      let c = 0; q.at.forEach((v, k) => { const i = id(v); if (s.ok[i] || s.no[i] || c++ > 2) return; const r = this.end(s, q, k) - state.time; g.push({ t: s.w[i] ? `${P(i).name}: ${T('listo en ', 'done in ', 'pronto em ')}${H(this.hrs(s, q, i) - state.time + s.w[i])}` : `${P(i).name}: ${T('quedan ', 'time left ', 'restam ')}${H(r)}`, info: !(r < 20), bad: r < 20 && !s.w[i], go: i }); });
     },
     marks(s, q) { return q.at.flatMap((v, k) => { const i = id(v); return s.ok[i] || s.no[i] ? [] : [{ i, c: s.w[i] ? '#b9f0a0' : '#ff9a5c', p: Math.max(0, Math.min(1, (this.end(s, q, k) - state.time) / ((q.first ?? 48) + k * (q.every ?? 20)))) }]; }); },
   };
@@ -144,12 +159,12 @@
   // ---------- stock: juntar materiales y pagarlos por partes ----------
   PARTS.stock = {
     init(s) { s.n = 0; s.end = 0; s.t0 = state.time; },
-    tick(s, q) { if (s.end && state.time >= s.end) { s.end = 0; s.n++; SND.play('coin'); const l = q.on && q.on[s.n]; if (l) scene({ title: txt(q.n), sub: `${s.n}/${q.steps}`, lines: txt(l) }); else K.toastGood(`${txt(q.n)}: ${s.n}/${q.steps}`); } if (q.by && state.time - s.t0 > q.by && s.n < q.steps) return K.fail(txt(q.late)); },
+    tick(s, q) { if (tar.ship.tick(s, txt(q.t))) { s.n++; SND.play('coin'); const l = q.on && q.on[s.n]; if (l) scene({ title: txt(q.n), sub: `${s.n}/${q.steps}`, lines: txt(l) }); else K.toastGood(`${txt(q.n)}: ${s.n}/${q.steps}`); } if (q.by && state.time - s.t0 > q.by && s.n < q.steps) return K.fail(txt(q.late)); },
     ok: (s, q) => s.n >= q.steps,
-    can: (s, q) => !s.end && s.n < q.steps && Object.keys(q.res).every(k => state.factions[me()].res[k] >= q.res[k]) && (!q.at || mine(PV(q.at))),
+    can: (s, q) => !s.end && !s.sm && s.n < q.steps && (!q.at || mine(PV(q.at))),
     goals(s, q, g) { g.push({ t: `${txt(q.t)}: ${s.n}/${q.steps}${s.end ? ` · ${H(s.end - state.time)}` : ''}`, ok: this.ok(s, q), go: q.at ? id(q.at) : null }); if (q.by) g.push({ t: `${T('Quedan ', 'Time left: ', 'Restam ')}${H(q.by - state.time + s.t0)}`, info: 1, bad: q.by - state.time + s.t0 < 24 }); },
-    acts(s, q) { return s.n >= q.steps ? [] : [{ k: 'go', keep: 1, dis: !this.can(s, q), t: `${txt(q.n)} · ${Object.keys(q.res).map(k => ico(k) + q.res[k]).join(' ')}`, d: s.end ? `${T('En marcha. Quedan ', 'Under way. Time left: ', 'Em andamento. Restam ')}${H(s.end - state.time)}.` : txt(q.d) }]; },
-    act(s, q) { if (!this.can(s, q)) return; const r = state.factions[me()].res; for (const k in q.res) r[k] -= q.res[k]; s.end = state.time + (q.hrs ?? 12); SND.play('coin'); K.hud(true); renderBar(); },
+    acts(s, q) { return s.n >= q.steps ? [] : [{ k: 'go', keep: 1, dis: !this.can(s, q), t: `${txt(q.n)} · ${tar.tag(tar.ship.cost(s, q))}`, d: s.end ? `${T('En marcha. Quedan ', 'Under way. Time left: ', 'Em andamento. Restam ')}${H(s.end - state.time)}.` : txt(q.d) }]; },
+    act(s, q) { if (!this.can(s, q)) return; SND.play('click'); tar.ship.open(s, q, txt(q.n), q.hrs ?? 12, () => { K.hud(true); renderBar(); }); },
   };
 
   // ---------- pick: una decisión en medio de la misión ----------
@@ -197,11 +212,11 @@
       box(`<div class="cpin cptk"><header><small>${esc(txt(mission().t))} · ${Math.min(s.i + 1, q.rounds.length)}/${q.rounds.length}</small><h1>${esc(txt(q.h || q.t))}</h1></header>
       <div class="cpbars"><span>${esc(txt(q.mood) || T('Calma', 'Calm', 'Calma'))} <b>${s.calm}/${max}</b><i class="cpcalm">${Array.from({ length: max }, (_, k) => `<i class="${k < s.calm ? 'on' : ''}"></i>`).join('')}</i></span></div>
       <div class="cptalk${who && who.me ? ' me' : ''}">${face}<div class="cptx">${who ? `<b>${esc(who.n)}</b><small>${esc(who.r || '')}</small>` : ''}<p>${esc(txt(L[1]))}</p></div></div>
-      ${s.r ? `<div class="btns"><button class="btn" data-cp="x" data-n="1">${T('Seguir', 'Continue', 'Continuar')}</button></div>` : `<div class="cpans">${R.o.map((o, k) => `<button class="gbtn" data-cp="x" data-o="${k}">${esc(txt(o.t))}</button>`).join('')}</div>`}
+      ${s.r ? `<div class="btns"><button class="btn" data-cp="x" data-n="1">${T('Seguir', 'Continue', 'Continuar')}</button></div>` : `<div class="cpans">${R.o.map((o, k) => { const c = tar.gift(q, s.i, k); return `<button class="gbtn" data-cp="x" data-o="${k}" ${c && !tar.can(c) ? 'disabled' : ''}>${esc(txt(o.t))}${c ? ` <span class="cptag">${T('Con un regalo', 'With a gift', 'Com um presente')} · ${tar.tag(c)}</span>` : ''}</button>`; }).join('')}</div>`}
       <p class="hint">${esc(txt(q.hint))}</p></div>`, 'wide');
     },
     click(s, q, d) {
-      if (d.o != null && !s.r) { const o = q.rounds[s.i].o[+d.o]; s.calm = Math.min(q.max || 6, s.calm + o.c); if (o.k) s.kk.push(o.k); s.r = o.r; SND.play(o.c < 0 ? 'bad' : 'select'); s.i++; if (s.calm <= 0) s.bad = 1; return this.show(s, q); }
+      if (d.o != null && !s.r) { const o = q.rounds[s.i].o[+d.o], c = tar.gift(q, s.i, +d.o); if (c && !tar.pay(c)) return; s.calm = Math.min(q.max || 6, s.calm + o.c); if (o.k) s.kk.push(o.k); s.r = o.r; SND.play(o.c < 0 ? 'bad' : 'select'); s.i++; if (s.calm <= 0) s.bad = 1; return this.show(s, q); }
       if (d.n != null) { s.r = null; if (s.bad) { K.close(); return K.fail(txt(q.broke)); } if (s.i >= q.rounds.length) { C().talk = s.calm; return K.close(); } SND.play('click'); this.show(s, q); }
     },
   };
@@ -218,7 +233,7 @@
     auto: 1,
     load(s, q) { q.levels[s.lv].g.forEach((r, y) => { const x = r.indexOf('S'); if (x >= 0) { s.y = y; s.x = x; } }); s.n = 0; s.zz = null; s.d = 1; s.it = {}; s.msg = ''; },
     init(s, q) { s.lv = 0; s.seen = 0; this.load(s, q); }, tick() {}, ok: s => !!s.out,
-    goals(s, q, g) { g.push({ t: `${txt(q.t)}: ${s.lv}/${q.levels.length}`, ok: !!s.out }); },
+    goals(s, q, g) { g.push({ t: `${txt(q.t)}: ${T('tramo', 'stretch', 'trecho')} ${Math.min(s.lv + 1, q.levels.length)}/${q.levels.length}`, ok: !!s.out }); },
     acts(s, q) { return s.out ? [] : [{ k: 'open', keep: 1, t: txt(q.n) }]; }, act(s, q) { if (s.out) return; SND.play('click'); this.show(s, q); },
     spot: (s, lv) => cell(lv, s.y, s.x) !== 'b' && sight(lv, s, s.n).has(s.y + ',' + s.x),
     hop(s, q, dy, dx) {
@@ -230,13 +245,9 @@
     },
     show(s, q) {
       const lv = q.levels[s.lv], see = sight(lv, s, s.n), G = {}; lv.r.forEach((_, i) => { const g = guard(lv, i, gn(s, i, s.n)); G[g.y + ',' + g.x] = { ...g, i, sl: s.zz && s.zz.i === i && s.n < s.zz.n }; }); const lf = left(lv, s);
-      let h = ''; lv.g.forEach((row, y) => { for (let x = 0; x < row.length; x++) { const c = row[x], k = y + ',' + x, my = s.y === y && s.x === x, g = G[k], adj = c !== '#' && Math.abs(y - s.y) + Math.abs(x - s.x) === 1;
-        h += `<button class="${c === '#' ? 'r' : c === 'b' ? 'b' : c === 'X' ? lf ? 'xx' : 'x' : ''}${see.has(k) && c !== '#' ? ' s' : ''}${adj ? ' a' : ''}" ${adj || g ? `data-cp="x" ${g && s.d && !adj ? `data-z="${g.i}"` : adj ? `data-y="${y - s.y}" data-x="${x - s.x}"` : 'disabled'}` : 'tabindex="-1" disabled'}>${my ? '<i class="me"></i>' : g ? `<i class="gd${g.sl ? ' zz' : ''}" style="--a:${g.dx > 0 ? 0 : g.dy > 0 ? 90 : g.dx < 0 ? 180 : 270}deg"></i>` : c === 'o' && !s.it[k] ? '<i class="it"></i>' : ''}</button>`; } });
-      const B = (y, x, a, t) => `<button class="gbtn" data-cp="x" data-y="${y}" data-x="${x}" aria-label="${a}">${t || a}</button>`;
-      box(`<div class="cpin cpst2 mz mz-${q.look || 'cueva'}"><header><small>${esc(txt(mission().t))} · ${s.lv + 1}/${q.levels.length}</small><h1>${esc(txt(lv.t))}</h1></header><div class="hsw"><div class="hsg" style="--c:${lv.g[0].length}">${h}</div><div class="hsd">
-      <p>${esc(txt(q.lede))} ${T('Tú te mueves una casilla y después se mueven ellos. En lo amarillo te ven.', 'You move one square, then they move. In the yellow they see you.', 'Você se move uma casa e depois eles se movem. No amarelo eles veem você.')}</p>${lf ? `<p><b>${esc(txt(q.item))}: ${lf}</b></p>` : ''}
-      <p class="${s.msg ? 'cpwarn' : 'hint'}">${esc(s.msg || (s.d ? txt(q.trick) : T('Ya usaste tu recurso en este tramo.', 'You have used your trick on this stretch.', 'Você já usou o seu recurso neste trecho.')))}</p>
-      <div class="hsk"><span></span>${B(-1, 0, T('Arriba', 'Up', 'Cima'), '▲')}<span></span>${B(0, -1, T('Izquierda', 'Left', 'Esquerda'), '◀')}${B(0, 0, T('Esperar', 'Wait', 'Esperar'))}${B(0, 1, T('Derecha', 'Right', 'Direita'), '▶')}<span></span>${B(1, 0, T('Abajo', 'Down', 'Baixo'), '▼')}<span></span></div></div></div></div>`, 'wide');
+      box(K.sigilo({ look: q.look || 'cueva', small: `${esc(txt(mission().t))} · ${T('Tramo', 'Stretch', 'Trecho')} ${s.lv + 1}/${q.levels.length}`, title: esc(txt(lv.t)), face: K.face(q.me), lv, y: s.y, x: s.x, see, gd: G, got: s.it, item: q.ico, hide: q.look === 'mar' ? 'coral' : 'roca',
+        w: { it: esc(txt(q.item)), gd: esc(txt(q.guard)), hd: esc(txt(q.hide)) }, d: s.d, trick: esc(txt(q.trick)), used: T('Ya usaste tu recurso en este tramo.', 'You have used your trick on this stretch.', 'Você já usou o seu recurso neste trecho.'), msg: esc(s.msg),
+        safe: (dy, dx) => { const y = s.y + dy, x = s.x + dx, c = cell(lv, y, x), k = y + ',' + x; return c === 'b' || !see.has(k) && (c === 'X' && !lf || !sight(lv, s, s.n + 1).has(k)); } }), 'wide');
     },
     click(s, q, d) { if (d.z != null) { if (!s.d) return; s.d = 0; s.zz = { i: +d.z, at: s.n, n: s.n + 6 }; SND.play('select'); return this.show(s, q); } if (d.y != null) this.hop(s, q, +d.y, +d.x); },
     key(s, q, k) { const d = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1], ' ': [0, 0] }[k]; if (d) { this.hop(s, q, ...d); return true; } },
@@ -263,14 +274,14 @@
   // ---------- Recursos propios de cada facción (skills de la misión) ----------
   // fx: slow (frena columnas v horas) · hurt (les quita una parte v) · call (llega tropa u a un lugar) · o una función
   function useSkill(k) {
-    const s = S(), q = (mission().skills || [])[k], w = s.sk[k]; if (!q || !skillOk(q, w)) return; const r = state.factions[me()].res; for (const x in q.cost || {}) r[x] -= q.cost[x];
+    const s = S(), q = (mission().skills || [])[k], w = s.sk[k]; if (!q || !skillOk(q, w)) return; if (!tar.pay(tar.grow(q.cost))) return;
     w.n--; w.cd = state.time + (q.cd || 0); SND.play('select'); const cols = allCols();
     if (q.fx === 'slow' || q.slow) for (const c of cols) { const a = get(c.id); if (!a) continue; c.hold = state.time + (q.slow || q.v); if (a.at === null) c.pr = a.prog; else a.path = []; }
     if (q.fx === 'hurt') for (const c of cols) { const a = get(c.id); if (a) for (const x in a.u) a.u[x] = Math.floor(a.u[x] * (1 - q.v)); }
     if (q.fx === 'call') army(me(), id(q.to), q.u, txt(q.name)); if (typeof q.fx === 'function') q.fx(HLP);
     state.armies = state.armies.filter(a => count(a.u) > 0); state.dirty = true; K.toastGood(txt(q.say)); K.hud(true); renderAll();
   }
-  const skillOk = (q, w) => w.n > 0 && state.time >= w.cd && (!/slow|hurt/.test(q.fx) || allCols().length > 0) && Object.keys(q.cost || {}).every(x => state.factions[me()].res[x] >= q.cost[x]);
+  const skillOk = (q, w) => w.n > 0 && state.time >= w.cd && (!/slow|hurt/.test(q.fx) || allCols().length > 0) && tar.can(tar.grow(q.cost));
   const HLP = { army: (at, u, n) => army(me(), id(at), u, n), foe: (f, at, u, n) => army(f, id(at), Object.fromEntries(Object.entries(u).map(([k, v]) => [k, n1(v)])), n), res: o => K.addRes(o), id, P: PV, give(f, list) { for (const v of list) { const i = id(v), p = P(i); if (p.owner === f) continue; const b = p.owner; for (const a of state.armies) if (a.at === i && a.f !== f && hostile(f, a.f)) a.u = zero(); p.owner = f; p.queue = []; p.siege = null; delete p.conq; if (b === me()) for (const a of state.armies) if (a.f === b && (a.at === i || a.to === i)) { a.at = id(TALES[C().id].home || C().id); a.from = a.to = null; a.prog = 0; a.path = []; a.atWall = null; } } state.armies = state.armies.filter(a => count(a.u) > 0); ROADV++; K.redraw(); }, rel(o) { C().rel = { ...C().rel, ...o }; K.forceRel(); }, ter(list, t) { for (const v of list) { const p = PV(v); p.fix = t; p.terrain = t; } K.redraw(); }, C };
 
   // ---------- Armar una campaña ----------
@@ -303,8 +314,8 @@
         if (!y.on) { if (!partOn(q.parts, i)) continue; y.on = 1; X.init(y, x); if (X.auto && !CAMP.busy()) openAuto(); continue; }
         X.tick(y, x); if (C().fail) return; if (X.ok(y, x)) { y.done = 1; for (const c of y.col || []) { const a = get(c.id); if (a) a.u = zero(); } if (x.then) txt(x.then); } }
       state.armies = state.armies.filter(a => count(a.u) > 0);
-      if (s.q.every(y => y.done) && !CAMP.busy()) { s.won = 1; const w = q.win; if (w.res) K.addRes(w.res); if (w.fx) w.fx(HLP, C());
-        if (m < 4) scene({ title: txt(w.title), sub: T('Misión cumplida', 'Mission complete', 'Missão cumprida'), img: w.img || q.img, lines: [...txt(w.lines), ...(w.res ? [[null, `${txt(w.why) || T('Recibes', 'You receive', 'Você recebe')}: ${Object.keys(w.res).map(k => `+${w.res[k]} ${RESN(k)}`).join(', ')}.`]] : [])] }, () => K.startMission(m + 1));
+      if (s.q.every(y => y.done) && !CAMP.busy()) { s.won = 1; const w = q.win, wr = w.res && tar.half(w.res); if (wr) K.addRes(wr); if (w.fx) w.fx(HLP, C());
+        if (m < 4) scene({ title: txt(w.title), sub: T('Misión cumplida', 'Mission complete', 'Missão cumprida'), img: w.img || q.img, lines: [...txt(w.lines), ...(w.res ? [[null, `${txt(w.why) || T('Recibes', 'You receive', 'Você recebe')}: ${Object.keys(wr).map(k => `+${wr[k]} ${RESN(k)}`).join(', ')}.`]] : [])] }, () => K.startMission(m + 1));
         else scene({ title: txt(w.title), sub: T('La decisión', 'The Decision', 'A decisão'), img: w.img || q.img, lines: txt(w.lines), ch: Object.keys(Q.ends).map(k => ({ t: txt(Q.ends[k].t), d: txt(Q.ends[k].d), go: () => decide(k) })) }); }
     }
     function decide(k) {
@@ -317,7 +328,7 @@
       M: () => [null, ...MI.map(q => ({ t: txt(q.t), img: q.img, go: q.go && txt(q.go) }))], INTRO: () => [null, ...MI.map(q => txt(q.intro))],
       goals(c, s, g) { MI[c.m - 1].parts.forEach((x, i) => { if (s.q[i] && s.q[i].on) { if (s.q[i].done) { const o = []; PARTS[x.p].goals(s.q[i], x, o); if (o[0]) g.push({ t: o[0].t, ok: 1 }); } else PARTS[x.p].goals(s.q[i], x, g); } }); if (!g.length) g.push({ t: txt(MI[c.m - 1].t), info: 1 }); },
       acts(c, s) { const q = MI[c.m - 1], o = []; q.parts.forEach((x, i) => { if (s.q[i].on && !s.q[i].done && PARTS[x.p].acts) for (const a of PARTS[x.p].acts(s.q[i], x)) o.push({ ...a, k: `p${i}` }); });
-        (q.skills || []).forEach((k, i) => { const w = s.sk[i]; if (w.n > 0) o.push({ k: `s${i}`, keep: 1, dis: !skillOk(k, w), t: `${txt(k.t)}${Object.keys(k.cost || {}).map(r => ` · ${ico(r)}${k.cost[r]}`).join('')}${(k.n || 1) > 1 ? ` · ${w.n}` : ''}`, d: txt(k.d) }); }); return o; },
+        (q.skills || []).forEach((k, i) => { const w = s.sk[i]; if (w.n > 0) o.push({ k: `s${i}`, keep: 1, dis: !skillOk(k, w), t: `${txt(k.t)}${k.cost ? ` · ${tar.tag(tar.grow(k.cost))}` : ''}${(k.n || 1) > 1 ? ` · ${w.n}` : ''}`, d: txt(k.d) }); }); return o; },
       act(a) { const i = +a.slice(1); if (a[0] === 's') useSkill(i); else { const x = mission().parts[i]; PARTS[x.p].act(S().q[i], x); } },
       click(d) { const q = mission().parts, i = q.findIndex((x, j) => S().q[j].on && !S().q[j].done && PARTS[x.p].click); if (i >= 0) PARTS[q[i].p].click(S().q[i], q[i], d); },
       key(k) { if (!S().q || !document.querySelector('#campOv .mz')) return; const [s, q] = cur('maze'); return s && PARTS.maze.key(s, q, k); },
@@ -348,11 +359,6 @@
 
   const css = document.createElement('style'); css.textContent = `
 .cpans{display:grid;gap:9px}#campOv .cpans .gbtn{text-align:left;font-size:16.5px;line-height:1.4;padding:12px 15px}.cpcalm{display:inline-flex;gap:4px;margin-left:8px;vertical-align:middle}.cpcalm i{width:16px;height:16px;border-radius:50%;background:rgba(0,0,0,.5);border:1px solid var(--gold-dim)}.cpcalm .on{background:radial-gradient(circle at 40% 35%,#ffe7a8,#d39a35)}
-.hsg .it{inset:26%;border-radius:4px;transform:rotate(45deg);background:linear-gradient(135deg,#fff3c4,#e0a53a);box-shadow:0 0 10px 3px rgba(255,214,110,.6)}.hsg .xx{background:radial-gradient(circle,#8d7a55 0 26%,#5a4a30 60%,#39415c 100%)}
-.mz-cueva .hsg{background:#0c0a08}.mz-cueva .hsg button{background:#4a4038}.mz-cueva .hsg .r{background:linear-gradient(135deg,#1c1713 48%,#2a221b 50%)}.mz-cueva .hsg .b{background:radial-gradient(circle at 32% 60%,#7b6a58 0 26%,transparent 28%),radial-gradient(circle at 66% 44%,#6a5a4a 0 28%,transparent 30%),#332b24}.mz-cueva .hsg .me{background:radial-gradient(circle at 50% 40%,#fff 0 24%,#ffd48a 45%,#c9782a 100%);box-shadow:0 0 14px 4px rgba(255,190,100,.8)}
-.mz-ceniza .hsg{background:#0d0808}.mz-ceniza .hsg button{background:#4b3a38}.mz-ceniza .hsg .r{background:linear-gradient(135deg,#1d1212 48%,#33201c 50%)}.mz-ceniza .hsg .b{background:radial-gradient(circle at 40% 50%,#8a8580 0 30%,transparent 32%),#332626}.mz-ceniza .hsg .me{background:radial-gradient(circle at 50% 40%,#fff 0 20%,#c9c5c0 45%,#6d6864 100%);box-shadow:0 0 14px 4px rgba(255,140,80,.7)}
-.mz-mar .hsg{background:#04141c}.mz-mar .hsg button{background:#1d5a6b}.mz-mar .hsg .r{background:linear-gradient(135deg,#0a2a35 48%,#103c49 50%)}.mz-mar .hsg .b{background:radial-gradient(circle at 34% 40%,#e08a7a 0 20%,transparent 22%),radial-gradient(circle at 64% 60%,#c9657a 0 26%,transparent 28%),#17424f}.mz-mar .hsg .me{background:radial-gradient(circle at 50% 40%,#fff 0 24%,#9df0e6 45%,#1f9c92 100%);box-shadow:0 0 14px 4px rgba(120,240,225,.8)}
-.mz-hielo .hsg{background:#0b1520}.mz-hielo .hsg button{background:#5d7f97}.mz-hielo .hsg .r{background:linear-gradient(135deg,#1f3447 48%,#2c475e 50%)}.mz-hielo .hsg .b{background:radial-gradient(circle at 40% 50%,#eef7ff 0 32%,transparent 34%),#3f5d73}
 @media (max-width:760px),(max-height:520px){#campOv .cpans .gbtn{font-size:15.5px;padding:10px 12px}}`; document.head.appendChild(css);
   CAMP.tale = tale; CAMP.pz = { PARTS, id, column, march, HLP, ring, army: army, txt, H, tour, sight, cell, MZ };
 })();
