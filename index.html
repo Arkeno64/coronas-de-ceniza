@@ -9710,20 +9710,21 @@ function figSprite(t, f, ph, atk) {
 // Tropas animadas (Emiliano 2026-12-26): solo en computadora y con el mapa cerca; en celulares siguen como siempre.
 // Cada hoja tiene los cuadros de caminar (c) y atacar (a), ya con contorno; se baja recién cuando esa tropa aparece en pantalla.
 // c/a: [y en la hoja, cuadros, columnas, ancho, alto, x de los pies, y de los pies, segundos]. Se generan con Rigby2D.
-const TROPANIM = {"aldric-lan":{"f":"aldric-lan-692c815d.webp","c":[0,12,12,93,159,40.8,151.3,1],"a":[159,16,7,181,156,57.2,148.0,1.3]},"aldric-arq":{"f":"aldric-arq-919f49d0.webp","c":[0,12,12,101,162,44.8,153.5,1],"a":[162,19,9,142,170,45.8,161.5,1.6]},"aldric-bal":{"f":"aldric-bal-50df71a3.webp","c":[0,12,10,131,165,58.5,155.8,1],"a":[330,22,11,124,165,49.0,156.2,1.8]},"aldric-gua":{"f":"aldric-gua-b4bafb57.webp","c":[0,12,8,167,169,72.0,161.0,1],"a":[338,17,7,198,203,69.5,195.5,1.4]},"aldric-cle":{"f":"aldric-cle-1fe7d91b.webp","c":[0,12,12,107,143,39.0,134.2,1],"a":[143,19,12,115,158,38.5,149.8,1.6]}};
+const TROPANIM = {"aldric-lan":{"f":"aldric-lan-692c815d.webp","c":[0,12,12,93,159,40.8,151.3,1],"a":[159,16,7,181,156,57.2,148.0,1.3]},"aldric-arq":{"f":"aldric-arq-919f49d0.webp","c":[0,12,12,101,162,44.8,153.5,1],"a":[162,19,9,142,170,45.8,161.5,1.6]},"aldric-bal":{"f":"aldric-bal-50df71a3.webp","c":[0,12,10,131,165,58.5,155.8,1],"a":[330,22,11,124,165,49.0,156.2,1.8]},"aldric-gua":{"f":"aldric-gua-b4bafb57.webp","c":[0,12,8,167,169,72.0,161.0,1],"a":[338,17,7,198,203,69.5,195.5,1.4]},"aldric-cle":{"f":"aldric-cle-1fe7d91b.webp","c":[0,12,12,107,143,39.0,134.2,1],"a":[143,19,12,115,158,38.5,149.8,1.6]},"aldric-exp":{"f":"aldric-exp-51d90d6e.webp","c":[0,12,9,151,166,73.5,158.8,1],"a":[332,16,6,209,167,69.0,160.2,1.3]},"aldric-cab":{"f":"aldric-cab-79643393.webp","c":[0,11,9,142,177,59.5,170.5,0.9],"a":[354,17,8,164,178,60.5,171.5,1.4]},"aldric-amo":{"f":"aldric-amo-5fdf646f.webp","c":[0,11,8,168,170,87.0,162.0,0.9],"a":[340,19,7,188,180,77.5,172.0,1.6]},"aldric-cpe":{"f":"aldric-cpe-2a3e82f0.webp","c":[0,11,7,186,186,82.2,178.5,0.9],"a":[372,18,5,235,179,85.2,171.0,1.5]}};
+const ANIM_ESC = { cab: 1.75 / 170, cpe: 1.75 / 170, amo: 1.5 / 170 }; // tamaño por píxel de la hoja; el resto, 1.5 / 160
 const ANIM_DEV = !LOWMEM, ANIM_OFF = 'vm_mov_off', ANIM_IMG = {};
 let animOn = true; try { animOn = localStorage.getItem(ANIM_OFF) !== '1'; } catch (e) { }
 function animOf(f, t) {
   if (!ANIM_DEV || !animOn || SWIM || (GALA_U.includes(SQ_KEY[t]) && (facGala(f) || galaOn(f)))) return null;
   const m = TROPANIM[AF(f) + '-' + SQ_KEY[t]]; if (!m) return null;
-  let im = ANIM_IMG[m.f]; if (!im) { im = ANIM_IMG[m.f] = new Image(); im.src = 'img/tropas/' + m.f; im.decode().then(() => { im.ok = true; needFrame = true; }).catch(() => { }); } // mientras baja, se ve la tropa quieta
+  let im = ANIM_IMG[m.f]; if (!im) { im = ANIM_IMG[m.f] = new Image(); im.src = 'img/tropas/' + m.f; im.decode().then(() => createImageBitmap(im)).then(b => { im.ok = b; needFrame = true; }).catch(() => { }); } // mientras baja, se ve la tropa quieta
   return im.ok ? m : null;
 }
 // t: vueltas de la caminata, o segundos del ataque; negativo = en guardia (primer cuadro del ataque)
 function figAnim(c, k, x, y, s, f, face, mv, t) {
   const m = animOf(f, k); if (!m) return false;
-  const [y0, n, cols, w, h, ax, ay, dur] = m[mv], i = t < 0 ? 0 : Math.floor(t / dur * n) % n, sc = s * 1.5 / 160;
-  c.save(); c.translate(x, y + s * 0.38); c.scale(face * sc, sc); c.drawImage(ANIM_IMG[m.f], i % cols * w, y0 + Math.floor(i / cols) * h, w, h, -ax, -ay, w, h); c.restore(); return true;
+  const [y0, n, cols, w, h, ax, ay, dur] = m[mv], i = t < 0 ? 0 : Math.floor(t / dur * n) % n, sc = s * (ANIM_ESC[SQ_KEY[k]] || 1.5 / 160);
+  c.save(); c.translate(x, y + s * 0.38); c.scale(face * sc, sc); c.drawImage(ANIM_IMG[m.f].ok, i % cols * w, y0 + Math.floor(i / cols) * h, w, h, -ax, -ay, w, h); c.restore(); return true;
 }
 document.addEventListener('change', e => {
   const t = e.target; if (!t || !t.matches || !t.matches('input[data-mov]')) return;
