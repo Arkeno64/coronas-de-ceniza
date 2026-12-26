@@ -87,7 +87,7 @@ async function jugar(nav, nombre, url) {
       await tocar('#goBtn');
       await p.waitForSelector('.capopt', { timeout: 90000 }); await mundoListo();
       await revisar('la elección de capital'); await foto('2-capital');
-      await tocar('.capopt'); await tocar('#tutNo');
+      await tocar('.capopt'); await tocar('#capBtn'); await tocar('#tutNo');
       await tocar('[data-om="ok"]'); // ventana del objetivo secreto
       await p.waitForFunction(() => playing && document.getElementById('overlay').hidden);
       await tocar('#speed button[data-s="0"]');
