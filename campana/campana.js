@@ -8,7 +8,7 @@
   'use strict';
   const T = (es, en, pt) => window.LANG === 'es' ? es : window.LANG === 'pt' ? pt : en;
   const ls = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return null; } };
-  const K_TRUTH = 'vm_verdad', K_DONE = 'vm_camp', K_CP = 'vm_camp_cp', K_INTRO = 'vm_camp_intro';
+  const K_TRUTH = 'vm_verdad', K_DONE = 'vm_camp', K_CP = 'vm_camp_cp', K_INTRO = 'vm_camp_intro_voz';
   const HAVE = new Set(['ret-maren', 'ret-osric', 'ret-senna', 'ret-edda', 'ret-bruno', 'ret-ayla', 'ret-roderic', 'ret-ladron', 'esc-caminos', 'esc-cercas', 'esc-tumba', 'esc-cartas', 'esc-fuego', 'esc-trono', 'esc-entregar', 'esc-guardar']); // dibujos propios ya hechos en campana/img
   const ALIAS = { 'pista-aldric': 'esc-tumba', 'esc-senna': 'esc-cercas' };
   const art = (k, cls, n = ALIAS[k] || k) => HAVE.has(n) ? `<img class="${cls}" src="campana/img/${n}.webp" alt="" draggable="false">` : '';
