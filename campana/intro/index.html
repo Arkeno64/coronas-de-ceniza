@@ -16,7 +16,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 <main><h1>Valdmora</h1><p id="sub"></p><div class="v"><button id="larga"></button><button id="corta"></button></div><div class="l"><button data-l="es">Español</button><button data-l="en">English</button><button data-l="pt">Português</button></div></main>
 <script src="intro.js"></script>
 <script>{
-  const T = { es: ['Introducción de la campaña', 'Versión corta (1:10)', 'Versión larga (2:13)'], en: ['Campaign intro', 'Short version (1:10)', 'Long version (2:13)'], pt: ['Introdução da campanha', 'Versão curta (1:10)', 'Versão longa (2:13)'] };
+  const T = { es: ['Introducción de la campaña', 'Versión corta (1:10)', 'Versión larga (2:28)'], en: ['Campaign intro', 'Short version (1:10)', 'Long version (2:28)'], pt: ['Introdução da campanha', 'Versão curta (1:10)', 'Versão longa (2:28)'] };
   let l = 'es'; const $ = s => document.querySelector(s);
   const pon = x => { l = x; document.documentElement.lang = x; $('#sub').textContent = T[x][0]; $('#corta').textContent = T[x][1]; $('#larga').textContent = T[x][2]; document.querySelectorAll('[data-l]').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === x)); };
   document.querySelectorAll('[data-l]').forEach(b => b.onclick = () => pon(b.dataset.l)); pon('es');
