@@ -10663,6 +10663,19 @@ function objOpenModal() {
   }));
   SND.play('turn');
 }
+// el narrador cuenta la caída de una capital: la primera vez que tomas cada capital ajena, y cuando pierdes la tuya.
+// Se mira el dueño en vez de engancharse a la conquista, así vale igual para el invitado de una partida en línea.
+const CAPV = { k: '', own: null };
+function capVoice() {
+  if (!playing || !state || state.over || campShort()) return; // en las misiones cortas las provincias cambian de mano por guion
+  const me = state.player, k = (state.gid || '') + '|' + me, home = id => isHomeOf(me, P(id)) || SEEDS[id][4] === me || (SEEDS[id].cm || {}).own === me;
+  const own = new Set(state.provs.filter(p => p.capital && p.owner === me).map(p => p.id)), was = CAPV.k === k ? CAPV.own : null;
+  CAPV.k = k; CAPV.own = own; if (!was) return; // recién abierta: lo que ya pasó no se cuenta
+  const said = state.capSaid = state.capSaid || [];
+  if ([...was].some(id => !own.has(id) && home(id))) { SND.say('capital-perdida'); return; }
+  const got = [...own].filter(id => !was.has(id) && !home(id) && !said.includes(id)); if (!got.length) return;
+  said.push(...got); SND.say('capital-tomada');
+}
 // aviso grande cuando Umbral despierta (Emiliano 2026-12-21): pausa como los demás cuadros y lleva a la fortaleza
 const UMB_SEEN = new Set();
 function umbNotice() {
@@ -10842,7 +10855,7 @@ function renderBar() {
   document.querySelectorAll('#speed button').forEach(b => b.classList.toggle('on', +b.dataset.s === state.speed));
   spBar();
   { const r = ranking(), i = r.findIndex(x => x.f === me); const rb = document.getElementById('rankBadge'); if (rb) rb.innerHTML = `<span class="star">★</span><b>${i + 1}.º</b>${isEsc() ? `${_t("<em class=\"escd\">Día ")}${Math.min(ESC_DAY, Math.floor(state.time / 24) + 1)}/${ESC_DAY}</em>` : ''}<small>${r[i] ? r[i].pts : 0}${_t(" prestigio · 1.º ")}${esc(F[r[0].f].name.split(' ').pop())}</small>`;  // las notificaciones van siempre debajo del ranking
-    tutRender(); objRender(); hungerNotice(); umbNotice(); invNotice(); tutPulse(); tipsCheck(); conqRender(); const tu = document.getElementById('tut'), ob = document.getElementById('obj');
+    tutRender(); objRender(); hungerNotice(); capVoice(); umbNotice(); invNotice(); tutPulse(); tipsCheck(); conqRender(); const tu = document.getElementById('tut'), ob = document.getElementById('obj');
     if (tu && !tu.hidden && tu.offsetParent && rb && rb.offsetHeight) { const t = Math.round(rb.getBoundingClientRect().bottom - tu.offsetParent.getBoundingClientRect().top + 8) + 'px'; if (tu.style.top !== t) tu.style.top = t; }
     if (ob && !ob.hidden && ob.offsetParent && rb && rb.offsetHeight) { const R = rb.getBoundingClientRect(), Q = ob.offsetParent.getBoundingClientRect(), t = Math.round(R.top - Q.top + (R.height - ob.offsetHeight) / 2) + 'px', l = Math.round(R.right - Q.left + 20) + 'px'; if (ob.style.top !== t) ob.style.top = t; if (ob.style.left !== l) ob.style.left = l; }
     const above = tu && !tu.hidden && tu.offsetHeight ? tu : rb;
@@ -12614,7 +12627,7 @@ function beginGame() {
   const ov = document.getElementById('overlay');
   markPlayed(); ov.classList.remove('ovmenu'); state.speed = spTurns() ? 0 : startSpeed(); ov.hidden = true;
   if (state.tut) { tutCheck(); tutGo(true); }
-  renderAll();
+  renderAll(); SND.say('inicio');
   if (spTurns()) toast(_t('El tiempo pasa cuando pulsas «Terminar turno».'));
   if (!state.tut && state.speed === 4) toast(_t('El reloj corre a ×4 para empezar con acción. Espacio pausa; ▶ va más lento.')); if (state.opt && state.opt.esc) { addLog(`${_t("Escaramuza: dura ")}${ESC_DAY}${_t(" días. Al final gana el reino con más prestigio; cada capital enemiga que tengas suma +")}${ESC_CAP}.`, 'me'); renderLog(); }
 }
