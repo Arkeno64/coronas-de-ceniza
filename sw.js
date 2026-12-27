@@ -14,6 +14,7 @@ self.addEventListener('fetch', e => {
   if (r.headers.has('range')) return;
   const same = u.origin === location.origin, lib = u.hostname === 'cdn.jsdelivr.net', fonts = /fonts\.(googleapis|gstatic)\.com$/.test(u.hostname);
   if (!same && !lib && !fonts) return;
-  e.respondWith(fetch(r).then(res => { if (res && (res.ok || res.type === 'opaque')) { const cp = res.clone(); caches.open(CACHE).then(c => c.put(r, cp)); } return res; })
+  // la página se pregunta siempre al servidor: si no cambió responde 304 y casi no pesa. Sin esto el navegador podía abrir la versión anterior desde su caché
+  e.respondWith((r.mode === 'navigate' ? fetch(r, { cache: 'no-cache' }) : fetch(r)).then(res => { if (res && (res.ok || res.type === 'opaque')) { const cp = res.clone(); caches.open(CACHE).then(c => c.put(r, cp)); } return res; })
     .catch(() => caches.match(r, { ignoreSearch: same && r.mode === 'navigate' }).then(m => m || (r.mode === 'navigate' ? caches.match('index.html') : undefined))));
 });
