@@ -128,6 +128,7 @@
     g.push({ t: `${T('Sillas ocupadas', 'Chairs taken', 'Cadeiras ocupadas')}: ${n}/6 (${T('mínimo', 'at least', 'mínimo')} ${NEED})`, ok: n >= NEED });
     if (w) g.push({ t: `${T('Mensajero a ', 'Messenger to ', 'Mensageiro para ')}${nameOf(w.f)}: ${H(L().s[w.f].t - state.time)}`, info: 1 });
     for (const s of SEATS()) { const o = L().s[s.f] || {}; if (o.b != null) g.push({ t: `${T('Recupera la carta en ', 'Recover the letter in ', 'Recupere a carta em ')}${P(o.at).name}: ${H(o.be - state.time)}`, bad: 1, go: o.at }); }
+    g.push(...CAMP.lock.goal());
     g.push({ t: `${T('Pistas del tablero', 'Clues on the board', 'Pistas do quadro')}: ${k}/12`, ok: k === 12, info: 1 });
     const caps = state.provs.filter(p => p.capital); g.push({ t: `${T('O conquista todas las capitales', 'Or conquer every capital', 'Ou conquiste todas as capitais')}: ${caps.filter(p => p.owner === me()).length}/${caps.length}`, info: 1 });
     return g;
