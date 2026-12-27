@@ -9512,8 +9512,36 @@ function drawChip(a, x, y, k, sel, mine, fighting, now) {
 }
 // Escuadrón representativo (vista previa, Emiliano 2026-12-04): hasta 6 figuras según la composición del ejército
 const SQ_KEY = { lan: 'lan', arq: 'arq', cab: 'cab', gua: 'gua', exp: 'exp', bal: 'bal', amo: 'amo', cpe: 'cpe', cle: 'cle', tra: 'tra', gal: 'gal', nav: 'nav', bru: 'bru', lev: 'lev' };
-// tamaño de las tropas de tierra según el pueblo (Emiliano 2026-12-24): gigantes más grandes, hadas y gnomos más chicos; los barcos y el estandarte no cambian
-const SQ_SIZE = { gigante: 1.25, hada: 0.8, gnomo: 0.75 };
+// Tamaño de las tropas de tierra (Emiliano 2026-12-26: cada una con el tamaño propio de su especie, también los neutrales); los barcos y el estandarte no cambian.
+// ESP_ALTO: estatura de cada especie respecto de un humano, algo suavizada para que todas se lean en el mapa. Un neutral es humano.
+const ESP_ALTO = { thalyr: 1.08, durn: 0.76, umbral: 1.05, troll: 1.32, gnomo: 0.6, hada: 0.68, centauro: 1.2, triton: 0.97, gigante: 1.5 };
+// ESP_SEP: separación entre figuras; ESP_GRUPO: pueblos cuyo dibujo ya trae varios soldados, así que se muestran menos figuras
+const ESP_SEP = { durn: 0.92, troll: 1.35, gnomo: 1.2, hada: 0.88, centauro: 2, triton: 1.7, gigante: 2.1 }, ESP_GRUPO = new Set(['gnomo', 'centauro', 'triton', 'gigante']);
+// SQ_CUERPO: qué parte del alto del dibujo (%) ocupa un soldado de pies a cabeza, sin contar lanza, penacho ni base; agachados, como si estuvieran de pie. Montados: del casco a los cascos.
+const SQ_CUERPO = {}; Object.entries({
+  aldric: '73 86 90 91 100 72 93 89 92',
+  varn: '84 88 92 99 99 92 93 89 91',
+  thalyr: '84 88 92 98 100 92 94 89 78',
+  eldwen: '98 98 97 98 112 94 95 89 90',
+  khardun: '87 88 98 98 99 95 95 87 88',
+  durnhal: '73 84 98 93 98 80 96 85 88',
+  saltmar: '94 94 97 94 104 84 93 87 91',
+  myrr: '97 85 95 98 112 83 97 88 90',
+  umbral: '94 95 93 94 112 87 94 90 94',
+  troll: '80 85 88 99 97 80 97 85 95',
+  gnomo: '71 74 63 78 67 77 75 70 72',
+  hada: '82 82 88 93 95 91 92 86 89',
+  centauro: '62 66 73 72 66 66 68 58 66',
+  triton: '62 58 66 63 62 57 67 60 66',
+  gigante: '67 72 78 77 77 75 86 77 87',
+  neutral: '97 98 97 97 97 97 97 97 97', 'gala/aldric': '85', 'gala/durnhal': '82'
+}).forEach(([f, v]) => v.split(' ').forEach((n, i) => { SQ_CUERPO[f + '-' + 'lan arq gua bal exp cle cab amo cpe'.split(' ')[i]] = n / 100; }));
+const espAlto = f => ESP_ALTO[RACE(f)] || 1, espSep = f => ESP_SEP[RACE(f)] || 1;
+// alto del dibujo entero de una tropa, en unidades de la formación, para que su soldado mida lo que mide su especie
+function figAlto(f, k) {
+  const af = AF(f), m = (k === 'cab' || k === 'cpe' || k === 'amo') && af !== 'neutral' && af !== 'centauro' ? 1.3 : 1, gf = GALA_U.includes(k) && facGala(f); // el jinete neutral está pintado a pie
+  return 1.32 * espAlto(f) * m / ((gf && SQ_CUERPO['gala/' + gf + '-' + k]) || SQ_CUERPO[af + '-' + k] || 0.92);
+}
 const SQ_IMG = {};
 // ejército de gala (cosmético): tus lanceros, arqueros y caballería con armadura de desfile
 const galaOn = f => f === state.player && !!(window.ONLINE && window.ONLINE.eq && window.ONLINE.eq.ejercito === 'ejercito:gala');
@@ -9552,10 +9580,10 @@ function pickTroops(u, n, max) {
   while (n > 0) add(ks.reduce((a, b) => u[b] / ((q[b] || 0) + 1) > u[a] / ((q[a] || 0) + 1) ? b : a));
   return ks.filter(k => q[k]).sort((a, b) => u[b] - u[a]).flatMap(k => Array(q[k]).fill(k));
 }
-function squadSlots(u) {
+function squadSlots(u, gr) {
   const ks = Object.keys(u).filter(k => u[k] >= 0.5 && SQ_KEY[k]), tot = ks.reduce((s, k) => s + u[k], 0); if (!tot) return [];
   const land = ks.filter(k => !isShip(k)), ships = ks.filter(isShip);
-  const n = Math.max(2, Math.min(3, Math.round(Math.sqrt(tot)))), out = [];
+  const n = gr ? (tot > 6 ? 2 : 1) : Math.max(2, Math.min(3, Math.round(Math.sqrt(tot)))), out = [];
   const share = (list, m) => { if (!list.length || m <= 0) return; const t = list.reduce((s, k) => s + u[k], 0), q = list.map(k => [k, u[k] / t * m]); q.forEach(e => { const c = Math.max(1, Math.floor(e[1])); e[2] = c; }); let sum = q.reduce((s, e) => s + e[2], 0); q.sort((x, y) => (y[1] - y[2]) - (x[1] - x[2])); while (sum > m) { const e = q.slice().reverse().find(e => e[2] > 1) || q[q.length - 1]; e[2]--; sum--; } let i = 0; while (sum < m) { q[i % q.length][2]++; sum++; i++; } q.sort((x, y) => u[y[0]] - u[x[0]]); for (const [k, , c] of q) for (let j = 0; j < c; j++) out.push(k); };
   if (ships.length && land.length) { const ns = Math.max(1, Math.min(2, Math.round(n * 0.5))); share(ships, ns); out.push(...pickTroops(u, n - ns, 5)); } else if (ships.length) share(ships, n); else out.push(...pickTroops(u, n, 5));
   return out;
@@ -9577,19 +9605,20 @@ function armyShield(a, R, mine) {
 }
 function squadDraw(a, R, d, hit, now) {
   if (!sqImg(a.f, 'std')) return false;
-  const sl = squadSlots(a.u); if (!sl.length) return false;
+  const sep = espSep(a.f), sl = squadSlots(a.u, ESP_GRUPO.has(RACE(a.f))); if (!sl.length) return false;
   const ships = sl.filter(isShip), land = sl.filter(k => !isShip(k)), flip = d.hx !== undefined ? d.hx < -0.15 : (a.id % 2 === 1);
   const fig = [];
   if (ships.length) { const P = [[0, 0.1], [-1.05, -0.35], [1.05, -0.3]]; ships.forEach((k, i) => fig.push([k, P[i][0], P[i][1], 2.3])); }
-  const L = ships.length ? [[-0.55, 0.55], [0.55, 0.6], [0, 0.85], [-1.1, 0.8], [1.1, 0.8]] : [[-0.6, 0.3], [0.6, 0.3], [-1.15, -0.35], [1.15, -0.35], [0, 0.6]];
-  if (!ships.length) fig.push(['std', 0, -0.45, 1.75]);
-  land.forEach((k, i) => { const p = L[i % L.length]; fig.push([k, p[0], p[1], (SQ_KEY[k] === 'cab' || SQ_KEY[k] === 'cpe' || SQ_KEY[k] === 'amo') ? 1.85 : 1.55]); });
+  const L = ships.length ? [[-0.55, 0.55], [0.55, 0.6], [0, 0.85], [-1.1, 0.8], [1.1, 0.8]] : land.length === 1 ? [[0, 0.3]] : [[-0.6, 0.3], [0.6, 0.3], [-1.15, -0.35], [1.15, -0.35], [0, 0.6]];
+  if (!ships.length && SQUADIMG[AF(a.f) + '-std']) fig.push(['std', 0, -0.45, 1.75]); // los pueblos no tienen estandarte pintado
+  land.forEach((k, i) => { const p = L[i % L.length]; fig.push([k, p[0] * sep, p[1], figAlto(a.f, SQ_KEY[k]) * 1.04]); });
   ctx.save(); if (flip) ctx.scale(-1, 1);
-  armyRing(ctx, a, 0, R * 0.95, R * 1.75, R * 0.5, R);
+  if (!ships.length) ctx.translate(0, -R * 0.8 * Math.max(0, 1 - espAlto(a.f))); // los bajitos, un poco más arriba para que el cartel del número no los tape
+  const rs = ships.length ? 1 : Math.max(0.9, sep * 0.8); armyRing(ctx, a, 0, R * 0.95, R * 1.75 * rs, R * 0.5 * Math.sqrt(rs), R);
   fig.sort((x, y) => x[2] - y[2]);
   fig.forEach(([k, x, y, h], i) => {
     const im = sqImg(a.f, SQ_KEY[k] || k) || sqImg(a.f, 'lan'); if (!im) return;
-    const H = h * R * (isShip(k) || k === 'std' ? 1 : SQ_SIZE[RACE(a.f)] || 1), bob = d.moving && !isShip(k) ? Math.abs(Math.sin(d.walk * 0.9 + i * 1.7)) * R * 0.12 : isShip(k) ? Math.sin(now * 1.6 + i) * R * 0.06 : 0;
+    const H = h * R, bob = d.moving && !isShip(k) ? Math.abs(Math.sin(d.walk * 0.9 + i * 1.7)) * R * 0.12 : isShip(k) ? Math.sin(now * 1.6 + i) * R * 0.06 : 0;
     if (SWIM && !isShip(k)) sqBlit(ctx, sqSwim(im), x * R, y * R + R * 1.1 + Math.sin(now * 1.8 + i * 1.7) * R * 0.06, H);
     else sqBlit(ctx, im, x * R, y * R + R * 0.95 - bob, H);
   });
@@ -9665,7 +9694,8 @@ function chessPieceRaw(c, t, R, f, mine, sel, hit, now) {
 function drawFormation(a, x, y, k, sel, mine, fighting, now) {
   const d = DISP.get(a.id) || { face: 1, faceS: 1, moving: false, walk: 0 }, c = ctx;
   const fs = 25 * Math.pow(k, 0.45) / k * armyScale(a), tot = Math.max(0.01, landN(a.u));
-  const nf = NEWART ? Math.max(1, Math.min(4, Math.round(Math.sqrt(tot)))) : Math.max(1, Math.min(12, Math.round(tot / 2)));
+  const sep = espSep(a.f), gs = fs * sep; // gs: separación según la especie
+  const nf = NEWART ? Math.max(1, Math.min(4, Math.round(Math.sqrt(tot) * (ESP_GRUPO.has(RACE(a.f)) ? 0.5 : 1)))) : Math.max(1, Math.min(12, Math.round(tot / 2)));
   let types = pickTroops(a.u, nf, NEWART ? 7 : 12);
   if (!types.length) types.push(dominant(a.u));
   types = types.slice(0, 12).sort((p, q) => 'cla'.indexOf(p[0]) - 'cla'.indexOf(q[0]));
@@ -9675,13 +9705,13 @@ function drawFormation(a, x, y, k, sel, mine, fighting, now) {
   const pos = [];
   if (d.moving) {
     const hx = d.hx || face, hy = d.hy || 0, px = -hy, py = hx;
-    types.forEach((t, i) => { const r = Math.floor(i / 2), side = i % 2 ? 1 : -1; pos.push([x - hx * r * fs * 0.62 + px * side * fs * 0.28, y - hy * r * fs * 0.62 * 0.6 + py * side * fs * 0.16]); });
+    types.forEach((t, i) => { const r = Math.floor(i / 2), side = i % 2 ? 1 : -1; pos.push([x - hx * r * gs * 0.62 + px * side * gs * 0.28, y - hy * r * gs * 0.62 * 0.6 + py * side * gs * 0.16]); });
   } else {
     const cols = types.length <= 3 ? types.length : Math.ceil(types.length / (types.length > 8 ? 3 : 2)), rows = Math.ceil(types.length / cols);
-    types.forEach((t, i) => { const row = Math.floor(i / cols), col = i % cols, rowN = Math.min(cols, types.length - row * cols); pos.push([x + (col - (rowN - 1) / 2) * fs * 0.85 + (row % 2) * fs * 0.28, y + row * fs * 0.5 - fs * 0.15]); });
+    types.forEach((t, i) => { const row = Math.floor(i / cols), col = i % cols, rowN = Math.min(cols, types.length - row * cols); pos.push([x + (col - (rowN - 1) / 2) * gs * 0.85 + (row % 2) * gs * 0.28, y + row * gs * 0.5 - gs * 0.15]); });
   }
   let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9; for (const [px, py] of pos) { minX = Math.min(minX, px); maxX = Math.max(maxX, px); minY = Math.min(minY, py); maxY = Math.max(maxY, py); }
-  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2 + fs * 0.1, rw = (maxX - minX) / 2 + fs * 0.75, rh = (maxY - minY) / 2 + fs * 0.42;
+  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2 + gs * 0.1, rw = (maxX - minX) / 2 + gs * 0.75, rh = (maxY - minY) / 2 + gs * 0.42;
   c.beginPath(); c.ellipse(cx, cy, rw, rh, 0, 0, 7); c.fillStyle = 'rgba(40,28,16,0.14)'; c.fill();
   if (NEWART) { if (threatOf(a)) threatHalo(c, cx, cy, rw * 1.3, rh * 1.4, now); armyRing(c, a, cx, cy, rw, rh, fs * 0.5); c.beginPath(); c.ellipse(cx, cy, rw, rh, 0, 0, 7); }
   if (sel) { c.setLineDash([fs * 0.4, fs * 0.25]); c.lineDashOffset = -now * fs * 1.5; c.lineWidth = fs * 0.12; c.strokeStyle = '#f1c75b'; c.stroke(); c.setLineDash([]); c.fillStyle = 'rgba(241,199,91,0.2)'; c.fill(); }
@@ -9693,7 +9723,7 @@ function drawFormation(a, x, y, k, sel, mine, fighting, now) {
   // estandarte (detrás de la tropa)
   const lead = d.moving ? pos[0] : [cx - fsx * rw * 0.8, cy - fs * 0.25];
   const bx = d.moving ? lead[0] - (d.hx || face) * fs * 0.15 : lead[0], by = (d.moving ? lead[1] : lead[1]) - fs * 0.25;
-  const sway = d.moving ? Math.sin(d.walk * 0.9) * fs * 0.06 : 0, poleH = fs * 1.9 * pop;
+  const sway = d.moving ? Math.sin(d.walk * 0.9) * fs * 0.06 : 0, poleH = fs * Math.max(1.45, 1.32 * espAlto(a.f) + 0.58) * pop;
   c.strokeStyle = '#3a2816'; c.lineWidth = fs * 0.08; c.beginPath(); c.moveTo(bx, by); c.lineTo(bx + sway, by - poleH); c.stroke();
   c.beginPath(); c.arc(bx + sway, by - poleH, fs * 0.07, 0, 7); c.fillStyle = '#d9b45a'; c.fill();
   c.lineWidth = fs * 0.05;
@@ -9713,7 +9743,7 @@ function drawFormation(a, x, y, k, sel, mine, fighting, now) {
     const s = pop < 1 ? fs * Math.min(1, pop * 1.4 - i * 0.04) : fs;
     if (s > 0 && !figAnim(c, t, px, py, s, a.f, fc, d.moving ? 'c' : 'a', d.moving ? d.walk / 6.2832 + i * 0.27 : foe && state.speed > 0 ? now + i * 0.53 : -1)) figure(c, t, px, py - lift, s, a.f, fc, ph, atk);
   }
-  countPill(a, x, maxY + fs * 0.62, fs * 0.62, mine); engMark(a, x - fs * 1.1, maxY + fs * 0.62, fs * 0.62);
+  const pilY = cy + rh + fs * 0.1; countPill(a, x, pilY, fs * 0.62, mine); engMark(a, x - fs * 1.1, pilY, fs * 0.62);
 }
 // Miniaturas pintadas: cada figura se dibuja una vez con luces y sombras y se guarda en caché por facción, tipo y fotograma
 const FIG_CACHE = new Map(), FPX = 5;
@@ -9827,7 +9857,7 @@ function animOf(f, t) {
 // t: vueltas de la caminata, o segundos del ataque; negativo = en guardia (primer cuadro del ataque)
 function figAnim(c, k, x, y, s, f, face, mv, t) {
   const m = animOf(f, k); if (!m) return false;
-  const [y0, n, cols, w, h, ax, ay, dur] = m[mv], i = t < 0 ? 0 : Math.floor(t / dur * n) % n, sc = s * (m.e || ANIM_ESC[SQ_KEY[k]] || 1.5 / 160);
+  const [y0, n, cols, w, h, ax, ay, dur] = m[mv], i = t < 0 ? 0 : Math.floor(t / dur * n) % n, q = SQ_KEY[k], sc = s * (m.e || ANIM_ESC[q] || 1.5 / 160) * figAlto(f, q) / (q === 'cab' || q === 'cpe' ? 1.75 : 1.5);
   c.save(); c.translate(x, y + s * 0.38); c.scale(face * sc, sc); c.drawImage(m.im, i % cols * w, y0 + Math.floor(i / cols) * h, w, h, -ax, -ay, w, h); c.restore(); return true;
 }
 document.addEventListener('change', e => {
@@ -9836,7 +9866,7 @@ document.addEventListener('change', e => {
 });
 function figure(c, t, x, y, s, f, face, ph, atk = 0) {
   const im = window.SQUADIMG && SQ_KEY[t] ? sqImg(f, SQ_KEY[t]) : null;
-  if (im) { const H = s * ((SQ_KEY[t] === 'cab' || SQ_KEY[t] === 'cpe') ? 1.75 : 1.5); c.save(); c.translate(x + atk * face * s * 0.15, y + s * 0.38); c.scale(face, 1); c.rotate(ph * 0.04); sqBlit(c, SWIM ? sqSwim(im) : im, 0, 0, H); c.restore(); return; }
+  if (im) { const H = s * figAlto(f, SQ_KEY[t]); c.save(); c.translate(x + atk * face * s * 0.15, y + s * 0.38); c.scale(face, 1); c.rotate(ph * 0.04); sqBlit(c, SWIM ? sqSwim(im) : im, 0, 0, H); c.restore(); return; }
   const spr = figSprite(t, f, ph, atk), k = s / 13;
   c.save(); c.translate(x, y); c.scale(face * k, k); c.drawImage(spr, -13, -19, 28, 24); c.restore();
 }
