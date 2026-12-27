@@ -8,7 +8,7 @@
   'use strict';
   const T = (es, en, pt) => window.LANG === 'es' ? es : window.LANG === 'pt' ? pt : en;
   const ls = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return null; } };
-  const K_TRUTH = 'vm_verdad', K_DONE = 'vm_camp', K_CP = 'vm_camp_cp', K_INTRO = 'vm_camp_intro_voz';
+  const K_TRUTH = 'vm_verdad', K_DONE = 'vm_camp', K_CP = 'vm_camp_cp';
   const HAVE = new Set(['ret-maren', 'ret-osric', 'ret-senna', 'ret-edda', 'ret-bruno', 'ret-ayla', 'ret-roderic', 'ret-ladron', 'esc-caminos', 'esc-cercas', 'esc-tumba', 'esc-cartas', 'esc-fuego', 'esc-trono', 'esc-entregar', 'esc-guardar']); // dibujos propios ya hechos en campana/img
   const ALIAS = { 'pista-aldric': 'esc-tumba', 'esc-senna': 'esc-cercas' };
   const art = (k, cls, n = ALIAS[k] || k) => HAVE.has(n) ? `<img class="${cls}" src="campana/img/${n}.webp" alt="" draggable="false">` : '';
@@ -200,13 +200,12 @@
     ov.querySelectorAll('.cpf').forEach(b => b.addEventListener('click', () => { pick = b.dataset.f; SND.play('select'); det(); if (isPhone()) ov.querySelector('.cpside').scrollIntoView({ behavior: 'smooth' }); }));
     ov.querySelector('#cpBack').addEventListener('click', () => { SND.play('click'); showNewGame(1); });
     ov.querySelector('#cpBoard').addEventListener('click', () => board(screen));
-    ov.querySelector('#cpGo').addEventListener('click', () => { SND.play('click'); const f = pick; intro(() => begin(dif, f, !!done[f])); });
+    ov.querySelector('#cpGo').addEventListener('click', () => { SND.play('click'); const f = pick; done[f] ? begin(dif, f, true) : intro(() => begin(dif, f)); });
     ov.querySelector('#cpNew').addEventListener('click', () => { SND.play('click'); const f = pick; intro(() => begin(dif, f)); });
   }
-  // la introducción se baja recién acá; si todavía no está publicada, se empieza directo
+  // se ve cada vez que empieza una campaña (se puede saltar), no al seguir la historia. Se baja recién acá; si todavía no está publicada, se empieza directo
   function intro(then) {
-    if (ls(K_INTRO)) return then(); // ya la vio en este navegador
-    const run = () => { try { ls(K_INTRO, 1); window.ValdIntro.abrir({ base: 'campana/intro/', lang: window.LANG, version: 'larga', alTerminar: then, alSaltar: then }); } catch (e) { console.error(e); then(); } };
+    const run = () => { try { window.ValdIntro.abrir({ base: 'campana/intro/', lang: window.LANG, version: 'larga', alTerminar: then, alSaltar: then }); } catch (e) { console.error(e); then(); } };
     if (window.ValdIntro) return run();
     const s = document.createElement('script'); s.src = 'campana/intro/intro.js?m3' + window.VALD_VER; s.onload = () => window.ValdIntro ? run() : then(); s.onerror = () => { s.remove(); then(); }; document.head.appendChild(s);
   }
