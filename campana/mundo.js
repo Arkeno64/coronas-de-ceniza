@@ -188,5 +188,5 @@ const marks=()=>[...ACC.map(a=>({k:a[0],n:a[1],x:a[2]*K,y:a[3]*K,w:a[4]*LM,txt:a
 let OC=null;const occ=(x,y)=>{if(!OC||!OC.length)OC=marks();for(const o of OC)if(Math.abs(x-o.x)<o.w*.5&&Math.abs(y-o.y)<o.h*.55)return true;return false};
 const rivers=()=>model().w.rvp.map(p=>{let q=p.map(i=>[(i%GW+.5)*C*K,((i/GW|0)+.5)*C*K]);for(let k=0;k<4;k++)q=q.map((a,i)=>i&&i<q.length-1?[(q[i-1][0]+a[0]*2+q[i+1][0])/4,(q[i-1][1]+a[1]*2+q[i+1][1])/4]:a);const o=[];for(let i=0;i<q.length-1;i++)for(let t=0;t<4;t++)o.push([q[i][0]+(q[i+1][0]-q[i][0])*t/4,q[i][1]+(q[i+1][1]-q[i][1])*t/4]);o.push(q[q.length-1]);return o});
 const caps=()=>{const o={};for(const t of T)if(t[4].includes('C'))o[t[5]]=[t[2]*K,t[3]*K];o.triton=[478*K,800*K];return o};
-globalThis.CAMPGEO={W:1440*K,H:1000*K,RS:.4,MS:2.4,model,landAt,raster,seeds,load,marks,occ,rivers,caps,REG};
+globalThis.CAMPGEO={W:1440*K,H:1000*K,RS:.4,MS:2.4,model,landAt,raster,seeds,load,reset(){loading=null;OC=null},marks,occ,rivers,caps,REG};
 })();

@@ -6437,9 +6437,16 @@ var DECOIM = {x1:[163,196,''],x2:[212,193,''],x3:[220,159,''],x6:[178,213,''],x7
 // sprites grandes dibujados muy chicos: se reducen de a mitades (Safari ignora imageSmoothingQuality y sin esto el borde y la tinta quedan dentados, con puntitos claros)
 // Memoria de lienzos (falla en el iPhone de Emiliano, 2026-12-25): Safari tiene un tope para todos los lienzos juntos y, al pasarlo, los nuevos quedan
 // vacíos y el mapa se dibuja mal. Soltar la variable no alcanza porque la memoria vuelve cuando pasa el recolector: dropCv la devuelve en el momento.
-const LOWMEM = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+let LOWMEM = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
 const dropCv = c => { if (c && c.cv) c = c.cv; if (c && c.getContext) c.width = c.height = 0; };
 const capCache = (M, n) => { while (M.size > n) { const [k, c] = M.entries().next().value; M.delete(k); dropCv(c); } }; // saca los más viejos
+// tope por memoria (bytes) para la compu (2026-12-27): saca lo que hace más que no se dibuja, nunca lo del cuadro en curso. FR cuenta los cuadros; cada dibujo guardado lleva en fr el último en que se usó.
+let FR = 0;
+const cvBytes = c => { c = c && c.cv || c; return c ? c.width * c.height * 4 : 0; };
+function capMem(M, max) {
+  let n = 0; for (const c of M.values()) n += cvBytes(c); if (n <= max) return;
+  for (const [k, c] of [...M].filter(e => (e[1].fr || 0) < FR - 1).sort((a, b) => (a[1].fr || 0) - (b[1].fr || 0))) { if (n <= max * 0.8) break; n -= cvBytes(c); M.delete(k); dropCv(c); }
+}
 let MIPS = new WeakMap(), MIPL = [];
 function mipFor(im, dw) { const w0 = im.width || im.naturalWidth; if (!w0 || !(dw > 0) || dw * 2 > w0) return im; if (im.naturalWidth !== undefined && !im.complete) return im;
   let L = MIPS.get(im); if (!L) MIPS.set(im, L = [im]); let i = 0;
@@ -7175,12 +7182,39 @@ function* buildRivers() {
   }
 }
 
-let ownDist = null;
+let ownDist = null, TINT = null, seaImg = null, tintFull = 0, tintRects = []; // tintRects: zonas repintadas (unidades del mapa) que el fondo todavía no tomó; tintFull sube cuando cambia todo
+// caja de cada provincia en la grilla
+let PBOX = { ids: null, b: null };
+function provBox(i) {
+  if (PBOX.ids !== GEO.ids) { const ids = GEO.ids, b = new Int32Array(SEEDS.length * 4); for (let k = 0; k < b.length; k += 4) { b[k] = b[k + 1] = 1e9; b[k + 2] = b[k + 3] = -1; }
+    for (let y = 0, i = 0; y < GH; y++) for (let x = 0; x < GW; x++, i++) { const k = ids[i] * 4; if (k < 0) continue; if (x < b[k]) b[k] = x; if (y < b[k + 1]) b[k + 1] = y; if (x > b[k + 2]) b[k + 2] = x; b[k + 3] = y; }
+    PBOX = { ids, b }; }
+  return PBOX.b.subarray(i * 4, i * 4 + 4);
+}
+// Repintar el color del mapa entero traba el juego un instante, y pasaba con cada conquista de cualquier reino y con cada provincia elegida (tirones de Emiliano, 2026-12-27).
+// Ahora solo se repintan las zonas de las provincias que cambiaron.
+function paintTint() {
+  const aq = ashQ(), mode = [VIEW.style, state.player, WSEED].join('|'), val = valView();
+  const own = state.provs.map(p => p.owner), sig = state.provs.map((p, i) => own[i] + '|' + (i === selProv ? 1 : 0) + (val ? '|' + (known(p.id) ? worthStars(p) : 0) : '')), ash = Array.from(aq, (v, i) => v * 11 + SNQ[i]);
+  const T = TINT; TINT = { mode, sig, ash, img: tintImg, base: baseImg, ai: ashImg, si: snowImg };
+  const same = T && T.mode === mode && T.img === tintImg && T.base === baseImg && T.ai === ashImg && T.si === snowImg && T.sig.length === sig.length, R = []; let area = 0;
+  if (same) for (let i = 0; i < sig.length; i++) {
+    const a = T.ash[i] !== ash[i]; if (!a && T.sig[i] === sig[i]) continue;
+    const b = provBox(i), m = a ? 60 : 32; if (b[2] < 0) continue; // m: hasta dónde llega el lavado de color, la nieve o la ceniza fuera de la provincia
+    let q = [Math.max(0, b[0] - m), Math.max(0, b[1] - m), Math.min(GW, b[2] + m + 1), Math.min(GH, b[3] + m + 1)];
+    for (let j = R.length - 1; j >= 0; j--) { const o = R[j]; if (o[0] < q[2] && o[2] > q[0] && o[1] < q[3] && o[3] > q[1]) { q = [Math.min(o[0], q[0]), Math.min(o[1], q[1]), Math.max(o[2], q[2]), Math.max(o[3], q[3])]; R.splice(j, 1); j = R.length; } } // las que se tocan van juntas
+    R.push(q);
+  }
+  if (same && !R.length) return;
+  for (const q of R) area += (q[2] - q[0]) * (q[3] - q[1]);
+  tintVer++;
+  if (!same || area > GW * GH * 0.7) { tintFull++; tintRects = []; paintTintIn(0, 0, GW, GH); return; }
+  for (const [x0, y0, x1, y1] of R) { paintTintIn(x0, y0, x1, y1); tintRects.push([x0 / RS, y0 / RS, x1 / RS, y1 / RS]); }
+}
 // el color de los reinos solo se repinta si cambió el dueño o las murallas de alguna provincia
 let lastTintSig = '';
 const tintSig = () => { let s = ''; for (const p of state.provs) s += FIDS.indexOf(p.owner) + (p.b.muro > 0 ? 'm' : '') + (Math.round(ashLv(p) * 10) || '') + (Math.round(snowLv(p) * 10) ? 'n' + Math.round(snowLv(p) * 10) : '') + ','; return s; };
-function paintTint() {
-  tintVer++;
+function paintTintIn(X0, Y0, X1, Y1) {
   const ids = GEO.ids, b = baseImg.data, d = tintImg.data, N = SEEDS.length;
   const owners = state.provs.map(p => p.owner);
   const col = owners.map(o => o === 'neutral' ? null : F[o].rgb);
@@ -7189,14 +7223,15 @@ function paintTint() {
   // distancia al borde del reino (para el lavado de acuarela junto a las fronteras)
   if (!ownDist || ownDist.length !== GW * GH) ownDist = new Float32Array(GW * GH);
   const D = ownDist, oid = owners.map(o => FIDS.indexOf(o));
-  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+  const U0 = Math.max(0, X0 - 34), V0 = Math.max(0, Y0 - 34), U1 = Math.min(GW, X1 + 34), V1 = Math.min(GH, Y1 + 34); // el lavado mira hasta 30 puntos alrededor
+  for (let y = V0; y < V1; y++) for (let x = U0; x < U1; x++) {
     const i = y * GW + x, a = ids[i]; if (a < 0) { D[i] = 0; continue; }
     const o = oid[a];
     const diff = (j) => { const c = ids[j]; return c < 0 || oid[c] !== o; };
     D[i] = (x > 0 && diff(i - 1)) || (x < GW - 1 && diff(i + 1)) || (y > 0 && diff(i - GW)) || (y < GH - 1 && diff(i + GW)) ? 0 : 1e6;
   }
-  for (let y = 1; y < GH; y++) for (let x = 1; x < GW - 1; x++) { const i = y * GW + x; let v = D[i]; if (!v) continue; v = Math.min(v, D[i - 1] + 1, D[i - GW] + 1, D[i - GW - 1] + 1.41, D[i - GW + 1] + 1.41); D[i] = v; }
-  for (let y = GH - 2; y >= 0; y--) for (let x = GW - 2; x > 0; x--) { const i = y * GW + x; let v = D[i]; if (!v) continue; v = Math.min(v, D[i + 1] + 1, D[i + GW] + 1, D[i + GW + 1] + 1.41, D[i + GW - 1] + 1.41); D[i] = v; }
+  for (let y = V0 + 1; y < V1; y++) for (let x = U0 + 1; x < U1 - 1; x++) { const i = y * GW + x; let v = D[i]; if (!v) continue; v = Math.min(v, D[i - 1] + 1, D[i - GW] + 1, D[i - GW - 1] + 1.41, D[i - GW + 1] + 1.41); D[i] = v; }
+  for (let y = V1 - 2; y >= V0; y--) for (let x = U1 - 2; x > U0; x--) { const i = y * GW + x; let v = D[i]; if (!v) continue; v = Math.min(v, D[i + 1] + 1, D[i + GW] + 1, D[i + GW + 1] + 1.41, D[i + GW - 1] + 1.41); D[i] = v; }
   const val = valView(), pol = polView() || val, me0 = state.player;
   // ceniza viva: nivel por provincia difuminado a media resolución, cortado en manchas con ruido (las mismas que el suelo con texturas)
   const aq = ashQ(), ad = ashImg && aq.some(v => v) ? ashImg.data : null, sd = snowImg && SNQ.some(v => v) ? snowImg.data : null; let AF = null, SF = null, ahw = GW >> 1, ahh = GH >> 1;
@@ -7205,7 +7240,7 @@ function paintTint() {
   if (ad) AF = ashField();
   const VALC = ['#d8cfba', '#ead58c', '#e8b04a', '#d9792a', '#b23a26'].map(h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
   const vcol = val ? state.provs.map(p => p.owner === me0 || !known(p.id) ? null : VALC[worthStars(p) - 1]) : null;
-  for (let i = 0, j = 0; i < GW * GH; i++, j += 4) {
+  for (let y0 = Y0; y0 < Y1; y0++) for (let i = y0 * GW + X0, j = i * 4, e = y0 * GW + X1; i < e; i++, j += 4) {
     const id = ids[i];
     let r = b[j], g = b[j + 1], bl = b[j + 2];
     if (pol) { // vista política: terreno en grises suaves, reinos con color pleno
@@ -7248,12 +7283,14 @@ function paintTint() {
       if (F > 0.01) { const w = F > 0.995 ? 1 : Math.max(0, Math.min(1, (F - 0.5 + (0.5 - ASHF[i] / 255) * 0.9) * 1.15 + 0.5)) * Math.min(1, F * 1.8); if (w > 0) { const w2 = w * 0.85; r += (sd[j] - r) * w2; g += (sd[j + 1] - g) * w2; bl += (sd[j + 2] - bl) * w2; } } }
     d[j] = r; d[j + 1] = g; d[j + 2] = bl; d[j + 3] = 255;
   }
+  const PX = Math.max(0, X0 - 16), PY = Math.max(0, Y0 - 16), PW = Math.min(GW, X1 + 16) - PX, PH = Math.min(GH, Y1 + 16) - PY; // la franja de la costa se estira unos puntos más allá
   if (ILU && COAST) { // agua limpia debajo del borde (la tierra de la franja toma el color del agua más cercana) y tierra estirada sobre el agua
-    const d = tintImg.data, sea = new ImageData(new Uint8ClampedArray(d), GW, GH), sd = sea.data, bl = COAST.bandL, bs = COAST.bandS;
-    for (let k = 0; k < bl.length; k += 2) { const i = bl[k] * 4, j = bl[k + 1] * 4; sd[i] = d[j]; sd[i + 1] = d[j + 1]; sd[i + 2] = d[j + 2]; }
+    if (!seaImg || seaImg.width !== GW || seaImg.height !== GH) seaImg = new ImageData(GW, GH); const d = tintImg.data, sd = seaImg.data, bl = COAST.bandL, bs = COAST.bandS;
+    for (let y = Y0; y < Y1; y++) sd.set(d.subarray((y * GW + X0) * 4, (y * GW + X1) * 4), (y * GW + X0) * 4);
+    for (let k = 0; k < bl.length; k += 2) { const i = bl[k] * 4, j = bl[k + 1] * 4; sd[i] = sd[j]; sd[i + 1] = sd[j + 1]; sd[i + 2] = sd[j + 2]; }
     for (let k = 0; k < bs.length; k += 2) { const i = bs[k] * 4, j = bs[k + 1] * 4; d[i] = d[j]; d[i + 1] = d[j + 1]; d[i + 2] = d[j + 2]; }
-    if (!SEACV) { SEACV = document.createElement('canvas'); SEACV.width = GW; SEACV.height = GH; } SEACV.getContext('2d').putImageData(sea, 0, 0); SEACV.ver = tintVer; }
-  tintCtx.putImageData(tintImg, 0, 0);
+    if (!SEACV) { SEACV = document.createElement('canvas'); SEACV.width = GW; SEACV.height = GH; SEACV.getContext('2d').putImageData(seaImg, 0, 0); } else SEACV.getContext('2d').putImageData(seaImg, 0, 0, PX, PY, PW, PH); SEACV.ver = tintVer; }
+  tintCtx.putImageData(tintImg, 0, 0, PX, PY, PW, PH);
 }
 
 
@@ -7630,6 +7667,7 @@ function groundLayer(k, vx0, vy0, vx1, vy1) {
     ctx.restore();
   }
   if (LOWMEM && !needFrame) GROUND.L.forEach((M, i) => { if (i !== lv) capCache(M, i === 0 ? 8 : 0); }); // con la vista completa se sueltan las otras resoluciones
+  else if (!needFrame) GROUND.L.forEach((M, i) => { if (i !== lv) capCache(M, 24); });
 }
 // la textura se achica en pasos de a la mitad hasta el tamaño exacto en pantalla (sin esto el patrón se ve granulado)
 function groundScaled(k, im, px) { const key = k + '|' + px; GROUND.S = GROUND.S || new Map(); let c = GROUND.S.get(key); if (c) return c;
@@ -7783,9 +7821,9 @@ function drawAmbientSea(k, now, vx0, vy0, vx1, vy1) {
     ship(ctx, x + 10, y + 4, s * 0.8, x2 >= x ? 1 : -1, '#efe6cf', '#8a6a3e', now, false);
   });
 }
-const SPARK_IM = [[255, 246, 200], [236, 214, 255], [214, 255, 246]].map(([r, g, b]) => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+const mkSparks = () => [[255, 246, 200], [236, 214, 255], [214, 255, 246]].map(([r, g, b]) => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16);
   gr.addColorStop(0, `rgba(255,255,255,1)`); gr.addColorStop(0.18, `rgba(${r},${g},${b},0.9)`); gr.addColorStop(0.5, `rgba(${r},${g},${b},0.22)`); gr.addColorStop(1, `rgba(${r},${g},${b},0)`); x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
-  x.fillStyle = `rgba(255,255,255,0.85)`; x.beginPath(); x.moveTo(16, 1); x.lineTo(17.2, 14.8); x.lineTo(31, 16); x.lineTo(17.2, 17.2); x.lineTo(16, 31); x.lineTo(14.8, 17.2); x.lineTo(1, 16); x.lineTo(14.8, 14.8); x.closePath(); x.fill(); return c; });
+  x.fillStyle = `rgba(255,255,255,0.85)`; x.beginPath(); x.moveTo(16, 1); x.lineTo(17.2, 14.8); x.lineTo(31, 16); x.lineTo(17.2, 17.2); x.lineTo(16, 31); x.lineTo(14.8, 17.2); x.lineTo(1, 16); x.lineTo(14.8, 14.8); x.closePath(); x.fill(); return c; }); let SPARK_IM = mkSparks();
 function drawSparks(k, now, vx0, vy0, vx1, vy1) {
   if (k < 0.5 || !SPARKS.length || !state || !state.pueblos || !Object.values(state.pueblos).includes('hada')) return;
   const on = new Uint8Array(NL); let any = false; for (const p of state.provs) if (p.id < NL && p.owner !== 'neutral' && RACE(p.owner) === 'hada' && known(p.id)) { on[p.id] = 1; any = true; } if (!any) return;
@@ -8337,9 +8375,9 @@ function czCoast(pts, lim, m) {
 }
 function citySprite(p) {
   const lv = cityLevel(p), key = p.id + '|' + Math.round(lv * 2) + '|' + p.b.muro + '|' + p.owner + '|' + (p.b.supermuro ? 1 : 0) + '|' + (p.capital ? 1 : 0) + '|' + (p.breach ? 1 : 0) + '|' + (p.b.almacen ? 1 : 0);
-  let c = CITY_CACHE.get(key); if (c) { if (LOWMEM) { CITY_CACHE.delete(key); CITY_CACHE.set(key, c); } return c; }
+  let c = CITY_CACHE.get(key); if (c) { c.fr = FR; if (LOWMEM) { CITY_CACHE.delete(key); CITY_CACHE.set(key, c); } return c; }
   if (czLeft > 0) return null; // las láminas todavía cargan
-  if (cityBudget <= 0) { for (const [k, v] of CITY_CACHE) if (k.startsWith(p.id + '|')) return v; return null; } // se pinta en un cuadro siguiente
+  if (cityBudget <= 0) { for (const [k, v] of CITY_CACHE) if (k.startsWith(p.id + '|')) { v.fr = FR; return v; } return null; } // se pinta en un cuadro siguiente
   cityBudget--;
   for (const k of CITY_CACHE.keys()) if (k.startsWith(p.id + '|')) { dropCv(CITY_CACHE.get(k)); CITY_CACHE.delete(k); }
   const R = cityR(p) * CITY_SCALE, rng = mulberry32(p.id * 977 + 13 + WSEED), race = cityRace(p), neutral = p.owner === 'neutral';
@@ -8561,7 +8599,7 @@ function citySprite(p) {
   items.sort((a, b) => a.y - b.y);
   for (const it of items) it.f();
   c.ox = Mx; c.oy = top; c.cw = Mx * 2; c.ch = top + bot; c.M = Mx;
-  CITY_CACHE.set(key, c); if (LOWMEM) capCache(CITY_CACHE, 60); return c;
+  c.fr = FR; CITY_CACHE.set(key, c); capMem(CITY_CACHE, LOWMEM ? 5e7 : 1e8); return c;
 }
 // aldeas: grupitos de tejados con sombra
 let HAMLETS = [];
@@ -8869,20 +8907,24 @@ const dominant = u => landN(u) >= 0.5 ? LANDU.reduce((a, b) => u[b] > u[a] ? b :
 const fcol = (f, a = 1) => { const c = f === 'neutral' ? [120, 100, 74] : (F[f] || PUEBLOS[f] || { rgb: [120, 100, 74] }).rgb; return `rgba(${c[0]},${c[1]},${c[2]},${a})`; };
 
 // textos con borde cacheados como imagen: strokeText es muy lento cuando hay muchas etiquetas
-const LBL = new Map();
+// Con el zoom en movimiento se estira la última hecha: antes cada cuadro creaba una imagen nueva por cada nombre (2026-12-27).
+const LBL = new Map(), LBL_LAST = new Map(); let LBL_M = null, zoomK = 0, zoomT0 = -1e9;
+const zooming = () => performance.now() - zoomT0 < 140;
 function label(c, text, x, y, fz, font, lw, sc, fc) {
-  const sx = DPR * cam.z, px = Math.max(4, Math.round(fz * sx)), key = text + '|' + px + '|' + font + '|' + lw + '|' + sc + '|' + fc;
-  let e = LBL.get(key);
+  const sx = DPR * cam.z, px = Math.max(4, Math.round(fz * sx)), base = text + '|' + font + '|' + lw + '|' + sc + '|' + fc, key = px + '|' + base;
+  let e = LBL.get(key), q = 1;
+  if (!e && zooming()) { const o = LBL_LAST.get(base); if (o && o.cv.width && px / o.px > 0.6 && px / o.px < 1.7) { e = o; q = px / o.px; needFrame = true; } }
   if (!e) {
-    if (LBL.size > 1500) LBL.clear(); if (LOWMEM) capCache(LBL, 300);
-    const m = document.createElement('canvas').getContext('2d'); m.font = font.replace('$', px); const w = Math.ceil(m.measureText(text).width + px * lw + 4), h = Math.ceil(px * 1.5 + px * lw);
+    const m = LBL_M || (LBL_M = document.createElement('canvas').getContext('2d')); m.font = font.replace('$', px); const w = Math.ceil(m.measureText(text).width + px * lw + 4), h = Math.ceil(px * 1.5 + px * lw);
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d');
     g.font = font.replace('$', px); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     if (sc && sc.startsWith('shadow:')) { g.shadowColor = sc.slice(7); g.shadowBlur = px * 0.18; g.shadowOffsetY = px * 0.06; }
     else if (lw) { g.lineWidth = px * lw; g.strokeStyle = sc; g.strokeText(text, w / 2, h / 2); }
-    g.fillStyle = fc; g.fillText(text, w / 2, h / 2); e = { cv, w, h }; LBL.set(key, e);
-  } else if (LOWMEM) { LBL.delete(key); LBL.set(key, e); }
-  c.drawImage(e.cv, x - e.w / sx / 2, y - e.h / sx / 2, e.w / sx, e.h / sx);
+    g.fillStyle = fc; g.fillText(text, w / 2, h / 2); e = { cv, w, h, px, fr: FR }; LBL.set(key, e); LBL_LAST.set(base, e);
+    capMem(LBL, LOWMEM ? 8e6 : 2.4e7); if (LBL_LAST.size > 800) for (const [k, o] of LBL_LAST) if (!o.cv.width) LBL_LAST.delete(k);
+  }
+  e.fr = FR; const w = e.w * q / sx, h = e.h * q / sx;
+  c.drawImage(e.cv, x - w / 2, y - h / 2, w, h);
 }
 // cinta de la capital: placa oscura con borde dorado, en el color del reino
 function capRibbon(c, p, x, y, fz) {
@@ -8913,7 +8955,7 @@ function baseLayer(k, s, lw, lod, isc, pol) {
   if (FARBAKE && !artLate && artReady()) { const f = FARBAKE; FARBAKE = null; f(); }
   const B = BASE, now = performance.now(), cw = cv.width, ch = cv.height, M = Math.round(Math.min(cw, ch) * 0.3); // margen alrededor de la vista
   const nx = Math.ceil((cw + 2 * M) / CELL) + 1, ny = Math.ceil((ch + 2 * M) / CELL) + 1;
-  const key = [VIEW.style, typeof FW_MODE === 'undefined' ? '' : FW_MODE, selProv, tintVer, BORD.length, ROADS.sig, visKey, GROUND.key, SHARED_KEY, czLeft, wtLeft].join('|');
+  const key = [VIEW.style, typeof FW_MODE === 'undefined' ? '' : FW_MODE, tintFull, BORD.length, ROADS.sig, visKey, GROUND.key, SHARED_KEY, czLeft, wtLeft].join('|');
   if (WRAP && B.cv) B.x0 += W * Math.round((cam.x - B.x0) / W); // la vista dio la vuelta: el fondo ya pintado sirve igual
   if (B.lastS !== s) { B.lastS = s; B.sAt = now; }
   if (!B.cv || B.nx !== nx || B.ny !== ny || B.seed !== WSEED) { // primera vez, ventana de otro tamaño u otro mundo
@@ -8937,7 +8979,10 @@ function baseLayer(k, s, lw, lod, isc, pol) {
       B.cell = c; B.at = at; B.x0 += dx * CELL / s; B.y0 += dy * CELL / s;
     }
   }
-  if (B.key !== key || B.dirty || now - B.t > 10000) { B.key = key; B.dirty = false; B.t = now; B.ver++; }
+  if (B.key !== key || B.dirty || now - B.t > 10000) { B.key = key; B.dirty = false; B.t = now; B.ver++; tintRects = []; B.sel = selProv; }
+  // cambió una zona (una conquista, otra provincia elegida): solo se repintan las celdas que la tocan
+  if (B.sel !== selProv) { for (const i of [B.sel, selProv]) if (i >= 0 && i < SEEDS.length) { const b = provBox(i); if (b[2] >= 0) tintRects.push([b[0] / RS, b[1] / RS, b[2] / RS, b[3] / RS]); } B.sel = selProv; }
+  if (tintRects.length) { const D = CELL / s, m = 45; for (const [x0, y0, x1, y1] of tintRects) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const i = y * nx + x, X = B.x0 + x * D, Y = B.y0 + y * D; if (B.cell[i] && Y < y1 + m && Y + D > y0 - m && wrapOffs(X, X + D).some(o => X - o < x1 + m && X - o + D > x0 - m)) B.cell[i] = 1; } tintRects = []; }
   // primero lo que se ve (las vacías, y después las que hace más que no se pintan), del centro hacia afuera; el margen, al final
   const l = (cam.x - B.x0) * s, t = (cam.y - B.y0) * s, todo = []; let holes = 0;
   for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
@@ -9024,6 +9069,7 @@ function drawObjHl(k, vx0, vy0, vx1, vy1) {
 }
 function render() {
   if (GLOBE.on && WRAP) { needFrame = false; drawGlobe(); return; } GLOBE.on = false;
+  FR++; if (cam.z !== zoomK) { zoomK = cam.z; zoomT0 = performance.now(); }
   cityBudget = 3; // pintar pocas ciudades nuevas por cuadro para no trabar el zoom
   needFrame = false;
   if (tintDirty) { paintTint(); tintDirty = false; }
@@ -9886,7 +9932,7 @@ function figSprite(t, f, ph, atk) {
   let c = FIG_CACHE.get(key); if (c) return c;
   c = document.createElement('canvas'); c.width = 28 * FPX; c.height = 24 * FPX;
   const g = c.getContext('2d'); g.setTransform(FPX, 0, 0, FPX, 13 * FPX, 19 * FPX);
-  figArt(g, t, f, fr / 3 - 1, aq / 2); FIG_CACHE.set(key, c); if (LOWMEM) capCache(FIG_CACHE, 300); return c;
+  figArt(g, t, f, fr / 3 - 1, aq / 2); FIG_CACHE.set(key, c); capCache(FIG_CACHE, 300); return c;
 }
 // Tropas animadas (Emiliano 2026-12-26): solo en computadora y con el mapa cerca; en celulares siguen como siempre.
 // Cada hoja (webp) tiene los cuadros de caminar (c) y atacar (a), ya con contorno; se baja recién cuando esa tropa aparece en pantalla.
@@ -9909,10 +9955,16 @@ async function animHoja(m) {
   if (!b.first) b.first = q.catch(() => { });
   return q;
 }
+// cada hoja abierta ocupa unos 4 MB: se cierran las que hace más que no se ven y quedan guardadas comprimidas (m.d) para volver a abrirlas
+function animCap(max) {
+  const L = Object.values(TROPANIM).filter(m => m.im); let n = L.reduce((t, m) => t + cvBytes(m.im), 0);
+  for (const m of L.sort((a, b) => a.fr - b.fr)) { if (n <= max || m.fr >= FR - 1) break; n -= cvBytes(m.im); m.im.close(); m.im = null; m.req = false; }
+}
 function animOf(f, t) {
   if (!ANIM_DEV || LIGHT || !animOn || SWIM || (GALA_U.includes(SQ_KEY[t]) && (facGala(f) || galaOn(f)))) return null;
   const m = TROPANIM[AF(f) + '-' + SQ_KEY[t]]; if (!m) return null;
-  if (!m.req) { m.req = true; animHoja(m).then(d => createImageBitmap(new Blob([d], { type: 'image/webp' }))).then(b => { m.im = b; needFrame = true; }).catch(() => { }); } // mientras baja, se ve la tropa quieta
+  m.fr = FR;
+  if (!m.req) { m.req = true; (m.d ? Promise.resolve(m.d) : animHoja(m)).then(d => { m.d = d; return createImageBitmap(new Blob([d], { type: 'image/webp' })); }).then(b => { m.im = b; needFrame = true; animCap(8e7); }).catch(() => { }); } // mientras baja, se ve la tropa quieta
   return m.im ? m : null;
 }
 // t: vueltas de la caminata, o segundos del ataque; negativo = en guardia (primer cuadro del ataque)
@@ -11715,7 +11767,7 @@ let WJ = null;
 const worldIs = seed => !!WJ && WJ.done && WJ.seed === seed >>> 0;
 const artWait = () => !!WJ && !WJ.done && !WJ.sync && !WJ.then.length && (!artReady() || !!artLate);
 function* makeWorld(seed) {
-  yield* worldGeo(seed); CITY_CACHE.clear(); HARBOR.clear(); CSITE.clear(); YARD.clear(); RURAL.clear(); TT.clear(); TT_KEY = ''; TGRID = null;
+  yield* worldGeo(seed); SHARED_WALLS = null; CITY_CACHE.clear(); HARBOR.clear(); CSITE.clear(); YARD.clear(); RURAL.clear(); TT.clear(); TT_KEY = ''; TGRID = null;
   yield* worldArt(); DISP.clear();
 }
 const genJob = (seed, kind) => WJ = { seed: seed >>> 0, kind, g: makeWorld(seed), then: [], done: false, used: false, sync: false, cpu: 0 };
@@ -11752,6 +11804,23 @@ function rebuildWorld(seed, then) {
     const J = WJ && WJ.seed === seed >>> 0 && !WJ.used ? WJ : genJob(seed, ''), part = J.cpu > 0 ? 0.5 : 0, fin = () => { end(part); genHide(); };
     if (J.done) fin(); else { J.then.push(fin); J.started = true; genKick(J); }
   }, 60);
+}
+// Si el navegador pierde la placa de video (se quedó sin memoria, la compu durmió o se reinició el controlador), todos los lienzos guardados quedan vacíos
+// y no vuelven solos: desaparecían los nombres y las tropas y el juego seguía (Emiliano, 2026-12-27). Se tira todo lo dibujado y se rehace el arte del mismo mundo; la partida no se toca.
+let gpuT = 0;
+cv.addEventListener('contextlost', () => { clearTimeout(gpuT); gpuT = setTimeout(gpuBack, 4000); }); // por si no avisa que volvió
+cv.addEventListener('contextrestored', () => { clearTimeout(gpuT); gpuT = setTimeout(gpuBack, 400); });
+function gpuBack() {
+  if (WJ && !WJ.done && WJ.then.length) { gpuT = setTimeout(gpuBack, 500); return; } // hay un mundo en camino que alguien espera: se rehace después
+  if (window.METR) METR.ev('placa', { dia: state ? Math.floor(state.time / 24) : 0 });
+  LOWMEM = true; // desde acá, con topes de memoria más bajos
+  for (const M of [LBL, CITY_CACHE, FIG_CACHE, PIECE]) capCache(M, 0);
+  LBL_LAST.clear(); LBL_M = null; MARKS.clear(); TT.clear(); TT_KEY = ''; for (const k in SQ_IMG) delete SQ_IMG[k];
+  for (const m of Object.values(TROPANIM)) if (m.im) { m.im.close(); m.im = null; m.req = false; }
+  for (const M of GROUND.L || []) capCache(M, 0); GROUND.key = null; GROUND.S = null; DECOCV = {}; FIELDCV.length = 0; REEFCV = []; RIVTEX = RIVCV = RIVM = null; CVEIL.k = ''; SPARK_IM = mkSparks();
+  fogCv = miniFogCv = null; visKey = ''; CELLCV.length = 0; dropCv(BASE.cv); BASE.cv = null; TINT = null; dropCv(GLOBE.cv); GLOBE.cv = GLOBE.tcv = GLOBE.sky = null;
+  if (typeof CAMPGEO !== 'undefined') CAMPGEO.reset(); rebuildWorld.ok = 0; WJ = null; needFrame = true;
+  if (state && playing) rebuildWorld(state.seed, () => { updateFog(true); renderAll(); });
 }
 // tamaño de mapa elegido (se recuerda): el bit alto de la semilla marca el mapa enorme
 let mapHuge = (() => { try { return localStorage.getItem('coronas-mapsize') === 'enorme'; } catch (e) { return false; } })();
