@@ -5,6 +5,11 @@ name: Apps
 
 on:
   workflow_dispatch:
+    inputs:
+      borrador:
+        description: 'Opcional: id de un borrador de release donde subir el .exe y el .dmg (descarga directa)'
+        required: false
+        default: ''
   push:
     tags: ['v*']
   pull_request:
@@ -16,6 +21,8 @@ permissions:
 jobs:
   desktop:
     name: Escritorio (${{ matrix.name }})
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -71,6 +78,20 @@ jobs:
             packaging/desktop/dist/*.deb
             packaging/desktop/dist/*.tar.gz
           if-no-files-found: error
+      - name: Subir al borrador de release
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.borrador != '' && matrix.name != 'Linux' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ inputs.borrador }}
+        run: |
+          for f in packaging/desktop/dist/*.exe packaging/desktop/dist/*.dmg; do
+            [ -f "$f" ] || continue
+            n=$(basename "$f" | tr ' ' '-')
+            curl -sSf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" \
+              --data-binary @"$f" "https://uploads.github.com/repos/${{ github.repository }}/releases/$ID/assets?name=$n" > /dev/null
+            echo "subido $n"
+          done
       - name: Carpeta para Steam (SteamPipe)
         uses: actions/upload-artifact@v4
         with:
