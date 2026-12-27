@@ -2072,7 +2072,7 @@ window.I18N_DICT = {
 "\" data-mstyle=\"ambiental\">Música ambiental</button></div>": ["\" data-mstyle=\"ambiental\">Ambient music</button></div>", "\" data-mstyle=\"ambiental\">Música ambiente</button></div>"],
 "La épica cambia según el momento y en guerra suena más intensa. La ambiental es música clásica para jugar tranquilo.": ["Epic music changes with the moment and gets more intense at war. Ambient music is classical music for relaxed play.", "A épica muda conforme o momento e fica mais intensa na guerra. A ambiente é música clássica para jogar com calma."],
 "Música épica de": ["Epic music by", "Música épica de"],
-"Música ambiental: Tchaikovsky, Brahms, Grieg y Beethoven, grabaciones de Musopen de dominio público.": ["Ambient music: Tchaikovsky, Brahms, Grieg and Beethoven, public domain recordings from Musopen.", "Música ambiente: Tchaikovsky, Brahms, Grieg e Beethoven, gravações da Musopen em domínio público."],
+"Música ambiental: Absolution, de Scott Buckley (CC BY 4.0); Tchaikovsky, Brahms, Grieg y Beethoven, grabaciones de Musopen de dominio público.": ["Ambient music: Absolution, by Scott Buckley (CC BY 4.0); Tchaikovsky, Brahms, Grieg and Beethoven, public domain recordings from Musopen.", "Música ambiente: Absolution, de Scott Buckley (CC BY 4.0); Tchaikovsky, Brahms, Grieg e Beethoven, gravações da Musopen em domínio público."],
 "Sinfonía n.º 6, primer movimiento": ["Symphony No. 6, first movement", "Sinfonia n.º 6, primeiro movimento"],
 "Sinfonía n.º 6, final": ["Symphony No. 6, finale", "Sinfonia n.º 6, final"],
 "Sinfonía n.º 1, final": ["Symphony No. 1, finale", "Sinfonia n.º 1, final"],
