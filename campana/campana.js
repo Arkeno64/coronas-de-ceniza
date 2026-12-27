@@ -268,7 +268,7 @@
   const checkpoint = () => { ls(K_CP, state); };
   function startMission(m) {
     const c = C(), d = D(); c.m = m; c.st = { t0: state.time }; c.rel = {}; delete c.seen; const s = c.st, h = d.M()[m], head = { title: h.t, sub: `${T('Misión', 'Mission', 'Missão')} ${m} ${T('de', 'of', 'de')} 4`, img: h.img };
-    d.start(m, s, c); forceRel(); checkpoint(); renderAll(); hud(true);
+    d.start(m, s, c); forceRel(); checkpoint(); renderAll(); hud(true); SND.say('capitulo-' + m); // el narrador abre cada misión; al reintentarla no se repite
     scene({ ...head, lines: d.INTRO()[m], last: h.go || T('A la misión', 'Begin the mission', 'À missão') }, () => { state.speed = startSpeed(); const f = d.focus(m, s); if (f != null) focus(f); if (d.after) d.after(m, s); renderAll(); });
   }
   function startAldric(m, s, c) {
@@ -595,6 +595,7 @@
     const act2 = CAMP.larga.open(c, c.dec);
     addLog(T('Se abre el resto de Valdmora. Llega a la puerta o conquista todas las capitales.', 'The rest of Valdmora opens up. Reach the door or conquer every capital.', 'Abre-se o resto de Valdmora. Chegue à porta ou conquiste todas as capitais.'), 'me');
     lastLogLen = -1; cam.z = Math.max(zMin, isPhone() ? 0.25 : 0.4); const v = pv(D().home); centerOn(v.x, v.y); renderAll(); save(); state.speed = 0;
+    SND.say('sillas');
     scene({ title: T('Las seis sillas', 'The Six Chairs', 'As seis cadeiras'), sub: T('Se abre el mapa entero', 'The Whole Map Opens', 'Abre-se o mapa inteiro'), img: 'esc-mesa-vacia', lines: [w.line, ...act2] }, () => { state.speed = startSpeed(); hud(true); renderAll(); save(); });
   }
 
