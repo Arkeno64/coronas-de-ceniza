@@ -55,7 +55,10 @@ jobs:
           else
             unset APPLE_API_KEY_ID APPLE_API_ISSUER
           fi
-          npm run ${{ matrix.cmd }}
+          EXTRA=""
+          # sin certificado de Apple: firma ad hoc (las Mac con chip de Apple no abren apps sin ninguna firma)
+          if [ "${{ matrix.name }}" = "macOS" ] && [ -z "$CSC_LINK" ]; then EXTRA="-c.mac.identity=-"; fi
+          npm run ${{ matrix.cmd }} -- $EXTRA
       - name: Instaladores
         uses: actions/upload-artifact@v4
         with:

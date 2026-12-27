@@ -6395,7 +6395,7 @@ function lightOn(why) {
   if (LIGHT) return; LIGHT = true; DPR = 1;
   resize(); TT.clear(); TT_KEY = ''; BASE.dirty = true; needFrame = true;
   if (window.METR) METR.ev('liviano', { why });
-  toast(why === 'soft' ? _t('Tu navegador está dibujando sin la placa de video y por eso el juego va lento. Bajamos el detalle del mapa. Para solucionarlo, activa la aceleración gráfica en la configuración del navegador y reinícialo.') : _t('El juego iba lento en este equipo: bajamos el detalle del mapa para que responda mejor.'), '', false, 12000);
+  toast(why === 'soft' && window.valdmoraDesktop ? _t('Tu computadora está dibujando el juego sin la placa de video y por eso va lento. Bajamos el detalle del mapa. Actualizar los drivers de la placa de video suele solucionarlo.') : why === 'soft' ? _t('Tu navegador está dibujando sin la placa de video y por eso el juego va lento. Bajamos el detalle del mapa. Para solucionarlo, activa la aceleración gráfica en la configuración del navegador y reinícialo.') : _t('El juego iba lento en este equipo: bajamos el detalle del mapa para que responda mejor.'), '', false, 12000);
 }
 // true si WebGL solo funciona por software: señal de que el navegador no usa la placa de video
 function softGpu() {
