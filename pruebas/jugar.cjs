@@ -104,6 +104,29 @@ async function jugar(nav, nombre, url) {
       if (nombre === 'celular') await p.touchscreen.tap(caja.x + q.x, caja.y + q.y); else await p.mouse.click(caja.x + q.x, caja.y + q.y);
       await p.waitForFunction(() => selProv >= 0 || selArmy >= 0, null, { timeout: 5000 }).catch(() => { throw new Error('el toque en el mapa no seleccionó nada'); });
     },
+    'tocar una flota ajena': async () => {
+      // una flota enemiga en el mar; después del toque, arrastrar con un dedo tiene que mover el mapa
+      const q = await p.evaluate(() => {
+        const me = state.player, f = FIDS.find(x => x !== me && state.factions[x] && state.factions[x].alive), z = SEAZ[0], b = state.armies.find(a => a.f === f);
+        window.__flota = JSON.parse(JSON.stringify(b)); Object.assign(window.__flota, { id: 987654, at: z.id, from: z.id, to: z.id, path: [], ord: [] }); window.__flota.u.gal = 3;
+        state.armies.push(window.__flota); window.__ver = seeArmy; seeArmy = a => a.id === 987654 || window.__ver(a);
+        selProv = -1; selArmy = -1; centerOn(z.x, z.y); renderPanel(); APOS = null;
+        const [x, y] = dpos(window.__flota); return { x: camRel(x) * cam.z, y: (y - cam.y) * cam.z - 8, id: z.id };
+      });
+      const caja = await p.locator('#map').boundingBox(), x = caja.x + q.x, y = caja.y + q.y;
+      if (nombre === 'celular') await p.touchscreen.tap(x, y); else await p.mouse.click(x, y);
+      await p.waitForFunction(i => selProv === i && document.querySelector('#sel .here'), q.id, { timeout: 5000 }).catch(() => { throw new Error('tocar una flota ajena no mostró el mar'); });
+      await foto('3b-flota');
+      const r = await p.evaluate(() => {
+        // el primer dedo quedó anotado sin soltarse: el toque siguiente igual tiene que arrastrar, no hacer zoom
+        const ev = (t, x, y) => cv.dispatchEvent(new PointerEvent(t, { pointerId: 1, isPrimary: true, pointerType: 'mouse', clientX: x, clientY: y, bubbles: true }));
+        const cap = cv.setPointerCapture; cv.setPointerCapture = () => { }; pointers.set(77, { x: 5, y: 5 });
+        const a = [cam.x, cam.y, cam.z]; ev('pointerdown', 180, 300); ev('pointermove', 140, 260); ev('pointerup', 140, 260); cv.setPointerCapture = cap;
+        const o = { movio: cam.x !== a[0] || cam.y !== a[1], zoom: cam.z !== a[2], quedan: pointers.size };
+        state.armies = state.armies.filter(a => a.id !== 987654); seeArmy = window.__ver; selProv = -1; renderPanel(); return o;
+      });
+      exigir(r.movio && !r.zoom && !r.quedan, 'el mapa quedó trabado después del toque: ' + JSON.stringify(r));
+    },
     'reclutar': async () => {
       const cap = await p.evaluate(() => { const c = owned(state.player).find(q => q.capital); selProv = c.id; selArmy = -1; centerOn(c.x, c.y); renderPanel(); return c.id; });
       const antes = await reino();
