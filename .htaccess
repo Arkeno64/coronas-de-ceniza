@@ -21,6 +21,13 @@ RewriteRule ^reembolsos\.html$ /refunds [R=301,L]
 RewriteRule ^privacidad\.html$ /privacy [R=301,L]
 RewriteRule ^(terms|privacy|refunds|pricing)/?$ $1.html [L]
 
+# Las páginas y sw.js se revalidan en cada visita: así todos abren la última versión publicada.
+<IfModule mod_headers.c>
+  <FilesMatch "(\.html|^sw\.js)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
+
 # SEO y velocidad: comprimir texto (el index.html pesa más de 20 MB) y cachear imágenes.
 <IfModule mod_deflate.c>
   AddOutputFilterByType DEFLATE text/html text/css text/plain text/xml application/xml application/javascript text/javascript application/json application/manifest+json image/svg+xml
