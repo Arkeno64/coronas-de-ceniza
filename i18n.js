@@ -3,6 +3,13 @@
 // _t busca el texto en I18N_DICT y devuelve la traducción del idioma elegido; si no la encuentra, deja el español.
 // Para traducir un texto nuevo: envolverlo en _t(...) y agregar aquí una línea "español": ["English", "Português"].
 window.I18N_DICT = {
+"Dracónidos": ["Dragonkin", "Dracônidos"],
+"Pocos soldados, caros y muy fuertes. Sus dragones jóvenes cruzan las montañas, pero comen muchísimo: perder uno duele.": ["Few soldiers, expensive and very strong. Their young dragons cross mountains, but they eat a lot: losing one hurts.", "Poucos soldados, caros e muito fortes. Seus dragões jovens cruzam as montanhas, mas comem demais: perder um dói."],
+"Nadie los invitó al Pacto de Sal. Contaron seis sillas en el Consejo de la Corona y vienen a preguntar por la séptima.": ["Nobody invited them to the Salt Pact. They counted six seats on the Council of the Crown and have come to ask about the seventh.", "Ninguém os convidou para o Pacto de Sal. Contaram seis cadeiras no Conselho da Coroa e vêm perguntar pela sétima."],
+"¡Anotado! Gracias por avisarnos.": ["Noted! Thanks for letting us know.", "Anotado! Obrigado por nos avisar."],
+"Me interesa": ["I'm interested", "Tenho interesse"],
+"Próximamente": ["Coming soon", "Em breve"],
+"Todavía no se puede jugar. ¿Te gustaría que lo hagamos?": ["Not playable yet. Would you like us to make it?", "Ainda não dá para jogar. Você gostaria que a gente fizesse?"],
 "Tu navegador está dibujando sin la placa de video y por eso el juego va lento. Bajamos el detalle del mapa. Para solucionarlo, activa la aceleración gráfica en la configuración del navegador y reinícialo.": ["Your browser is drawing without the graphics card, so the game runs slowly. We lowered the map detail. To fix it, turn on graphics acceleration in your browser settings and restart it.", "Seu navegador está desenhando sem a placa de vídeo e por isso o jogo está lento. Reduzimos o detalhe do mapa. Para resolver, ative a aceleração gráfica nas configurações do navegador e reinicie-o."],
 "El juego iba lento en este equipo: bajamos el detalle del mapa para que responda mejor.": ["The game was running slowly on this device: we lowered the map detail so it responds better.", "O jogo estava lento neste aparelho: reduzimos o detalhe do mapa para que responda melhor."],
 "Elige tu capital": ["Choose your capital", "Escolha sua capital"],

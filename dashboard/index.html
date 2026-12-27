@@ -66,6 +66,7 @@ async function load() {
       <h4>Invitados: de dónde vienen</h4><div id="invi"><p class="hint">Cargando…</p></div>
       <h4>Embudo de los nuevos</h4><div class="metfun">${(m.embudo || []).map(x => `<div><span>${esc(x.paso)}</span><i style="width:${top ? Math.max(1, x.n * 100 / top) : 0}%"></i><b>${x.n}</b><small>${pct(x.n, top)}</small></div>`).join('')}</div>
       <h4>Invitación a crear cuenta</h4><div id="inv"><p class="hint">Cargando…</p></div>
+      <h4>Interés en pueblos nuevos</h4><div id="inte"><p class="hint">Cargando…</p></div>
       <h4>Dónde termina la primera sesión</h4>${kv(m.se_fueron_en, 'Último evento')}
       <h4>Por día</h4>${tbl(['Día', 'Activos', 'Nuevos', 'Sesiones', 'Min. prom.', 'Partidas', 'Terminadas'], (m.diario || []).map(d => [esc(String(d.dia).slice(5)), d.act, d.nuevos, d.sesiones, n(d.min_prom), d.partidas, d.terminadas]))}
       <h4>Cohortes (día de la primera visita)</h4>${tbl(['Día', 'Nuevos', 'Día 1', 'Día 7', 'Volvió alguna vez'], (m.cohortes || []).map(c => [esc(String(c.dia).slice(5)), c.n, `${c.d1} (${pct(c.d1, c.n)})`, `${c.d7} (${pct(c.d7, c.n)})`, `${c.volvio} (${pct(c.volvio, c.n)})`]))}
@@ -76,7 +77,15 @@ async function load() {
       <h4>Pantallas</h4>${tbl(['Pantalla', 'Veces', 'Dispositivos'], (m.pantallas || []).map(x => [esc(x.k), x.n, x.d]))}
       <h4>Botones más usados</h4>${tbl(['Botón', 'Clics', 'Dispositivos'], (m.clics || []).map(x => [esc(x.k), x.n, x.d]))}
       <h4>Errores</h4>${tbl(['Error', 'Veces', 'Disp.', 'Versión'], (m.errores || []).map(x => [`<code>${esc(x.k)}</code>`, x.n, x.d, esc(x.ver || '')]))}`;
-    loadInvite(tbl, pct); loadCuentas(tbl, pct);
+    loadInteres(tbl, pct); loadInvite(tbl, pct); loadCuentas(tbl, pct);
+}
+// Tarjeta «Próximamente» con «Me interesa» (Emiliano 2026-12-27): función admin_interest (supabase/interes.sql)
+async function loadInteres(tbl, pct) {
+  const forDays = days, r = await sb.rpc('admin_interest', { p_days: forDays }), el = document.getElementById('inte');
+  if (!el || forDays !== days) return;
+  if (r.error || !r.data) { el.innerHTML = /admin_interest|function/.test((r.error || {}).message || '') ? '<p class="hint">Para ver estos números falta correr supabase/interes.sql en Supabase.</p>' : `<p class="warnmsg">No se pudo leer el interés: ${esc((r.error || {}).message || 'sin datos')}.</p>`; return; }
+  const P = { draconidos: 'Dracónidos' }, D = { faccion: 'Elección de facción', tienda: 'Tienda' };
+  el.innerHTML = `<p class="hint">Dispositivos distintos. El porcentaje es sobre los que vieron la tarjeta.</p><div class="scroll">${tbl(['Pueblo', 'Dónde', 'La vieron', 'La abrieron', 'Me interesa'], r.data.map(x => [esc(P[x.p] || x.p), x.sitio ? `${esc(D[x.lugar] || x.lugar)} · ${esc(x.sitio)}` : '<b>Total</b>', x.vieron, x.lugar === 'tienda' ? '–' : x.abrieron, `<b>${x.tocaron}</b> <small class="hint">${pct(x.tocaron, x.vieron)}</small>`]))}</div>`;
 }
 // Invitación a los invitados (Emiliano 2026-12-22: "Medir esta interacción"): función admin_invite (supabase/invitacion.sql)
 async function loadInvite(tbl, pct) {
