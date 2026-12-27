@@ -30,11 +30,12 @@
     if (from.owner === f || P(ev.p).owner !== f) return;
     if (from.owner === 'neutral') state.armies = state.armies.filter(a => a.f !== 'neutral' || a.at !== from.id);
     const c = CAMP.pz.column({ f: g, from: from.id, to: ev.p, guest: 1, name: () => g === 'umbral' ? T('Columna de grauls', 'Graul column', 'Coluna de grauls') : T('Tropa de asalto', 'Raiding party', 'Tropa de assalto'), u: { lan: n * 0.6, arq: n * 0.4 } });
+    if (g === 'umbral') { const a = state.armies.find(x => x.id === c.id); if (a) a.raid = 1; } // con el Gran Cerrojo cerrado, los grauls sueltos saquean pero no se quedan con la provincia
     S().col.push({ ...c, loot: r10(loot * ev.x) }); K.toastBad(`${nm(g)}: ${T('marchan sobre ', 'marching on ', 'marcham sobre ')}${P(ev.p).name}.`);
   }
   function cols() {
     const s = S(), was = s.col; if (!was.length) return; s.col = CAMP.pz.march(was);
-    for (const c of was) if (!s.col.includes(c) && P(c.to).owner === state.player) { K.addRes({ oro: c.loot }); say(state.player, `${P(c.to).name} ${T('resistió. Botín: ', 'held. Loot: ', 'resistiu. Saque: ')}${c.loot} ${T('de oro.', 'gold.', 'de ouro.')}`, 'good'); }
+    for (const c of was) if (!s.col.includes(c) && P(c.to).owner === state.player && !(c.f === 'umbral' && (P(c.to).umbRaid || 0) > state.time + 40)) { K.addRes({ oro: c.loot }); say(state.player, `${P(c.to).name} ${T('resistió. Botín: ', 'held. Loot: ', 'resistiu. Saque: ')}${c.loot} ${T('de oro.', 'gold.', 'de ouro.')}`, 'good'); }
   }
   const war = () => (S().col.length < 2);
 

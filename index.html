@@ -2747,7 +2747,11 @@ function seaSpeed(a) {
 }
 // ¿puede este ejército hacerse a la mar? con transportes suficientes, o con la investigación Embarque
 function canSail(f, u) { const L = landN(u), S = shipN(u); if (S >= 0.5 && L <= capOf(u) + 0.01) return true; return L >= 0.5 && (has(f, 'embarque') || RACE(f) === 'triton'); }
+// el Gran Cerrojo (campana/cerrojo.js): mientras la puerta resiste, Umbral no la cruza ni le da la vuelta por mar
+const lockShut = f => f === 'umbral' && CAMPW && !!state.camp && state.camp.open && !!state.camp.lock && state.camp.lock.hp > 0 && !isHuman(f);
+const lockStop = (f, q) => lockShut(f) && q.id === campId('cerrojo');
 function canEnter(f, u, q) {
+  if (lockShut(f) && (q.sea || q.id === campId('cerrojo'))) return false;
   if (campShort() && !state.camp.tale && q.owner === 'neutral' && !isHuman(f) && f !== 'neutral') return false; // en la corta, lo que no tiene dueño queda para el jugador
   if (CAMPW && (campShut(q.id) || (campShort() && state.camp.ban && f !== q.owner && state.camp.ban.includes(q.id)))) return false;
   if (q.sea) return canSail(f, u);
@@ -2945,7 +2949,7 @@ function stepMove(dt) {
       const p = P(a.at);
       if (a.path.length && !canAttack(a.f, p) && !armiesAt(a.at).some(b => hostile(a.f, b.f))) {
         // siguiente tramo: si el próximo paso dejó de ser transitable, se recalcula
-        if (!canEnter(a.f, a.u, P(a.path[0]))) { const d = a.path[a.path.length - 1]; const np = findPath(a.f, a.at, d, a.u); a.path = np || []; if (!a.path.length) continue; }
+        if (!canEnter(a.f, a.u, P(a.path[0])) && !(a.lk && lockStop(a.f, P(a.path[0])))) { const d = a.path[a.path.length - 1]; const np = findPath(a.f, a.at, d, a.u); a.path = np || []; if (!a.path.length) continue; }
         if (readyToGo(a, dt)) depart(a);
       }
       continue;
@@ -2953,6 +2957,7 @@ function stepMove(dt) {
     const A = P(a.from), B = P(a.to), L = pdist(A, B) || 1;
     const v = A.sea || B.sea ? MARCH * seaSpeed(a) : MARCH * armySpeed(a) * terSpd(a, B) * swampSpd(a.f, B) * (has(a.f, 'caminos') ? 1.25 : 1) * (decOn(a.f, 'raciones') ? 1.2 : 1) * (onRoad(a.from, a.to) ? ROAD_SPD : 1) * (has(a.f, 'u_send') ? (B.terrain === 'bosque' ? 1.5 : 1.25) : 1);
     a.prog += v * dt / L;
+    if (!B.sea && lockStop(a.f, B)) { a.prog = Math.min(a.prog, WALL_STOP); continue; } // frenado ante el Gran Cerrojo
     if (!B.sea && wallBlocks(a.f, B, a.from)) { if (a.prog >= WALL_STOP) { a.prog = WALL_STOP; a.atWall = B.id; } continue; } // frenado ante la muralla
     a.atWall = null;
     if (a.prog >= 1) {
@@ -3053,7 +3058,7 @@ function stepCombat(dt) {
     p.siege.left -= dt * sr.r;
     // el campamento de asedio come grano
     if (att !== 'neutral' && att !== 'umbral') { const R = state.factions[att].res, n = list.reduce((t, a) => t + (a.f === att ? count(a.u) : 0), 0); R.grano = Math.max(0, R.grano - SIEGE_FOOD * n * dt); }
-    if (p.siege.left <= 0) { if (att === 'umbral' && umbAsleep()) umbRaid(p); else capture(p, att); }
+    if (p.siege.left <= 0) { const rd = lockShut(att) ? list.filter(a => a.f === att && a.raid) : []; if (rd.length && p.owner === 'neutral') { p.siege = null; for (const a of rd) if (a.path.length) depart(a); } else if (att === 'umbral' && (umbAsleep() || rd.length)) umbRaid(p); else capture(p, att); }
   }
   // la milicia se repone (unos 4 días de vacío a lleno) cuando no hay enemigos en la provincia
   for (const p of state.provs) { if (p.gar == null || p.sea) continue; const m = garMax(p); if (p.gar < m && !(byProv.get(p.id) || []).some(a => hostile(a.f, p.owner))) p.gar = Math.min(m, p.gar + m * 0.01 * dt); }
@@ -3251,7 +3256,7 @@ function umbRaid(p) {
     if (p.b.prod > 0 && Math.random() < 0.4) p.b.prod--;
     addLog(`${_t("Una partida de grauls saquea ")}${p.name}${_t(": quema campos y se lleva provisiones.")}`, 'bad', { [old]: 'bad' });
   }
-  for (const a of state.armies) if (a.f === 'umbral' && a.at === p.id) umbRoam(a, true);
+  for (const a of state.armies) if (a.f === 'umbral' && a.at === p.id) { if (a.raid) a.u = zero(); else umbRoam(a, true); } // la columna suelta de la campaña saquea y se va
 }
 function umbWake() {
   const U = state.umb; U.woke = true; U.at = state.time;
@@ -9148,6 +9153,7 @@ function renderOver(k, s, lw, lod, isc, pol) {
       if (wallMax(p)) bar(by, wallHp(p) / wallMax(p), '#b9b2a2');
       if (p.hg) { const fm = foodMax(p), fo = foodOf(p); if (fo > 0) bar(by + h * 1.4, fo / fm, '#e3b13f'); else bar(by + h * 1.4, 1 - p.hg.st / starveT(), '#c0392b'); }
     }
+    if (CAMPW && state.camp && state.camp.open) { const v = CAMP.lock.bar(p); if (v >= 0) { const z = Math.pow(k, 0.6), w = 44 / z, h = 5 / z, bx = p.x - w / 2, by = p.y + 42 / z; ctx.fillStyle = 'rgba(42,29,16,0.85)'; ctx.fillRect(bx - 1 / z, by - 1 / z, w + 2 / z, h + 2 / z); ctx.fillStyle = v > 0.5 ? '#d9a441' : v > 0.25 ? '#d97a2f' : '#c0392b'; ctx.fillRect(bx, by, w * v, h); } } // lo que le queda al Gran Cerrojo
     if (p.siege && canSee(p.id)) { const w = 30 / Math.pow(k, 0.6), bx = p.x - w / 2, by = p.y + 34 / Math.pow(k, 0.6); ctx.fillStyle = 'rgba(42,29,16,0.85)'; ctx.fillRect(bx, by, w, 4 / Math.pow(k, 0.6)); ctx.fillStyle = fcol(p.siege.f === 'umbral' ? 'umbral' : p.siege.f); ctx.fillStyle = p.siege.f === 'umbral' ? '#c0392b' : fcol(p.siege.f); ctx.fillRect(bx, by, w * (1 - p.siege.left / p.siege.total), 4 / Math.pow(k, 0.6)); }
   }
   // nombres de los reinos sobre su territorio, en el mapa lejano
@@ -11234,7 +11240,7 @@ function renderSel() {
     const here = armiesAt(p.id).filter(seeArmy);
     const nav = navList();
     const head = `<h2 class="pnav">${nav.length > 1 ? `<button class="navbtn" data-act="pnav" data-d="-1" title="Provincia anterior (←)">‹</button>` : ''}<span>${esc(p.name)}</span>${nav.length > 1 ? `<button class="navbtn" data-act="pnav" data-d="1" title="Provincia siguiente (→)">›</button><small class="navn">${nav.indexOf(p) >= 0 ? nav.indexOf(p) + 1 + ' / ' + nav.length : nav.length + _t(' tuyas')}</small>` : ''}</h2>`;
-    const SG = sgInfo(p), siegeT = `${SG ? ` · <b class="warn">${_t('asediada por ')}${esc(fname(SG.f))}${sgText(p, SG, SG.f === me) ? ': ' + sgText(p, SG, SG.f === me) : ''}</b>` : ''}${isSlow(p) ? ` · <b class="warn">${_t('todo tarda el doble, ')}${fmtH(p.slow - state.time)}</b>` : ''}${unrHtml(p)}${p.siege ? `${_t(" · <b class=\"warn\">asediada por ")}${esc(fname(p.siege.f))}${_t(", cae en ")}${fmtH(p.siege.left / (p.siege.r || 1))}</b>${p.siege.eng ? ` · ${p.siege.eng}${_t(" máquinas")}` : ''}${p.siege.sup === 'lejos' ? _t(' · suministro lejano') : p.siege.sup === 'hambre' ? _t(' · sin grano') : ''}` : ''}`, sub = `${TER[p.terrain].n}${ashNote(p)}${snowNote(p)}${regOf(p.id) >= 0 ? ' · ' + esc(cap1(state.regs.names[regOf(p.id)])) : ''}${p.capital ? _t(' · capital') : p.city ? _t(' · ciudad') : ''}${p.roadAt > state.time ? `${_t(" · <b style=\"color:#e8c06a\">caminos en ")}${fmtH(p.roadAt - state.time)}</b>` : ''}${p.ruin ? _t(' · ruinas del Pacto') : ''}${dep ? ' · ' + DEP_N[dep] : ''}${p.trait ? ` · <b style="color:${TRAIT_COL(p.trait)}" title="${esc(TRAITS[p.trait].d)}">${esc(TRAITS[p.trait].n)}</b> (${esc(TRAITS[p.trait].d)})` : ''}${p.coast ? _t(' · costa') : ''}${siegeT}`;
+    const SG = sgInfo(p), siegeT = `${SG ? ` · <b class="warn">${_t('asediada por ')}${esc(fname(SG.f))}${sgText(p, SG, SG.f === me) ? ': ' + sgText(p, SG, SG.f === me) : ''}</b>` : ''}${isSlow(p) ? ` · <b class="warn">${_t('todo tarda el doble, ')}${fmtH(p.slow - state.time)}</b>` : ''}${unrHtml(p)}${p.siege ? `${_t(" · <b class=\"warn\">asediada por ")}${esc(fname(p.siege.f))}${_t(", cae en ")}${fmtH(p.siege.left / (p.siege.r || 1))}</b>${p.siege.eng ? ` · ${p.siege.eng}${_t(" máquinas")}` : ''}${p.siege.sup === 'lejos' ? _t(' · suministro lejano') : p.siege.sup === 'hambre' ? _t(' · sin grano') : ''}` : ''}`, sub = `${TER[p.terrain].n}${CAMPW && state.camp && state.camp.open ? CAMP.lock.note(p) : ''}${ashNote(p)}${snowNote(p)}${regOf(p.id) >= 0 ? ' · ' + esc(cap1(state.regs.names[regOf(p.id)])) : ''}${p.capital ? _t(' · capital') : p.city ? _t(' · ciudad') : ''}${p.roadAt > state.time ? `${_t(" · <b style=\"color:#e8c06a\">caminos en ")}${fmtH(p.roadAt - state.time)}</b>` : ''}${p.ruin ? _t(' · ruinas del Pacto') : ''}${dep ? ' · ' + DEP_N[dep] : ''}${p.trait ? ` · <b style="color:${TRAIT_COL(p.trait)}" title="${esc(TRAITS[p.trait].d)}">${esc(TRAITS[p.trait].n)}</b> (${esc(TRAITS[p.trait].d)})` : ''}${p.coast ? _t(' · costa') : ''}${siegeT}`;
     const stack = `${_t("\n      <div class=\"stack\"><div class=\"stk pop\" title=\"Población: ")}${(p.pop ?? 0).toFixed(1)}${_t(" mil de un máximo de ")}${popCap(p)}${_t(" mil · crece ")}${(popGrowth(p) * 24).toFixed(1)}${_t(" mil por día · obras y reclutas a velocidad ×")}${popSpeed(p).toFixed(2)}${_t(" · cada unidad consume población\">")}${ico('pop')}<b>${(p.pop ?? 0).toFixed(1)}<small>/${popCap(p)}</small></b></div>${RES.filter(k => pr[k] >= 0.5).map(k => `<div class="stk prod" title="${RES_N[k]}${_t(" por día\">")}${ico(k)}<b>+${Math.round(pr[k] * 4)}</b></div>`).join('')}`, hereH = hereHtml(here);
     if (mine) { // tu provincia: una línea de datos, la cola y las dos filas de medallones
       const w = cityWork(p), subS = siegeT.replace(/^ · /, '') + (siegeT ? ' · ' : '') + sub.slice(0, sub.length - siegeT.length).replace(/<\/b> \([^)]*\)/, '</b>');
@@ -13393,7 +13399,7 @@ window.MP = MP;
 
 </script>
 
-<script>for (const f of ['campana', 'precios', 'sigilo', 'trolls', 'hadas', 'piezas', 'varn', 'thalyr', 'eldwen', 'khardun', 'durnhal', 'myrr', 'saltmar', 'umbral', 'gnomo', 'centauro', 'triton', 'gigante', 'larga', 'sucesos']) document.write('<script src="campana/' + f + '.js?' + VALD_VER + '"><\/script>')</script>
+<script>for (const f of ['campana', 'precios', 'sigilo', 'trolls', 'hadas', 'piezas', 'varn', 'thalyr', 'eldwen', 'khardun', 'durnhal', 'myrr', 'saltmar', 'umbral', 'gnomo', 'centauro', 'triton', 'gigante', 'larga', 'sucesos', 'cerrojo']) document.write('<script src="campana/' + f + '.js?' + VALD_VER + '"><\/script>')</script>
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low"></script>
 <script src="snd.js" async fetchpriority="low"></script>
