@@ -15,6 +15,12 @@ self.addEventListener('fetch', e => {
   const same = u.origin === location.origin, lib = u.hostname === 'cdn.jsdelivr.net', fonts = /fonts\.(googleapis|gstatic)\.com$/.test(u.hostname);
   if (!same && !lib && !fonts) return;
   // la página se pregunta siempre al servidor: si no cambió responde 304 y casi no pesa. Sin esto el navegador podía abrir la versión anterior desde su caché
-  e.respondWith((r.mode === 'navigate' ? fetch(r, { cache: 'no-cache' }) : fetch(r)).then(res => { if (res && (res.ok || res.type === 'opaque')) { const cp = res.clone(); caches.open(CACHE).then(c => c.put(r, cp)); } return res; })
-    .catch(() => caches.match(r, { ignoreSearch: same && r.mode === 'navigate' }).then(m => m || (r.mode === 'navigate' ? caches.match('index.html') : undefined))));
+  const nav = r.mode === 'navigate';
+  const saved = () => caches.match(r, { ignoreSearch: same && nav }).then(m => m || (nav ? caches.match('index.html') : undefined));
+  const net = (nav ? fetch(r, { cache: 'no-cache' }) : fetch(r)).then(res => { if (res && (res.ok || res.type === 'opaque')) { const cp = res.clone(); caches.open(CACHE).then(c => c.put(r, cp)); } return res; });
+  if (!nav) { e.respondWith(net.catch(saved)); return; }
+  // si el servidor no empieza a responder en 6 s, se abre la copia guardada de esa página, si hay; la nueva queda lista para la próxima vez
+  const slow = new Promise(ok => setTimeout(ok, 6000)).then(() => caches.match(r, { ignoreSearch: same })).then(m => m || net);
+  e.respondWith(Promise.race([net, slow]).catch(saved));
+  e.waitUntil(net.catch(() => { }));
 });
