@@ -6927,6 +6927,15 @@ function drawBorders(k, vx0, vy0, vx1, vy1) {
   if (sel.length) { c.lineWidth = Math.max(1, 3 / Math.sqrt(k)); c.strokeStyle = '#f1c75b'; for (const e of sel) c.stroke(e.path); }
   c.restore();
 }
+// Copias de los dibujos del mapa en lienzos comunes. Pedirle cada uno a la placa tarda unos 15 ms y son cientos: se juntan en hojas grandes y se pide cada hoja una vez
+function softCut(im, x, y, w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d', { willReadFrequently: true }).drawImage(im, x, y, w, h, 0, 0, w, h); return c; }
+function softCopies(list) {
+  const all = new Set(), out = new Map(), S = 2048; for (const t of list) { if (t.lod > 1) continue; for (const c of [t.spr, t.alt && t.alt.spr]) if (c instanceof HTMLCanvasElement && c.width && c.height && c.width <= S && c.height <= S) all.add(c); }
+  let row = [], x = 0, y = 0, h = 0; const flush = () => { if (!row.length) return; const g = document.createElement('canvas'); g.width = S; g.height = y + h; const q = g.getContext('2d'); for (const [c, a, b] of row) q.drawImage(c, a, b);
+    const m = softCut(g, 0, 0, g.width, g.height); dropCv(g); for (const [c, a, b] of row) out.set(c, softCut(m, a, b, c.width, c.height)); dropCv(m); row = []; x = y = h = 0; };
+  for (const c of [...all].sort((a, b) => b.height - a.height)) { if (x + c.width > S) { x = 0; y += h; h = 0; } if (y + c.height > S) flush(); row.push([c, x, y]); x += c.width; h = Math.max(h, c.height); }
+  flush(); return out;
+}
 function* worldArt() { const g = buildArt0(); for (;;) { let r; PV_ART = true; try { r = g.next(); } finally { PV_ART = false; } if (r.done) return; yield r.value; } }
 const buildArt = () => drain(worldArt());
 function* buildArt0() {
@@ -6945,7 +6954,10 @@ function* buildArt0() {
   for (let y = 0; y < GH; yield y++) for (let x = 0; x < GW; x++) { const i = y * GW + x; if (!dist[i]) continue; let d = dist[i]; if (x > 0) d = Math.min(d, dist[i - 1] + 1); if (y > 0) { d = Math.min(d, dist[i - GW] + 1); if (x > 0) d = Math.min(d, dist[i - GW - 1] + 1.414); if (x < GW - 1) d = Math.min(d, dist[i - GW + 1] + 1.414); } dist[i] = d; }
   for (let y = GH - 1; y >= 0; yield y--) for (let x = GW - 1; x >= 0; x--) { const i = y * GW + x; if (!dist[i]) continue; let d = dist[i]; if (x < GW - 1) d = Math.min(d, dist[i + 1] + 1); if (y < GH - 1) { d = Math.min(d, dist[i + GW] + 1); if (x < GW - 1) d = Math.min(d, dist[i + GW + 1] + 1.414); if (x > 0) d = Math.min(d, dist[i + GW - 1] + 1.414); } dist[i] = d; }
   if (WRAP) for (let y = 0; y < GH; yield y++) { const r0 = y * GW; for (let t = 0; t < 2; t++) { for (let x = 0; x < GW; x++) { const i = r0 + x, l = x ? i - 1 : r0 + GW - 1; if (dist[l] + 1 < dist[i]) dist[i] = dist[l] + 1; } for (let x = GW - 1; x >= 0; x--) { const i = r0 + x, l = x < GW - 1 ? i + 1 : r0; if (dist[l] + 1 < dist[i]) dist[i] = dist[l] + 1; } } } // distancia a la costa también por el otro lado de la costura
+  // ¿este mismo mundo ya se pintó en este navegador? Entonces se usa ese dibujo (mapStore) y se saltea la parte más larga
+  const kept = WJ && WJ.kept && WJ.kept.key === mapStore.key(WSEED) ? WJ.kept : null, D8 = kept && Object.fromEntries(['base', 'ash', 'snow'].map(k => [k, new Uint8ClampedArray(kept[k])]));
   const rng = mulberry32(11);
+  let ground0 = null; if (!kept) {
   // tintes del terreno mezclados suavemente entre provincias (a media resolución)
   const PAINT = ILU ? { llanura: [212, 186, 124], bosque: [140, 132, 72], montana: [148, 125, 85], colina: [172, 148, 86], costa: [226, 208, 164], ceniza: [105, 91, 79] } : { llanura: [224, 205, 146], bosque: [192, 202, 146], montana: [204, 192, 170], colina: [216, 192, 144], costa: [230, 213, 172], ceniza: [146, 132, 122] };
   const hw = NEWART ? GW >> 1 : 1, hh = NEWART ? GH >> 1 : 1, TR = new Float32Array(hw * hh), TG = new Float32Array(hw * hh), TB = new Float32Array(hw * hh), TW = new Float32Array(hw * hh);
@@ -6995,16 +7007,18 @@ function* buildArt0() {
   }
   for (let y = 0; y < GH; yield y++) for (let x = 0; x < EXT; x++) { const t = x / EXT, u = t * t * (3 - 2 * t), q = (y * EXT + x) * 3, j = (y * GW + x) * 4; for (let c = 0; c < 3; c++) b[j + c] = XB[q + c] * (1 - u) + b[j + c] * u; }
   yield* relief(b, ids);
-  const ground0 = new Uint8ClampedArray(b); // suelo sin relieve dibujado, para la versión de ceniza
+  ground0 = new Uint8ClampedArray(b); // suelo sin relieve dibujado, para la versión de ceniza
+  }
   dropCv(tintCv); dropCv(SEACV); SEACV = null; tintCv = document.createElement('canvas'); tintCv.width = GW; tintCv.height = GH; tintCtx = tintCv.getContext('2d');
   tintImg = new ImageData(GW, GH);
   buildHamlets(); yield* buildIcons(); yield* buildRivers(); yield* buildTerrain(); yield; buildAmbient(dist); buildLanes();
+  if (kept) { baseImg = new ImageData(D8.base, GW, GH); ashImg = new ImageData(D8.ash, GW, GH); snowImg = new ImageData(D8.snow, GW, GH); ASHF = null; tintDirty = true; FARBAKE = null; WJ.kept = null; return; }
   // el detalle lejano se hornea en el fondo; de cerca se dibuja en vectorial encima
   // si las láminas todavía no bajaron, se vuelve a hornear cuando estén (baseLayer)
   const bake = function* () { let n = 0; const flush = () => { if (!(++n & 255)) o.getImageData(0, 0, 1, 1); return !(n & 31); }; // leer un punto obliga a pintar lo pendiente; si no, todo cae junto al final
   const oc = document.createElement('canvas'); oc.width = GW; oc.height = GH; const o = oc.getContext('2d', { willReadFrequently: true }); // sin placa de video a propósito: en Chrome cada lectura de un lienzo de la placa tardaba 19 ms, 12 s por mundo
-  // los dibujos de árboles y montañas viven en la placa: estamparlos acá (más de 400.000 veces) la obligaba a devolver cada uno en cada vez. Se copian una sola vez a un lienzo común
-  const soft = new Map(), stamp = o.drawImage; o.drawImage = function (im, ...a) { let c = im; if (im instanceof HTMLCanvasElement && !(c = soft.get(im))) { c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d', { willReadFrequently: true }).drawImage(im, 0, 0); soft.set(im, c); } return stamp.call(this, c, ...a); };
+  // los dibujos de árboles y montañas viven en la placa: estamparlos acá (más de 400.000 veces) la obligaba a devolver cada uno en cada vez. Se copian antes a lienzos comunes (softCopies)
+  const soft = softCopies(TERR), stamp = o.drawImage; o.drawImage = function (im, ...a) { let c = im; if (im instanceof HTMLCanvasElement && !(c = soft.get(im))) soft.set(im, c = softCut(im, 0, 0, im.width, im.height)); return stamp.call(this, c, ...a); };
   o.setTransform(1, 0, 0, 1, 0, 0); o.putImageData(new ImageData(new Uint8ClampedArray(ground0), GW, GH), 0, 0); o.setTransform(RS, 0, 0, RS, 0, 0);
   for (const ic of ICONS) if (ic.lod === 0) { if (flush()) yield; drawIcon(o, ic, 0.9, 1); }
   for (const t of TERR) if (t.lod <= 1) { if (flush()) yield; drawTerr(o, t); }
@@ -11810,11 +11824,27 @@ function genHide() { if (!genEl) return; const el = genEl, wait = Math.max(0, 90
 let WJ = null;
 const worldIs = seed => !!WJ && WJ.done && WJ.seed === seed >>> 0;
 const artWait = () => !!WJ && !WJ.done && !WJ.sync && !WJ.then.length && (!artReady() || !!artLate);
+// El mapa ya pintado (fondo, ceniza y nieve) del último mundo jugado queda en este navegador, para que «Continuar» no lo pinte de nuevo.
+// La clave cambia con cada publicación del juego. En pantallas táctiles no se guarda: son unos 70 MB. Si algo falla, se pinta como siempre.
+const mapStore = (() => {
+  const on = !LOWMEM && typeof indexedDB !== 'undefined' && location.protocol !== 'file:'; let db = null, timer = 0;
+  const open = () => db || (db = new Promise((ok, no) => { const q = indexedDB.open('valdmora-mapa', 1); q.onupgradeneeded = () => q.result.createObjectStore('m'); q.onsuccess = () => ok(q.result); q.onerror = q.onblocked = () => no(q.error); }));
+  const key = seed => [seed >>> 0, VALD_VER, document.lastModified, GW, GH].join('|');
+  const tx = (mode, f) => open().then(d => new Promise((ok, no) => { const t = d.transaction('m', mode), q = f(t.objectStore('m')); t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => no(t.error); }));
+  // solo se trae si es de esta semilla y de esta versión; el tamaño se comprueba al usarlo
+  async function load(J) { if (!on) return; try { const k = await tx('readonly', o => o.get('key')); if (!k || !k.startsWith([J.seed, VALD_VER, document.lastModified, ''].join('|'))) return; const [base, ash, snow] = await Promise.all(['base', 'ash', 'snow'].map(n => tx('readonly', o => o.get(n)))); if (base && ash && snow && !J.done) J.kept = { key: k, base, ash, snow }; } catch (e) { } }
+  // se guarda con la partida ya abierta y de a uno, para que no se note
+  function keep() { clearTimeout(timer); if (!on) return; timer = setTimeout(async () => { try {
+    if (!playing || !state || !worldIs(state.seed) || FARBAKE) return; const k = key(state.seed), I = { base: baseImg, ash: ashImg, snow: snowImg }; if (await tx('readonly', o => o.get('key')) === k) return;
+    await tx('readwrite', o => o.delete('key')); for (const n in I) { await new Promise(r => setTimeout(r, 1500)); await tx('readwrite', o => o.put(I[n].data.buffer, n)); }
+    await tx('readwrite', o => o.put(k, 'key')); } catch (e) { tx('readwrite', o => o.clear()).catch(() => { }); } }, 8000); }
+  return { key, load, keep };
+})();
 function* makeWorld(seed) {
   yield* worldGeo(seed); SHARED_WALLS = null; CITY_CACHE.clear(); HARBOR.clear(); CSITE.clear(); YARD.clear(); RURAL.clear(); TT.clear(); TT_KEY = ''; TGRID = null;
   yield* worldArt(); DISP.clear();
 }
-const genJob = (seed, kind) => WJ = { seed: seed >>> 0, kind, g: makeWorld(seed), then: [], done: false, used: false, sync: false, cpu: 0 };
+const genJob = (seed, kind) => { WJ = { seed: seed >>> 0, kind, g: makeWorld(seed), then: [], done: false, used: false, sync: false, cpu: 0, kept: null }; mapStore.load(WJ); return WJ; };
 function genDone(J) { J.done = true; J.g = null; const t = J.then; J.then = []; for (const f of t) f(); }
 function genStep(J) {
   if (J !== WJ || J.done) return; // se pidió otro mundo
@@ -11837,7 +11867,7 @@ function freshSeed(reef) {
   return reef ? reefSeed(newSeed()) : newSeed();
 }
 function rebuildWorld(seed, then) {
-  const t0 = performance.now(), end = pre => { WJ.used = true; resize(); tintDirty = true; document.getElementById('loading').hidden = true; then && then(); if (window.METR) METR.ev('mundo', { ms: Math.round(performance.now() - t0), pre }); };
+  const t0 = performance.now(), end = pre => { WJ.used = true; resize(); tintDirty = true; document.getElementById('loading').hidden = true; then && then(); mapStore.keep(); if (window.METR) METR.ev('mundo', { ms: Math.round(performance.now() - t0), pre }); };
   if (worldIs(seed) && !WJ.used) { end(1); return; } // ya estaba hecho: se entra sin pantalla de carga
   genShow();
   if (isCampSeed(seed) && typeof CAMPGEO !== 'undefined' && !rebuildWorld.ok) { CAMPGEO.load().then(() => { rebuildWorld.ok = 1; rebuildWorld(seed, then); }); return; } // la campaña trae sus propios dibujos
