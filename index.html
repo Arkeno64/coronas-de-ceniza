@@ -10665,12 +10665,12 @@ function objOpenModal() {
 }
 // el narrador cuenta la caída de una capital: la primera vez que tomas cada capital ajena, y cuando pierdes la tuya.
 // Se mira el dueño en vez de engancharse a la conquista, así vale igual para el invitado de una partida en línea.
-const CAPV = { k: '', own: null };
+const CAPV = { st: null, k: '', me: '', own: null };
 function capVoice() {
   if (!playing || !state || state.over || campShort()) return; // en las misiones cortas las provincias cambian de mano por guion
-  const me = state.player, k = (state.gid || '') + '|' + me, home = id => isHomeOf(me, P(id)) || SEEDS[id][4] === me || (SEEDS[id].cm || {}).own === me;
-  const own = new Set(state.provs.filter(p => p.capital && p.owner === me).map(p => p.id)), was = CAPV.k === k ? CAPV.own : null;
-  CAPV.k = k; CAPV.own = own; if (!was) return; // recién abierta: lo que ya pasó no se cuenta
+  const me = state.player, k = state.gid || '', home = id => isHomeOf(me, P(id)) || SEEDS[id][4] === me || (SEEDS[id].cm || {}).own === me;
+  const own = new Set(state.provs.filter(p => p.capital && p.owner === me).map(p => p.id)), was = CAPV.me === me && (CAPV.st === state || (k && CAPV.k === k)) ? CAPV.own : null; // el gid recién llega con el primer guardado
+  CAPV.st = state; CAPV.k = k; CAPV.me = me; CAPV.own = own; if (!was) return; // recién abierta: lo que ya pasó no se cuenta
   const said = state.capSaid = state.capSaid || [];
   if ([...was].some(id => !own.has(id) && home(id))) { SND.say('capital-perdida'); return; }
   const got = [...own].filter(id => !was.has(id) && !home(id) && !said.includes(id)); if (!got.length) return;
