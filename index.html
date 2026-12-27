@@ -5837,7 +5837,7 @@ Object.assign(PORTRAIT,{"triton": "img/arte/triton-ed951418.webp"});Object.assig
 // ---------- Sonido: efectos sintetizados y música ambiental muy suave (Web Audio, sin archivos) ----------
 const SND = (() => {
   let ac = null, sfxHall, sfxWet, master, sfxG, musG, revIn, nextChord = 0, chordI = 0, musTimer = null, epicG, hall, hallIn, nextBar = 0, barI = 0, mood = 'epic', moodLv = 1;
-  const DEF = { sfx: 0.6, music: 0.45, mute: false, style: 'epica' };
+  const DEF = { sfx: 0.6, music: 0.45, mute: false, style: 'epica', voz: true };
   const cfg = (() => { try { return { ...DEF, ...JSON.parse(localStorage.getItem('coronas-audio') || '{}') }; } catch (e) { return { ...DEF }; } })();
   const saveCfg = () => { try { localStorage.setItem('coronas-audio', JSON.stringify(cfg)); } catch (e) { } };
   function init() {
@@ -5864,7 +5864,8 @@ const SND = (() => {
     const t = ac.currentTime;
     master.gain.setTargetAtTime(cfg.mute ? 0 : 1, t, 0.05);
     sfxG.gain.setTargetAtTime(cfg.sfx, t, 0.05);
-    musG.gain.setTargetAtTime(cfg.music * (recOn() ? 0.7 : cfg.style === 'epica' ? 0.9 : 0.32), t, 0.3);
+    musG.gain.setTargetAtTime(cfg.music * (recOn() ? 0.7 : cfg.style === 'epica' ? 0.9 : 0.32) * (vozSrc ? 0.35 : 1), t, 0.3); // la música baja mientras habla el narrador
+    if (vozG) vozG.gain.setTargetAtTime(vozVol(), t, 0.05);
   }
   function env(g, t0, a, peak, dur) { g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + a); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); }
   function tone(f, dur, type = 'sine', vol = 0.3, t0 = 0, slide = 0, dest = sfxG, a = 0.008) {
@@ -6224,8 +6225,26 @@ const SND = (() => {
       chordI += Math.random() < 0.8 ? 1 : 2; nextChord = start + dur * 0.72;
     }
   }
+  // ---------- El narrador de la intro (Riko) en los momentos grandes: musica/voz/<momento>-<idioma>.mp3 ----------
+  // Cada frase se baja recién cuando hace falta. Va por Web Audio para que en iPhone también se pueda ajustar el volumen.
+  let vozG = null, vozSrc = null, vozN = 0;
+  const vozVol = () => cfg.voz ? Math.min(1, Math.max(cfg.sfx, cfg.music) * 1.6) : 0; // no tiene control propio: acompaña al más alto de los otros dos
+  const vozStop = () => { vozN++; if (vozSrc) { const s = vozSrc; vozSrc = null; s.onended = null; try { s.stop(); } catch (e) { } apply(); } };
+  async function say(k) {
+    vozStop();
+    if (!ac || cfg.mute || document.hidden || !vozVol()) return;
+    const n = vozN;
+    try {
+      const r = await fetch(`musica/voz/${k}-${LANG}.mp3`); if (!r.ok) return;
+      const data = await r.arrayBuffer(), buf = await new Promise((ok, no) => ac.decodeAudioData(data, ok, no));
+      if (n !== vozN || document.hidden) return; // mientras bajaba empezó otra frase, o se fue de la pestaña
+      if (!vozG) { vozG = ac.createGain(); vozG.gain.value = vozVol(); vozG.connect(master); }
+      const s = ac.createBufferSource(); s.buffer = buf; s.connect(vozG); s.onended = () => { if (vozSrc === s) { vozSrc = null; apply(); } };
+      vozSrc = s; apply(); s.start(ac.currentTime + 0.6); // deja sonar primero el aviso y que baje la música
+    } catch (e) { } // sin conexión: el momento se cuenta igual en pantalla
+  }
   ['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, init, { passive: true }));
-  return { play, cfg, setMood, theme(k) { if (THEMES[k]) { themeK = k; secI = 0; barN = 0; nextBar = 0; } }, get real() { return sbReady; }, get mood() { return mood; }, get track() { return recOn() ? (rK ? REC[rK] : '') : cfg.style === 'epica' ? THEMES[themeK].n : ''; }, set(k, v) { cfg[k] = v; saveCfg(); apply(); if (k !== 'mute' && !cfg.mute) play('click'); } };
+  return { play, say, cfg, setMood, theme(k) { if (THEMES[k]) { themeK = k; secI = 0; barN = 0; nextBar = 0; } }, get real() { return sbReady; }, get mood() { return mood; }, get track() { return recOn() ? (rK ? REC[rK] : '') : cfg.style === 'epica' ? THEMES[themeK].n : ''; }, set(k, v) { cfg[k] = v; saveCfg(); apply(); if (k !== 'mute' && !cfg.mute) play('click'); } };
 })();
 
 // ---------- Vista del mapa: clásica o política ----------
@@ -6316,6 +6335,7 @@ function optsHtml(menu) {
   const c = SND.cfg, o = (state && state.opt) || {};
   const sl = (k, l) => `<label class="optrow"><span>${l}</span><input type="range" min="0" max="100" step="5" value="${Math.round(c[k] * 100)}" data-snd="${k}"><b>${Math.round(c[k] * 100)} %</b></label>`;
   return `${langPicker('cfglang')}${_t("<div id=\"profBox\"><p class=\"hint\">Cargando perfil…</p></div>\n  <h4>Sonido</h4>\n  ")}${sl('sfx', _t('Efectos'))}${sl('music', _t('Música de fondo'))}
+  <label class="optrow chk"><input type="checkbox" data-snd="voz" ${c.voz ? 'checked' : ''}><span>${_t('Voz del narrador en los grandes momentos')}</span></label>
   <div class="segbtn"><button class="ghost small${c.style === 'epica' ? ' on' : ''}${_t("\" data-mstyle=\"epica\">Música épica</button><button class=\"ghost small")}${c.style !== 'epica' ? ' on' : ''}${_t("\" data-mstyle=\"ambiental\">Música ambiental</button></div>")}
   <p class="hint">${_t('La épica cambia según el momento y en guerra suena más intensa. La ambiental es música clásica para jugar tranquilo.')}${SND.track ? `${_t(" Sonando ahora: <b>")}${esc(SND.track)}</b>.` : ''}</p>
   <p class="hint">${_t('Música épica de')} <a href="https://www.scottbuckley.com.au" target="_blank" rel="noopener">Scott Buckley</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>): Into The Wilds, Song Of The Forge, Fate and Fortune, Memories Of Stone, The Summoning. ${_t('Música ambiental: Tchaikovsky, Brahms, Grieg y Beethoven, grabaciones de Musopen de dominio público.')}</p>
@@ -6358,7 +6378,7 @@ setInterval(() => {
 }, 2000);
 document.addEventListener('input', e => {
   const t = e.target; if (!t.dataset || !t.dataset.snd) return;
-  if (t.dataset.snd === 'mute') SND.set('mute', t.checked);
+  if (t.type === 'checkbox') SND.set(t.dataset.snd, t.checked);
   else { const v = +t.value / 100; SND.set(t.dataset.snd, v); const b = t.parentElement.querySelector('b'); if (b) b.textContent = Math.round(v * 100) + ' %'; }
 });
 window.addEventListener('keydown', e => {
@@ -10658,7 +10678,7 @@ function umbNotice() {
     if (b.dataset.um === 'go') { selProv = cap.id; selArmy = -1; centerOn(cap.x, cap.y); tintDirty = true; renderPanel(); }
     renderBar();
   }));
-  SND.play('turn');
+  SND.play('turn'); SND.say('umbral');
 }
 // ciudad tomada por hambre (Emiliano 2026-12-23): el texto tiene que pesar. {c} ciudad, {n} habitantes que tenía
 const HUN_TXT = [
@@ -12682,7 +12702,7 @@ function frameBody(now) {
   APOS = null;
   const dt = Math.min(0.25, (now - last) / 1000); last = now;
   simTick(dt, true);
-  if (playing && state.over && !endShown) { endShown = true; showEnd(); }
+  if (playing && state.over && !endShown) { endShown = true; showEnd(); SND.say(state.over.win ? 'victoria' : 'derrota'); }
   if (!state.over) endShown = false;
   fogAcc += dt; if (fogAcc > 0.4 && playing) { fogAcc = 0; updateFog(); }
   updateDisp(dt);

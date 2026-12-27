@@ -2067,6 +2067,7 @@ window.I18N_DICT = {
 "<div id=\"profBox\"><p class=\"hint\">Cargando perfil…</p></div>\n  <h4>Sonido</h4>\n  ": ["<div id=\"profBox\"><p class=\"hint\">Loading profile…</p></div>\n  <h4>Sound</h4>\n  ", "<div id=\"profBox\"><p class=\"hint\">Carregando perfil…</p></div>\n  <h4>Som</h4>\n  "],
 "Efectos": ["Effects", "Efeitos"],
 "Música de fondo": ["Background music", "Música de fundo"],
+"Voz del narrador en los grandes momentos": ["Narrator voice at the big moments", "Voz do narrador nos grandes momentos"],
 "\" data-mstyle=\"epica\">Música épica</button><button class=\"ghost small": ["\" data-mstyle=\"epica\">Epic music</button><button class=\"ghost small", "\" data-mstyle=\"epica\">Música épica</button><button class=\"ghost small"],
 "\" data-mstyle=\"ambiental\">Música ambiental</button></div>": ["\" data-mstyle=\"ambiental\">Ambient music</button></div>", "\" data-mstyle=\"ambiental\">Música ambiente</button></div>"],
 "La épica cambia según el momento y en guerra suena más intensa. La ambiental es música clásica para jugar tranquilo.": ["Epic music changes with the moment and gets more intense at war. Ambient music is classical music for relaxed play.", "A épica muda conforme o momento e fica mais intensa na guerra. A ambiente é música clássica para jogar com calma."],
