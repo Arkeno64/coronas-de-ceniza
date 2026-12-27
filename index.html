@@ -6435,13 +6435,17 @@ function softGpu() {
     return /swiftshader|llvmpipe|software|basic render/i.test(n);
   } catch (e) { return false; }
 }
-// gap: lo que tardó de verdad el cuadro; want: lo que se le pedía. Hacen falta 4 s de cuadros muy lentos casi seguidos
-let softSeen = null;
+// gap: lo que tardó de verdad el cuadro; want: lo que se le pedía. Hacen falta 4 s de cuadros muy lentos casi seguidos.
+// Al abrir una partida no se cuenta hasta que el fondo del mapa termina de pintarse (20 s como mucho): ese trabajo frena un momento a cualquier equipo,
+// y en la compu de Emiliano dejaba el mapa en liviano sin motivo. Y un cuadro suelto suma medio segundo como mucho: hacen falta al menos ocho.
+let softSeen = null, slowAt = 0, slowOn = false;
 function slowWatch(gap, want) {
-  if (LIGHT || V3D.on || !playing || menuCovers()) { slowT = 0; return; }
+  if (LIGHT || V3D.on || !playing || menuCovers()) { slowT = 0; slowAt = 0; return; }
   if (softSeen === null) { softSeen = softGpu(); if (softSeen) { lightOn('soft'); return; } }
+  const now = performance.now(); if (!slowAt) { slowAt = now; slowOn = false; return; }
+  if (!slowOn) { slowOn = now - slowAt > 20000 || (now - slowAt > 2000 && !BASE.left); return; }
   if (want > 50 || gap > 3000) return; // en pausa se dibuja poco a propósito; un salto largo es la pestaña oculta o la Mac dormida
-  slowT = gap > 110 ? slowT + gap : Math.max(0, slowT - gap * 2);
+  slowT = gap > 110 ? slowT + Math.min(gap, 500) : Math.max(0, slowT - gap * 2);
   if (slowT > 4000) lightOn('lento');
 }
 let viewW = 800, viewH = 560, zMin = 0.8;
