@@ -4,10 +4,10 @@
 const { app, BrowserWindow, protocol, net, shell, ipcMain, Menu } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
+const { pathToFileURL } = require('node:url');
 
 const HOST = 'valdmora.com';
 const WEB = path.join(__dirname, 'web');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.css': 'text/css' };
 
 // --- Steam (opcional) -------------------------------------------------------
 // Se activa cuando hay un App ID: la variable SteamAppId (Steam la pone al lanzar el juego), steam_appid.txt junto al ejecutable
@@ -31,24 +31,37 @@ function initSteam() {
     console.log('Steam listo para', steam.localplayer.getName());
   } catch (e) { console.warn('Steam no disponible:', e.message); steam = null; }
 }
+// --- rendimiento -----------------------------------------------------------
+// En compus con dos placas (notebooks con gráfica dedicada) pedir la dedicada, usar la GPU aunque el
+// driver esté en la lista negra de Chromium y rasterizar el canvas en la GPU.
+app.commandLine.appendSwitch('force_high_performance_gpu');
+app.commandLine.appendSwitch('ignore-gpu-blocklist');
+app.commandLine.appendSwitch('enable-gpu-rasterization');
+app.commandLine.appendSwitch('enable-zero-copy');
+// sin la marca "Electron" en el agente: Google no deja iniciar sesión desde apps que la llevan
+app.userAgentFallback = app.userAgentFallback.replace(/\s?(Electron|valdmora)\/\S+/gi, '');
+
 // Steam necesita sus ajustes antes de que arranque Electron
 initSteam();
 // En Linux, dentro del runtime de Steam, el sandbox de Chromium no puede usar setuid: se desactiva solo ahí
 if (process.platform === 'linux' && (steam || process.env.SteamAppId)) app.commandLine.appendSwitch('no-sandbox');
 
+ipcMain.handle('app:gpu', () => ({ status: app.getGPUFeatureStatus(), ua: app.userAgentFallback }));
 ipcMain.handle('steam:info', () => steam ? { ok: true, name: steam.localplayer.getName(), lang: steam.apps.currentGameLanguage() } : { ok: false });
 ipcMain.handle('steam:achievement', (_e, name) => { try { return !!steam && steam.achievement.activate(String(name)); } catch { return false; } });
 ipcMain.handle('steam:clearAchievement', (_e, name) => { try { return !!steam && steam.achievement.clear(String(name)); } catch { return false; } });
 
 // --- servir el juego -------------------------------------------------------
+// Archivos locales con su tipo y con rangos (la música mp3 los usa); lo que no está en la app
+// (páginas de privacidad, términos…) se abre en el navegador, y lo demás vuelve al juego.
+const WEB_PAGES = /^\/(privacy|terms|refunds|pricing|game|juego|jogo|portales)(\/|$|\.html)/;
 function serveLocal(req) {
   const u = new URL(req.url);
-  let rel = decodeURIComponent(u.pathname).replace(/^\/+/, '') || 'index.html';
+  const rel = decodeURIComponent(u.pathname).replace(/^\/+/, '') || 'index.html';
   const file = path.normalize(path.join(WEB, rel));
-  if (!file.startsWith(WEB) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
-    return new Response(fs.readFileSync(path.join(WEB, 'index.html')), { headers: { 'content-type': TYPES['.html'] } });
-  }
-  return new Response(fs.readFileSync(file), { headers: { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' } });
+  if (file.startsWith(WEB) && fs.existsSync(file) && fs.statSync(file).isFile()) return net.fetch(pathToFileURL(file).toString(), { headers: req.headers });
+  if (req.method === 'GET' && WEB_PAGES.test(u.pathname)) { shell.openExternal(req.url); return new Response(null, { status: 204 }); }
+  return net.fetch(pathToFileURL(path.join(WEB, 'index.html')).toString());
 }
 
 function createWindow() {

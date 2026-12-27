@@ -5,4 +5,4 @@ contextBridge.exposeInMainWorld('valdmoraSteam', {
   achievement: name => ipcRenderer.invoke('steam:achievement', name),
   clearAchievement: name => ipcRenderer.invoke('steam:clearAchievement', name),
 });
-contextBridge.exposeInMainWorld('valdmoraDesktop', { platform: process.platform });
+contextBridge.exposeInMainWorld('valdmoraDesktop', { platform: process.platform, gpu: () => ipcRenderer.invoke('app:gpu') });
