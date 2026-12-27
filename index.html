@@ -11825,6 +11825,7 @@ function freshSeed(reef) {
   return reef ? reefSeed(newSeed()) : newSeed();
 }
 function rebuildWorld(seed, then) {
+  try { if (V3D.on) v3dSet(false); } catch (e) { } // cada partida nueva o cargada abre en 2D (Emiliano 2026-12-25)
   const t0 = performance.now(), end = pre => { WJ.used = true; resize(); tintDirty = true; document.getElementById('loading').hidden = true; then && then(); if (window.METR) METR.ev('mundo', { ms: Math.round(performance.now() - t0), pre }); };
   if (worldIs(seed) && !WJ.used) { end(1); return; } // ya estaba hecho: se entra sin pantalla de carga
   genShow();
@@ -12080,7 +12081,7 @@ function add3dBtns() {
   mk('v3dBtn', _t('Ver en 3D'), _t('Tu partida en el mapa 3D (prueba)'), () => {
     if (playing && state && !NET && !state.over) save();
     if (!load()) { alert(_t('Primero empezá o continuá una partida: el mapa 3D muestra tu partida guardada en este navegador.')); return; }
-    window.open('/ver3d/?partida', '_blank');
+    window.open('ver3d/?partida', '_blank');
   });
   add3dToggle();
   if (O.admin) mk('acc3dBtn', 'Acceso 3D', 'Quién puede ver el mapa 3D', () => show3dAccess());
@@ -12095,6 +12096,13 @@ const v3dWin = () => { try { return V3D.fr && V3D.fr.contentWindow && V3D.fr.con
 const armyById = id => id == null ? null : state.armies.find(a => a.id === id) || null;
 // lo que el 3D lee de la partida (state y la selección son «let»: no están en window)
 window.V3DAPI = { get state() { return state; }, get selArmy() { return selArmy; }, get selProv() { return selProv; }, get selGroup() { return selGroup; }, F, dpos: a => dpos(a), seeArmy: a => !inGar(a) && seeArmy(a),
+  seeGar: a => inGar(a) && seeArmy(a),
+  fight: a => !!a && (!!a.meet || (a.at !== null && armiesHere(a.at).some(b => hostile(a.f, b.f)))),   // en 3D: pulso rojo y espadas, como en 2D
+  batAt: p => !!p.battle && state.time - p.battle < 0.3 && canSee(p.id),   // guarnecidos: en 3D se ven como un escudo con torre sobre la ciudad
+  sgBars: p => { if (p.sea || !canSee(p.id)) return null; const o = {};   // asedio en 3D: las mismas barras que en 2D (avance del asedio, muralla, víveres)
+    if (p.siege) { o.sg = 1 - p.siege.left / p.siege.total; o.sgc = p.siege.f === 'umbral' ? '#c0392b' : rgb(p.siege.f); o.f = p.siege.f; }
+    if (p.hg || (p.wallDmg > 0 && !p.breach && walledUp(p))) { if (wallMax(p)) o.wall = wallHp(p) / wallMax(p); if (p.hg) { const fm = foodMax(p), fo = foodOf(p); o.f = o.f || p.hg.f; if (fo > 0) o.food = fo / fm; else o.starve = 1 - p.hg.st / starveT(); } }
+    return Object.keys(o).length ? o : null; },
   click3d: (wx, wy, aid, shift) => window.click3d(wx, wy, aid, shift), rclick3d: (wx, wy, aid, shift) => window.rclick3d(wx, wy, aid, shift) };
 window.click3d = (wx, wy, aid, shift) => { clickAt(wx, wy, armyById(aid), shift); lastInput = performance.now(); };
 window.rclick3d = (wx, wy, aid, shift) => { orderAt(wx, wy, armyById(aid), shift); lastInput = performance.now(); };
@@ -12103,13 +12111,14 @@ function v3dSet(on) {
   V3D.on = !!on; document.body.classList.toggle('v3d', V3D.on); const b = document.getElementById('z3d'); if (b) b.classList.toggle('on', V3D.on);
   if (!V3D.on) { if (V3D.fr) V3D.fr.hidden = true; needFrame = true; return; }
   if (V3D.fr && V3D.seed !== state.seed) { V3D.fr.remove(); V3D.fr = null; }
-  if (!V3D.fr) { const f = document.createElement('iframe'); f.id = 'v3dFr'; f.title = _t('Mapa 3D'); f.src = '/ver3d/?embed'; V3D.seed = state.seed; V3D.fr = f; cv.after(f);
+  if (!V3D.fr) { const f = document.createElement('iframe'); f.id = 'v3dFr'; f.title = _t('Mapa 3D'); f.src = 'ver3d/?embed'; V3D.seed = state.seed; V3D.fr = f; cv.after(f);
     f.addEventListener('load', () => { const t = setInterval(() => { const w = v3dWin(); if (!w || !w.document.getElementById('wait').hidden) return; clearInterval(t); const a = armyById(selArmy), p = a ? null : P(selProv >= 0 ? selProv : (state.provs.find(q => q.capital && q.owner === state.player) || {}).id); if (a) { const [x, y] = dpos(a); w.MAP3D.focus(x, y, 20); } else if (p) w.MAP3D.focus(p.x, p.y, 34); }, 300); }); }
   V3D.fr.hidden = false; toast(_t('Vista 3D: arrastrá para mover, clic derecho o Alt + arrastrar para girar, la rueda acerca. Clic derecho con un ejército elegido: marchar.'), 'me', false, 9000);
 }
 function add3dToggle() {
   const g = document.querySelector('.zoomgrp'); if (!g) return; let b = document.getElementById('z3d');
-  if (!PLAY3D() || NET || CAMPW) { if (b) b.hidden = true; if (V3D.on) v3dSet(false); return; }
+  if (!PLAY3D() || NET) { if (b) b.hidden = true; if (V3D.on) v3dSet(false); return; }   // también en la campaña: el 3D carga su mapa (campana/mundo.js)
+  if (b) b.hidden = false;
   if (!b) { b = document.createElement('button'); b.id = 'z3d'; b.title = _t('Jugar en 3D (prueba)'); b.setAttribute('aria-label', _t('Jugar en 3D')); b.textContent = '3D'; g.appendChild(b); b.addEventListener('click', () => { SND.play('click'); v3dSet(!V3D.on); }); }
   b.hidden = false;
 }
@@ -12676,7 +12685,7 @@ function showEnd() {
   { const eb = ov.querySelector('#escAgain'); if (eb) eb.addEventListener('click', () => { SND.play('click'); playing = false; state.speed = 0; showStart(); quickGame(); }); } // el menú tapa el mapa mientras se genera el nuevo
   if (window.ONLINE) { if (!again) window.ONLINE.onEnd(state, ov); else if (window.ONLINE.dropCloud) window.ONLINE.dropCloud(state.gid); } // el resultado se anota una sola vez por partida
 }
-function renderAll() { if (!state) return; syncPueblos(); renderBar(); renderPanel(); renderLog(); }
+function renderAll() { if (!state) return; syncPueblos(); renderBar(); renderPanel(); renderLog(); try { add3dToggle(); } catch (e) { } } // el botón 3D se repasa en cada partida (antes solo al iniciar sesión, por eso aparecía en unas y en otras no)
 
 let last = performance.now(), acc = 0, uiAcc = 0, saveAcc = 0, miniAcc = 0, endShown = false;
 let frameErr = 0, lastFrame = 0, lastInput = 0, sinJuego = true;

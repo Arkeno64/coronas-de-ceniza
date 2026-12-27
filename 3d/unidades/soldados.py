@@ -89,7 +89,8 @@ class Fig:
         ob = bpy.context.view_layer.objects.active; ob.name = s.name
         bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
         nt = sum(len(p.vertices) - 2 for p in ob.data.polygons)
-        if nt > LOD0 and not BAKE: md = ob.modifiers.new('d', 'DECIMATE'); md.ratio = LOD0 / nt; bpy.ops.object.modifier_apply(modifier='d')
+        lim = LOD0 * (1.7 if MOUNT or s.name.startswith('centauro') else 1)   # el caballo necesita más caras para no verse facetado
+        if nt > lim and not BAKE: md = ob.modifiers.new('d', 'DECIMATE'); md.ratio = lim / nt; bpy.ops.object.modifier_apply(modifier='d')
         # UV por proyección de caja (las caras con UV propio, escudo, se respetan si ya tienen)
         b = bmesh.new(); b.from_mesh(ob.data); uvl = b.loops.layers.uv.active or b.loops.layers.uv.new('UVMap')
         for f in b.faces:
@@ -699,28 +700,13 @@ def build(f, u='lan'):
         coat = mat('Pelaje', (150, 92, 54), 0, 0.7, TX + 'cuero.jpg'); casco = mat('Casco', (46, 36, 30), 0, 0.6); crin = mat('Crin', (52, 36, 26), 0, 0.85, TX + 'pelo.jpg')
         cuC = mat('CueroCentauro', (120, 80, 48), 0, 0.75, TX + 'cuero.jpg'); rojo = mat('PinturaGuerra', (170, 44, 34), 0, 0.7)
         P0 = J[0]; x0, y0, z0 = P0.x, P0.y, P0.z
-        F.sphere(Vector((x0, y0 + 0.06, z0 - 0.2)), (0.25, 0.3, 0.34), coat, 16, 12)                                   # pecho del caballo (donde nace el torso)
-        F.sphere(Vector((x0, y0 + 0.55, z0 - 0.3)), (0.27, 0.6, 0.29), coat, 18, 12)                                   # barril
-        F.sphere(Vector((x0, y0 + 0.98, z0 - 0.24)), (0.27, 0.3, 0.3), coat, 16, 10)                                   # ancas
-        for sx in (-1, 1):
-            hx = x0 + sx * 0.14
-            # (punto, radio): codo/antebrazo/rodilla/caña/menudillo/cuartilla en la mano; babilla/pierna/corvejón/caña en la pata
-            fl = [((hx, y0 + 0.04, z0 - 0.3), 0.13), ((hx, y0 - 0.02, z0 - 0.62), 0.085), ((hx, y0 - 0.0, 0.42), 0.05), ((hx, y0 + 0.0, 0.2), 0.042), ((hx, y0 - 0.05, 0.1), 0.05)]
-            hl = [((hx + sx * 0.03, y0 + 0.92, z0 - 0.26), 0.16), ((hx, y0 + 0.86, z0 - 0.5), 0.12), ((hx, y0 + 1.08, 0.46), 0.055), ((hx, y0 + 1.04, 0.2), 0.042), ((hx, y0 + 0.99, 0.1), 0.05)]
-            for pts in (fl, hl):
-                for k in range(len(pts) - 1):
-                    (p0, r0), (p1, r1) = pts[k], pts[k + 1]; F.cyl(Vector(p0), Vector(p1), r0, r1, coat, 12)
-                    F.sphere(Vector(p1), (r1 * 1.1, r1 * 1.15, r1 * 1.1), coat, 10, 6)
-                p3 = Vector(pts[-1][0]); F.cyl(Vector((p3.x, p3.y - 0.01, 0.07)), Vector((p3.x, p3.y, 0.14)), 0.066, 0.052, casco, 12)   # casco
-        tl = [Vector((x0, y0 + 1.24, z0 - 0.14))]; [tl.append(tl[-1] + Vector((0.01 * k, 0.06 - 0.012 * k, -0.13))) for k in range(5)]   # cola
-        for k in range(5): F.cyl(tl[k], tl[k + 1], 0.06 - 0.008 * k, 0.05 - 0.008 * k, crin, 8)
+        hs = (z0 + 0.06) / 1.5; montura.horse(F, x0, y0 + 0.02 + 0.6 * hs, hs, coat, crin, casco, cuC, None, None, centaur=True)   # cuerpo de caballo continuo (montura.py), el torso nace del pecho
         layer(F, TOR, 0.01, cuC, keep=lambda p: abs((p.x - x0) + (p.z - J[2].z) * 0.8) < 0.035, thick=0.008)          # correa cruzada
         layer(F, ('upper',), 0.004, rojo, keep=lambda p: (p.z * 30) % 1 < 0.35, thick=0.002)                           # pintura en los brazos
         layer(F, ('fore',), 0.016, cuC, zmin=J[5].z - 0.25); layer(F, TOR, 0.006, rojo, keep=lambda p: p.y < J['cy'] + 0.03 and abs(p.z - J[2].z - 0.04) < 0.018 and abs(p.x - x0) > 0.05, thick=0.003)
         layer(F, ('head',), 0.012, crin, zmin=c.z - r * 0.1, keep=lambda p: p.y > c.y - r * 0.1 or p.z > c.z + r * 0.5, thick=0.01)
         F.cyl(c + Vector((0, r * 1.0, r * 0.1)), c + Vector((0, r * 1.25, -r * 1.2)), r * 0.2, r * 0.08, crin, 8)                   # coleta
         beard(F, J, mat('BarbaCentauro', (58, 40, 28), 0, 0.85, TX + 'pelo.jpg'), 0, -1.15, None)
-        F.cyl(Vector((x0 - 0.27, y0 + 0.35, z0 - 0.2)), Vector((x0 + 0.27, y0 + 0.35, z0 - 0.2)), 0.04, 0.04, cuC, 10)               # cincha
         spear(F, J, madera, acero(), 2.4); shield(F, J, 'redondo', esc('centauro'), cuC, madera, 0.95)
     arma(F, J, f); fists(F, J)
     return F.done()

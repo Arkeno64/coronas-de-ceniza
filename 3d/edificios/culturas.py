@@ -47,15 +47,45 @@ def tree(b, x, y, h, r, seed):
 
 # ================= THALYR (elfos): mármol blanco y oro, torres esbeltas con techos en gota, arcos, árboles =================
 def tha_palacio():
-    b = B(); b.add(prism((0, 0, -0.05), (0, 0, 0.25), 2.3, 16), 'marmol'); b.add(prism((0, 0, 0.2), (0, 0, 0.3), 2.0, 16), 'losas')
-    tower(b, 0, 0, 0.62, 5.2, roofh=3.2)
-    b.add(prism((0, 0, 3.0), (0, 0, 3.12), 0.95, 12), 'orom'); b.add(prism((0, 0, 3.12), (0, 0, 3.2), 0.9, 12), 'marmol')     # balcón
-    for x, y, a in ring(4, 1.55, 0.78):
-        tower(b, x, y, 0.36, 3.1, roofh=1.9)
-        b.add(box(((x) / 2, (y) / 2, 2.3), (0.08 + abs(x) * 0.6, 0.08 + abs(y) * 0.6, 0.08), bev=0.2) if False else prism((x * 0.25, y * 0.25, 2.3), (x * 0.82, y * 0.82, 2.5), 0.07, 4, bev=0), 'marmol')   # puentes
-    for x, y, a in ring(8, 1.15, 0.39): b.add(box((x, y, 0.75), (0.22, 0.22, 1.0), rot=a, bev=0.15), 'marmol'); ogee(b, (x, y, 1.25), 0.18, 0.5, 'teja', 6, 4, 0.1, None)
-    tree(b, -1.9, 1.3, 3.2, 1.5, 3)
-    for i in range(8): x, y, a = ring(8, 2.15, 0.2)[i]; b.add(prism((x, y, 0.25), (x, y, 0.55), 0.05, 6), 'orom'); b.add(blob((x, y, 0.6), 0.07, i, 1, 1), 'cristal')
+    """palacio élfico: terraza escalonada, claustro de columnas, torre mayor con dos balcones, cuatro torres unidas por pasarelas, portal en gota, estanque y jardines"""
+    b = B()
+    b.add(prism((0, 0, -0.05), (0, 0, 0.2), 2.45, 24), 'marmol'); b.add(prism((0, 0, 0.18), (0, 0, 0.24), 2.5, 24), 'orom')
+    b.add(prism((0, 0.15, 0.2), (0, 0.15, 0.42), 1.95, 24), 'marmol'); b.add(prism((0, 0.15, 0.42), (0, 0.15, 0.47), 1.9, 24), 'losas')
+    for k in range(4): b.add(box((0, -2.05 - k * 0.14 + 0.42, 0.06 + k * 0.1), (1.0 - k * 0.08, 0.16, 0.12), bev=0.1), 'marmol')   # escalinata
+    for sx in (-1, 1): b.add(prism((sx * 0.62, -1.75, 0.2), (sx * 0.62, -1.75, 0.62), 0.06, 8), 'marmol'); b.add(blob((sx * 0.62, -1.75, 0.68), 0.07, 3 + sx, 1, 1), 'cristal')
+    # claustro: anillo de columnas con arquitrabe dorado alrededor de la torre mayor
+    for x, y, a in ring(14, 1.05, 0.0):
+        column(b, x, y + 0.15, 0.47, 0.95, 0.045)
+    b.add(prism((0, 0.15, 1.42), (0, 0.15, 1.52), 1.16, 28, r2=1.16), 'orom'); b.add(prism((0, 0.15, 1.52), (0, 0.15, 1.6), 1.1, 28), 'marmol')
+    ogee(b, (0, 0.15, 1.6), 1.12, 0.45, 'teja', 28, 3, 0.05, None)
+    # torre mayor
+    tower(b, 0, 0.15, 0.55, 5.4, roofh=3.3, sides=14)
+    for z in (1.9, 2.75, 3.6):
+        for k in range(5): aa = k * 1.2566 + 0.3; archwin(b, math.cos(aa) * 0.56, 0.15 + math.sin(aa) * 0.56, z, aa + math.pi / 2, 0.1, 0.26)
+    for z, r in ((3.05, 0.95), (4.45, 0.82)):   # balcones con balaustrada
+        b.add(prism((0, 0.15, z), (0, 0.15, z + 0.1), r, 18), 'orom'); b.add(prism((0, 0.15, z + 0.1), (0, 0.15, z + 0.15), r - 0.04, 18), 'marmol')
+        for x, y, a in ring(18, r - 0.05, 0.1): b.add(prism((x, y + 0.15, z + 0.15), (x, y + 0.15, z + 0.34), 0.018, 6, bev=0), 'marmol')
+        b.add(prism((0, 0.15, z + 0.33), (0, 0.15, z + 0.37), r - 0.02, 18, r2=r - 0.02), 'orom')
+    # cuatro torres con pasarelas en arco hacia la mayor
+    for x, y, a in ring(4, 1.75, 0.785):
+        y += 0.15; tower(b, x, y, 0.36, 3.3, roofh=2.0, sides=12)
+        for z in (1.2, 2.1): archwin(b, x + math.cos(a + 3.14) * 0.365, y + math.sin(a + 3.14) * 0.365, z, a + 3.14 + math.pi / 2, 0.08, 0.2)
+        mx, my = x * 0.62, (y - 0.15) * 0.62 + 0.15
+        bm = box((0, 0, 0), (1.2, 0.22, 0.09), bev=0.1); bmesh.ops.transform(bm, matrix=Matrix.Translation((mx, my, 2.55)) @ Matrix.Rotation(a, 4, 'Z'), verts=bm.verts); b.add(bm, 'marmol')
+        for sd in (-1, 1):
+            bm = box((0, sd * 0.1, 0.09), (1.2, 0.025, 0.1), bev=0.1); bmesh.ops.transform(bm, matrix=Matrix.Translation((mx, my, 2.55)) @ Matrix.Rotation(a, 4, 'Z'), verts=bm.verts); b.add(bm, 'orom')
+        bm = box((0, 0, 0), (0.9, 0.12, 0.08), bev=0.1); bmesh.ops.transform(bm, matrix=Matrix.Translation((mx, my, 2.45)) @ Matrix.Rotation(a, 4, 'Z'), verts=bm.verts); b.add(bm, 'orom')   # viga dorada bajo la pasarela
+    # portal en gota al frente
+    for sx in (-1, 1): b.add(box((sx * 0.38, -1.15, 0.95), (0.14, 0.18, 1.0), bev=0.15), 'marmol'); ogee(b, (sx * 0.38, -1.15, 1.45), 0.11, 0.45, 'orom', 6, 3, 0.1, None)
+    b.add(box((0, -1.15, 1.5), (0.9, 0.16, 0.12), bev=0.15), 'orom'); ogee(b, (0, -1.15, 1.56), 0.32, 0.7, 'teja', 8, 4, 0.25)
+    b.add(box((0, -1.2, 0.85), (0.5, 0.06, 0.8), bev=0.1), 'vidrio')
+    # estanque y jardines
+    b.add(prism((0, -2.75, 0.0), (0, -2.75, 0.1), 0.5, 16), 'marmol'); b.add(prism((0, -2.75, 0.06), (0, -2.75, 0.11), 0.43, 16), 'agua')
+    for x, y, a in ring(10, 2.25, 0.3):
+        if y < -1.5: continue
+        b.add(blob((x, y + 0.15, 0.32), 0.17, int(a * 10), 2, 0.7), 'hoja')
+    tree(b, -2.0, 1.5, 3.3, 1.5, 3); tree(b, 2.1, 1.2, 2.6, 1.1, 5)
+    for i, (x, y, a) in enumerate(ring(10, 2.38, 0.2)): b.add(prism((x, y, 0.2), (x, y, 0.5), 0.04, 6), 'orom'); b.add(blob((x, y, 0.55), 0.06, i, 1, 1), 'cristal')
     return done(b, 'c_tha_palacio')
 def tha_templo():
     b = B()
@@ -114,26 +144,70 @@ def tha_casa(kind, seed):
 
 # ================= DURNKIN (enanos): piedra maciza, escalonado, puertas de bronce, fuego de fragua =================
 def dwarf_statue(b, x, y, h, a=0.0):
-    b.add(box((x, y, 0.15), (0.5, 0.5, 0.3), rot=a, bev=0.1), 'sillar2')
-    b.add(prism((x, y, 0.3), (x, y, 0.3 + h * 0.55), 0.22, 6, r2=0.17), 'mampo'); b.add(box((x, y, 0.3 + h * 0.62), (0.26, 0.26, 0.24), rot=a, bev=0.2), 'mampo')
-    b.add(prism((x, y, 0.3 + h * 0.5), (x, y, 0.3 + h * 0.3), 0.15, 6, r2=0.05), 'bronce2')                 # barba
-    b.add(prism((x + 0.25 * math.cos(a), y + 0.25 * math.sin(a), 0.3), (x + 0.25 * math.cos(a), y + 0.25 * math.sin(a), 0.3 + h * 0.75), 0.03, 4), 'bronce')   # martillo
-    b.add(box((x + 0.25 * math.cos(a), y + 0.25 * math.sin(a), 0.3 + h * 0.75), (0.16, 0.1, 0.1), rot=a, bev=0.1), 'bronce')
+    """guardián enano de piedra: peana con runas, cuerpo ancho, casco con cuernos cortos, barba trenzada de bronce, hacha apoyada"""
+    sb = Sub(); s = h / 1.5
+    sb.add(talud((0, 0, 0.18 * s), (0.62 * s, 0.62 * s, 0.36 * s), 1.1, ax='x'), 'sillar2'); sb.add(box((0, 0, 0.37 * s), (0.66 * s, 0.66 * s, 0.04 * s), bev=0.2), 'orom')
+    sb.add(prism((0, 0, 0.39 * s), (0, 0, 0.95 * s), 0.27 * s, 8, r2=0.24 * s), 'mampo')                                       # cuerpo y faldón
+    sb.add(box((0, 0, 1.0 * s), (0.62 * s, 0.34 * s, 0.16 * s), bev=0.3), 'mampo')                                            # hombros
+    for sx in (-1, 1): sb.add(prism((sx * 0.3 * s, 0, 1.0 * s), (sx * 0.34 * s, -0.12 * s, 0.62 * s), 0.08 * s, 6), 'mampo')   # brazos
+    sb.add(box((0, 0, 1.17 * s), (0.26 * s, 0.26 * s, 0.22 * s), bev=0.2), 'mampo')                                            # cabeza
+    sb.add(prism((0, 0, 1.25 * s), (0, 0, 1.38 * s), 0.17 * s, 8, r2=0.08 * s), 'bronce')                                       # yelmo
+    for sx in (-1, 1): sb.add(prism((sx * 0.14 * s, 0, 1.28 * s), (sx * 0.26 * s, 0, 1.42 * s), 0.04 * s, 5, r2=0.01 * s), 'hueso')
+    sb.add(prism((0, -0.14 * s, 1.1 * s), (0, -0.16 * s, 0.7 * s), 0.13 * s, 6, r2=0.03 * s), 'bronce2')                     # barba
+    for sx in (-1, 1): sb.add(prism((sx * 0.07 * s, -0.17 * s, 0.85 * s), (sx * 0.06 * s, -0.17 * s, 0.6 * s), 0.025 * s, 4), 'orom')
+    sb.add(prism((0, -0.3 * s, 0.4 * s), (0, -0.3 * s, 1.15 * s), 0.025 * s, 6), 'madera')                                     # hacha
+    sb.add(box((0.1 * s, -0.3 * s, 1.09 * s), (0.2 * s, 0.03 * s, 0.26 * s), bev=0.2), 'hierro')
+    sb.into(b, x, y, 0, a)
 def runes(b, y, z, w):
     for i in range(int(w / 0.18)): b.add(box((-w / 2 + 0.09 + i * 0.18, y, z), (0.07, 0.02, 0.1 if i % 2 else 0.06), bev=0), 'orom')
+def banda_runas(b, w, y, z, h=0.18):
+    """friso de sillar oscuro con runas de oro"""
+    b.add(box((0, y, z), (w, 0.06, h), bev=0.1), 'sillar2')
+    for i in range(int(w / 0.16)):
+        x = -w / 2 + 0.08 + i * 0.16; k = i % 3
+        b.add(box((x, y - 0.035, z), (0.02, 0.01, h * 0.6), bev=0), 'orom')
+        if k: b.add(box((x + 0.03 * (1 if k == 1 else -1), y - 0.035, z + h * 0.12 * (1 if k == 1 else -1)), (0.06, 0.01, 0.02), rot=0, bev=0), 'orom')
+def brasero(b, x, y, z, r=0.16):
+    b.add(prism((x, y, z), (x, y, z + r * 1.2), r * 0.35, 6, r2=r * 0.25), 'bronce2'); b.add(prism((x, y, z + r * 1.2), (x, y, z + r * 1.7), r * 0.6, 8, r2=r), 'bronce')
+    b.add(prism((x, y, z + r * 1.6), (x, y, z + r * 2.3), r * 0.75, 6, r2=0.02), 'fuego')
+def portal_enano(b, y, w, h, z0=0.0):
+    """gran puerta enana: marco de dinteles escalonados (sin arco), hojas de bronce con remaches y bandas de runas"""
+    for k in range(3):
+        b.add(box((0, y - 0.05 * k, z0 + h + 0.12 + k * 0.14), (w + 0.5 - k * 0.12 + 0.0, 0.2, 0.16), bev=0.12), 'sillar2')
+        for sx in (-1, 1): b.add(talud((sx * (w / 2 + 0.16 + 0.06 * k), y - 0.05 * k, z0 + h / 2), (0.24, 0.2, h + 0.1), 1.06, ax='x'), 'sillar2')
+    b.add(box((0, y + 0.05, z0 + h / 2), (w, 0.04, h), bev=0), 'oscuro')
+    for sx in (-1, 1):
+        b.add(box((sx * w / 4, y - 0.02, z0 + h / 2), (w / 2 - 0.02, 0.06, h - 0.02), bev=0.05), 'bronce')
+        for z in (0.2, 0.5, 0.8): b.add(box((sx * w / 4, y - 0.055, z0 + h * z), (w / 2 - 0.1, 0.012, 0.05), bev=0), 'bronce2')
+        for zz in range(4):
+            for xx in (-1, 1): b.add(box((sx * w / 4 + xx * (w / 4 - 0.08), y - 0.06, z0 + h * (0.12 + zz * 0.25)), (0.04, 0.02, 0.04), bev=0.3), 'orom')
+    b.add(prism((0, y - 0.06, z0 + h * 0.55), (0, y - 0.09, z0 + h * 0.55), 0.12, 8, bev=0), 'orom')
+    banda_runas(b, w + 0.4, y - 0.12, z0 + h + 0.58, 0.16)
+# ================= DURNKIN: salón tallado en la montaña: roca detrás, fachada en talud con contrafuertes, gran puerta, guardianes, terrazas escalonadas con braseros =================
 def dur_palacio():
-    b = B()
-    for i, (s, h) in enumerate(((4.4, 1.6), (3.5, 1.4), (2.5, 1.3), (1.5, 1.2))):
-        z = sum(hh for _, hh in ((4.4, 1.6), (3.5, 1.4), (2.5, 1.3), (1.5, 1.2))[:i])
-        b.add(box((0, 0, z + h / 2), (s, s, h), bev=0.04), 'mampo'); b.add(box((0, 0, z + h), (s + 0.15, s + 0.15, 0.12), bev=0.15), 'sillar2')
-        for sx in (-1, 1):
-            for sy in (-1, 1): b.add(box((sx * (s / 2 - 0.12), sy * (s / 2 - 0.12), z + h / 2), (0.34, 0.34, h + 0.05), bev=0.08), 'sillar2')
-        runes(b, -s / 2 - 0.02, z + h - 0.2, s * 0.7)
-    b.add(box((0, -2.2, 0.9), (1.4, 0.3, 1.8), bev=0.05), 'sillar2'); b.add(box((0, -2.33, 0.75), (0.95, 0.06, 1.45), bev=0.05), 'bronce')   # gran puerta
-    b.add(box((0, -2.37, 0.75), (0.04, 0.03, 1.4), bev=0), 'bronce2'); b.add(prism((0, -2.37, 1.48), (0, -2.37, 1.5), 0.47, 8, bev=0), 'bronce2')
-    for sx in (-1, 1): dwarf_statue(b, sx * 1.25, -2.6, 1.5, math.pi / 2)
-    for sx in (-1, 1): b.add(box((sx * 0.5, 0.4, 6.0), (0.45, 0.45, 1.3), bev=0.1), 'mampo'); b.add(box((sx * 0.5, 0.4, 6.68), (0.3, 0.3, 0.06), bev=0), 'fuego')   # chimeneas con fuego
-    b.add(box((0, 0, 5.9), (0.9, 0.9, 0.2), bev=0.1), 'bronce')
+    b = B(); W = 4.4
+    rr = random.Random(47)
+    for k in range(22):   # la montaña donde se talla: peñas apiladas en gradas, más altas atrás
+        t = k / 21; x = rr.uniform(-2.6, 2.6) * (1 - 0.35 * t); y = 0.9 + t * 1.4 + rr.uniform(-0.2, 0.2); z = t * 3.2 + rr.uniform(-0.2, 0.3)
+        r = rr.uniform(0.55, 0.95) * (1.15 - 0.3 * t); b.add(blob((x, y, z), r, 40 + k, 2, rr.uniform(0.75, 1.05)), 'rocad' if k % 3 else 'rocam')
+    b.add(talud((0, -0.4, 0.15), (W + 0.6, 2.6, 0.3), 1.04), 'sillar2')                                         # escalón de base
+    for k in range(4): b.add(box((0, -1.9 - k * 0.16, 0.24 - k * 0.07), (1.8 + k * 0.2, 0.16, 0.12), bev=0.1), 'sillar2')   # escalinata
+    b.add(talud((0, -0.4, 1.3), (W, 2.0, 2.2), 1.12), 'mampo')                                                  # fachada en talud
+    for x in (-2.0, -1.0, 1.0, 2.0):
+        b.add(talud((x, -1.36, 1.25), (0.36, 0.26, 2.5), 1.35), 'sillar2'); b.add(prism((x, -1.36, 2.5), (x, -1.36, 2.72), 0.2, 4, r2=0.04, bev=0), 'sillar2')   # contrafuertes con remate en punta
+    portal_enano(b, -1.42, 1.0, 1.4, 0.3)
+    for sx in (-1, 1): dwarf_statue(b, sx * 1.5, -1.75, 1.7, 0.0)
+    b.add(box((0, -0.4, 2.45), (W + 0.12, 2.1, 0.1), bev=0.15), 'sillar2')
+    for i in range(int(W / 0.4)):
+        x = -W / 2 + 0.2 + i * 0.4; b.add(box((x, -1.42, 2.62), (0.22, 0.18, 0.24), bev=0.08), 'sillar2'); b.add(prism((x, -1.42, 2.74), (x, -1.42, 2.86), 0.13, 4, r2=0.02, bev=0), 'sillar2')
+    # segunda terraza y gran salón superior
+    b.add(talud((0, 0.1, 3.1), (3.2, 1.8, 1.3), 1.1), 'mampo'); b.add(box((0, 0.1, 3.78), (3.3, 1.9, 0.08), bev=0.15), 'sillar2')
+    banda_runas(b, 2.4, -0.84, 3.2, 0.2)
+    for x in (-0.9, 0, 0.9): b.add(box((x, -0.83, 2.95), (0.22, 0.04, 0.42), bev=0), 'oscuro'); b.add(prism((x, -0.86, 3.18), (x, -0.86, 3.24), 0.11, 4, r2=0.01, bev=0), 'sillar2')
+    b.add(talud((0, 0.3, 4.3), (2.0, 1.2, 1.0), 1.12), 'mampo'); b.add(box((0, 0.3, 4.83), (2.1, 1.3, 0.08), bev=0.15), 'sillar2')
+    b.add(prism((0, 0.3, 4.87), (0, 0.3, 5.5), 0.95, 4, r2=0.35, bev=0), 'bronce'); b.add(box((0, 0.3, 5.56), (0.5, 0.5, 0.12), bev=0.2), 'orom')   # techo de bronce piramidal
+    for sx in (-1, 1): b.add(box((sx * 0.75, 0.7, 5.6), (0.36, 0.36, 1.6), bev=0.1), 'mampo'); b.add(box((sx * 0.75, 0.7, 6.44), (0.46, 0.46, 0.08), bev=0.2), 'sillar2'); b.add(box((sx * 0.75, 0.7, 6.5), (0.24, 0.24, 0.06), bev=0), 'fuego')
+    for x, y, z in ((-2.05, -1.25, 2.55), (2.05, -1.25, 2.55), (-1.5, -0.75, 3.82), (1.5, -0.75, 3.82)): brasero(b, x, y, z, 0.16)
     return done(b, 'c_dur_palacio')
 def dur_templo():
     b = B(); b.add(prism((0, 0, 0), (0, 0, 0.2), 1.9, 8), 'sillar2')
@@ -178,7 +252,28 @@ def myr_palacio():
     for sx in (-1, 1):
         for sy in (-1, 1): minaret(b, sx * 2.0, sy * 2.0, 4.2)
     for sx in (-1, 1): dome(b, (sx * 1.1, 1.2, 2.2), 0.4, 0.5, 'teja', 5, 12)
-    b.add(box((0, -1.2, 0.2), (0.9, 0.6, 0.08), bev=0.1), 'agua')
+    # cinta de azulejos en la muralla, iwán alto con marco de azulejo y alminares que lo flanquean
+    for sx in (-1, 1): b.add(box((sx * 2.0, 0, 1.05), (0.32, 4.12, 0.1), bev=0), 'azul'); b.add(box((0, sx * 2.0, 1.05), (4.12, 0.32, 0.1), bev=0), 'azul')
+    b.add(box((0, -2.08, 2.25), (1.4, 0.44, 0.5), bev=0.04), 'revoque'); b.add(box((0, -2.31, 1.3), (1.32, 0.04, 2.3), bev=0), 'azul'); b.add(box((0, -2.33, 1.3), (1.08, 0.04, 2.06), bev=0), 'revoque')
+    archwin(b, 0, -2.36, 0.85, 0, 0.62, 1.2, 'oscuro', 'orom')
+    for sx in (-1, 1): minaret(b, sx * 0.8, -2.25, 3.0, 0.14)
+    # arcadas en dos pisos alrededor del bloque central
+    for side in range(4):
+        aa = side * math.pi / 2
+        for z, hh in ((0.45, 0.55), (1.35, 0.45)):
+            for i in range(5):
+                u = -0.96 + i * 0.48; x = math.cos(aa) * u - math.sin(aa) * (-1.22); y = 0.3 + math.sin(aa) * u + math.cos(aa) * (-1.22)
+                if side == 0 and z < 1 and abs(u) < 0.5: continue
+                archwin(b, x, y, z, aa, 0.26, hh, 'oscuro' if z < 1 else 'vidrio', 'azul')
+    b.add(prism((0, 0.3, 2.68), (0, 0.3, 2.76), 1.09, 16, bev=0), 'orom')
+    # patio: fuente octogonal y palmeras en las esquinas
+    b.add(prism((0, -1.25, 0.16), (0, -1.25, 0.3), 0.55, 8), 'revoque'); b.add(prism((0, -1.25, 0.25), (0, -1.25, 0.31), 0.47, 8, bev=0), 'agua')
+    b.add(prism((0, -1.25, 0.3), (0, -1.25, 0.55), 0.06, 8), 'azul'); b.add(blob((0, -1.25, 0.6), 0.08, 2, 1, 0.8), 'agua')
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            px, py = sx * 1.55, sy * 1.55 - (0.1 if sy < 0 else -0.05); b.add(prism((px, py, 0.16), (px + 0.08, py, 1.7), 0.07, 6, r2=0.05), 'corteza')
+            for k in range(7):
+                a2 = k * 0.8976; bm = box((0.3, 0, 0), (0.6, 0.12, 0.02), bev=0); bmesh.ops.transform(bm, matrix=Matrix.Translation((px + 0.08, py, 1.7)) @ Matrix.Rotation(a2, 4, 'Z') @ Matrix.Rotation(0.45, 4, 'Y'), verts=bm.verts); b.add(bm, 'hoja')
     return done(b, 'c_myr_palacio')
 def myr_templo():
     b = B(); b.add(box((0, 0, 0.06), (3.0, 4.6, 0.12), bev=0.1), 'losas')
@@ -231,6 +326,25 @@ def umb_palacio():
         L = math.hypot(x2 - x, y2 - y); b.add(box(((x + x2) / 2, (y + y2) / 2, 0.8), (L, 0.35, 1.6 - 0.5 * (i % 2)), rot=math.atan2(y2 - y, x2 - x), bev=0.05), 'mampo')
     b.add(box((0, -1.1, 0.7), (0.7, 0.3, 1.4), bev=0.05), 'sillar2'); b.add(box((0, -1.27, 0.55), (0.45, 0.05, 1.0), bev=0), 'fuego')     # puerta incandescente
     for i in range(18): r = random.Random(i); b.add(box((r.uniform(-2.2, 2.2), r.uniform(-2.2, 2.2), 0.1), (0.25, 0.18, 0.15), rot=r.random() * 3, bev=0.3), 'mampo')
+    rr = random.Random(77)
+    for i, (x, y, a) in enumerate(ring(6, 0.95, 0.5)):   # contrafuertes en talud con púas
+        bm = box((0, 0, 0), (0.28, 0.5, 2.6), bev=0.08); bmesh.ops.transform(bm, matrix=Matrix.Translation((x, y + 0.2, 1.2)) @ Matrix.Rotation(a + 1.5708, 4, 'Z') @ Matrix.Rotation(0.18, 4, 'X'), verts=bm.verts); b.add(bm, 'sillar2')
+        b.add(prism((x * 1.05, y * 1.05 + 0.2, 2.5), (x * 1.25, y * 1.25 + 0.2, 3.1), 0.06, 4, r2=0.0, bev=0), 'hierro')
+    for k in range(16):   # aspilleras encendidas a lo largo de la torre mayor
+        a = k * 2.4; z = 1.0 + (k % 8) * 0.75; b.add(box((math.cos(a) * 0.86, 0.2 + math.sin(a) * 0.86, z), (0.06, 0.05, 0.26), rot=a + 1.5708, bev=0), 'fuego')
+    for i, (x, y, a) in enumerate(ring(5, 1.6, 0.3)):   # almenas rotas sobre los lienzos
+        x2, y2, _ = ring(5, 1.6, 0.3)[(i + 1) % 5]
+        if i == 2: continue
+        hw = 1.6 - 0.5 * (i % 2)
+        for t in (0.2, 0.4, 0.6, 0.8):
+            if rr.random() < 0.3: continue
+            b.add(box((x + (x2 - x) * t, y + (y2 - y) * t, hw + 0.1 + rr.random() * 0.08), (0.18, 0.36, 0.2 + rr.random() * 0.12), rot=math.atan2(y2 - y, x2 - x), bev=0.15), 'mampo')
+    for sx in (-1, 1):   # pilares de la puerta con calaveras y cadenas
+        b.add(prism((sx * 0.55, -1.3, 0.2), (sx * 0.55, -1.3, 1.9), 0.13, 6, r2=0.09), 'carbon'); b.add(blob((sx * 0.55, -1.3, 2.0), 0.13, 9 + sx, 2, 1.05), 'hueso')
+        for k in range(5): b.add(box((sx * (0.42 - k * 0.06), -1.32, 1.6 - k * 0.05 - (2 - abs(k - 2)) * 0.04), (0.05, 0.02, 0.035), bev=0), 'hierro')
+    b.add(prism((0, -1.1, 1.4), (0, -1.1, 1.9), 0.4, 3, r2=0.0, bev=0), 'sillar2')   # remate apuntado del portal
+    for i in range(9):   # grietas de brasa en la plataforma de ceniza
+        r = random.Random(100 + i); a = r.random() * 6.28; d = r.uniform(1.3, 2.2); b.add(box((math.cos(a) * d, math.sin(a) * d, 0.205), (0.5 + r.random() * 0.4, 0.03, 0.01), rot=a + r.uniform(-0.6, 0.6), bev=0), 'fuego')
     return done(b, 'c_umb_palacio')
 def umb_templo():
     b = B(); b.add(prism((0, 0, 0), (0, 0, 0.15), 1.9, 10), 'carbon')
@@ -293,6 +407,18 @@ def trl_palacio():
     for x, y, a in ring(5, 2.2, 0.5): totem(b, x, y, 1.8 + (a % 1) * 0.5)
     b.add(blob((0, 0, 3.7), 0.4, 3, 1, 1.1), 'hueso'); b.add(prism((0, 0, 3.3), (0, 0, 3.5), 0.06, 4), 'madera')
     hut(b, 1.4, 1.1, 0.6, 0.6, 0.9, 'barro', 'paja'); hut(b, -1.5, 0.9, 0.55, 0.55, 0.85, 'barro', 'paja')
+    # empalizada de troncos afilados con hueco al frente, picas con calaveras, hoguera y pieles tendidas
+    for i in range(34):
+        a = i * 6.2832 / 34; 
+        if abs(((a - 4.712) + 3.1416) % 6.2832 - 3.1416) < 0.32: continue
+        rr = random.Random(500 + i); hh = 1.0 + rr.random() * 0.35; x, y = math.cos(a) * 2.55, math.sin(a) * 2.55
+        b.add(prism((x, y, 0), (x, y, hh), 0.1, 6, r2=0.09), 'madera'); b.add(prism((x, y, hh), (x, y, hh + 0.22), 0.09, 6, r2=0.0, bev=0), 'madera')
+    for sx in (-1, 1):
+        b.add(prism((sx * 0.45, -2.55, 0), (sx * 0.45, -2.55, 1.9), 0.13, 6), 'madera'); b.add(blob((sx * 0.45, -2.55, 2.0), 0.14, 20 + sx, 2, 1.0), 'hueso')
+    b.add(box((0, -2.55, 1.75), (1.2, 0.16, 0.14), bev=0.1), 'madera')
+    for k in range(8): a = k * 0.785; b.add(blob((math.cos(a) * 0.32, -1.95 + math.sin(a) * 0.32, 0.06), 0.09, k, 1, 0.7), 'mampo')
+    b.add(prism((0, -1.95, 0.02), (0, -1.95, 0.35), 0.18, 6, r2=0.02, bev=0), 'fuego')
+    for x, y, a in ring(4, 2.0, 1.0): slab(b, (x, y, 0.75), (0.5, 0.02, 0.4), 0.15, 'lona')
     return done(b, 'c_trl_palacio')
 def trl_templo():
     b = B(); b.add(prism((0, 0, 0), (0, 0, 0.08), 1.5, 10), 'barro')
@@ -329,6 +455,19 @@ def gno_palacio():
         b.add(prism((x * 1.05, y * 1.05, 1.2), (x * 1.05, y * 1.05, 2.6), 0.08, 8), 'cobre')
     for x, y, a in ring(4, 0.95, 0): b.add(prism((x * 0.5, y * 0.5, 2.2), (x * 1.5, y * 1.5, 1.3), 0.06, 6), 'cobre')                  # caños
     gear(b, 1.2, -1.4, 0.6, 0.4, 0.6); gear(b, -1.3, -1.3, 0.5, 0.3, -0.5)
+    # ventanas redondas en espiral, balcón de hierro, puerta con escalinata, chimeneas y hélice en la cúpula
+    for k in range(12):
+        a = k * 1.1 + 0.4; z = 0.9 + k * 0.27; rr = 0.9 - (z - 0.2) / 4.0 * 0.15
+        archwin(b, math.cos(a) * rr * 1.04, math.sin(a) * rr * 1.04, z, a + 1.5708, 0.12, 0.14, 'vidrio', 'cobre')
+    b.add(prism((0, 0, 2.35), (0, 0, 2.43), 1.12, 16), 'hierro')
+    for x, y, a in ring(20, 1.08, 0): b.add(prism((x, y, 2.43), (x, y, 2.66), 0.015, 4, bev=0), 'hierro')
+    b.add(prism((0, 0, 2.64), (0, 0, 2.68), 1.1, 16, r2=1.1, bev=0), 'cobre')
+    door(b, 0, -0.9, 0.36, 0.62, frame='cobre')
+    for k in range(3): b.add(box((0, -1.15 - k * 0.14, 0.15 - k * 0.05), (0.7, 0.16, 0.1), bev=0.1), 'sillar2')
+    for sx in (-1, 1):
+        b.add(prism((sx * 0.5, 0.45, 3.6), (sx * 0.5, 0.45, 4.9), 0.08, 8), 'ladrillo'); b.add(prism((sx * 0.5, 0.45, 4.9), (sx * 0.5, 0.45, 5.0), 0.12, 8), 'hierro')
+        b.add(blob((sx * 0.55, 0.45, 5.25), 0.16, 3 + sx, 1, 0.8), 'gris')
+    for k in range(3): a = k * 2.094; bm = box((0.32, 0, 0), (0.55, 0.12, 0.02), bev=0); bmesh.ops.transform(bm, matrix=Matrix.Translation((0, 0, 5.75)) @ Matrix.Rotation(a, 4, 'Z') @ Matrix.Rotation(0.3, 4, 'X'), verts=bm.verts); b.add(bm, 'madera')
     return done(b, 'c_gno_palacio')
 def gno_templo():
     b = B(); b.add(prism((0, 0, 0), (0, 0, 1.3), 1.3, 12), 'ladrillo'); b.add(prism((0, 0, 1.25), (0, 0, 1.4), 1.36, 12), 'cobre')
@@ -374,6 +513,14 @@ def had_palacio():
     for i, (x, y, a) in enumerate(ring(10, 0.95, 0)): b.add(blob((x, y, 1.0 + (i % 4) * 0.6), 0.07, i, 1, 1), 'cristal')
     door(b, 0, -0.85, 0.4, 0.8, frame='orom')
     for i, (x, y, a) in enumerate(ring(5, 2.4, 0.2)): mushroom(b, x, y, 0.5 + (i % 2) * 0.3, 0.35, seed=i)
+    # escalera de tablas en espiral alrededor del tronco, farolillos, flores y estanque
+    for k in range(26):
+        a = k * 0.42; z = 0.25 + k * 0.12; r0 = 0.9 - z / 4.2 * 0.35
+        bm = box((r0 + 0.2, 0, 0), (0.4, 0.16, 0.05), bev=0.1); bmesh.ops.transform(bm, matrix=Matrix.Translation((0, 0, z)) @ Matrix.Rotation(a, 4, 'Z'), verts=bm.verts); b.add(bm, 'madera')
+        if k % 3 == 0: b.add(prism((math.cos(a) * (r0 + 0.38), math.sin(a) * (r0 + 0.38), z), (math.cos(a) * (r0 + 0.38), math.sin(a) * (r0 + 0.38), z + 0.3), 0.012, 4, bev=0), 'madera'); b.add(blob((math.cos(a) * (r0 + 0.38), math.sin(a) * (r0 + 0.38), z + 0.34), 0.045, k, 1, 1), 'cristal')
+    for i, (x, y, a) in enumerate(ring(16, 2.0, 0.1)): flower(b, x, y, 0.25 + (i % 3) * 0.1, 0.12, i)
+    b.add(prism((1.4, -1.5, 0.0), (1.4, -1.5, 0.05), 0.5, 14, bev=0), 'agua')
+    for i, (x, y, a) in enumerate(ring(9, 0.55, 0)): b.add(blob((1.4 + x, -1.5 + y, 0.04), 0.08, i, 1, 0.6), 'mampo')
     return done(b, 'c_had_palacio')
 def had_templo():
     b = B(); b.add(prism((0, 0, 0), (0, 0, 0.06), 1.6, 14), 'huerta')
@@ -404,6 +551,18 @@ def cen_palacio():
     yurt(b, 0, 0, 1.4, 1.3, 1); b.add(prism((0, 0, 2.05), (0, 0, 2.9), 0.04, 4), 'madera'); slab(b, (0.25, 0, 2.65), (0.45, 0.02, 0.3), 0, 'oro')
     for i, (x, y, a) in enumerate(ring(4, 1.9, 0.78)): yurt(b, x, y, 0.55, 0.6, i + 2, i % 2 == 0)
     for i, (x, y, a) in enumerate(ring(8, 2.3, 0.4)): horsetail(b, x, y, 1.8 + (i % 2) * 0.4)
+    # cerca de troncos con entrada, fogón central, fardos de heno y astas con estandarte
+    for i in range(24):
+        a = i * 6.2832 / 24
+        if abs(((a - 4.712) + 3.1416) % 6.2832 - 3.1416) < 0.3: continue
+        x, y = math.cos(a) * 2.6, math.sin(a) * 2.6; b.add(prism((x, y, 0), (x, y, 0.6), 0.05, 6), 'madera')
+        x2, y2 = math.cos(a + 0.2618) * 2.6, math.sin(a + 0.2618) * 2.6
+        if abs(((a + 0.2618 - 4.712) + 3.1416) % 6.2832 - 3.1416) >= 0.3:
+            for z in (0.3, 0.52): b.add(prism((x, y, z), (x2, y2, z), 0.03, 4, bev=0), 'madera')
+    for k in range(8): a = k * 0.785; b.add(blob((math.cos(a) * 0.3, -1.85 + math.sin(a) * 0.3, 0.06), 0.08, k, 1, 0.7), 'mampo')
+    b.add(prism((0, -1.85, 0.02), (0, -1.85, 0.3), 0.16, 6, r2=0.02, bev=0), 'fuego')
+    for x, y in ((1.9, -1.0), (2.1, -0.6), (-1.95, -0.9)): b.add(prism((x, y, 0.12), (x + 0.01, y, 0.13), 0.17, 10, bev=0) if False else box((x, y, 0.13), (0.34, 0.22, 0.22), rot=x, bev=0.25), 'paja')
+    for sx in (-1, 1): b.add(prism((sx * 0.5, -2.6, 0), (sx * 0.5, -2.6, 2.0), 0.04, 6), 'madera'); slab(b, (sx * 0.5 + sx * 0.18, -2.6, 1.8), (0.34, 0.02, 0.24), 0, 'lona')
     return done(b, 'c_cen_palacio')
 def cen_templo():
     b = B(); b.add(prism((0, 0, 0), (0, 0, 0.06), 1.7, 14), 'tierra')
@@ -441,6 +600,13 @@ def tri_palacio():
     for i, (x, y, a) in enumerate(ring(9, 2.2, 0)): coral(b, x, y, 0.9, i)
     for k, (x, y, a) in enumerate(ring(3, 1.2, -1.57)): b.add(blob((x, y, 0.4), 0.16, k, 1, 1), 'blanco')
     archwin(b, 0, -1.3, 0.75, 0, 0.6, 1.0, 'agua', 'coral')
+    # estanque de marea alrededor, arcos de coral, algas y una gran perla en la cima
+    b.add(prism((0, 0, 0.1), (0, 0, 0.18), 2.15, 24, bev=0), 'agua')
+    for i, (x, y, a) in enumerate(ring(6, 2.0, 0.55)):
+        x2, y2, _ = ring(6, 2.0, 0.55)[(i + 1) % 6]
+        for t in range(7): u = t / 6; b.add(blob((x + (x2 - x) * u, y + (y2 - y) * u, 0.25 + math.sin(u * 3.1416) * 0.9), 0.1, i * 10 + t, 1, 1), 'coral')
+    for i, (x, y, a) in enumerate(ring(12, 1.65, 0.1)): b.add(prism((x, y, 0.15), (x + 0.08 * math.sin(i), y, 0.9 + (i % 3) * 0.25), 0.04, 5, r2=0.01, bev=0), 'hoja')
+    b.add(blob((0, 0.2, 5.85), 0.26, 7, 2, 1.0), 'blanco')
     return done(b, 'c_tri_palacio')
 def tri_templo():
     b = B(); b.add(prism((0, 0, 0), (0, 0, 0.1), 1.7, 14), 'nacar'); b.add(prism((0, 0, 0.1), (0, 0, 0.16), 1.2, 14), 'agua')
@@ -478,6 +644,15 @@ def gig_palacio():
     for sx in (-1, 1): tusk(b, sx * 0.6, -2.0, -1.57 + sx * 0.5, 2.2)
     for i, (x, y) in enumerate(((-2.3, -1.8), (2.3, -1.8), (-2.3, 1.8), (2.3, 1.8), (0, 1.9))): ice(b, x, y, 2.4 + (i % 2), i)
     b.add(prism((0, 0, 3.0), (0, 0, 4.6), 0.3, 5, r2=0.0), 'hielo')
+    # pórtico de troncos con cuernos, cuernos en la cumbrera, menhires rúnicos y braseros de fuego azul helado
+    for sx in (-1, 1):
+        b.add(prism((sx * 0.62, -1.75, 0), (sx * 0.62, -1.75, 2.1), 0.16, 8), 'madera'); b.add(prism((sx * 0.62, -1.75, 2.1), (sx * 0.95, -1.75, 2.7), 0.09, 6, r2=0.02), 'hueso')
+        b.add(prism((sx * 2.15, 0, 3.0), (sx * 2.5, 0, 3.6), 0.1, 6, r2=0.02), 'hueso')
+    b.add(box((0, -1.75, 2.15), (1.6, 0.22, 0.2), bev=0.1), 'madera'); b.add(box((0, -1.62, 0.75), (0.98, 0.06, 1.5), bev=0.05), 'hielo')
+    for i, (x, y, a) in enumerate(ring(7, 2.9, 0.4)):
+        if y < -2.3: continue
+        b.add(box((x, y, 0.5), (0.3, 0.2, 1.0 + (i % 2) * 0.4), rot=a, bev=0.3), 'mampo'); b.add(box((x * 0.985, y * 0.985, 0.6), (0.18, 0.02, 0.5), rot=a + 1.5708, bev=0), 'hielo')
+    for sx in (-1, 1): b.add(prism((sx * 1.2, -2.2, 0), (sx * 1.2, -2.2, 0.6), 0.1, 6), 'hierro'); b.add(prism((sx * 1.2, -2.2, 0.6), (sx * 1.2, -2.2, 0.72), 0.2, 6), 'hierro'); b.add(prism((sx * 1.2, -2.2, 0.72), (sx * 1.2, -2.2, 1.05), 0.15, 5, r2=0.0, bev=0), 'cristal')
     return done(b, 'c_gig_palacio')
 def gig_templo():
     b = B(); b.add(prism((0, 0, 0), (0, 0, 0.08), 1.7, 12), 'nieve' if 'nieve' in M else 'blanco')
