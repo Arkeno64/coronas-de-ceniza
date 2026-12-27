@@ -1435,6 +1435,10 @@ function vnoise(x, y) { const xi = Math.floor(x), yi = Math.floor(y), xf = x - x
   h = x0 + y1 | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); const c = ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   h = x1 + y1 | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); const d = ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+// el mismo ruido para recorridos punto a punto: recuerda la última celda, que casi siempre se repite, y no la vuelve a calcular
+function cellNoise() { let ci = NaN, cj = NaN, a = 0, p = 0, q = 0, z = 0; return (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  if (xi !== ci || yi !== cj) { ci = xi; cj = yi; a = hash2(xi, yi); const b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1); p = b - a; q = c - a; z = a - b - c + d; }
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf); return a + p * u + q * v + z * u * v; }; }
 function fbm(x, y) { return vnoise(x, y) * 0.5 + vnoise(x * 2.1 + 17, y * 2.1 + 9) * 0.3 + vnoise(x * 4.3 + 41, y * 4.3 + 3) * 0.2; }
 
 // ---------- Geografía ----------
@@ -1663,7 +1667,7 @@ function* buildSea(ids, adj, N) {
     const px = Math.floor(rng() * GW), py = Math.floor(rng() * GH), i = py * GW + px, c = comp[i];
     if (c < 0 || sizes[c] < MIN) continue;
     // lejos de la costa, mejor; y separadas entre sí
-    if (pts.some(p => { let dx = Math.abs(p[0] - px); if (WRAP) dx = Math.min(dx, GW - dx); return dx * dx + (p[1] - py) ** 2 < D * D; })) continue;
+    let cerca = false; for (const p of pts) { let dx = Math.abs(p[0] - px); if (WRAP) dx = Math.min(dx, GW - dx); const dy = p[1] - py; if (dx * dx + dy * dy < D * D) { cerca = true; break; } } if (cerca) continue;
     pts.push([px, py, c]);
   }
   // componentes sin semilla (lagos): una en su píxel más central
@@ -1676,12 +1680,13 @@ function* buildSea(ids, adj, N) {
   // crecimiento simultáneo desde cada semilla (8 vecinos): zonas contiguas por el agua
   const sids = new Int16Array(M).fill(-1), q = new Int32Array(M); let qh = 0, qt = 0;
   pts.forEach(([px, py], k) => { const i = py * GW + px; sids[i] = k; q[qt++] = i; });
-  const nb = [-1, 1, -GW, GW, -GW - 1, -GW + 1, GW - 1, GW + 1];
-  while (qh < qt) { if (!(qh & 8191)) yield; const v = q[qh++], x = v % GW, k = sids[v];
-    for (let j = 0; j < 8; j++) { let w = v + nb[j]; const y = (v / GW) | 0, ty = y + (j < 2 ? 0 : j === 2 || j === 4 || j === 5 ? -1 : 1);
-      if (WRAP) { if (ty < 0 || ty >= GH) continue; const tx = x + (j === 0 || j === 4 || j === 6 ? -1 : j === 1 || j === 5 || j === 7 ? 1 : 0); w = ty * GW + ((tx + GW) % GW); }
-      else { const wx = w % GW; if (w < 0 || w >= M || Math.abs(wx - x) > 1) continue; }
-      if (sids[w] < 0 && comp[w] >= 0 && sizes[comp[w]] >= MIN) { sids[w] = k; q[qt++] = w; } } }
+  for (let i = 0; i < M; i++) if (comp[i] < 0 || sizes[comp[i]] < MIN) sids[i] = -2; // tierra y charcos: fuera del reparto
+  const DX = [-1, 1, 0, 0, -1, 1, -1, 1], DY = [0, 0, -1, 1, -1, -1, 1, 1];
+  while (qh < qt) { if (!(qh & 8191)) yield; const v = q[qh++], x = v % GW, y = (v / GW) | 0, k = sids[v];
+    for (let j = 0; j < 8; j++) { let tx = x + DX[j]; const ty = y + DY[j]; if (ty < 0 || ty >= GH) continue;
+      if (tx < 0 || tx >= GW) { if (!WRAP) continue; tx = (tx + GW) % GW; }
+      const w = ty * GW + tx; if (sids[w] === -1) { sids[w] = k; q[qt++] = w; } } }
+  for (let i = 0; i < M; i++) if (sids[i] === -2) sids[i] = -1;
   const S = pts.length, cnt = new Map(), coast = new Uint8Array(N);
   for (let y = 0; y < GH - 1; yield y++) for (let x = 0; x < GW - (WRAP ? 0 : 1); x++) {
     const i = y * GW + x;
@@ -6950,10 +6955,11 @@ function* buildArt0() {
     const bl = A => A[k] * (1 - u) * (1 - v) + A[k + 1] * u * (1 - v) + A[k + hw] * (1 - u) * v + A[k + hw + 1] * u * v; const w = bl(TW); return w > 0.02 ? bl(c) / w : -1; };
   baseImg = new ImageData(GW, GH); const b = baseImg.data;
   // globo: se pinta una franja de más pasando el borde derecho y se funde con el comienzo, así el mar no muestra costura
+  const N1 = cellNoise(), N2 = cellNoise(), N3 = cellNoise(), N4 = cellNoise(), N5 = cellNoise(), N6 = cellNoise(), N7 = cellNoise(), N8 = cellNoise(), N9 = cellNoise(), N10 = cellNoise(), N11 = cellNoise(), N12 = cellNoise(), N13 = cellNoise(), N14 = cellNoise(), N15 = cellNoise();
   const EXT = WRAP ? Math.round(170 * RS) : 0, XB = new Float32Array(EXT * GH * 3);
   for (let y = 0; y < GH; yield y++) for (let x = 0; x < GW + EXT; x++) {
     const xi = x < GW ? x : x - GW, i = y * GW + xi, j = x < GW ? i * 4 : -1, id = ids[i], wx = x / RS, wy = y / RS;
-    const n = (vnoise(wx / 50, wy / 50) - 0.5) * 18 + (vnoise(wx / 9, wy / 9) - 0.5) * 7 + (rng() - 0.5) * (NEWART ? 2 : 8);
+    const n = (N1(wx / 50, wy / 50) - 0.5) * 18 + (N2(wx / 9, wy / 9) - 0.5) * 7 + (rng() - 0.5) * (NEWART ? 2 : 8);
     const ex = WRAP ? Math.min(wy, H - wy) : Math.min(wx, W - wx, wy, H - wy), vig = ILU ? (ex < 90 ? (90 - ex) * 0.5 : 0) : ex < 50 ? (50 - ex) * 0.6 : 0;
     let r, g, bl;
     if (id < 0) {
@@ -6966,24 +6972,24 @@ function* buildArt0() {
       if (sk >= 0 && GEO.sea[sk].lake) { r -= 8; g += 2; bl -= 4; }
       // límites de las zonas de mar: línea punteada tenue
       if (sk >= 0 && d > 6 && ((x < GW - 1 && GEO.sids[i + 1] >= 0 && GEO.sids[i + 1] !== sk) || (y < GH - 1 && GEO.sids[i + GW] >= 0 && GEO.sids[i + GW] !== sk)) && ((x + y) >> 3) % 2 === 0) { r -= 26; g -= 22; bl -= 16; }
-      const dk = Math.min(1, d / 240), mo = (vnoise(wx / 160 + 5, wy / 160) - 0.5) * 10;  // mar profundo más oscuro, con manchas suaves
-      if (ILU) { r -= 26 * dk - mo; g -= 30 * dk - mo; bl -= 22 * dk - mo * 0.6; const pp = (vnoise(wx / 3, wy / 3) - 0.5) * 9; r += pp; g += pp; bl += pp; } else if (NEWART) { r -= 30 * dk - mo; g -= 22 * dk - mo; bl -= 8 * dk - mo * 0.6; }
+      const dk = Math.min(1, d / 240), mo = (N3(wx / 160 + 5, wy / 160) - 0.5) * 10;  // mar profundo más oscuro, con manchas suaves
+      if (ILU) { r -= 26 * dk - mo; g -= 30 * dk - mo; bl -= 22 * dk - mo * 0.6; const pp = (N4(wx / 3, wy / 3) - 0.5) * 9; r += pp; g += pp; bl += pp; } else if (NEWART) { r -= 30 * dk - mo; g -= 22 * dk - mo; bl -= 8 * dk - mo * 0.6; }
       if (WRAP) { // casquetes polares: hielo arriba y abajo, con témpanos sueltos en el borde
-        const e = Math.min(wy, H - wy) / MS, edge = 92 + (vnoise(wx / 80, 3.5) - 0.5) * 90 + (vnoise(wx / 21 + 4, 8.5) - 0.5) * 30;
-        const floe = e < edge + 70 && vnoise(wx / 16 + 2, wy / 16 + 6) > 0.7 + (e - edge) / 70 * 0.22;
-        if (e < edge || floe) { const q = (vnoise(wx / 7, wy / 7) - 0.5) * 14 + (vnoise(wx / 40 + 3, wy / 40) - 0.5) * 16, sh = e < edge ? Math.max(0, 1 - (edge - e) / 8) : 0.6;
-          r = 222 + q - 34 * sh; g = 233 + q - 26 * sh; bl = 236 + q * 0.8 - 16 * sh; if (e < edge && ((vnoise(wx / 5, wy / 5) > 0.83))) { r -= 22; g -= 16; bl -= 10; } }
+        const e = Math.min(wy, H - wy) / MS, edge = 92 + (N5(wx / 80, 3.5) - 0.5) * 90 + (N6(wx / 21 + 4, 8.5) - 0.5) * 30;
+        const floe = e < edge + 70 && N7(wx / 16 + 2, wy / 16 + 6) > 0.7 + (e - edge) / 70 * 0.22;
+        if (e < edge || floe) { const q = (N8(wx / 7, wy / 7) - 0.5) * 14 + (N9(wx / 40 + 3, wy / 40) - 0.5) * 16, sh = e < edge ? Math.max(0, 1 - (edge - e) / 8) : 0.6;
+          r = 222 + q - 34 * sh; g = 233 + q - 26 * sh; bl = 236 + q * 0.8 - 16 * sh; if (e < edge && ((N10(wx / 5, wy / 5) > 0.83))) { r -= 22; g -= 16; bl -= 10; } }
         else if (e < edge + 5) { r -= 14; g -= 10; bl -= 6; }
       }
     } else {
       const t = TER[SEEDS[id][3]].tint, tr = tintAt(x, y, TR);
       if (tr < 0 || !NEWART) { r = t[0]; g = t[1]; bl = t[2]; } else { r = tr; g = tintAt(x, y, TG); bl = tintAt(x, y, TB); }
       // aguadas de acuarela: el color se enfría o se calienta en manchas grandes
-      const w1 = vnoise(wx / 140 + 13, wy / 140 + 2) - 0.5, w2 = vnoise(wx / 70 + 31, wy / 70 + 7) - 0.5;
+      const w1 = N11(wx / 140 + 13, wy / 140 + 2) - 0.5, w2 = N12(wx / 70 + 31, wy / 70 + 7) - 0.5;
       if (NEWART) { r += w1 * 16 + w2 * 6; g += w1 * 6 + w2 * 10; bl -= w1 * 6 - w2 * 4; }
-      if (ILU) { const pp = (vnoise(wx / 2.6, wy / 2.6) - 0.5) * 12 + (vnoise(wx / 11 + 5, wy / 11) - 0.5) * 10; r += pp; g += pp * 0.95; bl += pp * 0.8; }
+      if (ILU) { const pp = (N13(wx / 2.6, wy / 2.6) - 0.5) * 12 + (N14(wx / 11 + 5, wy / 11) - 0.5) * 10; r += pp; g += pp * 0.95; bl += pp * 0.8; }
     }
-    if (NEWART) { const st = vnoise(wx / 320 + 70, wy / 320 + 40); if (st > 0.58) { const k = (st - 0.58) * 32; r -= k; g -= k * 1.05; bl -= k * 1.3; } } // manchas de pergamino viejo
+    if (NEWART) { const st = N15(wx / 320 + 70, wy / 320 + 40); if (st > 0.58) { const k = (st - 0.58) * 32; r -= k; g -= k * 1.05; bl -= k * 1.3; } } // manchas de pergamino viejo
     if (j < 0) { const q = (y * EXT + x - GW) * 3; XB[q] = r + n - vig; XB[q + 1] = g + n - vig; XB[q + 2] = bl + n * 0.8 - vig; continue; }
     b[j] = r + n - vig; b[j + 1] = g + n - vig; b[j + 2] = bl + n * 0.8 - vig; b[j + 3] = 255;
   }
@@ -6997,6 +7003,8 @@ function* buildArt0() {
   // si las láminas todavía no bajaron, se vuelve a hornear cuando estén (baseLayer)
   const bake = function* () { let n = 0; const flush = () => { if (!(++n & 255)) o.getImageData(0, 0, 1, 1); return !(n & 31); }; // leer un punto obliga a pintar lo pendiente; si no, todo cae junto al final
   const oc = document.createElement('canvas'); oc.width = GW; oc.height = GH; const o = oc.getContext('2d', { willReadFrequently: true }); // sin placa de video a propósito: en Chrome cada lectura de un lienzo de la placa tardaba 19 ms, 12 s por mundo
+  // los dibujos de árboles y montañas viven en la placa: estamparlos acá (más de 400.000 veces) la obligaba a devolver cada uno en cada vez. Se copian una sola vez a un lienzo común
+  const soft = new Map(), stamp = o.drawImage; o.drawImage = function (im, ...a) { let c = im; if (im instanceof HTMLCanvasElement && !(c = soft.get(im))) { c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d', { willReadFrequently: true }).drawImage(im, 0, 0); soft.set(im, c); } return stamp.call(this, c, ...a); };
   o.setTransform(1, 0, 0, 1, 0, 0); o.putImageData(new ImageData(new Uint8ClampedArray(ground0), GW, GH), 0, 0); o.setTransform(RS, 0, 0, RS, 0, 0);
   for (const ic of ICONS) if (ic.lod === 0) { if (flush()) yield; drawIcon(o, ic, 0.9, 1); }
   for (const t of TERR) if (t.lod <= 1) { if (flush()) yield; drawTerr(o, t); }
@@ -7009,7 +7017,7 @@ function* buildArt0() {
     o.setTransform(1, 0, 0, 1, 0, 0); o.putImageData(a, 0, 0); o.setTransform(RS, 0, 0, RS, 0, 0);
     for (const ic of ICONS) if (ic.lod === 0 && !ashIc(ic, ALL)) drawIcon(o, ic, 0.9, 1);
     for (const t of TERR) if (t.lod <= 1) { if (flush()) yield; drawTerr(o, t, ALL); }
-    ashImg = o.getImageData(0, 0, GW, GH); dropCv(oc); ASHF = null; tintDirty = true; }
+    ashImg = o.getImageData(0, 0, GW, GH); dropCv(oc); for (const c of soft.values()) dropCv(c); ASHF = null; tintDirty = true; }
   // nieve viva: el mundo entero helado (lo de arriba, ya con árboles y montañas, pasado a nieve); paintTint lo mezcla por provincia
   { const a = new ImageData(GW, GH), d = a.data, sb = baseImg.data;
     for (let i = 0, j = 0; i < GW * GH; i++, j += 4) { if (!(i & 32767)) yield; const r = sb[j], g = sb[j + 1], bl = sb[j + 2]; d[j + 3] = 255; if (ids[i] < 0) { d[j] = r; d[j + 1] = g; d[j + 2] = bl; continue; }
@@ -7465,7 +7473,7 @@ function* buildTerrain() {
   yield* buildSprites(); TERR = [];
   const rng = mulberry32(17), ter = id => id >= 0 && id < NL ? SEEDS[id][3] : null;
   const onLand = (x, y) => provAt(x, y) >= 0;
-  const clearOf = (x, y) => { const id = provAt(x, y); if (id < 0) return false; const s = SEEDS[id]; const r = s[5] ? 40 : s[9] ? 30 : 15; return Math.hypot(x - s[1], (y - s[2]) * 1.2) > r; };
+  const clearOf = (x, y) => { const id = provAt(x, y); if (id < 0) return false; const s = SEEDS[id], r = s[5] ? 40 : s[9] ? 30 : 15, dx = x - s[1], dy = (y - s[2]) * 1.2; return dx > r || dx < -r || dy > r || dy < -r || Math.hypot(dx, dy) > r; };
   // la colina entera (y el alto de una muralla con sus torres debajo de su pie) cae dentro de una sola provincia
   const hillFits = (x, y, w, h) => { const id = provAt(x, y); for (let j = 0; j <= 5; j++) { const yy = y + 10 - (h + 12) * j / 5; for (let i = 0; i <= 4; i++) if (provAt(x - w * 0.5 - 3 + (w + 6) * i / 4, yy) !== id) return false; } return true; };
   const put = (kind, x, y, sc, lod, arr0) => { if (!ILU && (kind === 'peak' || kind === 'hill' || kind === 'ash')) return; let arr = arr0 || SPR[kind], spr = arr[Math.floor(rng() * arr.length)]; let h = SPR_H[kind] * sc, w = h * spr.width / spr.height;
@@ -7493,9 +7501,10 @@ function* buildTerrain() {
     if (f === 'umbral') return 'dark'; if ((f === 'eldwen' || f === 'thalyr') && n2 > 0.42) return 'elven';
     if (snow) return 'snow'; if (cold) return n2 < 0.55 ? 'fir' : 'birch';
     const n3 = fbm(x / 110 + 21, y / 110 + 5); return n3 < 0.42 ? 'oak' : n3 < 0.5 ? 'birch' : n3 < 0.57 ? 'mixed' : n3 < 0.64 ? 'fir' : 'autumn'; };
-  const grid = new Map(), cell = 5;
-  const free = (x, y, d) => { const gx = Math.floor(x / cell), gy = Math.floor(y / cell); for (let yy = gy - 2; yy <= gy + 2; yy++) for (let xx = gx - 2; xx <= gx + 2; xx++) { const L = grid.get(xx + yy * 4096); if (L) for (const [px, py] of L) if ((px - x) ** 2 + ((py - y) * 1.4) ** 2 < d * d) return false; } return true; };
-  const mark = (x, y) => { const k = Math.floor(x / cell) + Math.floor(y / cell) * 4096; if (!grid.has(k)) grid.set(k, []); grid.get(k).push([x, y]); };
+  // casilleros de 5 px: cada uno guarda x, y seguidos. Son millones de consultas, por eso no hay Map ni pares sueltos (con margen para lo que cae apenas afuera del mapa)
+  const cell = 5, gW = Math.ceil(W / cell) + 40, gH = Math.ceil(H / cell) + 40, grid = new Array(gW * gH).fill(null);
+  const free = (x, y, d) => { const g0 = (Math.floor(y / cell) + 18) * gW + Math.floor(x / cell) + 18, dd = d * d; for (let j = 0; j < 5; j++) for (let k = g0 + j * gW, e = k + 5; k < e; k++) { const L = grid[k]; if (L) for (let q = 0; q < L.length; q += 2) { const dx = L[q] - x, dy = (L[q + 1] - y) * 1.4; if (dx * dx + dy * dy < dd) return false; } } return true; };
+  const mark = (x, y) => { const k = (Math.floor(y / cell) + 20) * gW + Math.floor(x / cell) + 20, L = grid[k]; if (L) L.push(x, y); else grid[k] = [x, y]; };
   // manchas de bosque mixto pintadas (Emiliano): el corazón de los bosques va en grupos; los árboles sueltos rellenan los bordes
   if (ILU && SPR.forest) for (let t = 0; t < 26000 * MS * MS; t++) { if (!(t & 255)) yield;
     const x = rng() * W, y = rng() * H, id = provAt(x, y); if (id < 0 || ter(id) !== 'bosque' || fbm(x / 60 + 3, y / 60 + 11) < 0.47 || !clearOf(x, y) || !clearOf(x - 14, y) || !clearOf(x + 14, y)) continue;
@@ -7514,7 +7523,8 @@ function* buildTerrain() {
   }
   for (let t = 0; t < 420000 * MS * MS; t++) { if (!(t & 255)) yield;
     const x = rng() * W, y = rng() * H, id = provAt(x, y); if (id < 0) continue;
-    const T = ter(id), n = fbm(x / 60 + 3, y / 60 + 11);
+    const T = ter(id); if (T === 'ceniza') continue;
+    const n = fbm(x / 60 + 3, y / 60 + 11);
     let dens = 0;
     if (T === 'bosque') dens = n > 0.3 ? 1 : 0;
     else if (T === 'llanura' || T === 'colina') dens = n > 0.64 ? 1 : 0;
@@ -7549,8 +7559,9 @@ function* buildTerrain() {
     const ang = rng() * Math.PI, s = SEEDS[a], L = 55 + rng() * 30;
     ridges.push([[s[1] - Math.cos(ang) * L, s[2] - Math.sin(ang) * L * 0.6], [s[1] + Math.cos(ang) * L, s[2] + Math.sin(ang) * L * 0.6]]);
   }
-  const placedPk = [];
-  const pkFree = (x, y, d) => placedPk.every(([px, py]) => Math.abs(px - x) > d || Math.abs(py - y) > d * 0.55);
+  // montañas ya puestas, en casilleros de 32 px: solo se miran las vecinas (d nunca pasa de 32)
+  const placedPk = [], PC = 32, pW = Math.ceil(W / PC) + 4, PK = [], addPk = (x, y) => { placedPk.push([x, y]); const k = (Math.floor(y / PC) + 1) * pW + Math.floor(x / PC) + 1; if (PK[k]) PK[k].push(x, y); else PK[k] = [x, y]; };
+  const pkFree = (x, y, d) => { const k0 = Math.floor(y / PC) * pW + Math.floor(x / PC), dy = d * 0.55; for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { const L = PK[k0 + j * pW + i]; if (L) for (let q = 0; q < L.length; q += 2) if (Math.abs(L[q] - x) <= d && Math.abs(L[q + 1] - y) <= dy) return false; } return true; };
   for (const r of ridges) { yield;
     const A = Array.isArray(r[0]) ? r[0] : [SEEDS[r[0]][1], SEEDS[r[0]][2]], B = Array.isArray(r[1]) ? r[1] : [SEEDS[r[1]][1], SEEDS[r[1]][2]];
     const L = Math.hypot(B[0] - A[0], B[1] - A[1]), nx = -(B[1] - A[1]) / L, ny = (B[0] - A[0]) / L, steps = Math.ceil(L / (ILU ? 10 : 7));
@@ -7565,7 +7576,7 @@ function* buildTerrain() {
         const T = ter(id); if (T !== 'montana' && T !== 'colina') continue;
         const sc = (T === 'colina' ? 0.55 : 0.75 + mid * 0.45) * (side ? 0.72 : 1) * (0.85 + rng() * 0.3) * (ILU && T !== 'colina' ? 1.45 : 1);
         if (!pkFree(x, y, (ILU ? 12 : 12) * sc)) continue;
-        const n0 = TERR.length; put(T === 'colina' ? 'hill' : 'peak', x, y + 4, T === 'colina' ? sc * 1.6 : sc, side ? 1 : 0); if (TERR.length > n0 || T !== 'colina') placedPk.push([x, y]);
+        const n0 = TERR.length; put(T === 'colina' ? 'hill' : 'peak', x, y + 4, T === 'colina' ? sc * 1.6 : sc, side ? 1 : 0); if (TERR.length > n0 || T !== 'colina') addPk(x, y);
       }
     }
   }
@@ -7573,15 +7584,15 @@ function* buildTerrain() {
   for (let t = 0; t < 60000 * MS * MS; t++) { if (!(t & 255)) yield;
     const x = rng() * W, y = rng() * H, id = provAt(x, y); if (id < 0 || !clearOf(x, y)) continue;
     const T = ter(id);
-    if (T === 'montana' && pkFree(x, y, ILU ? 30 : 13) && rng() < (ILU ? 0.1 : 0.5)) { const n0 = TERR.length, hl = ILU && rng() < 0.6; put(hl ? 'hill' : 'peak', x, y + 4, ILU ? 0.9 + rng() * 0.4 : 0.55 + rng() * 0.3, 1); if (TERR.length > n0 || !hl) placedPk.push([x, y]); }
-    else if (T === 'colina' && pkFree(x, y, ILU ? 23 : 15) && free(x, y, 7)) { const n0 = TERR.length; put('hill', x, y + 3, 0.9 + rng() * 0.5, 0); if (TERR.length > n0) placedPk.push([x, y]); }
-    else if (T === 'ceniza' && pkFree(x, y, 16)) { placedPk.push([x, y]); const r = rng(); put(r < 0.08 ? 'volc' : r < 0.55 ? 'ash' : 'dead', x, y + 3, r < 0.08 && ILU ? 1.15 : r < 0.55 ? (0.55 + rng() * 0.35) * (ILU ? 1.35 : 1) : 1, r < 0.2 ? 0 : 1); }
+    if (T === 'montana' && pkFree(x, y, ILU ? 30 : 13) && rng() < (ILU ? 0.1 : 0.5)) { const n0 = TERR.length, hl = ILU && rng() < 0.6; put(hl ? 'hill' : 'peak', x, y + 4, ILU ? 0.9 + rng() * 0.4 : 0.55 + rng() * 0.3, 1); if (TERR.length > n0 || !hl) addPk(x, y); }
+    else if (T === 'colina' && pkFree(x, y, ILU ? 23 : 15) && free(x, y, 7)) { const n0 = TERR.length; put('hill', x, y + 3, 0.9 + rng() * 0.5, 0); if (TERR.length > n0) addPk(x, y); }
+    else if (T === 'ceniza' && pkFree(x, y, 16)) { addPk(x, y); const r = rng(); put(r < 0.08 ? 'volc' : r < 0.55 ? 'ash' : 'dead', x, y + 3, r < 0.08 && ILU ? 1.15 : r < 0.55 ? (0.55 + rng() * 0.35) * (ILU ? 1.35 : 1) : 1, r < 0.2 ? 0 : 1); }
   }
   if (ILU) { const rd = mulberry32(57), wetP = (x, y) => provAt(x, y) < 0, landNear = (x, y, r) => { for (let a = 0; a < 8; a++) if (!wetP(x + Math.cos(a * 0.785) * r, y + Math.sin(a * 0.785) * r)) return true; return false; };
     const oneProv = (x, y, w, h) => { const id = provAt(x, y); if (id < 0) return true; for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; for (const f of [0.55, 1]) if (provAt(x + Math.cos(a) * (w * 0.5 + 5) * f, y + Math.sin(a) * (h * 0.5 + 5) * f) !== id) return false; } return true; };
     const addD = (n, x, y, w, lod, flip) => { const cv = decoCv(n); if (!cv) return false; const h = w * cv.height / cv.width; if (!oneProv(x, y, w, h)) return false; TERR.push({ spr: cv, x, y: y + h * 0.35, w, h, lod, flip: flip && rd() < 0.5, kind: 'deco', dn: n }); mark(x, y); return true; };
     const G = { deep: ['x2', 'x3', 'm9', 'm10', 'm11', 'm12', 'm7', 'm12', 'x2'], shore: ['m1', 'm4', 'm5', 'm6', 'm8', 'x9', 'm2', 'm4', 'm8'], ruin: ['x6', 'x7', 'x8', 'x10', 'x11', 'x7'], wet: ['l1', 'l2', 'l3', 'l5', 'l6', 'l7', 'l9', 'l10', 'l11', 'l1', 'l9'], ash: ['z1', 'z2', 'z3', 'z4', 'z5', 'z6', 'z7', 'z8', 'z9', 'z10', 'z11', 'z12', 'z3', 'z5', 'z9'] };
-    const cnt = { deep: 0, shore: 0, ruin: 0, wet: 0, ash: 0, fish: 0 }, MAX = { deep: 16, shore: 34, ruin: 22, wet: 36, ash: 46, fish: 10 }, M2 = MS * MS, decoPts = [], spaced = (x, y, d) => decoPts.every(([px, py]) => (px - x) ** 2 + (py - y) ** 2 > d * d);
+    const cnt = { deep: 0, shore: 0, ruin: 0, wet: 0, ash: 0, fish: 0 }, MAX = { deep: 16, shore: 34, ruin: 22, wet: 36, ash: 46, fish: 10 }, M2 = MS * MS, decoPts = [], spaced = (x, y, d) => { for (const p of decoPts) { const dx = p[0] - x, dy = p[1] - y; if (dx * dx + dy * dy <= d * d) return false; } return true; };
     for (let t = 0; t < 90000 * M2; t++) { if (!(t & 255)) yield; const x = 30 + rd() * (W - 60), y = 30 + rd() * (H - 60), id = provAt(x, y), r = rd();
       if (id < 0) { // mar
         if (r < 0.25 && cnt.deep < MAX.deep * M2 && !landNear(x, y, 70) && !landNear(x, y, 40) && spaced(x, y, 220)) { const L = G.deep, n = L[Math.floor(rd() * L.length)]; if (addD(n, x, y, n === 'm7' ? 28 : 34, 1, true)) { cnt.deep++; decoPts.push([x, y]); } }
@@ -7598,7 +7609,7 @@ function* buildTerrain() {
     if (best) addD('x1', best[0], best[1], 60, 0, false);
     // láminas de ceniza para cualquier provincia: solo se ven cuando Umbral la cubre (ceniza viva)
     const ra = mulberry32(WSEED ^ 0x3c1d), G2 = G.ash; let na = 0; const n0 = TERR.length;
-    for (let t = 0; t < 60000 * M2 && na < 260 * M2; t++) { if (!(t & 255)) yield; const x = 30 + ra() * (W - 60), y = 30 + ra() * (H - 60), id = provAt(x, y); if (ra() < 0.5 || id < 0 || id >= NL || !clearOf(x, y) || !spaced(x, y, 70) || !pkFree(x, y, 20)) continue;
+    for (let t = 0; t < 60000 * M2 && na < 260 * M2; t++) { if (!(t & 255)) yield; const x = 30 + ra() * (W - 60), y = 30 + ra() * (H - 60), id = provAt(x, y); if (ra() < 0.5 || id < 0 || id >= NL || !clearOf(x, y) || !pkFree(x, y, 20) || !spaced(x, y, 70)) continue;
       const n = G2[Math.floor(ra() * G2.length)]; if (addD(n, x, y, n === 'z9' || n === 'z12' ? 18 : 22, 1, true)) { na++; decoPts.push([x, y]); } }
     for (let i = n0; i < TERR.length; i++) TERR[i].ao = 1; }
   yield* ashTerr(rng, clearOf, put, placedPk);
@@ -7648,9 +7659,9 @@ function* ashTerr(rng, clearOf, put, placedPk) {
   }
   for (const t of TERR) if (t.ao && t.pid === undefined) { const id = provAt(t.x, t.y - 1); t.pid = id >= 0 && id < NL ? id : -1; t.r = ra(); }
   // relieve de ceniza para todas las provincias (antes solo en el este): grilla para no recorrer la lista entera
-  const PG = new Map(), pk = (x, y) => Math.floor(x / 32) + ',' + Math.floor(y / 32), addP = (x, y) => { const k = pk(x, y); let a = PG.get(k); if (!a) PG.set(k, a = []); a.push([x, y]); };
+  const PG = new Map(), pk = (x, y) => Math.floor(x / 32) + Math.floor(y / 32) * 4096, addP = (x, y) => { const k = pk(x, y); let a = PG.get(k); if (!a) PG.set(k, a = []); a.push([x, y]); };
   for (const [x, y] of placedPk) addP(x, y);
-  const near = (x, y, d) => { const gx = Math.floor(x / 32), gy = Math.floor(y / 32); for (let yy = gy - 1; yy <= gy + 1; yy++) for (let xx = gx - 1; xx <= gx + 1; xx++) { const a = PG.get(xx + ',' + yy); if (a) for (const [px, py] of a) if (Math.abs(px - x) <= d && Math.abs(py - y) <= d * 0.55) return true; } return false; };
+  const near = (x, y, d) => { const gx = Math.floor(x / 32), gy = Math.floor(y / 32); for (let yy = gy - 1; yy <= gy + 1; yy++) for (let xx = gx - 1; xx <= gx + 1; xx++) { const a = PG.get(xx + yy * 4096); if (a) for (const [px, py] of a) if (Math.abs(px - x) <= d && Math.abs(py - y) <= d * 0.55) return true; } return false; };
   const n0 = TERR.length;
   for (let t = 0; t < 60000 * MS * MS; t++) { if (!(t & 255)) yield;
     const x = rng() * W, y = rng() * H, id = provAt(x, y); if (id < 0 || id >= NL || !clearOf(x, y) || near(x, y, 16)) continue;
@@ -11807,7 +11818,8 @@ const genJob = (seed, kind) => WJ = { seed: seed >>> 0, kind, g: makeWorld(seed)
 function genDone(J) { J.done = true; J.g = null; const t = J.then; J.then = []; for (const f of t) f(); }
 function genStep(J) {
   if (J !== WJ || J.done) return; // se pidió otro mundo
-  const t = performance.now(), max = !J.then.length ? 24 : document.hidden ? 2000 : 500; let r;
+  const t = performance.now(), max = document.hidden ? (J.then.length ? 2000 : 500) : J.then.length ? 500 : 24; // tapada, el navegador da un turno por segundo: con tandas de 24 ms no avanzaba
+  let r;
   try { do r = J.g.next(); while (!r.done && typeof r.value !== 'string' && performance.now() - t < max); } catch (e) { WJ = null; throw e; }
   J.cpu += performance.now() - t;
   if (r.done) genDone(J); else J.tm = setTimeout(genStep, r.value === 'arte' ? 150 : 0, J);
