@@ -1,4 +1,5 @@
 <!doctype html><html lang="en"><head>
+<script>/* partida que llega de itch.io (ver traerPartida): se saca de la dirección antes de que la lea nadie más */(function(){var h=location.hash,q=location.search;if(h.slice(0,9)==='#partida='){window.VALD_TRAE=h.slice(9);try{sessionStorage.setItem('vm_trae',window.VALD_TRAE);}catch(e){}history.replaceState(null,'',location.pathname+q);}if(/[?&]utm_source=itch(&|$)/.test(q))try{localStorage.setItem('vm_regalo','1');}catch(e){}})();</script>
 <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-PM3GLHJR"></script>
 <script>
   window.dataLayer = window.dataLayer || [];
@@ -302,7 +303,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .cqb b{font-family:var(--f-title);font-weight:400;font-size:15px;color:var(--gold)}.cqb span{display:flex;flex-wrap:wrap;gap:2px 6px}.cqb.sack{background:linear-gradient(#4a3a1c,#2a1f0e)}.cqb.raze{background:linear-gradient(#4e2219,#2a100b)}.cqb:hover:not(:disabled){filter:brightness(1.2)}.cqb:disabled{opacity:.4;cursor:not-allowed}
 @media (max-width:640px){#conqBox{top:auto;bottom:calc(150px + env(safe-area-inset-bottom,0px))}.cqb{padding:5px}.cqb b{font-size:13px}.cqi{margin:-5px -5px 2px;width:calc(100% + 10px);aspect-ratio:4/3}.cwork .cqi{height:60px}}
 #obj{position:absolute;left:150px;top:84px;z-index:5;display:flex;align-items:center;justify-content:center;width:38px;height:34px;padding:0;border:0;cursor:pointer;color:var(--gold)}#obj .ic{width:20px;height:20px}#obj:hover{filter:brightness(1.2)}#obj.done{color:#8fc36a}#obj .od{position:absolute;top:3px;right:4px;width:7px;height:7px;border-radius:50%;background:#f1c75b;box-shadow:0 0 6px #f1c75b}#obj.done .od{background:#8fc36a;box-shadow:0 0 6px #8fc36a}
-.objmodal{max-width:480px;text-align:left}.objmodal h1{display:flex;align-items:center;gap:10px;font-size:clamp(22px,5vw,32px);line-height:1.1}.objmodal h1 .ic{width:30px;height:30px;color:var(--gold)}.objmodal .ot{font-size:19px;font-weight:700;color:var(--gold);margin:6px 0 4px}.objmodal .pbar{display:block;height:7px;margin:8px 0 4px;background:rgba(0,0,0,.45);border-radius:4px;overflow:hidden}.objmodal .pbar i{display:block;height:100%;background:linear-gradient(90deg,#b98a3a,#f1c75b)}.objmodal.done .pbar i{background:linear-gradient(90deg,#5d8c3c,#8fc36a)}.objmodal p{margin:6px 0}.invmodal{position:relative;font-family:'Alegreya Sans',sans-serif}.invmodal h1{padding-right:34px}.invmodal{gap:12px}.invmodal p,.invmodal .ot{margin:0}.invmodal p{font-size:16px;line-height:1.4}.invmodal .acctform button{flex:1 0 auto}.invmodal .hint{font-style:normal;font-size:14px}.invmodal .hint:empty{display:none}.invmodal .btns{justify-content:center}.overlay .invx{position:absolute;top:10px;right:10px;width:40px;height:40px;padding:0;border:0;background:none;color:var(--parch-dim);font-size:28px;line-height:1;cursor:pointer}.overlay .invx:hover{color:var(--parch)}@media (max-width:480px),(max-height:480px){.invmodal{padding:16px}.invmodal p{font-size:15px}}.umbmodal{border-color:#7a2a20;max-width:680px;gap:10px;font-family:'Alegreya Sans',sans-serif}.umbmodal .umbart{position:relative;margin:-24px -24px 0;border-radius:9px 9px 0 0;overflow:hidden;background:#17110e}.umbmodal .umbart img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;object-position:50% 40%}.umbmodal .umbart::after{content:"";position:absolute;inset:55% 0 0;background:linear-gradient(transparent,var(--iron-2) 96%)}.umbmodal .umbart~*{position:relative;z-index:1}.umbmodal .umbart+h1{margin-top:-1.7em;font-size:clamp(25px,5.6vw,40px);text-shadow:0 2px 10px #000,0 0 3px #000}.umbmodal .ot,.umbmodal p{margin:0}.umbmodal .ot{color:#ee8a68}.umbmodal p{font-size:17px;line-height:1.45}.umbmodal p.hint{font-size:16px;font-style:normal;color:var(--parch);padding:9px 12px;border-left:3px solid #d0503a;background:rgba(208,80,58,.13)}@media (max-height:560px){.umbmodal .umbart img{aspect-ratio:auto;height:36vh}}.objmodal .hint{font-size:13px}
+.objmodal{max-width:480px;text-align:left}.objmodal h1{display:flex;align-items:center;gap:10px;font-size:clamp(22px,5vw,32px);line-height:1.1}.objmodal h1 .ic{width:30px;height:30px;color:var(--gold)}.objmodal .ot{font-size:19px;font-weight:700;color:var(--gold);margin:6px 0 4px}.objmodal .pbar{display:block;height:7px;margin:8px 0 4px;background:rgba(0,0,0,.45);border-radius:4px;overflow:hidden}.objmodal .pbar i{display:block;height:100%;background:linear-gradient(90deg,#b98a3a,#f1c75b)}.objmodal.done .pbar i{background:linear-gradient(90deg,#5d8c3c,#8fc36a)}.objmodal p{margin:6px 0}.invmodal{position:relative;font-family:'Alegreya Sans',sans-serif}.invmodal h1{padding-right:34px}.invmodal{gap:12px}.invmodal p,.invmodal .ot{margin:0}.invmodal p{font-size:16px;line-height:1.4}.invmodal .acctform button{flex:1 0 auto}.invmodal .hint{font-style:normal;font-size:14px}.invmodal .hint:empty{display:none}.invgift{display:flex;align-items:center;gap:9px;padding:8px 12px;border:1px solid rgba(214,170,80,.45);border-radius:8px;background:rgba(214,170,80,.1);color:var(--gold)}.invgift .credimg,.invgift .cred{width:28px;height:28px;flex:none}a.btn{text-decoration:none;text-align:center}.itok{flex:1 0 100%;text-align:center;color:var(--gold)}.itend{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 18px;max-width:760px;margin:12px auto;padding:12px 16px;border:1px solid rgba(214,170,80,.55);border-radius:10px;background:rgba(20,14,8,.72);font-family:'Alegreya Sans',sans-serif;text-align:left}.itend>div:first-child{flex:1 1 300px}.itend h2{margin:0 0 4px;font-size:20px}.itend p{margin:0;font-size:16px;line-height:1.35}.itend b{color:var(--gold)}.itbtns{display:flex;flex-wrap:wrap;gap:8px;flex:0 1 auto;max-width:300px}.invmodal .btns{justify-content:center}.overlay .invx{position:absolute;top:10px;right:10px;width:40px;height:40px;padding:0;border:0;background:none;color:var(--parch-dim);font-size:28px;line-height:1;cursor:pointer}.overlay .invx:hover{color:var(--parch)}@media (max-width:480px),(max-height:480px){.invmodal{padding:16px}.invmodal p{font-size:15px}}.umbmodal{border-color:#7a2a20;max-width:680px;gap:10px;font-family:'Alegreya Sans',sans-serif}.umbmodal .umbart{position:relative;margin:-24px -24px 0;border-radius:9px 9px 0 0;overflow:hidden;background:#17110e}.umbmodal .umbart img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;object-position:50% 40%}.umbmodal .umbart::after{content:"";position:absolute;inset:55% 0 0;background:linear-gradient(transparent,var(--iron-2) 96%)}.umbmodal .umbart~*{position:relative;z-index:1}.umbmodal .umbart+h1{margin-top:-1.7em;font-size:clamp(25px,5.6vw,40px);text-shadow:0 2px 10px #000,0 0 3px #000}.umbmodal .ot,.umbmodal p{margin:0}.umbmodal .ot{color:#ee8a68}.umbmodal p{font-size:17px;line-height:1.45}.umbmodal p.hint{font-size:16px;font-style:normal;color:var(--parch);padding:9px 12px;border-left:3px solid #d0503a;background:rgba(208,80,58,.13)}@media (max-height:560px){.umbmodal .umbart img{aspect-ratio:auto;height:36vh}}.objmodal .hint{font-size:13px}
 .tutpulse{animation:tutPulse 1.1s ease-in-out infinite;position:relative;z-index:2}@keyframes tutPulse{0%,100%{box-shadow:0 0 0 2px rgba(241,199,91,.95),0 0 6px 2px rgba(241,199,91,.55)}50%{box-shadow:0 0 0 3px rgba(255,226,140,1),0 0 18px 6px rgba(241,199,91,.85)}}
 .toast.tip{border-left-color:#7fb3d0;max-width:340px}.toast.tip b{color:var(--gold)}
 .objend{text-align:left;margin:10px 0 4px;max-width:620px;font-size:13px}.objend h3{font-size:14px;margin:0 0 6px;color:var(--gold)}.objend li{margin:3px 0;list-style:none}.objend .shield{display:inline-block;width:12px;height:15px;vertical-align:-2px;margin-right:5px}.objend .ok{color:#8fc36a}
@@ -5406,7 +5407,7 @@ const ONLINE = (() => {
   async function refreshUser() {
     const { data } = await sb.auth.getUser(); user = data.user || null; profile = null; cloudMeta = null; stats = null; wallet = null;
     if (user) {
-      loadWallet().then(() => { if (typeof add3dBtns === 'function') add3dBtns(); if (typeof achSync === 'function') achSync(true); const b = $('#acctBox'); if (b && ready && profile && !b.querySelector('input:focus')) paintProfile(); if (window.onWallet) window.onWallet(); });
+      loadWallet().then(() => { if (typeof add3dBtns === 'function') add3dBtns(); if (typeof achSync === 'function') achSync(true); const b = $('#acctBox'); if (b && ready && profile && !b.querySelector('input:focus')) paintProfile(); if (window.onWallet) window.onWallet(); claimWelcome(); });
       const [pr, sv, st] = await Promise.all([
         sb.from('profiles').select('name, avatar, avatar_bg').eq('id', user.id).maybeSingle(),
         sb.from('saves').select(META).eq('user_id', user.id).order('updated_at', { ascending: false }).limit(MAX_CLOUD_CORONA),
@@ -5414,9 +5415,24 @@ const ONLINE = (() => {
       ]);
       profile = pr.data || null; cloudGames = sv.data || []; cloudMeta = cloudGames[0] || null; stats = st.data || { wins: 0, games: 0, score: 0, best_prestige: null };
       // primera vez: crear el perfil con el nombre de la cuenta de Google
-      if (!profile) { profile = { name: cleanNick(guestNick() || nick()), avatar: 'yelmo', avatar_bg: AVA_BG[0] }; await sb.from('profiles').upsert({ id: user.id, ...profile }); profile.fresh = true; if (window.METR) METR.ev('signup', {}); }
+      if (!profile) { const np = profile = { name: cleanNick(guestNick() || nick()), avatar: 'yelmo', avatar_bg: AVA_BG[0] }; await sb.from('profiles').upsert({ id: user.id, ...np }); np.fresh = true; /* np: otra llamada a refreshUser puede vaciar profile durante la espera */ if (window.METR) METR.ev('signup', {}); }
     }
     ready = true;
+  }
+  // 100 créditos a quien crea su cuenta viniendo de itch.io (Emiliano 2026-12-28). El servidor decide: una vez por cuenta y solo en cuentas nuevas (supabase/regalo-itch.sql)
+  const GIFTK = 'vm_regalo', giftOn = () => { try { return localStorage.getItem(GIFTK) === '1'; } catch (e) { return false; } };
+  let giftBusy = false, giftGot = 0;
+  const giftHtml = () => `<p class="invgift">${credIco()}<b>${_t('Regalo de bienvenida: +')}${giftGot}${_t(' créditos')}</b></p>`;
+  async function claimWelcome() {
+    if (!user || giftBusy || !giftOn()) return; giftBusy = true;
+    try {
+      const { data, error } = await sb.rpc('claim_itch_gift'); if (error) return; // sin red, o la función todavía no está: queda para la próxima vez
+      localStorage.removeItem(GIFTK); if (!(data > 0)) return; giftGot = data;
+      await loadWallet(); if (window.METR) METR.ev('itch', { a: 'regalo', n: data });
+      const p = document.getElementById('invSt');
+      if (p) { if (!p.parentNode.querySelector('.invgift')) p.insertAdjacentHTML('afterend', giftHtml()); } else toast(`${_t('Regalo de bienvenida: +')}${data}${_t(' créditos')}`, 'good');
+      const b = $('#acctBox'); if (b && ready && profile && !b.querySelector('input:focus')) paintProfile();
+    } catch (e) { } finally { giftBusy = false; }
   }
   // billetera de créditos (función my_wallet en Supabase; el navegador no puede escribirla)
   async function loadWallet() {
@@ -5472,7 +5488,7 @@ const ONLINE = (() => {
     const go = async () => {
       state = s; playing = true; selArmy = -1; tintDirty = true; lastLogLen = -1; camHome(); renderAll();
       ov.classList.remove('ovmenu');
-      ov.innerHTML = `<div class="card objmodal invmodal"><h1>${ico('crown')}${_t('¡Tu cuenta está lista!')}</h1><div class="ot">${escH(fName(s.player))} · ${escH(clockStr(s.time))}</div><p id="invSt">${_t('Guardando tu partida en tu cuenta…')}</p><div class="btns"><button class="btn" id="invGo">${_t('Seguir jugando')}</button></div></div>`;
+      ov.innerHTML = `<div class="card objmodal invmodal"><h1>${ico('crown')}${_t('¡Tu cuenta está lista!')}</h1><div class="ot">${escH(fName(s.player))} · ${escH(clockStr(s.time))}</div><p id="invSt">${_t('Guardando tu partida en tu cuenta…')}</p>${giftGot ? giftHtml() : ''}<div class="btns"><button class="btn" id="invGo">${_t('Seguir jugando')}</button></div></div>`;
       ov.hidden = false;
       ov.querySelector('#invGo').addEventListener('click', () => { SND.play('click'); joining = false; ov.hidden = true; ov.innerHTML = ''; renderAll(); if (liveHours(s)) liveCatchUp(); });
       const c0 = s.cloudAt; let ok = false;
@@ -5499,10 +5515,11 @@ const ONLINE = (() => {
   // invitado de verdad: sin cuenta y sin una sesión guardada que no se pudo leer por falta de red
   const pureGuest = () => { if (!ready || user || navigator.onLine === false) return false; try { return !Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k) && localStorage.getItem(k)); } catch (e) { return true; } };
   // invitación a crear la cuenta: pausa la partida, se puede cerrar y seguir jugando
-  function invite(d) {
+  function invite(d, llega) {
     const ov = document.getElementById('overlay'), day = Math.floor(state.time / 24) + 1;
-    ov.innerHTML = `<div class="card objmodal invmodal"><button class="invx" id="invX" aria-label="${_t('Cerrar')}">×</button><h1>${ico('crown')}${_t('No pierdas tu reino')}</h1>
+    ov.innerHTML = `<div class="card objmodal invmodal"><button class="invx" id="invX" aria-label="${_t('Cerrar')}">×</button><h1>${ico('crown')}${llega ? _t('Tu reino ya está en valdmora.com') : _t('No pierdas tu reino')}</h1>
       <div class="ot">${_t('Vas por el día')} ${day}</div>
+      ${giftOn() ? `<p class="invgift">${credIco()}<b>${_t('100 créditos de regalo al crear tu cuenta')}</b></p>` : ''}
       <p>${_t('Juegas como invitado: esta partida está solo en este navegador. Si borras sus datos o cambias de dispositivo, la pierdes.')}</p>
       <p>${_t('Crea tu cuenta gratis y sigue justo donde estás, aquí o en otro dispositivo.')}</p>
       <button class="gbtn-google" id="invG"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>${_t('Crear cuenta con Google')}</button>
@@ -5792,7 +5809,7 @@ const ONLINE = (() => {
       const box = document.createElement('div'); box.id = 'acctBox'; if (ov.classList.contains('ovmenu')) ov.appendChild(box); else { const nav = card.querySelector('.mmlist'); if (nav) nav.after(box); else card.insertBefore(box, card.children[1] || null); } paintProfile();
     },
     login(ov) { setGuest(false); showLogin(ov); },
-    pureGuest, invite,
+    pureGuest, invite, giftOn,
     onSave(st) { saveCloud(st, false); },
     saveNow(st) { return saveCloud(st, true); },
     cloudList: listCloud, loadCloud, dropCloud, isDropped,
@@ -10843,10 +10860,116 @@ function hungerNotice() {
 // a quien juega como invitado se le ofrece crear su cuenta los días 6, 20 y 50 de la partida (Emiliano 2026-12-22)
 const INV_DAYS = [6, 20, 50];
 function invNotice() {
+  if (window.VALD_ITCH) { itchNotice(); return; }
   const O = window.ONLINE, ov = document.getElementById('overlay'); if (!O || !playing || NET || !state || state.over || !ov || !ov.hidden || document.visibilityState === 'hidden') return;
   const day = Math.floor(state.time / 24) + 1, d = INV_DAYS.filter(x => day >= x).pop(); if (!d || (state.inv || 0) >= d) return;
   if ((state.capWait && state.capWait.length) || !O.pureGuest()) return; // sale aunque siga el tutorial: a quien recién empieza es a quien más le sirve
   state.inv = d; O.invite(d);
+}
+// ---------- De itch.io a valdmora.com sin perder la partida (Emiliano 2026-12-28) ----------
+// En itch.io no hay cuentas y su página no comparte el guardado con valdmora.com, así que la partida viaja comprimida en la dirección,
+// después del # (esa parte no se manda al servidor). VALD_ITCH = dirección de la web; la pone portales/armar.mjs solo en la versión de itch.io.
+const b64u = b => { let t = ''; for (let i = 0; i < b.length; i += 32768) t += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const ITCH_KEYS = { ach: 'vm_ach', camp: 'vm_camp', truth: 'vm_verdad', cp: 'vm_camp_cp' }; // logros y avance de la campaña
+const itchUrl = c => `${window.VALD_ITCH}?utm_source=itch&utm_campaign=${c}&lang=${window.LANG || 'en'}`;
+async function itchLink(c, st) {
+  const url = itchUrl(c); if (!st || typeof CompressionStream === 'undefined') return url;
+  try {
+    const o = { s: st, dev: window.METR ? METR.dev : null };
+    for (const k in ITCH_KEYS) { if (k === 'cp' && !(st.camp && !st.camp.open)) continue; const v = JSON.parse(localStorage.getItem(ITCH_KEYS[k]) || 'null'); if (v) o[k] = v; }
+    const z = b64u(new Uint8Array(await new Response(new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()));
+    return z.length < 1e6 ? `${url}#partida=${z}` : url; // Chrome no abre direcciones de más de 2 MB; una partida larga ocupa unos 0,1 MB
+  } catch (e) { return url; }
+}
+const itchEv = (a, w) => { if (window.METR) METR.ev('itch', { a, w, d: Math.floor(state.time / 24) + 1 }); };
+const itchFue = () => { try { return localStorage.getItem('vm_itch_fue') === '1'; } catch (e) { return false; } };
+const itchPerks = () => `<p class="invgift">${credIco()}<b>${_t('100 créditos de regalo al crear tu cuenta')}</b></p><p>${_t('Y con tu cuenta gratis: partidas guardadas en la nube, multijugador y ranking.')}</p>`;
+let itchBusy = false;
+async function itchNotice() {
+  const ov = document.getElementById('overlay'), ok = () => playing && !NET && state && !state.over && ov.hidden && document.visibilityState !== 'hidden' && !(state.capWait && state.capWait.length) && !(window.CAMP && CAMP.busy());
+  if (itchBusy || !ok() || state.time < 19 * 24 || state.inv >= 20 || itchFue()) return;
+  itchBusy = true; const st = state; st.inv = 20; const url = await itchLink('dia20', st); itchBusy = false;
+  if (st !== state || !ok()) { st.inv = 0; return; }
+  const day = Math.floor(state.time / 24) + 1;
+  ov.innerHTML = `<div class="card objmodal invmodal"><button class="invx" id="invX" aria-label="${_t('Cerrar')}">×</button><h1>${ico('crown')}${_t('Sigue tu reino en valdmora.com')}</h1>
+    <div class="ot">${_t('Vas por el día')} ${day}</div>
+    <p>${_t('Es el mismo juego, gratis, en su propia página. Tu partida se abre allí justo donde está ahora.')}</p>${itchPerks()}
+    <div class="btns"><a class="btn" id="itGo" target="_blank" rel="noopener">${_t('Llevar mi reino a valdmora.com')}</a><button class="ghost" id="invNo">${_t('Seguir jugando aquí')}</button></div></div>`;
+  ov.hidden = false; ov.scrollTop = 0; itchEv('show', 'dia'); SND.play('turn');
+  let went = false; const q = x => ov.querySelector(x);
+  const close = () => { document.removeEventListener('keydown', esc1, true); if (!went) itchEv('skip', 'dia'); SND.play('click'); ov.hidden = true; ov.innerHTML = ''; renderBar(); };
+  const esc1 = e => { if (!q('#itGo')) { document.removeEventListener('keydown', esc1, true); return; } if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  document.addEventListener('keydown', esc1, true);
+  q('#invX').addEventListener('click', close); q('#invNo').addEventListener('click', close);
+  itchGo(q('#itGo'), url, 'dia', () => { went = true; });
+}
+// el enlace que lleva la partida; al tocarlo, la tarjeta avisa que el reino sigue en la otra pestaña
+function itchGo(a, url, w, then) {
+  a.href = url;
+  a.addEventListener('click', () => {
+    itchEv('go', w); if (window.METR) METR.flush(true); try { localStorage.setItem('vm_itch_fue', '1'); } catch (e) { } if (then) then();
+    a.textContent = _t('Abrir de nuevo'); if (!a.parentNode.querySelector('.itok')) a.insertAdjacentHTML('beforebegin', `<p class="itok" role="status">${_t('Tu reino se abrió en otra pestaña. Sigue jugando allí.')}</p>`);
+  });
+}
+// en la pantalla de victoria: la misma invitación, dentro de la tarjeta
+async function itchEnd() {
+  if (!window.VALD_ITCH || !state.over || !state.over.win) return;
+  const card = document.querySelector('#overlay .endcard'), antes = card && (card.querySelector('.endst') || card.querySelector('.btns')); if (!antes) return; // arriba de las cuentas: más abajo queda fuera de la pantalla
+  const st = state, lleva = !!st.over.camp || !!(st.over.path && !(st.opt && st.opt.reto)), d = document.createElement('div'); // el desafío del día termina ahí: no hay partida para llevar
+  d.className = 'itend'; d.innerHTML = `<div><h2>${lleva ? _t('Sigue tu reino en valdmora.com') : _t('Sigue jugando en valdmora.com')}</h2><p>${lleva ? _t('Tu partida se abre allí justo donde está ahora.') + ' ' : ''}<b>${_t('100 créditos de regalo al crear tu cuenta')}</b></p></div><div class="itbtns"><a class="btn" target="_blank" rel="noopener">${lleva ? _t('Llevar mi reino a valdmora.com') : _t('Ir a valdmora.com')}</a></div>`;
+  itchGo(d.querySelector('a'), itchUrl('victoria'), 'fin'); antes.before(d); itchEv('show', 'fin');
+  if (lleva) d.querySelector('a').href = await itchLink('victoria', st);
+}
+// ---- del lado de valdmora.com ----
+// Cualquiera puede armar un enlace así, y la partida termina escrita en la página: se le sacan los signos con los que se podría colar código
+const traeLimpia = x => typeof x === 'string' ? x.replace(/[<>]/g, '').replace(/["`]/g, '’') : Array.isArray(x) ? x.map(traeLimpia) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).filter(([k]) => k !== '__proto__').map(([k, v]) => [traeLimpia(k), traeLimpia(v)])) : x;
+async function traeLee(t) {
+  const bin = atob(t.replace(/-/g, '+').replace(/_/g, '/')), rd = new Blob([Uint8Array.from(bin, c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip')).getReader(), parts = [];
+  for (let n = 0; ;) { const { done, value } = await rd.read(); if (done) break; if ((n += value.length) > 8e6) { rd.cancel(); throw new Error('grande'); } parts.push(value); }
+  const o = traeLimpia(JSON.parse(await new Blob(parts).text())), s = o.s, num = Number.isFinite;
+  if (!s || s.v !== 5 || !num(s.seed) || !num(s.time) || !Array.isArray(s.provs) || !Array.isArray(s.armies) || !Array.isArray(s.log) || !s.factions || !s.factions[s.player] || (s.opt && s.opt.mode && s.opt.mode !== 'single')) throw new Error('partida');
+  if (s.over && !(s.over.win && (s.over.camp || s.over.path))) throw new Error('terminada');
+  if (!/^[a-z0-9]{4,40}$/.test(s.gid || '')) s.gid = newGid();
+  delete s.cloudAt; delete s.god; delete s.abandoned; s.speed = 0; if (!s.opt) s.opt = { fog: false, hidden: false }; if (!s.seen) s.seen = {}; for (const a of s.armies) fixU(a.u);
+  return o;
+}
+async function traerPartida() {
+  let t = window.VALD_TRAE; try { t = t || sessionStorage.getItem('vm_trae'); } catch (e) { } if (!t) return;
+  const ov = document.getElementById('overlay'), O = window.ONLINE, ev = (a, x) => { if (window.METR) METR.ev('itch', { a, ...x }); };
+  const listo = () => { window.VALD_TRAE = null; try { sessionStorage.removeItem('vm_trae'); } catch (e) { } };
+  const card = (h, b) => { ov.classList.remove('ovmenu'); ov.innerHTML = `<div class="card objmodal invmodal"><h1>${ico('crown')}${h}</h1>${b}</div>`; ov.hidden = false; };
+  card(_t('Trayendo tu reino…'), '');
+  let o; try { o = await traeLee(t); } catch (e) {
+    listo(); ev('fallo', { m: String(e && e.message).slice(0, 60) });
+    card(_t('No se pudo traer tu partida'), `<p>${_t('Sigue guardada en itch.io: vuelve allí y prueba de nuevo.')}</p><div class="btns"><button class="btn" id="trMenu">${_t('Ir al menú principal')}</button></div>`);
+    ov.querySelector('#trMenu').addEventListener('click', () => { SND.play('click'); showStart(); }); return;
+  }
+  const s = o.s; if (s.over && !s.over.camp) s.gid += 'g'; // la partida ganada sigue como una nueva, igual que con «Seguir jugando»
+  let user = null; try { user = O ? await O.ready() : null; } catch (e) { }
+  const old = load();
+  if (old && !old.over && old.gid === s.gid && old.time > s.time) { listo(); ev('llego', { de: o.dev, ya: 1 }); traeAbre(old, o, true); return; } // ya la trajo antes y aquí va más adelante
+  if (old && !old.over && old.gid !== s.gid && !(user && old.cloudAt) && !(old.gid + 'g' === s.gid && old.time <= s.time)) { // la otra partida está solo en este navegador: no se pisa sin preguntar
+    card(_t('Ya tienes una partida aquí'), `<div class="ot">${esc(fName(old.player))} · ${esc(clockStr(old.time))}</div><p>${_t('En este navegador se guarda una sola partida sin cuenta. Si traes la de itch.io, esta se pierde.')}</p><div class="btns"><button class="btn" id="trNo">${_t('Seguir con la de aquí')}</button><button class="ghost" id="trSi">${_t('Traer la de itch.io')}</button></div>`);
+    ov.querySelector('#trNo').addEventListener('click', () => { SND.play('click'); listo(); ev('deja'); showStart(); });
+    ov.querySelector('#trSi').addEventListener('click', () => { SND.play('click'); listo(); ev('llego', { de: o.dev }); traeAbre(s, o); }); return;
+  }
+  listo(); ev('llego', { de: o.dev }); traeAbre(s, o);
+}
+function traeAbre(s, o, ya) {
+  const ov = document.getElementById('overlay'), O = window.ONLINE;
+  if (!ya) try { // el avance que ya haya en este navegador no se pisa; los logros se suman
+    if (Array.isArray(o.ach)) achSet([...achHave(), ...o.ach.filter(id => ACH.some(a => a.id === id))]);
+    for (const k of ['camp', 'truth', 'cp']) if (o[k] && (k === 'cp' || !localStorage.getItem(ITCH_KEYS[k]))) localStorage.setItem(ITCH_KEYS[k], JSON.stringify(o[k]));
+  } catch (e) { }
+  const go = () => {
+    state = s; playing = true; selArmy = -1; tintDirty = true; lastLogLen = -1; ov.classList.remove('ovmenu'); ov.hidden = true; ov.innerHTML = '';
+    if (s.over && !s.over.camp) goOnAfterWin();
+    s.inv = s.over ? 0 : 20; camHome(); save(); renderAll(); if (!ya) achSync(true);
+    if (O && O.user) { O.saveNow(s); toast(_t('Tu reino ya está en valdmora.com. Está en pausa: elige la velocidad para seguir.'), 'me'); }
+    else if (O && !s.over && O.pureGuest()) O.invite(20, true); // si ganó la campaña ve primero su final, y la invitación sale después (invNotice)
+    else toast(_t('Tu reino ya está en valdmora.com. Está en pausa: elige la velocidad para seguir.'), 'me');
+  };
+  if (!worldIs(s.seed)) rebuildWorld(s.seed, go); else go();
 }
 function objAct(a) {
   const o = state.obj && state.obj[state.player]; if (!o) return;
@@ -12816,8 +12939,12 @@ function endStatsHtml() {
   return `<dl class="endst">${T.map(([t, k]) => `<div><dt>${t}</dt><dd>${n(k)}</dd></div>`).join('')}</dl>${S.t0 > 24 ? `<p class="hint">${_t('Cuentas desde el ')}${dayS(S.t0)}.</p>` : ''}`
     + (bat.length ? `<section class="endbat"><h2>${_t('Batallas para la historia')}</h2><div>${bat.map(b => `<article class="${b.win === f ? 'win' : 'loss'}"><h3>${esc(b.name)}</h3><small>${cap1(dayS(b.t))} · ${b.win === f ? _t('victoria') : _t('derrota')} · ${b.dead}${_t(' muertos')}</small><p>${esc(b.story)}</p></article>`).join('')}</div></section>` : '');
 }
+function goOnAfterWin() {
+  const w = state.over.path; state.won = [...(state.won || []), w]; state.over = null;
+  addLog(`${_t("Victoria por ")}${PATH_N[w] || w}${_t(". La partida sigue.")}`, 'me');
+}
 function showEnd() {
-  if (window.CAMP && (campShort() || (campDoor() && state.over && state.over.camp))) return CAMP.showEnd();
+  if (window.CAMP && (campShort() || (campDoor() && state.over && state.over.camp))) { CAMP.showEnd(); itchEnd(); return; }
   document.getElementById('overlay').scrollTop = 0;
   if (!NET) try { closeBattles(true); } catch (e) { }
   const ov = document.getElementById('overlay'), o = state.over;
@@ -12826,10 +12953,8 @@ function showEnd() {
   const again = !NET && !!(state.won && state.won.length), reto = !NET && !!(state.opt && state.opt.reto), canGoOn = !!(o.win && o.path && !NET && !o.winners && !reto); // solo en solitario; el desafío del día termina y ofrece solo menú o partida nueva (Emiliano 2026-12-22)
   ov.innerHTML = `<div class="card endcard ${o.win ? 'win' : 'lose'}"><h1>${o.win ? _t('Victoria') : _t('Derrota')}</h1><p class="lede">${esc(o.why)}</p><p class="hint">${clockStr(state.time)} · ${esc(F[state.player].name)}</p>${endStatsHtml()}${objEndHtml()}<div class="btns">${reto ? `<button class="ghost" id="menuBtn2">${_t('Ir al menú principal')}</button><button class="btn" id="retoNew">${_t('Nueva partida')}</button></div></div>` : `${canGoOn ? _t('<button class="btn" id="goOnBtn">Seguir jugando</button>') : ''}<button class="${canGoOn ? 'ghost' : 'btn'}${_t("\" id=\"againBtn\">Nueva partida</button>")}${!NET && isEsc() ? `<button class="btn" id="escAgain">${_t('Otra escaramuza')}</button>` : ''}<button class="ghost" id="menuBtn2">${_t('Ir al menú principal')}</button>${_t("<button class=\"ghost\" id=\"lookBtn\">Ver el mapa</button></div></div>")}`}`;
   ov.hidden = false; save();
-  if (canGoOn) ov.querySelector('#goOnBtn').addEventListener('click', () => {
-    state.won = [...(state.won || []), o.path]; state.over = null; state.gid = newGid(); // nueva partida en la nube: la ganada ya se anotó
-    addLog(`${_t("Victoria por ")}${PATH_N[o.path] || o.path}${_t(". La partida sigue.")}`, 'me'); ov.hidden = true; save(); renderAll();
-  });
+  itchEnd();
+  if (canGoOn) ov.querySelector('#goOnBtn').addEventListener('click', () => { state.gid = newGid(); goOnAfterWin(); ov.hidden = true; save(); renderAll(); }); // nueva partida en la nube: la ganada ya se anotó
   const out = go => { SND.play('click'); playing = false; if (NET) { if (NET.leave) NET.leave(); newGame('aldric'); } state.speed = 0; showStart(); if (go) go(); };
   ov.querySelector('#menuBtn2').addEventListener('click', () => out()); // en toda pantalla final (Emiliano 2026-12-22)
   if (reto) { ov.querySelector('#retoNew').addEventListener('click', () => out(showNewGame)); }
@@ -12928,7 +13053,7 @@ function start(data) {
     const hot = data && data.state && data.state.v === 5 && data.state.seed ? data.state : null;
     const menu = () => { resize(); document.getElementById('loading').hidden = true; try { showStart(); } catch (e) { console.error(e); bootDone(); toast(_t('No se pudo abrir el menú: ') + (e && e.message ? e.message : e) + _t('. Mandale una captura a Claude.'), 'bad'); } };
     if (hot) rebuildWorld(hot.seed, () => { bootDone(); if (hot.provs.length !== SEEDS.length) return menu(); state = hot; playing = true; camHome(); renderAll(); });
-    else menu();
+    else { menu(); traerPartida(); }
     requestAnimationFrame(frame);
   }, 30);
 }
