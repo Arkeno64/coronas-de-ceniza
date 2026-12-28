@@ -1,12 +1,12 @@
 // Fondo vivo del menú: una ciudad pintada (imagen de 3d/menu) con gente, humo, banderas, molinos y luz encima, en un WebGL chico.
 // Sin WebGL, con gráficos por software o con «reducir movimiento», queda la imagen quieta.
 (() => {
-  const CIUDADES = /*datos*/{"humanos": {"img": "humanos-38a7972b.webp", "chica": "humanos-m-9a4ebeec.webp", "datos": "humanos-d-105aafc0.webp", "gente": "humanos-g-071151a4.webp", "tela": "humanos-b-f047f4f7.webp", "escena": "humanos-fb2285ae.json"}, "elfos": {"img": "elfos-79fe45ef.webp", "chica": "elfos-m-a6c0103e.webp", "datos": "elfos-d-f71f1005.webp", "gente": "elfos-g-63121357.webp", "tela": "elfos-b-fcace0e2.webp", "escena": "elfos-6550d331.json"}, "gnomos": {"img": "gnomos-5f7b91a7.webp", "chica": "gnomos-m-45d4cc7e.webp", "datos": "gnomos-d-2cde4aed.webp", "gente": "gnomos-g-aa0cb643.webp", "tela": "gnomos-b-ebfb5db0.webp", "escena": "gnomos-c02dcd80.json"}, "enanos": {"img": "enanos-28228a57.webp", "chica": "enanos-m-34cc5714.webp", "datos": "enanos-d-a8d9bec1.webp", "gente": "enanos-g-245666a0.webp", "tela": "enanos-b-28de28da.webp", "escena": "enanos-917cc590.json"}}/*fin*/; // lo escribe 3d/menu/empaquetar.py
+  const CIUDADES = /*datos*/{"humanos": {"img": "humanos-38a7972b.webp", "chica": "humanos-m-9a4ebeec.webp", "datos": "humanos-d-105aafc0.webp", "gente": "humanos-g-071151a4.webp", "aves": "humanos-a-e778383f.webp", "tela": "humanos-b-f047f4f7.webp", "escena": "humanos-fb2285ae.json"}, "elfos": {"img": "elfos-79fe45ef.webp", "chica": "elfos-m-a6c0103e.webp", "datos": "elfos-d-f71f1005.webp", "gente": "elfos-g-63121357.webp", "aves": "elfos-a-371a4825.webp", "tela": "elfos-b-fcace0e2.webp", "escena": "elfos-6550d331.json"}, "gnomos": {"img": "gnomos-5f7b91a7.webp", "chica": "gnomos-m-45d4cc7e.webp", "datos": "gnomos-d-2cde4aed.webp", "gente": "gnomos-g-aa0cb643.webp", "aves": "gnomos-a-db5fd51a.webp", "tela": "gnomos-b-ebfb5db0.webp", "escena": "gnomos-c02dcd80.json"}, "enanos": {"img": "enanos-28228a57.webp", "chica": "enanos-m-34cc5714.webp", "datos": "enanos-d-a8d9bec1.webp", "gente": "enanos-g-245666a0.webp", "aves": "enanos-a-f0aededb.webp", "tela": "enanos-b-28de28da.webp", "escena": "enanos-917cc590.json"}}/*fin*/; // lo escribe 3d/menu/empaquetar.py
   const RAZAS = ['humanos', 'elfos', 'gnomos', 'enanos'];
   const CW = 128 / 36, CH = 96 / 36, PX = .23, PY = .19, COLS = 16, ROWS = 16; // celda de la lámina de vecinos en metros, dónde pisa
   const VS = `attribute vec2 p;attribute vec2 q;attribute vec2 k;attribute vec4 c;uniform vec4 cam;varying vec2 uv;varying vec2 w;varying vec2 kb;varying vec4 col;
 void main(){uv=q;w=p;kb=k;col=c;gl_Position=vec4((p-cam.xy)*cam.zw,0.,1.);}`;
-  const COMUN = `precision highp float;varying vec2 uv;varying vec2 w;varying vec2 kb;varying vec4 col;uniform sampler2D img,dat,gen,asp,eng,tel;uniform float t,noche,H,A,SE,CE,nieve;
+  const COMUN = `precision highp float;varying vec2 uv;varying vec2 w;varying vec2 kb;varying vec4 col;uniform sampler2D img,dat,gen,asp,eng,tel,ave;uniform float t,noche,H,A,SE,CE,nieve;
 float h2(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){return ns(p)*.55+ns(p*2.1+7.)*.3+ns(p*4.3+3.)*.15;}
@@ -34,7 +34,8 @@ else if(k<2.5){float r=length(uv-.5)*2.;float a=smoothstep(1.,.1,r+(.5-fbm(uv*2.
 else if(k<3.5)c=texture2D(asp,uv);
 else if(k<4.5)c=texture2D(eng,uv);
 else if(k<5.5){float r=length(uv-.5)*2.;float a=smoothstep(1.,.35,r)*col.a;c=vec4(col.rgb*a,a);}
-else c=vec4(col.rgb*col.a,col.a);
+else if(col.r<.5)c=vec4(0.,0.,0.,texture2D(ave,uv,2.).a*col.a);
+else c=texture2D(ave,uv,-.5);
 float lu=k>4.5&&k<5.5?1.:0.;vec3 q=c.a>0.?c.rgb/c.a:c.rgb;if(k<4.5||k>5.5)q*=1.-.2*nube(w)*(1.-noche);q=luz(q,lu*step(1.5,col.g+col.r));gl_FragColor=vec4(q*c.a,c.a)*ve;}`;
   const cargar = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
   const lienzo = (n, f) => { const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'); x.translate(n / 2, n / 2); f(x, n / 2); return c; };
@@ -54,13 +55,12 @@ float lu=k>4.5&&k<5.5?1.:0.;vec3 q=c.a>0.?c.rgb/c.a:c.rgb;if(k<4.5||k>5.5)q*=1.-
     gl = cv.getContext('webgl', { alpha: false, antialias: true, powerPreference: 'low-power', preserveDrawingBuffer: !!op.forzar });
     if (gl && !op.forzar) { const d = gl.getExtension('WEBGL_debug_renderer_info'), r = d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : ''; if (/swiftshader|llvmpipe|software|basic render/i.test(r)) gl = null; }
     if (!gl) return api;
-    Promise.all([foto.decode ? foto.decode().then(() => foto) : cargar(foto.src), cargar(base + F.datos), cargar(base + F.gente), fetch(base + F.escena).then(r => r.json()), cargar(base + F.tela)]).then(([img, dat, gen, E, tela]) => {
+    Promise.all([foto.decode ? foto.decode().then(() => foto) : cargar(foto.src), cargar(base + F.datos), cargar(base + F.gente), fetch(base + F.escena).then(r => r.json()), cargar(base + F.tela), cargar(base + F.aves)]).then(([img, dat, gen, E, tela, ave]) => {
       if (muerto) return;
-      const prog = fs => { const p = gl.createProgram(); [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]].forEach(([k, s]) => { const o = gl.createShader(k); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); gl.attachShader(p, o); }); ['p', 'q', 'k', 'c'].forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p); const u = {}; ['cam', 'img', 'dat', 'gen', 'asp', 'eng', 'tel', 't', 'noche', 'H', 'A', 'SE', 'CE', 'nieve'].forEach(n => u[n] = gl.getUniformLocation(p, n)); return { p, u }; };
+      const prog = fs => { const p = gl.createProgram(); [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]].forEach(([k, s]) => { const o = gl.createShader(k); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); gl.attachShader(p, o); }); ['p', 'q', 'k', 'c'].forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p); const u = {}; ['cam', 'img', 'dat', 'gen', 'asp', 'eng', 'tel', 'ave', 't', 'noche', 'H', 'A', 'SE', 'CE', 'nieve'].forEach(n => u[n] = gl.getUniformLocation(p, n)); return { p, u }; };
       const P1 = prog(FONDO), P2 = prog(COSAS), mx = gl.getParameter(gl.MAX_TEXTURE_SIZE);
       const tex = (n, im, pre) => { gl.activeTexture(gl.TEXTURE0 + n); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, !!pre); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); if (im.width > mx) { const c = document.createElement('canvas'); c.width = mx; c.height = Math.round(im.height * mx / im.width); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); im = c; } gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); };
-      tex(0, img); tex(1, dat); tex(2, gen, 1); tex(3, aspas(), 1); tex(4, engranaje(), 1); tex(5, tela, 1);
-      { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const x = gl.getExtension('EXT_texture_filter_anisotropic'); if (x) gl.texParameteri(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, 4); }
+      tex(0, img); tex(1, dat); tex(2, gen, 1); tex(3, aspas(), 1); tex(4, engranaje(), 1); for (const [i, im] of [[5, tela], [6, ave]]) { tex(i, im, 1); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const x = gl.getExtension('EXT_texture_filter_anisotropic'); if (x) gl.texParameteri(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, 4); }
       const A = E.ancho, H = 9 / 16, SE = E.se, CE = E.ce, N = 26, bf = gl.createBuffer(), Y = b => b * SE / A; // unidades: anchos de la imagen; y hacia arriba
       let V = new Float32Array(130000), n = 0;
       gl.bindBuffer(gl.ARRAY_BUFFER, bf); gl.bufferData(gl.ARRAY_BUFFER, V.byteLength, gl.DYNAMIC_DRAW);
@@ -74,7 +74,9 @@ float lu=k>4.5&&k<5.5?1.:0.;vec3 q=c.a>0.?c.rgb/c.a:c.rgb;if(k<4.5||k>5.5)q*=1.-
       rutas.forEach(R => { const m = Math.max(1, Math.round(44 * R.T / suma)); for (let i = 0; i < m; i++) G.push({ R, d: (i + Math.random() * .8) / m * R.T, s: (1 + Math.random() * .45) * (talla < 1 ? .8 : 1), t: Math.random() < .12 ? 3 : Math.floor(Math.random() * 3), l: Math.random() * .9 - .45, f: Math.random() * 8 }); });
       const hum = E.humo.flatMap((p, i) => Array.from({ length: 10 }, (_, j) => ({ p, f: (j + (i * .37) % 1) / 10, r: Math.random(), w: .75 + ((i * 7919) % 10) / 20 })));
       const polvo = Array.from({ length: { enanos: 170, elfos: 60, gnomos: 34, humanos: 0 }[raza] }, () => ({ x: Math.random(), y: Math.random(), z: Math.random(), r: Math.random() }));
-      const aves = Array.from({ length: raza === 'enanos' ? 4 : 7 }, (_, i) => ({ dx: -(i % 2 ? 1 : -1) * Math.ceil(i / 2) * 1.5 + Math.random(), dy: -Math.ceil(i / 2) * 1.1, f: Math.random() * 6 }));
+      // aves (láminas de 3d/menu/aves.py): n en la bandada, tamaño, aleteos por segundo, cuánto planean, si van en V, separación
+      const AV = { humanos: { n: 7, e: 1.25, hz: 2.9, pl: .35, sep: 2.3 }, elfos: { n: 3, e: 1.5, hz: 1.35, pl: .45, sep: 4 }, gnomos: { n: 7, e: 1.45, hz: 2, pl: .06, sep: 2.5, uve: 1 }, enanos: { n: 5, e: 1.25, hz: 1.9, pl: .6, sep: 3.6 } }[raza];
+      const aves = Array.from({ length: AV.n }, (_, i) => { const l = i % 2 ? 1 : -1, m = Math.ceil(i / 2), z = AV.uve ? .12 : .8; return { atras: m * AV.sep * (AV.uve ? 1 : .8) + (Math.random() - .5) * z * AV.sep, lado: l * m * AV.sep * (AV.uve ? .62 : .55) + (Math.random() - .5) * z * AV.sep, f: Math.random(), hz: AV.hz * (.93 + Math.random() * .14), w: Math.random() * 6, plan: 0 }; });
       const h = op.hora !== undefined ? op.hora : new Date().getHours() + new Date().getMinutes() / 60, sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, noche = 1 - sm(6, 7.5, h) + sm(18.5, 20.5, h);
       let k = 1, hz = 1000 / 30, W0 = 0, H0 = 0, ult = 0, t0 = performance.now(), lentos = 0;
       function medir() { const w = el.clientWidth, a = el.clientHeight, d = Math.min(devicePixelRatio || 1, 2) * k; W0 = w; H0 = a; const e = Math.min(1, Math.sqrt(4.2e6 / Math.max(1, w * a * d * d))); cv.width = Math.max(1, Math.round(w * d * e)); cv.height = Math.max(1, Math.round(a * d * e)); }
@@ -105,7 +107,14 @@ float lu=k>4.5&&k<5.5?1.:0.;vec3 q=c.a>0.?c.rgb/c.a:c.rgb;if(k<4.5||k>5.5)q*=1.-
           for (let k = 0; k < R; k++) for (let j = 0; j < S; j++) { const o = k * (S + 1) + j, u0 = j / S, u1 = (j + 1) / S, v0 = k / R, v1 = (k + 1) / R; quad([P[o + S + 1], P[o + S + 2], P[o + 1], P[o]], [[u0, v1], [u1, v1], [u1, v0], [u0, v0]], 1, p[2] - 2, [f, w, 0, 1]); }
         });
         for (const s of hum) { const f = (s.f + t * .062 * s.w) % 1, r = (.35 + f * 1.9) * s.w / A, x = s.p[0] + (f * f * 4.2 + Math.sin(t * .6 + s.r * 9 + f * 4) * .35 * f) / A, y = s.p[1] + f * 7.5 * s.w / A; if (vis(x, y, .05)) caja(x - r, y - r, x + r, y + r, UNO, 2, s.p[2] - 1, [s.r, f * .3, raza === 'gnomos' ? .62 : .82, .5 * Math.min(1, f * 9) * (1 - f) ** 1.4]); }
-        { const T = (t + 20) % 47, x0 = -.15 + T * .032, y0 = -.02 + T * .011; for (const a of aves) { const x = x0 + a.dx / A, y = y0 + a.dy / A + Math.sin(t + a.f) * .002; if (!vis(x, y, .03)) continue; const w = Math.sin(t * 9 + a.f) * (Math.sin(t * .7 + a.f) > -.3 ? 1 : .15), s = .38 / A, c = [.9, .89, .85, .9]; const sy = y - 9 / A, sx = x + 11 / A; for (const [X, Yy, col] of [[sx, sy, [0, 0, 0, .16]], [x, y, c]]) for (const l of [-1, 1]) { v(X - s * .15, Yy - s * .3, 0, 0, 6, 999, col); v(X + s * .3, Yy + s * .25, 0, 0, 6, 999, col); v(X + l * s * (1.2 - Math.abs(w) * .3) - s * .2, Yy + w * s * .7, 0, 0, 6, 999, col); } } }
+        { // cada bandada cruza hacia un lado y la siguiente hacia el otro; primero todas las sombras
+          const T = (t + 20) % 47, izq = Math.floor((t + 20) / 47) % 2, vx = izq ? -.030 : .032, vy = izq ? .008 : .011, L = Math.hypot(vx, vy), ux = vx / L, uy = vy / L, m = AV.e / A, x0 = (izq ? 1.15 : -.15) + T * vx, y0 = (izq ? -.15 : -.19) + Math.sin(Math.floor((t + 20) / 47) * 2.4) * .05 + T * vy;
+          for (const a of aves) {
+            if (a.plan > 0) a.plan -= dt; else { a.f += dt * a.hz; if (a.f >= 1) { a.f -= 1; if (Math.random() < AV.pl * .4) { a.plan = .5 + Math.random() * 1.6; a.f = 0; } } } // el planeo empieza con las alas a media altura
+            a.x = x0 - ux * a.atras / A - uy * a.lado / A + Math.sin(t * .31 + a.w) * .25 / A; a.y = y0 - uy * a.atras / A + ux * a.lado / A + Math.sin(t * .43 + a.w * 2) * .3 / A;
+          }
+          for (const s of [1, 0]) for (const a of aves) { const x = a.x + s * 11 / A, y = a.y - s * 9 / A; if (!vis(x, y, .03)) continue; const f = a.plan > 0 ? 15 : Math.floor(a.f * 15) % 15, c = f % 8, r = (f >> 3) + izq * 2, e = .012; caja(x - m, y - m * (s ? .8 : 1), x + m, y + m * (s ? .8 : 1), [[(c + e) / 8, (r + 1 - e) / 4], [(c + 1 - e) / 8, (r + 1 - e) / 4], [(c + 1 - e) / 8, (r + e) / 4], [(c + e) / 8, (r + e) / 4]], 6, 999, s ? [0, 0, 0, .26 * (1 - .7 * noche)] : B1); }
+        }
         for (const p of polvo) {
           let x, y, r, c; if (raza === 'enanos') { x = (p.x + t * .008 * (1 + p.z) + Math.sin(t * .7 + p.r * 9) * .004) % 1; y = 1 - (p.y + t * (.028 + .03 * p.z)) % 1; r = (.045 + .075 * p.z) / A; c = [1, 1, 1, .75]; }
           else if (raza === 'elfos') { const lu = p.r > .5; x = (p.x + t * (lu ? .002 : .009) + Math.sin(t * .5 + p.r * 30) * .012) % 1; y = lu ? (p.y + Math.sin(t * .4 + p.r * 50) * .02 + 1) % 1 : 1 - (p.y + t * .014) % 1; r = (lu ? .13 : .07) / A; c = lu ? [1, .93, .5, (.25 + .45 * noche) * (.5 + .5 * Math.sin(t * 2 + p.r * 80))] : [.98, .74, .85, .85]; }
@@ -113,7 +122,7 @@ float lu=k>4.5&&k<5.5?1.:0.;vec3 q=c.a>0.?c.rgb/c.a:c.rgb;if(k<4.5||k>5.5)q*=1.-
           y = (y - .5) * H; if (vis(x, y, .01)) caja(x - r, y - r * (raza === 'enanos' ? 1 : .6 + .4 * Math.sin(t * 3 + p.r * 40)), x + r, y + r, UNO, 5, 999, c);
         }
         gl.viewport(0, 0, cv.width, cv.height); gl.bufferSubData(gl.ARRAY_BUFFER, 0, V.subarray(0, n));
-        const usar = P => { gl.useProgram(P.p); const u = P.u; gl.uniform4f(u.cam, ...C); ['img', 'dat', 'gen', 'asp', 'eng', 'tel'].forEach((m, i) => gl.uniform1i(u[m], i)); gl.uniform1f(u.t, t); gl.uniform1f(u.noche, noche); gl.uniform1f(u.H, H); gl.uniform1f(u.A, A); gl.uniform1f(u.SE, SE); gl.uniform1f(u.CE, CE); gl.uniform1f(u.nieve, raza === 'enanos' ? 1 : 0); };
+        const usar = P => { gl.useProgram(P.p); const u = P.u; gl.uniform4f(u.cam, ...C); ['img', 'dat', 'gen', 'asp', 'eng', 'tel', 'ave'].forEach((m, i) => gl.uniform1i(u[m], i)); gl.uniform1f(u.t, t); gl.uniform1f(u.noche, noche); gl.uniform1f(u.H, H); gl.uniform1f(u.A, A); gl.uniform1f(u.SE, SE); gl.uniform1f(u.CE, CE); gl.uniform1f(u.nieve, raza === 'enanos' ? 1 : 0); };
         gl.disable(gl.BLEND); usar(P1); gl.drawArrays(gl.TRIANGLES, 0, nf); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); usar(P2); gl.drawArrays(gl.TRIANGLES, nf, n / 10 - nf);
       }
       cv.addEventListener('webglcontextlost', () => { muerto = true; cv.remove(); });
