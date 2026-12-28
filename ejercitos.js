@@ -83,9 +83,9 @@ window.EJER = (() => {
       if (d && d.bk === id) q = d.bq; else { const [x, y] = dpos(a); for (const f of [1, 0.75, 0.5, 0.25]) if (![4, 0, -5].some(j => wetAt(x, y + m * f + j)) && !wetAt(x + 7, y + m * f) && !wetAt(x - 7, y + m * f)) { q = m * f; break; } if (d) { d.bk = id; d.bq = q; } } } // nunca en el agua
     if (!d) return q; d.baj = d.baj === undefined ? q : d.baj + (q - d.baj) * 0.12; if (Math.abs(q - d.baj) * k > 0.5) needFrame = true; return d.baj;
   }
-  function dibujar(a, x, y, k, sel, mine, fighting, now) {
-    y += baja(a, k);
-    const c = ctx, d = DISP.get(a.id) || { face: 1, faceS: 1, moving: false, walk: 0 }, px = 1 / k, e = c.getTransform().a, K = cortes(), n2 = suave(K.tropas - 0.2, K.tropas + 0.05, k), n3 = suave(K.formado - 0.25, K.formado + 0.05, k);
+  function dibujar(a, x, y, k0, sel, mine, fighting, now) {
+    const k = Math.min(k0, zMax()); y += baja(a, k) * k / k0; // más cerca que el mapa pintado, las figuras ya no crecen
+    const c = ctx, d = DISP.get(a.id) || { face: 1, faceS: 1, moving: false, walk: 0 }, px = 1 / k0, e = c.getTransform().a, K = cortes(), n2 = suave(K.tropas - 0.2, K.tropas + 0.05, k), n3 = suave(K.formado - 0.25, K.formado + 0.05, k);
     const chico = viewW < 700 ? 0.82 : 1, pop = d.born ? Math.min(1, (now - d.born) * 2.5) : 1, tot = Math.ceil(count(a.u)), cara = d.faceS === undefined ? d.face : d.faceS, col = borde(a, mine);
     const p = (n3 > 0 ? (18 + 4.4 * k) * chico : 0) * px, pm = (24 + 7 * k) * px * chico, bl = n3 > 0 ? bloques(a, p, 27 * px) : [];
     // lo que ocupa en el suelo

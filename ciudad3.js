@@ -2,7 +2,7 @@
 // por separado, con su altura) y las compone en WebGL2 con sombras entre ellas, agua, campos irregulares y gente que camina.
 // Lo usa ciudad.js para los reinos que ya tienen piezas (REINOS). Medidas en metros: a = derecha, b = hacia el fondo, z = arriba; en pantalla y = b*SE + z*CE.
 window.CIUDAD3 = (() => {
-  const V = 'v10', REINOS = { saltmar: { dar: 1, verde: ['cipres', 'olivo', 'olivo', 'frondoso', 'frondoso'] }, aldric: {}, eldwen: { verde: ['frondoso', 'frondoso', 'pino'] }, khardun: { verde: ['pino'], nieve: 0.5, pinar: 1 }, umbral: { ceniza: 1 }, varn: {}, thalyr: { verde: ['pino', 'frondoso', 'frondoso'] }, durnhal: { verde: ['pino', 'pino', 'frondoso'], pinar: 1 }, myrr: { verde: ['cipres', 'olivo', 'olivo', 'frondoso'] }, troll: { pinar: 1, verde: ['pino', 'frondoso'] }, gnomo: {}, hada: { verde: ['frondoso'] }, centauro: { verde: ['frondoso', 'frondoso', 'olivo'] }, gigante: { verde: ['pino'], nieve: 0.8, pinar: 1 }, triton: { verde: ['frondoso', 'olivo'] } }, // dar: el palacio tiene dársena, canal y faro
+  const V = 'v11', REINOS = { saltmar: { dar: 1, verde: ['cipres', 'olivo', 'olivo', 'frondoso', 'frondoso'] }, aldric: {}, eldwen: { verde: ['frondoso', 'frondoso', 'pino'] }, khardun: { verde: ['pino'], nieve: 0.5, pinar: 1 }, umbral: { ceniza: 1 }, varn: {}, thalyr: { verde: ['pino', 'frondoso', 'frondoso'] }, durnhal: { verde: ['pino', 'pino', 'frondoso'], pinar: 1 }, myrr: { verde: ['cipres', 'olivo', 'olivo', 'frondoso'] }, troll: { pinar: 1, verde: ['pino', 'frondoso'] }, gnomo: {}, hada: { verde: ['frondoso'] }, centauro: { verde: ['frondoso', 'frondoso', 'olivo'] }, gigante: { verde: ['pino'], nieve: 0.8, pinar: 1 }, triton: { verde: ['frondoso', 'olivo'] } }, // dar: el palacio tiene dársena, canal y faro
     DIR = 'img/ciudad3/', K0 = 2.8, SE = Math.sin(38.3 * Math.PI / 180), CE = Math.cos(38.3 * Math.PI / 180), SOL = [-1, 0.28, 0.74], LX = SOL[0] / SOL[2], LY = SOL[1] / SOL[2], HN = Math.hypot(1, 0.28), HX = -1 / HN, HY = 0.28 / HN, H2 = Math.SQRT1_2, TAU = Math.PI * 2, AGUA = -1.5;
   const TS = 512 / 22, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
   const aM = (a, b) => [(a - b) * H2, (a + b) * H2], aP = (x, y) => [(x + y) * H2, (y - x) * H2]; // pantalla <-> ejes de los edificios
@@ -77,7 +77,7 @@ else if(m>4.5){float a=max(0.,1.-length(u-.5)*2.);a*=a*cr.w;if(a<.01)discard;o=v
 else{float a=cr.w;o=vec4(mix(vec3(.93,.92,.88),vec3(.34,.33,.34),smoothstep(.72,.95,u.x))*a,a);x=vec4(0);gl_FragDepth=0.;return;}
 o=c;x=vec4((w.z+2.)/62.,0.,m<.5?cr.y:0.,1.)*c.a;gl_FragDepth=fondo(w.y,w.z)-.0004;}`;
   const FS_FINAL = COMUN + `
-uniform sampler2D E,X;uniform vec4 cam;uniform vec2 res;in vec2 w;out vec4 o;
+uniform sampler2D E,X;uniform vec4 cam;uniform vec2 res;uniform vec4 borde;in vec2 w;out vec4 o;
 vec3 luz(vec3 c,float v){vec3 n=c*vec3(.36,.47,.78);float l=dot(c,vec3(.3,.59,.11));n=mix(n,vec3(l)*vec3(.29,.40,.70),.45);return mix(c,n,noche*(1.-v));}
 float nube(vec2 p){return smoothstep(.44,.70,fbm(p*.011+vec2(-t*.012,t*.004)));}
 float onda(vec2 p){return fbm(p*vec2(.55,.8)+vec2(t*.10,-t*.05))*.6+fbm(p*vec2(1.5,2.1)+vec2(-t*.22,t*.13))*.4;}
@@ -96,16 +96,16 @@ float es=(1.-mu)*smoothstep(.6,.0,abs(dd-.5-.35*sin(t*.7+q.x*.25+q.y*.2)-(o0-.5)
 k=mix(k,kpz,mz);v=0.;}
 k*=1.-.15*nube(p)*(1.-noche);float fl=.86+.14*sin(t*7.+floor(w.x*.5)*3.1)*sin(t*4.3+floor(w.x*.5));k=luz(k,v*.9);k+=v*vec3(1.,.55,.16)*(.05+.46*noche)*fl;
 if(noche>.01){float r=0.;for(int i=0;i<8;i++){float a=float(i)*.785;r+=texture(X,u+vec2(cos(a)*cam.z,sin(a)*cam.w)*.7).b+texture(X,u+vec2(cos(a+.4)*cam.z,sin(a+.4)*cam.w)*1.7).b*.8;}k+=r*.085*noche*vec3(1.,.5,.16)*fl*(c.rgb*1.5+.10)*(1.-step(.5,x.g)*.6);}
-vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06;k*=1.-.24*smoothstep(.36,.9,length(vi)*1.25);o=vec4(k,1.);}`;
+vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06;if(borde.z<=0.)k*=1.-.24*smoothstep(.36,.9,length(vi)*1.25);float al=1.;if(borde.z>0.){vec2 qb=vec2(w.x/borde.z,(w.y-borde.y)/borde.w);qb*=qb;al=smoothstep(1.,.78,sqrt(sqrt(dot(qb,qb)))+(fbm(w*.03)-.5)*.22);}vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
 
   // ---------- arranque ----------
   function motor() { // el contexto se crea una vez; sin WebGL2, ciudad.js sigue con la vista pintada
-    if (gl || malo) return !!gl; cv = document.createElement('canvas'); gl = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!api.prueba });
+    if (gl || malo) return !!gl; cv = document.createElement('canvas'); gl = cv.getContext('webgl2', { alpha: true, antialias: false, depth: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!api.prueba });
     if (!gl || gl.getParameter(gl.MAX_TEXTURE_SIZE) < 4096) { malo = true; gl = null; return false; }
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; P = {}; F = null; ARTE = {}; api.perdido = true; });
     const prog = (n, vs, fs, at, un) => { const p = gl.createProgram(); for (const [k, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(k); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(n + ' ' + gl.getShaderInfoLog(o)); gl.attachShader(p, o); } at.forEach((a, i) => gl.bindAttribLocation(p, i, a)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(n + ' ' + gl.getProgramInfoLog(p)); const u = {}; for (const q of un) u[q] = gl.getUniformLocation(p, q); P[n] = { p, u }; };
     const c = ['Sm', 'sR', 't', 'noche', 'cam', 'clima'];
-    try { prog('sombra', VS_SOMBRA, FS_SOMBRA2, ['p', 'q', 'r'], ['Z', 'sR']); prog('suelo', VS_SUELO, FS_SUELO, ['p'], [...c, 'M1', 'M2', 'M3', 'T', 'gR']); prog('pieza', VS_PIEZA, FS_PIEZA, ['p', 'q', 'r', 'e'], [...c, 'A0', 'D0', 'A1', 'D1', 'marca']); prog('cosa', VS_COSA, FS_COSA, ['p', 'q', 'r'], [...c, 'G', 'B', 'V']); prog('final', VS_SUELO, FS_FINAL, ['p'], [...c, 'E', 'X', 'res']); }
+    try { prog('sombra', VS_SOMBRA, FS_SOMBRA2, ['p', 'q', 'r'], ['Z', 'sR']); prog('suelo', VS_SUELO, FS_SUELO, ['p'], [...c, 'M1', 'M2', 'M3', 'T', 'gR']); prog('pieza', VS_PIEZA, FS_PIEZA, ['p', 'q', 'r', 'e'], [...c, 'A0', 'D0', 'A1', 'D1', 'marca']); prog('cosa', VS_COSA, FS_COSA, ['p', 'q', 'r'], [...c, 'G', 'B', 'V']); prog('final', VS_SUELO, FS_FINAL, ['p'], [...c, 'E', 'X', 'res', 'borde']); }
     catch (e) { console.error(e); malo = true; gl = null; return false; }
     const b = gl.createBuffer(), v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); P.tri = v; return true;
   }
@@ -141,7 +141,7 @@ vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06
   // cuánta gente vive (0 = pueblo chico, 1 = gran capital): con eso la ciudad ocupa más terreno y tiene más casas, más altas
   const poblada = p => clamp(((p.pop || 0) - 5) / 23, 0, 1);
   async function armar(p, r, C) { // r = plano del mapa (citySprite); C = { rnd, seguir, wet }
-    const gen = poblada(p), K = C.prov ? K0 : K0 * (1 + 0.34 * gen); // metros por unidad del mapa
+    const gen = poblada(p), K = K0 * (1 + 0.34 * gen); // metros por unidad del mapa
     if (!motor()) return null; const A = await arte(C.arte); if (!C.seguir()) return null;
     const J = A.J, rnd = C.rnd, U = (a, b) => a + rnd() * (b - a), elige = a => a[Math.floor(rnd() * a.length)], cap = !!p.capital, dar = cap && !!REINOS[C.arte].dar, B = p.b, m2 = q => [q[0] * K, -q[1] * K], R0 = r.R;
     const s = { m3: 1, K, gen, clima: [p.terrain === 'nieve' ? 1 : REINOS[C.arte].nieve || 0, p.terrain === 'ceniza' ? 1 : REINOS[C.arte].ceniza || 0], p, r, R: R0, SX: R0 * 1.9, SY: R0 * 1.18, OY: -R0 * 0.06, aire: r.far ? 1.32 : 1.05, px: 50, items: [], A, fijo: [], movil: [], mastil: [], humo: [], gente: [], pasto: [], rutas: [] };
@@ -420,7 +420,7 @@ vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06
     for (const m of s.mastil) { const W = m.w, hh = W * 0.52, N = 10; if (!ve(m.a, m.b * SE + m.z * CE, W * 2)) continue; const on = u => (Math.sin(T * 4.6 - u * 7.5 + m.f) * 0.055 + Math.sin(T * 7.1 - u * 14 + m.f * 2) * 0.022) * W * u, zt = m.z - 0.12, pt = (u, v) => [m.a + W * u * (0.985 - 0.02 * Math.sin(T * 4.6 - u * 5)), m.b, zt - v * hh / CE * 0.8 + (on(u) - 0.05 * W * u * u) / CE]; for (let i = 0; i < N; i++) { const a = i / N, b = (i + 1) / N; cosa([pt(a, 0), pt(b, 0), pt(b, 1), pt(a, 1)], [[a, 0], [b, 0], [b, 1], [a, 1]], 2, m.f); } }
     for (const m of s.humo) { if (!ve(m.a, m.b * SE + m.z * CE, 8)) continue; for (let i = 0; i < 6; i++) { const f = (T * 0.11 + m.f + i / 6) % 1, r = (0.35 + f * 1.7) * m.e, a = m.a + f * 2.6 + Math.sin(T * 0.6 + m.f * 9 + f * 3) * 0.3, z = m.z + f * 6.5 * m.e, q = Math.sin(Math.min(1, f * 5) * Math.PI / 2) * (1 - f) * 0.5 * (1 - noche * 0.6); cosa([[a - r, m.b, z + r / CE], [a + r, m.b, z + r / CE], [a + r, m.b, z - r / CE], [a - r, m.b, z - r / CE]], [[0, 0], [1, 0], [1, 1], [0, 1]], 3, m.f, i / 6, q); } }
     if (nc) { usa(P.cosa, { G: A.G, B: A.B, V: A.V }); gl.bindVertexArray(s.vc.v); gl.bindBuffer(gl.ARRAY_BUFFER, s.vc.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, BC, 0, nc); gl.drawArrays(gl.TRIANGLES, 0, nc / 9); }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); usa(P.final, { E: F.E, X: F.X }); gl.uniform2f(P.final.u.res, w, h); gl.bindVertexArray(P.tri); gl.drawArrays(gl.TRIANGLES, 0, 3); return true;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); usa(P.final, { E: F.E, X: F.X }); gl.uniform2f(P.final.u.res, w, h); gl.uniform4f(P.final.u.borde, 0, -s.OY * K, c.funde ? s.SX * K : 0, s.SY * K); gl.bindVertexArray(P.tri); gl.drawArrays(gl.TRIANGLES, 0, 3); return true;
   }
   function tocar(s, x, y) { // edificio bajo el dedo: x,y en unidades del mapa
     const K = s.K, a = x * K, yy = -y * K; let best = null, bb = 1e9; for (const it of s.items) for (let z = it.z; z >= 0; z -= 0.7) { const [u, v] = aM(a, (yy - z * CE) / SE); if (Math.abs(u - it.x) <= it.hx && Math.abs(v - it.y) <= it.hy) { const b = (it.y - it.x) * H2; if (b < bb) { bb = b; best = it; } break; } } return best;
