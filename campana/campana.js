@@ -14,6 +14,8 @@
   const art = (k, cls, n = ALIAS[k] || k) => HAVE.has(n) ? `<img class="${cls}" src="campana/img/${n}.webp" alt="" draggable="false">` : '';
   const DEF = {}, D = () => { const c = state.camp; if (c.id === 'puerta' && (!DEF.puerta || DEF.puerta.ctx !== c.ctx)) { if (!DEF.puerta || JSON.stringify(DEF.puerta.ctx) !== JSON.stringify(c.ctx)) CAMP.larga.make(c.ctx); else DEF.puerta.ctx = c.ctx; } return DEF[c.id]; };
   const C = () => state.camp, S = () => state.camp.st;
+  // la parte abierta, sin misión en curso. El capítulo final (door) también se juega en el mapa grande, pero con sus cuatro misiones
+  const roam = c => c.open && !c.door;
   const pv = k => state.provs[campId(k)];
   const mine = p => p.owner === state.player;
   const cityN = k => pv(k).name;
@@ -160,7 +162,7 @@
     else if (a === 'close') { SND.play('click'); close(); }
     else if (a === 'pl') K.planPick(+b.dataset.i);
     else if (a === 'send') sendAgent(b.dataset.k, b.dataset.fast === '1');
-    else if (a === 'x' && state.camp && state.camp.open && state.camp.long) CAMP.larga.click(b.dataset);
+    else if (a === 'x' && state.camp && roam(state.camp) && state.camp.long) CAMP.larga.click(b.dataset);
     else if (a === 'x' && state.camp && D().click) D().click(b.dataset);
     else if (a === 'board') board();
   }
@@ -168,7 +170,7 @@
     if (!open) return; const k = e.key;
     if (cur && (k === 'Enter' || k === ' ')) { if (cur) { e.preventDefault(); e.stopPropagation(); if (!(cur.i === cur.s.lines.length - 1 && cur.s.ch)) nextLine(); } }
     else if (k === 'Escape' && !cur) { e.stopPropagation(); close(); }
-    else if (!cur && playing && state.camp && !state.camp.open && el.className !== '' && !el.querySelector('.cpboard') && D().key && D().key(k)) { e.preventDefault(); e.stopPropagation(); }
+    else if (!cur && playing && state.camp && !roam(state.camp) && el.className !== '' && !el.querySelector('.cpboard') && D().key && D().key(k)) { e.preventDefault(); e.stopPropagation(); }
     else e.stopPropagation();
   }, true);
 
@@ -204,10 +206,10 @@
     ov.querySelector('#cpNew').addEventListener('click', () => { SND.play('click'); const f = pick; intro(() => begin(dif, f)); });
   }
   // se ve cada vez que empieza una campaña (se puede saltar), no al seguir la historia. Se baja recién acá; si todavía no está publicada, se empieza directo
-  function intro(then) {
-    const run = () => { try { window.ValdIntro.abrir({ base: 'campana/intro/', lang: window.LANG, version: 'larga', alTerminar: then, alSaltar: then }); } catch (e) { console.error(e); then(); } };
+  function intro(then, film) {
+    const run = () => { try { window.ValdIntro.abrir({ base: 'campana/intro/', lang: window.LANG, version: 'larga', film, alTerminar: then, alSaltar: then }); } catch (e) { console.error(e); then(); } };
     if (window.ValdIntro) return run();
-    const s = document.createElement('script'); s.src = 'campana/intro/intro.js?m3' + window.VALD_VER; s.onload = () => window.ValdIntro ? run() : then(); s.onerror = () => { s.remove(); then(); }; document.head.appendChild(s);
+    const s = document.createElement('script'); s.src = 'campana/intro/intro.js?m4' + window.VALD_VER; s.onload = () => window.ValdIntro ? run() : then(); s.onerror = () => { s.remove(); then(); }; document.head.appendChild(s);
   }
   // on: sigue directo en el mapa abierto, con la decisión que ya tomó al ganar las cuatro misiones
   function begin(d, f = 'aldric', on = false) {
@@ -272,7 +274,7 @@
   const checkpoint = () => { ls(K_CP, state); };
   function startMission(m) {
     const c = C(), d = D(); c.m = m; c.st = { t0: state.time }; c.rel = {}; delete c.seen; const s = c.st, h = d.M()[m], head = { title: h.t, sub: `${T('Misión', 'Mission', 'Missão')} ${m} ${T('de', 'of', 'de')} 4`, img: h.img };
-    d.start(m, s, c); forceRel(); checkpoint(); renderAll(); hud(true); SND.say('capitulo-' + m); // el narrador abre cada misión; al reintentarla no se repite
+    d.start(m, s, c); forceRel(); checkpoint(); renderAll(); hud(true); if (c.id !== 'puerta') SND.say('capitulo-' + m); // el narrador abre cada misión; al reintentarla no se repite
     scene({ ...head, lines: d.INTRO()[m], last: h.go || T('A la misión', 'Begin the mission', 'À missão') }, () => { state.speed = startSpeed(); const f = d.focus(m, s); if (f != null) focus(f); if (d.after) d.after(m, s); renderAll(); });
   }
   function startAldric(m, s, c) {
@@ -537,19 +539,20 @@
   function fail(why) { C().fail = why; checkEnd(); }
   function tick() {
     const c = C(); if (!c || state.over || open) { return; }
-    if (!c.open) { if (c.won || c.fail) return; forceRel(); }
+    if (!roam(c)) { if (c.won || c.fail) return; forceRel(); }
     // provincias con memoria: al tomarlas (después de elegir qué hacer con la ciudad) o al espiarlas
     const see = (state.factions[state.player].spy || {}).see || {};
     for (const k of Object.keys(CLUES())) { if (c.cl[k]) continue; const p = pv(k); if (!p) continue;
-      if (p.owner === state.player && !p.conq && !(!c.open && (D().hush || []).includes(k))) { c.cl[k] = 1; if (k !== state.player) clueScene(k, p.mem === 'raze' ? 0 : p.mem === 'sack' ? 0.5 : 1); }
+      if (p.owner === state.player && !p.conq && !(!roam(c) && (D().hush || []).includes(k))) { c.cl[k] = 1; if (k !== state.player) clueScene(k, p.mem === 'raze' ? 0 : p.mem === 'sack' ? 0.5 : 1); }
       else if (see[p.id] > state.time && !campShut(p.id)) { c.cl[k] = 1; clueScene(k, 1); } }
-    if (c.open) { CAMP.sucesos.cols(); CAMP.lock.tick(); if (c.long) CAMP.larga.tick(c); return; }
+    if (c.open) CAMP.sucesos.cols();
+    if (roam(c)) { CAMP.lock.tick(); if (c.long) CAMP.larga.tick(c); return; }
     D().tick(c.m, c.st); hud();
   }
   function campEnd() {
     const c = C();
     if (c.won) return state.over = { win: true, camp: 1, why: '' };
-    if (!c.fail) for (const f of FIDS) { const fs = state.factions[f]; if (fs.alive && f !== 'umbral' && f !== 'osric' && !owned(f).length) { if ((D().keep || []).includes(f)) continue; if (f === state.player) { c.fail = T('Perdiste toda tu tierra.', 'You have lost all your land.', 'Você perdeu toda a sua terra.'); break; } fs.alive = false; state.armies = state.armies.filter(a => a.f !== f); addLog(`${F[f].name}${_t(' ha caído. Su linaje se apaga.')}`, 'me'); } }
+    if (!c.fail && !c.open) for (const f of FIDS) { const fs = state.factions[f]; if (fs.alive && f !== 'umbral' && f !== 'osric' && !owned(f).length) { if ((D().keep || []).includes(f)) continue; if (f === state.player) { c.fail = T('Perdiste toda tu tierra.', 'You have lost all your land.', 'Você perdeu toda a sua terra.'); break; } fs.alive = false; state.armies = state.armies.filter(a => a.f !== f); addLog(`${F[f].name}${_t(' ha caído. Su linaje se apaga.')}`, 'me'); } }
     if (!c.fail && c.m > 0) c.fail = D().lose(c.m, c.st) || c.fail;
     return c.fail ? state.over = { win: false, camp: 1, why: c.fail } : null;
   }
@@ -629,8 +632,8 @@
   }
   function goals() {
     const c = C(), s = c.st, g = [];
-    if (c.open && c.long) return CAMP.larga.goals(c);
-    if (c.open) { const caps = state.provs.filter(p => p.capital), m = caps.filter(mine).length; g.push({ t: `${T('Capitales conquistadas', 'Capitals conquered', 'Capitais conquistadas')}: ${m}/${caps.length}`, ok: 0 }, { t: `${T('Pistas del tablero', 'Clues on the board', 'Pistas do quadro')}: ${clueN()}/12`, ok: clueN() === 12 }, ...CAMP.lock.goal()); return g; }
+    if (roam(c) && c.long) return CAMP.larga.goals(c);
+    if (roam(c)) { const caps = state.provs.filter(p => p.capital), m = caps.filter(mine).length; g.push({ t: `${T('Capitales conquistadas', 'Capitals conquered', 'Capitais conquistadas')}: ${m}/${caps.length}`, ok: 0 }, { t: `${T('Pistas del tablero', 'Clues on the board', 'Pistas do quadro')}: ${clueN()}/12`, ok: clueN() === 12 }, ...CAMP.lock.goal()); return g; }
     D().goals(c, s, g); return g;
   }
   function goalsAldric(c, s, g) {
@@ -643,15 +646,15 @@
   function hudOff() { if (card) card.hidden = true; }
   function hud(force) {
     if (!card) { card = document.createElement('div'); card.id = 'campCard'; card.className = 'frame'; (document.getElementById('tut') || document.body).insertAdjacentElement('afterend', card); mini = isPhone(); card.addEventListener('click', e => { const b = e.target.closest('[data-cc]'); if (!b) return; const a = b.dataset.cc; e.stopPropagation();
-      touched = Date.now(); if (a === 'min') { mini = !mini; SND.play('click'); hud(true); } else if (a === 'go') { SND.play('click'); focus(+b.dataset.p); if (isPhone()) { mini = true; hud(true); } } else if (a === 'board') board(); else if (C().open) CAMP.larga.act(a); else D().act(a); }); }
+      touched = Date.now(); if (a === 'min') { mini = !mini; SND.play('click'); hud(true); } else if (a === 'go') { SND.play('click'); focus(+b.dataset.p); if (isPhone()) { mini = true; hud(true); } } else if (a === 'board') board(); else if (roam(C())) CAMP.larga.act(a); else D().act(a); }); }
     const on = playing && state && state.camp && CAMPW && !state.over && !NET && (state.camp.m > 0 || state.camp.open); card.hidden = !on; if (!on) return;
-    const c = C(), s = c.st, g = goals(), next = g.find(x => !x.ok && !x.info) || g[0], ttl = c.open && c.long ? T('Valdmora abierta', 'All of Valdmora', 'Valdmora aberta') : c.open ? T('Conquistar todo', 'Conquer it all', 'Conquistar tudo') : `${c.m}/4 · ${D().M()[c.m].t}`;
-    const acts = c.open && !c.long ? '' : (c.open ? CAMP.larga.acts(c) : D().acts(c, s)).filter(a => !mini || a.keep).map(a => `<button class="btn" data-cc="${a.k}" ${a.dis ? 'disabled' : ''}>${a.t}</button>${a.d ? `<small class="ccd">${esc(a.d)}</small>` : ''}`).join('');
+    const c = C(), s = c.st, g = goals(), next = g.find(x => !x.ok && !x.info) || g[0], ttl = roam(c) && c.long ? T('Valdmora abierta', 'All of Valdmora', 'Valdmora aberta') : roam(c) ? T('Conquistar todo', 'Conquer it all', 'Conquistar tudo') : `${c.m}/4 · ${D().M()[c.m].t}`;
+    const acts = roam(c) && !c.long ? '' : (roam(c) ? CAMP.larga.acts(c) : D().acts(c, s)).filter(a => !mini || a.keep).map(a => `<button class="btn" data-cc="${a.k}" ${a.dis ? 'disabled' : ''}>${a.t}</button>${a.d ? `<small class="ccd">${esc(a.d)}</small>` : ''}`).join('');
     const h = `<div class="cch"><b>${esc(ttl)}</b><button data-cc="board" title="${T('Tablero de la verdad', 'Board of truth', 'Quadro da verdade')}">${ico('scroll')}</button><button data-cc="min" aria-label="${mini ? T('Desplegar', 'Expand', 'Expandir') : T('Plegar', 'Collapse', 'Recolher')}">${mini ? '▸' : '▾'}</button></div>`
       + (mini ? `<button class="ccone${next.bad ? ' bad' : ''}" data-cc="${next.go != null ? 'go' : 'min'}" data-p="${next.go}">${esc(next.t)}</button>${acts}` : `<ul>${g.map(x => `<li class="${x.ok ? 'ok' : x.bad ? 'bad' : x.info ? 'info' : ''}">${x.go != null && !x.ok ? `<button data-cc="go" data-p="${x.go}">${esc(x.t)}</button>` : `<span>${esc(x.t)}</span>`}</li>`).join('')}</ul>${acts}`);
     if (!mini && isPhone() && Date.now() - touched > 8000) mini = true;
-    const chip = mini && isPhone(), lb = !c.open ? `${T('Misión', 'Mission', 'Missão')} ${c.m}/4` : c.long ? `${T('Sillas', 'Chairs', 'Cadeiras')} ${CAMP.larga.done().length}/6` : ttl;
-    const w = chip ? `<button class="ccchip${next.bad ? ' bad' : ''}" data-cc="min" title="${esc(ttl)}">${ico('scroll')}<b>${esc(lb)}</b>${/data-cc="[^"]+" >/.test(acts) && !c.open ? '<i></i>' : ''}</button>` : h; // el punto avisa que hay una acción para usar
+    const chip = mini && isPhone(), lb = !roam(c) ? `${T('Misión', 'Mission', 'Missão')} ${c.m}/4` : c.long ? `${T('Sillas', 'Chairs', 'Cadeiras')} ${CAMP.larga.done().length}/6` : ttl;
+    const w = chip ? `<button class="ccchip${next.bad ? ' bad' : ''}" data-cc="min" title="${esc(ttl)}">${ico('scroll')}<b>${esc(lb)}</b>${/data-cc="[^"]+" >/.test(acts) && !roam(c) ? '<i></i>' : ''}</button>` : h; // el punto avisa que hay una acción para usar
     if (w !== cardH || force) { cardH = w; card.classList.toggle('ccmini', mini); card.classList.toggle('chip', chip); card.innerHTML = w; }
     place(chip);
   }
@@ -702,5 +705,5 @@
     toastBad: t => { toast(t, 'bad'); addLog(t, 'bad', state.player); }, toastGood: t => toast(t, 'good'),
     redraw: () => { tintDirty = true; if (typeof BASE !== 'undefined') BASE.dirty = true; state.dirty = true; needFrame = true; } };
   function add(mk) { const d = mk(K); DEF[d.id] = d; for (const a of d.art || []) HAVE.add(a); Object.assign(ALIAS, d.alias || {}); if (d.css) css.textContent += d.css; }
-  window.CAMP = { add, kit: K, castOf: k => k ? CAST()[k] : null, pow: (f, p) => { const d = D(); return !state.camp.open && d.pow ? d.pow(f, p) : 1; }, swamp: f => { const d = D(); return !state.camp.open && d.swamp ? d.swamp(f) : 0; }, draw: x => { const d = D(); if (!state.camp.open && d.draw) d.draw(x); }, screen, tick, checkEnd: campEnd, showEnd: showCampEnd, busy: () => open, board, hud, truth, protag, have: l => l.forEach(x => HAVE.add(x)), clues: () => Object.keys(CLUES()), _: { startMission, setup, begin, openWorld, night, sendAgent, goals, close, next: nextLine, state: () => ({ open, cur }), def: () => D() } };
+  window.CAMP = { add, kit: K, castOf: k => k ? CAST()[k] : null, pow: (f, p) => { const d = D(); return !roam(state.camp) && d.pow ? d.pow(f, p) : 1; }, swamp: f => { const d = D(); return !roam(state.camp) && d.swamp ? d.swamp(f) : 0; }, draw: x => { const d = D(); if (!roam(state.camp) && d.draw) d.draw(x); }, screen, tick, checkEnd: campEnd, showEnd: showCampEnd, busy: () => open, board, hud, truth, protag, have: l => l.forEach(x => HAVE.add(x)), clues: () => Object.keys(CLUES()), _: { startMission, setup, begin, intro, openWorld, night, sendAgent, goals, close, next: nextLine, state: () => ({ open, cur }), def: () => D() } };
 })();
