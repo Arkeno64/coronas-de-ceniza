@@ -92,6 +92,7 @@
 .vint .tit{position:absolute;left:0;right:0;top:9%;text-align:center;pointer-events:none;opacity:0;padding:0 16px}
 .vint .tit b{display:block;font:700 clamp(42px,9vw,124px)/1 "Cinzel Decorative",Georgia,serif;color:#f0cd78;text-shadow:0 2px 0 #3b2506,0 0 40px rgba(0,0,0,.9),0 0 90px rgba(233,170,70,.35)}
 .vint .tit span{display:block;margin-top:.45em;font-size:clamp(23px,3vw,42px);line-height:1.2;font-weight:700;text-wrap:balance;text-shadow:0 1px 3px #000,0 0 20px #000}
+.vint .tit.pel b{font-size:clamp(38px,7vw,96px)}.vint .tit.pel span{font-size:clamp(19px,2.2vw,30px);font-weight:500}.vint .tit.pel ol{list-style:none;counter-reset:p;display:inline-block;margin:.9em 0 0;padding:.7em 1.3em;text-align:left;background:rgba(10,7,4,.62);border:1px solid rgba(240,205,120,.35);border-radius:8px}.vint .tit.pel li{counter-increment:p;margin:.35em 0}.vint .tit.pel li:before{content:counter(p);display:inline-block;width:1.3em;color:#f0cd78;font-weight:700}
 .vint .fin{position:absolute;left:0;right:0;bottom:max(12vh,84px);display:flex;flex-wrap:wrap;gap:12px;justify-content:center;opacity:0;visibility:hidden;transition:opacity .8s}
 .vint .fin.ver{opacity:1;visibility:visible}
 .vint button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;min-height:44px;min-width:44px;touch-action:manipulation}
@@ -146,15 +147,16 @@ void main(){
   }
 
   function abrir(op = {}) {
-    const { esc: ESC, mus: MUS, voz: VZ, credito: CRED } = VERS[op.version] || VERS.larga, FINAL = ESC.length - 1;
+    const pel = op.film; if (pel) { let s = 0; for (const e of pel.esc) { e.c = e.dur / BAR; e.ini = s; s += e.dur; } pel.esc.total = s; } // película aparte (campana/marcha.js): sus tiempos van en segundos
+    const { esc: ESC, mus: MUS, voz: VZ, credito: CRED } = pel || VERS[op.version] || VERS.larga, FINAL = ESC.length - 1;
     const base = op.base || '', lang = UI[op.lang] ? op.lang : 'es', L = UI[lang], iT = { es: 2, en: 3, pt: 4 }[lang];
     // textos de cada escena: segundo en que entran, segundo en que salen y qué dicen
-    const TXT = ESC.map((e, i) => VZ ? e.t.map((x, k) => { const v = VZ[lang][i]; return [Math.max(0, v[k] - .15), k + 1 < e.t.length ? v[k + 1] - .15 : (e.titulo ?? e.c) * BAR - .2, x[iT - 2]]; }) : e.t.map(x => [x[0] * BAR, x[1] * BAR, x[iT]]));
+    const TXT = ESC.map((e, i) => pel ? e.t : VZ ? e.t.map((x, k) => { const v = VZ[lang][i]; return [Math.max(0, v[k] - .15), k + 1 < e.t.length ? v[k + 1] - .15 : (e.titulo ?? e.c) * BAR - .2, x[iT - 2]]; }) : e.t.map(x => [x[0] * BAR, x[1] * BAR, x[iT]]));
     const quietud = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!document.getElementById('vintcss')) { const s = document.createElement('style'); s.id = 'vintcss'; s.textContent = CSS; document.head.append(s); }
     const el = document.createElement('div'); el.className = 'vint'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Valdmora'); el.tabIndex = -1;
-    el.innerHTML = `<canvas></canvas><canvas></canvas><div class="tit"><b>Valdmora</b><span>${L.sub}</span></div><p class="txt" aria-live="polite"></p>
-      <div class="fin"><button class="ok">${L.empezar}</button><button class="otra">${L.otra}</button>${CRED ? `<small>${L.cred} <a href="https://www.scottbuckley.com.au" target="_blank" rel="noopener">Scott Buckley</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></small>` : ''}</div>
+    el.innerHTML = `<canvas></canvas><canvas></canvas><div class="tit${pel ? ' pel' : ''}"><b>${pel ? pel.titulo : 'Valdmora'}</b><span>${pel ? pel.sub : L.sub}</span></div><p class="txt" aria-live="polite"></p>
+      <div class="fin"><button class="ok">${pel ? pel.boton : L.empezar}</button><button class="otra">${L.otra}</button>${CRED ? `<small>${L.cred} <a href="https://www.scottbuckley.com.au" target="_blank" rel="noopener">Scott Buckley</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></small>` : ''}</div>
       <div class="bar"><button class="pau" aria-label="${L.pausa}">${ICO.pausa}</button><div class="pts">${ESC.map((e, i) => `<button style="flex-grow:${e.c}" aria-label="${L.escena} ${i + 1}"><i><u></u></i></button>`).join('')}</div><button class="son" aria-label="${L.son}">${ICO.son}</button><button class="sal">${L.saltar}</button></div>`;
     (op.donde || document.body).append(el);
     const $ = s => el.querySelector(s), [cv, cp] = el.querySelectorAll('canvas'), g2 = cp.getContext('2d'), txt = $('.txt'), tit = $('.tit'), fin = $('.fin'), us = [...el.querySelectorAll('.pts u')];
@@ -181,7 +183,7 @@ void main(){
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     } else c2 = cv.getContext('2d');
     const img = u => { const i = new Image(); i.src = base + u; return i; }, G = ESC.map(() => null), nn = i => String(ESC[i].n).padStart(2, '0');
-    const pedir = i => { if (i < ESC.length && !G[i]) G[i] = { a: img('img/' + nn(i) + '.webp'), b: img('prof/' + nn(i) + '.png') }; return G[i]; };
+    const pedir = i => { if (i < ESC.length && !G[i]) G[i] = ESC[i].img ? { a: img(ESC[i].img), b: img(ESC[i].prof) } : { a: img('img/' + nn(i) + '.webp'), b: img('prof/' + nn(i) + '.png') }; return G[i]; };
     const tex = im => { const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im); for (const [k, w] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, w); return x; };
     const lista = im => im.complete && im.naturalWidth > 0;
     let W = 1, H = 1, alto = false, B = 1;
@@ -195,6 +197,7 @@ void main(){
       let x = alto ? e.alto[0] + (e.alto[1] - e.alto[0]) * kk : a[0] + (b[0] - a[0]) * kk, y = a[1] + (b[1] - a[1]) * kk, tb = 0;
       for (const gp of e.golpes || []) { const q = t - e.ini - gp * BAR; if (q > 0 && q < .5 && !quietud) tb += Math.sin(q * 70) * Math.exp(-q * 9) * .007; }
       x = lim(x, sx / 2 + .012, 1 - sx / 2 - .012); y = lim(y + tb, sy / 2 + .012, 1 - sy / 2 - .012);
+      s.v = [x, y, sx, sy]; // qué parte de la imagen se ve: con eso se dibuja encima (rutas sobre el mapa)
       if (c2) { c2.globalAlpha = alfa; const iw = s.a.naturalWidth, ih = s.a.naturalHeight; c2.fillStyle = '#000'; c2.fillRect(0, 0, W, H); c2.drawImage(s.a, (x - sx / 2) * iw, (y - sy / 2) * ih, sx * iw, sy * ih, 0, 0, W, H * B); return true; }
       if (!s.ta) { s.ta = tex(s.a); s.tb = tex(s.b); }
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, s.ta); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, s.tb);
@@ -222,6 +225,8 @@ void main(){
       if (en < 1 && i) dibuja(i - 1, 1);
       const ok = dibuja(i, en); g2.clearRect(0, 0, W, H);
       if (!quietud) { if (en < 1 && i) particulas(ESC[i - 1], 1 - en); if (ok) particulas(e, en); }
+      const encima = (j, a, s) => { const v = G[j].v; ESC[j].sobre(g2, (x, y) => [((x - v[0]) / v[2] + .5) * W, ((y - v[1]) / v[3] + .5) * H * B], s, a, Math.min(W, H * 1.4) / 900); g2.globalAlpha = 1; };
+      if (en < 1 && i && ESC[i - 1].sobre && G[i - 1] && G[i - 1].v) encima(i - 1, 1 - en, t - ESC[i - 1].ini); if (ok && e.sobre) encima(i, en, loc);
       // textos
       const cb = loc / BAR, l = TXT[i].find(x => loc >= x[0] && loc < x[1]), s = l ? l[2] : '';
       if (s !== textoAct && s) { txt.textContent = textoAct = s; txt.classList.toggle('epi', !!e.epico); } else if (!s) textoAct = '';
