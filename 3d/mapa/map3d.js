@@ -280,10 +280,11 @@
         float sN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); float n = dot(i, vec3(1., 57., 113.));
           return mix(mix(mix(sH(n), sH(n + 1.), f.x), mix(sH(n + 57.), sH(n + 58.), f.x), f.y), mix(mix(sH(n + 113.), sH(n + 114.), f.x), mix(sH(n + 170.), sH(n + 171.), f.x), f.y), f.z); }`).replace('#include <map_fragment>', `#include <map_fragment>
         { float st = sN(vSW * 2.3) * 0.55 + sN(vSW * 9.) * 0.45; diffuseColor.rgb *= mix(vec3(0.8, 0.79, 0.77), vec3(1.05, 1.01, 0.94), st);
-          ${mt.map ? '' : `if (abs(vSN.y) < 0.7) { float u = abs(vSN.x) > abs(vSN.z) ? vSW.z : vSW.x, row = floor(vSW.y / 0.05), bu = (u + mod(row, 2.) * 0.05) / 0.1, bi = floor(bu);   // sin textura: hiladas de sillares con juntas
-            float jv = min(fract(vSW.y / 0.05), 1. - fract(vSW.y / 0.05)), jh = min(fract(bu), 1. - fract(bu)), j = 1. - smoothstep(0.03, 0.11, min(jv, jh * 0.5));
-            diffuseColor.rgb *= (0.86 + 0.2 * sH(row * 7.1 + bi * 13.7)) * (1. - 0.4 * j); }`}
-          float mx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)); diffuseColor.rgb *= mix(1., 0.86, smoothstep(0.6, 0.95, mx));   // el blanco liso pasa a piedra clara
+          if (abs(vSN.y) < 0.7) { const float BH = 0.075, BL = 0.15; float u = abs(vSN.x) > abs(vSN.z) ? vSW.z : vSW.x, fy = vSW.y / BH, row = floor(fy), bu = (u + mod(row, 2.) * BL * 0.5) / BL, bi = floor(bu);   // hiladas de sillares grandes: juntas hundidas, borde de arriba con luz y el de abajo en sombra (relieve falso que se lee de lejos)
+            float vy = fract(fy), jv = min(vy, 1. - vy), jh = min(fract(bu), 1. - fract(bu)) * BL / BH, e = min(jv, jh), j = 1. - smoothstep(0.04, 0.12, e), rnd = sH(row * 7.1 + bi * 13.7);
+            float bev = smoothstep(0.7, 0.92, vy) * 0.16 - smoothstep(0.3, 0.08, vy) * 0.2;
+            diffuseColor.rgb *= (${mt.map ? '0.82 + 0.28' : '0.74 + 0.38'} * rnd) * (1. + bev) * (1. - ${mt.map ? '0.5' : '0.62'} * j); diffuseColor.rgb *= mix(vec3(1.), vec3(1.06, 0.98, 0.86), rnd * 0.6); }
+          float mx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)); diffuseColor.rgb *= mix(1., 0.8, smoothstep(0.55, 0.95, mx)) * vec3(1.03, 0.98, 0.9);   // el blanco liso pasa a piedra clara
           ${grime ? 'float gb = 1. - smoothstep(0.02, 0.55, vSL); diffuseColor.rgb *= mix(vec3(1.), vec3(0.6, 0.58, 0.5), gb * (0.65 + 0.35 * st));' : ''} }`); };
     mt.customProgramCacheKey = () => key0 + '|piedra' + (grime ? 'g' : ''); mt.needsUpdate = true; }
   const TNC = {}; function texN(k) { if (!window.TEXBN || !TEXBN[k]) return null; if (!TNC[k]) { const t = new THREE.TextureLoader().load(TEXBN[k]); t.wrapS = t.wrapT = THREE.RepeatWrapping; TNC[k] = t; } return TNC[k]; }
