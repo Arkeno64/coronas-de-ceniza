@@ -268,7 +268,7 @@
   const checkpoint = () => { ls(K_CP, state); };
   function startMission(m) {
     const c = C(), d = D(); c.m = m; c.st = { t0: state.time }; c.rel = {}; delete c.seen; const s = c.st, h = d.M()[m], head = { title: h.t, sub: `${T('Misión', 'Mission', 'Missão')} ${m} ${T('de', 'of', 'de')} 4`, img: h.img };
-    d.start(m, s, c); forceRel(); checkpoint(); renderAll(); hud(true);
+    d.start(m, s, c); forceRel(); checkpoint(); renderAll(); hud(true); SND.say('capitulo-' + m); // el narrador abre cada misión; al reintentarla no se repite
     scene({ ...head, lines: d.INTRO()[m], last: h.go || T('A la misión', 'Begin the mission', 'À missão') }, () => { state.speed = startSpeed(); const f = d.focus(m, s); if (f != null) focus(f); if (d.after) d.after(m, s); renderAll(); });
   }
   function startAldric(m, s, c) {
@@ -539,7 +539,7 @@
     for (const k of Object.keys(CLUES())) { if (c.cl[k]) continue; const p = pv(k); if (!p) continue;
       if (p.owner === state.player && !p.conq && !(!c.open && (D().hush || []).includes(k))) { c.cl[k] = 1; if (k !== state.player) clueScene(k, p.mem === 'raze' ? 0 : p.mem === 'sack' ? 0.5 : 1); }
       else if (see[p.id] > state.time && !campShut(p.id)) { c.cl[k] = 1; clueScene(k, 1); } }
-    if (c.open) { CAMP.sucesos.cols(); if (c.long) CAMP.larga.tick(c); return; }
+    if (c.open) { CAMP.sucesos.cols(); CAMP.lock.tick(); if (c.long) CAMP.larga.tick(c); return; }
     D().tick(c.m, c.st); hud();
   }
   function campEnd() {
@@ -584,17 +584,18 @@
     const grow = (f, cap, n) => { const got = [cap.id]; own(f, cap.id, 1, { prod: 2, muro: 2, cuartel: 1, establo: 1, mercado: 1, puerto: cap.coast && RACE(f) === 'myrr' ? 1 : 0 });
       const mineIds = SEEDS.map((s, i) => i).filter(i => (SEEDS[i].cm || {}).own === f && !zone.has(i) && i !== cap.id && state.provs[i].owner === 'neutral' && pdist(state.provs[i], cap) < 1100).sort((a, b) => pdist(state.provs[a], cap) - pdist(state.provs[b], cap)).slice(0, 3);
       for (const i of mineIds) { own(f, i, 0, { cuartel: 1 }); got.push(i); }
-      while (got.length < n) { const o = got.flatMap(i => GEO.adj[i]).filter(i => i < NL && !got.includes(i) && free(state.provs[i])).sort((a, b) => pdist(state.provs[a], cap) - pdist(state.provs[b], cap))[0]; if (o === undefined) break; own(f, o); got.push(o); }
+      while (got.length < n) { const o = got.flatMap(i => GEO.adj[i]).filter(i => i < NL && !got.includes(i) && free(state.provs[i]) && !(f === 'umbral' && i === campId('cerrojo') && !isHuman(f))).sort((a, b) => pdist(state.provs[a], cap) - pdist(state.provs[b], cap))[0]; if (o === undefined) break; own(f, o); got.push(o); }
       const k = 1 + Math.min(1.2, d / 40); got.forEach((i, q) => army(f, i, q === 0 ? { lan: Math.round(9 * k), arq: Math.round(6 * k), cab: Math.round(3 * k) } : state.provs[i].city ? { lan: Math.round(4 * k), arq: Math.round(2 * k) } : { lan: 3, arq: 1 })); };
     const size = 5 + Math.min(5, Math.floor(d / 8));
     for (const f of [...base, ...pbs, 'umbral']) { const cap = pv(f); if (cap.owner === 'neutral') grow(f, cap, f === 'umbral' ? size + 2 : size); }
     const reef = state.player === 'triton' ? [] : state.provs.filter(p => p.terrain === 'arrecife'); reef.forEach((p, i) => { own('triton', p.id, i === 0, i === 0 ? { prod: 1, muro: 2, cuartel: 1, establo: 1 } : null); army('triton', p.id, i === 0 ? { lan: 10, arq: 7, cab: 3 } : { lan: 3, arq: 1 }); });
     state.umb = null; state.factions.umbral.alive = true;
     for (const p of state.provs) if (free(p)) wildMen(p, 1.3);
-    delete state.regs; ROADV++; VIS = null; visKey = ''; DISP.clear(); tintDirty = true; if (typeof BASE !== 'undefined') BASE.dirty = true; state.dirty = true; needFrame = true;
+    CAMP.lock.start(); delete state.regs; ROADV++; VIS = null; visKey = ''; DISP.clear(); tintDirty = true; if (typeof BASE !== 'undefined') BASE.dirty = true; state.dirty = true; needFrame = true;
     const act2 = CAMP.larga.open(c, c.dec);
     addLog(T('Se abre el resto de Valdmora. Llega a la puerta o conquista todas las capitales.', 'The rest of Valdmora opens up. Reach the door or conquer every capital.', 'Abre-se o resto de Valdmora. Chegue à porta ou conquiste todas as capitais.'), 'me');
     lastLogLen = -1; cam.z = Math.max(zMin, isPhone() ? 0.25 : 0.4); const v = pv(D().home); centerOn(v.x, v.y); renderAll(); save(); state.speed = 0;
+    SND.say('sillas');
     scene({ title: T('Las seis sillas', 'The Six Chairs', 'As seis cadeiras'), sub: T('Se abre el mapa entero', 'The Whole Map Opens', 'Abre-se o mapa inteiro'), img: 'esc-mesa-vacia', lines: [w.line, ...act2] }, () => { state.speed = startSpeed(); hud(true); renderAll(); save(); });
   }
 
@@ -625,7 +626,7 @@
   function goals() {
     const c = C(), s = c.st, g = [];
     if (c.open && c.long) return CAMP.larga.goals(c);
-    if (c.open) { const caps = state.provs.filter(p => p.capital), m = caps.filter(mine).length; g.push({ t: `${T('Capitales conquistadas', 'Capitals conquered', 'Capitais conquistadas')}: ${m}/${caps.length}`, ok: 0 }, { t: `${T('Pistas del tablero', 'Clues on the board', 'Pistas do quadro')}: ${clueN()}/12`, ok: clueN() === 12 }); return g; }
+    if (c.open) { const caps = state.provs.filter(p => p.capital), m = caps.filter(mine).length; g.push({ t: `${T('Capitales conquistadas', 'Capitals conquered', 'Capitais conquistadas')}: ${m}/${caps.length}`, ok: 0 }, { t: `${T('Pistas del tablero', 'Clues on the board', 'Pistas do quadro')}: ${clueN()}/12`, ok: clueN() === 12 }, ...CAMP.lock.goal()); return g; }
     D().goals(c, s, g); return g;
   }
   function goalsAldric(c, s, g) {

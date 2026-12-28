@@ -107,9 +107,9 @@
     float fbm4(vec2 p){ float s=0., a=.5; for(int i=0;i<4;i++){ s+=a*vnz(p); p=p*2.03+vec2(1.7,9.2); a*=.5; } return s; }`;
   function makeTerrainMat() {
     const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
-    m.userData.uT = { value: 0 }; m.userData.uTex = { value: TEXARR }; m.userData.uPar = { value: null }; m.userData.uParch = { value: 0 }; m.userData.uExt = { value: new THREE.Vector2(1, 1) };
+    m.userData.uT = { value: 0 }; m.userData.uTex = { value: TEXARR }; m.userData.uPar = { value: null }; m.userData.uParch = { value: 0 }; m.userData.uExt = { value: new THREE.Vector2(1, 1) }; m.userData.uCt = { value: null }; m.userData.uCtR = { value: new THREE.Vector4(0, 0, 64, 0) };
     m.onBeforeCompile = sh => {
-      sh.uniforms.uT = m.userData.uT; sh.uniforms.uTex = m.userData.uTex; if (TEXARR) sh.defines = Object.assign(sh.defines || {}, { USE_TEXARR: 1 }); sh.uniforms.uPar = m.userData.uPar; sh.uniforms.uParch = m.userData.uParch; sh.uniforms.uExt = m.userData.uExt;
+      sh.uniforms.uT = m.userData.uT; sh.uniforms.uTex = m.userData.uTex; if (TEXARR) sh.defines = Object.assign(sh.defines || {}, { USE_TEXARR: 1 }); sh.uniforms.uPar = m.userData.uPar; sh.uniforms.uParch = m.userData.uParch; sh.uniforms.uExt = m.userData.uExt; sh.uniforms.uCt = m.userData.uCt; sh.uniforms.uCtR = m.userData.uCtR; if (m.userData.uCt.value) sh.defines = Object.assign(sh.defines || {}, { USE_CT: 1 });
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>
           attribute vec4 aW; attribute vec4 aX; attribute vec4 aP; varying vec4 vW4; varying vec4 vX4; varying vec4 vP4; varying vec3 vWp; varying vec3 vNw;`)
@@ -124,7 +124,7 @@
           vec3 tx(vec2 p, float l){ vec2 a = p*0.17; vec2 b = mat2(0.8,-0.6,0.6,0.8)*p*0.061 + 7.3; return mix(texture(uTex, vec3(a, l)).rgb, texture(uTex, vec3(b, l)).rgb, 0.45); }
           vec3 txTri(vec3 w, vec3 n, float l){ vec3 a = abs(n); a = pow(a, vec3(4.)); a /= (a.x+a.y+a.z); return texture(uTex, vec3(w.zy*0.17, l)).rgb*a.x + tx(w.xz, l)*a.y + texture(uTex, vec3(w.xy*0.17, l)).rgb*a.z; }
           #endif
-          uniform sampler2D uPar; uniform float uParch; uniform vec2 uExt; varying vec4 vW4; varying vec4 vX4; varying vec4 vP4; varying vec3 vWp; varying vec3 vNw; ${GLSL_NOISE}
+          uniform sampler2D uPar; uniform sampler2D uCt; uniform vec4 uCtR; uniform float uParch; uniform vec2 uExt; varying vec4 vW4; varying vec4 vX4; varying vec4 vP4; varying vec3 vWp; varying vec3 vNw; ${GLSL_NOISE}
           float gRock; float gAO; float gLava; float gCloud; float gLum = 0.5;`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           {
@@ -199,6 +199,22 @@
               col = mix(T * 1.02, snT, snow); gLum = dot(col, vec3(0.3,0.59,0.11));
             }
             #endif
+            // pie de murallas y edificios (Emiliano 2026-12-28: «la fusión con el suelo»): tierra pisada alrededor, sombra de contacto pegada a la base y pasto que no llega al muro
+            #ifdef USE_CT
+            if (uCtR.w > 0.5) { vec2 uc = vec2((vWp.x - uCtR.x) / uCtR.z + 0.5, 0.5 - (vWp.z - uCtR.y) / uCtR.z), px = 1. / vec2(2048.);
+              float c0 = texture2D(uCt, uc, 1.).r, c1 = 0., c2 = 0.;
+              for (int k = 0; k < 8; k++) { float a = float(k) * 0.785398; vec2 o = vec2(cos(a), sin(a)); c1 += texture2D(uCt, uc + o * px * 5., 1.5).r; c2 += texture2D(uCt, uc + o * px * 24., 3.5).r; }
+              c1 /= 8.; c2 = max(c1, c2 / 8.);
+              float bk = n2 * 0.5 + n3 * 0.5, dirtK = smoothstep(0.02, 0.4, c2 * (0.75 + 0.5 * bk)) * (1. - rk * 0.6) * (1. - snow);
+              vec3 dirtC = mix(vec3(0.40,0.33,0.22), vec3(0.55,0.46,0.31), n2) * (0.85 + 0.3 * smoothstep(0.55, 0.8, vnz(p * 9.)));
+              float ef = smoothstep(0.5, 0.42, max(abs(uc.x - 0.5), abs(uc.y - 0.5)));   // la ventana se desvanece en el borde
+              col = mix(col, dirtC, dirtK * 0.85 * ef);
+              float nb = smoothstep(0.03, 0.35, c1) * (1. - c0) * ef, pv = vnz(p * 17.), pb = smoothstep(0.74, 0.8, pv) * nb;   // piedras sueltas y cascotes al pie
+              col = mix(col, vec3(0.5, 0.48, 0.44) * (0.75 + 0.5 * smoothstep(0.8, 0.9, vnz(p * 17. + vec2(0.06, -0.06)))), pb * 0.85);
+              float tuf = smoothstep(0.62, 0.7, vnz(p * 7. + 11.)) * smoothstep(0.05, 0.2, c2) * smoothstep(0.5, 0.25, c1) * ef;   // matas de pasto donde la tierra pisada se termina
+              col = mix(col, vec3(0.30, 0.36, 0.15) * (0.8 + 0.4 * n3), tuf * 0.7 * (1. - snow));
+              col *= 1. - 0.7 * smoothstep(0.04, 0.45, c1) * (1. - c0 * 0.6) * ef; }
+            #endif
             // colores de reino y fronteras
             col = mix(col, vP4.rgb, vP4.a);
             col *= 1. - vX4.z;
@@ -256,8 +272,43 @@
             float wph = uWind * 0.7 + instanceMatrix[3].x * 0.9 + instanceMatrix[3].z * 0.6; float wk = max(0., position.y - 0.3) * 0.012;
             transformed.x += sin(wph) * wk; transformed.z += cos(wph * 0.8) * wk * 0.6;
           #endif`); }; mt.customProgramCacheKey = () => 'wind' + mt.name; }
+      if (STONE[mt.name]) stoneFx(mt, true); else if (PLASTER.test(mt.name || '')) stoneFx(mt, true, true);
       mt.needsUpdate = true; parts.push([g, mt]); });
     const geo = BGU.mergeBufferGeometries(parts.map(p => p[0].index ? p[0].toNonIndexed() : p[0]), true); return { geo, mats: parts.map(p => p[1]) }; }
+  // piedra con relieve (referencia Castle Siege, 2026-12-28): manchas de tono por bloque y por zona, piedra algo más cálida y menos blanca, normal más marcada y, en las piezas del kit (base en y = 0), suciedad y humedad al pie del muro
+  const STONE = { Sillar: 1, SillarOscuro: 1, MuroGris: 1, Mamposteria: 1, Muro: 1, Marmol: 1, Ladrillo: 1 }, PLASTER = /^(Revoque|Superficie|Metal y molduras)/;   // revoque y los edificios de Codex (colores en los vértices, sin textura): manchas, grano y suciedad, sin sillares
+  function stoneFx(mt, grime, plaster) { if (!mt || mt.userData.stone) return; mt.userData.stone = 1; if (mt.normalMap) mt.normalScale.set(1.6, 1.6);
+    const prev = mt.onBeforeCompile, key0 = mt.customProgramCacheKey();
+    mt.onBeforeCompile = function (sh, r) { prev.call(this, sh, r);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSW; varying float vSL; varying vec3 vSN;').replace('#include <begin_vertex>', `#include <begin_vertex>
+        vSL = position.y; { vec4 sw = vec4(position, 1.);
+        #ifdef USE_INSTANCING
+          sw = instanceMatrix * sw;
+        #endif
+        vSW = (modelMatrix * sw).xyz; vec3 sn = objectNormal;
+        #ifdef USE_INSTANCING
+          sn = mat3(instanceMatrix) * sn;
+        #endif
+        vSN = normalize(mat3(modelMatrix) * sn); }`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vSW; varying float vSL; varying vec3 vSN;
+        float sH(float n){ return fract(sin(n) * 43758.5453); }
+        float sN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); float n = dot(i, vec3(1., 57., 113.));
+          return mix(mix(mix(sH(n), sH(n + 1.), f.x), mix(sH(n + 57.), sH(n + 58.), f.x), f.y), mix(mix(sH(n + 113.), sH(n + 114.), f.x), mix(sH(n + 170.), sH(n + 171.), f.x), f.y), f.z); }`).replace('#include <map_fragment>', `#include <map_fragment>
+        { float st = sN(vSW * 2.3) * 0.55 + sN(vSW * 9.) * 0.45; diffuseColor.rgb *= mix(vec3(0.8, 0.79, 0.77), vec3(1.05, 1.01, 0.94), st);
+          ${plaster ? `{ float sn2 = sN(vSW * 6. + 19.), gr = sN(vSW * 38.), st2 = sN(vSW * 3.1 + 7.) * 0.6 + sN(vSW * 11.) * 0.4;   // revoque gastado: grano, manchas de humedad y desconchados
+            diffuseColor.rgb *= (0.86 + 0.18 * gr) * mix(vec3(0.7, 0.66, 0.6), vec3(1.02, 1., 0.97), smoothstep(0.2, 0.75, st2));
+            float sat = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+            if (sat > 0.25 && vSN.y > 0.15) { float tr = fract(vSW.y / 0.035), tu = fract((vSW.x + vSW.z) / 0.05 + floor(vSW.y / 0.035) * 0.5);   // cúpulas y techos de color: tejas vidriadas en hileras
+              diffuseColor.rgb *= (0.78 + 0.3 * sH(floor(vSW.y / 0.035) * 3.7 + floor((vSW.x + vSW.z) / 0.05 + floor(vSW.y / 0.035) * 0.5) * 9.1)) * (1. - 0.45 * (1. - smoothstep(0.0, 0.14, min(tr, 1. - tr)))) * (1. - 0.25 * (1. - smoothstep(0., 0.1, min(tu, 1. - tu)))); }
+            else if (sn2 > 0.62) diffuseColor.rgb *= 0.78; }` : ''}
+          if (${plaster ? 'false' : 'true'} && abs(vSN.y) < 0.7) { const float BH = 0.075, BL = 0.15; float u = abs(vSN.x) > abs(vSN.z) ? vSW.z : vSW.x, fy = vSW.y / BH, row = floor(fy), bu = (u + mod(row, 2.) * BL * 0.5) / BL, bi = floor(bu);   // hiladas de sillares grandes: juntas hundidas, borde de arriba con luz y el de abajo en sombra (relieve falso que se lee de lejos)
+            float vy = fract(fy), jv = min(vy, 1. - vy), jh = min(fract(bu), 1. - fract(bu)) * BL / BH, e = min(jv, jh), j = 1. - smoothstep(0.04, 0.12, e), rnd = sH(row * 7.1 + bi * 13.7);
+            float bev = smoothstep(0.7, 0.92, vy) * 0.16 - smoothstep(0.3, 0.08, vy) * 0.2;
+            diffuseColor.rgb *= (${mt.map ? '0.82 + 0.28' : '0.74 + 0.38'} * rnd) * (1. + bev) * (1. - ${mt.map ? '0.5' : '0.62'} * j); diffuseColor.rgb *= mix(vec3(1.), vec3(1.06, 0.98, 0.86), rnd * 0.6); }
+          float mx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)); diffuseColor.rgb *= mix(1., 0.8, smoothstep(0.55, 0.95, mx)) * vec3(1.03, 0.98, 0.9);   // el blanco liso pasa a piedra clara
+          ${grime ? 'float gb = 1. - smoothstep(0.02, 0.55, vSL); diffuseColor.rgb *= mix(vec3(1.), vec3(0.6, 0.58, 0.5), gb * (0.65 + 0.35 * st));' : ''} }`); };
+    mt.customProgramCacheKey = () => key0 + '|piedra' + (grime ? 'g' : '') + (plaster ? 'p' : ''); mt.needsUpdate = true; }
   const TNC = {}; function texN(k) { if (!window.TEXBN || !TEXBN[k]) return null; if (!TNC[k]) { const t = new THREE.TextureLoader().load(TEXBN[k]); t.wrapS = t.wrapT = THREE.RepeatWrapping; TNC[k] = t; } return TNC[k]; }
   function loadAssets(done) {
     if (!window.ASSET_GLB) return done();
@@ -627,13 +678,13 @@
       for (let k = 0; k < NP; k++) { const [x, y] = pts[k], r = Wd[k] * 1.15 + 0.6, top = (HC[k] - 0.035) / HS;   // lecho rebajado bajo la rampa
         for (let yy = Math.floor(y - r); yy <= Math.ceil(y + r); yy++) for (let xx = Math.floor(x - r); xx <= Math.ceil(x + r); xx++) { if (xx < 0 || yy < 0 || xx >= NX || yy >= NY) continue; const i = yy * NX + xx; if (H[i] <= top) continue;
           const d = Math.hypot(xx - x, yy - y), t = d < Wd[k] * 1.15 ? 1 : 1 - (d - Wd[k] * 1.15) / 0.6; if (t <= 0) continue; H[i] = mix(H[i], top, t * t * (3 - 2 * t)); bedMoved = true; } }
-      const m = new THREE.Mesh(g, rmat); m.receiveShadow = true; scene.add(m); groups.push(m); RIVD.push({ pts, T, W: pts.map((_, k) => Wd[k] * Math.min(1, 0.35 + k / 6)), HC, m }); }
+      const m = new THREE.Mesh(g, rmat); m.userData.noCt = 1; m.receiveShadow = true; scene.add(m); groups.push(m); RIVD.push({ pts, T, W: pts.map((_, k) => Wd[k] * Math.min(1, 0.35 + k / 6)), HC, m }); }
     if (bedMoved) { const ps = terrain.geometry.attributes.position; for (let k = 0; k < NX * NY; k++) ps.setY(k, H[k] * HS); ps.needsUpdate = true; terrain.geometry.computeVertexNormals(); }
     // ciudades y capitales
     // texturas de muros: sillar en torres y torre del homenaje, piedra gris en la muralla, lajas y ladrillo en las casas
     const TB = window.TEXB || {}, texB = (k, rx, ry) => { if (!TB[k]) return null; const t = new THREE.TextureLoader().load(TB[k]); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; return t; };
     const KIT = !!ASSET.casa_a, nrmOf = (k, rx, ry) => { const n = texN(k); if (!n) return null; const q = n.clone(); q.needsUpdate = true; q.repeat.set(rx, ry); return q; };
-    const wallM = (k, rx, ry, c) => { const t = texB(k, rx, ry); return new THREE.MeshStandardMaterial({ color: t ? 0xffffff : c, map: t, roughness: 0.92, vertexColors: KIT, normalMap: KIT ? nrmOf(k, rx, ry) : null }); };
+    const wallM = (k, rx, ry, c) => { const t = texB(k, rx, ry), m = new THREE.MeshStandardMaterial({ color: t ? 0xffffff : c, map: t, roughness: 0.92, vertexColors: KIT, normalMap: KIT ? nrmOf(k, rx, ry) : null }); stoneFx(m, false); return m; };
     const keepM = wallM('sillar', 2, 4, 0xbdb3a0), towerM = wallM('sillar', 1.6, 2, 0xbdb3a0), murM = wallM('muro_gris', 14, 1.2, 0xbdb3a0), houseM = wallM('piedra_lajas', 0.7, 0.7, 0xbdb3a0), brickM = wallM('ladrillo', 0.6, 0.6, 0x9a5a40);
     // tejas: una textura por reino, teñida con su color
     const ROOFT = { aldric: 0.3, varn: 0.15, thalyr: 0.2, eldwen: 0.25, khardun: 0.15, durnhal: 0.2, myrr: 0.2, saltmar: 0.2, umbral: 0.5, neutral: 0 }, roofC = {};
@@ -1364,7 +1415,7 @@
     }
     g.attributes.aP.needsUpdate = true; g.attributes.aX.needsUpdate = true; buildParch();
   }
-  let SUN_H = 13.5, SUN_LON0 = null, stars = null, cityL = null, bodies = null; const SUN_TRUE = new THREE.Vector3(1, 0, 0), SUNV = { d: 1 };
+  let SUN_H = 15.5, SUN_LON0 = null, stars = null, cityL = null, bodies = null; const SUN_TRUE = new THREE.Vector3(1, 0, 0), SUNV = { d: 1 };
   function setSun(hour) { SUN_H = hour; camUpdate(); window.__sun = [SUNU.value.toArray(), SUNK.value.x, SUN_LON0, sunDir.toArray()]; }
   function updSun() { if (!sun || !SC) return; // el sol queda fijo sobre el planeta: el lado de enfrente es de noche; la luz que ves sale del sol (o la luna) sobre el lugar que mirás
     const w = 2 * Math.PI / WW, latK = 0.985 * Math.PI / 2 / (NY * SC / 2); SUNK.value.x = latK;
@@ -1372,7 +1423,11 @@
     const lon = view.tx * w, lat = Math.max(-1.5, Math.min(1.5, -view.tz * latK)), cl = Math.cos(lat), sl = Math.sin(lat), so = Math.sin(lon), co = Math.cos(lon);
     const d = Sx * cl * so + Sy * sl + Sz * cl * co, e = Sx * co - Sz * so, n = -Sx * sl * so + Sy * cl - Sz * sl * co, day = d > -0.02, k = day ? 1 : -1;
     SUN_TRUE.set(e, d, -n).normalize(); SUNV.d = d; sunDir.set(e * k, Math.max(day ? 0.12 : 0.3, d * k), -n * k).normalize(); const a = Math.abs(d), warm = day ? Math.exp(-d * d * 22) : 0;
-    sun.intensity = 0.75 + 0.95 * Math.min(1, a * 1.8); if (day) sun.color.setRGB(1, 0.95 - warm * 0.25, 0.86 - warm * 0.45); else sun.color.setRGB(0.78, 0.85, 1); hemi.intensity = 0.62;
+    // luz de cine (referencia Castle Siege, Emiliano 2026-12-28): sol de tarde más fuerte y dorado, cielo azul que rellena desde arriba, rebote cálido del suelo y bruma que se tiñe con el sol
+    const gold = day ? Math.exp(-d * d * 5) : 0; sun.intensity = day ? 1.15 + 1.1 * Math.min(1, a * 2.2) : 0.75 + 0.6 * Math.min(1, a * 1.8);
+    if (day) sun.color.setRGB(1, 0.94 - gold * 0.16 - warm * 0.12, 0.84 - gold * 0.3 - warm * 0.2); else sun.color.setRGB(0.78, 0.85, 1);
+    hemi.intensity = day ? 0.72 : 0.62; if (day) { hemi.color.setRGB(0.6 + gold * 0.16, 0.7 + gold * 0.06, 0.88 - gold * 0.1); hemi.groundColor.setRGB(0.42 + gold * 0.08, 0.33 + gold * 0.03, 0.22); } else { hemi.color.setHex(0xcfdcea); hemi.groundColor.setHex(0x4a3e2c); }
+    if (scene && scene.fog) scene.fog.color.setRGB(0.36 + gold * 0.16, 0.42 + gold * 0.06, 0.52 - gold * 0.1);   // bruma azul oscura: lo lejano se funde con el cielo negro en vez de quedar gris
     waterMat.uniforms.sunDir.value.copy(sunDir); const u = sky.material.uniforms; u.sunDir.value.copy(SUN_TRUE); u.sunVis.value = Math.max(0, Math.min(1, (d + 0.06) * 14)); u.warm.value = Math.exp(-d * d * 60); }   /* el disco usa la dirección real del sol: sale y se pone por el horizonte en vez de apagarse */
   function camUpdate() { lastIn = performance.now(); view.pitch = Math.max(0.2, Math.min(1.45, view.pitch)); view.dist = Math.max(8, Math.min(230 * KW(), view.dist)); if (view.dist >= 150 * KW()) view.tx = ((view.tx + WW / 2) % WW + WW) % WW - WW / 2;
     const cx = view.tx + Math.sin(view.yaw) * Math.cos(view.pitch) * view.dist, cz = view.tz + Math.cos(view.yaw) * Math.cos(view.pitch) * view.dist, cy = Math.sin(view.pitch) * view.dist;
@@ -1394,7 +1449,7 @@
       bodies.star.position.copy(cam.position).addScaledVector(toC.add(up.multiplyScalar(0.32)).add(rt.multiplyScalar(0.42)).normalize(), 1350);   // detrás del globo, asomando por un costado
       bodies.star.material.uniforms.vis.value = Math.max(0, Math.min(1, -SUNV.d * 5 + 0.2)) * (0.35 + 0.65 * gw); }
     if (cam) { const nr = Math.max(0.3, view.dist * 0.06); if (Math.abs(cam.near - nr) > 0.01) { cam.near = nr; cam.updateProjectionMatrix(); } }
-    if (scene && scene.fog) { scene.fog.near = view.dist * 1.1 + gw * 600; scene.fog.far = view.dist * 4 + 120 + gw * 2000; }
+    if (scene && scene.fog) { scene.fog.near = view.dist * 0.8 + gw * 600; scene.fog.far = view.dist * 3.6 + 110 + gw * 2000; }
     if (sun) { // la sombra sigue a la cámara: más nítida de cerca
       sun.target.position.set(view.tx, 0, view.tz); sun.target.updateMatrixWorld(); const r = Math.max(7, Math.min(180, view.dist * 1.9)), sc = sun.shadow.camera; sun.shadow.normalBias = r * 0.0035; sun.shadow.bias = -0.0002;   // de cerca la sombra cubre poco y se ve nítida, sin despegarse de las casas
       sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.updateProjectionMatrix(); sun.position.copy(sun.target.position).addScaledVector(sunDir, 300); } }
@@ -1419,7 +1474,7 @@
   function setupPost() { if (!THREE.EffectComposer || !renderer.capabilities.isWebGL2) return;
     const sz = renderer.getDrawingBufferSize(new THREE.Vector2()), rt = new THREE.WebGLRenderTarget(sz.x, sz.y, { type: THREE.HalfFloatType, samples: 4 });
     const comp = new THREE.EffectComposer(renderer, rt), rp = new THREE.RenderPass(scene, cam); comp.addPass(rp);
-    const fp = new THREE.ShaderPass({ uniforms: { tDiffuse: { value: null }, exposure: { value: 1.0 }, tilt: { value: 0 }, res: { value: new THREE.Vector2(sz.x, sz.y) } },
+    const fp = new THREE.ShaderPass({ uniforms: { tDiffuse: { value: null }, exposure: { value: 1.18 }, tilt: { value: 0 }, res: { value: new THREE.Vector2(sz.x, sz.y) } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader: `uniform sampler2D tDiffuse; uniform float exposure, tilt; uniform vec2 res; varying vec2 vUv;
         vec3 aces(vec3 c){ c *= exposure / 0.6; mat3 m1 = mat3(0.59719,0.07600,0.02840, 0.35458,0.90834,0.13383, 0.04823,0.01566,0.83777); mat3 m2 = mat3(1.60475,-0.10208,-0.00327, -0.53108,1.10813,-0.07276, -0.07367,-0.00605,1.07602);
@@ -1428,9 +1483,10 @@
           float bl = tilt * smoothstep(0.18, 0.5, abs(vUv.y - 0.55)) * 3.5;
           if (bl > 0.05) { vec3 acc = c; float w = 1.; for (int i = 0; i < 8; i++) { float a = float(i) * 2.39996; vec2 o = vec2(cos(a), sin(a)) * bl * (0.5 + float(i) / 8.) / res; acc += texture2D(tDiffuse, vUv + o).rgb; w += 1.; } c = acc / w; }
           c = aces(c);
-          float l = dot(c, vec3(0.2126,0.7152,0.0722)); c = mix(vec3(l), c, 1.12);            // saturación
-          c = (c - 0.5) * 1.06 + 0.5;                                                       // contraste
-          c *= mix(vec3(0.97,0.99,1.04), vec3(1.04,1.0,0.94), smoothstep(0.2, 0.8, l));     // sombras frías, luces cálidas
+          float l = dot(c, vec3(0.2126,0.7152,0.0722));
+          float gr = clamp((c.g - max(c.r, c.b)) * 4., 0., 1.); c = mix(vec3(l), c, 1.04 - 0.22 * gr);   // verdes menos chillones, el resto apenas más vivo
+          c = (c - 0.5) * 1.08 + 0.5;                                                       // contraste
+          c *= mix(vec3(0.95,0.99,1.06), vec3(1.06,1.0,0.9), smoothstep(0.15, 0.75, l));    // sombras frías, luces doradas
           vec2 q = vUv - 0.5; c *= 1. - 0.32 * dot(q, q) * 1.6;                              // viñeta
           gl_FragColor = vec4(clamp(c, 0., 1.), 1.); }` });
     comp.addPass(fp); Object.assign(POST, { on: true, comp, rp, fp });
@@ -1438,7 +1494,10 @@
   function drawLabels() { const cv = $('lbl'), c = cv.getContext('2d'), w = Math.round(innerWidth * devicePixelRatio), h = Math.round(innerHeight * devicePixelRatio); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } c.clearRect(0, 0, w, h);
     if (GLOBE.value.w > 0.25) return; c.textAlign = 'center'; c.font = `${Math.round(13 * devicePixelRatio)}px "IM Fell English SC", Georgia, serif`; c.lineWidth = 3 * devicePixelRatio; c.strokeStyle = 'rgba(20,14,8,.85)'; c.fillStyle = '#f4e7c4';
     for (const L of labels) { const v = gBend(L.v.clone()).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue; const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h; const d = cam.position.distanceTo(L.v); if (d > 110 && !L.p.capital && !L.p.city) continue;
-      c.strokeText(L.p.name, x, y); c.fillText(L.p.name, x, y); }
+      // con la cámara baja sólo se leen los nombres cercanos: los lejanos se apagan y los que quedan detrás de una loma no se ven (Emiliano 2026-12-28)
+      const lim = Math.max(28, view.dist * 2.4) * (L.p.capital ? 1.6 : L.p.city ? 1.25 : 1), al = 1 - ss(d, lim * 0.7, lim); if (al <= 0.02) continue;
+      if (GRND && view.dist < 60) { let hid = false; const P = cam.position; for (let k = 1; k < 10 && !hid; k++) { const t = k / 10, qx = P.x + (L.v.x - P.x) * t, qz = P.z + (L.v.z - P.z) * t, qy = P.y + (L.v.y + 0.3 - P.y) * t; if (GRND(qx, qz) > qy) hid = true; } if (hid) continue; }
+      c.globalAlpha = al; c.strokeText(L.p.name, x, y); c.fillText(L.p.name, x, y); c.globalAlpha = 1; }
     if (EMB) { drawArmyMarks(c, w, h); drawSiegeMarks(c, w, h); } }
   // guarnición: escudo almenado (con el número de soldados) sobre la ciudad; asedio: barras bajo el nombre, como en 2D
   function drawSiegeMarks(c, w, h) { const k = devicePixelRatio, prj = L => { const v = gBend(L.v.clone()).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) return null; return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; };
@@ -1477,7 +1536,7 @@
   function loop() { requestAnimationFrame(loop); if (window.__rtex) window.__rtex.offset.y = -performance.now() * 0.00016; /* corriente del río */ if (window.__spr) for (const ms of window.__spr) ms.rotation.set(-view.pitch * 0.8, view.yaw, 0); if (window.__troops) for (const ms of window.__troops) { const u = ms.userData; let r = ((view.yaw - u.face) % 6.283 + 9.425) % 6.283 - 3.1416, i = Math.abs(r) < 0.8 ? 0 : Math.abs(r) > 2.35 ? 2 : 1;
       const I = window.SPR_IMG['46-lanceros-' + i]; if (ms.material !== u.mats[i][0]) { ms.material = u.mats[i][0]; ms.customDepthMaterial = u.mats[i][1]; } ms.scale.set(u.h * I[1] / I[2] * (i === 1 && r < 0 ? -1 : 1), u.h, 1); ms.rotation.set(-view.pitch * 0.6, view.yaw, 0); } const now = performance.now(), act = now - lastIn < 1500; if (now - lastF < (act ? 16 : 33) - 3) return; lastF = now; renderer.shadowMap.needsUpdate = act || now - lastIn < 1600; const t = (now - t0) / 1000; waterMat.uniforms.t.value = t; terrMat.userData.uT.value = t; WIND.value = t;
     for (const g of groups) if (g.isGroup) g.children.forEach(o => { if (o.userData.flag) o.rotation.y = Math.sin(t * 2 + g.position.x) * 0.25; });
-    cullWorld(now); if (EMB) liveSync(now); if ((++GA & 63) === 1) globeAll(); vegCull(); if (POST.on) { POST.rp.scene = scene; POST.rp.camera = cam; POST.fp.uniforms.tilt.value = 1 - ss(view.dist, 12, 45); POST.comp.render(); } else renderer.render(scene, cam); drawLabels(); }
+    cullWorld(now); try { ctCheck(); } catch (e) { } if (EMB) liveSync(now); if ((++GA & 63) === 1) globeAll(); vegCull(); if (POST.on) { POST.rp.scene = scene; POST.rp.camera = cam; POST.fp.uniforms.tilt.value = 1 - ss(view.dist, 12, 45); POST.comp.render(); } else renderer.render(scene, cam); drawLabels(); }
   // partida real (valdmora.com/ver3d/?partida): toma la partida guardada del juego en este navegador
   const GAME = EMB ? JSON.parse(JSON.stringify(EMB.state)) : (() => { if (!/[?&]partida/.test(location.search)) return null; try { const g = JSON.parse(localStorage.getItem('coronas-ceniza-v5')); return g && g.v === 5 && g.seed && g.provs ? g : null; } catch (e) { return null; } })();
   if (GAME) window.CAPMAX = false; window.__game = !!GAME;
@@ -1496,7 +1555,7 @@
     sky = makeSky(); scene.add(sky);
     hemi = new THREE.HemisphereLight(0xcfdcea, 0x4a3e2c, 0.65); scene.add(hemi);
     sun = new THREE.DirectionalLight(0xfff0d0, 1.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.near = 10; sc.far = 800; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.2; scene.add(sun, sun.target);
-    build(); world = new THREE.Group(); for (const o of scene.children.slice()) if (o !== sky && o !== water && o !== sun && o !== sun.target && o !== hemi) world.add(o); scene.add(world); globeAll();
+    build(); world = new THREE.Group(); for (const o of scene.children.slice()) if (o !== sky && o !== water && o !== sun && o !== sun.target && o !== hemi) world.add(o); scene.add(world); globeAll(); CT.dirty = true;
     ocean = makeOcean(); ocean.material.uniforms.sunDir = waterMat.uniforms.sunDir; ocean.material.uniforms.skyC = waterMat.uniforms.skyC; atmo = makeAtmo(); atmo.material.uniforms.sunDir = waterMat.uniforms.sunDir; stars = makeConst(); cityL = makeLights(); bodies = makeBodies(); scene.add(ocean, atmo, stars, cityL, bodies.m1, bodies.m2, bodies.star);
     renderer.setClearColor(0x000000); waterMat.uniforms.skyC.value.setRGB(0.42, 0.56, 0.76); ocean.material.uniforms.skyC = waterMat.uniforms.skyC; setSun(+$('hora').value);
     $('info').textContent = `Mapa nº ${WSEED % 100000} · ${WORLD_N[layoutOf(WSEED)]} · ${NL} provincias`;
@@ -1623,9 +1682,10 @@
   }
   // anillo dorado bajo lo seleccionado y la ruta del ejército elegido
   const ringGeo = new THREE.RingGeometry(0.62, 0.78, 48).rotateX(-Math.PI / 2), ringMat = new THREE.MeshBasicMaterial({ color: 0xf2c94c, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false });
-  const ringProv = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false });
+  const ringProv = new THREE.MeshBasicMaterial({ color: 0xf2c94c, transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false });
+  const ringGeoP = new THREE.RingGeometry(0.74, 0.78, 96).rotateX(-Math.PI / 2);   // provincia elegida: aro fino dorado (el anillo blanco ancho tapaba el suelo con la luz nueva)
   function ring(i, x, y, z, r, mat) { let m = LIVE.rings[i]; if (!m) { m = new THREE.Mesh(ringGeo, ringMat); m.renderOrder = 5; m.frustumCulled = false; globeMat(ringMat); globeMat(ringProv); world.add(m); LIVE.rings[i] = m; }
-    m.material = mat; m.visible = true; m.position.set(x, y + 0.06, z); m.scale.setScalar(r); }
+    m.material = mat; m.geometry = mat === ringProv ? ringGeoP : ringGeo; m.visible = true; m.position.set(x, y + 0.06, z); m.scale.setScalar(r); }
   const pathMat = new THREE.MeshBasicMaterial({ color: 0xf2c94c, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
   function setPath(pts) {
     const key = pts.map(p => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(';'); if (key === LIVE.pathKey) return; LIVE.pathKey = key;
@@ -1665,6 +1725,30 @@
       const [x, z] = wOf(p.x * RS / S, p.y * RS / S); if (nearCam(x, z, 0) >= 0.8) continue; const was = LIVE.bw.get(p.id);
       if (was !== wallSig(p)) return true; if (p.owner === me && old.slice(0, old.lastIndexOf('|')) !== bSig(p)) return true; } return false; };
   // una muralla rota o una obra terminada rearma solo esa ciudad (antes se rearmaba todo el mapa y la pantalla se congelaba varios segundos)
+  // máscara vista desde arriba de todo lo construido (murallas, casas, torres): el terreno la usa para la tierra pisada y la sombra de contacto al pie
+  const CT = { rt: null, cam: null, mat: null };
+  function bakeContact(cx, cz) { if (!renderer || !terrMat || !world) return; const W = 64, D = 64; cx = cx || 0; cz = cz || 0;
+    if (!CT.rt) { CT.rt = new THREE.WebGLRenderTarget(2048, 2048, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true }); CT.mat = new THREE.ShaderMaterial({ uniforms: { hm: { value: null }, g0: { value: new THREE.Vector4() }, hn: { value: new THREE.Vector2() } },   // sólo lo que se levanta del suelo: el piso de la plaza, caminos y campos no cuentan
+      vertexShader: 'varying vec3 vW; void main(){ vec4 p = vec4(position, 1.);\n#ifdef USE_INSTANCING\n p = instanceMatrix * p;\n#endif\n vec4 w = modelMatrix * p; vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `precision highp float; uniform sampler2D hm; uniform vec4 g0; uniform vec2 hn; varying vec3 vW;
+        float hT(vec2 i){ i = clamp(i, vec2(0.), hn - 1.); return texelFetch(hm, ivec2(i), 0).r; }
+        void main(){ vec2 g = (vW.xz - g0.xy) / g0.zw, i = floor(g), f = g - i; float h = mix(mix(hT(i), hT(i + vec2(1., 0.)), f.x), mix(hT(i + vec2(0., 1.)), hT(i + vec2(1., 1.)), f.x), f.y);
+          if (vW.y - h < 0.12) discard; gl_FragColor = vec4(1.); }` }); }
+    if (!CT.hm || CT.hmT !== terrain) { const ps = terrain.geometry.attributes.position, hd = new Float32Array(NX * NY); for (let i = 0; i < NX * NY; i++) hd[i] = ps.getY(i);
+      if (CT.hm) CT.hm.dispose(); CT.hm = new THREE.DataTexture(hd, NX, NY, THREE.RedFormat, THREE.FloatType); CT.hm.needsUpdate = true; CT.hmT = terrain;
+      CT.mat.uniforms.hm.value = CT.hm; CT.mat.uniforms.hn.value.set(NX, NY); CT.mat.uniforms.g0.value.set(ps.getX(0), ps.getZ(0), (ps.getX(NX - 1) - ps.getX(0)) / (NX - 1), (ps.getZ(NX * (NY - 1)) - ps.getZ(0)) / (NY - 1)); }
+    CT.cam = new THREE.OrthographicCamera(-W / 2, W / 2, D / 2, -D / 2, 1, 600); CT.cam.position.set(cx, 300, cz); CT.cam.up.set(0, 0, -1); CT.cam.lookAt(cx, 0, cz); CT.x = cx; CT.z = cz; CT.dirty = false; CT.cam.updateMatrixWorld();
+    const vg = new Set(veg), hid = [], sy = world.scale.y, fog = scene.fog, ov = scene.overrideMaterial, sm = renderer.shadowMap.enabled, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
+    const skip = o => o === terrain || o === water || vg.has(o) || o.userData.noCt || o.isPoints || o.isSprite || o.isLine;
+    world.traverse(o => { if (o.visible && (o.isMesh || o.isPoints || o.isLine || o.isSprite) && skip(o)) { hid.push(o); o.visible = false; } });
+    const top = []; for (const o of scene.children) if (o !== world && o.visible) { top.push(o); o.visible = false; }
+    world.scale.y = 1; world.updateMatrixWorld(true); scene.fog = null; scene.overrideMaterial = CT.mat; renderer.shadowMap.enabled = false;
+    renderer.setRenderTarget(CT.rt); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(scene, CT.cam); renderer.setRenderTarget(null);
+    renderer.setClearColor(cc, ca); renderer.shadowMap.enabled = sm; scene.overrideMaterial = ov; scene.fog = fog; world.scale.y = sy; world.updateMatrixWorld(true);
+    for (const o of hid) o.visible = true; for (const o of top) o.visible = true;
+    terrMat.userData.uCtR.value.set(cx, cz, W, 1); if (terrMat.userData.uCt.value !== CT.rt.texture) { terrMat.userData.uCt.value = CT.rt.texture; terrMat.needsUpdate = true; } }
+  function ctCheck() { if (!terrMat) return; if (view.dist > 70) { terrMat.userData.uCtR.value.w = 0; return; } if (CT.dirty || !CT.rt || Math.hypot(view.tx - CT.x, view.tz - CT.z) > 12 || terrMat.userData.uCtR.value.w < 0.5) bakeContact(view.tx, view.tz); }
+  window.__ct = () => Object.assign(CT, { r: renderer, ext: [NX * SC, NY * SC] });
   function reCity(ids) { const S2 = EMB.state;
     for (const id of ids) { if (S2.provs[id]) state.provs[id] = JSON.parse(JSON.stringify(S2.provs[id]));
       for (const g of groups.slice()) if (g.userData.pid === id) { if (g.parent) g.parent.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); groups.splice(groups.indexOf(g), 1); } }
@@ -1672,7 +1756,7 @@
       for (let j = Math.max(0, Math.floor(cy - R0)); j <= Math.min(NY - 1, Math.ceil(cy + R0)); j++) for (let i = Math.max(0, Math.floor(cx - R0)); i <= Math.min(NX - 1, Math.ceil(cx + R0)); i++) if (Math.hypot(i - cx, j - cy) <= R0) OCC[j * NX + i] = LIVE.occ0[j * NX + i]; }
     const before = new Set(scene.children); LIVE.provLoop(ids.map(id => state.provs[id]).filter(Boolean));
     for (const o of scene.children.slice()) if (!before.has(o)) { world.add(o); o.traverse(m => { if (m.material) { m.frustumCulled = false; [].concat(m.material).forEach(globeMat); } }); }
-    CULL = null; renderer.shadowMap.needsUpdate = true; }
+    CULL = null; renderer.shadowMap.needsUpdate = true; CT.dirty = true; }
   function syncWorld(now) {
     if (now - (LIVE.wt || 0) < 1000) return; LIVE.wt = now; if (!LIVE.bm) { snapB(EMB.state); return; } if (!LIVE.provLoop) return;
     const S2 = EMB.state, ids = [];
@@ -1703,7 +1787,13 @@
         const [wx, wz] = wOf(x, y); m4.compose(new THREE.Vector3(wx, yOf(x, y), wz), q4.setFromAxisAngle(UPY, r3() * 6.283), new THREE.Vector3(1, 0.9 + r3() * 0.3, 1)); tb.setMatrixAt(n, m4); tf.setMatrixAt(n, m4); tb.setColorAt(n, body); tf.setColorAt(n, col); n++; } }
     for (const m of [tb, tf]) { m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } renderer.shadowMap.needsUpdate = true;
   }
-  function liveSync(now) { if (!terrain || now - LIVE.last < 120) return; LIVE.last = now; try { syncWorld(now); syncOwners(); syncArmies(); syncSel(); syncSiege(); } catch (e) { if (!LIVE.err) { LIVE.err = 1; console.error(e); } } }
+  // la hora del 3D sigue el reloj del juego: de noche en el juego, de noche en el mapa (la noche queda legible: luz de luna azul). El sol se acerca de a poco a la hora del juego, sin saltos aunque el juego vaya acelerado
+  function syncHour() { const S2 = EMB.state; if (!S2 || S2.time == null) return;
+    if (SUN_LON0 === null) { const c = S2.provs.find(p => p.capital && p.owner === S2.player) || S2.provs.find(p => p.owner === S2.player); if (!c) return; SUN_LON0 = (c.x * RS / S - NX / 2) * SC * 2 * Math.PI / WW; }
+    const tgt = ((S2.time % 24) + 24) % 24; let d = tgt - SUN_H; d = ((d + 12) % 24 + 24) % 24 - 12; if (Math.abs(d) < 0.01) return;
+    const nh = Math.abs(d) > 6 ? tgt : SUN_H + d * 0.3; const moved = Math.abs(nh - (LIVE.shH == null ? -9 : LIVE.shH)) > 0.08;
+    SUN_H = ((nh % 24) + 24) % 24; updSun(); if (moved) { LIVE.shH = SUN_H; renderer.shadowMap.needsUpdate = true; } }
+  function liveSync(now) { if (!terrain || now - LIVE.last < 120) return; LIVE.last = now; try { syncHour(); syncWorld(now); syncOwners(); syncArmies(); syncSel(); syncSiege(); } catch (e) { if (!LIVE.err) { LIVE.err = 1; console.error(e); } } }
   // clic: rayo desde la cámara hasta el suelo (en la vista cercana el mapa es plano), y el ejército más cercano en pantalla
   const rc = new THREE.Raycaster(), v2 = new THREE.Vector2(), v3 = new THREE.Vector3();
   function groundAt(cx, cy) {
@@ -1723,7 +1813,7 @@
   function focus(x, y, d) { const [gx, gy] = gOf(x, y), [wx, wz] = wOf(gx, gy); view.tx = wx; view.tz = wz; view.ty = 0; if (d) view.dist = d; else if (view.dist > 60) view.dist = 34; camUpdate(); }
   if (EMB) { addEventListener('keydown', e => { if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return; try { parent.document.dispatchEvent(new parent.KeyboardEvent('keydown', { key: e.key, code: e.code, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, bubbles: true })); } catch (err) { } });
     document.documentElement.classList.add('embed'); }
-  window.MAP3D = { focus, groundAt, screenAt(x, y) { const [gx, gy] = gOf(x, y), [wx, wz] = wOf(gx, gy); v3.set(wx, yOf(gx, gy), wz).project(cam); const r = $('gl').getBoundingClientRect(); return [(v3.x + 1) / 2 * r.width + r.left, (1 - v3.y) / 2 * r.height + r.top]; }, screenOf(id) { const a = LIVE.arms.find(q => q.id === id); if (!a) return null; v3.set(a.x, a.y + 0.35, a.z).project(cam); const r = $('gl').getBoundingClientRect(); return [(v3.x + 1) / 2 * r.width + r.left, (1 - v3.y) / 2 * r.height + r.top]; }, get live() { return LIVE; }, stats() { renderer.info.autoReset = false; renderer.info.reset(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam); const r = Object.assign({}, renderer.info.render); renderer.info.autoReset = true; let ms = 0, vis = 0, inst = 0; scene.traverse(o => { if (o.isMesh) { ms++; if (o.isInstancedMesh) inst += o.count; } }); return JSON.stringify(r) + ' geo ' + renderer.info.memory.geometries + ' tex ' + renderer.info.memory.textures + ' meshes ' + ms + ' inst ' + inst; }, get scene() { return scene; }, get provs() { return state.provs; }, info() { return JSON.stringify(renderer.info.render) + ' prog ' + renderer.info.programs.length; }, get veg() { return veg; }, view, camUpdate, setSun, init, get polit() { return polit; }, togglePolit() { $('pol').click(); },
+  window.MAP3D = { get cam() { return cam; }, focus, groundAt, screenAt(x, y) { const [gx, gy] = gOf(x, y), [wx, wz] = wOf(gx, gy); v3.set(wx, yOf(gx, gy), wz).project(cam); const r = $('gl').getBoundingClientRect(); return [(v3.x + 1) / 2 * r.width + r.left, (1 - v3.y) / 2 * r.height + r.top]; }, screenOf(id) { const a = LIVE.arms.find(q => q.id === id); if (!a) return null; v3.set(a.x, a.y + 0.35, a.z).project(cam); const r = $('gl').getBoundingClientRect(); return [(v3.x + 1) / 2 * r.width + r.left, (1 - v3.y) / 2 * r.height + r.top]; }, get live() { return LIVE; }, stats() { renderer.info.autoReset = false; renderer.info.reset(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam); const r = Object.assign({}, renderer.info.render); renderer.info.autoReset = true; let ms = 0, vis = 0, inst = 0; scene.traverse(o => { if (o.isMesh) { ms++; if (o.isInstancedMesh) inst += o.count; } }); return JSON.stringify(r) + ' geo ' + renderer.info.memory.geometries + ' tex ' + renderer.info.memory.textures + ' meshes ' + ms + ' inst ' + inst; }, get scene() { return scene; }, get provs() { return state.provs; }, info() { return JSON.stringify(renderer.info.render) + ' prog ' + renderer.info.programs.length; }, get veg() { return veg; }, view, camUpdate, setSun, init, get polit() { return polit; }, togglePolit() { $('pol').click(); },
     riv() { return RIV; }, g2w(x, y) { return { x: (x - NX / 2) * SC, z: (y - NY / 2) * SC }; },
     toWorld(p) { return { x: (p.x * RS / S - NX / 2) * SC, z: (p.y * RS / S - NY / 2) * SC }; },
     peak() { const { H } = terrain.geometry.userData; let m = 0, mi = 0; for (let i = 0; i < H.length; i++) if (H[i] > m) { m = H[i]; mi = i; } return { x: ((mi % NX) - NX / 2) * SC, z: (((mi / NX) | 0) - NY / 2) * SC, h: m * HS }; } };
