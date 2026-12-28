@@ -8949,7 +8949,13 @@ var ROADTEX3D="data:image/webp;base64,UklGRlY3AABXRUJQVlA4IEo3AADQvACdASoAAQABPm
         const [wx, wz] = wOf(x, y); m4.compose(new THREE.Vector3(wx, yOf(x, y), wz), q4.setFromAxisAngle(UPY, r3() * 6.283), new THREE.Vector3(1, 0.9 + r3() * 0.3, 1)); tb.setMatrixAt(n, m4); tf.setMatrixAt(n, m4); tb.setColorAt(n, body); tf.setColorAt(n, col); n++; } }
     for (const m of [tb, tf]) { m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } renderer.shadowMap.needsUpdate = true;
   }
-  function liveSync(now) { if (!terrain || now - LIVE.last < 120) return; LIVE.last = now; try { syncWorld(now); syncOwners(); syncArmies(); syncSel(); syncSiege(); } catch (e) { if (!LIVE.err) { LIVE.err = 1; console.error(e); } } }
+  // la hora del 3D sigue el reloj del juego: de noche en el juego, de noche en el mapa (la noche queda legible: luz de luna azul). El sol se acerca de a poco a la hora del juego, sin saltos aunque el juego vaya acelerado
+  function syncHour() { const S2 = EMB.state; if (!S2 || S2.time == null) return;
+    if (SUN_LON0 === null) { const c = S2.provs.find(p => p.capital && p.owner === S2.player) || S2.provs.find(p => p.owner === S2.player); if (!c) return; SUN_LON0 = (c.x * RS / S - NX / 2) * SC * 2 * Math.PI / WW; }
+    const tgt = ((S2.time % 24) + 24) % 24; let d = tgt - SUN_H; d = ((d + 12) % 24 + 24) % 24 - 12; if (Math.abs(d) < 0.01) return;
+    const nh = Math.abs(d) > 6 ? tgt : SUN_H + d * 0.3; const moved = Math.abs(nh - (LIVE.shH == null ? -9 : LIVE.shH)) > 0.08;
+    SUN_H = ((nh % 24) + 24) % 24; updSun(); if (moved) { LIVE.shH = SUN_H; renderer.shadowMap.needsUpdate = true; } }
+  function liveSync(now) { if (!terrain || now - LIVE.last < 120) return; LIVE.last = now; try { syncHour(); syncWorld(now); syncOwners(); syncArmies(); syncSel(); syncSiege(); } catch (e) { if (!LIVE.err) { LIVE.err = 1; console.error(e); } } }
   // clic: rayo desde la cámara hasta el suelo (en la vista cercana el mapa es plano), y el ejército más cercano en pantalla
   const rc = new THREE.Raycaster(), v2 = new THREE.Vector2(), v3 = new THREE.Vector3();
   function groundAt(cx, cy) {
