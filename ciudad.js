@@ -118,7 +118,7 @@ window.CIUDAD = (() => {
     const tope = small3() ? 1.6e6 : 4e6, D = Math.min(2, devicePixelRatio || 1, Math.sqrt(tope / (el.clientWidth * el.clientHeight))) * esc3; if (dirtySize) { cv.width = cv.height = 1; dirtySize = false; bound(); }
     CIUDAD3.dibujar(S, { x: cam.x, y: cam.y, z: cam.z * D }, T, night, hover ? hover.id : 0, Math.round(el.clientWidth * D), Math.round(el.clientHeight * D));
   }
-  const ES3 = { saltmar: 1, aldric: 1, eldwen: 1, khardun: 1, durnhal: 1 }; // reinos con el arte ya dibujado
+  const ES3 = { saltmar: 1, aldric: 1, eldwen: 1, khardun: 1, durnhal: 1, thalyr: 1 }; // reinos con el arte ya dibujado
 
   async function build(p, tk) {
     const fac = AF(artOwner(p)), reef = isReef(p.id), sty = [];
@@ -417,7 +417,7 @@ window.CIUDAD = (() => {
   const llave = m => S.p.b.almacen && m === almacenes() ? 'almacen' : m.k === 'centro' ? '' : m.k === 'astillero' ? 'puerto' : BK[m.k] || '';
   const sube = p => k => { const c = buildCost(p, k); return !!c && !queuedBuild(p, k) && afford(state.factions[state.player].res, c); };
   function lugar(it) { // punto de la ciudad (unidades de la cámara) donde se apoya el cartel: arriba del techo
-    if (S.m3) { const H = Math.SQRT1_2, a = (it.x + it.y) * H, b = (it.y - it.x) * H; return [a / CIUDAD3.K, -(b * CIUDAD3.SE + it.z * CIUDAD3.CE) / CIUDAD3.K]; }
+    if (S.m3) { const H = Math.SQRT1_2, a = (it.x + it.y) * H, b = (it.y - it.x) * H; return [a / S.K, -(b * CIUDAD3.SE + it.z * CIUDAD3.CE) / S.K]; }
     return [(it.X + it.w / 2) / S.px - S.SX, it.Y / S.px - S.SY + S.OY];
   }
   function puestos(p) { // un cartel por obra: el edificio más cercano al centro de los que la muestran, y la puerta para las murallas
