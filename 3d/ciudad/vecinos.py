@@ -1,0 +1,244 @@
+# Vecinos en 3D para «Ver ciudad»: cuerpo de MakeHuman (CC0) caminando, vestido con ropa que cae sobre las piernas, visto en ocho rumbos
+# con la cámara y el sol de la ciudad.
+import sys, os, json, math; A_ = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [A_ + '/../menu', A_ + '/../unidades']
+import base; base.EL = 38.3; import numpy as np
+from base import *; import mh
+V3 = Vector; X_, Y_, Z_ = V3((1, 0, 0)), V3((0, 1, 0)), V3((0, 0, 1)); PPM = 54; NF = 10; CEL = (112, 132); PIE = (.5, .24)      # celda y dónde pisa (fracción desde abajo a la izquierda)
+SE, CE = math.sin(math.radians(38.3)), math.cos(math.radians(38.3)); mats = {}; AMP = 22      # amplitud del paso, en grados
+def tela(c, c2=None, fibra=90, rug=.95):      # paño: trama fina, tonos parejos y desgaste
+    k = 'tela' + c
+    if k in mats: return mats[k]
+    m = bpy.data.materials.new(k); m.use_nodes = True; N = m.node_tree.nodes; L = m.node_tree.links; P = N['Principled BSDF']; P.inputs['Roughness'].default_value = rug; P.inputs['Specular IOR Level'].default_value = .15; P.inputs['Sheen Weight'].default_value = .25
+    co = N.new('ShaderNodeTexCoord'); n = N.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 5; n.inputs['Detail'].default_value = 8; n.inputs['Roughness'].default_value = .7; L.new(co.outputs['Object'], n.inputs['Vector']); r = N.new('ShaderNodeMapRange'); r.inputs['From Min'].default_value = .3; r.inputs['From Max'].default_value = .7; r.inputs['To Min'].default_value = .72; r.inputs['To Max'].default_value = 1.25; L.new(n.outputs[0], r.inputs['Value'])
+    s = N.new('ShaderNodeVectorMath'); s.operation = 'SCALE'; s.inputs[0].default_value = lin(c)[:3]; L.new(r.outputs[0], s.inputs['Scale']); g = N.new('ShaderNodeNewGeometry'); z = N.new('ShaderNodeSeparateXYZ'); L.new(g.outputs['Position'], z.inputs[0]); d = N.new('ShaderNodeMapRange'); d.inputs['From Max'].default_value = .35; d.inputs['To Min'].default_value = .45; d.inputs['To Max'].default_value = 0; L.new(z.outputs[2], d.inputs['Value']); x = N.new('ShaderNodeMix'); x.data_type = 'RGBA'; L.new(d.outputs[0], x.inputs[0]); L.new(s.outputs[0], x.inputs[6]); x.inputs[7].default_value = lin('#5a4630'); L.new(x.outputs[2], P.inputs['Base Color'])
+    f = N.new('ShaderNodeTexNoise'); f.inputs['Scale'].default_value = fibra; b = N.new('ShaderNodeBump'); b.inputs['Strength'].default_value = .35; b.inputs['Distance'].default_value = .008; L.new(co.outputs['Object'], f.inputs['Vector']); L.new(f.outputs[0], b.inputs['Height']); L.new(b.outputs[0], P.inputs['Normal']); mats[k] = m; return m
+def mt(n, c, **a):
+    if n + c not in mats: a.setdefault('bump', .15); a.setdefault('esc', 30); a.setdefault('variar', .18); mats[n + c] = material(n + c, [c], suciedad=0, **a)
+    return mats[n + c]
+def piel(c):
+    k = 'piel' + c
+    if k not in mats: m = mt('piel', c, rug=.55, bump=.05); P = m.node_tree.nodes['Principled BSDF']; P.inputs['Subsurface Weight'].default_value = .15; P.inputs['Subsurface Radius'].default_value = (.03, .012, .008); mats[k] = m
+    return mats[k]
+CUERPOS = {}
+def cuerpo(H, mus, sx, legs, pose, fem): return mh.body(H, mus, sx, sx * 1.02, legs, pose, fem)
+def ruido(p, k=1.): return math.sin(p[0] * 31 * k + 1.3 * math.sin(p[2] * 23 * k)) * math.sin(p[1] * 27 * k + 2 * math.sin(p[2] * 17 * k)) 
+def gesto(d, i):      # parado: 0 quieto, 1-3 hablando con la mano, 4-7 saludando con el brazo en alto; usa la mano que tiene libre
+    lb = any(q in d.get('lleva', ()) for q in ('baston', 'lanza', 'saco', 'cana')); s, h = (1, 'l') if lb else (-1, 'r'); o = 'r' if lb else 'l'; k = -s
+    U, F = [((.16, -.05, -1), (0, -.35, -1)), ((.2, -.3, -1), (-.1, -1, -.2)), ((.3, -.45, -1), (.55, -1, .25)), ((.25, -.4, -1), (-.4, -1, .5)), ((.7, -.5, -.3), (.2, -.4, 1)), ((.9, -.35, .15), (.6, -.1, 1)), ((.9, -.35, .15), (.05, -.15, 1)), ((.9, -.35, .15), (-.45, -.15, 1))][i]
+    q = {h + 'up': (s * U[0], *U[1:]), h + 'fore': (s * F[0], *F[1:])}
+    if d.get('charla2', 1) and not lb and 'cesta' not in d.get('lleva', ()): q.update({o + 'up': (k * .16, -.05 - .08 * (i in (2, 3)), -1), o + 'fore': (0, -.35 - .35 * (i in (2, 3)), -1)})
+    return q
+class Traje:
+    """una persona en una pose: d = lo que lleva puesto (ver GENTE)"""
+    def __init__(t, d, fase):
+        t.d = d; q = 0 if fase is None else 1; w = 0 if fase is None else fase * 2 * math.pi; t.w = w; t.q = q; fem = d.get('mujer', 0); H = d.get('alto', 1.66 if fem else 1.76); pose = {}; am = d.get('paso', 1)
+        for sd, ph, sg in (('r', w, -1), ('l', w + math.pi, 1)):
+            th = math.radians(AMP * am) * math.sin(ph) * q; kn = math.radians(5 + 48 * am * max(0, math.cos(ph + .30)) ** 1.6) * q
+            pose[sd + 'thigh'] = (sg * .03, -math.sin(th), -math.cos(th)); pose[sd + 'shin'] = (0, -math.sin(th - kn), -math.cos(th - kn))
+            ar = -math.radians(26 * am) * math.sin(ph) * q; cd = .28 + .22 * max(0, math.sin(ar)); pose[sd + 'up'] = (sg * .16, -math.sin(ar), -math.cos(ar)); pose[sd + 'fore'] = (sg * .02, -math.sin(ar + cd), -math.cos(ar + cd))
+        pose.update(d.get('piernas_p', {}))
+        for k, v in d.get('brazos', {}).items(): pose[k] = v
+        if 'gesto' in d: pose.update(gesto(d, d['gesto']))
+        P, F, L, J = cuerpo(H, d.get('mus', .4), d.get('ancho', 1), d.get('piernas', 1), pose, bool(fem)); inc = math.radians(d.get('inclina', 3)); hp = J['pelvis'].z if 'pelvis' in J else H * .53
+        # el torso se inclina apenas y los hombros giran contra la cadera
+        def tor(p):
+            k = max(0, min(1, (p.z - hp) / (.4 * H))); a = .13 * math.sin(w) * q * k; y = p.y; x = p.x * math.cos(a) - y * math.sin(a); y = p.x * math.sin(a) + y * math.cos(a); return V3((x, y - math.tan(inc) * max(0, p.z - hp), p.z))
+        P = [tor(p) for p in P]; J = {k: tor(p) for k, p in J.items()}; zm = min(p.z for p in P); t.k = H / 1.75; P = [p - Z_ * zm for p in P]; J = {k: p - Z_ * zm for k, p in J.items()}
+        t.P, t.F, t.L, t.J, t.H = P, F, L, J, H; t.M = Malla(3); t.top = max(p.z for p in P); t.hp = hp - zm; t.asta = None
+        for q in 'lr':      # manos cerradas: los dedos se recogen hacia la palma
+            h, e = J[q + '-hand'], J[q + '-elbow']; u = (h - e).normalized()
+            for i, l in enumerate(L):
+                if l == 'hand' and (P[i] - h).length < .3:
+                    x = (P[i] - h).dot(u); m = .075 * t.k
+                    if x > m: P[i] = h + u * (m + (x - m) * .28) + ((P[i] - h) - u * x) * .72 + V3((0, 0, -.012 * t.k))
+        nr = [V3() for _ in P]
+        for f in F:
+            n = (P[f[1]] - P[f[0]]).cross(P[f[2]] - P[f[0]])
+            for i in f: nr[i] += n
+        t.n = [n.normalized() if n.length > 1e-9 else Z_ for n in nr]; t.A = np.array([tuple(p) for p in P]); t.zl = np.array(L); t.hd = V3((0, J['neck'].y - .02 * t.k, 0)); t.vestir()
+    def capa(t, cond, m, e=.01, arr=0, fr=1.):      # tela pegada al cuerpo: las caras que cumplen cond, hinchadas e con arrugas arr
+        Q = {}; n = len(t.M.v); fs = [f for f in t.F if cond(f)]; k = t.k
+        for f in fs:
+            for i in f:
+                if i not in Q: Q[i] = n + len(Q); g = e(i) if callable(e) else e; t.M.v.append(tuple(t.P[i] + t.n[i] * k * (g + (arr * ruido(t.P[i], fr) if arr else 0))))
+        r = t.M.m(m); t.M.f += [[Q[i] for i in f] for f in fs]; t.M.mi += [r] * len(fs); t.M.sm += [True] * len(fs)
+    def contorno(t, z, quien, n=48, m=.02, dz=.04):      # radio del cuerpo a esa altura en n rumbos (envolvente, como cae una tela)
+        s = t.A[(abs(t.A[:, 2] - z) < dz) & np.isin(t.zl, quien)][:, :2]; a = 2 * np.pi * np.arange(n) / n; D = np.stack([np.cos(a), np.sin(a)], 1)
+        if len(s) < 3: return None, None
+        c = (s.max(0) + s.min(0)) / 2; h = ((s - c) @ D.T).max(0); r = 1e9 + 0 * a      # envolvente convexa por rectas de apoyo
+        for j in range(n): q = np.cos(a - a[j]); r = np.minimum(r, np.where(q > .15, h[j] / np.maximum(q, .15), 1e9))
+        return c, r + m
+    def falda(t, z0, z1, m, vuelo=.1, pliegues=9, hondo=.035, desde=0, hasta=2 * math.pi, fuera=0, orla=None, grosor=True, filas=14, muerde=0):
+        """tela que cuelga de z0 a z1 y envuelve las piernas; desde/hasta en ángulo (0 = izquierda de la persona, -pi/2 = frente)"""
+        k = t.k; n = 72; R = []; an = [desde + (hasta - desde) * i / n for i in range(n + 1)]; rn = np.random.default_rng(t.d.get('sem', 1)); fa = rn.uniform(0, 6.3, 4); ant = None
+        for j in range(filas + 1):
+            u = j / filas; z = z0 + (z1 - z0) * u; c, r = t.contorno(z, ('torso', 'thigh', 'shin', 'foot'), 48, .018 * k + fuera, .035 * k)
+            if c is None: c, r = ant
+            if u > .35 and ant: r = np.minimum(r, ant[1] * (1.02 + .02 * vuelo * 10)); c = ant[0] * .75 + c * .25
+            r = np.maximum(r, (ant[1] if ant else r) * .985); ant = (c, r); fila = []      # la tela no se mete hacia adentro
+            for a in an:
+                b = a % (2 * math.pi); x = b / (2 * math.pi) * 48; i0 = int(x) % 48; rr = r[i0] * (1 - x % 1) + r[(i0 + 1) % 48] * (x % 1); pl = math.sin(pliegues * a + fa[0] + .5 * math.sin(2 * a + fa[1])) * .7 + .3 * math.sin((pliegues * 2 + 1) * a + fa[2]); rr += k * (vuelo * u ** 1.3 + hondo * u ** .7 * pl + .012 * u * math.sin(3 * a - 2 * t.w * t.q + u * 4))
+                fila.append((c[0] + rr * math.cos(a), c[1] + rr * math.sin(a), z + k * (.012 * math.sin(4 * a + fa[3]) * u + muerde * u * (.5 - .5 * math.cos(a * 11 + 3 * math.sin(a * 3))))))
+            R.append(fila)
+        def banda(j0, j1, mat, f=0):
+            Q = [V3(p) + V3((p[0] - .0, p[1], 0)).normalized() * f for fl in R[j0:j1 + 1] for p in fl]; w = n + 1; N = j1 - j0; C = [(j * w + i, (j + 1) * w + i, (j + 1) * w + i + 1, j * w + i + 1) for j in range(N) for i in range(n)]; t.M.pol(Q, C, mat, True)
+        banda(0, filas, m)
+        if orla: banda(filas - 1, filas, orla, .006)
+        return R
+    def tubo(t, z, alto, m, fuera=.02, quien=('torso', 'thigh')):      # cinto
+        c, r = t.contorno(z, quien, 48, fuera * t.k, .03)
+        if c is None: return
+        P = []
+        for dz, e in ((-alto / 2, 0), (-alto / 2, .012), (alto / 2, .012), (alto / 2, 0)): P += [(c[0] + (r[i] + e * t.k) * math.cos(2 * math.pi * i / 48), c[1] + (r[i] + e * t.k) * math.sin(2 * math.pi * i / 48), z + dz) for i in range(48)]
+        t.M.pol(P, [(j * 48 + i, j * 48 + (i + 1) % 48, (j + 1) * 48 + (i + 1) % 48, (j + 1) * 48 + i) for j in range(3) for i in range(48)], m, True)
+    def bola(t, c, r, m, n=12, k=8, arr=0):
+        P = []; c = V3(c); r = (r,) * 3 if not isinstance(r, tuple) else r
+        for j in range(k + 1):
+            a = math.pi * j / k
+            for i in range(n): b = 2 * math.pi * i / n; d = V3((math.sin(a) * math.cos(b), math.sin(a) * math.sin(b), -math.cos(a))); e = 1 + arr * ruido(d, .35); P.append(c + V3((d.x * r[0], d.y * r[1], d.z * r[2])) * e)
+        t.M.pol(P, [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(k) for i in range(n)], m, True)
+    def torso_banda(t, m, e, zlo, zhi, frente=None, arr=.004):      # prenda sin mangas (chaleco, peto)
+        P = t.P; xm = abs(t.J['l-shoulder'].x) * .98; t.capa(lambda f: zlo < sum(P[i].z for i in f) / len(f) < zhi and all(t.L[i] in ('torso', 'neck', 'upper') and abs(P[i].x) < xm for i in f) and (frente is None or all(frente(P[i]) for i in f)), m, e, arr)
+    def vestir(t):
+        d, P, L, J, k, H, top = t.d, t.P, t.L, t.J, t.k, t.H, t.top; ho = V3((t.hd.x, t.hd.y, 0)); ny, nz = J['neck'].y, J['neck'].z; M = t.M; PI = piel(d.get('piel', '#c08d6a')); PE = mt('pelo', d.get('pelo', '#3d2818'), rug=.7, bump=.8, esc=60); cu = mt('cuero', d.get('cinto', '#4a2f1c')); A = tela(d['a']); B = tela(d.get('b', '#4a4238')); bota = mt('bota', d.get('bota', '#3a2718'), rug=.75)
+        ze = [i for i in range(len(P)) if L[i] == 'head']; cy = (min(P[i].y for i in ze) + max(P[i].y for i in ze)) / 2 - .012 * k; cx = sum(P[i].x for i in ze) / len(ze); t.cab = V3((cx, cy, top - .11 * k)); cara = min(P[i].y for i in ze); hh = top - nz; wz = t.hp + .10 * k; t.wz = wz
+        t.capa(lambda f: L[f[0]] in ('head', 'neck', 'hand') or (not d.get('manga', 1) and any(L[i] == 'fore' for i in f)) or all(P[i].z > nz - .15 * k and L[i] == 'torso' and abs(P[i].x) < .17 * k for i in f), PI, 0)
+        # calzado y piernas
+        fa = d.get('falda'); lf = fa if fa else 0
+        t.capa(lambda f: L[f[0]] == 'foot' or (L[f[0]] == 'shin' and P[f[0]].z < d.get('cana', .2) * k + .02 and min(P[i].z for i in f) < .5), bota, .016, .004); 
+        t.capa(lambda f: L[f[0]] in ('thigh', 'shin'), B if not fa else A, .004 if fa else lambda i: .022 + .012 * (L[i] == 'shin'), 0 if fa else .009, .8)
+        # camisa: mangas flojas con arrugas en el codo
+        man = d.get('manga', 1); C = tela(d.get('camisa', d['a'])); el = {s: J[s + '-elbow'] for s in 'lr'}
+        def eb(i):
+            if L[i] == 'torso': return .02
+            s = 'l' if P[i].x > 0 else 'r'; q = min(1, (P[i] - el[s]).length / (.2 * k)); return .026 + .016 * (1 - q)
+        t.capa(lambda f: all(L[i] in ('upper', 'fore', 'torso') for i in f) and (man or not all(L[i] == 'fore' for i in f)) and all(P[i].z < nz - .012 * k or abs(P[i].x) > .1 * k for i in f), C, eb, .011, .75)
+        if man:       # puños
+            for s in 'lr':
+                h, e = J[s + '-hand'], el[s]; u = (h - e).normalized(); c = h - u * .055 * k; M.palo(c, c + u * .035 * k, .046 * k, .043 * k, tela(d.get('orla', d.get('camisa', d['a']))), 14)
+        if 'chaleco' in d: t.torso_banda(tela(d['chaleco']), .034, wz - .02, nz - .03 * k, (lambda p: not (abs(p.x) < .03 * k and p.y < 0)) if d.get('abierto', 1) else None)
+        # saya o falda
+        orla = tela(d['orla']) if 'orla' in d else None; t.capa(lambda f: all(L[i] in ('torso', 'thigh') and wz - .16 * k < P[i].z < wz + .1 * k for i in f), A, .024)
+        if fa: t.falda(wz + .02 * k, fa * k, A, .10, 10, .032, orla=orla, filas=18)
+        elif d.get('saya', 1): t.falda(wz + .02 * k, wz - d.get('saya', .36) * k, A, .055, 8, .022, orla=orla, filas=10)
+        if 'delantal' in d: D = tela(d['delantal']); zb = (fa * k + .1 * k) if fa else wz - .42 * k; t.falda(wz + .03 * k, zb, D, .10 if fa else .06, 10 if fa else 8, .03 if fa else .02, -math.pi / 2 - .75, -math.pi / 2 + .75, .014 * k, filas=14); t.torso_banda(D, .036, wz, nz - .16 * k, lambda p: p.y < 0 and abs(p.x) < .1 * k) if d.get('peto') else None
+        t.tubo(wz + .035 * k, .045 * k, cu, .026)
+        if d.get('bolsa', 1): c, r = t.contorno(wz, ('torso', 'thigh'), 48, .05 * k, .03); a = -math.pi / 2 + .95; t.bola((c[0] + r[36] * math.cos(a) * 1.25, c[1] + r[36] * math.sin(a) * 1.05, wz - .05 * k), (.045 * k, .035 * k, .06 * k), cu)
+        t.asiento = t.hp - .10 * k
+        # cabeza
+        Cz = lambda i: (P[i].z - nz) / hh; atras = lambda i: P[i].y - cy; pe = d.get('peinado', 'corto')
+        pelo = lambda f: all(L[i] == 'head' and (Cz(i) > .82 or (atras(i) > -.012 * k and Cz(i) > .40) or (atras(i) > -.045 * k and Cz(i) > .62)) for i in f)
+        oj = [J[q] for q in ('l-eye', 'r-eye') if q in J]
+        for e in oj: t.bola((e.x, e.y - .004 * k, e.z), .0125 * k, mt('ojo', '#1a1410', rug=.2, bump=0), 8, 6)
+        for e in oj: M.viga((e.x - .018 * k, e.y - .018 * k, e.z + .022 * k), (e.x + .018 * k, e.y - .018 * k, e.z + .024 * k), .008 * k, PE)
+        if pe != 'calvo': t.capa(pelo, PE, .022, .012, 1.6)
+        if pe == 'rodete': t.bola((cx, cy + .115 * k, top - .07 * k), (.05 * k, .05 * k, .05 * k), PE, arr=.15)
+        if pe == 'largo': t.falda_pelo(PE)
+        if pe == 'trenza': 
+            p0 = V3((cx + .04 * k, cy + .09 * k, nz + .08 * k))
+            for i in range(9): t.bola(p0 + V3((.012 * k * (-1) ** i, .012 * k * i * (1 if i < 3 else .4) + .02 * k, -.045 * k * i)), (.03 * k * (1 - i * .05),) * 2 + (.034 * k,), PE, 8, 6)
+        if d.get('barba'):
+            b = d['barba']; t.capa(lambda f: all(L[i] in ('head', 'neck') and .10 < Cz(i) < .40 and atras(i) < .01 * k and not (Cz(i) > .30 and abs(P[i].x - cx) < .024 * k) for i in f), PE, lambda i: .012 + .02 * b, .008, 1.8)
+            if b > 1: t.bola((cx, cara + .035 * k, nz + .02 * k - .05 * b * k), (.055 * k, .04 * k, .075 * b * k), PE, arr=.2)
+        s = d.get('gorro')
+        if s: getattr(t, 'g_' + s)(tela(d.get('gc', '#6b5535')), cx, cy, Cz, atras)
+        for x in d.get('lleva', ()): getattr(t, 'l_' + x)()
+    def falda_pelo(t, m):
+        k = t.k; c = t.cab; n = 26; F = 8; P = []
+        for j in range(F + 1):
+            u = j / F
+            for i in range(n + 1): a = -.35 + (math.pi + .7) * i / n; r = (.098 + .03 * u) * k * (1 + .05 * math.sin(a * 13 + u * 5)); P.append((c.x + r * math.cos(a), c.y + .01 * k + r * math.sin(a) * (1.05 + .1 * u), c.z - .02 * k - u * .26 * k))
+        t.M.pol(P, [(j * (n + 1) + i, (j + 1) * (n + 1) + i, (j + 1) * (n + 1) + i + 1, j * (n + 1) + i + 1) for j in range(F) for i in range(n)], m, True)
+    # ---- gorros
+    def g_paja(t, m, x, y, Cz, at):
+        k = t.k; top = t.top; m = mt('paja', '#c9a75a', bump=.8, esc=80); n = 40; P = []
+        for r, z in ((.225, -.075), (.215, -.062), (.115, -.045), (.108, .015), (.08, .05), (.005, .058)): P += [(x + r * k * math.cos(2 * math.pi * i / n), y + r * k * math.sin(2 * math.pi * i / n) * 1.05, top + (z + (.018 * math.sin(4 * math.pi * i / n + .6) if r > .2 else 0)) * k) for i in range(n)]
+        t.M.pol(P, [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(5) for i in range(n)], m, True); t.M.torno([(.121 * k, top - .045 * k), (.119 * k, top - .012 * k)], tela('#6b2f2a'), 24, (x, y), tapa=False)
+    def g_cofia(t, m, x, y, Cz, at):      # pañuelo atado atrás
+        t.capa(lambda f: all(t.L[i] in ('head', 'neck') and (Cz(i) > .80 or (at(i) > -.02 * t.k and Cz(i) > .22) or (at(i) > -.05 * t.k and Cz(i) > .55)) for i in f), m, .032, .012, 1.1); k = t.k; t.bola((x, y + .11 * k, t.J['neck'].z + .06 * k), (.05 * k, .04 * k, .07 * k), m, arr=.2)
+    def g_boina(t, m, x, y, Cz, at): k = t.k; t.bola((x + .02 * k, y + .015 * k, t.top - .015 * k), (.135 * k, .145 * k, .055 * k), m, 24, 10, .06); t.M.torno([(.106 * k, t.top - .075 * k), (.112 * k, t.top - .035 * k)], m, 24, (x, y), tapa=False)
+    def g_gorro(t, m, x, y, Cz, at): k = t.k; t.capa(lambda f: all(t.L[i] == 'head' and (Cz(i) > .70 or (at(i) > .0 and Cz(i) > .54)) for i in f), m, .044, .008, 1.2); t.M.torno([(.112 * k, t.top - .085 * k), (.121 * k, t.top - .075 * k), (.119 * k, t.top - .045 * k), (.108 * k, t.top - .04 * k)], m, 24, (x, y + .012 * k), tapa=False)
+    def g_capucha(t, m, x, y, Cz, at):
+        k = t.k; t.capa(lambda f: all(t.L[i] in ('head', 'neck') and (Cz(i) > .84 or at(i) > -.035 * k) for i in f), m, .042, .012, .9); t.bola((x, y + .13 * k, t.J['neck'].z + .02 * k), (.09 * k, .08 * k, .11 * k), m, arr=.12); t.esclavina(m, .2)
+    def esclavina(t, m, L): t.manto(m, L, 0, 2 * math.pi, .035)
+    def g_casco(t, m, x, y, Cz, at):
+        k = t.k; ac = mt('acero', '#b4b8c0', rug=.32, metal=.85, bump=.08); t.M.torno([(.118 * k, t.top - .12 * k), (.12 * k, t.top - .06 * k), (.098 * k, t.top + .01 * k), (.05 * k, t.top + .05 * k), (.005, t.top + .066 * k)], ac, 28, (x, y + .006 * k)); t.M.torno([(.124 * k, t.top - .12 * k), (.124 * k, t.top - .095 * k)], mt('bronce', '#b08a4a', rug=.35, metal=.85, bump=.05), 28, (x, y + .006 * k), tapa=False); t.M.viga((x, y - .124 * k, t.top - .1 * k), (x, y - .128 * k, t.top - .165 * k), .022 * k, ac, .01 * k)
+        t.capa(lambda f: all(t.L[i] in ('head', 'neck') and at(i) > -.05 * k and Cz(i) < .62 for i in f), mt('malla', '#7d8088', rug=.45, metal=.7, bump=1.2, esc=160), .022)
+    # ---- lo que lleva
+    def manto(t, m, L, a0, a1, m0=.03, orla=None):      # capa desde los hombros
+        k = t.k; n = 60; z0 = t.J['neck'].z - .015 * k; F = 16; P = []; ant = None; J = t.J
+        for j in range(F + 1):
+            u = j / F; z = z0 - L * k * u; c, r = t.contorno(z, ('torso', 'upper', 'thigh', 'shin', 'neck') if u < .55 else ('torso', 'thigh', 'shin'), 48, m0 * k, .035 * k)
+            if c is None: c, r = ant
+            r = np.maximum(r, ant[1] * (1 if u > .3 else .9)) if ant else r; ant = (c, r)
+            for i in range(n + 1): a = a0 + (a1 - a0) * i / n; x = (a % (2 * math.pi)) / (2 * math.pi) * 48; q = int(x) % 48; rr = r[q] * (1 - x % 1) + r[(q + 1) % 48] * (x % 1); rr += k * (.05 * u + .022 * u ** .6 * math.sin(a * 9 + .8 * math.sin(3 * a)) + .02 * u * u * math.sin(t.w * t.q + 2 * a)); P.append((c[0] + rr * math.cos(a), c[1] + rr * math.sin(a) + (.07 * k * u * u * t.q if math.sin(a) > 0 else 0), z))
+        w = n + 1; t.M.pol(P, [(j * w + i, (j + 1) * w + i, (j + 1) * w + i + 1, j * w + i + 1) for j in range(F) for i in range(n)], m, True)
+        if orla: t.M.pol([V3(p) * 1 + V3((p[0], p[1], 0)).normalized() * .006 for p in P[(F - 1) * w:]], [(i, w + i, w + i + 1, i + 1) for i in range(n)], orla, True)
+    def l_capa(t): t.manto(tela(t.d['capa']), t.d.get('lcapa', .95), -.12, math.pi + .12, orla=tela(t.d['orla']) if 'orla' in t.d else None); k = t.k; t.bola((0, t.J['neck'].y - .1 * k, t.J['neck'].z - .035 * k), .018 * k, mt('bronce', '#c79a4a', rug=.35, metal=.85), 8, 6)
+    def cesta(t, c, r, h, que=('#b5402c', '#d9a93a', '#7d9a3c')):
+        mi = mt('mimbre', '#a07a45', bump=1.2, esc=70); t.M.torno([(r * .72, c.z), (r * .95, c.z + h * .5), (r, c.z + h), (r * .92, c.z + h), (r * .85, c.z + h * .6)], mi, 20, (c.x, c.y)); R = random.Random(4)
+        for i in range(22): a = i * 2.4; q = r * .78 * math.sqrt(i / 22); t.bola((c.x + q * math.cos(a), c.y + q * math.sin(a), c.z + h * (1.02 + .22 * (1 - i / 22))), r * .2, mt('fruta', que[i % len(que)], rug=.5), 7, 5)
+    def l_cesta(t): k = t.k; h = (t.J['l-hand'] + t.J['l-elbow']) / 2; c = V3((h.x + .05 * k, h.y - .05 * k, h.z - .20 * k)); t.cesta(c, .13 * k, .13 * k); t.M.palo(c + V3((-.12 * k, 0, .12 * k)), h + V3((0, 0, .03 * k)), .009, .009, mt('mimbre', '#a07a45')); t.M.palo(c + V3((.12 * k, 0, .12 * k)), h + V3((0, 0, .03 * k)), .009, .009, mt('mimbre', '#a07a45'))
+    def l_canasto(t): k = t.k; y = max(p.y for p, l in zip(t.P, t.L) if l == 'torso' and p.z > t.wz + .2 * k); t.cesta(V3((0, y + .15 * k, t.wz + .1 * k)), .19 * k, .38 * k); [t.M.palo((q * .09 * k, y - .02, t.J['neck'].z - .06 * k), (q * .1 * k, y + .02 * k, t.wz + .2 * k), .012, .012, mt('cuero', '#4a2f1c')) for q in (-1, 1)]
+    def l_saco(t): k = t.k; s = t.J['r-shoulder']; t.bola((s.x - .02 * k, s.y + .1 * k, s.z + .1 * k), (.15 * k, .29 * k, .13 * k), tela('#a88c5c', fibra=60), 18, 12, .07); t.bola((s.x - .02 * k, s.y - .17 * k, s.z + .13 * k), (.05 * k, .06 * k, .045 * k), tela('#a88c5c'), 10, 6)
+    def l_lenia(t):
+        k = t.k; y = max(p.y for p, l in zip(t.P, t.L) if l == 'torso' and p.z > t.wz + .2 * k); R = random.Random(2); m = mt('lena', '#6b4a2e', bump=.8)
+        for i in range(17): a = i * 2.4; q = .15 * k * math.sqrt(i / 17); z = t.wz + .32 * k + q * math.sin(a); L = R.uniform(.3, .42) * k; t.M.palo((-L, y + .14 * k + q * math.cos(a), z), (L, y + .14 * k + q * math.cos(a) + R.uniform(-.03, .03), z + R.uniform(-.03, .03)), .026 * k, .02 * k, m, 8)
+        for q in (-.16, .16): t.M.torno([(.168 * k, -.012), (.168 * k, .012)], mt('cuerda', '#a88c5c'), 14, (0, 0), tapa=False) if 0 else [t.M.viga(V3((q * k, y + .14 * k + .17 * k * math.cos(a), t.wz + .32 * k + .17 * k * math.sin(a))), V3((q * k, y + .14 * k + .17 * k * math.cos(a + .55), t.wz + .32 * k + .17 * k * math.sin(a + .55))), .018, mt('cuerda', '#a88c5c')) for a in [i * .524 for i in range(12)]]
+    def l_baston(t): h = t.J['r-hand']; k = t.k; h = h + V3((0, -.05 * k, 0)); t.M.palo((h.x - .02, h.y - .05 * k, 0), (h.x, h.y, 1.42 * k), .016 * k, .02 * k, mt('asta', '#6b4c30', bump=.6), 9)
+    def l_lanza(t):
+        h = t.J['r-hand']; k = t.k; h = h + V3((0, -.05 * k, 0)); t.M.palo((h.x, h.y, .02), (h.x, h.y, 1.90 * k), .017 * k, .015 * k, mt('asta', '#6b4c30', bump=.6), 9); ac = mt('acero', '#b4b8c0', rug=.32, metal=.85, bump=.08); z = 1.90 * k; t.M.torno([(.02 * k, z - .05 * k), (.022 * k, z + .02 * k), (.045 * k, z + .08 * k), (.002, z + .26 * k)], ac, 4, (h.x, h.y), False)
+    def l_cana(t):
+        k = t.k; h = t.J['r-hand'] + V3((0, -.05 * t.k, 0)); a, b = h + V3((0, .35, -.2)) * k, h + V3((0, -.72, .72)) * k; t.M.palo(a, b, .016, .007, mt('asta', '#6b4c30', bump=.6), 7); t.M.palo(b, (b.x, b.y - .1, .1), .003, .003, tela('#d8d2c0'), 4)
+    def l_banco(t): z = t.asiento; t.M.torno([(.19, 0), (.17, z - .04), (.21, z - .04), (.21, z)], mt('lena', '#6b4a2e', bump=.8), 14, (0, .02))
+    def l_azada(t): h = t.J['r-hand'] + V3((0, -.05 * t.k, 0)); g = t.J['l-hand'] + V3((0, -.05 * t.k, 0)); m = (h + g) / 2; u = m - (t.J['l-shoulder'] + t.J['r-shoulder']) / 2; u = (u.normalized() + V3((0, -.35, 0))).normalized(); a, b = m - u * .30, m + u * .80; t.M.palo(a, b, .017, .017, mt('asta', '#6b4c30', bump=.6), 8); t.M.viga(b, b + V3((0, u.z, -u.y)).normalized() * -.22 * (1 if u.y < 0 else -1), .16, mt('acero', '#8a8d92', rug=.4, metal=.8), .02)
+    def l_red(t):
+        k = t.k; R = random.Random(3); m = tela('#8f8468', fibra=30)
+        s = t.J['l-shoulder']
+        for i in range(46): a = R.uniform(0, 6.3); z = R.uniform(-.42, .10); e = V3((s.x + .02 + .10 * math.cos(a), s.y + .14 * math.sin(a), s.z + z * k)); t.M.palo(e, e + V3((R.uniform(-.09, .09), R.uniform(-.09, .09), R.uniform(-.16, .05))), .012, .012, m, 4)
+    def l_peto(t): t.torso_banda(mt('acero', '#b4b8c0', rug=.32, metal=.85, bump=.08), .04, t.wz + .05 * t.k, t.J['neck'].z - .05 * t.k, arr=0); [t.bola(t.J[s + '-shoulder'] + V3((.02 * t.k * (1 if s == 'l' else -1), 0, .01 * t.k)), (.075 * t.k, .085 * t.k, .06 * t.k), mt('acero', '#b4b8c0', rug=.32, metal=.85, bump=.08), 14, 8) for s in 'lr']
+    def l_escudo(t):
+        k = t.k; h = t.J['l-hand'] * .4 + t.J['l-elbow'] * .6; c = V3((h.x + .09 * k, h.y, h.z)); n = 28; P = [c + V3((.03 * k * (1 - r * r), r * .3 * k * math.cos(a), r * .36 * k * math.sin(a))) for r in (1, .6, 0) for a in [2 * math.pi * i / n for i in range(n)]]; C = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(2) for i in range(n)]; t.M.pol(P, C + [f[::-1] for f in C], mt('escudo', t.d.get('esc', '#44597a'), rug=.5), True)
+        for i in range(n): t.M.viga(P[i], P[(i + 1) % n], .03 * k, mt('bronce', '#b08a4a', rug=.35, metal=.85)); 
+        t.bola(c + V3((.035 * k, 0, 0)), (.03 * k, .07 * k, .07 * k), mt('bronce', '#b08a4a', rug=.35, metal=.85), 14, 8)
+    def fin(t, n): return t.M.fin(n)
+def bastante(**k): return dict(k)
+PASEAN = ['aldeana', 'criada', 'labriego', 'changarin', 'viajero', 'mercader', 'viejo', 'chico', 'guardia', 'pescador']; QUIETOS = {'q.pesca': 4, 'q.sentado': 4, 'q.siembra': 8}      # cuadros de cada uno
+PORTA = dict(rup=(-.2, -.45, -1), rfore=(-.05, -1, .15)); CESTA = dict(lup=(.3, -.25, -1), lfore=(-.1, -1, .1)); LANZA = dict(rup=(-.2, -.35, -1), rfore=(-.05, -1, .2), lup=(.35, -.1, -1), lfore=(.05, -.8, -.45)); HOMBRO = dict(rup=(-.45, -.35, -.55), rfore=(.15, -.15, 1)); SENT = dict(lthigh=(.16, -1, -.12), rthigh=(-.16, -1, -.12), lshin=(.02, -.12, -1), rshin=(-.02, -.02, -1))
+def pueblo(c, **mas):      # el mismo elenco para todos los reinos, vestido con los colores y las prendas de cada uno
+    P = c['pelos']; pi = c['piel']; G = dict(
+        aldeana=dict(mujer=1, a=c['f1'], camisa=c['lino'], chaleco=c['f1'], abierto=0, falda=.1, delantal=c['lino2'], orla=c['orla'], gorro=c.get('tocado', 'cofia'), gc=c['lino'], pelo=P[0], piel=pi[0], lleva=['cesta'], brazos=CESTA, paso=.62),
+        criada=dict(mujer=1, a=c['f2'], camisa=c['lino2'], chaleco=c['f2b'], abierto=1, falda=.12, orla=c['orla'], peinado='trenza', pelo=P[1], piel=pi[1], paso=.62, sem=3),
+        labriego=dict(a=c['m1'], camisa=c['lino2'], chaleco=c['cuero'], b=c['calza'], saya=.3, gorro=c.get('sombrero', 'paja'), gc=c['cuero'], pelo=P[1], barba=.6, cana=.36, piel=pi[1]),
+        changarin=dict(a=c['m2'], b=c['calza2'], saya=.26, manga=0, gorro='gorro', gc=c['m1'], pelo=P[2], barba=.8, lleva=['saco'], brazos=HOMBRO, inclina=8, mus=.8, piel=pi[1], paso=.85),
+        viajero=dict(a=c['m3'], b=c['calza'], saya=.4, capa=c['capa2'], lcapa=.8, gorro='capucha', gc=c['capa2'], lleva=['capa', 'canasto'], pelo=P[0], barba=1, piel=pi[0]),
+        mercader=dict(a=c['rico'], b=c['calza2'], saya=.62, orla=c['oro'], capa=c['capa'], lcapa=1.02, lleva=['capa', 'baston'], gorro='boina', gc=c['capa'], pelo=P[2], barba=1.2, ancho=1.1, brazos=PORTA, paso=.85, piel=pi[0]),
+        viejo=dict(a=c['m3'], b=c['calza'], saya=.55, pelo='#b9b2a4', barba=2.2, lleva=['baston'], brazos=PORTA, inclina=13, alto=1.66, paso=.6, piel=pi[0], gorro='gorro', gc=c['cuero']),
+        chico=dict(a=c['f2'], camisa=c['lino'], chaleco=c['m2'], b=c['calza'], saya=.22, alto=1.22, pelo=P[1], ancho=.95, bolsa=0, piel=pi[0], paso=1.05),
+        guardia=dict(a=c['guardia'], b=c['calza2'], saya=.4, orla=c['oro'], gorro='casco', lleva=['peto', 'lanza', 'escudo'], pelo=P[2], cana=.4, brazos=LANZA, mus=.7, bolsa=0, paso=.9, esc=c['guardia'], piel=pi[1]),
+        pescador=dict(a=c['m1'], camisa=c['lino'], b=c['calza2'], saya=.2, manga=0, gorro='gorro', gc=c['rico'], pelo=P[2], barba=1.1, lleva=['red'], cana=.4, piel=pi[1]))
+    G.update({k: {**G[k], **v} for k, v in mas.items()}); q = lambda k, **v: {**G[k], **v}
+    G.update({'q.pesca': q('pescador', lleva=['cana']), 'q.sentado': q('viejo', saya=0, lleva=['banco'], piernas_p=SENT, inclina=6), 'q.siembra': q('labriego', lleva=['azada'])}); return G
+def cuadro(G, k, f):      # la ropa y la pose de un cuadro: 'labriego' camina, 'labriego.h' habla y saluda, 'q.*' hace su tarea
+    if k[-2:] == '.h': return {**G[k[:-2]], 'gesto': f}, None
+    if k == 'q.pesca': a = (0, .12, .3, .12)[f]; return {**G[k], 'inclina': 3 - 6 * a, 'brazos': dict(rup=(-.15, -.5, -1), rfore=(.1, -1, .15 + a), lup=(.2, -.5, -1), lfore=(-.35, -1, a))}, None
+    if k == 'q.sentado': return {**G[k], 'gesto': f, 'inclina': 6 - 2 * f}, None
+    if k == 'q.siembra': a = .5 - .5 * math.cos(2 * math.pi * f / 8); a = a ** .7; return {**G[k], 'inclina': 30 - 24 * a, 'brazos': dict(rup=(-.1, -.8 - .5 * a, -1 + 1.0 * a), rfore=(.15, -1, -.8 + 1.7 * a), lup=(.1, -.5 - .5 * a, -1 + .5 * a), lfore=(-.3, -.8, -.7 + 1.3 * a))}, None
+    return G[k], f / NF
+GENTE = dict(
+    aldric=pueblo(dict(lino='#ddd2b8', lino2='#cbbb98', f1='#55646f', f2='#7a4a3a', f2b='#4a3a2c', m1='#8f6d40', m2='#5d6448', m3='#5a5148', calza='#5a4a38', calza2='#3f3a38', cuero='#6b4029', rico='#6e3438', capa='#3a4a62', capa2='#5b4a34', orla='#b3924f', oro='#b98f45', guardia='#465874', pelos=['#6b4424', '#8a5f34', '#33231a'], piel=['#c08d6a', '#b57f5a'])),
+    saltmar=pueblo(dict(lino='#e6dcc6', lino2='#d6c8a8', f1='#4d7072', f2='#a0664a', f2b='#6a4450', m1='#c2a368', m2='#5f7d7a', m3='#8a5a44', calza='#7a6a4e', calza2='#4a4038', cuero='#7a4a2e', rico='#70394a', capa='#45666a', capa2='#6a5a40', orla='#d0b070', oro='#c79a4a', guardia='#663848', pelos=['#3a2418', '#54341f', '#1f1611'], piel=['#b9805a', '#a56d47']), pescador=dict(peinado='corto', gc='#8a2f3a'), viajero=dict(gorro='paja', capa='#6a5a40')))
+def giro(d): return math.radians(d * 45 + 135)      # rumbo en pantalla: 0 derecha, 2 al fondo
+def lamina(s, sal, pueblo, filas, nd=8):      # filas: [(quién, [cuadros])], todas con la misma cantidad
+    G = GENTE[pueblo]; nf = len(filas[0][1]); cols = nf * 2; W, H = CEL[0] * cols, CEL[1] * (len(filas) * nd // 2); cw, ch = CEL[0] / PPM, CEL[1] / PPM
+    for t, (q, cu) in enumerate(filas):
+        for i, f in enumerate(cu):
+            d, fase = cuadro(G, q, f); me = Traje(d, fase).fin(q)
+            for d in range(nd): c = d % 2 * nf + i; r = t * nd // 2 + d // 2; poner(s, me, S((c + PIE[0]) * cw - W / PPM / 2, (H / PPM / 2 - (r + 1 - PIE[1]) * ch) / SE), giro(d if nd == 8 else (6, 3)[d]))
+        print(q, len(me.vertices), flush=True)
+    camara(s, 0, 0, max(W, H) / PPM, W, H); s.render.filepath = sal; bpy.ops.render.render(write_still=True)
+if __name__ == '__main__':      # uso: python vecinos.py <salida.png> <pueblo> pasean|hablan|quietos     (con VER=3 sale una prueba de cerca)
+    sal, pueblo, que = sys.argv[1:4]; s = escena(32); luz(s, 5.6, (1, .83, .62), (.56, .66, .86), .75); s.view_settings.exposure = .5; s.render.film_transparent = True; s.render.image_settings.file_format = 'PNG'; s.render.image_settings.color_mode = 'RGBA'; ver = int(os.environ.get('VER', 0))
+    fi = [(q, list(range(NF))) for q in PASEAN] if que == 'pasean' else [(q + '.h', list(range(8))) for q in PASEAN] if que == 'hablan' else [(q, [i % n for i in range(8)]) for q, n in QUIETOS.items()]
+    if ver: CEL = (CEL[0] * ver, CEL[1] * ver); PPM *= ver; n = int(os.environ.get('CUADRO', 0)); lamina(s, sal, pueblo, [(q, [cu[(1 + n) % len(cu)], cu[(5 + n) % len(cu)]]) for q, cu in fi], 2)
+    else: lamina(s, sal, pueblo, fi)

@@ -132,7 +132,7 @@ async function jugar(nav, nombre, url) {
       await p.locator('[data-cview]:visible').first().click();
       await p.waitForFunction(() => window.CIUDAD && CIUDAD.S, null, { timeout: 30000 }).catch(() => { throw new Error('la ciudad no se abrió'); });
       await foto('3c-ciudad');
-      const r = await p.evaluate(() => ({ piezas: CIUDAD.S.items.length, gente: CIUDAD.S.ents.length }));
+      const r = await p.evaluate(() => ({ piezas: CIUDAD.S.items.length, gente: (CIUDAD.S.gente || CIUDAD.S.ents).length }));
       exigir(r.piezas > 40 && r.gente > 15, 'la ciudad de cerca quedó vacía: ' + JSON.stringify(r));
       await p.locator('#cview [data-c=x]').click();
       exigir(await p.evaluate(() => !CIUDAD.on), 'la ciudad de cerca no se cerró');

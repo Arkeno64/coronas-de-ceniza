@@ -1,6 +1,6 @@
 # Suelos y cultivos que se repiten sin costura: 512x512 vistos con la cámara de la ciudad (23,27 m de ancho por 37,5 m de fondo).
 # Salen con sol; el navegador los mezcla por manchas y les pone la sombra. uso: python suelos.py <salida> [nombres...]
-import sys; sys.argv[1:] = sys.argv[1:]; from piezas import *
+import sys; ARGS = sys.argv[1:]; sys.argv[1:] = ARGS[:1]; from piezas import *
 N_ = 512; A = N_ / PX; B = N_ / PX / SE; rng = np.random.default_rng(3)
 ORDEN = ['pasto', 'seco', 'tierra', 'adoquin', 'losa', 'arena', 'trigo', 'trigo2', 'cebada', 'rastrojo', 'arado', 'arado2', 'huerta', 'vid', 'mamp', 'pasto2']
 def piso(t, capas, relieve=.5, frec=None, amp=0):      # plano en ejes de pantalla (local x = derecha, y = fondo) con las texturas en vueltas enteras
@@ -58,4 +58,4 @@ def unir(L):
     V = []; F = []; m = None
     for me, p in L: k = len(V); V += [tuple(v.co + Vector(p)) for v in me.vertices]; F += [[i + k for i in q.vertices] for q in me.polygons]; m = me.materials[0]
     me = bpy.data.meshes.new('u'); me.from_pydata(V, [], F); me.materials.append(m); return me
-if __name__ == '__main__': t = Taller(sys.argv[1], []); t.piso.hide_render = True; [hacer(t, n) for n in (sys.argv[2:] or ORDEN)]
+if __name__ == '__main__': t = Taller(ARGS[0], []); t.piso.hide_render = True; [hacer(t, n) for n in (ARGS[1:] or ORDEN)]
