@@ -27,7 +27,7 @@
   // ---------- Columnas que manda la historia ----------
   // siege: 1 marcha por el mar si hace falta; todas llevan nombre propio y se deshacen si no llegan
   function column(q, m = 1) {
-    const u = {}; for (const k in q.u) u[k] = n1(q.u[k] * m); const from = id(q.from), a = army(q.f, from, u, txt(q.name)), to = id(q.to); state.dirty = true;
+    const u = {}; for (const k in q.u) u[k] = n1(q.u[k] * m); const from = id(txt(q.from)), a = army(q.f, from, u, txt(q.name)), to = id(q.to); state.dirty = true;
     if (P(from).owner !== q.f && !P(from).sea && !q.guest) { state.armies = state.armies.filter(x => x === a || !(x.at === from && x.f === 'neutral')); if (P(from).owner !== me()) { P(from).owner = q.f; ROADV++; } }
     a.path = findPath(q.f, from, to, a.u, true) || []; state.armies = state.armies.filter(x => x.f !== 'neutral' || !a.path.includes(x.at)); return { id: a.id, to, f: q.f, t: state.time };
   }
@@ -77,7 +77,8 @@
   PARTS.hold = {
     init(s, q) { s.w = 0; s.col = []; s.next = state.time + calm(q.first ?? 16); s.z = {}; },
     spot: q => id(q.at.find(v => mine(PV(v))) ?? q.at[0]),
-    acts(s, q) { return s.w >= q.waves.length ? [] : [tar.fort.btn(s.z = s.z || {}, this.spot(q))]; }, act(s, q) { SND.play('click'); tar.fort.open(s.z, this.spot(q), txt(mission().t)); },
+    acts(s, q) { return s.w >= q.waves.length ? [] : [tar.fort.btn(s.z = s.z || {}, this.spot(q)), ...(q.call && !s.w && s.next - state.time > 9 ? [{ sub: 'ya', t: txt(q.call.t), d: txt(q.call.d) }] : [])]; },
+    act(s, q, k) { if (k === 'ya') { s.next = Math.min(s.next, state.time + 6); SND.play('select'); return K.hud(true); } SND.play('click'); tar.fort.open(s.z, this.spot(q), txt(mission().t)); },
     tick(s, q) {
       const at = q.at.map(id), lost = at.filter(i => !mine(P(i)));
       if (lost.length > (q.spare || 0)) { s.lost = s.lost || state.time; if (state.time - s.lost > ease(q.grace ?? 30)) return K.fail(txt(q.lost)); } else s.lost = 0;
@@ -88,6 +89,7 @@
     ok: (s, q) => s.w >= q.waves.length && !s.col.length && !s.lost,
     goals(s, q, g) {
       const at = q.at.map(id), bad = at.find(i => !mine(P(i))), n = q.waves.length;
+      if (q.muster && !s.w) g.push({ t: `${T('Lleva a tu ejército a', 'Bring your army to', 'Leve o seu exército a')} ${nm(q.at[0])}: ${Math.floor(armiesAt(at[0]).reduce((t, a) => t + (a.f === me() ? landN(a.u) : 0), 0))} ${T('tropas ahí', 'troops there', 'tropas lá')}`, go: at[0] });
       g.push({ t: `${txt(q.t) || `${T('Defiende', 'Defend', 'Defenda')} ${q.at.map(nm).join(T(' y ', ' and ', ' e '))}`}: ${Math.max(0, s.w - (s.col.length ? 1 : 0))}/${n}`, ok: this.ok(s, q), go: at[0] });
       if (s.lost) g.push({ t: `${T('¡Recupera', 'Win back', 'Retome')} ${P(bad).name}! ${T('Quedan ', 'Time left: ', 'Restam ')}${H(ease(q.grace ?? 30) - state.time + s.lost)}`, bad: 1, go: bad });
       else if (s.col.length) colGoals(s, g); else if (s.w < n) g.push({ t: `${T('Próximo ataque en ', 'Next attack in ', 'Próximo ataque em ')}${H(s.next - state.time)}`, info: 1 });
@@ -305,12 +307,12 @@
       if (Q.after) Q.after(HLP); ROADV++; state.dirty = true;
     }
     function start(m, s, c) {
-      const q = MI[m - 1]; c.rel = { ...(q.rel || {}) }; c.ban = (q.ban || []).map(id); s.q = q.parts.map(() => ({})); s.sk = (q.skills || []).map(k => ({ n: k.n || 1, cd: 0 })); if (q.begin) q.begin(HLP, c); K.forceRel();
+      const q = MI[m - 1]; c.rel = { ...(c.pacto || {}), ...(q.rel || {}) }; c.ban = (q.ban || []).map(id); s.q = q.parts.map(() => ({})); s.sk = (q.skills || []).map(k => ({ n: k.n || 1, cd: 0 })); if (q.begin) q.begin(HLP, c); K.forceRel();
       q.parts.forEach((x, i) => { if (partOn(q.parts, i) && x.p !== 'pick') { s.q[i].on = 1; PARTS[x.p].init(s.q[i], x); } });
     }
     const openAuto = () => { const q = mission().parts, i = q.findIndex((x, j) => S().q[j].on && !S().q[j].done && PARTS[x.p].auto); if (i >= 0 && !S().q[i].shown) { S().q[i].shown = 1; PARTS[q[i].p].show(S().q[i], q[i]); } };
     function tick(m, s) {
-      const q = MI[m - 1]; if (s.won) return;
+      const q = MI[m - 1]; if (s.won) return; if (Q.tick) Q.tick(HLP);
       for (let i = 0; i < q.parts.length; i++) { const x = q.parts[i], y = s.q[i], X = PARTS[x.p]; if (y.done) continue;
         if (!y.on) { if (!partOn(q.parts, i)) continue; y.on = 1; X.init(y, x); if (X.auto && !CAMP.busy()) openAuto(); continue; }
         X.tick(y, x); if (C().fail) return; if (X.ok(y, x)) { y.done = 1; for (const c of y.col || []) { const a = get(c.id); if (a) a.u = zero(); } if (x.then) txt(x.then); } }
@@ -328,12 +330,12 @@
       id: Q.id, ctx: Q.ctx, me: Q.me, home: Q.home || Q.id, keep: [...others(), 'umbral'], hush: [Q.clue, ...(Q.hush || [])].filter(Boolean), setup, start, tick, art: Q.art, css: Q.css,
       M: () => [null, ...MI.map(q => ({ t: txt(q.t), img: q.img, go: q.go && txt(q.go) }))], INTRO: () => [null, ...MI.map(q => txt(q.intro))],
       goals(c, s, g) { MI[c.m - 1].parts.forEach((x, i) => { if (s.q[i] && s.q[i].on) { if (s.q[i].done) { const o = []; PARTS[x.p].goals(s.q[i], x, o); if (o[0]) g.push({ t: o[0].t, ok: 1 }); } else PARTS[x.p].goals(s.q[i], x, g); } }); if (!g.length) g.push({ t: txt(MI[c.m - 1].t), info: 1 }); },
-      acts(c, s) { const q = MI[c.m - 1], o = []; q.parts.forEach((x, i) => { if (s.q[i].on && !s.q[i].done && PARTS[x.p].acts) for (const a of PARTS[x.p].acts(s.q[i], x)) o.push({ ...a, k: `p${i}` }); });
+      acts(c, s) { const q = MI[c.m - 1], o = []; q.parts.forEach((x, i) => { if (s.q[i].on && !s.q[i].done && PARTS[x.p].acts) for (const a of PARTS[x.p].acts(s.q[i], x)) o.push({ ...a, k: `p${i}${a.sub ? '.' + a.sub : ''}` }); });
         (q.skills || []).forEach((k, i) => { const w = s.sk[i]; if (w.n > 0) o.push({ k: `s${i}`, keep: 1, dis: !skillOk(k, w), t: `${txt(k.t)}${k.cost ? ` · ${tar.tag(tar.grow(k.cost))}` : ''}${(k.n || 1) > 1 ? ` · ${w.n}` : ''}`, d: txt(k.d) }); }); return o; },
-      act(a) { const i = +a.slice(1); if (a[0] === 's') useSkill(i); else { const x = mission().parts[i]; PARTS[x.p].act(S().q[i], x); } },
+      act(a) { const [n, sub] = a.slice(1).split('.'), i = +n; if (a[0] === 's') useSkill(i); else { const x = mission().parts[i]; PARTS[x.p].act(S().q[i], x, sub); } },
       click(d) { const q = mission().parts, i = q.findIndex((x, j) => S().q[j].on && !S().q[j].done && PARTS[x.p].click); if (i >= 0) PARTS[q[i].p].click(S().q[i], q[i], d); },
       key(k) { if (!S().q || !document.querySelector('#campOv .mz')) return; const [s, q] = cur('maze'); return s && PARTS.maze.key(s, q, k); },
-      after: () => openAuto(), focus: m => { const f = MI[m - 1].focus; return f == null ? null : id(f); }, lose: () => mine(PV(Q.home || Q.id)) ? '' : txt(Q.lose),
+      after: () => openAuto(), focus: m => { const f = MI[m - 1].focus; return f == null ? null : id(f); }, lose: () => Q.keepOn || mine(PV(Q.home || Q.id)) ? '' : txt(Q.lose),
       draw: x => marks(x), pow: Q.pow, swamp: Q.swamp, cast: () => txt(Q.cast), lee: () => txt(Q.lee || {}), place: () => txt(Q.place), decName: d => txt(Q.ends[d].name),
       end: c => ({ over: Q.over, lede: txt(Q.lede), board: txt(Q.board), cards: [[T('Tu decisión', 'Your decision', 'Sua decisão'), txt(Q.ends[c.dec].card[0]), txt(Q.ends[c.dec].card[1])], ...(Q.card ? [txt(Q.card)] : [])] }),
       world: c => ({ ...(Q.ends[c.dec].world || {}), line: txt(Q.line), still: Object.keys(Q.lands).filter(f => XTRA.includes(f)) }),
