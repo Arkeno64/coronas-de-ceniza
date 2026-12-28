@@ -2,7 +2,7 @@
 // por separado, con su altura) y las compone en WebGL2 con sombras entre ellas, agua, campos irregulares y gente que camina.
 // Lo usa ciudad.js para los reinos que ya tienen piezas (REINOS). Medidas en metros: a = derecha, b = hacia el fondo, z = arriba; en pantalla y = b*SE + z*CE.
 window.CIUDAD3 = (() => {
-  const V = 'v5', REINOS = { saltmar: { dar: 1, verde: ['cipres', 'olivo', 'olivo', 'frondoso', 'frondoso'] }, aldric: {}, eldwen: { verde: ['frondoso', 'frondoso', 'pino'] }, khardun: { verde: ['pino'], nieve: 0.5, pinar: 1 }, umbral: { ceniza: 1 }, varn: {}, thalyr: { verde: ['pino', 'frondoso', 'frondoso'] }, durnhal: { verde: ['pino', 'pino', 'frondoso'], pinar: 1 }, myrr: { verde: ['cipres', 'olivo', 'olivo', 'frondoso'] } }, // dar: el palacio tiene dársena, canal y faro
+  const V = 'v7', REINOS = { saltmar: { dar: 1, verde: ['cipres', 'olivo', 'olivo', 'frondoso', 'frondoso'] }, aldric: {}, eldwen: { verde: ['frondoso', 'frondoso', 'pino'] }, khardun: { verde: ['pino'], nieve: 0.5, pinar: 1 }, umbral: { ceniza: 1 }, varn: {}, thalyr: { verde: ['pino', 'frondoso', 'frondoso'] }, durnhal: { verde: ['pino', 'pino', 'frondoso'], pinar: 1 }, myrr: { verde: ['cipres', 'olivo', 'olivo', 'frondoso'] } }, // dar: el palacio tiene dársena, canal y faro
     DIR = 'img/ciudad3/', K = 2.8, SE = Math.sin(38.3 * Math.PI / 180), CE = Math.cos(38.3 * Math.PI / 180), SOL = [-1, 0.28, 0.74], LX = SOL[0] / SOL[2], LY = SOL[1] / SOL[2], HN = Math.hypot(1, 0.28), HX = -1 / HN, HY = 0.28 / HN, H2 = Math.SQRT1_2, TAU = Math.PI * 2, AGUA = -1.5;
   const TS = 512 / 22, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
   const aM = (a, b) => [(a - b) * H2, (a + b) * H2], aP = (x, y) => [(x + y) * H2, (y - x) * H2]; // pantalla <-> ejes de los edificios
@@ -29,6 +29,7 @@ in vec2 p;uniform vec4 cam;out vec2 w;void main(){w=cam.xy+p/cam.zw;gl_Position=
   const FS_SUELO = COMUN + `
 uniform sampler2D M1,M2,M3;uniform sampler2DArray T;uniform vec4 gR;in vec2 w;layout(location=0)out vec4 o;layout(location=1)out vec4 x;
 vec3 te(vec2 p,float k){return texture(T,vec3(p.x/${TS.toFixed(5)},-p.y*SE/${TS.toFixed(5)},k)).rgb;}
+float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 vec3 te2(vec2 p,float k,float n){return mix(te(p,k),te(p+vec2(8.7,17.1),k),smoothstep(.42,.58,n));}
 float dW(vec2 p){return (texture(M1,(p-gR.xy)*gR.zw).r-.5)*16.;}
 void main(){vec2 p=vec2(w.x,w.y/SE);vec2 u=(p-gR.xy)*gR.zw;vec4 a=texture(M1,u),c=texture(M2,u);float wa=(a.r-.5)*16.,mu=smoothstep(.47,.53,a.g),ms=smoothstep(.45,.85,a.g),hq=.02+1.48*ms;
@@ -45,11 +46,12 @@ vec3 gr=te2(p,0.,n0);gr=mix(gr,te2(p+3.,15.,n0),smoothstep(.50,.64,n1));
 gr*=mix(vec3(1.56,1.42,1.80),vec3(1.84,1.66,2.1),smoothstep(.40,.62,n0*.6+n1*.4));gr=mix(gr,te2(p,1.,n1)*vec3(1.12,1.12,1.16),smoothstep(.55,.74,n1*.5+n0*.55+.02+(n2-.5)*.16)*.85);vec3 ti=te2(p,2.,n1)*vec3(1.06,1.05,1.0);float m=d+(n2-.5)*.5+(n3-.5)*.22;k=mix(gr,ti,smoothstep(.30,.50,m));
 float pl=smoothstep(3.2,0.,ori+(n2-.5)*2.)*(1.-mu);k=mix(k,te(p,5.),pl);k*=mix(1.,.72,smoothstep(1.1,0.,ori)*(1.-mu));
 float bo=c.g*8.;if(bo>.02){float id=texture(M3,u).r*255.;if(id>.5&&id<30.){vec3 cu=id>19.5?te2(p,1.,n0):te(p,id-1.);float bb=bo+(n2-.5)*1.1;k=mix(k,ti,smoothstep(0.,.35,bb)*.8*smoothstep(.02,.45,bo));k=mix(k,cu*(.93+.14*n1),smoothstep(.55,1.0,bb));}}
-k=mix(k,te(p,3.),smoothstep(.52,.70,a.a+(n2-.5)*.45));
-k=mix(k,te(p,4.),smoothstep(.45,.55,c.b));float bq=smoothstep(.95,.85,wa)*step(0.,wa)*smoothstep(.5,.62,a.g+(n2-.5)*.25);k=mix(k,te(p*1.3,4.)*1.12,bq);
-float pisado=max(smoothstep(.12,.5,d+(n2-.5)*.35),max(smoothstep(.45,.55,c.b),bq));
+float bl=(c.b-.5)*8.;vec2 lz=vec2(p.x+p.y,p.y-p.x)*.62;float pie=bl+(hs(floor(lz))-.5)*2.6+(n2-.5)*.7; // la plaza: metros hacia adentro de su borde; las losas se van salteando hasta los adoquines
+vec3 ado=te2(p,3.,n1)*mix(vec3(1.02,1.0,.97),vec3(1.2,1.17,1.12),smoothstep(.35,.65,n1*.6+n0*.4));k=mix(k,ado,smoothstep(.52,.70,max(a.a,smoothstep(-3.6,-1.6,bl))+(n2-.5)*.45));
+if(pie>-.1){vec3 lo=te2(p,4.,smoothstep(.45,.55,fbm(p*.21+3.)));lo*=vec3(.93,.885,.83)*(.80+.28*n1+.16*hs(floor(lz)+7.));lo=mix(lo,ado,smoothstep(.50,.72,fbm(p*.33+17.))*.42);k=mix(k*mix(1.,.72,smoothstep(-.1,0.,pie)),lo,smoothstep(.0,.10,pie));}float bq=smoothstep(.95,.85,wa)*step(0.,wa)*smoothstep(.5,.62,a.g+(n2-.5)*.25);k=mix(k,te(p*1.3,4.)*1.12,bq);
+float pisado=max(smoothstep(.12,.5,d+(n2-.5)*.35),max(smoothstep(-2.,0.,bl),bq));
 if(clima.y>0.){float l=dot(k,vec3(.3,.59,.11));vec3 ce=mix(vec3(l)*vec3(.92,.86,.86),vec3(.27,.25,.26)*(.75+.5*n2),.45)*(.72+.35*n1);ce=mix(ce,ce*vec3(1.5,1.05,.85),smoothstep(.62,.8,fbm(p*.4+31.))*.35);k=mix(k,ce,clima.y*mix(.92,.55,pisado));}
-if(clima.x>0.){float cu=clima.x*1.5-.42+(n1-.5)*1.1+(n0-.5)*.9+(n3-.5)*.22;cu=smoothstep(.30,.52,cu)*mix(1.,.16,pisado)*(1.-pl*.7);float re=fbm(p*.55+vec2(.35,-.3))-fbm(p*.55);k=mix(k,vec3(.80,.85,.93)*(.93+.12*n2+re*1.1),cu*.94);}
+if(clima.x>0.){float gf=dot(k,vec3(.3,.59,.11));k=mix(k,mix(vec3(gf),k,.55)*vec3(.88,.95,1.04),clima.x*(1.-pisado));float cu=clima.x*1.5-.30+(n1-.5)*.75+(n0-.5)*1.5+(n2-.5)*.30+(n3-.5)*.34;cu=smoothstep(.34,.47,cu)*mix(1.,.16,pisado)*(1.-pl*.7);float re=fbm(p*.22+vec2(.35,-.3))-fbm(p*.22);k=mix(k,vec3(.80,.85,.93)*(.93+.06*n2+.09*n3+re*.42)*mix(vec3(.86,.92,1.),vec3(1.04,1.03,1.),smoothstep(.35,.62,fbm(p*.13+5.))),cu*.94);}
 k*=mix(1.,.66,smoothstep(.35,1.,c.a));k*=.95+.1*n0;s=sombra(p,0.,.12);}
 k=mix(k,k*vec3(.46,.52,.66),s);o=vec4(k,1.);x=vec4((z+2.)/62.,0.,0.,1.);gl_FragDepth=fondo(q.y,z);}`;
   const VS_PIEZA = `#version 300 es
@@ -235,9 +237,10 @@ vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06
     { const tr = []; for (let i = 0; i < 2600; i++) { const a = U(-Rm, Rm), b = U(-Rm, Rm), q = lee(dp, a, b); if (lee(dm, a, b) > -7 || q < 2.2 || q > 5 || lee(dc, a, b) < 3 || lee(dw, a, b) < 2 || lee(ds, a, b) < 4 || tr.concat(ar).some(e => (e[0] - a) ** 2 + (e[1] - b) ** 2 < 15)) continue; tr.push([a, b]); pon(elige(elige(V1.trasto)), a, b); } }
     await espera(); if (!C.seguir()) return null;
     // --- lo que lee el suelo
+    const dz = distancia(mascara(() => { for (const o of E) if (/^(plaza|mercado|templo|academia)$/.test(o.k) || (o.m && o.m.k === 'centro')) poli([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => aP(o.x + i * o.hx, o.y + j * o.hy))); }), w, h, d); // los patios de piedra se rodean de adoquines
     const t1 = new Uint8Array(N * 4), t2 = new Uint8Array(N * 4), t3 = new Uint8Array(N); for (let i = 0; i < N; i++) { const mu = Math.abs(dm[i]), patio = 0.62 * (1 - ss(0, 3, dp[i])), z = Math.max(1 - ss(1.6, 4.2, dc[i]), 1 - ss(2.2, 5, dk[i]), patio, 0.42 * (1 - ss(-6, 3, dm[i])), B.muro ? 1 - ss(2, 6, mu) : 0, cap ? 0 : 0.8 * (1 - ss(2, 9, ds[i])), corr.length ? 0 : 0);
       t1[i * 4] = clamp(dw[i] / 16 + 0.5, 0, 1) * 255; t1[i * 4 + 1] = clamp(1 - dm[i] / 10, 0, 1) * 255; // muelle de piedra junto a la ciudad; afuera baja de a poco hasta la playa
-      t1[i * 4 + 2] = z * 255; t1[i * 4 + 3] = (1 - ss(1.4, 3.2, dc[i])) * 255; t2[i * 4 + 1] = clamp(dcf[i] / 8, 0, 1) * 255; t2[i * 4 + 2] = dar ? (dw[i] < 6.5 && dw[i] > 0 && dm[i] < 0 && ds[i] < 8 ? 255 : 0) : ds[i] < (cap ? 6 : 1) ? 255 : 0; t2[i * 4 + 3] = (dp[i] < 0.1 ? 1 : Math.exp(-dp[i] / 1.1)) * (B.muro && mu < 2.5 ? 1 : 1) * 255; t3[i] = idm[i] ? info[idm[i] - 1] : 0; }
+      t1[i * 4 + 2] = z * 255; t1[i * 4 + 3] = Math.max(1 - ss(1.4, 3.2, dc[i]), dm[i] < 0 ? 1 - ss(1.4, 3.6, dz[i]) : 0) * 255; t2[i * 4 + 1] = clamp(dcf[i] / 8, 0, 1) * 255; t2[i * 4 + 2] = clamp((dar ? Math.min(6.5 - dw[i], -dm[i], 8 - ds[i]) : (cap ? 6 : 1) - ds[i]) / 8 + 0.5, 0, 1) * 255; t2[i * 4 + 3] = (dp[i] < 0.1 ? 1 : Math.exp(-dp[i] / 1.1)) * (B.muro && mu < 2.5 ? 1 : 1) * 255; t3[i] = idm[i] ? info[idm[i] - 1] : 0; }
     for (let v = 0; v < 2; v++) for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) { const k = j * w + i; if (!t3[k]) { const q = t3[k - 1] || t3[k + 1] || t3[k - w] || t3[k + w]; if (q) t3[k] = q; } }
     s.M1 = textura({ w, h, d: t1 }); s.M2 = textura({ w, h, d: t2 }); s.M3 = textura({ w, h, d: t3 }, { uno: 1, cerca: 1 });
     s.poblar = { calles, cam, cultivo, dcf: (a, b) => lee(dcf, a, b), libre: (a, b) => lee(dw, a, b) > 1.2 && lee(dp, a, b) > 0.5 && lee(ds, a, b) > 0.8 && !cultivo(a, b), E, puertas, PAL, kp, cap, dw: (a, b) => lee(dw, a, b), dm: (a, b) => lee(dm, a, b), dc: (a, b) => lee(dc, a, b), rnd, Rm, ga, gb0, gb1 };

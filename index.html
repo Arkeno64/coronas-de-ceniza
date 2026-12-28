@@ -11021,7 +11021,7 @@ function spBar() {
 function setSpeed(s) { if (spTurns()) { toast(_t('Partida por turnos: el reloj avanza al pulsar «Terminar turno».'), 'bad'); return; } if (NET && NET.speedOk && !NET.speedOk()) { toast(NET.role === 'turns' ? _t('En las partidas por turnos el reloj avanza al cerrar cada turno.') : _t('Solo el anfitrión controla la velocidad.'), 'bad'); return; } if (NET && state.capWait && state.capWait.length) { toast(_t('Esperando a que todos elijan su capital.'), 'bad'); return; } if (s) state.lastSpeed = s; state.speed = s; renderBar(); }
 // vista de cerca de la ciudad: ciudad.js se baja recién la primera vez que se abre
 let CVLOAD = null;
-function openCity(id) { (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v5'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })).then(() => CIUDAD.open(id), () => {}); }
+function openCity(id) { (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v7'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })).then(() => CIUDAD.open(id), () => {}); }
 document.addEventListener('click', e => { const q = e.target.closest && e.target.closest('[data-cview]'); if (q) openCity(+q.dataset.cview); });
 const cityBtn = p => isCity(p) ? `<button class="gbtn small vciu" data-cview="${p.id}" title="${_t('Ver la ciudad de cerca')}">${ico('castle')}<span>${_t('Ver ciudad')}</span></button>` : ''; // en pantallas chicas, donde no entra el cuadro
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.scene[data-cview]')) { e.preventDefault(); openCity(+e.target.dataset.cview); } });
@@ -13593,7 +13593,7 @@ window.MP = MP;
 
 </script>
 
-<script>for (const f of ['campana', 'precios', 'sigilo', 'trolls', 'hadas', 'piezas', 'varn', 'thalyr', 'eldwen', 'khardun', 'durnhal', 'myrr', 'saltmar', 'umbral', 'gnomo', 'centauro', 'triton', 'gigante', 'larga', 'marcha', 'sucesos', 'cerrojo']) document.write('<script src="campana/' + f + '.js?' + VALD_VER + '"><\/script>')</script>
+<script>for (const f of ['campana', 'precios', 'sigilo', 'trolls', 'hadas', 'piezas', 'varn', 'thalyr', 'eldwen', 'khardun', 'durnhal', 'myrr', 'saltmar', 'umbral', 'gnomo', 'centauro', 'triton', 'gigante', 'larga', 'marcha', 'sucesos', 'cerrojo']) document.write('<script src="campana/' + f + '.js?' + VALD_VER + (VALD_PRE ? '.' + (Date.now() / 6e5 | 0) : '') + '"><\/script>')</script>
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>

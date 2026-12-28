@@ -267,6 +267,10 @@
     { t: T('Las cercas', 'The Fences', 'As cercas'), img: 'esc-cercas' },
     { t: T('La tumba abierta', 'The Open Tomb', 'O túmulo aberto'), img: 'esc-tumba' },
     { t: T('La guardia dividida', 'The Guard Divided', 'A guarda dividida'), img: 'esc-fuego' }];
+  // Las dos primeras misiones de cada campaña van sin apuro (Emiliano 2026-12-28: «los tiempos de los objetivos son demasiado ajustados»).
+  // ease: plazos, el doble · calm: esperas hasta el próximo ataque, algo más largas (max: horas que se suman como mucho). «La puerta» es el capítulo final y no cambia
+  const early = () => { const c = C(); return c.m <= 2 && c.id !== 'puerta' && !c.open; };
+  const ease = h => early() ? h * 2 : h, calm = (h, max = 24) => early() ? h + Math.min(max, h) : h;
   const checkpoint = () => { ls(K_CP, state); };
   function startMission(m) {
     const c = C(), d = D(); c.m = m; c.st = { t0: state.time }; c.rel = {}; delete c.seen; const s = c.st, h = d.M()[m], head = { title: h.t, sub: `${T('Misión', 'Mission', 'Missão')} ${m} ${T('de', 'of', 'de')} 4`, img: h.img };
@@ -275,7 +279,7 @@
   }
   function startAldric(m, s, c) {
     if (m === 1) { c.rel = { varn: 'guerra', centauro: 'paz' }; forceRel(); for (const k of ['rey', 'oeste']) K.tar.siege.alert(campId(k)); }
-    if (m === 2) { c.rel = { varn: 'paz', centauro: 'guerra' }; s.w = 0; s.next = state.time + 14; forceRel(); }
+    if (m === 2) { c.rel = { varn: 'paz', centauro: 'guerra' }; s.w = 0; s.next = state.time + calm(14); forceRel(); }
     if (m === 3) { c.rel = { centauro: 'paz' }; forceRel(); robbers(s); s.sus = 0; s.ag = []; s.ev = {}; }
     if (m === 4) { c.rel = { osric: 'guerra', centauro: s.senna ? 'alianza' : 'paz' }; splitGuard(s); forceRel(); }
   }
@@ -339,7 +343,7 @@
   const WAVES = [{ cab: 5, arq: 5 }, { cab: 8, arq: 8 }, { cab: 11, arq: 12 }];
   function tick2(s) {
     const p = pv('cerca'), w = s.a != null ? state.armies.find(a => a.id === s.a) : null; K.tar.fort.tick(s.z = s.z || {}, p.id, [w]);
-    if (!mine(p)) { s.lost = s.lost || state.time; if (state.time - s.lost > 30) return fail(T('El Cercado Alto cayó y no llegaste a recuperarlo. Los centauros ya cabalgan hacia Valcorona.', 'Cercado Alto fell and you did not win it back in time. The centaurs are already riding for Valcorona.', 'Cercado Alto caiu e você não conseguiu retomá-lo a tempo. Os centauros já cavalgam rumo a Valcorona.')); return; }
+    if (!mine(p)) { s.lost = s.lost || state.time; if (state.time - s.lost > ease(30)) return fail(T('El Cercado Alto cayó y no llegaste a recuperarlo. Los centauros ya cabalgan hacia Valcorona.', 'Cercado Alto fell and you did not win it back in time. The centaurs are already riding for Valcorona.', 'Cercado Alto caiu e você não conseguiu retomá-lo a tempo. Os centauros já cavalgam rumo a Valcorona.')); return; }
     if (s.lost) { s.lost = 0; }
     if (s.a != null) {
       const stuck = w && state.time - s.went > 60 && !armiesAt(p.id).some(a => a.id === w.id);
@@ -355,7 +359,7 @@
     }
   }
   function waveDone(s) {
-    s.next = state.time + 22;
+    s.next = state.time + calm(22, 8);
     if (s.w === 1) scene({ title: 'Senna', sub: T('Las cercas', 'The Fences', 'As cercas'), img: 'esc-senna', lines: [
       ['bruno', T('Se retiran. Una se quedó a cubrirles la espalda y la rodeamos. Montada en pelo, sola, le ganó a cinco de mis jinetes.', 'They are pulling back. One stayed to cover them and we surrounded her. Alone, she outran five of my riders.', 'Estão recuando. Uma ficou para cobrir a retirada e nós a cercamos. Sozinha, venceu cinco dos meus cavaleiros.')],
       ['maren', T('¿Dónde aprendiste a moverte así?', 'Where did you learn to move like that?', 'Onde você aprendeu a se mover assim?')],
@@ -635,7 +639,7 @@
   function goalsAldric(c, s, g) {
     if (c.m === 1) { const r = roadIds(), lf = roadLeft(s), n = r.length - lf.length, miss = lf[0]; g.push({ t: `${T('Toma', 'Take', 'Tome')} ${cityN('rey')}`, ok: mine(pv('rey')), go: campId('rey') }, { t: `${T('Toma', 'Take', 'Tome')} ${cityN('oeste')}`, ok: mine(pv('oeste')), go: campId('oeste') }, { t: `${T('Abre el camino entre las dos y Valcorona: provincias', 'Open the road between them and Valcorona: provinces', 'Abra a estrada entre as duas e Valcorona: províncias')} ${n}/${r.length}`, ok: n === r.length, go: miss }); }
     if (c.m === 2) { g.push({ t: `${T('Resiste los ataques de Kethar', 'Withstand the attacks from Kethar', 'Resista aos ataques de Kethar')}: ${s.w}/3`, ok: s.w >= 3, go: campId('cerca') });
-      if (s.lost) g.push({ t: `${T('¡Recupera el Cercado Alto! Quedan ', 'Win back Cercado Alto! Time left: ', 'Retome Cercado Alto! Restam ')}${fmtH(Math.max(0, 30 - state.time + s.lost))}`, bad: 1, go: campId('cerca') }); else if (s.a != null) g.push({ t: T('Los centauros están atacando', 'The centaurs are attacking', 'Os centauros estão atacando'), bad: 1, go: campId('cerca') }); else if (s.w < 3) g.push({ t: `${T('Próximo ataque en ', 'Next attack in ', 'Próximo ataque em ')}${fmtH(Math.max(0, s.next - state.time))}`, info: 1 }); }
+      if (s.lost) g.push({ t: `${T('¡Recupera el Cercado Alto! Quedan ', 'Win back Cercado Alto! Time left: ', 'Retome Cercado Alto! Restam ')}${fmtH(Math.max(0, ease(30) - state.time + s.lost))}`, bad: 1, go: campId('cerca') }); else if (s.a != null) g.push({ t: T('Los centauros están atacando', 'The centaurs are attacking', 'Os centauros estão atacando'), bad: 1, go: campId('cerca') }); else if (s.w < 3) g.push({ t: `${T('Próximo ataque en ', 'Next attack in ', 'Próximo ataque em ')}${fmtH(Math.max(0, s.next - state.time))}`, info: 1 }); }
     if (c.m === 3) { g.push({ t: s.rob != null ? `${T('Derrota a los ladrones, acampados en ', 'Defeat the thieves, camped in ', 'Derrote os ladrões, acampados em ')}${P(s.at).name}` : T('Derrota a los ladrones', 'Defeat the thieves', 'Derrote os ladrões'), ok: s.rob == null, go: s.at }, { t: `${T('Reúne pruebas en Valcorona', 'Gather evidence in Valcorona', 'Reúna provas em Valcorona')}: ${Math.min(3, evN(s))}/3`, ok: evN(s) >= 3 }, { t: T('Entra al despacho del regente', 'Enter the regent\'s study', 'Entre no gabinete do regente'), ok: !!s.letters }); }
     if (c.m === 4) { g.push({ t: T('Recupera Valcorona antes que el fuego', 'Retake Valcorona before the fire does its work', 'Retome Valcorona antes do fogo'), ok: 0, go: campId('aldric') }, { t: `${T('Cartas a salvo', 'Letters safe', 'Cartas a salvo')}: ${s.left}/6 · ${s.left === 6 ? T('el fuego llega en ', 'the fire reaches them in ', 'o fogo chega em ') : T('la próxima arde en ', 'the next one burns in ', 'a próxima arde em ')}${fmtH(Math.max(0, s.burn - state.time))}`, bad: s.burn - state.time < 24 || s.left < 6, info: 1 }); if (s.post && !s.posted) g.push({ t: `${T('Edda abre el portillo en ', 'Edda opens the postern in ', 'Edda abre a poterna em ')}${fmtH(Math.max(0, s.post - state.time))}`, info: 1 }); }
   }
@@ -697,7 +701,7 @@
 
   // lo que usan los archivos de las otras campañas
   const face = k => { const w = CAST()[k]; return w ? art('ret-' + (w.img || k), 'cppic') || (w.p && PORTRAIT[w.p] ? `<img class="cppic" src="${PORTRAIT[w.p]}" alt="" draggable="false">` : '') : ''; };
-  const K = { AG, T, C, S, pv, mine, cityN, sc, link, zoneOf, own, army, blank, wildMen, scene, clueScene, learn, box, close, fail, win, focus, forceRel, home, capTroops, addRes, startMission, hud, pvId: k => campId(k), art, face,
+  const K = { AG, ease, calm, T, C, S, pv, mine, cityN, sc, link, zoneOf, own, army, blank, wildMen, scene, clueScene, learn, box, close, fail, win, focus, forceRel, home, capTroops, addRes, startMission, hud, pvId: k => campId(k), art, face,
     toastBad: t => { toast(t, 'bad'); addLog(t, 'bad', state.player); }, toastGood: t => toast(t, 'good'),
     redraw: () => { tintDirty = true; if (typeof BASE !== 'undefined') BASE.dirty = true; state.dirty = true; needFrame = true; } };
   function add(mk) { const d = mk(K); DEF[d.id] = d; for (const a of d.art || []) HAVE.add(a); Object.assign(ALIAS, d.alias || {}); if (d.css) css.textContent += d.css; }
