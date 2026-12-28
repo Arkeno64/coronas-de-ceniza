@@ -2,7 +2,7 @@
 // por separado, con su altura) y las compone en WebGL2 con sombras entre ellas, agua, campos irregulares y gente que camina.
 // Lo usa ciudad.js para los reinos que ya tienen piezas (REINOS). Medidas en metros: a = derecha, b = hacia el fondo, z = arriba; en pantalla y = b*SE + z*CE.
 window.CIUDAD3 = (() => {
-  const V = 'v3', REINOS = { saltmar: { dar: 1, verde: ['cipres', 'olivo', 'olivo', 'frondoso', 'frondoso'] }, aldric: {} }, // dar: el palacio tiene dársena, canal y faro
+  const V = 'v4', REINOS = { saltmar: { dar: 1, verde: ['cipres', 'olivo', 'olivo', 'frondoso', 'frondoso'] }, aldric: {}, eldwen: { verde: ['frondoso', 'frondoso', 'pino'] }, khardun: { verde: ['pino'], nieve: 0.5, pinar: 1 }, umbral: { ceniza: 1 }, varn: {}, thalyr: { verde: ['pino', 'frondoso', 'frondoso'] }, durnhal: { verde: ['pino', 'pino', 'frondoso'], pinar: 1 }, myrr: { verde: ['cipres', 'olivo', 'olivo', 'frondoso'] } }, // dar: el palacio tiene dársena, canal y faro
     DIR = 'img/ciudad3/', K = 2.8, SE = Math.sin(38.3 * Math.PI / 180), CE = Math.cos(38.3 * Math.PI / 180), SOL = [-1, 0.28, 0.74], LX = SOL[0] / SOL[2], LY = SOL[1] / SOL[2], HN = Math.hypot(1, 0.28), HX = -1 / HN, HY = 0.28 / HN, H2 = Math.SQRT1_2, TAU = Math.PI * 2, AGUA = -1.5;
   const TS = 512 / 22, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
   const aM = (a, b) => [(a - b) * H2, (a + b) * H2], aP = (x, y) => [(x + y) * H2, (y - x) * H2]; // pantalla <-> ejes de los edificios
@@ -12,7 +12,7 @@ window.CIUDAD3 = (() => {
   // ---------- sombreadores ----------
   const COMUN = `#version 300 es
 precision highp float;precision highp int;precision highp sampler2DArray;
-uniform sampler2D Sm;uniform vec4 sR;uniform float t,noche;
+uniform sampler2D Sm;uniform vec4 sR;uniform float t,noche;uniform vec2 clima; // clima: nieve y ceniza, de 0 a 1
 const float SE=${SE.toFixed(6)},CE=${CE.toFixed(6)};const vec2 L=vec2(${LX.toFixed(6)},${LY.toFixed(6)});
 float h2(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*13.7);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
@@ -47,6 +47,9 @@ float pl=smoothstep(3.2,0.,ori+(n2-.5)*2.)*(1.-mu);k=mix(k,te(p,5.),pl);k*=mix(1
 float bo=c.g*8.;if(bo>.02){float id=texture(M3,u).r*255.;if(id>.5&&id<30.){vec3 cu=id>19.5?te2(p,1.,n0):te(p,id-1.);float bb=bo+(n2-.5)*1.1;k=mix(k,ti,smoothstep(0.,.35,bb)*.8*smoothstep(.02,.45,bo));k=mix(k,cu*(.93+.14*n1),smoothstep(.55,1.0,bb));}}
 k=mix(k,te(p,3.),smoothstep(.52,.70,a.a+(n2-.5)*.45));
 k=mix(k,te(p,4.),smoothstep(.45,.55,c.b));float bq=smoothstep(.95,.85,wa)*step(0.,wa)*mu;k=mix(k,te(p*1.3,4.)*1.12,bq);
+float pisado=max(smoothstep(.12,.5,d+(n2-.5)*.35),max(smoothstep(.45,.55,c.b),bq));
+if(clima.y>0.){float l=dot(k,vec3(.3,.59,.11));vec3 ce=mix(vec3(l)*vec3(.92,.86,.86),vec3(.27,.25,.26)*(.75+.5*n2),.45)*(.72+.35*n1);ce=mix(ce,ce*vec3(1.5,1.05,.85),smoothstep(.62,.8,fbm(p*.4+31.))*.35);k=mix(k,ce,clima.y*mix(.92,.55,pisado));}
+if(clima.x>0.){float cu=clima.x*1.5-.42+(n1-.5)*1.1+(n0-.5)*.9+(n3-.5)*.22;cu=smoothstep(.30,.52,cu)*mix(1.,.16,pisado)*(1.-pl*.7);float re=fbm(p*.55+vec2(.35,-.3))-fbm(p*.55);k=mix(k,vec3(.80,.85,.93)*(.93+.12*n2+re*1.1),cu*.94);}
 k*=mix(1.,.66,smoothstep(.35,1.,c.a));k*=.95+.1*n0;s=sombra(p,0.,.12);}
 k=mix(k,k*vec3(.46,.52,.66),s);o=vec4(k,1.);x=vec4((z+2.)/62.,0.,0.,1.);gl_FragDepth=fondo(q.y,z);}`;
   const VS_PIEZA = `#version 300 es
@@ -56,6 +59,7 @@ uniform sampler2D A0,D0,A1,D1;uniform float marca;in vec2 w;in vec2 u;flat in ve
 vec3 dat(sampler2D D,vec2 u){vec2 S=vec2(textureSize(D,0)),q=u*S-.5,f=fract(q);ivec2 i=ivec2(floor(q));vec3 a=texelFetch(D,i,0).rgb,b=texelFetch(D,i+ivec2(1,0),0).rgb,c=texelFetch(D,i+ivec2(0,1),0).rgb,d=texelFetch(D,i+ivec2(1,1),0).rgb,n=f.x<.5?(f.y<.5?a:c):(f.y<.5?b:d);float m=max(max(abs(a.r-n.r),abs(b.r-n.r)),max(abs(c.r-n.r),abs(d.r-n.r)));return m<.08?mix(mix(a,b,f.x),mix(c,d,f.x),f.y):n;}
 void main(){vec4 c;vec3 d;if(ex.x<.5){c=texture(A0,u,-.35);d=dat(D0,u);}else{c=texture(A1,u,-.35);d=dat(D1,u);}if(c.a<(ex.w>1.5e6?.5:.05))discard;if(ex.w>1.5e6)c/=c.a; // los tramos de muralla se tocan: sin borde blando entre ellos
 float z=mix(zr.x,zr.y,d.r),b=(w.y-z*CE)/SE;float s=sombra(vec2(w.x,b),z,zr.z);vec3 k=c.rgb*mix(vec3(1.),min(1.,d.g*1.25)*vec3(.95,1.,1.10),s);
+float vd=smoothstep(.0,.05,c.g-max(c.r*.97,c.b)-.012*c.a)*max(clima.x,clima.y);if(vd>0.){float lu=dot(k,vec3(.3,.59,.11));k=clima.x>=clima.y?mix(k,vec3(.84,.89,.97)*(.45+1.1*lu)*c.a,vd*smoothstep(.24,.50,lu+(ns(w*2.3)-.5)*.16)*.85):mix(k,lu*vec3(.80,.66,.60),vd*.88);}
 k*=ex.y;if(abs(ex.z-marca)<.4)k=k*1.12+c.a*vec3(.03,.025,.01);o=vec4(k,c.a);x=vec4((z+2.)/62.,0.,d.b,1.)*c.a;if(ex.w<9e5){b=ex.w;z=(w.y-b*SE)/CE;}gl_FragDepth=fondo(b+zr.w,z)-.00022;}`; // matas y piedras: planas para el orden, así no se cortan entre sí
   const VS_COSA = `#version 300 es
 in vec3 p;in vec2 q;in vec4 r;uniform vec4 cam;out vec3 w;out vec2 u;out vec4 cr;void main(){w=p;u=q;cr=r;gl_Position=vec4((vec2(p.x,p.y*SE_+p.z*CE_)-cam.xy)*cam.zw,0.,1.);}`.replace('SE_', SE.toFixed(6)).replace('CE_', CE.toFixed(6));
@@ -96,7 +100,7 @@ vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06
     if (!gl || gl.getParameter(gl.MAX_TEXTURE_SIZE) < 4096) { malo = true; gl = null; return false; }
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; P = {}; F = null; ARTE = {}; api.perdido = true; });
     const prog = (n, vs, fs, at, un) => { const p = gl.createProgram(); for (const [k, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(k); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(n + ' ' + gl.getShaderInfoLog(o)); gl.attachShader(p, o); } at.forEach((a, i) => gl.bindAttribLocation(p, i, a)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(n + ' ' + gl.getProgramInfoLog(p)); const u = {}; for (const q of un) u[q] = gl.getUniformLocation(p, q); P[n] = { p, u }; };
-    const c = ['Sm', 'sR', 't', 'noche', 'cam'];
+    const c = ['Sm', 'sR', 't', 'noche', 'cam', 'clima'];
     try { prog('sombra', VS_SOMBRA, FS_SOMBRA2, ['p', 'q', 'r'], ['Z', 'sR']); prog('suelo', VS_SUELO, FS_SUELO, ['p'], [...c, 'M1', 'M2', 'M3', 'T', 'gR']); prog('pieza', VS_PIEZA, FS_PIEZA, ['p', 'q', 'r', 'e'], [...c, 'A0', 'D0', 'A1', 'D1', 'marca']); prog('cosa', VS_COSA, FS_COSA, ['p', 'q', 'r'], [...c, 'G', 'B', 'V']); prog('final', VS_SUELO, FS_FINAL, ['p'], [...c, 'E', 'X', 'res']); }
     catch (e) { console.error(e); malo = true; gl = null; return false; }
     const b = gl.createBuffer(), v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); P.tri = v; return true;
@@ -129,7 +133,7 @@ vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06
   async function armar(p, r, C) { // r = plano del mapa (citySprite); C = { rnd, seguir, wet }
     if (!motor()) return null; const A = await arte(C.arte); if (!C.seguir()) return null;
     const J = A.J, rnd = C.rnd, U = (a, b) => a + rnd() * (b - a), elige = a => a[Math.floor(rnd() * a.length)], cap = !!p.capital, dar = cap && !!REINOS[C.arte].dar, B = p.b, m2 = q => [q[0] * K, -q[1] * K], R0 = r.R;
-    const s = { m3: 1, p, r, R: R0, SX: R0 * 1.9, SY: R0 * 1.18, OY: -R0 * 0.06, aire: r.far ? 1.32 : 1.05, px: 50, items: [], A, fijo: [], movil: [], mastil: [], humo: [], gente: [], pasto: [], rutas: [] };
+    const s = { m3: 1, clima: [p.terrain === 'nieve' ? 1 : REINOS[C.arte].nieve || 0, p.terrain === 'ceniza' ? 1 : REINOS[C.arte].ceniza || 0], p, r, R: R0, SX: R0 * 1.9, SY: R0 * 1.18, OY: -R0 * 0.06, aire: r.far ? 1.32 : 1.05, px: 50, items: [], A, fijo: [], movil: [], mastil: [], humo: [], gente: [], pasto: [], rutas: [] };
     const muro = r.outline.map(m2), puertas = r.gatePts.map(m2).filter((q, i, L) => !L.some((o, j) => j < i && Math.hypot(o[0] - q[0], o[1] - q[1]) < 26)), Rm = muro.reduce((q, v) => q + Math.hypot(...v), 0) / muro.length, kp = clamp(Rm / 112, 0.55, 1), PAL = dar ? [0, 12.5 * kp] : [0, 0];
     // rejilla
     const d = 0.5, ga = s.SX * K + 14, gb0 = -(s.SY - s.OY + 2) * K / SE * 1.0 - 10, gb1 = (s.SY - s.OY + 4) * K / SE + 10; s.g0 = [-ga, gb0]; const w = Math.ceil(2 * ga / d), h = Math.ceil((gb1 - gb0) / d), N = w * h, X = a => (a + ga) / d, Y = b => (b - gb0) / d; s.gw = w * d; s.gh = h * d;
@@ -216,7 +220,7 @@ vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06
     // --- verde
     const V1 = A.k, ar = []; const planta = (a, b, L, sep, k = 1, m = 1.4) => { if (Math.abs(a) > ga || b < gb0 || b > gb1 || lee(dw, a, b) < m + 0.8 || lee(dp, a, b) < 1.6 || lee(dk, a, b) < 5 || lee(dc, a, b) < 2.8 || Math.abs(lee(dm, a, b)) < 6 || cultivo(a, b) || lee(ds, a, b) < 3 || corr.some(c => Math.hypot(c.a - a, c.b - b) < 11) || ar.some(q => (q[0] - a) ** 2 + (q[1] - b) ** 2 < sep * sep)) return false; ar.push([a, b]); pon(elige(L)[0], a, b, { k: k * U(0.8, 1.15), sesgo: 2.2, tono: U(0.9, 1.08), verde: 8 }); return true; };
     for (let i = 0; i < 1500; i++) { const a = U(-Rm, Rm) * 1.1, b = U(-Rm, Rm) * 1.1; if (lee(dm, a, b) < -7) planta(a, b, V1[elige(REINOS[C.arte].verde || ['frondoso', 'frondoso', 'frondoso', 'pino'])], 5.4, 0.72); }
-    { const bq = p.terrain === 'bosque' ? 2 : 1; for (let i = 0; i < 46 * bq; i++) { const a0 = U(-ga, ga), b0 = U(gb0, gb1); if (lee(dm, a0, b0) < 14) continue; const n = 2 + Math.floor(rnd() * 11), L = rnd() < 0.3 ? V1.pino : V1.frondoso, e = 5 + n; for (let j = 0; j < n; j++) planta(a0 + U(-e, e), b0 + U(-e, e), rnd() < 0.8 ? L : V1.frondoso, 4.4); } }
+    { const bq = p.terrain === 'bosque' ? 2 : 1; for (let i = 0; i < 46 * bq; i++) { const a0 = U(-ga, ga), b0 = U(gb0, gb1); if (lee(dm, a0, b0) < 14) continue; const n = 2 + Math.floor(rnd() * 11), L = rnd() < (REINOS[C.arte].pinar ? 0.85 : 0.3) ? V1.pino : V1.frondoso, e = 5 + n; for (let j = 0; j < n; j++) planta(a0 + U(-e, e), b0 + U(-e, e), rnd() < 0.8 ? L : REINOS[C.arte].pinar ? V1.pino : V1.frondoso, 4.4); } }
     for (let j = 0; j < h; j += 3) for (let i = 0; i < w; i += 3) { const k = j * w + i, a = (i + rnd() * 3) * d - ga, b = (j + rnd() * 3) * d + gb0; if (idm[k] && dcf[k] < 1.1 && rnd() < 0.5 && Math.sin(a * 0.1) + Math.cos(b * 0.12) > -0.5) pon(elige(rnd() < 0.78 ? V1.arbusto : V1.roca)[0], a, b, { k: U(0.7, 1.3), plano: 1, verde: 5 }); }
     { const ol = []; for (let i = 0; i < 16000; i++) { const a = U(-ga, ga), b = U(gb0, gb1), c = cultivo(a, b); if (c === 20) { if (lee(dcf, a, b) > 2.4 && ol.every(q => Math.hypot(q[0] - a, q[1] - b) > 5.4)) { ol.push([a, b]); pon(elige(V1.olivo)[0], a, b, { k: U(0.8, 1.1), sesgo: 1.6, verde: 7 }); } } else if (c === 10 && rnd() < 0.02 && lee(dcf, a, b) > 3) pon(V1.parva[0][0], a, b, { k: U(0.7, 1) }); } }
     for (let i = 0; i < 920; i++) { const a = U(-ga, ga), b = U(gb0, gb1); if (cultivo(a, b) || lee(dw, a, b) < 1.6 || lee(dc, a, b) < 3 || lee(dk, a, b) < 4 || lee(dp, a, b) < 1.4 || lee(ds, a, b) < 2 || Math.abs(lee(dm, a, b)) < 3.4) continue; pon(elige(rnd() < 0.78 ? V1.arbusto : V1.roca)[0], a, b, { k: U(0.55, 1.05), plano: 1, verde: 5 }); }
@@ -339,7 +343,7 @@ vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06
   const cosa = (p, u, m, c1 = 0, c2 = 0, c3 = 0) => { if (nc > BC.length - 60) return; for (const i of [0, 1, 2, 0, 2, 3]) { BC[nc++] = p[i][0]; BC[nc++] = p[i][1]; BC[nc++] = p[i][2]; BC[nc++] = u[i][0]; BC[nc++] = u[i][1]; BC[nc++] = m; BC[nc++] = c1; BC[nc++] = c2; BC[nc++] = c3; } };
   function dibujar(s, c, T, noche, marca, w, h) { // c: {x, y, z} de ciudad.js en unidades del mapa; w,h en píxeles; z en píxeles por unidad
     if (!gl) return false; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } blanco(w, h); const ppm = c.z / K, cam = [c.x * K, -c.y * K, 2 * ppm / w, 2 * ppm / h], com = { Sm: s.Sm }, A = s.A, an = w / ppm / 2, al = h / ppm / 2, ve = (a, y, m) => Math.abs(a - cam[0]) < an + m && Math.abs(y - cam[1]) < al + m;
-    const usa = (o, t) => { gl.useProgram(o.p); pone(o, Object.assign({}, com, t)); if (o.u.sR) gl.uniform4fv(o.u.sR, s.sR); if (o.u.t) gl.uniform1f(o.u.t, T); if (o.u.noche) gl.uniform1f(o.u.noche, noche); if (o.u.cam) gl.uniform4fv(o.u.cam, cam); };
+    const usa = (o, t) => { gl.useProgram(o.p); pone(o, Object.assign({}, com, t)); if (o.u.sR) gl.uniform4fv(o.u.sR, s.sR); if (o.u.t) gl.uniform1f(o.u.t, T); if (o.u.noche) gl.uniform1f(o.u.noche, noche); if (o.u.clima) gl.uniform2f(o.u.clima, ...s.clima); if (o.u.cam) gl.uniform4fv(o.u.cam, cam); };
     gl.bindFramebuffer(gl.FRAMEBUFFER, F.f); gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT);
     usa(P.suelo, { M1: s.M1, M2: s.M2, M3: s.M3, T: A.T }); gl.uniform4fv(P.suelo.u.gR, s.sR); gl.bindVertexArray(P.tri); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); usa(P.pieza, { A0: A.L[0], D0: A.D[0], A1: A.L[1] || A.L[0], D1: A.D[1] || A.D[0] }); gl.uniform1f(P.pieza.u.marca, marca || -9); gl.bindVertexArray(s.vf.v); gl.drawArrays(gl.TRIANGLES, 0, s.nf);
