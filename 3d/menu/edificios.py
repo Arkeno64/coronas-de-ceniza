@@ -3,6 +3,7 @@ from base import *
 MT = {}
 def materiales(raza):
     MT.clear(); n = raza == 'enanos'; NIEVE[0] = n; m = material
+    MT['estandarte'] = material_tela('estandarte', __file__.rsplit('/', 1)[0] + '/telas/estandarte_%s.jpg' % raza)
     MT.update(
         mortero=m('mortero', ['#6d6253'], bump=.3), madera=m('madera', ['#3a281a', '#4b3422', '#5a4029', '#443020'], esc=9, bump=.4, suciedad=.25),
         tabla=m('tabla', ['#6b4c30', '#7d5b3a', '#8a6a45', '#5f4329'], esc=9, bump=.4, suciedad=.25), tablav=m('tablav', ['#80766a', '#6e6457', '#92877a'], esc=9, bump=.4),
@@ -95,6 +96,15 @@ class Ed(Malla):
         s.pol([o + V3((0, 0, h)), o + U * w + V3((0, 0, h)), o + U * w / 2 + V3((0, 0, h + r * .92))], [(0, 1, 2)], MT['pared'])
     def banderin(s, x, y, z, h=2.6, mat='madera', esc=1):
         s.palo((x, y, z), (x, y, z + h), .06, .035, MT[mat]); s.torno([(.02, z + h), (.09, z + h + .08), (.02, z + h + .18)], MT['oro'], 8, (x, y)); s.mastil.append(tuple(s.M @ V3((x, y, z + h))) + (esc,))
+    def estandarte(s, c, U, N, w=1.15, h=3.1):      # paño colgado de una vara, con pliegues y cola de golondrina; c = centro de la vara
+        c = V3(c); U = V3(U); N = V3(N); Zz = V3((0, 0, 1)); f = s.R.random() * 6; I, J = 14, 18; P = []; T = []
+        s.viga(c - U * (w * .5 + .16) + N * .12, c + U * (w * .5 + .16) + N * .12, .09, MT['madera'])
+        for q in (-1, 1): s.caja(c + U * q * (w * .5 + .18) + N * .12, U * .07, N * .07, Zz * .07, MT['oro']); s.viga(c + U * q * w * .4 - N * .05, c + U * q * w * .4 + N * .12, .06, MT['hierro'])
+        for j in range(J + 1):
+            for i in range(I + 1):
+                u = i / I; v = j / J * (1 - .177 * (1 - abs(2 * u - 1))); on = math.sin(u * 13 + f + v * 1.4) * (.35 + .65 * v) + .4 * math.sin(u * 5 - v * 4 + f)
+                P.append(c + U * (u - .5) * w * (1 - .05 * math.sin(v * 3.1)) + N * (.17 + .055 * on) - Zz * v * h); T.append((u, 1 - v))
+        s.pol(P, [(j * (I + 1) + i, (j + 1) * (I + 1) + i, (j + 1) * (I + 1) + i + 1, j * (I + 1) + i + 1) for j in range(J) for i in range(I)], MT['estandarte'], True, T)
     # ---- props
     def barril(s, x, y, r=.32, h=.85, z=0):
         s.torno([(r * .85, z), (r, z + h * .3), (r * 1.03, z + h * .5), (r, z + h * .7), (r * .85, z + h)], MT['tabla'], 12, (x, y))
@@ -233,7 +243,7 @@ def casa_h(seed, w=7, d=6, alto=True, techo='teja', frente='alero', torreta=Fals
 def torre_h(seed, r=2.6, h=13):
     s = Ed(seed); s.cubo(-r + .1, r - .1, -r + .1, r - .1, 0, h, MT['mortero']); D = [((-r, -r, 0), (1, 0, 0), (0, -1, 0)), ((r, -r, 0), (0, 1, 0), (1, 0, 0)), ((r, r, 0), (-1, 0, 0), (0, 1, 0)), ((-r, r, 0), (0, -1, 0), (-1, 0, 0))]
     for i, (o, U, N) in enumerate(D):
-        s.bloques(o, U, N, 2 * r, 0, 1.2, MT['piedra'], .8, .4, .3); H = [(r - .35, r + .35, z, z + 1.2) for z in ((4.2, 7.6) if h > 11 else (3.6,))] if i < 2 else []
+        s.bloques(o, U, N, 2 * r, 0, 1.2, MT['piedra'], .8, .4, .3); H = [(r - .35, r + .35, z, z + 1.2) for z in ((3.4, 6.6) if h > 11 else (3.2,))] if i < 2 else []
         if i == 0: H.append((r - .7, r + .7, 0, 2.7))
         s.bloques(o, U, N, 2 * r, 0, h, MT['piedra'], .62, .34, .08, H)
         for x in H: s.puerta(o, U, N, r, 1.2, 2.2, True, 0, 3) if x[2] == 0 else s.ventana(o, U, N, r, x[2], .55, 1.0, arco=True, luz=True)
@@ -242,7 +252,7 @@ def torre_h(seed, r=2.6, h=13):
         o2 = o + N * .5 - U * .5; l = 2 * r + 1; s.caja(o2 + U * l / 2 + V3((0, 0, h + .55)) - N * .22, U * l / 2, N * .16, V3((0, 0, .55)), MT['mortero']); s.bloques(o2, U, N, l, h, h + 1.1, MT['piedra'], .5, .28, .06); s.bloques(o2 + U * l - N * .44, -U, -N, l, h, h + 1.1, MT['piedra'], .5, .28, .05)
         n = 5
         for k in range(n): s.caja(o2 + U * (l * (k + .5) / n) - N * .22 + V3((0, 0, h + 1.5 + i % 2 * .015)), U * l / n * .3, N * (.28 + i % 2 * .01), V3((0, 0, .42)), MT['piedra'])
-        if i < 2: s.pol([o + U * (r - .5) + N * .16 + V3((0, 0, h - 1)), o + U * (r + .5) + N * .16 + V3((0, 0, h - 1)), o + U * (r + .5) + N * .16 + V3((0, 0, h - 3.4)), o + U * r + N * .16 + V3((0, 0, h - 4)), o + U * (r - .5) + N * .16 + V3((0, 0, h - 3.4))], [(0, 1, 2, 3, 4)], MT['tela'])
+        if i < 2: s.estandarte(o + U * r + N * .06 + V3((0, 0, h - 1)), U, N, 1.55, 3.9)
     s.cubo(-r - .3, r + .3, -r - .3, r + .3, h - .1, h + .05, MT['tabla']); s.banderin(r * .5, r * .5, h, 5, esc=1.4); s.cajon(-1, -.6, .7, h); s.barril(.6, -1.2, z=h); return s
 def iglesia_h(seed):
     s = Ed(seed); w, d, h = 9, 16, 6.5; X = w / 2; Y = d / 2; s.cubo(-X + .1, X - .1, -Y + .1, Y - .1, 0, h, MT['mortero']); rh = 6.2
