@@ -272,12 +272,12 @@
             float wph = uWind * 0.7 + instanceMatrix[3].x * 0.9 + instanceMatrix[3].z * 0.6; float wk = max(0., position.y - 0.3) * 0.012;
             transformed.x += sin(wph) * wk; transformed.z += cos(wph * 0.8) * wk * 0.6;
           #endif`); }; mt.customProgramCacheKey = () => 'wind' + mt.name; }
-      if (STONE[mt.name]) stoneFx(mt, true);
+      if (STONE[mt.name]) stoneFx(mt, true); else if (PLASTER.test(mt.name || '')) stoneFx(mt, true, true);
       mt.needsUpdate = true; parts.push([g, mt]); });
     const geo = BGU.mergeBufferGeometries(parts.map(p => p[0].index ? p[0].toNonIndexed() : p[0]), true); return { geo, mats: parts.map(p => p[1]) }; }
   // piedra con relieve (referencia Castle Siege, 2026-12-28): manchas de tono por bloque y por zona, piedra algo más cálida y menos blanca, normal más marcada y, en las piezas del kit (base en y = 0), suciedad y humedad al pie del muro
-  const STONE = { Sillar: 1, SillarOscuro: 1, MuroGris: 1, Mamposteria: 1, Muro: 1, Marmol: 1, Revoque: 1, Ladrillo: 1 };
-  function stoneFx(mt, grime) { if (!mt || mt.userData.stone) return; mt.userData.stone = 1; if (mt.normalMap) mt.normalScale.set(1.6, 1.6);
+  const STONE = { Sillar: 1, SillarOscuro: 1, MuroGris: 1, Mamposteria: 1, Muro: 1, Marmol: 1, Ladrillo: 1 }, PLASTER = /^(Revoque|Superficie|Metal y molduras)/;   // revoque y los edificios de Codex (colores en los vértices, sin textura): manchas, grano y suciedad, sin sillares
+  function stoneFx(mt, grime, plaster) { if (!mt || mt.userData.stone) return; mt.userData.stone = 1; if (mt.normalMap) mt.normalScale.set(1.6, 1.6);
     const prev = mt.onBeforeCompile, key0 = mt.customProgramCacheKey();
     mt.onBeforeCompile = function (sh, r) { prev.call(this, sh, r);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSW; varying float vSL; varying vec3 vSN;').replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -296,13 +296,19 @@
         float sN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); float n = dot(i, vec3(1., 57., 113.));
           return mix(mix(mix(sH(n), sH(n + 1.), f.x), mix(sH(n + 57.), sH(n + 58.), f.x), f.y), mix(mix(sH(n + 113.), sH(n + 114.), f.x), mix(sH(n + 170.), sH(n + 171.), f.x), f.y), f.z); }`).replace('#include <map_fragment>', `#include <map_fragment>
         { float st = sN(vSW * 2.3) * 0.55 + sN(vSW * 9.) * 0.45; diffuseColor.rgb *= mix(vec3(0.8, 0.79, 0.77), vec3(1.05, 1.01, 0.94), st);
-          if (abs(vSN.y) < 0.7) { const float BH = 0.075, BL = 0.15; float u = abs(vSN.x) > abs(vSN.z) ? vSW.z : vSW.x, fy = vSW.y / BH, row = floor(fy), bu = (u + mod(row, 2.) * BL * 0.5) / BL, bi = floor(bu);   // hiladas de sillares grandes: juntas hundidas, borde de arriba con luz y el de abajo en sombra (relieve falso que se lee de lejos)
+          ${plaster ? `{ float sn2 = sN(vSW * 6. + 19.), gr = sN(vSW * 38.), st2 = sN(vSW * 3.1 + 7.) * 0.6 + sN(vSW * 11.) * 0.4;   // revoque gastado: grano, manchas de humedad y desconchados
+            diffuseColor.rgb *= (0.86 + 0.18 * gr) * mix(vec3(0.7, 0.66, 0.6), vec3(1.02, 1., 0.97), smoothstep(0.2, 0.75, st2));
+            float sat = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+            if (sat > 0.25 && vSN.y > 0.15) { float tr = fract(vSW.y / 0.035), tu = fract((vSW.x + vSW.z) / 0.05 + floor(vSW.y / 0.035) * 0.5);   // cúpulas y techos de color: tejas vidriadas en hileras
+              diffuseColor.rgb *= (0.78 + 0.3 * sH(floor(vSW.y / 0.035) * 3.7 + floor((vSW.x + vSW.z) / 0.05 + floor(vSW.y / 0.035) * 0.5) * 9.1)) * (1. - 0.45 * (1. - smoothstep(0.0, 0.14, min(tr, 1. - tr)))) * (1. - 0.25 * (1. - smoothstep(0., 0.1, min(tu, 1. - tu)))); }
+            else if (sn2 > 0.62) diffuseColor.rgb *= 0.78; }` : ''}
+          if (${plaster ? 'false' : 'true'} && abs(vSN.y) < 0.7) { const float BH = 0.075, BL = 0.15; float u = abs(vSN.x) > abs(vSN.z) ? vSW.z : vSW.x, fy = vSW.y / BH, row = floor(fy), bu = (u + mod(row, 2.) * BL * 0.5) / BL, bi = floor(bu);   // hiladas de sillares grandes: juntas hundidas, borde de arriba con luz y el de abajo en sombra (relieve falso que se lee de lejos)
             float vy = fract(fy), jv = min(vy, 1. - vy), jh = min(fract(bu), 1. - fract(bu)) * BL / BH, e = min(jv, jh), j = 1. - smoothstep(0.04, 0.12, e), rnd = sH(row * 7.1 + bi * 13.7);
             float bev = smoothstep(0.7, 0.92, vy) * 0.16 - smoothstep(0.3, 0.08, vy) * 0.2;
             diffuseColor.rgb *= (${mt.map ? '0.82 + 0.28' : '0.74 + 0.38'} * rnd) * (1. + bev) * (1. - ${mt.map ? '0.5' : '0.62'} * j); diffuseColor.rgb *= mix(vec3(1.), vec3(1.06, 0.98, 0.86), rnd * 0.6); }
           float mx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)); diffuseColor.rgb *= mix(1., 0.8, smoothstep(0.55, 0.95, mx)) * vec3(1.03, 0.98, 0.9);   // el blanco liso pasa a piedra clara
           ${grime ? 'float gb = 1. - smoothstep(0.02, 0.55, vSL); diffuseColor.rgb *= mix(vec3(1.), vec3(0.6, 0.58, 0.5), gb * (0.65 + 0.35 * st));' : ''} }`); };
-    mt.customProgramCacheKey = () => key0 + '|piedra' + (grime ? 'g' : ''); mt.needsUpdate = true; }
+    mt.customProgramCacheKey = () => key0 + '|piedra' + (grime ? 'g' : '') + (plaster ? 'p' : ''); mt.needsUpdate = true; }
   const TNC = {}; function texN(k) { if (!window.TEXBN || !TEXBN[k]) return null; if (!TNC[k]) { const t = new THREE.TextureLoader().load(TEXBN[k]); t.wrapS = t.wrapT = THREE.RepeatWrapping; TNC[k] = t; } return TNC[k]; }
   function loadAssets(done) {
     if (!window.ASSET_GLB) return done();
@@ -1421,7 +1427,7 @@
     const gold = day ? Math.exp(-d * d * 5) : 0; sun.intensity = day ? 1.15 + 1.1 * Math.min(1, a * 2.2) : 0.75 + 0.6 * Math.min(1, a * 1.8);
     if (day) sun.color.setRGB(1, 0.94 - gold * 0.16 - warm * 0.12, 0.84 - gold * 0.3 - warm * 0.2); else sun.color.setRGB(0.78, 0.85, 1);
     hemi.intensity = day ? 0.72 : 0.62; if (day) { hemi.color.setRGB(0.6 + gold * 0.16, 0.7 + gold * 0.06, 0.88 - gold * 0.1); hemi.groundColor.setRGB(0.42 + gold * 0.08, 0.33 + gold * 0.03, 0.22); } else { hemi.color.setHex(0xcfdcea); hemi.groundColor.setHex(0x4a3e2c); }
-    if (scene && scene.fog) scene.fog.color.setRGB(0.6 + gold * 0.2, 0.68 + gold * 0.06, 0.8 - gold * 0.14);
+    if (scene && scene.fog) scene.fog.color.setRGB(0.36 + gold * 0.16, 0.42 + gold * 0.06, 0.52 - gold * 0.1);   // bruma azul oscura: lo lejano se funde con el cielo negro en vez de quedar gris
     waterMat.uniforms.sunDir.value.copy(sunDir); const u = sky.material.uniforms; u.sunDir.value.copy(SUN_TRUE); u.sunVis.value = Math.max(0, Math.min(1, (d + 0.06) * 14)); u.warm.value = Math.exp(-d * d * 60); }   /* el disco usa la dirección real del sol: sale y se pone por el horizonte en vez de apagarse */
   function camUpdate() { lastIn = performance.now(); view.pitch = Math.max(0.2, Math.min(1.45, view.pitch)); view.dist = Math.max(8, Math.min(230 * KW(), view.dist)); if (view.dist >= 150 * KW()) view.tx = ((view.tx + WW / 2) % WW + WW) % WW - WW / 2;
     const cx = view.tx + Math.sin(view.yaw) * Math.cos(view.pitch) * view.dist, cz = view.tz + Math.cos(view.yaw) * Math.cos(view.pitch) * view.dist, cy = Math.sin(view.pitch) * view.dist;
@@ -1443,7 +1449,7 @@
       bodies.star.position.copy(cam.position).addScaledVector(toC.add(up.multiplyScalar(0.32)).add(rt.multiplyScalar(0.42)).normalize(), 1350);   // detrás del globo, asomando por un costado
       bodies.star.material.uniforms.vis.value = Math.max(0, Math.min(1, -SUNV.d * 5 + 0.2)) * (0.35 + 0.65 * gw); }
     if (cam) { const nr = Math.max(0.3, view.dist * 0.06); if (Math.abs(cam.near - nr) > 0.01) { cam.near = nr; cam.updateProjectionMatrix(); } }
-    if (scene && scene.fog) { scene.fog.near = view.dist * 0.5 + gw * 600; scene.fog.far = view.dist * 2.8 + 70 + gw * 2000; }
+    if (scene && scene.fog) { scene.fog.near = view.dist * 0.8 + gw * 600; scene.fog.far = view.dist * 3.6 + 110 + gw * 2000; }
     if (sun) { // la sombra sigue a la cámara: más nítida de cerca
       sun.target.position.set(view.tx, 0, view.tz); sun.target.updateMatrixWorld(); const r = Math.max(7, Math.min(180, view.dist * 1.9)), sc = sun.shadow.camera; sun.shadow.normalBias = r * 0.0035; sun.shadow.bias = -0.0002;   // de cerca la sombra cubre poco y se ve nítida, sin despegarse de las casas
       sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.updateProjectionMatrix(); sun.position.copy(sun.target.position).addScaledVector(sunDir, 300); } }
@@ -1488,7 +1494,10 @@
   function drawLabels() { const cv = $('lbl'), c = cv.getContext('2d'), w = Math.round(innerWidth * devicePixelRatio), h = Math.round(innerHeight * devicePixelRatio); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } c.clearRect(0, 0, w, h);
     if (GLOBE.value.w > 0.25) return; c.textAlign = 'center'; c.font = `${Math.round(13 * devicePixelRatio)}px "IM Fell English SC", Georgia, serif`; c.lineWidth = 3 * devicePixelRatio; c.strokeStyle = 'rgba(20,14,8,.85)'; c.fillStyle = '#f4e7c4';
     for (const L of labels) { const v = gBend(L.v.clone()).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue; const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h; const d = cam.position.distanceTo(L.v); if (d > 110 && !L.p.capital && !L.p.city) continue;
-      c.strokeText(L.p.name, x, y); c.fillText(L.p.name, x, y); }
+      // con la cámara baja sólo se leen los nombres cercanos: los lejanos se apagan y los que quedan detrás de una loma no se ven (Emiliano 2026-12-28)
+      const lim = Math.max(28, view.dist * 2.4) * (L.p.capital ? 1.6 : L.p.city ? 1.25 : 1), al = 1 - ss(d, lim * 0.7, lim); if (al <= 0.02) continue;
+      if (GRND && view.dist < 60) { let hid = false; const P = cam.position; for (let k = 1; k < 10 && !hid; k++) { const t = k / 10, qx = P.x + (L.v.x - P.x) * t, qz = P.z + (L.v.z - P.z) * t, qy = P.y + (L.v.y + 0.3 - P.y) * t; if (GRND(qx, qz) > qy) hid = true; } if (hid) continue; }
+      c.globalAlpha = al; c.strokeText(L.p.name, x, y); c.fillText(L.p.name, x, y); c.globalAlpha = 1; }
     if (EMB) { drawArmyMarks(c, w, h); drawSiegeMarks(c, w, h); } }
   // guarnición: escudo almenado (con el número de soldados) sobre la ciudad; asedio: barras bajo el nombre, como en 2D
   function drawSiegeMarks(c, w, h) { const k = devicePixelRatio, prj = L => { const v = gBend(L.v.clone()).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) return null; return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; };
@@ -1673,9 +1682,10 @@
   }
   // anillo dorado bajo lo seleccionado y la ruta del ejército elegido
   const ringGeo = new THREE.RingGeometry(0.62, 0.78, 48).rotateX(-Math.PI / 2), ringMat = new THREE.MeshBasicMaterial({ color: 0xf2c94c, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false });
-  const ringProv = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false });
+  const ringProv = new THREE.MeshBasicMaterial({ color: 0xf2c94c, transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false });
+  const ringGeoP = new THREE.RingGeometry(0.74, 0.78, 96).rotateX(-Math.PI / 2);   // provincia elegida: aro fino dorado (el anillo blanco ancho tapaba el suelo con la luz nueva)
   function ring(i, x, y, z, r, mat) { let m = LIVE.rings[i]; if (!m) { m = new THREE.Mesh(ringGeo, ringMat); m.renderOrder = 5; m.frustumCulled = false; globeMat(ringMat); globeMat(ringProv); world.add(m); LIVE.rings[i] = m; }
-    m.material = mat; m.visible = true; m.position.set(x, y + 0.06, z); m.scale.setScalar(r); }
+    m.material = mat; m.geometry = mat === ringProv ? ringGeoP : ringGeo; m.visible = true; m.position.set(x, y + 0.06, z); m.scale.setScalar(r); }
   const pathMat = new THREE.MeshBasicMaterial({ color: 0xf2c94c, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
   function setPath(pts) {
     const key = pts.map(p => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(';'); if (key === LIVE.pathKey) return; LIVE.pathKey = key;
