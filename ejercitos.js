@@ -1,0 +1,121 @@
+// Ejércitos con estandarte: de lejos se ve solo el estandarte; al acercar aparecen sus tropas y, más cerca,
+// el ejército formado por unidades, cada una con su número. Usa las figuras y los ayudantes de index.html.
+window.EJER = (() => {
+  const V = 'v1', PROP = 0.5; // alto del paño respecto del ancho: 1 / PROP
+  const TELA = {}, PANO = new Map(), SOMB = new Map();
+  const TIRAN = new Set(['arq', 'bal', 'cle']), MONTAN = new Set(['cab', 'amo', 'cpe']);
+  const suave = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+  const lienzo = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
+  // a qué acercamiento empieza cada nivel; en pantallas muy densas el mapa se acerca menos
+  const cortes = () => { const m = zMax(); return { tropas: Math.min(1.75, m * 0.45), formado: Math.min(3.3, m * 0.74) }; };
+
+  function tela(f) {
+    if (!(f in TELA)) {
+      TELA[f] = null; const im = new Image(); im.onload = () => { TELA[f] = im; for (const k of PANO.keys()) if (k.startsWith(f + '|')) PANO.delete(k); needFrame = true; };
+      if (f !== 'neutral') im.src = `img/ejercitos/${f}.webp?${V}`;
+    }
+    return TELA[f];
+  }
+  // el paño ondeando, en 12 cuadros que se dibujan una sola vez por reino y tamaño (w en píxeles de pantalla)
+  function pano(f, w, i) {
+    w = Math.max(8, Math.round(w / 6) * 6); const k = `${f}|${w}|${i}`; let q = PANO.get(k); if (q) return q;
+    if (PANO.size > 260) PANO.clear();
+    const im = tela(f), h = w / PROP, mg = w * 0.2; q = lienzo(w + mg * 2, h + 2); q.mg = mg; q.w = w; const g = q.getContext('2d'), N = Math.max(10, Math.min(48, Math.round(h / 3))), T = i / 12 * 6.2832; g.imageSmoothingQuality = 'high';
+    for (let j = 0; j < N; j++) { const u = j / N, o = (Math.sin(T - u * 4.6) * 0.08 + Math.sin(T * 2 - u * 9) * 0.02) * w * u; if (im) g.drawImage(im, 0, u * im.height, im.width, im.height / N, mg + o, u * h, w, h / N + 0.7); else { g.fillStyle = fcol(f); g.fillRect(mg + o, u * h, w, h / N + 0.7); } }
+    if (!im) { g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.moveTo(0, h + 2); g.lineTo(mg + w / 2, h * 0.8); g.lineTo(mg * 2 + w, h + 2); g.closePath(); g.fill(); }
+    g.globalCompositeOperation = 'source-atop'; const l = g.createLinearGradient(mg, 0, mg + w, h * 0.18), d = Math.sin(T) * 0.07; // pliegues
+    l.addColorStop(0, 'rgba(255,240,205,.22)'); l.addColorStop(0.26 + d, 'rgba(255,240,205,.04)'); l.addColorStop(0.5 + d, 'rgba(16,12,24,.2)'); l.addColorStop(0.72 + d, 'rgba(255,240,205,.12)'); l.addColorStop(1, 'rgba(16,12,24,.3)'); g.fillStyle = l; g.fillRect(0, 0, q.width, q.height);
+    const s = g.createLinearGradient(0, 0, 0, h * 0.1); s.addColorStop(0, 'rgba(10,8,18,.45)'); s.addColorStop(1, 'rgba(10,8,18,0)'); g.fillStyle = s; g.fillRect(0, 0, q.width, h * 0.1);
+    PANO.set(k, q); return q;
+  }
+  // x, y: pie del asta; h: alto (todo en unidades del mapa; e = píxeles de pantalla por unidad)
+  function estandarte(c, a, x, y, h, e, now, borde) {
+    const f = a.f === 'neutral' ? 'neutral' : AF(a.f), w = h * 0.36, L = w / PROP, yt = y - h * 0.94, i = Math.floor(now * 7 + a.id * 5) % 12, p = pano(f, w * e, (i + 12) % 12), r = w / p.w;
+    const asta = (col, gr) => { c.strokeStyle = col; c.lineCap = 'round'; c.lineWidth = gr; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - h); c.stroke(); };
+    c.save(); c.transform(1, 0, -0.75, -0.24, 0.75 * y, 1.24 * y); c.globalAlpha *= 0.24; asta('#10131c', h * 0.035); c.fillStyle = '#10131c'; c.fillRect(x - w / 2, yt, w, L * 0.9); c.restore(); // sombra sobre el suelo
+    asta('rgba(20,13,7,.9)', h * 0.046); asta('#6b4826', h * 0.026);
+    c.drawImage(p, x - w / 2 - p.mg * r, yt, p.width * r, p.height * r);
+    c.lineWidth = h * 0.044; c.strokeStyle = 'rgba(20,13,7,.9)'; c.beginPath(); c.moveTo(x - w * 0.6, yt); c.lineTo(x + w * 0.6, yt); c.stroke(); c.lineWidth = h * 0.024; c.strokeStyle = borde; c.stroke();
+    c.beginPath(); c.moveTo(x, y - h * 1.12); c.lineTo(x + h * 0.03, y - h * 1.04); c.lineTo(x, y - h * 0.97); c.lineTo(x - h * 0.03, y - h * 1.04); c.closePath(); c.fillStyle = borde; c.fill(); c.lineWidth = h * 0.012; c.strokeStyle = 'rgba(20,13,7,.9)'; c.stroke();
+  }
+  // sombra de cada figura: su silueta acostada hacia la derecha, guardada por reino y tipo
+  function sombra(t, f) {
+    const k = AF(f) + '-' + t; if (SOMB.has(k)) return SOMB.get(k); const im = sqImg(f, SQ_KEY[t]); if (!im) return null;
+    const H = 60, s = H / im.height, w = im.width * s, q = lienzo(w + 90, 34), g = q.getContext('2d'); g.filter = 'blur(1.2px)'; g.setTransform(1, 0, -1.05, 0.3, 1.05 * H + 6, 32 - 0.3 * H); g.drawImage(im, 0, 0, w, H); g.setTransform(1, 0, 0, 1, 0, 0); g.filter = 'none'; g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgba(16,19,28,.5)'; g.fillRect(0, 0, q.width, 34);
+    q.ax = 6 + w / 2; q.ay = 31; q.H = H; SOMB.set(k, q); return q;
+  }
+  // cada cuadro de la figura, a su tamaño en pantalla y con más luz (de lejos el contorno la oscurece); se dibuja una vez
+  const FIGU = new Map(); let FIGK = 0;
+  function cuadro(t, f, H, e, mv, i) {
+    const p = Math.max(8, Math.round(H * e / 2) * 2); if (p !== FIGK || FIGU.size > 900) { if (FIGU.size > 300) FIGU.clear(); FIGK = p; }
+    const m = animOf(f, t), n = m ? m[mv][1] : 1, dur = m ? m[mv][7] : 1, j = m ? (i < 0 ? 0 : Math.floor(i / dur * n) % n) : 0, k = `${f}|${t}|${p}|${m ? mv + j : galaOn(f) ? 'g' : 'q'}`; let q = FIGU.get(k); if (q) return q;
+    if (!m && !sqImg(f, SQ_KEY[t])) return null;
+    const A = p * 1.5 * figAlto(f, SQ_KEY[t]), a = lienzo(A * 2.2, A * 1.5), g = a.getContext('2d'), s = p / 1.5, X = a.width / 2, Y = Math.round(A * 1.25); g.imageSmoothingQuality = 'high';
+    if (!m || !figAnim(g, t, X, Y - s * 0.38, s, f, 1, mv, (j + 0.5) / n * dur)) figure(g, t, X, Y - s * 0.38, s, f, 1, 0, 0);
+    q = lienzo(a.width, a.height); const o = q.getContext('2d'); o.filter = 'brightness(1.34) saturate(1.18) contrast(.94)'; o.drawImage(a, 0, 0); q.ax = X; q.ay = Y; q.e = p / H; q.p = p; FIGU.set(k, q); return q;
+  }
+  function placa(c, a, x, y, h, n, mine, texto) {
+    c.save(); c.font = `800 ${h * 0.74}px "Alegreya Sans","Inter",system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = Math.max(h * 1.45, c.measureText(n).width + h * 0.8);
+    c.beginPath(); c.roundRect(x - w / 2, y - h / 2, w, h, h * 0.24); c.fillStyle = 'rgba(26,18,11,.92)'; c.fill(); c.lineWidth = h * 0.08; c.strokeStyle = borde(a, mine); c.stroke(); c.fillStyle = '#fff3d8'; c.fillText(n, x, y + h * 0.05);
+    if (texto) { c.font = `700 ${h * 0.72}px "Alegreya Sans","Inter",system-ui,sans-serif`; c.lineJoin = 'round'; c.lineWidth = h * 0.22; c.strokeStyle = 'rgba(20,14,8,.85)'; c.strokeText(texto, x, y + h * 1.05); c.fillText(texto, x, y + h * 1.05); }
+    c.restore();
+  }
+  const borde = (a, mine) => mine ? '#f1c75b' : state.player && a.f !== 'neutral' && hostile(a.f, state.player) ? '#e0503a' : '#d8ccb0';
+  const unidades = a => { const u = LANDU.filter(t => a.u[t] >= 0.5 && SQ_KEY[t]).map(t => [t, Math.ceil(a.u[t])]).sort((p, q) => q[1] - p[1]); return u.length ? u : [[dominant(a.u), Math.ceil(count(a.u))]]; };
+
+  // el ejército formado: infantería adelante, tiradores detrás, jinetes en los flancos
+  function bloques(a, p, rot) {
+    const u = unidades(a), tot = u.reduce((s, v) => s + v[1], 0), red = tot > 40 ? 40 / tot : 1, sep = espSep(a.f), aire = p * 0.55;
+    const bl = u.map(([t, n]) => { const m = MONTAN.has(t), v = Math.max(1, Math.round(n * red)), cols = Math.max(1, Math.min(m ? 4 : 6, Math.ceil(Math.sqrt(v * (m ? 1.5 : 2.4))))), sx = p * (m ? 0.86 : 0.56) * sep, sy = p * (m ? 0.42 : 0.34) * sep, filas = Math.ceil(v / cols); return { t, n, v, cols, filas, sx, sy, w: cols * sx, h: (filas - 1) * sy }; });
+    const pie = bl.filter(b => !MONTAN.has(b.t) && !TIRAN.has(b.t)), tir = bl.filter(b => TIRAN.has(b.t)), ala = bl.filter(b => MONTAN.has(b.t)), ancho = l => l.reduce((s, b) => s + b.w + aire, -aire);
+    const fila = (l, y) => { let x = -ancho(l) / 2; for (const b of l) { b.x = x + b.w / 2; b.y = y; x += b.w + aire; } };
+    const hp = Math.max(0, ...pie.map(b => b.h)); if (pie.length && tir.length) { fila(tir, -hp - p * 1.05 - rot); fila(pie, 0); } else fila(pie.length ? pie : tir, 0);
+    const wc = Math.max(0, pie.length ? ancho(pie) : 0, tir.length ? ancho(tir) : 0); let d = wc / 2 + aire, iz = -wc / 2 - aire;
+    if (!wc) fila(ala, 0); else ala.forEach((b, i) => { b.y = -p * 0.3; if (i % 2) { b.x = iz - b.w / 2; iz -= b.w + aire; } else { b.x = d + b.w / 2; d += b.w + aire; } });
+    return bl;
+  }
+
+  // acampado, el ejército se para delante del nombre o de la ciudad, sin taparlos; en marcha vuelve al camino
+  function baja(a, k) {
+    const d = DISP.get(a.id), P0 = a.at !== null && a.at >= 0 && !(d && d.moving) ? P(a.at) : null, K = cortes(), n3 = suave(K.formado - 0.25, K.formado + 0.05, k);
+    let q = 0;
+    if (P0) { const n2 = suave(K.tropas - 0.2, K.tropas + 0.05, k), m = P0.city || P0.capital ? Math.max((30 + 14 * n2) / k, 13 + n3 * 13) : (30 + 18 * n2 * (1 - n3)) / k * (armiesAt(a.at).length > 1 ? 0.35 : 1), id = a.at + ',' + armiesAt(a.at).length + '|' + m.toFixed(0) + '|' + (d ? (d.x | 0) + ',' + (d.y | 0) : '');
+      if (d && d.bk === id) q = d.bq; else { const [x, y] = dpos(a); for (const f of [1, 0.75, 0.5, 0.25]) if (![4, 0, -5].some(j => wetAt(x, y + m * f + j)) && !wetAt(x + 7, y + m * f) && !wetAt(x - 7, y + m * f)) { q = m * f; break; } if (d) { d.bk = id; d.bq = q; } } } // nunca en el agua
+    if (!d) return q; d.baj = d.baj === undefined ? q : d.baj + (q - d.baj) * 0.12; if (Math.abs(q - d.baj) * k > 0.5) needFrame = true; return d.baj;
+  }
+  function dibujar(a, x, y, k, sel, mine, fighting, now) {
+    y += baja(a, k);
+    const c = ctx, d = DISP.get(a.id) || { face: 1, faceS: 1, moving: false, walk: 0 }, px = 1 / k, e = c.getTransform().a, K = cortes(), n2 = suave(K.tropas - 0.2, K.tropas + 0.05, k), n3 = suave(K.formado - 0.25, K.formado + 0.05, k);
+    const chico = viewW < 700 ? 0.82 : 1, pop = d.born ? Math.min(1, (now - d.born) * 2.5) : 1, tot = Math.ceil(count(a.u)), cara = d.faceS === undefined ? d.face : d.faceS, col = borde(a, mine);
+    const p = (n3 > 0 ? (18 + 4.4 * k) * chico : 0) * px, pm = (24 + 7 * k) * px * chico, bl = n3 > 0 ? bloques(a, p, 27 * px) : [];
+    // lo que ocupa en el suelo
+    let x0 = -18 * px, x1 = 18 * px, y0 = 0; if (n3 > 0.5) for (const b of bl) { x0 = Math.min(x0, b.x - b.w / 2 - p * 0.3); x1 = Math.max(x1, b.x + b.w / 2 + p * 0.3); y0 = Math.min(y0, b.y - b.h); } else if (n2 > 0.5) { x0 = -pm * 1.25; x1 = pm * 1.25; }
+    const cx = x + (x0 + x1) / 2, cy = y + y0 / 2, rw = (x1 - x0) / 2 + 6 * px, rh = Math.max(9 * px, -y0 / 2 + (n2 > 0.5 ? 13 : 8) * px), aro = m => { c.beginPath(); c.ellipse(cx, cy, rw * m, rh * m, 0, 0, 7); };
+    if (threatOf(a)) threatHalo(c, cx, cy, rw * 1.3, rh * 1.4, now);
+    if (sel) { aro(1); c.fillStyle = 'rgba(241,199,91,.2)'; c.fill(); c.setLineDash([9 * px, 5 * px]); c.lineDashOffset = -now * 26 * px; c.lineWidth = 2.6 * px; c.strokeStyle = '#f1c75b'; c.stroke(); c.setLineDash([]); }
+    if (fighting) { const pr = (now * 1.4) % 1; aro(1 + pr * 0.25); c.strokeStyle = `rgba(214,60,40,${0.85 * (1 - pr)})`; c.lineWidth = 3 * px; c.stroke(); }
+    if (d.moving && d.hx !== undefined && n2 < 0.5) { const ax = x + d.hx * 26 * px, ay = y + d.hy * 15 * px, u = 7 * px; c.beginPath(); c.moveTo(ax + d.hx * u, ay + d.hy * u); c.lineTo(ax - d.hy * u * 0.7, ay + d.hx * u * 0.7); c.lineTo(ax + d.hy * u * 0.7, ay - d.hx * u * 0.7); c.closePath(); c.fillStyle = col; c.fill(); c.lineWidth = px; c.strokeStyle = 'rgba(28,22,16,.85)'; c.stroke(); }
+    // estandarte: solo de lejos, detrás de las tropas de cerca
+    const neu = a.f === 'neutral' ? 0.68 : 1, lejos = Math.min(60, 34 + 14 * k), h = neu * (lejos + (Math.min(118, 74 + 9 * k) - lejos) * n2) * px * pop, bam = d.moving ? Math.abs(Math.sin(d.walk * 0.9)) * 1.6 * px : 0, ex = x + (x0 - 8 * px) * n3, ey = y - 6 * px * n2 - (n3 > 0 ? -y0 * 0.35 * n3 : 0) - bam;
+    estandarte(c, a, ex, ey, h, e, now, col);
+    const foe = fighting ? enemyNear(a) : null; let fx = 0; if (foe) fx = dpos(foe)[0] - x;
+    const cr = foe ? (fx >= 0 ? 1 : -1) : cara, F = [];
+    const figura = (t, X, Y, H, i, al) => F.push([t, X, Y, H, i, al]);
+    if (n2 > 0 && n3 < 1) { const L = unidades(a).slice(0, 3); L.forEach(([t], i) => figura(t, x + (i - (L.length - 1) / 2) * pm * 0.86 * espSep(a.f) + pm * 0.06, y + (L.length === 3 && i === 1 ? pm * 0.14 : 0), pm, i, n2 * (1 - n3))); }
+    if (n3 > 0) for (const b of bl) for (let i = 0; i < b.v; i++) { const r = Math.floor(i / b.cols), q = Math.min(b.cols, b.v - r * b.cols), j = (Math.sin(i * 12.9 + b.n) * 43758.5) % 1; figura(b.t, x + b.x + (i % b.cols - (q - 1) / 2) * b.sx + j * p * 0.06 + (r % 2) * b.sx * 0.22, y + b.y - (b.filas - 1 - r) * b.sy + j * p * 0.05, p, i, n3); }
+    F.sort((u, v) => u[2] - v[2]); const al0 = c.globalAlpha;
+    for (const [t, X, Y, H, , al] of F) { const s = sombra(t, a.f); if (!s) continue; const r = H * figAlto(a.f, SQ_KEY[t]) / 1.5 / s.H * 1.05; c.globalAlpha = al0 * al; c.drawImage(s, X - s.ax * r, Y - s.ay * r, s.width * r, s.height * r); }
+    for (const [t, X, Y, H, i, al] of F) {
+      const s = H / 1.5 * pop, ph = d.moving ? Math.sin(d.walk + i * 1.9) : 0; c.globalAlpha = al0 * al;
+const q = cuadro(t, a.f, H, e, d.moving ? 'c' : 'a', d.moving ? d.walk / 6.2832 + i * 0.27 : foe && state.speed > 0 ? now + i * 0.53 : -1); if (!q) continue;
+      const r = H * pop / q.p; c.save(); c.translate(X, Y - Math.abs(ph) * s * 0.05); c.scale(cr * r, r); c.drawImage(q, -q.ax, -q.ay); c.restore();
+    }
+    if (n3 > 0.5) { c.globalAlpha = al0 * n3; const hp = 14 * px; for (const b of bl) placa(c, a, x + b.x, y + b.y + 11 * px, hp, b.n, mine, k > K.formado + 0.4 ? U[b.t].n : ''); }
+    c.globalAlpha = al0; const R = (12 + 3 * n2) * px, py = n3 > 0.5 ? ey + 10 * px : y + (n2 > 0.5 ? pm * 0.14 + 12 * px : 9 * px), pxx = n3 > 0.5 ? ex : x;
+    countPill(a, pxx, py, R, mine); engMark(a, pxx - R * 1.75, py, R);
+  }
+  // dónde tocar para elegirlo, en píxeles desde su posición: [corrimiento vertical, radio]
+  const toque = (a, k) => { const K = cortes(), b = ((DISP.get(a.id) || {}).baj || 0) * k; return k < K.tropas ? [b - 20, 28] : k < K.formado ? [b - 26, 40] : [b - 20, 58]; };
+  return { dibujar, toque, cortes };
+})();
+try { needFrame = true; } catch (e) { } // si el juego ya está abierto, que se vea enseguida

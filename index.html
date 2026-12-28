@@ -9310,7 +9310,8 @@ function renderOver(k, s, lw, lod, isc, pol) {
       const w = ss * 2.4, bh = Math.max(1.2, ss * 0.16), bx = x - w / 2, by = y - ss * 1.9, fr = 1 - a.emb.left / a.emb.total;
       ctx.fillStyle = 'rgba(42,29,16,0.85)'; ctx.fillRect(bx, by, w, bh); ctx.fillStyle = '#7fb4d8'; ctx.fillRect(bx, by, w * Math.max(0, Math.min(1, fr)), bh);
     }
-    if (form) drawFormation(a, x, y, k, sel, mine, fighting, now); else drawChip(a, x, y, k, sel, mine, fighting, now);
+    if (EJER_ON && window.EJER) EJER.dibujar(a, x, y, k, sel, mine, fighting, now);
+    else if (form) drawFormation(a, x, y, k, sel, mine, fighting, now); else drawChip(a, x, y, k, sel, mine, fighting, now);
   }
   drawFx(k, 1);
   drawOrders(k); drawTutMark(k, now); drawFindMark(k, now);
@@ -9710,6 +9711,7 @@ function threatHalo(c, x, y, rw, rh, now) {
   g.addColorStop(0, `rgba(220,50,30,${0.42 * pr})`); g.addColorStop(0.6, `rgba(200,40,24,${0.22 * pr})`); g.addColorStop(1, 'rgba(200,40,24,0)');
   c.save(); c.translate(x, y); c.scale(1, rh / rw); c.translate(-x, -y); c.beginPath(); c.arc(x, y, rw * 1.25, 0, 7); c.fillStyle = g; c.fill(); c.restore();
 }
+const EJER_ON = NEWART; // ejércitos con estandarte que se despliegan al acercar (ejercitos.js); mientras baja, las fichas de antes
 function drawChip(a, x, y, k, sel, mine, fighting, now) {
   const d = DISP.get(a.id) || {}, R = 11 * Math.pow(k, 0.3) / k * armyScale(a) * (NEWART && k < 0.8 ? 1.45 : 1), pop = d.born ? Math.min(1, (now - d.born) * 3) : 1;
   const sc = pop < 1 ? 0.4 + 0.6 * (1 - Math.pow(1 - pop, 3)) * 1.08 : 1;
@@ -10432,10 +10434,10 @@ document.getElementById('zfit').addEventListener('click', () => { if (WRAP) { if
 { const zv = document.getElementById('zval'); if (zv) { zv.classList.toggle('on', valView()); zv.addEventListener('click', () => setMapStyle(valView() ? 'clasico' : 'valor')); } }
 
 function armyAtScreen(sx, sy) {
-  const k = cam.z, form = k >= 1.6, R = form ? 16 * Math.pow(k, 0.35) : 11 * Math.pow(k, 0.3) + 5;
+  const k = cam.z, form = k >= 1.6, est = EJER_ON && window.EJER, R0 = form ? 16 * Math.pow(k, 0.35) : 11 * Math.pow(k, 0.3) + 5;
   let best = null, bd = 1e9;
   for (const a of visArmies()) {
-    const [x, y] = dpos(a), px = camRel(x) * k, py = (y - cam.y) * k - (form ? R * 0.45 : R * 0.5), d = Math.hypot(px - sx, py - sy);
+    const [x, y] = dpos(a), px = camRel(x) * k, tq = est && !inGar(a) && !afloat(a) ? EJER.toque(a, k) : null, R = tq ? tq[1] : R0, py = (y - cam.y) * k + (tq ? tq[0] : -R * (form ? 0.45 : 0.5)), d = Math.hypot(px - sx, py - sy);
     const bias = a.f === state.player ? -4 : 0;
     if (d < R && d + bias < bd) { bd = d + bias; best = a; }
   }
@@ -13597,5 +13599,6 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
+<script src="ejercitos.js?v1" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>
