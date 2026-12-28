@@ -122,6 +122,9 @@ def todo(t):
         e = pieza(k, v); me = e.fin(k)
         for r in rots: t.hacer(f'{k}.{v}.{r}', me.copy(), r * H, ppm, 0, e)
     for k, n in dict(casa=3, casa2=3, casataller=2, colonos=2, esquina=2, comercio=2, dospisos=2, mansion=1, casagremio=1, choza=1, choza2=1, huerto=2, ribera=1).items(): [ed(k, v) for v in range(n)]
+    if t.quiere('alta') or t.quiere('manzana'):
+        import altas; hogar = (lambda sd, w, d, fr, rev, to: casa_s(sd, w, d, 2, 'y' if fr == 'frente' else 'x', False, '', rev)) if REINO == 'saltmar' else (lambda sd, w, d, fr, rev, to: RM.casa(sd, w, d, True, 'teja', fr, rev))
+        for n, me, e in altas.piezas(REINO, hogar): [t.hacer(f'{n}.{r}', me.copy(), r * H, PX, 0, e) for r in (0, 1)]
     for k in ('granja', 'quinta', 'granero', 'almacen', 'establo', 'cuartel', 'taller', 'gremio', 'posada', 'capilla', 'espias', 'albergue'): ed(k, 0)
     for k in ('mercado', 'plaza', 'templo', 'academia', 'fortin', 'torre', 'puerto', 'astillero'): ed(k, 0, (0,))
     for v in range(VILLAS): ed('villa', v, (0,), 18)

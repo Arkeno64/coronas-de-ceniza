@@ -12,7 +12,7 @@ import { createRequire } from 'node:module';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dest = resolve(process.argv[2] || join(root, 'packaging', 'build', 'web'));
 // lo que el juego carga en tiempo de ejecución (el 3D y las páginas web se quedan en valdmora.com)
-const FILES = ['index.html', 'i18n.js', 'ciudad.js', 'snd.js', 'casas.js', 'campana', 'musica', 'manifest.webmanifest', 'favicon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon.png', 'img'];
+const FILES = ['index.html', 'i18n.js', 'ciudad.js', 'ciudad3.js', 'ejercitos.js', 'snd.js', 'casas.js', 'campana', 'musica', 'manifest.webmanifest', 'favicon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon.png', 'img'];
 
 rmSync(dest, { recursive: true, force: true });
 mkdirSync(dest, { recursive: true });
