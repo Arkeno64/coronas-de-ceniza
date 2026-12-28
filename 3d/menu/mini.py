@@ -44,7 +44,7 @@ def relajar(E):
         def emp(fn, lim):
             v = fn(q); i = v.argmin(1); r = np.arange(len(P)); p = q[r, i]; vm = v[r, i]; mal = vm < lim
             gx = (fn(p + [e, 0]) - fn(p - [e, 0])) / (2 * e); gy = (fn(p + [0, e]) - fn(p - [0, e])) / (2 * e); G = np.stack([gx, gy], -1); G /= np.linalg.norm(G, axis=1)[:, None] + 1e-6; return toS(G * (lim - vm)[:, None] * .6) * mal[:, None]
-        f += emp(lambda z: np.minimum(dagua(z)[0], dpol(dagua(z)[3], [(-28, -28), (28, -28), (28, 28), (-28, 28)])), 3.6) * 2.4
+        f += emp(lambda z: np.minimum(dagua(z)[0], dpol(dagua(z)[3], [(-28, -28), (28, -28), (28, 28), (-28, 28)])), 3.6) * (2.4 if it < 250 else 5)
         f += emp(lambda z: np.minimum.reduce([dlin(z, c) for c in CALLES]), 2.1) * .8
         f += np.where(den[:, None], emp(lambda z: -dpol(z, MURO), 5.5), emp(lambda z: np.minimum(dpol(z, MURO), np.minimum.reduce([dlin(z, c) for c in CAM])), 6.5))
         f += (P0 - P) * (.015 if it < 250 else .003); P += np.clip(f, -1.5, 1.5)
@@ -56,7 +56,7 @@ def campos(P):
     """mapa de parcelas: grupos de lotes de borde sinuoso, cada uno de tamaño y forma distintos"""
     idm = np.full(P.shape[:2], -1); borde = np.zeros(P.shape[:2]); info = []
     q = np.stack([P[..., 0] + 5 * np.sin(P[..., 1] * .07 + 1) + 3.2 * np.sin(P[..., 0] * .11 + P[..., 1] * .05), P[..., 1] + 5 * np.sin(P[..., 0] * .08) + 3 * np.sin(P[..., 1] * .13 + 2)], -1)
-    CENT = [m2(*c) for c in PL['campos']] + [(-112, 88), (128, -98), (-128, -62), (100, 112), (-20, 118)]
+    CENT = [m2(*c) for c in PL['campos']] + [(-112, 88), (128, -98), (-128, -62), (100, 112), (-20, 118), (-150, 128), (150, 168), (60, 172), (-70, 168)]
     for ci, (a, b) in enumerate(CENT):
         n = R.randint(4, 6); r0 = R.uniform(30, 41); se = np.array([(a + r0 * .75 * math.sqrt(R.random()) * math.cos(t), b + r0 * .8 * math.sqrt(R.random()) * math.sin(t)) for t in [R.uniform(0, 6.3) for _ in range(n)]])
         th = np.arctan2(q[..., 1] - b, q[..., 0] - a); rr = r0 * (1 + .2 * np.sin(2 * th + ci) + .13 * np.sin(3 * th + ci * 2) + .07 * np.sin(5 * th)); d = np.hypot(q[..., 0] - a, (q[..., 1] - b) * 1.05); D = np.sort(np.stack([np.hypot(q[..., 0] - s[0], q[..., 1] - s[1]) for s in se], -1), -1); N = np.argmin(np.stack([np.hypot(q[..., 0] - s[0], q[..., 1] - s[1]) for s in se], -1), -1)
@@ -66,7 +66,7 @@ def campos(P):
 
 def suelo(X, Y, Z, M1, M2):
     nx, ny = X.shape[1], X.shape[0]; V = np.stack([X, Y, Z], -1).reshape(-1, 3); I = np.arange(nx * ny).reshape(ny, nx); F = np.stack([I[:-1, :-1], I[:-1, 1:], I[1:, 1:], I[1:, :-1]], -1).reshape(-1, 4)
-    a, b = (V[:, 0] + V[:, 1]) * RT.x, (V[:, 1] - V[:, 0]) * RT.x; ok = (abs(a) < 175) & (b > -135) & (b < 175); F = F[ok[F].all(1)]; us = np.unique(F); mp = np.zeros(len(V), int); mp[us] = np.arange(len(us)); V = V[us]; F = mp[F]
+    a, b = (V[:, 0] + V[:, 1]) * RT.x, (V[:, 1] - V[:, 0]) * RT.x; ok = (abs(a) < 185) & (b > -165) & (b < 200); F = F[ok[F].all(1)]; us = np.unique(F); mp = np.zeros(len(V), int); mp[us] = np.arange(len(us)); V = V[us]; F = mp[F]
     me = bpy.data.meshes.new('suelo'); me.vertices.add(len(V)); me.vertices.foreach_set('co', V.astype('f4').ravel()); me.loops.add(F.size); me.loops.foreach_set('vertex_index', F.astype('i4').ravel()); me.polygons.add(len(F)); me.polygons.foreach_set('loop_start', np.arange(0, F.size, 4, dtype='i4')); me.update(); me.polygons.foreach_set('use_smooth', np.ones(len(F), bool))
     for n, M in (('m1', M1), ('m2', M2)): c = me.color_attributes.new(n, 'FLOAT_COLOR', 'POINT'); c.data.foreach_set('color', M.reshape(-1, 4)[us].astype('f4').ravel())
     m = bpy.data.materials.new('suelo'); m.use_nodes = True; N = m.node_tree.nodes; L = m.node_tree.links; Q = N['Principled BSDF']; Q.inputs['Roughness'].default_value = .95; g = N.new('ShaderNodeNewGeometry')
@@ -78,7 +78,7 @@ def suelo(X, Y, Z, M1, M2):
     def sumar(a, b, k): x = N.new('ShaderNodeMath'); x.operation = 'MULTIPLY_ADD'; L.new(b, x.inputs[0]); x.inputs[1].default_value = k; L.new(a, x.inputs[2]); return x.outputs[0]
     def sep(n): at = N.new('ShaderNodeAttribute'); at.attribute_name = n; c = N.new('ShaderNodeSeparateColor'); L.new(at.outputs[0], c.inputs[0]); return c.outputs
     A, B = sep('m1'), sep('m2'); n0, n1, n2, n3 = ruido(.035, 4), ruido(.13, 4), ruido(.9, 6), ruido(3.5, 6)
-    c = mez(paso(n1, .38, .62), tex('00-pasto_verde', 7, 0, (.85, .92, .62)), tex('18-pasto_ramitas', 8, .6, (.92, .95, .62))); c = mez(paso(sumar(n2, n0, .8), 1.0, 1.25), c, tex('13-pasto_seco', 6, .3, (1.05, .95, .7))); tie = mez(paso(n1, .4, .6), tex('07-tierra_seca', 6, 0, (.95, .86, .72)), tex('20-tierra_grava', 5, .4, (.95, .88, .76)))
+    c = mez(paso(n1, .38, .62), tex('00-pasto_verde', 7, 0, (.76, .92, .56)), tex('18-pasto_ramitas', 8, .6, (.84, .93, .56))); c = mez(paso(sumar(n2, n0, .8), 1.0, 1.25), c, tex('13-pasto_seco', 6, .3, (1.05, .95, .7))); tie = mez(paso(n1, .4, .6), tex('07-tierra_seca', 6, 0, (.95, .86, .72)), tex('20-tierra_grava', 5, .4, (.95, .88, .76)))
     bor = lambda m, a=.72, b=.98: paso(sumar(sumar(m, n2, .55), n3, .25), a, b)
     c = mez(bor(A[0]), c, tie); c = mez(paso(sumar(A[2], n2, .3), .5, .75), c, tex('12-barro_agrietado', 3, 0, (.62, .5, .4))); c = mez(paso(sumar(A[2], n2, .12), .9, 1.0), c, tex('12-barro_agrietado', 3, 0, (.36, .27, .2))); c = mez(paso(sumar(B[1], n2, .3), .5, .75), c, tex('14-arena', 5, 0, (1.0, .84, .5))); c = mez(paso(sumar(B[0], n2, .4), .5, .85), c, tex('14-arena', 6, .5, (.82, .74, .6)))
     c = mez(paso(sumar(A[1], n2, .5), .6, .82), c, tex(GEM + 'adoquines_gemini.webp', 3.2, .4, (1.02, .93, .8))); c = mez(paso(B[2], .45, .55), c, tex(GEM + 'losas_gemini.webp', 4.4, 0, (1.02, .95, .83)))
@@ -117,12 +117,13 @@ def main(sal, rx=1280, mu=16, vistas=('todo',)):
     # --- muralla
     nM = len(MURO); area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(MURO, MURO[1:] + MURO[:1])); ANT = MURO if area > 0 else MURO[::-1]     # antihorario: afuera queda a la derecha
     puertas = [(g, False) for g in G3] + [(CC[int(np.argmin(dlin(np.array(CC), MURO + [MURO[0]])))], True)]; tm = [torre_m(i, 3.6, 14, i == 1).fin('torre%d' % i) for i in range(2)]; pm = {q: puerta_m(q).fin('puerta') for q in (False, True)}
+    puesta = set()
     for i in range(nM):
         a = S(*ANT[i]); b = S(*ANT[(i + 1) % nM]); U = (b - a).normalized(); L = (b - a).length; cortes = []
         for (g, ag) in puertas:
             w = S(*g); t = (w - a).dot(U); d = (w - a - U * t).length
             if 0 <= t < L and d < 1.6:
-                h = 8.2 if ag else 6.4; cortes.append((t - h, t + h)); o = poner(s, pm[ag], a + U * t, math.atan2(U.y, U.x))
+                h = 8.2 if ag else 6.4; cortes.append((t - h, t + h)); (g in puesta) or poner(s, pm[ag], a + U * t, math.atan2(U.y, U.x)); puesta.add(g)
         x = 0
         for c, d in sorted(cortes) + [(L, L)]:
             if c - x > .5: poner(s, lienzo(a + U * x, a + U * c).fin('lienzo'), (0, 0, 0))
@@ -153,10 +154,10 @@ def main(sal, rx=1280, mu=16, vistas=('todo',)):
         for y in (-2, 2): e.pol([(x0, y - .22, z0), (x1, y - .22, z1), (x1, y + .22, z1), (x0, y + .22, z0), (x0, y - .22, z0 + .95), (x1, y - .22, z1 + .95), (x1, y + .22, z1 + .95), (x0, y + .22, z0 + .95)], e.CJ, MT['sillar'])
     poner(s, e.fin('puente'), (0, 0, 0)); m = bpy.data.materials.new('agua'); m.use_nodes = True; N = m.node_tree.nodes; q = N['Principled BSDF']; q.inputs['Base Color'].default_value = lin('#1d5058'); q.inputs['Roughness'].default_value = .1; no = N.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value = .9; no.inputs['Detail'].default_value = 5; bu = N.new('ShaderNodeBump'); bu.inputs['Strength'].default_value = .22; bu.inputs['Distance'].default_value = .15; m.node_tree.links.new(no.outputs[0], bu.inputs['Height']); m.node_tree.links.new(bu.outputs[0], q.inputs['Normal']); aov(m); g = Malla(); g.pol([S(-60, -190, AGUA), S(70, -190, AGUA), S(70, 60, AGUA), S(-60, 60, AGUA)], [(0, 1, 2, 3)], m); poner(s, g.fin('agua'), (0, 0, 0)); T('puerto')
     # --- suelo
-    dd = .7; ax = np.arange(-240, 240, dd); X, Y = np.meshgrid(ax, ax); P = np.stack([(X + Y) * RT.x, (Y - X) * RT.x], -1); dw, d1, d2, WP = dagua(P); dm = dpol(P, MURO); cal = np.min([dlin(P, c) for c in CALLES], 0); cam = np.min([dlin(P, c) for c in CAM], 0); 
+    dd = .7; ax = np.arange(-300, 300, dd); X, Y = np.meshgrid(ax, ax); P = np.stack([(X + Y) * RT.x, (Y - X) * RT.x], -1); dw, d1, d2, WP = dagua(P); dm = dpol(P, MURO); cal = np.min([dlin(P, c) for c in CALLES], 0); cam = np.min([dlin(P, c) for c in CAM], 0); 
     patio = np.zeros_like(X); oc = np.zeros(X.shape, bool)
     for o in ocup:
-        i0, i1, j0, j1 = [int((v + 240) / dd) for v in (o[2] - 6, o[3] + 6, o[0] - 6, o[1] + 6)]; q = np.s_[max(0, i0):i1, max(0, j0):j1]; d = np.hypot(np.maximum(np.maximum(o[0] - X[q], X[q] - o[1]), 0), np.maximum(np.maximum(o[2] - Y[q], Y[q] - o[3]), 0)); patio[q] = np.maximum(patio[q], .6 * (1 - ss(0, 3, d))); oc[q] |= d < .4
+        i0, i1, j0, j1 = [int((v + 300) / dd) for v in (o[2] - 6, o[3] + 6, o[0] - 6, o[1] + 6)]; q = np.s_[max(0, i0):i1, max(0, j0):j1]; d = np.hypot(np.maximum(np.maximum(o[0] - X[q], X[q] - o[1]), 0), np.maximum(np.maximum(o[2] - Y[q], Y[q] - o[3]), 0)); patio[q] = np.maximum(patio[q], .6 * (1 - ss(0, 3, d))); oc[q] |= d < .4
     idm, borde, info = campos(P); lib = (dm > 9) & (dw > 9) & (cam > 5.5) & (patio < .02)
     for (x, y, r_, k) in PL['corrales']: a, b = m2(x, y); lib &= np.hypot(P[..., 0] - a, P[..., 1] - b) > r_ * K + 3
     val = nd.binary_opening(lib & (idm >= 0), iterations=2); idm = np.where(val, idm, -1); borde = np.minimum(borde, nd.distance_transform_edt(val) * dd); cu = np.array([i[0] for i in info]); ang = np.array([i[1] for i in info]); C_ = np.where(idm >= 0, cu[np.maximum(idm, 0)], ''); th = ang[np.maximum(idm, 0)]; sur = X * np.cos(th) + Y * np.sin(th) + 1.2 * np.sin((X * np.sin(th) - Y * np.cos(th)) * .09)
@@ -164,10 +165,10 @@ def main(sal, rx=1280, mu=16, vistas=('todo',)):
     rib = 1 - ss(0, 7, d2); fu = P[..., 1] < -94; Z = np.where(fu, np.where(d2 < 7, -4 + (4 + Z) * ss(-5, 6, d2), Z), np.where(dw < .35, -5, Z)); Z = np.where((abs(WP) < 24.6).all(-1), -.4, Z)
     muelleZ = (np.maximum(abs(WP[..., 0]), abs(WP[..., 1])) < 46) & (dw < 7) & (dm < 0); zero = np.zeros_like(X)
     M1 = np.stack([np.maximum.reduce([1 - ss(1.6, 4.2, cal), 1 - ss(2.2, 5, cam), patio, .42 * (1 - ss(-6, 3, dm)), 1 - ss(2, 6, abs(dm)), np.where((idm >= 0) & ~enc, .5, 0)]), 1 - ss(2.0, 3.0, cal), np.where(enc & np.isin(C_, ['arado', 'huerta', 'vid']), .84 - .16 * np.sin(sur * 2 * math.pi / 2.4), 0), zero + 1], -1); M2 = np.stack([np.where(fu, rib, 0), np.where(enc & np.isin(C_, ['trigo', 'rastrojo', 'cebada']), 1, 0), muelleZ * 1., zero + 1], -1); poner(s, suelo(X, Y, Z, M1, M2), (0, 0, 0)); T('suelo')
-    def ix(x, y): return np.clip(((np.asarray(y) + 240) / dd).astype(int), 0, len(ax) - 1), np.clip(((np.asarray(x) + 240) / dd).astype(int), 0, len(ax) - 1)
+    def ix(x, y): return np.clip(((np.asarray(y) + 300) / dd).astype(int), 0, len(ax) - 1), np.clip(((np.asarray(x) + 300) / dd).astype(int), 0, len(ax) - 1)
     # --- cultivos
-    me_ = material; ct = dict(trigo=me_('trigo', ['#c79a3a', '#d9b04e', '#b48630', '#e2bf62'], bump=0, suciedad=0, trans=.3), cebada=me_('cebada', ['#7f9a3a', '#93ad48', '#6c8730', '#a8b858'], bump=0, suciedad=0, trans=.3), rastrojo=me_('rastrojo', ['#cdae68', '#b8964f'], bump=0, suciedad=0))
-    U = lambda n: rng.uniform(-235, 235, (n, 2)); den = {'trigo': 26, 'cebada': 26, 'rastrojo': 7}
+    me_ = material; ct = dict(trigo=me_('trigo', ['#c4a24c', '#d6b863', '#ad8a3c', '#e2ca80'], bump=0, suciedad=0, trans=.3), cebada=me_('cebada', ['#7f9a3a', '#93ad48', '#6c8730', '#a8b858'], bump=0, suciedad=0, trans=.3), rastrojo=me_('rastrojo', ['#cdae68', '#b8964f'], bump=0, suciedad=0))
+    U = lambda n: rng.uniform(-260, 260, (n, 2)); den = {'trigo': 26, 'cebada': 26, 'rastrojo': 7}
     vis = lambda x, y: np.ones(len(x), bool) if solo is None else np.any([(abs((x + y) * RT.x - v[0]) < v[2] / 2 + 8) & (abs((y - x) * RT.x - v[1]) < v[2] * .47 + 10) for v in solo], 0)
     fina = 1 if solo is None else 2.2
     for c, D in den.items():
@@ -209,7 +210,7 @@ def main(sal, rx=1280, mu=16, vistas=('todo',)):
     for k, x, y, w in PL['piezas']:
         if k != 'arbol': continue
         a, b = m2(x, y)
-        if abs(a) > 172 or b < -125 or b > 150: continue
+        if abs(a) > 182 or b < -140 or b > 190: continue
         de = dpol(np.array([[a, b]]), MURO)[0] < 0; planta(a, b, fr[:3] if de else fr, 3, w / 4.2)
         if not de: [planta(a + R.gauss(0, 9), b + R.gauss(0, 9), pi if R.random() < .3 else fr, 4.2) for _ in range(4)]
     for i in range(1400): a, b = R.uniform(-107, 110), R.uniform(-88, 88); dpol(np.array([[a, b]]), MURO)[0] < -7 and len(pu) < 900 and planta(a, b, R.choice([ci, ols, ols, fr[:3], fr[3:]]), 5.2, .72)
@@ -231,23 +232,23 @@ def main(sal, rx=1280, mu=16, vistas=('todo',)):
         hu.append((a, b)); poner(s, R.choice(tr), w, R.choice([0, 1, 2, 3]) * math.pi / 2)
     n = 260000 if solo is None else 420000; q = U(n); x, y = q[:, 0], q[:, 1]; v = vis(x, y); x, y = x[v], y[v]; i, j = ix(x, y); ok = (idm[i, j] < 0) & (dw[i, j] > .8) & (M1[i, j, 0] + rng.uniform(-.25, .25, len(x)) < .36) & (M2[i, j, 2] < .5) & (np.sin(x * .3) * np.cos(y * .27) + np.sin(x * .07 + 1) > -.5) & ~oc[i, j] & ~(abs(WP[i, j]) < 29).all(-1); x, y, i, j = x[ok], y[ok], i[ok], j[ok]; gp = material('pasto', ['#5c6b2c', '#76803a', '#8f9048', '#a39a52'], bump=0, suciedad=0, trans=.3); rr = 6 if solo is None else 9; x = np.repeat(x, rr) + rng.normal(0, .3, len(x) * rr); y = np.repeat(y, rr) + rng.normal(0, .3, len(y) * rr); V, F = briznas(np.stack([x, y, np.repeat(Z[i, j], rr) - .03], 1), .34, .035, .4); poner(s, nube('pasto', V, F, [gp]), (0, 0, 0))
     for _ in range(1500):
-        a, b = R.uniform(-160, 160), R.uniform(-110, 140); w = S(a, b); i, j = map(int, ix(w.x, w.y))
+        a, b = R.uniform(-175, 175), R.uniform(-125, 185); w = S(a, b); i, j = map(int, ix(w.x, w.y))
         if not cerca(a, b, 3) or idm[i, j] >= 0 or dw[i, j] < 1.5 or M1[i, j, 0] > .45 or oc[i, j] or M2[i, j, 2] > .5 or (abs(WP[i, j]) < 30).all(): continue
         poner(s, R.choice(ab if R.random() < .75 else ro), (w.x, w.y, Z[i, j]), R.uniform(0, 6), R.uniform(.6, 1.1))
-    T('verde')
+    T('verde'); PL['piezas'] = [p for p in PL['piezas'] if p[0] in ('arbol', 'centro')] + [[p[0], (w[0] + w[1]) * RT.x / K, -(w[1] - w[0]) * RT.x / K, p[3]] for p, w in zip(it, W)]
     gente(s, cal, cam, dw, dm, oc, M2, P, Z, X, Y, idm, C_, enc, cerca); T('gente')
     vl = s.view_layers[0]; s.view_settings.exposure = .5; s.render.image_settings.file_format = 'PNG'
     for v in vistas:
         a, b, w = VISTAS[v]; camara(s, a, b, w, rx, round(rx * 9 / 16)); s.render.filepath = f'{sal}/{v}.png'; bpy.ops.render.render(write_still=True); T(v)
 
-GDIR = os.environ.get('GENTE', AQUI + '/gente-saltmar'); ALTO = [1.76, 1.68, 1.9, 2.15, 1.7, 1.35, 1.6, 1.7, 1.85, 1.75, 1.9, 1.7, 1.68, 1.78, 2.05, 1.95, 1.9, 1.15, 0]
+GDIR = os.environ.get('GENTE', AQUI + '/gente-saltmar'); ALTO = [1.76, 1.68, 1.9, 2.15, 1.7, 1.35, 1.6, 1.7, 1.85, 1.75, 1.9, 1.7, 1.68, 1.78, 2.05, 1.95, 1.9, 1.15, 0, 0, 1.76, 1.68, 1.8, 1.85, 1.78, 1.85, 1.68, 1.7, 1.3, 1.85, 1.75, 1.5, 1.75, 2.0, 2.1, 2.1, 3.3]
 def gente(s, cal, cam, dw, dm, oc, M2, P, Z, X, Y, idm, C_, enc, cerca):
     """láminas de Gemini paradas en su lugar, a estatura real, con sombra propia"""
     from PIL import Image; figs = []; e = math.radians(base.EL)
     for i, h in enumerate(ALTO):
         f = f'{GDIR}/{i:02d}.png'
         if not h or not os.path.exists(f): continue
-        w_, h_ = Image.open(f).size; m = bpy.data.materials.new('p%d' % i); m.use_nodes = True; N = m.node_tree.nodes; L = m.node_tree.links; q = N['Principled BSDF']; q.inputs['Roughness'].default_value = 1; q.inputs['Specular IOR Level'].default_value = 0; im = N.new('ShaderNodeTexImage'); im.image = bpy.data.images.load(f); k = N.new('ShaderNodeVectorMath'); k.operation = 'SCALE'; k.inputs['Scale'].default_value = 1.75; L.new(im.outputs[0], k.inputs[0]); L.new(k.outputs[0], q.inputs['Base Color']); L.new(im.outputs[1], q.inputs['Alpha']); nr = N.new('ShaderNodeCombineXYZ'); d = S(SOL.x, SOL.y, SOL.z).normalized(); [setattr(nr.inputs[j], 'default_value', d[j]) for j in range(3)]; L.new(nr.outputs[0], q.inputs['Normal']); aov(m)
+        w_, h_ = Image.open(f).size; m = bpy.data.materials.new('p%d' % i); m.use_nodes = True; N = m.node_tree.nodes; L = m.node_tree.links; q = N['Principled BSDF']; q.inputs['Roughness'].default_value = 1; q.inputs['Specular IOR Level'].default_value = 0; im = N.new('ShaderNodeTexImage'); im.image = bpy.data.images.load(f); k = N.new('ShaderNodeVectorMath'); k.operation = 'SCALE'; k.inputs['Scale'].default_value = 1.9; L.new(im.outputs[0], k.inputs[0]); L.new(k.outputs[0], q.inputs['Base Color']); L.new(im.outputs[1], q.inputs['Alpha']); nr = N.new('ShaderNodeCombineXYZ'); d = S(SOL.x, SOL.y, SOL.z).normalized(); [setattr(nr.inputs[j], 'default_value', d[j]) for j in range(3)]; L.new(nr.outputs[0], q.inputs['Normal']); aov(m)
         H = h * (math.cos(e) + .12); W = H * w_ / h_; up = FW * math.sin(e) + Z_ * math.cos(e); sg = Z_ * 1.0; me = []
         for A, B, hh in ((RT, up, H), ((S(SOL.x, SOL.y).cross(Z_)).normalized(), Z_, h)):
             x = bpy.data.meshes.new('f%d' % i); o = -B * hh * .035; x.from_pydata([-A * W / 2 + o, A * W / 2 + o, A * W / 2 + o + B * hh, -A * W / 2 + o + B * hh], [], [(0, 1, 2, 3)]); uv = x.uv_layers.new(); [setattr(uv.data[j], 'uv', c) for j, c in enumerate([(0, 0), (1, 0), (1, 1), (0, 1)])]; x.materials.append(m); me.append(x)
@@ -257,10 +258,16 @@ def gente(s, cal, cam, dw, dm, oc, M2, P, Z, X, Y, idm, C_, enc, cerca):
     def pone(i, a, b, z=None):
         nonlocal n
         if i not in D or not cerca(a, b, 2) or any((a - q[0]) ** 2 + (b - q[1]) ** 2 < .8 for q in pu): return
-        w = S(a, b); I, J = int((w.y + 240) / .7), int((w.x + 240) / .7)
+        w = S(a, b); I, J = int((w.y + 300) / .7), int((w.x + 300) / .7)
         if z is None and (dw[I, J] < .9 or oc[I, J]): return
         w.z = (Z[I, J] if z is None else z) + .02; o = poner(s, D[i][0], w); o.visible_shadow = False; o = poner(s, D[i][1], w); o.visible_camera = False; o.visible_diffuse = o.visible_glossy = False; pu.append((a, b)); n += 1
-    g = random.Random(5); pie = [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 12, 13, 17]
+    g = random.Random(5)
+    for a, b, car, bes in ((-116, -8, 36, 33), (-150, 4, 34, 32), (-140, -34, 35, 32), (-104, -33, None, 30), (27, -112, 35, 32), (30, -135, 34, 32), (27, -93, None, 31), (-68, -24, 34, 32), (30, -58, 35, 32), (58, -52, None, 30), (-52, -30, None, 31), (70, 6, 34, 32), (-30, 52, None, 33), (20, -47, None, 30)):      # carretas y animales de carga con su arriero
+        c = min((q for c_ in CALLES + CAM for q in c_), key=lambda q: math.hypot(q[0] - a, q[1] - b)); a, b = c
+        if car: pone(car, a, b, 0.0); pone(bes, a + (3.3 if car == 36 else 2.7), b - (3.2 if car == 36 else 2.6), 0.0)
+        else: pone(bes, a, b, 0.0)
+        pone(23 if car == 36 or not car else 25, a + (.4 if car else 1.5), b - (3.6 if car else 1.6), 0.0)
+    pie = [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 12, 13, 17] + [20, 21, 22, 23, 24, 25, 26, 27, 28, 29] * 2
     for c in CALLES:
         L = len(c)
         for _ in range(int(L * .75)): p = c[g.randrange(L)]; pone(g.choice(pie), p[0] + g.uniform(-2, 2), p[1] + g.uniform(-2, 2))
@@ -269,7 +276,7 @@ def gente(s, cal, cam, dw, dm, oc, M2, P, Z, X, Y, idm, C_, enc, cerca):
     for _ in range(90):      # muelles
         x, y = g.choice([(g.uniform(-24, 30), g.uniform(-45, -40)), (g.uniform(40.5, 45), g.uniform(-28, 22)), (g.uniform(-24, 24), g.uniform(-24.6, -23.2) - .2), (g.uniform(23.2, 24.6), g.uniform(-24, 24))]); w = glo(x, y); a, b = iS(w); pone(g.choice([0, 1, 2, 6, 8, 10, 11, 13, 7]), a, b, .1 if max(abs(x), abs(y)) < 26 else None)
     for k, x, y, w in PL['piezas']:
-        if k in ('mercado', 'plaza', 'gremio', 'posada'): a, b = m2(x, y); [pone(g.choice([1, 3, 4, 5, 9, 12, 13, 16, 17]), a + g.gauss(0, 5), b + g.gauss(0, 4) + 1) for _ in range(26 if k == 'mercado' else 10)]
+        if k in ('mercado', 'plaza', 'gremio', 'posada'): a, b = m2(x, y); [pone(g.choice([1, 3, 4, 5, 9, 12, 13, 17, 21, 23, 24, 26, 28]), a + g.gauss(0, 5), b + g.gauss(0, 4) + 1, .06 if k in ('mercado', 'plaza') else None) for _ in range(40 if k == 'mercado' else 10)]
     for (a, b) in G3: [pone(14, a + d, b - 7 if b < -50 else b + d * .4 - 1) for d in ((-4.6, 4.6) if b < -50 else (-6,))]
     I, J = np.where(enc & np.isin(C_, ['trigo', 'huerta', 'rastrojo', 'vid'])); 
     for k in rng.integers(0, len(I), 60): a, b = P[I[k], J[k]]; pone(g.choice([15, 16, 15, 1]), a, b)

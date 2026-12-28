@@ -23,6 +23,8 @@ def figura(tipo, n=700):                  # engranaje con cerradura (gnomos) y m
             a = i * math.pi / 4
             for e, q in ((-.27, .74), (-.19, .99), (.19, .99), (.27, .74)): L.append((math.cos(a + e) * q, math.sin(a + e) * q))
         d.polygon(P(*L), fill=255); d.ellipse(P((-.77, -.77), (.77, .77)), fill=255); d.ellipse(P((-.23, -.36), (.23, .1)), fill=0); d.polygon(P((-.1, 0), (.1, 0), (.2, .42), (-.2, .42)), fill=0)
+    elif tipo == 'saltmar':      # rosa de los vientos de cuatro puntas, como en su escudo
+        L = [q for i in range(4) for a in (i * math.pi / 2 - math.pi / 2,) for q in ((math.cos(a) * .99, math.sin(a) * .99), (math.cos(a + math.pi / 4) * .27, math.sin(a + math.pi / 4) * .27))]; d.polygon(P(*L), fill=255); d.ellipse(P((-.3, -.3), (.3, .3)), fill=255); d.ellipse(P((-.17, -.17), (.17, .17)), fill=0)
     else:
         d.rounded_rectangle(P((-.11, -.4), (.11, .98)), r * .04, fill=255); d.rounded_rectangle(P((-.17, .8), (.17, .99)), r * .05, fill=255); d.polygon(P((-.62, -.86), (.62, -.86), (.66, -.62), (.62, -.32), (-.62, -.32), (-.66, -.62)), fill=255)
         for q in (-1, 1): d.polygon(P((q * .56, -.93), (q * .84, -.99), (q * .84, -.19), (q * .56, -.25)), fill=255)
@@ -32,11 +34,11 @@ def figura(tipo, n=700):                  # engranaje con cerradura (gnomos) y m
     oro = np.clip(den - den2, 0, 1)[..., None]; col = col * (1 - oro) + np.array([178, 128, 48]) * oro; bor = (1 - den)[..., None]; col = col * (1 - bor) + np.array([44, 30, 22]) * bor; im = img(col).convert('RGBA'); im.putalpha(m); return im.crop(m.getbbox())
 if __name__ == '__main__':
     A = {n: ar(Image.open(REF + n + '.png')) for n in ('aldric-leon', 'thalyr-ciervo-oro', 'varn-jabali', 'eldwen-hoja-2', 'varn-estandarte', 'thalyr-estandarte')}
-    T = lambda a: a.transpose(1, 0, 2); C = {n: med(a, .2, .5) if a.shape[1] > a.shape[0] else med(a, .5, .1) for n, a in A.items()}; AZUL = (38, 78, 150); NAR = (190, 88, 30); CEL = (36, 112, 160); VER = (42, 112, 64)
+    T = lambda a: a.transpose(1, 0, 2); C = {n: med(a, .2, .5) if a.shape[1] > a.shape[0] else med(a, .5, .1) for n, a in A.items()}; AZUL = (38, 78, 150); NAR = (190, 88, 30); CEL = (36, 112, 160); VER = (42, 112, 64); ROSA = (172, 52, 98)
     limpia = lambda n: pano(A[n], .09, .91, .13, .87, .1, .27); colg = lambda n: T(pano(T(A[n]), .06, .70, .15, .85, .06, .2))     # paño horizontal y colgante sin emblema
     leon = recorte(A['aldric-leon'][110:-110, 120:-120], C['aldric-leon']); ciervo = recorte(A['thalyr-ciervo-oro'][110:-110, 120:-120], C['thalyr-ciervo-oro'])
     B = dict(humanos=(limpia('aldric-leon'), C['aldric-leon'], AZUL, leon, .80), elfos=(limpia('thalyr-ciervo-oro'), C['thalyr-ciervo-oro'], VER, ciervo, .80),
-             gnomos=(limpia('eldwen-hoja-2'), C['eldwen-hoja-2'], CEL, figura('gnomos'), .66), enanos=(limpia('varn-jabali'), C['varn-jabali'], NAR, figura('enanos'), .68))
+             gnomos=(limpia('eldwen-hoja-2'), C['eldwen-hoja-2'], CEL, figura('gnomos'), .66), enanos=(limpia('varn-jabali'), C['varn-jabali'], NAR, figura('enanos'), .68), saltmar=(limpia('eldwen-hoja-2'), C['eldwen-hoja-2'], ROSA, figura('saltmar'), .74))
     for r, (t, c, k, e, h) in B.items(): bordar(img(tenir(t, c, k)), e, h).resize((768, 512), Image.LANCZOS).save(O + '/bandera_%s.jpg' % r, quality=90)
-    for r, n, k, e, h in (('humanos', 'thalyr-estandarte', AZUL, leon, .245), ('enanos', 'varn-estandarte', NAR, figura('enanos'), .24), ('elfos', 'thalyr-estandarte', VER, ciervo, .27), ('gnomos', 'varn-estandarte', CEL, figura('gnomos'), .22)):
+    for r, n, k, e, h in (('humanos', 'thalyr-estandarte', AZUL, leon, .245), ('enanos', 'varn-estandarte', NAR, figura('enanos'), .24), ('elfos', 'thalyr-estandarte', VER, ciervo, .27), ('gnomos', 'varn-estandarte', CEL, figura('gnomos'), .22), ('saltmar', 'varn-estandarte', ROSA, figura('saltmar'), .25)):
         bordar(img(tenir(colg(n), C[n], k)), e, h, .5, .36).resize((384, 1152), Image.LANCZOS).save(O + '/estandarte_%s.jpg' % r, quality=90)

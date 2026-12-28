@@ -31,10 +31,10 @@ def materiales_s():
     MT.update(piedra=T('piedra_s', 'sillar_gemini.webp', 2.6, (1.12, 1.02, .86), suciedad=.35, isla=.2), sillar=T('sillar_s', 'sillar_gemini.webp', 3.4, (1.25, 1.14, .97), suciedad=.45), mamp=T('mamp', 'mamposteria_gemini.webp', 3.2, (1.12, 1.03, .9), suciedad=.45, bump=.9),
         teja=m('teja_s', ['#9c4a2b', '#b05c37', '#863d23', '#bd7048'], rug=.85, suciedad=0, variar=.4, bump=.3), teja_b=m('teja_b', ['#7d4a33', '#94593c', '#6a3d2a', '#a9724f'], rug=.85, suciedad=0, variar=.4, bump=.3), teja_c=m('teja_c', ['#b0703f', '#c48752', '#9a5e35', '#cf9a63'], rug=.85, suciedad=0, variar=.4, bump=.3), verde=m('teja_v', ['#2f7f78', '#3b938a', '#266b66', '#52a89c'], rug=.42, suciedad=0, variar=.3, bump=.2),
         muelle=T('muelle', 'tablones_gemini.webp', 2.4, (.95, .82, .66), suciedad=0, isla=.25), losa=T('losa', 'losas_gemini.webp', 3.2, (1.05, .98, .86), suciedad=0), ladrillo=T('ladr_s', 'ladrillo_gemini.webp', 2.2, suciedad=.3), realce=m('marco', ['#5d4128', '#6e4e31', '#4d3521'], esc=9, bump=.3, suciedad=.2),
-        tela=m('tela_r', ['#b8487a'], bump=.1, suciedad=0, trans=.2), tela2=m('tela_t', ['#2f8f92'], bump=.1, suciedad=0, trans=.2), postigo=m('postigo', ['#2f7276', '#3d868a', '#296468'], suciedad=0), vela=m('vela', ['#e8dcc0', '#dccfae'], bump=.2, suciedad=0, trans=.25), casco=m('casco', ['#5a3a22', '#6d482b', '#4a2f1b'], bump=.4, suciedad=0),
+        tela=m('tela_r', ['#a63a62'], bump=.1, suciedad=0, trans=.2), tela2=m('tela_t', ['#2f8f92'], bump=.1, suciedad=0, trans=.2), postigo=m('postigo', ['#2f7276', '#3d868a', '#296468'], suciedad=0), vela=m('vela', ['#e8dcc0', '#dccfae'], bump=.2, suciedad=0, trans=.25), casco=m('casco', ['#5a3a22', '#6d482b', '#4a2f1b'], bump=.4, suciedad=0),
         cipres=m('cipres', ['#2c4424', '#38542c', '#243a20', '#476636'], bump=0, suciedad=0, trans=.2, mascara=(0, 1, 0)), parra=m('parra', ['#56752e', '#6b8b38', '#456324', '#86a04a'], bump=0, suciedad=0, trans=.35, mascara=(0, 1, 0)), rosa=m('santarrita', ['#c03a7c', '#d65796', '#a82c69'], bump=0, suciedad=0, trans=.35, mascara=(0, 1, 0)))
     MT['revoques'] = [T('rev%d' % i, 'revoque.webp', 3.6, c, bump=.5, suciedad=.6, mancha=.2) for i, c in enumerate([(1.28, 1.2, 1.06), (1.2, 1.02, .76), (1.24, 1.0, .82), (1.3, 1.25, 1.16), (1.1, .9, .66)])]
-    MT['pared'] = MT['revoques'][0]
+    MT['pared'] = MT['revoques'][0]; MT['estandarte'] = material_tela('estandarte_s', AQUI + '/telas/estandarte_saltmar.jpg'); MT['bandera_t'] = material_tela('bandera_s', AQUI + '/telas/bandera_saltmar.jpg')
 X_, Y_, Z_ = V3((1, 0, 0)), V3((0, 1, 0)), V3((0, 0, 1))
 class Es(Ed):
     tj = 'teja'
@@ -117,9 +117,9 @@ class Es(Ed):
         if vela:
             H = L * 1.05; s.palo((.1 * L, 0, 0), (.1 * L, 0, H), .1, .05, MT['madera']); G_ = Matrix.Rotation(.95 if vela == 2 else 0, 3, 'Z'); s.palo(G_ @ V3((-.42 * L, 0, H * .3)), G_ @ V3((.42 * L, 0, H * (1.02 if vela == 2 else .8))), .06, .03, MT['madera'])
             if vela == 2:
-                K = 8; A, B, C = V3((-.42 * L, 0, H * .3)), V3((.42 * L, 0, H * 1.02)), V3((-.4 * L, .25 * L, L * .16)); P = []
+                K = 8; A, B, C = V3((-.42 * L, 0, H * .3)), V3((.42 * L, 0, H * 1.02)), V3((.36 * L, .05 * L, H * .2)); P = []
                 for i in range(K + 1):
-                    for j in range(K + 1): u, v = i / K, j / K; p = A.lerp(B, u); q = A.lerp(C, u * .95) if 0 else C.lerp(V3((.1 * L, .1 * L, H * .5)), u); r = p.lerp(q, v); r.y += math.sin(math.pi * v) * .12 * L; P.append(G_ @ r)
+                    for j in range(K + 1): u, v = i / K, j / K; r = A.lerp(B, u).lerp(C, v); r.y += math.sin(math.pi * v) * math.sin(math.pi * u) * .16 * L; P.append(G_ @ r)
                 F = [(i * (K + 1) + j, (i + 1) * (K + 1) + j, (i + 1) * (K + 1) + j + 1, i * (K + 1) + j + 1) for i in range(K) for j in range(K)]; s.pol(P, F, MT['vela'], True)
             else:
                 for i in range(12): p = V3((-.42 * L, 0, H * .3)).lerp(V3((.42 * L, 0, H * .8)), (i + .5) / 12); s.caja(p - Z_ * .1, V3((.84 * L, 0, H * .5)) / 24, (0, .1, 0), (0, 0, .11 + .04 * (i % 2)), MT['arpillera'])
@@ -211,7 +211,7 @@ def edificio(k, seed):
         return s
     if k == 'cuartel':
         w, d = 14, 9; cuerpo(s, -w / 2, w / 2, -d / 2, d / 2, 0, 6.5, MT['sillar'], 1); s.vanos(-w / 2, w / 2, -d / 2, d / 2, 0, 2, 3.2, (0, 2), True); s.tejado(-w / 2, w / 2, -d / 2, d / 2, 6.5, '4', .36)
-        s.cubo(-w / 2 - 1, -w / 2 + 4, -d / 2 - 1, -d / 2 + 4, 0, 12, MT['sillar']); almenas(s, -w / 2 - 1, -w / 2 + 4, -d / 2 - 1, -d / 2 + 4, 12); s.banderin(-w / 2 + 1.5, -d / 2 + 1.5, 12, 5); [s.caja((-w / 2 + 1.5, -d / 2 - 1.08, 8.5), (.7, 0, 0), (0, .04, 0), (0, 0, 2), MT['tela'])]; return s
+        s.cubo(-w / 2 - 1, -w / 2 + 4, -d / 2 - 1, -d / 2 + 4, 0, 12, MT['sillar']); almenas(s, -w / 2 - 1, -w / 2 + 4, -d / 2 - 1, -d / 2 + 4, 12); s.banderin(-w / 2 + 1.5, -d / 2 + 1.5, 12, 5); s.estandarte((-w / 2 + 1.5, -d / 2 - 1, 10.6), X_, -Y_, 1.6, 4.8); return s
     if k in ('taller', 'gremio', 'posada'):
         w, d = (13, 8) if k != 'posada' else (14, 9); p = 3 if k == 'posada' else 2; s = casa_s(seed, w, d, p, '4', False, 'l' if k == 'gremio' else 't', 3 if k == 'posada' else 2, 3, True)
         if k == 'gremio': torrecita(s, 0, 1, 2, 6.5, 7, MT['sillar'])
@@ -259,12 +259,12 @@ def torre_m(seed, r=3.6, h=14, bandera=False):
         for a in (-2.4, -1.57, -.6, .1): N = V3((math.cos(a), math.sin(a), 0)); s.caja(N * (r + .02) + Z_ * z, V3((-N.y, N.x, 0)) * .13, N * .06, Z_ * .7, MT['oscuro'])
     if bandera: bandera_s(s, 0, 0, h + 11.2, 4)
     return s
-def bandera_s(s, x, y, z, h=4, w=3.2, mat='tela'):
-    s.palo((x, y, z), (x, y, z + h), .09, .05, MT['madera']); K = 9; P = []; D = RT * .92 + FW * -.38
+def bandera_s(s, x, y, z, h=4, w=3.2, mat='bandera_t'):
+    s.palo((x, y, z), (x, y, z + h), .09, .05, MT['madera']); K = 16; J = 5; P = []; T = []; D = RT * .92 + FW * -.38
     for i in range(K + 1): 
         t = i / K; o = D * w * t + V3((D.y, -D.x, 0)) * .22 * math.sin(t * 7) * t; c = .5 * abs(1) * (1 - t * .0)
-        for q in (0, 1): P.append(V3((x, y, z + h - .1 - q * w * .42 - .15 * math.sin(t * 5))) + o)
-    F = [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(K)]; s.pol(P, F, MT[mat], True)
+        for j in range(J + 1): q = j / J; P.append(V3((x, y, z + h - .1 - q * w * .66 - .05 * w * math.sin(t * 5))) + o + V3((D.y, -D.x, 0)) * .05 * w * t * math.sin(q * 3 + t * 9)); T.append((t, 1 - q))
+    n = J + 1; F = [(n * i + j, n * i + j + 1, n * (i + 1) + j + 1, n * (i + 1) + j) for i in range(K) for j in range(J)]; s.pol(P, F, MT[mat], True, T)
 def puerta_m(agua=False):
     """puerta de la ciudad (eje del paso en Y, hacia afuera -Y); si es de agua, el arco baja al canal"""
     s = Es(5); an = 3.2 if not agua else 5; al = 5; z0 = -4 if agua else 0; H = 12
@@ -280,8 +280,8 @@ def puerta_m(agua=False):
     else:
         for i in range(9): s.viga((-an + an * 2 * (i + .5) / 9, 0, 3.2), (-an + an * 2 * (i + .5) / 9, 0, 8), .14, MT['hierro'])
         for z in (3.4, 4.6): s.viga((-an, 0, z), (an, 0, z), .14, MT['hierro'])
-    for q in (-1, 1): s.caja((q * (an + 1.6), -3.14, 8), (.75, 0, 0), (0, .04, 0), (0, 0, 2.3), MT['tela']); bandera_s(s, q * (an + 1.6), 0, H + 1, 5)
-    s.caja((0, -3.2, H - 2), (.8, 0, 0), (0, .1, 0), (0, 0, .9), MT['oro']); return s
+    for q in (-1, 1): s.estandarte((q * (an + 1.6), -3.1, 10.9), X_, -Y_, 1.9, 5.6); bandera_s(s, q * (an + 1.6), 0, H + 1, 5)
+    return s
 def nave(s, x0, x1, y0, y1, z0, z1, filas, arc=True, paso=3.4, tej='4', p=.42, T='verde', w=1.15, h=2.3, mat='sillar'):
     """cuerpo de palacio: pilastras, cornisas, hileras de ventanas en arco y techo vidriado"""
     s.cubo(x0, x1, y0, y1, z0, z1, MT[mat]); H = z1 - z0
@@ -311,8 +311,8 @@ def palacio(L=44):
             s.ventana(o, U, N, u, 8.2, 1.2, 2, True, luz=s.R.random() < .4); s.ventana(o, U, N, u, 3.2, .7, 1.2, True, luz=False)
     # portal hacia el muelle (+X)
     s.cubo(a - .5, a + 2.2, -5, 5, 0, 17, MT['sillar']); s.puerta((a + 2.2, 0, 0), Y_, X_, 0, 4.6, 5.4, True, .3, 4); s.cubo(a - .6, a + 2.5, -5.3, 5.3, 16.6, 17.1, MT['piedra']); s.tejado(a - .4, a + 2.2, -5, 5, 17.1, 'x', .9, 'verde', .3)
-    for q in (-1, 1): s.caja((a + 2.26, q * 3.9, 9.5), (.04, 0, 0), (0, .7, 0), (0, 0, 3.2), MT['tela']); torrecita(s, a + .8, q * 5.6, 1.5, 0, 20, MT['sillar'])
-    s.caja((a + 2.3, 0, 12), (.1, 0, 0), (0, 1.3, 0), (0, 0, 1.3), MT['oro'])
+    for q in (-1, 1): s.estandarte((a + 2.2, q * 3.6, 14.6), Y_, X_, 2.1, 7); torrecita(s, a + .8, q * 5.6, 1.5, 0, 20, MT['sillar'])
+    s.estandarte((a + 2.2, 0, 15.9), Y_, X_, 3.2, 7.2); [s.estandarte((x, -a - .55, 11.8), X_, -Y_, 1.9, 5.6) for x in (-12.2, -4.9, 4.9, 12.2)]
     # torres de esquina con cúpula
     for x, y in ((-a, -a), (a, -a), (-a, a), (a, a)):
         r = 4.6; h = 23; s.torno([(r + 1.3, -4), (r + 1.1, 0), (r, 3.5)], MT['mamp'], 40, (x, y)); s.torno([(r - .06, 0), (r - .06, h)], MT['mortero'], 40, (x, y)); s.anillo(r, 0, h, MT['sillar'], 1.2, .56, .08, (x, y))
