@@ -2,7 +2,7 @@
 // por separado, con su altura) y las compone en WebGL2 con sombras entre ellas, agua, campos irregulares y gente que camina.
 // Lo usa ciudad.js para los reinos que ya tienen piezas (REINOS). Medidas en metros: a = derecha, b = hacia el fondo, z = arriba; en pantalla y = b*SE + z*CE.
 window.CIUDAD3 = (() => {
-  const V = 'v5', REINOS = { saltmar: { dar: 1, verde: ['cipres', 'olivo', 'olivo', 'frondoso', 'frondoso'] }, aldric: {}, eldwen: { verde: ['frondoso', 'frondoso', 'pino'] }, khardun: { verde: ['pino'], nieve: 0.5, pinar: 1 }, umbral: { ceniza: 1 }, varn: {}, thalyr: { verde: ['pino', 'frondoso', 'frondoso'] }, durnhal: { verde: ['pino', 'pino', 'frondoso'], pinar: 1 }, myrr: { verde: ['cipres', 'olivo', 'olivo', 'frondoso'] } }, // dar: el palacio tiene dársena, canal y faro
+  const V = 'v6', REINOS = { saltmar: { dar: 1, verde: ['cipres', 'olivo', 'olivo', 'frondoso', 'frondoso'] }, aldric: {}, eldwen: { verde: ['frondoso', 'frondoso', 'pino'] }, khardun: { verde: ['pino'], nieve: 0.5, pinar: 1 }, umbral: { ceniza: 1 }, varn: {}, thalyr: { verde: ['pino', 'frondoso', 'frondoso'] }, durnhal: { verde: ['pino', 'pino', 'frondoso'], pinar: 1 }, myrr: { verde: ['cipres', 'olivo', 'olivo', 'frondoso'] } }, // dar: el palacio tiene dársena, canal y faro
     DIR = 'img/ciudad3/', K = 2.8, SE = Math.sin(38.3 * Math.PI / 180), CE = Math.cos(38.3 * Math.PI / 180), SOL = [-1, 0.28, 0.74], LX = SOL[0] / SOL[2], LY = SOL[1] / SOL[2], HN = Math.hypot(1, 0.28), HX = -1 / HN, HY = 0.28 / HN, H2 = Math.SQRT1_2, TAU = Math.PI * 2, AGUA = -1.5;
   const TS = 512 / 22, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
   const aM = (a, b) => [(a - b) * H2, (a + b) * H2], aP = (x, y) => [(x + y) * H2, (y - x) * H2]; // pantalla <-> ejes de los edificios
@@ -49,7 +49,7 @@ k=mix(k,te(p,3.),smoothstep(.52,.70,a.a+(n2-.5)*.45));
 k=mix(k,te(p,4.),smoothstep(.45,.55,c.b));float bq=smoothstep(.95,.85,wa)*step(0.,wa)*smoothstep(.5,.62,a.g+(n2-.5)*.25);k=mix(k,te(p*1.3,4.)*1.12,bq);
 float pisado=max(smoothstep(.12,.5,d+(n2-.5)*.35),max(smoothstep(.45,.55,c.b),bq));
 if(clima.y>0.){float l=dot(k,vec3(.3,.59,.11));vec3 ce=mix(vec3(l)*vec3(.92,.86,.86),vec3(.27,.25,.26)*(.75+.5*n2),.45)*(.72+.35*n1);ce=mix(ce,ce*vec3(1.5,1.05,.85),smoothstep(.62,.8,fbm(p*.4+31.))*.35);k=mix(k,ce,clima.y*mix(.92,.55,pisado));}
-if(clima.x>0.){float cu=clima.x*1.5-.42+(n1-.5)*1.1+(n0-.5)*.9+(n3-.5)*.22;cu=smoothstep(.30,.52,cu)*mix(1.,.16,pisado)*(1.-pl*.7);float re=fbm(p*.55+vec2(.35,-.3))-fbm(p*.55);k=mix(k,vec3(.80,.85,.93)*(.93+.12*n2+re*1.1),cu*.94);}
+if(clima.x>0.){float gf=dot(k,vec3(.3,.59,.11));k=mix(k,mix(vec3(gf),k,.55)*vec3(.88,.95,1.04),clima.x*(1.-pisado));float cu=clima.x*1.5-.30+(n1-.5)*.75+(n0-.5)*1.5+(n2-.5)*.30+(n3-.5)*.34;cu=smoothstep(.34,.47,cu)*mix(1.,.16,pisado)*(1.-pl*.7);float re=fbm(p*.22+vec2(.35,-.3))-fbm(p*.22);k=mix(k,vec3(.80,.85,.93)*(.93+.06*n2+.09*n3+re*.42)*mix(vec3(.86,.92,1.),vec3(1.04,1.03,1.),smoothstep(.35,.62,fbm(p*.13+5.))),cu*.94);}
 k*=mix(1.,.66,smoothstep(.35,1.,c.a));k*=.95+.1*n0;s=sombra(p,0.,.12);}
 k=mix(k,k*vec3(.46,.52,.66),s);o=vec4(k,1.);x=vec4((z+2.)/62.,0.,0.,1.);gl_FragDepth=fondo(q.y,z);}`;
   const VS_PIEZA = `#version 300 es
