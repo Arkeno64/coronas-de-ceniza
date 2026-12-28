@@ -11023,7 +11023,7 @@ function spBar() {
 function setSpeed(s) { if (spTurns()) { toast(_t('Partida por turnos: el reloj avanza al pulsar «Terminar turno».'), 'bad'); return; } if (NET && NET.speedOk && !NET.speedOk()) { toast(NET.role === 'turns' ? _t('En las partidas por turnos el reloj avanza al cerrar cada turno.') : _t('Solo el anfitrión controla la velocidad.'), 'bad'); return; } if (NET && state.capWait && state.capWait.length) { toast(_t('Esperando a que todos elijan su capital.'), 'bad'); return; } if (s) state.lastSpeed = s; state.speed = s; renderBar(); }
 // vista de cerca de la ciudad: ciudad.js se baja recién la primera vez que se abre
 let CVLOAD = null;
-function openCity(id) { (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v8'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })).then(() => CIUDAD.open(id), () => {}); }
+function openCity(id) { (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v9'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })).then(() => CIUDAD.open(id), () => {}); }
 document.addEventListener('click', e => { const q = e.target.closest && e.target.closest('[data-cview]'); if (q) openCity(+q.dataset.cview); });
 const cityBtn = p => isCity(p) ? `<button class="gbtn small vciu" data-cview="${p.id}" title="${_t('Ver la ciudad de cerca')}">${ico('castle')}<span>${_t('Ver ciudad')}</span></button>` : ''; // en pantallas chicas, donde no entra el cuadro
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.scene[data-cview]')) { e.preventDefault(); openCity(+e.target.dataset.cview); } });
@@ -11218,9 +11218,10 @@ function unitTipHtml(p, k, n) {
 }
 const HT = { el: null, key: '', src: null, t: 0, iv: 0, x: 0, y: 0, touch: 0, eat: false };
 function htHtml(key) { const [t, pid, k, n] = key.split(':'), p = state && state.provs ? P(+pid) : null; if (!p || p.owner !== state.player) return ''; return t === 'b' ? bldTipHtml(p, k) : unitTipHtml(p, k, n); }
+const htFind = key => (window.CIUDAD && CIUDAD.on && document.querySelector(`#cview [data-tip="${key}"]`)) || document.querySelector(`[data-tip="${key}"]`); // con la ciudad abierta, la del taller de adentro
 function htPlace(src) {
   const el = HT.el, r = src.getBoundingClientRect(), vw = innerWidth, vh = innerHeight, w = el.offsetWidth, h = el.offsetHeight, m = 8;
-  let x, y; const pn = src.classList.contains('wt2') && src.closest('#sel'), pt = pn ? pn.getBoundingClientRect().top - h - m : -1;
+  let x, y; const pn = src.classList.contains('wt2') && src.closest('#sel,#cview .cvw'), pt = pn ? pn.getBoundingClientRect().top - h - m : -1;
   if (pt >= m) { el.style.left = Math.round(Math.max(m, Math.min(vw - w - m, r.left + r.width / 2 - w / 2))) + 'px'; el.style.top = Math.round(pt) + 'px'; return; }
   if (r.right + m + w <= vw) x = r.right + m; else if (r.left - m - w >= 0) x = r.left - m - w; else x = Math.max(m, Math.min(vw - w - m, r.left + r.width / 2 - w / 2));
   if (x === r.right + m || x === r.left - m - w) y = Math.max(m, Math.min(vh - h - m, r.top + r.height / 2 - h / 2));
@@ -11232,7 +11233,7 @@ function htShow(src) {
   if (!HT.el) { HT.el = document.createElement('div'); HT.el.id = 'htip'; HT.el.className = 'htip'; document.body.appendChild(HT.el); }
   HT.key = key; HT.src = src; HT.el.innerHTML = html; HT.el.hidden = false; htPlace(src);
   clearInterval(HT.iv); HT.iv = setInterval(() => { // el panel se redibuja: seguir la misma tarjeta y actualizar números
-    const s = document.querySelector(`[data-tip="${HT.key}"]`); if (!s || !playing) return htHide();
+    const s = htFind(HT.key); if (!s || !playing) return htHide();
     HT.src = s; const nh = htHtml(HT.key); if (!nh) return htHide(); if (nh !== HT.el.innerHTML) HT.el.innerHTML = nh; htPlace(s);
   }, 400);
 }
@@ -11243,7 +11244,7 @@ document.addEventListener('pointermove', e => {
   const s = document.elementFromPoint(e.clientX, e.clientY), t = s && s.closest ? s.closest('[data-tip]') : null, key = t ? t.dataset.tip : '';
   if (key === (HT.key || HT.wait || '')) return;
   clearTimeout(HT.t); HT.wait = key; if (HT.key) htHide();
-  if (t) HT.t = setTimeout(() => { HT.wait = ''; const c = document.querySelector(`[data-tip="${key}"]`); if (c) htShow(c); }, HT_DELAY);
+  if (t) HT.t = setTimeout(() => { HT.wait = ''; const c = htFind(key); if (c) htShow(c); }, HT_DELAY);
 }, { passive: true });
 document.addEventListener('pointerdown', e => {
   HT.eat = false;
@@ -11259,7 +11260,7 @@ document.addEventListener('pointerup', htUp, true); document.addEventListener('p
 // la pulsación larga muestra la ficha y no construye ni recluta
 document.addEventListener('click', e => { if (HT.eat) { HT.eat = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 // tocar un medallón que no se puede usar todavía muestra qué le falta
-document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#sel .wt2:not([data-act])'); if (t) { clearTimeout(HT.t); HT.wait = ''; htShow(t); } });
+document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#sel .wt2:not([data-act]),#cview .wt2:not([data-act])'); if (t) { clearTimeout(HT.t); HT.wait = ''; htShow(t); } });
 document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('[data-tip]')) e.preventDefault(); }, true);
 document.addEventListener('wheel', () => { if (HT.key) htHide(); }, { passive: true, capture: true });
 // barra de la gestión automática: enfoque, reserva y qué está haciendo
