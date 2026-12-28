@@ -2966,7 +2966,7 @@ window.I18N_DICT = {
 "Sigue tu reino en valdmora.com": ["Continue your realm on valdmora.com", "Continue seu reino em valdmora.com"],
 "Sigue jugando en valdmora.com": ["Keep playing on valdmora.com", "Continue jogando em valdmora.com"],
 "Es el mismo juego, gratis, en su propia página. Tu partida se abre allí justo donde está ahora.": ["It's the same game, free, on its own site. Your game opens there exactly where it is now.", "É o mesmo jogo, grátis, em sua própria página. Sua partida abre lá exatamente onde está agora."],
-"Es el mismo juego, gratis, en su propia página.": ["It's the same game, free, on its own site.", "É o mesmo jogo, grátis, em sua própria página."],
+"Tu partida se abre allí justo donde está ahora.": ["Your game opens there exactly where it is now.", "Sua partida abre lá exatamente onde está agora."],
 "Llevar mi reino a valdmora.com": ["Take my realm to valdmora.com", "Levar meu reino para valdmora.com"],
 "Ir a valdmora.com": ["Go to valdmora.com", "Ir para valdmora.com"],
 "Seguir jugando aquí": ["Keep playing here", "Continuar jogando aqui"],
