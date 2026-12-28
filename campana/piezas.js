@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   const PARTS = {};
-  const K = CAMP.kit, { T, C, S, pv, mine, sc, army, scene, box, tar } = K; // tar: precio y riesgo de cada tarea (precios.js)
+  const K = CAMP.kit, { T, C, S, pv, mine, sc, army, scene, box, tar, ease, calm } = K; // tar: precio y riesgo de cada tarea (precios.js)
   const H = h => fmtH(Math.max(0, h));
   let MEMO = {}, REEFS_ = null;
   function id(v) {
@@ -59,37 +59,37 @@
         if (mine(p) && p.mem === 'raze' && q.whole) return K.fail(txt(q.whole));
         if (mine(p) && !p.conq) { s.got[i] = 1; if (p.mem === 'sack') s.sack = (s.sack || 0) + 1; const l = q.on && q.on[v]; if (l) scene({ title: p.name, sub: txt(mission().t), lines: txt(l) }); } }
       relief(s, q); s.col = march(s.col);
-      if (q.by && state.time - s.t0 > q.by && !this.ok(s, q)) return K.fail(txt(q.late));
+      if (q.by && state.time - s.t0 > ease(q.by) && !this.ok(s, q)) return K.fail(txt(q.late));
     },
     ok: (s, q) => Object.keys(s.got).length >= (q.need || q.at.length),
     goals(s, q, g) {
       if (q.t) g.push({ t: txt(q.t) + (q.at.length > 1 ? ` ${Object.keys(s.got).length}/${q.need || q.at.length}` : ''), ok: this.ok(s, q), go: id(q.at.find(v => !s.got[id(v)]) ?? q.at[0]) });
       if (!q.t || q.at.length > 1 && q.at.length < 5) for (const v of q.at) g.push({ t: `${T('Toma', 'Take', 'Tome')} ${nm(v)}`, ok: !!s.got[id(v)], go: id(v) });
-      if (q.by) g.push({ t: `${T('Quedan ', 'Time left: ', 'Restam ')}${H(q.by - state.time + s.t0)}`, info: 1, bad: q.by - state.time + s.t0 < 24 }); colGoals(s, g);
+      if (q.by) g.push({ t: `${T('Quedan ', 'Time left: ', 'Restam ')}${H(ease(q.by) - state.time + s.t0)}`, info: 1, bad: ease(q.by) - state.time + s.t0 < 24 }); colGoals(s, g);
     },
     marks: (s, q) => q.at.filter(v => !s.got[id(v)]).map(v => ({ i: id(v), c: '#ffd36a' })),
   };
   // refuerzos que salen a una hora fija de la misión: relief: [{ h, f, from, to, u, name }]
-  function relief(s, q) { const R = q.relief || []; while (s.rl < R.length && state.time - s.t0 >= R[s.rl].h) { const r = R[s.rl++]; s.col.push(column(r)); K.toastBad(`${txt(r.name)}: ${T('van hacia', 'marching on', 'vão para')} ${nm(r.to)}.`); } }
+  function relief(s, q) { const R = q.relief || []; while (s.rl < R.length && state.time - s.t0 >= ease(R[s.rl].h)) { const r = R[s.rl++]; s.col.push(column(r)); K.toastBad(`${txt(r.name)}: ${T('van hacia', 'marching on', 'vão para')} ${nm(r.to)}.`); } }
   function colGoals(s, g) { for (const c of (s.col || []).slice(0, 3)) { const a = get(c.id); if (a) g.push({ t: `${a.name}: ${T('van hacia', 'marching on', 'vão para')} ${P(c.to).name}`, bad: 1, go: where(a) }); } }
 
   // ---------- hold: resistir oleadas ----------
   PARTS.hold = {
-    init(s, q) { s.w = 0; s.col = []; s.next = state.time + (q.first ?? 16); s.z = {}; },
+    init(s, q) { s.w = 0; s.col = []; s.next = state.time + calm(q.first ?? 16); s.z = {}; },
     spot: q => id(q.at.find(v => mine(PV(v))) ?? q.at[0]),
     acts(s, q) { return s.w >= q.waves.length ? [] : [tar.fort.btn(s.z = s.z || {}, this.spot(q))]; }, act(s, q) { SND.play('click'); tar.fort.open(s.z, this.spot(q), txt(mission().t)); },
     tick(s, q) {
       const at = q.at.map(id), lost = at.filter(i => !mine(P(i)));
-      if (lost.length > (q.spare || 0)) { s.lost = s.lost || state.time; if (state.time - s.lost > (q.grace ?? 30)) return K.fail(txt(q.lost)); } else s.lost = 0;
+      if (lost.length > (q.spare || 0)) { s.lost = s.lost || state.time; if (state.time - s.lost > ease(q.grace ?? 30)) return K.fail(txt(q.lost)); } else s.lost = 0;
       if (s.w < q.waves.length && !s.col.length && state.time >= s.next) { const W = [].concat(q.waves[s.w]); s.w++; for (const c of W) s.col.push(column(c, tar.WAVE)); s.wv = 1; K.toastBad(`${txt(W[0].name)} (${s.w}/${q.waves.length}): ${T('van hacia', 'marching on', 'vão para')} ${nm(W[0].to)}.`); }
       s.col = march(s.col, q.max || 100); tar.fort.tick(s.z = s.z || {}, this.spot(q), s.col.map(c => get(c.id)));
-      if (s.wv && !s.col.length) { s.wv = 0; s.next = state.time + (q.gap ?? 20); const l = q.on && q.on[s.w]; if (l && !s.lost) scene({ title: nm(q.at[0]), sub: `${txt(mission().t)} · ${s.w}/${q.waves.length}`, ...(l.lines ? { ...l, lines: txt(l.lines), ch: l.ch && l.ch() } : { lines: txt(l) }) }); }
+      if (s.wv && !s.col.length) { s.wv = 0; s.next = state.time + calm(q.gap ?? 20, 8); const l = q.on && q.on[s.w]; if (l && !s.lost) scene({ title: nm(q.at[0]), sub: `${txt(mission().t)} · ${s.w}/${q.waves.length}`, ...(l.lines ? { ...l, lines: txt(l.lines), ch: l.ch && l.ch() } : { lines: txt(l) }) }); }
     },
     ok: (s, q) => s.w >= q.waves.length && !s.col.length && !s.lost,
     goals(s, q, g) {
       const at = q.at.map(id), bad = at.find(i => !mine(P(i))), n = q.waves.length;
       g.push({ t: `${txt(q.t) || `${T('Defiende', 'Defend', 'Defenda')} ${q.at.map(nm).join(T(' y ', ' and ', ' e '))}`}: ${Math.max(0, s.w - (s.col.length ? 1 : 0))}/${n}`, ok: this.ok(s, q), go: at[0] });
-      if (s.lost) g.push({ t: `${T('¡Recupera', 'Win back', 'Retome')} ${P(bad).name}! ${T('Quedan ', 'Time left: ', 'Restam ')}${H((q.grace ?? 30) - state.time + s.lost)}`, bad: 1, go: bad });
+      if (s.lost) g.push({ t: `${T('¡Recupera', 'Win back', 'Retome')} ${P(bad).name}! ${T('Quedan ', 'Time left: ', 'Restam ')}${H(ease(q.grace ?? 30) - state.time + s.lost)}`, bad: 1, go: bad });
       else if (s.col.length) colGoals(s, g); else if (s.w < n) g.push({ t: `${T('Próximo ataque en ', 'Next attack in ', 'Próximo ataque em ')}${H(s.next - state.time)}`, info: 1 });
     },
     marks: (s, q) => q.at.map(v => ({ i: id(v), c: mine(PV(v)) ? '#9fd0ff' : '#ff7a5c' })),
@@ -118,7 +118,7 @@
         if (st.hrs) { x.w = x.w || state.time; if (state.time - x.w < st.hrs) return; }
         x.w = 0; x.i++; if (x.i >= w.stops.length) { x.ok = 1; if (w.stops.length === 1 && q.who.length > 1) K.toastGood(`${txt(w.n)}: ${T('llegaron a', 'reached', 'chegaram a')} ${P(i).name}.`); }
         if (st.on) { const l = txt(st.on); scene(l.lines ? l : { title: P(i).name, sub: txt(mission().t), lines: l }); } });
-      if (q.limit && state.time - s.t0 > q.limit && !this.ok(s, q)) return K.fail(txt(q.late));
+      if (q.limit && state.time - s.t0 > ease(q.limit) && !this.ok(s, q)) return K.fail(txt(q.late));
     },
     ok: (s, q) => s.g.filter(x => x.ok).length >= (q.need || q.who.length),
     goals(s, q, g) {
@@ -126,7 +126,7 @@
         if (w.stops.length === 1) return g.push({ t: lead(txt(w.n), nm(stop(w.stops[0]).at)), ok: !!x.ok, go: x.ok ? null : a && where(a) !== id(stop(w.stops[0]).at) ? id(stop(w.stops[0]).at) : x.at });
         w.stops.forEach((v, j) => { if (j > x.i) return; const st = stop(v), r = st.hrs && x.w && j === x.i ? ` · ${T('faltan ', 'left: ', 'faltam ')}${H(st.hrs - state.time + x.w)}` : ''; g.push({ t: `${st.t ? txt(st.t) : lead(txt(w.n), nm(st.at))}${r}`, ok: j < x.i, go: id(st.at) }); });
         if (!x.ok && a) g.push({ t: `${txt(w.n)}: ${T('en', 'at', 'em')} ${P(where(a)).name} · ${Math.ceil(landN(a.u))}`, info: 1, go: where(a) }); });
-      if (q.limit) g.push({ t: `${T('Quedan ', 'Time left: ', 'Restam ')}${H(q.limit - state.time + s.t0)}`, info: 1, bad: q.limit - state.time + s.t0 < 30 }); colGoals(s, g);
+      if (q.limit) g.push({ t: `${T('Quedan ', 'Time left: ', 'Restam ')}${H(ease(q.limit) - state.time + s.t0)}`, info: 1, bad: ease(q.limit) - state.time + s.t0 < 30 }); colGoals(s, g);
     },
     marks: (s, q) => s.g.flatMap((x, k) => x.ok || x.dead ? [] : [{ i: id(stop(q.who[k].stops[x.i]).at), c: '#ffd36a' }, { i: x.at, c: '#b9f0a0', s: 0.7 }]),
   };
@@ -140,7 +140,8 @@
     price: s => tar.aid(Object.keys(s.pay || {}).length),
     acts(s, q) { const i = this.here(s, q), c = this.price(s); return [{ keep: 1, dis: i == null || !tar.can(c), t: `${i == null ? T('Mandar grano', 'Send grain', 'Mandar grão') : `${T('Mandar grano a', 'Send grain to', 'Mandar grão a')} ${esc(P(i).name)}`} · ${tar.tag(c)}`, d: `${T('Con grano se tarda', 'With grain it takes', 'Com grão leva')} ${H(q.hrs ?? 6)}. ${T('Sin grano,', 'Without grain,', 'Sem grão,')} ${H((q.hrs ?? 6) * 2.2)}. ${T('Cada envío cuesta más.', 'Each shipment costs more.', 'Cada envio custa mais.')}` }]; },
     act(s, q) { const i = this.here(s, q); if (i == null || !tar.pay(this.price(s))) return; (s.pay = s.pay || {})[i] = 1; K.hud(true); },
-    end: (s, q, k) => s.t0 + (q.first ?? 48) + k * (q.every ?? 20),
+    span: (q, k) => ease((q.first ?? 48) + k * (q.every ?? 20)),
+    end(s, q, k) { return s.t0 + this.span(q, k); },
     tick(s, q) {
       q.at.forEach((v, k) => { const i = id(v); if (s.ok[i] || s.no[i]) return;
         if (state.time >= this.end(s, q, k)) { s.no[i] = 1; if (q.burn) { const p = P(i); p.fix = q.burn; p.terrain = q.burn; K.redraw(); } return K.toastBad(`${P(i).name}: ${txt(q.miss)}`); }
@@ -153,16 +154,16 @@
       const n = Object.keys(s.ok).length; g.push({ t: `${txt(q.t)}: ${n}/${q.at.length} (${T('mínimo', 'at least', 'mínimo')} ${q.need || q.at.length})`, ok: n >= (q.need || q.at.length), go: id(q.at.find(v => !s.ok[id(v)] && !s.no[id(v)]) ?? q.at[0]) });
       let c = 0; q.at.forEach((v, k) => { const i = id(v); if (s.ok[i] || s.no[i] || c++ > 2) return; const r = this.end(s, q, k) - state.time; g.push({ t: s.w[i] ? `${P(i).name}: ${T('listo en ', 'done in ', 'pronto em ')}${H(this.hrs(s, q, i) - state.time + s.w[i])}` : `${P(i).name}: ${T('quedan ', 'time left ', 'restam ')}${H(r)}`, info: !(r < 20), bad: r < 20 && !s.w[i], go: i }); });
     },
-    marks(s, q) { return q.at.flatMap((v, k) => { const i = id(v); return s.ok[i] || s.no[i] ? [] : [{ i, c: s.w[i] ? '#b9f0a0' : '#ff9a5c', p: Math.max(0, Math.min(1, (this.end(s, q, k) - state.time) / ((q.first ?? 48) + k * (q.every ?? 20)))) }]; }); },
+    marks(s, q) { return q.at.flatMap((v, k) => { const i = id(v); return s.ok[i] || s.no[i] ? [] : [{ i, c: s.w[i] ? '#b9f0a0' : '#ff9a5c', p: Math.max(0, Math.min(1, (this.end(s, q, k) - state.time) / this.span(q, k))) }]; }); },
   };
 
   // ---------- stock: juntar materiales y pagarlos por partes ----------
   PARTS.stock = {
     init(s) { s.n = 0; s.end = 0; s.t0 = state.time; },
-    tick(s, q) { if (tar.ship.tick(s, txt(q.t))) { s.n++; SND.play('coin'); const l = q.on && q.on[s.n]; if (l) scene({ title: txt(q.n), sub: `${s.n}/${q.steps}`, lines: txt(l) }); else K.toastGood(`${txt(q.n)}: ${s.n}/${q.steps}`); } if (q.by && state.time - s.t0 > q.by && s.n < q.steps) return K.fail(txt(q.late)); },
+    tick(s, q) { if (tar.ship.tick(s, txt(q.t))) { s.n++; SND.play('coin'); const l = q.on && q.on[s.n]; if (l) scene({ title: txt(q.n), sub: `${s.n}/${q.steps}`, lines: txt(l) }); else K.toastGood(`${txt(q.n)}: ${s.n}/${q.steps}`); } if (q.by && state.time - s.t0 > ease(q.by) && s.n < q.steps) return K.fail(txt(q.late)); },
     ok: (s, q) => s.n >= q.steps,
     can: (s, q) => !s.end && !s.sm && s.n < q.steps && (!q.at || mine(PV(q.at))),
-    goals(s, q, g) { g.push({ t: `${txt(q.t)}: ${s.n}/${q.steps}${s.end ? ` · ${H(s.end - state.time)}` : ''}`, ok: this.ok(s, q), go: q.at ? id(q.at) : null }); if (q.by) g.push({ t: `${T('Quedan ', 'Time left: ', 'Restam ')}${H(q.by - state.time + s.t0)}`, info: 1, bad: q.by - state.time + s.t0 < 24 }); },
+    goals(s, q, g) { g.push({ t: `${txt(q.t)}: ${s.n}/${q.steps}${s.end ? ` · ${H(s.end - state.time)}` : ''}`, ok: this.ok(s, q), go: q.at ? id(q.at) : null }); if (q.by) g.push({ t: `${T('Quedan ', 'Time left: ', 'Restam ')}${H(ease(q.by) - state.time + s.t0)}`, info: 1, bad: ease(q.by) - state.time + s.t0 < 24 }); },
     acts(s, q) { return s.n >= q.steps ? [] : [{ k: 'go', keep: 1, dis: !this.can(s, q), t: `${txt(q.n)} · ${tar.tag(tar.ship.cost(s, q))}`, d: s.end ? `${T('En marcha. Quedan ', 'Under way. Time left: ', 'Em andamento. Restam ')}${H(s.end - state.time)}.` : txt(q.d) }]; },
     act(s, q) { if (!this.can(s, q)) return; SND.play('click'); tar.ship.open(s, q, txt(q.n), q.hrs ?? 12, () => { K.hud(true); renderBar(); }); },
   };
