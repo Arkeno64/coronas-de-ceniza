@@ -1829,6 +1829,7 @@ const owned = f => state.provs.filter(p => p.owner === f);
 const count = u => u.lan + u.arq + u.cab + (u.gua || 0) + (u.tra || 0) + (u.gal || 0) + (u.nav || 0) + (u.lev || 0) + (EXTRA_U.length ? xsum(u, () => 1) : 0);
 const landN = u => u.lan + u.arq + u.cab + (u.gua || 0) + (EXTRA_U.length ? xsum(u, (T, k) => isShip(k) ? 0 : 1) : 0);
 const shipN = u => (u.tra || 0) + (u.gal || 0) + (u.nav || 0) + (u.lev || 0) + (EXTRA_U.length ? xsum(u, (T, k) => isShip(k) ? 1 : 0) : 0);
+const spent = u => landN(u) < 0.5 && shipN(u) < 0.5; // un resto de menos de media tropa ya no es un ejército
 const capOf = u => (u.tra || 0) * 6 + (u.nav || 0) * 2 + (u.gal || 0) + (u.lev || 0) * 4 + (EXTRA_U.length ? xsum(u, (T, k) => isShip(k) ? T.cap || 0 : 0) : 0);
 let ZT = null; // plantilla de ejército vacío (se rehace si se agregan tipos de unidad)
 const zero = () => { if (!ZT || ZT.n !== UT.length) ZT = { n: UT.length, o: Object.fromEntries(UT.map(k => [k, 0])) }; return { ...ZT.o }; };
@@ -2745,12 +2746,13 @@ function applyDamage(list, lost, sea = false) {
   const s = sumU(list), grp = sea ? SHIPU : LANDU;
   let ks = grp.filter(k => s[k] > 0.01); if (!ks.length) ks = UT;
   const tot = ks.reduce((t, k) => t + s[k], 0); if (tot <= 0) return;
-  const fr = Math.min(1, lost / tot);
+  const fr = Math.min(1, lost / tot); let rest = 0;
   for (const a of list) {
     const tr = RACE(a.f) === 'troll', h = healOf(a) * (tr && a.at != null && has(a.f, 'u_trpi') && P(a.at).owner === a.f ? 0.85 : 1);
     for (const k of ks) { const d = Math.min(a.u[k], a.u[k] * fr * h); a.u[k] -= d; if (tr && !sea && d > 0 && !isShip(k)) { (a.reg || (a.reg = {}))[k] = (a.reg[k] || 0) + d; a.regT = state.time; } }
+    if (spent(a.u)) { rest += count(a.u); for (const k of UT) a.u[k] = 0; a.reg = null; } // el último resto cae con los demás
   }
-  return tot * fr; // bajas causadas
+  return tot * fr + rest; // bajas causadas
 }
 const armySpeed = a => { const ks = LANDU.filter(k => a.u[k] > 0.01); return (ks.length ? Math.min(...ks.map(k => U[k].spd), 1.7) : 1) * (a.eng ? 0.8 : 1) * (RACE(a.f) === 'hada' ? 1.2 : RACE(a.f) === 'gigante' && !has(a.f, 'u_giav') ? 0.8 : RACE(a.f) === 'triton' ? TRITON_LAND : 1); };
 // exploradoras aladas de las hadas: si marchan solas, bosques y montañas no las frenan
@@ -3099,7 +3101,7 @@ function stepCombat(dt) {
   }
   // limpiar ejércitos destruidos
   const before = state.armies.length;
-  state.armies = state.armies.filter(a => { for (const k of UT) if (a.u[k] < 0.02) a.u[k] = 0; const ok = count(a.u) >= 0.15; if (!ok && a.gen) { const D = state.deadA || (state.deadA = []); D.push({ id: a.id, gen: a.gen, f: a.f, t: state.time }); if (D.length > 60) D.shift(); } return ok; });
+  state.armies = state.armies.filter(a => { for (const k of UT) if (a.u[k] < 0.02) a.u[k] = 0; const ok = !spent(a.u); if (!ok && a.gen) { const D = state.deadA || (state.deadA = []); D.push({ id: a.id, gen: a.gen, f: a.f, t: state.time }); if (D.length > 60) D.shift(); } return ok; });
   if (state.armies.length !== before) state.dirty = true;
 }
 // Incursiones neutrales: bandidos y señores libres atacan provincias vecinas mal defendidas
@@ -9255,7 +9257,7 @@ function renderOver(k, s, lw, lod, isc, pol) {
       if (form && shipN(a.u) >= 0.5) { const ss = Math.max(9, 16 * Math.pow(k, 0.35) / k); fleet(ctx, a, x, y - ss * 2.1, ss * 1.7, (DISP.get(a.id) || {}).face || 1, now, mine); }
       SWIM = wade; if (form) drawFormation(a, x, y, k, sel, mine, fighting, now); else drawChip(a, x, y, k, sel, mine, fighting, now); SWIM = false; continue;
     }
-    if (afloat(a) || landN(a.u) < 0.5) {
+    if (afloat(a) || (landN(a.u) < 0.5 && shipN(a.u) >= 0.5)) {
       const d = DISP.get(a.id) || {}, ss = Math.max(9, 16 * Math.pow(k, 0.35) / k);
       if (sel) { ctx.beginPath(); ctx.ellipse(x, y, ss * 1.4, ss * 0.6, 0, 0, 7); ctx.strokeStyle = '#f1c75b'; ctx.lineWidth = ss * 0.08; ctx.stroke(); }
       fleet(ctx, a, x, y, ss, d.face || 1, now, mine);
