@@ -192,7 +192,7 @@ def salon_d(seed):       # gran salón con torres y brasero
         for k, (o, U, N, l) in enumerate(_lados(r, r)):
             s.bloques(o, U, N, l, 0, H, MT['piedra'], .9, .45, .14); s.caja(V3(o) + V3(U) * r + V3(N) * .2 + Zz * H, V3(U) * (r - .15 if k % 2 else r + .55), V3(N) * .35, Zz * .25, MT['piedra'])
             for j in range(3): s.caja(V3(o) + V3(U) * (l * (j + .5) / 3) + V3(N) * .1 + Zz * (H + .75), V3(U) * .42, V3(N) * .4, Zz * .5, MT['piedra'])
-            if k < 2: s.ventana(o, U, N, r, 6, .6, 1.2, True, luz=True); c = V3(o) + V3(U) * r + V3(N) * .24; s.pol([c + V3(U) * a + Zz * b for a, b in ((-.6, 5.4), (.6, 5.4), (.6, 3.2), (0, 2.6), (-.6, 3.2))], [(0, 4, 3, 2, 1)], MT['tela'])
+            if k < 2: s.ventana(o, U, N, r, 6, .6, 1.2, True, luz=True); s.estandarte(V3(o) + V3(U) * r + V3(N) * .1 + Zz * 5.6, U, N, 1.5, 3.8)
         s.banderin(0, 0, H, 3.6, esc=1.3); s.M = Matrix()
         s.torno([(.5, 0), (.35, .4), (.3, 1), (.75, 1.5), (.8, 1.7)], MT['piedra'], 12, (q * 3.4, -Y - 3)); s.torno([(.6, 1.6), (.3, 2.1), (.03, 2.6)], MT['vidrio'], 10, (q * 3.4, -Y - 3)); s.humo.append((q * 3.4, -Y - 3, 2.7))
     s.chimenea(0, 3, h + 3, h + rh + 2.4, .8); return s
