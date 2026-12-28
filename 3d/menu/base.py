@@ -91,7 +91,10 @@ class Malla:
         return s.ms.index(mat)
     def pol(s, pts, caras, mat, suave=False, uv=None):     # uv: una coordenada por punto
         n = len(s.v); M = s.M; s.v += [tuple(M @ Vector(p)) for p in pts]; k = s.m(mat)
+        ya = set()      # una cara puesta al derecho y al revés sobre los mismos puntos anula sus normales y sale negra: va una sola, que se ve de los dos lados
         for c in caras:
+            if len(caras) > 1 and (q := frozenset(c)) in ya: continue
+            if len(caras) > 1: ya.add(q)
             if uv: s.uv[len(s.f)] = [uv[i] for i in c]
             s.f.append([n + i for i in c]); s.mi.append(k); s.sm.append(suave)
     CJ = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]

@@ -2,7 +2,7 @@
 # dentro del círculo de piedras. Usa los palos y las torres de troll.py.
 import numpy as np, khardun, aldric, flora, troll
 from troll import *
-from formas import tubo
+from formas import tubo, loma
 TAU = 2 * math.pi
 def materiales_r():
     troll.materiales_r(); khardun_m = MT['tronco']; m = material; T = material_tex
@@ -115,7 +115,7 @@ def torre_m(seed, r=3.6, h=14, bandera=False): s = Ek(seed); torre_f(s, 0, 0, r 
 def puerta_r():
     s = Ek(5); [torre_f(s, q * 5, 0, 2.1, 8.4) for q in (-1, 1)]; [s.palo((q * 2.8, 0, -.3), (q * 2.6, 0, 8.4), .5, .42, MT['tronco'], 10) for q in (-1, 1)]; s.palo((-4, 0, 7.4), (4, 0, 7.4), .4, .4, MT['tronco'], 10); s.craneo((0, -.5, 7.9), -Y_, 2.2); [s.estandarte((q * 1.4, -.5, 7), X_, -Y_, 1.1, 2.8) for q in (-1, 1)]; return s
 def palacio(L=44):
-    s = Ek(1); R = s.R; s.torno([(27, -.05), (26, .25), (.1, .5)], MT['monte'], 60); top = gran_carpa(s, 14.4, 28, .4); bandera_s(s, 0, 0, top + 1.6, 7, 5.6); s.M = CX((0, 0, .4)); A = np.linspace(-H_ + .3, -H_ + TAU - .3, 15)
+    s = Ek(1); R = s.R; loma(s, [(26, -.02), (24.6, .22), (14, .5)], mat='monte'); top = gran_carpa(s, 14.4, 28, .4); bandera_s(s, 0, 0, top + 1.6, 7, 5.6); s.M = CX((0, 0, .4)); A = np.linspace(-H_ + .3, -H_ + TAU - .3, 15)
     for a in A: h = R.uniform(6, 9.4); menhir_(s, math.cos(a) * 22.6, math.sin(a) * 22.6, h, R.uniform(1.6, 2.1), a)
     for a, b in list(zip(A, A[1:]))[::2]: p, q = V3((math.cos(a) * 21.6, math.sin(a) * 21.6, 4.4)), V3((math.cos(b) * 21.6, math.sin(b) * 21.6, 4.4)); [s.viga(p.lerp(q, u) - Z_ * 5 * u * (1 - u), p.lerp(q, u + .125) - Z_ * 5 * (u + .125) * (.875 - u), .16, MT['cuero']) for u in np.arange(8) / 8]
     for q in (-1, 1): menhir_(s, q * 4, -22.6, 9, 1.7, -H_, .7)
