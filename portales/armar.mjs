@@ -36,6 +36,8 @@ let css = '.yabout,.yabout+.ysep,.ylogo+.ysep{display:none!important}', fin = ''
 if (portal === 'itch') {
   cambiar('origen de las métricas', 'let utm = {}; try {', "let utm = { source: 'itch' }; try {");
   cambiar('botón de cuenta', "l.addEventListener('click', () => window.ONLINE.login(ov))", "l.addEventListener('click', () => open('https://valdmora.com/?utm_source=itch', '_blank', 'noopener'))");
+  // invitación a seguir la partida en la web (itchNotice, itchEnd). WEB=<dirección> cambia el destino, para probar
+  cambiar('destino de la invitación', 'var VALD_VER=', `var VALD_ITCH=${JSON.stringify(process.env.WEB || 'https://valdmora.com/')},VALD_VER=`);
   cambiar('enlace al juego', '<a href="https://valdmora.com" target="_blank"', '<a href="https://valdmora.com/?utm_source=itch" target="_blank"');
 } else {
   cambiar('métricas', /<script>window\.CORONAS_CFG=\{.*?\};<\/script>/, '');
