@@ -3,7 +3,7 @@
 // tamaño (img/ciudad/*.webp, los mismos dibujos agrandados) con gente, animales, humo, banderas y sombras. Se carga recién al abrirla.
 // Coordenadas: unidades del mapa desde el centro de la ciudad; «suelo» = (x, y) sin aplastar, en pantalla y * CY.
 window.CIUDAD = (() => {
-  const TAU = Math.PI * 2, VER = 'v1', CAP = 0.7; // CAP: el palacio se ve algo más chico que en el mapa, así no tapa los edificios; en el lugar que deja van más casas
+  const TAU = Math.PI * 2, VER = 'v1', VER3 = 'v10', CAP = 0.7; // CAP: el palacio se ve algo más chico que en el mapa, así no tapa los edificios; en el lugar que deja van más casas
   let el, cv, ctx, S = null, cam = { x: 0, y: 0, z: 10 }, raf = 0, last = 0, T = 0, night = 0, nightTo = 0, hover = null, pid = -1, checkT = 0, intro = 0, token = 0, dirtySize = true;
   const api = { on: false, open, close, get S() { return S; }, frame, cam };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
@@ -106,8 +106,23 @@ window.CIUDAD = (() => {
 
   // ---------- armado de la escena ----------
   const css = c => (typeof c === 'string' ? (c[0] === '#' ? [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)) : c.match(/[\d.]+/g).slice(0, 3).map(Number)) : c);
+  // ---------- ciudades a escala real (ciudad3.js): mismo plano, con piezas sombreadas y WebGL ----------
+  let C3 = null, cv3 = null, esc3 = 1, len3 = 0; const small3 = () => Math.min(innerWidth, innerHeight) < 600;
+  const motor3 = () => (C3 = C3 || new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'ciudad3.js?' + VER3; e.onload = ok; e.onerror = () => { C3 = null; no(new Error('ciudad3')); }; document.head.appendChild(e); })).then(() => CIUDAD3.motor());
+  async function build3(p, tk, fac) {
+    if (!await motor3() || tk !== token) return null; let r = null; const V = { px: 6, hi: () => null, cap: 1 }; for (let i = 0; i < 200 && !r; i++) { r = citySprite(p, V); if (!r) await new Promise(q => setTimeout(q, 50)); if (tk !== token) return null; } if (!r) return null; r.R = cityR(p) * CITY_SCALE;
+    const s = await CIUDAD3.armar(p, r, { rnd: mulberry32(p.id * 131 + 5), seguir: () => tk === token, wet: (x, y) => wetAt(r.site.x + x, r.site.y + y * CY), arte: fac, centro: (p.id * 5 + (WSEED >>> 0) % 8) % 8 }); if (!s) return null; s.key = keyOf(p); s.fac = fac;
+    if (!cv3) { cv3 = CIUDAD3.cv; cv3.className = 'cv3'; el.insertBefore(cv3, cv); } return s;
+  }
+  function draw3() { // el lienzo de siempre queda arriba, transparente, y recibe el mouse
+    const tope = small3() ? 1.6e6 : 4e6, D = Math.min(2, devicePixelRatio || 1, Math.sqrt(tope / (el.clientWidth * el.clientHeight))) * esc3; if (dirtySize) { cv.width = cv.height = 1; dirtySize = false; bound(); }
+    CIUDAD3.dibujar(S, { x: cam.x, y: cam.y, z: cam.z * D }, T, night, hover ? hover.id : 0, Math.round(el.clientWidth * D), Math.round(el.clientHeight * D));
+  }
+  const ES3 = { saltmar: 1, aldric: 1, eldwen: 1, khardun: 1, durnhal: 1, thalyr: 1 }; // reinos con el arte ya dibujado
+
   async function build(p, tk) {
     const fac = AF(artOwner(p)), reef = isReef(p.id), sty = [];
+    if (ES3[fac] && !reef && !api.sin3) { try { const s = await build3(p, tk, fac); if (s || tk !== token) return s; } catch (e) { console.error(e); } if (tk !== token) return null; }
     { const race = cityRace(p), bs = czStyle(p, race, Math.random); for (const k of Object.keys(CZI)) if (k.startsWith(bs + '-') || k.startsWith(fac + '-') || (reef && k.startsWith('reef-')) || k === 'espias-' + fac) sty.push(k); sty.push('cap-' + (reef ? 'triton-reef' : fac)); for (let i = 0; i < 8; i++) sty.push(`cen-${centroFac(p)}-${i}`); }
     const hi = await artFor(sty); if (tk !== token) return null;
     const R0 = cityR(p) * CITY_SCALE, small = Math.min(innerWidth, innerHeight) < 600, SX = R0 * 1.72 + 6, SY = R0 * 1.14 + 6;
@@ -374,56 +389,124 @@ window.CIUDAD = (() => {
   function frame(t) { // t en ms; las pruebas lo llaman a mano
     const dt = clamp((t - last) / 1000 || 0, 0, 0.05); last = t; T += dt; night += clamp(nightTo - night, -dt * 1.2, dt * 1.2);
     if (intro > 0) { intro = Math.max(0, intro - dt / 1.6); const e = 1 - Math.pow(intro, 3); cam.z = mix(fit() * 0.86, fit() * 1.12, e); bound(); }
-    if (S) { step(S, dt); if ((checkT += dt) > 1) { checkT = 0; refresh(); } draw(); }
+    if (!S) return; if ((checkT += dt) > 1) { checkT = 0; refresh(); } if (!S) return; if ((OB.t += dt) > 0.5) { OB.t = 0; taller(); } ubicar();
+    if (S.m3) { if (CIUDAD3.perdido) { CIUDAD3.perdido = false; const id = pid; close(); return open(id); } CIUDAD3.paso(S, dt, T); draw3(); return; }
+    step(S, dt); draw();
   }
-  function loop(t) { if (!api.on) return; raf = requestAnimationFrame(loop); if (t - last < 15 && last) return; frame(t); }
+  function loop(t) { if (!api.on) return; raf = requestAnimationFrame(loop); if (t - last < 15 && last) return;
+    if (S && S.m3 && last) { const d = t - last; len3 = d > 400 ? len3 : len3 * 0.94 + d * 0.06; if (len3 > 42 && esc3 > 0.55) { esc3 *= 0.8; len3 = 20; } } frame(t); }
 
   // ---------- cámara ----------
-  const fit = () => Math.max(Math.min(el.clientWidth / (S.R * 2.5), el.clientHeight / (S.R * 1.95)), zmin()), zmin = () => Math.max(el.clientWidth / (2 * S.SX), el.clientHeight / (2 * S.SY)), zmax = () => Math.max(S.px * 1.5, fit() * 1.6);
+  const fit = () => Math.max(Math.min(el.clientWidth / (S.R * 2.5), el.clientHeight / (S.R * 1.95)) / (S.aire || 1), zmin()), zmin = () => Math.max(el.clientWidth / (2 * S.SX), el.clientHeight / (2 * S.SY)), zmax = () => Math.max(S.px * (S.m3 ? 1.9 : 1.5), fit() * 1.6);
   function bound() { if (!S) return; cam.z = clamp(cam.z, zmin(), zmax()); const w = el.clientWidth / 2 / cam.z, h = el.clientHeight / 2 / cam.z; cam.x = clamp(cam.x, -S.SX + w, S.SX - w); cam.y = clamp(cam.y, S.OY - S.SY + h, S.OY + S.SY - h); }
   function zoomAt(f, mx, my) { intro = 0; const w = el.clientWidth / 2, h = el.clientHeight / 2, wx = cam.x + (mx - w) / cam.z, wy = cam.y + (my - h) / cam.z; cam.z = clamp(cam.z * f, zmin(), zmax()); cam.x = wx - (mx - w) / cam.z; cam.y = wy - (my - h) / cam.z; bound(); }
 
   // ---------- nombres al pasar el dedo o el mouse ----------
-  const BK = { cuartel: 'cuartel', fortin: 'supercuartel', establo: 'establo', espias: 'espias', mercado: 'mercado', gremio: 'mercado', almacen: 'almacen', taller: 'prod', granero: 'prod', molino: 'prod', torre: 'atalaya', academia: 'biblio', templo: 'santua', capilla: 'hospital', puerto: 'puerto' };
+  const BK = { cuartel: 'cuartel', fortin: 'supercuartel', establo: 'establo', espias: 'espias', mercado: 'mercado', gremio: 'mercado', almacen: 'almacen', taller: 'prod', granero: 'prod', molino: 'prod', granja: 'prod', quinta: 'prod', torre: 'atalaya', academia: 'biblio', templo: 'santua', capilla: 'hospital', puerto: 'puerto' };
   const HN = { plaza: 'Plaza', posada: 'Posada', capilla: 'Capilla', comercio: 'Tienda', mansion: 'Mansión', casagremio: 'Casa de gremio', albergue: 'Albergue', casataller: 'Casa taller', huerto: 'Huerto', granja: 'Granja', quinta: 'Casa de campo', ribera: 'Casa de la ribera', choza: 'Choza', choza2: 'Choza' };
-  function nameOf(m, p) { if (m.k === 'centro') return p.capital ? _t('Palacio de ') + p.name : _t('Centro de ') + p.name; const b = BK[m.k]; if (b && p.b[b]) return BLD[b].n + (BLD[b].max > 1 ? ` · ${_t('nivel')} ${p.b[b]}` : ''); if (m.k === 'astillero') return `${BLD.puerto.n} · ${_t('nivel')} ${p.b.puerto}`; return _t(HN[m.k] || 'Casa'); }
-  function pickAt(mx, my) { if (!S) return null; const k = cam.z / S.px, X = (mx - el.clientWidth / 2) / k + (cam.x + S.SX) * S.px, Y = (my - el.clientHeight / 2) / k + (cam.y - S.OY + S.SY) * S.px; for (let i = S.items.length - 1; i >= 0; i--) { const it = S.items[i]; if (!it.m || it.m.k === 'arbol' || X < it.X || Y < it.Y || X >= it.X + it.w || Y >= it.Y + it.h) continue; it.hit = it.hit || it.c.getContext('2d').getImageData(0, 0, it.w, it.h).data; if (it.hit[((Y - it.Y | 0) * it.w + (X - it.X | 0)) * 4 + 3] > 120) return it; } return null; }
+  function nameOf(m, p) { if (m.k === 'centro') return p.capital ? _t('Palacio de ') + p.name : _t('Centro de ') + p.name; const b = llave(m); if (b && b !== 'puerto' && p.b[b]) return BLD[b].n + (BLD[b].max > 1 ? ` · ${_t('nivel')} ${p.b[b]}` : ''); if (m.k === 'astillero') return `${BLD.puerto.n} · ${_t('nivel')} ${p.b.puerto}`; return _t(HN[m.k] || 'Casa'); }
+  function pickAt(mx, my) { if (!S) return null; if (S.m3) return CIUDAD3.tocar(S, cam.x + (mx - el.clientWidth / 2) / cam.z, cam.y + (my - el.clientHeight / 2) / cam.z); const k = cam.z / S.px, X = (mx - el.clientWidth / 2) / k + (cam.x + S.SX) * S.px, Y = (my - el.clientHeight / 2) / k + (cam.y - S.OY + S.SY) * S.px; for (let i = S.items.length - 1; i >= 0; i--) { const it = S.items[i]; if (!it.m || it.m.k === 'arbol' || X < it.X || Y < it.Y || X >= it.X + it.w || Y >= it.Y + it.h) continue; it.hit = it.hit || it.c.getContext('2d').getImageData(0, 0, it.w, it.h).data; if (it.hit[((Y - it.Y | 0) * it.w + (X - it.X | 0)) * 4 + 3] > 120) return it; } return null; }
   function tip(mx, my) { const it = pickAt(mx, my), t = el.querySelector('.cvtip'); hover = it; if (!it) { t.hidden = true; return; } t.textContent = nameOf(it.m, S.p); t.hidden = false; const w = t.offsetWidth; t.style.left = clamp(mx - w / 2, 8, el.clientWidth - w - 8) + 'px'; t.style.top = Math.max(60, my - 46) + 'px'; }
+
+  // ---------- obras desde la vista cercana (Emiliano 2026-12-28: «que se maneje de ambos lados, seleccionando la ciudad por fuera o con la vista cercana») ----------
+  // Es el mismo taller del panel de la provincia (cityWork) y las mismas órdenes (cmd): acá solo se muestra de otra forma.
+  // Cada edificio tiene su cartel con el nivel; la barra de abajo tiene todas las obras, también las que todavía no existen.
+  const OB = { ver: true, barra: true, car: new Map(), ficha: null, t: 0, press: false, html: {}, nuevo: {}, lv: null };
+  const mia = () => { const p = state && P(pid); return p && playing && p.owner === state.player && isCity(p) ? p : null; };
+  const almacenes = () => S.alm === undefined ? S.alm = (S.items.find(i => i.m && i.m.k === 'almacen') || S.items.find(i => i.m && i.m.k === 'granero') || {}).m || null : S.alm; // sin dibujo propio, los almacenes son el primer granero de la ciudad
+  const llave = m => S.p.b.almacen && m === almacenes() ? 'almacen' : m.k === 'centro' ? '' : m.k === 'astillero' ? 'puerto' : BK[m.k] || '';
+  const sube = p => k => { const c = buildCost(p, k); return !!c && !queuedBuild(p, k) && afford(state.factions[state.player].res, c); };
+  function lugar(it) { // punto de la ciudad (unidades de la cámara) donde se apoya el cartel: arriba del techo
+    if (S.m3) { const H = Math.SQRT1_2, a = (it.x + it.y) * H, b = (it.y - it.x) * H; return [a / S.K, -(b * CIUDAD3.SE + it.z * CIUDAD3.CE) / S.K]; }
+    return [(it.X + it.w / 2) / S.px - S.SX, it.Y / S.px - S.SY + S.OY];
+  }
+  function puestos(p) { // un cartel por obra: el edificio más cercano al centro de los que la muestran, y la puerta para las murallas
+    const o = new Map(); for (const it of S.items) { const k = it.m && llave(it.m); if (!k || !(p.b[k] > 0 || (p.dmg && p.dmg[k]))) continue; const [x, y] = lugar(it), d = Math.hypot(x, y), v = o.get(k); if (!v || d < v.d) o.set(k, { x, y, d, it }); }
+    if (p.b.muro > 0 && !S.reef) { const g = S.r.gatePts.reduce((a, b) => b[1] > a[1] ? b : a, S.r.gatePts[0] || [0, S.R]); o.set('muro', { x: g[0], y: S.m3 ? g[1] * CIUDAD3.SE - 3.4 : g[1] * CY - 3.4, it: null }); }
+    return o;
+  }
+  const poner = (q, h, n) => { if (OB.html[n] === h) return; OB.html[n] = h; const w = q.querySelector('.wts'), x = w ? w.scrollLeft : 0, y = q.scrollTop; q.innerHTML = h; const z = q.querySelector('.wts'); if (z) z.scrollLeft = x; q.scrollTop = y; };
+  function carteles(p) { // qué dice cada uno
+    const caja = el.querySelector('.cvk'), L = p && OB.ver ? OB.puestos || (OB.puestos = puestos(p)) : new Map(), si = p && sube(p);
+    for (const [k, e] of OB.car) if (!L.has(k)) { e.remove(); OB.car.delete(k); }
+    for (const [k, o] of L) { let e = OB.car.get(k); if (!e) { e = document.createElement('button'); e.className = 'cvq'; e.dataset.q = k; e.onpointerenter = v => { if (v.pointerType === 'mouse') { hover = o.it; el.querySelector('.cvtip').hidden = true; } }; e.onpointerleave = () => { hover = null; }; caja.appendChild(e); OB.car.set(k, e); }
+      const q = p.queue.find(q => q.kind === 'build' && q.k === k), i = q ? p.queue.indexOf(q) : -1, dm = p.dmg && p.dmg[k], n = BLD[k].max > 1 ? p.b[k] || dm || '' : '', up = !q && si(k);
+      const h = `<b>${q ? ico('hammer') : n || '★'}</b><span>${esc(BSH[k] || BLD[k].n)}</span>${q ? `<i>${i ? _t('en espera') : fmtH(q.left)}</i>` : up ? '<u>▲</u>' : ''}`; if (e.h !== h) { e.h = h; e.innerHTML = h; e.w0 = 0; }
+      e.className = 'cvq' + (q ? ' obra' : '') + (up ? ' up' : '') + (dm ? ' dmg' : '') + (OB.ficha === k ? ' on' : '') + (OB.nuevo[k] > T ? ' nuevo' : '') + (e.corto ? ' corto' : ''); e.setAttribute('aria-label', `${BLD[k].n}${n ? `, ${_t('nivel')} ${n}` : ''}`); }
+  }
+  function ubicar() { // cada cuadro: siguen a su edificio; si dos se pisan, primero pierde el nombre y después se corre uno
+    if (!OB.car.size || !OB.puestos) return; const W = el.clientWidth, H = el.clientHeight, L = [], chico = cam.z < fit() * (W < 700 ? 1.5 : 0.9);
+    for (const [k, e] of OB.car) { const o = OB.puestos.get(k); if (!o) continue; if (!e.w0) { e.classList.remove('corto'); e.w0 = e.offsetWidth; e.classList.add('corto'); e.w1 = e.offsetWidth; e.classList.remove('corto'); e.corto = false; } L.push({ e, x: (o.x - cam.x) * cam.z + W / 2, y: (o.y - cam.y) * cam.z + H / 2 - 16 }); }
+    L.sort((a, b) => a.y - b.y); const ya = [], choca = (x, y, w) => ya.some(r => Math.abs(r[0] - x) < (r[2] + w) / 2 + 3 && Math.abs(r[1] - y) < 29);
+    for (const q of L) { const fuera = q.x < -20 || q.y < -20 || q.x > W + 20 || q.y > H + 20; let corto = chico && !/obra|on/.test(q.e.className), w = corto ? q.e.w1 : q.e.w0; if (!fuera) { if (!corto && choca(q.x, q.y, w)) { corto = true; w = q.e.w1; } for (let i = 0; i < 4 && choca(q.x, q.y, w); i++) q.y += 15; ya.push([q.x, q.y, w]); }
+      if (q.e.corto !== corto) { q.e.corto = corto; q.e.classList.toggle('corto', corto); } q.e.style.visibility = fuera ? 'hidden' : ''; q.e.style.transform = `translate(${Math.round(q.x - w / 2)}px,${Math.round(q.y - 13)}px)`; }
+  }
+  function ficha(k) { OB.ficha = k && mia() ? k : null; taller(true); if (k && el.clientWidth < 700) { OB.barra = false; taller(true); } }
+  function taller(ya) { // carteles, recursos, barra y ficha; se llama cada medio segundo y después de cada orden
+    if (!el || !api.on) return; const p = S && mia(), w = el.querySelector('.cvw'), f = el.querySelector('.cvf'), r = el.querySelector('.cvr'), b = el.querySelector('[data-c=o]'); el.classList.toggle('mia', !!p); b.hidden = r.hidden = !p;
+    if (!p) { w.hidden = f.hidden = true; OB.ficha = null; carteles(null); return; } if (OB.press && !ya) return;
+    const lv = JSON.stringify(p.b); if (OB.lv && OB.lv !== lv) { const v = JSON.parse(OB.lv); for (const k in p.b) if ((p.b[k] || 0) > (v[k] || 0) && BLD[k]) { OB.nuevo[k] = T + 12; toastea(p, k); } } OB.lv = lv;
+    const R = state.factions[state.player].res; poner(r, RES.map(k => `<span title="${RES_N[k]}">${ico(k)}${Math.floor(R[k])}</span>`).join(''), 'r');
+    b.classList.toggle('on', OB.barra); b.setAttribute('aria-pressed', OB.barra); w.hidden = !OB.barra; if (OB.barra) { const q = cityWork(p); poner(w, `${p.queue.length ? q.queue : ''}${q.html}`, 'w'); }
+    if (S && !OB.alto === OB.barra) { const h = OB.barra ? w.offsetHeight : 0; cam.y += (h - OB.alto) / 2 / cam.z; OB.alto = h; bound(); } // la ciudad se corre para que la barra no la tape
+    f.hidden = !OB.ficha; if (OB.ficha) { const k = OB.ficha, q = p.queue.findIndex(q => q.kind === 'build' && q.k === k), c = buildCost(p, k), ok = sube(p)(k), n = bLvl(p, k), dm = p.dmg && p.dmg[k];
+      poner(f, `<button class="cvfx" data-act="cerrar" aria-label="${_t('Cerrar')}">✕</button><div class="htip">${bldTipHtml(p, k)}</div>${q >= 0 ? `<button class="gbtn" data-act="unq" data-i="${q}">${_t('Cancelar la obra')}</button>` : c ? `<button class="gbtn gold" data-act="build" data-k="${k}"${ok ? '' : ' disabled'}>${dm ? _t('Reparar') : n && BLD[k].max > 1 ? `${_t('Mejorar a nivel ')}${n + 1}` : _t('Construir')}</button>` : ''}`, 'f'); }
+    carteles(p);
+  }
+  function toastea(p, k) { const t = el.querySelector('.cvn'); t.textContent = `${BLD[k].n}${BLD[k].max > 1 ? ` · ${_t('nivel')} ${p.b[k]}` : ''}: ${_t('obra terminada')}`; t.hidden = false; clearTimeout(OB.tn); OB.tn = setTimeout(() => { t.hidden = true; }, 5000); }
+  function orden(b) { // las mismas órdenes del panel
+    const p = mia(), act = b.dataset.act; if (act === 'cerrar') return ficha(null); if (!p) return;
+    if (act === 'ctab') cityTab = b.dataset.t; else if (act === 'rqty') recQty = b.dataset.n === 'max' ? 'max' : +b.dataset.n;
+    else { let r = false; if (act === 'build') r = cmd({ k: 'build', p: p.id, b: b.dataset.k }); if (act === 'rec') r = cmd({ k: 'rec', p: p.id, t: b.dataset.t, n: +b.dataset.n }); if (act === 'unq') r = cmd({ k: 'unq', p: p.id, i: +b.dataset.i }); if (act === 'conq') { r = cmd({ k: 'conq', p: p.id, m: b.dataset.m }); tintDirty = true; }
+      SND.play(act === 'rec' ? 'recruit' : act === 'build' ? 'build' : 'click'); void r; renderPanel(); renderBar(); }
+    taller(true);
+  }
 
   // ---------- pantalla ----------
   const keyOf = p => [WSEED, p.id, p.owner, JSON.stringify(p.b), Math.round(cityLevel(p) * 2), p.breach ? 1 : 0, p.capital ? 1 : 0].join('|');
   function ui() {
     if (el) return; el = document.createElement('div'); el.id = 'cview'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
-    el.innerHTML = `<style>#cview{position:fixed;inset:0;z-index:150;background:#1a130c;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}#cview[hidden]{display:none}#cview canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}#cview.drag canvas{cursor:grabbing}
+    el.innerHTML = `<style>#cview{position:fixed;inset:0;z-index:150;background:#1a130c;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}#cview[hidden]{display:none}#cview canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}#cview .cv3[hidden]{display:none}#cview.drag canvas{cursor:grabbing}
 #cview .cvh{position:absolute;left:max(14px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));max-width:calc(100% - 140px);padding:9px 18px 10px;background:linear-gradient(rgba(38,29,20,.93),rgba(22,16,11,.93));border:1px solid var(--gold-dim);border-radius:6px;color:var(--parch);box-shadow:0 3px 14px rgba(0,0,0,.45);pointer-events:none}#cview .cvh h2{margin:0;font-size:clamp(20px,3vw,27px);line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#cview .cvh p{margin:3px 0 0;font-size:14px;opacity:.85}
 #cview .cvb{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;gap:8px}#cview .cvb button{width:46px;height:46px;border-radius:50%;border:1px solid var(--gold-dim);background:linear-gradient(#3d3226,#1f1913);color:var(--parch);font-size:21px;line-height:1;display:grid;place-items:center;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.45)}#cview .cvb button:hover,#cview .cvb button:focus-visible{border-color:#e8c06a;color:#ffe7ae}
-#cview .cvtip{position:absolute;padding:6px 12px;background:rgba(20,14,9,.94);border:1px solid var(--gold-dim);border-radius:5px;color:var(--parch);font-size:15px;white-space:nowrap;pointer-events:none}#cview .cvtip[hidden]{display:none}#cview .cvl{position:absolute;inset:0;display:grid;place-items:center;background:#1a130c;color:var(--parch);font-size:18px;transition:opacity .6s;pointer-events:none}#cview .cvl.out{opacity:0}</style>
-<canvas></canvas><div class="cvl"></div><div class="cvh"><h2></h2><p></p></div><div class="cvb"><button data-c="n"></button><button data-c="x">✕</button></div><div class="cvtip" hidden></div>`;
+#cview .cvtip{position:absolute;padding:6px 12px;background:rgba(20,14,9,.94);border:1px solid var(--gold-dim);border-radius:5px;color:var(--parch);font-size:15px;white-space:nowrap;pointer-events:none}#cview .cvtip[hidden]{display:none}#cview .cvl{position:absolute;inset:0;display:grid;place-items:center;background:#1a130c;color:var(--parch);font-size:18px;transition:opacity .6s;pointer-events:none}#cview .cvl.out{opacity:0}
+#cview .cvk{position:absolute;inset:0;pointer-events:none;overflow:hidden}#cview .cvq{position:absolute;left:0;top:0;display:flex;align-items:center;height:26px;padding:0;border:0;border-radius:4px;background:rgba(24,17,11,.88);color:var(--parch);font-family:inherit;font-size:13px;font-weight:600;line-height:1;white-space:nowrap;cursor:pointer;pointer-events:auto;box-shadow:0 2px 7px rgba(0,0,0,.45);will-change:transform}#cview .cvq::after{content:'';position:absolute;inset:-7px}
+#cview .cvq b{display:grid;place-items:center;min-width:24px;height:26px;padding:0 4px;box-sizing:border-box;border-radius:4px 0 0 4px;background:#efe2c2;color:#24190b;font-size:14px}#cview .cvq span{padding:0 9px 0 8px}#cview .cvq i{padding-right:9px;font-style:normal;color:#f6cf7a}#cview .cvq u{padding-right:8px;text-decoration:none;color:#9bd66f;font-size:11px}#cview .cvq.corto span{display:none}#cview .cvq.corto u{padding:0 6px}#cview .cvq.corto i{padding-left:7px}#cview .cvq.corto b:last-child{border-radius:4px}
+#cview .cvq.obra b{background:#e2a93c}#cview .cvq .ic{width:15px;height:15px}#cview .cvq.dmg b{background:#d0663f;color:#fff}#cview .cvq:hover,#cview .cvq:focus-visible,#cview .cvq.on{outline:2px solid #ffe7ae;z-index:3}#cview .cvq.nuevo{animation:cvnuevo 1s ease-in-out infinite alternate}@keyframes cvnuevo{to{box-shadow:0 0 0 3px #f1c75b,0 0 20px #f1c75b}}
+#cview .cvr{display:flex;flex-wrap:wrap;gap:3px 13px;margin-top:7px;font-size:14px;font-weight:600}#cview .cvr[hidden]{display:none}#cview .cvr span{display:inline-flex;align-items:center;gap:4px}#cview .cvr .ic{width:17px;height:17px}#cview .cvb [data-c=o] .ic{width:22px;height:22px}#cview .cvb [data-c=o].on{border-color:#e8c06a;color:#ffe7ae;background:linear-gradient(#6a5030,#3a2a18)}#cview .cvb [hidden]{display:none}
+#cview .cvw{position:absolute;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(1120px,calc(100% - 24px));max-height:46%;overflow:auto;box-sizing:border-box;padding:10px 14px;background:rgba(24,17,11,.94);border:1px solid var(--gold-dim);border-radius:8px;color:var(--parch);box-shadow:0 6px 24px rgba(0,0,0,.55);touch-action:pan-y}#cview .cvw[hidden],#cview .cvf[hidden],#cview .cvn[hidden]{display:none}#cview .cvw .cwq{margin-bottom:8px}#cview .cvw .cwork .cwtabs{display:flex}#cview .cvw .trow.off,#cview .cvw .tlb{display:none}@media (min-width:761px){#cview .cvw>.cwq{position:absolute;right:14px;top:6px;max-width:calc(100% - 420px);margin:0}}
+#cview .cvf{position:absolute;right:max(14px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 58px);width:320px;max-width:calc(100% - 28px);max-height:calc(100% - 90px);overflow:auto;box-sizing:border-box;padding:13px 14px;background:rgba(24,17,11,.96);border:1px solid var(--gold-dim);border-radius:8px;color:var(--parch);font-size:14px;line-height:1.4;box-shadow:0 6px 24px rgba(0,0,0,.55);touch-action:pan-y}#cview .cvf>.gbtn{width:100%;height:42px;margin-top:12px;font-size:16px}#cview .cvfx{position:absolute;right:6px;top:6px;width:34px;height:34px;border:0;background:none;color:var(--parch);font-size:17px;cursor:pointer}#cview .cvf .ht-h{padding-right:30px}#cview .cvf .ic{width:15px;height:15px;vertical-align:-2px}
+#cview .cvn{position:absolute;left:50%;top:max(16px,env(safe-area-inset-top));transform:translateX(-50%);padding:9px 18px;background:rgba(24,17,11,.95);border:1px solid #e8c06a;border-radius:6px;color:#ffe7ae;font-size:16px;font-weight:600;white-space:nowrap;pointer-events:none}
+@media (max-width:760px){#cview .cvh{max-width:calc(100% - 200px);padding:7px 11px 8px}#cview .cvh p{display:none}#cview .cvr{gap:3px 9px;font-size:13px}#cview .cvw{max-height:44%;padding:8px 9px}#cview .cvf{top:auto;bottom:max(12px,env(safe-area-inset-bottom));right:12px;width:calc(100% - 24px);max-height:56%}#cview .cvn{top:120px;font-size:14px}}
+@media (max-height:520px){#cview .cvw{max-height:52%}#cview .cvh p{display:none}}</style>
+<canvas></canvas><div class="cvk"></div><div class="cvh"><h2></h2><p></p><div class="cvr" hidden></div></div><div class="cvb"><button data-c="o" hidden>${ico('hammer')}</button><button data-c="n"></button><button data-c="x">✕</button></div><div class="cvtip" hidden></div><div class="cvw" hidden></div><div class="cvf" hidden></div><div class="cvn" role="status" hidden></div><div class="cvl"></div>`;
     document.body.appendChild(el); cv = el.querySelector('canvas'); ctx = cv.getContext('2d');
-    el.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; if (window.SND) try { SND.play('click'); } catch (_) { } if (b.dataset.c === 'x') close(); else { nightTo = nightTo ? 0 : 1; label(); } });
-    addEventListener('resize', () => { dirtySize = true; });
-    document.addEventListener('keydown', e => { if (!api.on) return; if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); } else if (/^(Arrow|[+-]$)/.test(e.key)) { e.stopPropagation(); e.preventDefault(); intro = 0; const d = 60 / cam.z; if (e.key === '+') zoomAt(1.2, el.clientWidth / 2, el.clientHeight / 2); else if (e.key === '-') zoomAt(1 / 1.2, el.clientWidth / 2, el.clientHeight / 2); else { cam.x += (e.key === 'ArrowRight') * d - (e.key === 'ArrowLeft') * d; cam.y += (e.key === 'ArrowDown') * d - (e.key === 'ArrowUp') * d; bound(); } } }, true);
+    el.addEventListener('click', e => { const o = e.target.closest('.cvw [data-act],.cvf [data-act]'); if (o) { if (!o.disabled) orden(o); return; } const c = e.target.closest('.cvq'); if (c) { SND.play('select'); ficha(OB.ficha === c.dataset.q ? null : c.dataset.q); return; }
+      const b = e.target.closest('[data-c]'); if (!b) return; if (window.SND) try { SND.play('click'); } catch (_) { } if (b.dataset.c === 'x') close(); else if (b.dataset.c === 'o') { OB.barra = !OB.barra; if (OB.barra && el.clientWidth < 700) OB.ficha = null; taller(true); } else { nightTo = nightTo ? 0 : 1; label(); } });
+    for (const q of ['.cvw', '.cvf']) el.querySelector(q).addEventListener('pointerdown', () => { OB.press = true; }); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => setTimeout(() => { OB.press = false; }, 0)); // no se redibuja bajo el dedo
+    addEventListener('resize', () => { dirtySize = true; for (const e of OB.car.values()) e.w0 = 0; });
+    document.addEventListener('keydown', e => { if (!api.on) return; if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); if (OB.ficha) ficha(null); else close(); } else if (/^(Arrow|[+-]$)/.test(e.key)) { e.stopPropagation(); e.preventDefault(); intro = 0; const d = 60 / cam.z; if (e.key === '+') zoomAt(1.2, el.clientWidth / 2, el.clientHeight / 2); else if (e.key === '-') zoomAt(1 / 1.2, el.clientWidth / 2, el.clientHeight / 2); else { cam.x += (e.key === 'ArrowRight') * d - (e.key === 'ArrowLeft') * d; cam.y += (e.key === 'ArrowDown') * d - (e.key === 'ArrowUp') * d; bound(); } } }, true);
     const pt = new Map(); let moved = 0;
     cv.addEventListener('pointerdown', e => { if (!S) return; cv.setPointerCapture(e.pointerId); pt.set(e.pointerId, [e.clientX, e.clientY]); if (pt.size === 1) moved = 0; intro = 0; });
     cv.addEventListener('pointermove', e => { if (!S) return; const o = pt.get(e.pointerId); if (!o) { if (e.pointerType === 'mouse') tip(e.clientX, e.clientY); return; } const n = [e.clientX, e.clientY];
       if (pt.size === 1) { const dx = n[0] - o[0], dy = n[1] - o[1]; moved += Math.abs(dx) + Math.abs(dy); if (moved > 6) { el.classList.add('drag'); hover = null; el.querySelector('.cvtip').hidden = true; cam.x -= dx / cam.z; cam.y -= dy / cam.z; bound(); } }
       else { moved = 99; const q = [...pt].find(([i]) => i !== e.pointerId)[1], d0 = Math.hypot(o[0] - q[0], o[1] - q[1]), d1 = Math.hypot(n[0] - q[0], n[1] - q[1]), mx = (n[0] + q[0]) / 2, my = (n[1] + q[1]) / 2; cam.x -= (mx - (o[0] + q[0]) / 2) / cam.z; cam.y -= (my - (o[1] + q[1]) / 2) / cam.z; zoomAt(d1 / (d0 || 1), mx, my); }
       pt.set(e.pointerId, n); });
-    const up = e => { if (pt.delete(e.pointerId) && !pt.size) { el.classList.remove('drag'); if (moved <= 6 && e.type === 'pointerup') tip(e.clientX, e.clientY); } }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-    cv.addEventListener('wheel', e => { e.preventDefault(); if (S) { zoomAt(Math.exp(-clamp(e.deltaY, -120, 120) * 0.0022), e.clientX, e.clientY); hover = null; el.querySelector('.cvtip').hidden = true; } }, { passive: false });
+    const up = e => { if (pt.delete(e.pointerId) && !pt.size) { el.classList.remove('drag'); if (moved <= 6 && e.type === 'pointerup') { const it = pickAt(e.clientX, e.clientY), k = it && llave(it.m), p = k && mia(); if (p && (p.b[k] > 0 || (p.dmg && p.dmg[k]))) { SND.play('select'); el.querySelector('.cvtip').hidden = true; ficha(k); } else { if (OB.ficha) ficha(null); tip(e.clientX, e.clientY); } } } }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    el.addEventListener('wheel', e => { if (e.target.closest('.cvw,.cvf')) return; e.preventDefault(); if (S) { zoomAt(Math.exp(-clamp(e.deltaY, -120, 120) * 0.0022), e.clientX, e.clientY); hover = null; el.querySelector('.cvtip').hidden = true; } }, { passive: false });
   }
-  function label() { const b = el.querySelector('[data-c=n]'), t = nightTo ? _t('Ver de día') : _t('Ver de noche'); b.textContent = nightTo ? '☀' : '☾'; b.title = t; b.setAttribute('aria-label', t); const x = el.querySelector('[data-c=x]'); x.title = _t('Volver al mapa'); x.setAttribute('aria-label', x.title); }
+  function label() { const b = el.querySelector('[data-c=n]'), t = nightTo ? _t('Ver de día') : _t('Ver de noche'); b.textContent = nightTo ? '☀' : '☾'; b.title = t; b.setAttribute('aria-label', t); const x = el.querySelector('[data-c=x]'); x.title = _t('Volver al mapa'); x.setAttribute('aria-label', x.title); const o = el.querySelector('[data-c=o]'); o.title = _t('Construir y reclutar'); o.setAttribute('aria-label', o.title); }
   function head(p) { el.querySelector('.cvh h2').textContent = p.name; el.querySelector('.cvh p').textContent = `${p.owner === 'neutral' ? _t('Neutral') : F[p.owner].name}${known(p.id) && p.pop != null ? ` · ${p.pop.toFixed(1)} ${_t('mil habitantes')}` : ''}`; }
   async function open(id) {
-    const p = P(id); if (!p || !isCity(p)) return; ui(); const tk = ++token; pid = id; S = null; hover = null; el.hidden = false; api.on = true; nightTo = night = 0; cam.x = 0; cam.y = 0; label(); head(p);
+    const p = P(id); if (!p || !isCity(p)) return; ui(); const tk = ++token; pid = id; S = null; hover = null; el.hidden = false; api.on = true; nightTo = night = 0; cam.x = 0; cam.y = 0; label(); head(p); Object.assign(OB, { ficha: null, puestos: null, nuevo: {}, lv: null, html: {}, barra: innerWidth >= 700 && innerHeight >= 520 }); taller(true);
     const l = el.querySelector('.cvl'); l.textContent = _t('Abriendo las puertas de la ciudad…'); l.classList.remove('out'); el.querySelector('.cvtip').hidden = true; el.querySelector('[data-c=x]').focus({ preventScroll: true });
     let s = null; try { s = await build(p, tk); } catch (e) { console.error(e); } if (tk !== token) return; if (!s) return close();
-    S = s; cam.y = -s.R * 0.12; intro = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1; dirtySize = true; cam.z = fit() * 1.12; bound(); last = 0; l.classList.add('out'); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+    S = s; cam.y = -s.R * 0.12; intro = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1; dirtySize = true; cam.z = fit() * 1.12; bound(); last = 0; if (cv3) cv3.hidden = !s.m3; l.classList.add('out'); OB.alto = 0; taller(true); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
   }
   let busy = false;
   async function refresh() { // si se termina una obra o cambia de dueño, la ciudad se rehace sin cerrar la vista
-    const p = state && P(pid); if (!p || !playing || !isCity(p)) return close(); head(p); if (busy || !S || keyOf(p) === S.key) return; busy = true; const tk = token; try { const s = await build(p, tk); if (s && tk === token) { S = s; hover = null; bound(); } } catch (e) { console.error(e); } busy = false;
+    const p = state && P(pid); if (!p || !playing || !isCity(p)) return close(); head(p); if (busy || !S || keyOf(p) === S.key) return; busy = true; const tk = token; try { const s = await build(p, tk); if (s && tk === token) { const v = S; S = s; hover = null; OB.puestos = null; if (v && v.m3) CIUDAD3.soltar(v); if (cv3) cv3.hidden = !s.m3; dirtySize = true; bound(); taller(true); } } catch (e) { console.error(e); } busy = false;
   }
-  function close() { token++; api.on = false; cancelAnimationFrame(raf); S = null; hover = null; busy = false; if (el) { el.hidden = true; cv.width = cv.height = 1; } needFrame = true; }
+  function close() { token++; api.on = false; cancelAnimationFrame(raf); if (S && S.m3) { CIUDAD3.soltar(S); if (cv3) cv3.width = cv3.height = 1; } S = null; hover = null; busy = false; OB.ficha = null; htHide(); for (const e of OB.car.values()) e.remove(); OB.car.clear(); if (el) { el.hidden = true; cv.width = cv.height = 1; } needFrame = true; }
   return api;
 })();

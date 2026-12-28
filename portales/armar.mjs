@@ -36,6 +36,8 @@ let css = '.yabout,.yabout+.ysep,.ylogo+.ysep{display:none!important}', fin = ''
 if (portal === 'itch') {
   cambiar('origen de las métricas', 'let utm = {}; try {', "let utm = { source: 'itch' }; try {");
   cambiar('botón de cuenta', "l.addEventListener('click', () => window.ONLINE.login(ov))", "l.addEventListener('click', () => open('https://valdmora.com/?utm_source=itch', '_blank', 'noopener'))");
+  // invitación a seguir la partida en la web (itchNotice, itchEnd). WEB=<dirección> cambia el destino, para probar
+  cambiar('destino de la invitación', 'var VALD_VER=', `var VALD_ITCH=${JSON.stringify(process.env.WEB || 'https://valdmora.com/')},VALD_VER=`);
   cambiar('enlace al juego', '<a href="https://valdmora.com" target="_blank"', '<a href="https://valdmora.com/?utm_source=itch" target="_blank"');
 } else {
   cambiar('métricas', /<script>window\.CORONAS_CFG=\{.*?\};<\/script>/, '');
@@ -75,6 +77,6 @@ cambiar('cierre', /<\/body><\/html>\s*$/, `${fin}</body></html>\n`);
 rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
 mkdirSync(join(dir, 'img'));
 writeFileSync(join(dir, 'index.html'), html);
-for (const f of ['i18n.js', 'ciudad.js', 'snd.js', 'favicon.png', 'apple-touch-icon.png', 'img/agua_rio.webp']) copyFileSync(join(raiz, f), join(dir, f));
-for (const d of ['img/tienda', 'img/gala', 'img/fin', 'img/centros', 'img/ciudad', 'img/prov', 'img/gnomo', 'img/espias', 'img/conq', 'img/arte', 'img/tropas', 'arte', 'campana', 'musica']) cpSync(join(raiz, d), join(dir, d), { recursive: true }); // arte de la Tienda y de las pantallas finales
+for (const f of ['i18n.js', 'ciudad.js', 'ciudad3.js', 'ejercitos.js', 'snd.js', 'favicon.png', 'apple-touch-icon.png', 'img/agua_rio.webp']) copyFileSync(join(raiz, f), join(dir, f));
+for (const d of ['img/tienda', 'img/gala', 'img/fin', 'img/centros', 'img/ciudad', 'img/ciudad3', 'img/ejercitos', 'img/prov', 'img/escudo', 'img/gnomo', 'img/espias', 'img/conq', 'img/arte', 'img/menu', 'img/tropas', 'arte', 'campana', 'musica']) cpSync(join(raiz, d), join(dir, d), { recursive: true }); // arte de la Tienda y de las pantallas finales
 console.log(`${portal}: listo en ${dir} (${(html.length / 1e6).toFixed(1)} MB de index.html)`);

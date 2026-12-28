@@ -80,9 +80,9 @@ CAMP.add(K => {
   function start(m, s, c) {
     const l = L(), n = v => Math.max(1, Math.round(v * sc()));
     c.rel = { varn: 'guerra' };
-    if (m === 1) { s.w = 0; s.next = state.time + 10; s.col = []; s.dry = 0; s.done = 0; }
+    if (m === 1) { s.w = 0; s.next = state.time + K.calm(10); s.col = []; s.dry = 0; s.done = 0; }
     if (m === 2) {
-      const a = army('troll', ID('troll'), { lan: 6 }, T('Thokk y su escolta', 'Thokk and His Escort', 'Thokk e sua escolta')); s.tk = a.id; s.end = state.time + 24 * 11; s.at = a.at; s.z = { k: 1, d: K.tar.trip.len(ID('troll'), [l.hoguera, ID('troll')]) };
+      const a = army('troll', ID('troll'), { lan: 6 }, T('Thokk y su escolta', 'Thokk and His Escort', 'Thokk e sua escolta')); s.tk = a.id; s.end = state.time + K.ease(24 * 11); s.at = a.at; s.z = { k: 1, d: K.tar.trip.len(ID('troll'), [l.hoguera, ID('troll')]) };
       s.pat = [[l.prado, l.loma, l.senda], [l.costado, l.hoguera, l.loma]].map((r, i) => ({ id: army('varn', r[0], { lan: n(5), arq: n(i ? 3 : 2) }, T('Patrulla de Varn', 'Varn Patrol', 'Patrulha de Varn')).id, r, k: 0 }));
     }
     if (m === 3) {
@@ -98,10 +98,10 @@ CAMP.add(K => {
     if (s.w < CREW.length && state.time >= s.next) {
       const tg = swamp().filter(i => mine(state.provs[i])); if (!tg.length) tg.push(ID('troll'));
       CREW[s.w].forEach((u, i) => { const to = tg[(s.w + i) % tg.length], from = to === L().sur ? L().zanja : to === L().norte ? L().junto : to === L().lago ? L().cerro : L().senda; s.col.push(column(from, to, u, T('Cavadores de Varn', 'Varn\'s Diggers', 'Cavadores de Varn'))); K.toastBad(`${T('Una cuadrilla de Varn viene a secar', 'A Varn crew is coming to drain', 'Uma turma de Varn vem secar')} ${P(to).name}.`); });
-      s.w++; s.next = state.time + 34;
+      s.w++; s.next = state.time + K.calm(34, 8);
     }
     for (const c of s.col) { const a = get(c.id); if (!a || a.at !== c.to) continue; const p = P(c.to);
-      if (p.owner === 'varn') { c.dg = c.dg || state.time; if (state.time - c.dg > 16) { dryUp(p); s.dry++; a.u = zero(); K.toastBad(`${p.name}: ${T('la ciénaga se secó. Ya no hay barro que te ayude ahí.', 'the swamp has dried up. No mud will help you there any more.', 'o pântano secou. Ali já não há lama que ajude você.')}`); } } else c.dg = 0; }
+      if (p.owner === 'varn') { c.dg = c.dg || state.time; if (state.time - c.dg > K.ease(16)) { dryUp(p); s.dry++; a.u = zero(); K.toastBad(`${p.name}: ${T('la ciénaga se secó. Ya no hay barro que te ayude ahí.', 'the swamp has dried up. No mud will help you there any more.', 'o pântano secou. Ali já não há lama que ajude você.')}`); } } else c.dg = 0; }
     const b = s.col.length; s.col = march(s.col); s.done += b - s.col.length;
     if (s.dry >= 3) return K.fail(T('Varn secó casi toda la ciénaga. Sin barro donde esconderse, los clanes tuvieron que irse de Grumvald.', 'Varn drained almost the whole swamp. With no mud to hide in, the clans had to leave Grumvald.', 'Varn secou quase todo o pântano. Sem lama onde se esconder, os clãs tiveram que deixar Grumvald.'));
     if (s.done >= CREWS && !s.col.length) win1(s);
@@ -231,7 +231,7 @@ CAMP.add(K => {
     const mud = () => g.push({ t: night() ? T('Es de noche: en la ciénaga tus trolls pegan un 60 % más', 'It is night: in the swamp your trolls hit 60% harder', 'É noite: no pântano seus trolls batem 60 % mais') : `${T('En la ciénaga tus trolls pegan un 20 % más, y de noche un 60 %. Anochece en ', 'In the swamp your trolls hit 20% harder, 60% at night. Nightfall in ', 'No pântano seus trolls batem 20 % mais, e à noite 60 %. Anoitece em ')}${f(20 - state.time % 24)}`, info: 1 });
     if (c.m === 1) {
       const a = s.col[0] && get(s.col[0].id); g.push({ t: `${T('Echa a las cuadrillas de Varn', 'Drive off Varn\'s crews', 'Expulse as turmas de Varn')}: ${Math.min(s.done, CREWS)}/${CREWS}`, ok: s.done >= CREWS, go: a ? where(a) : ID('troll') });
-      const dg = s.col.find(x => x.dg); g.push(dg ? { t: `${P(dg.to).name}: ${T('la están secando. Quedan ', 'being drained. Time left: ', 'estão secando. Restam ')}${f(16 - state.time + dg.dg)}`, bad: 1, go: dg.to } : { t: `${T('No dejes secar tres provincias', 'Do not let three provinces be drained', 'Não deixe secar três províncias')}: ${s.dry}/3`, info: !s.dry, bad: s.dry > 0 });
+      const dg = s.col.find(x => x.dg); g.push(dg ? { t: `${P(dg.to).name}: ${T('la están secando. Quedan ', 'being drained. Time left: ', 'estão secando. Restam ')}${f(K.ease(16) - state.time + dg.dg)}`, bad: 1, go: dg.to } : { t: `${T('No dejes secar tres provincias', 'Do not let three provinces be drained', 'Não deixe secar três províncias')}: ${s.dry}/3`, info: !s.dry, bad: s.dry > 0 });
       if (!s.col.length && s.w < CREW.length) g.push({ t: `${T('Próxima cuadrilla en ', 'Next crew in ', 'Próxima turma em ')}${f(s.next - state.time)}`, info: 1 }); mud();
     }
     if (c.m === 2) { const a = get(s.tk), w = a ? where(a) : ID('troll');

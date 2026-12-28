@@ -3195,7 +3195,7 @@ let W = 3000, H = 2100, RS = 0.75, GW = W * RS, GH = H * RS, MS = 1;
 const HUGE_BIT = 0x80000000;
 const isHugeSeed = s => (s >>> 0) >= HUGE_BIT;
 const MIX_BIT = 0x40000000; // reinos en lugares al azar
-const isMixSeed = s => !!((s >>> 0) & MIX_BIT) || isReefSeed(s);
+const isMixSeed = s => !!((s >>> 0) & MIX_BIT) || isReefSeed(s) || isMarSeed(s);
 // Mapa de la campaña (campana/mundo.js): siempre el mismo mundo, con una semilla que el Juego libre nunca usa
 const CAMP_L = 1073741700, CAMP_SEED = CAMP_L, isCampSeed = s => ((s >>> 0) & 0x3fffffff) >= CAMP_L;
 let CAMPW = false;
@@ -3362,15 +3362,19 @@ const layoutOf = s => { if (isCampSeed(s)) return 'campana'; const l = (s >>> 0)
 // donde las viejas nunca llegan, así una partida guardada antes conserva su mapa plano. El tipo sigue en (l - 1e9) % 8.
 const WRAP_L = 1e9 + 9e6 * 8;
 const isWrapSeed = s => ((s >>> 0) & 0x3fffffff) >= WRAP_L;
-const seedWithLayout = (rnd, type) => WRAP_L + Math.floor(rnd * 2e5) * 8 + Math.max(0, WORLD_TYPES.indexOf(type));
+// Saltmar y Puerto Salén siempre junto al mar (Emiliano 2026-12-28): la marca es un mundo redondo sin MIX_BIT, que ninguna partida anterior tiene
+// (los reinos salen igual en lugares al azar). La segunda mitad del tramo, desde MAR_REEF, lleva además el arrecife de los tritones.
+const MAR_N = 1e5, MAR_REEF = WRAP_L + MAR_N * 8;
+const isMarSeed = s => { const l = (s >>> 0) & 0x3fffffff; return l >= WRAP_L && l < REEF_L && !((s >>> 0) & MIX_BIT); };
+const seedWithLayout = (rnd, type) => WRAP_L + Math.floor(rnd * MAR_N) * 8 + Math.max(0, WORLD_TYPES.indexOf(type));
 // Arrecife hundido de los tritones (Emiliano 2026-12-21): las partidas con tritones llevan 4 provincias submarinas en medio del mar.
 // La marca va en la semilla (un tramo que ninguna partida anterior usa), así guardados y multijugador recuperan el mismo mapa.
-const REEF_L = WRAP_L + 2e5 * 8, REEF_N = 17700;
-const isReefSeed = s => ((s >>> 0) & 0x3fffffff) >= REEF_L && !isCampSeed(s);
+const REEF_L = WRAP_L + 2e5 * 8;
+const isReefSeed = s => { const l = (s >>> 0) & 0x3fffffff; return (l >= REEF_L && !isCampSeed(s)) || (isMarSeed(s) && l >= MAR_REEF); };
 // Más arrecifes sueltos por el mar (Emiliano 2026-12-21): el tramo ya está lleno, así que la marca es no llevar MIX_BIT (las de v206 siempre lo llevan
 // y conservan su mapa con un solo arrecife); los reinos salen igual en lugares al azar.
 const manyReefs = s => isReefSeed(s) && !((s >>> 0) & MIX_BIT);
-const reefSeed = s => { if (isReefSeed(s)) return s >>> 0; const l = (s >>> 0) & 0x3fffffff; return (((s >>> 0) & HUGE_BIT) | (REEF_L + (Math.floor((l >= 1e9 ? l - 1e9 : l) / 8) % REEF_N) * 8 + Math.max(0, WORLD_TYPES.indexOf(layoutOf(s))))) >>> 0; };
+const reefSeed = s => { if (isReefSeed(s)) return s >>> 0; const l = (s >>> 0) & 0x3fffffff; return (((s >>> 0) & HUGE_BIT) | (MAR_REEF + (Math.floor((l >= 1e9 ? l - 1e9 : l) / 8) % MAR_N) * 8 + Math.max(0, WORLD_TYPES.indexOf(layoutOf(s))))) >>> 0; };
 const isReef = id => id >= 0 && id < SEEDS.length && SEEDS[id][3] === 'arrecife';
 const WORLD_PICK = WORLD_TYPES.filter(t => t !== 'globo'); // 'globo' quedó solo para las partidas que se crearon con él
 const HS = { thalyr: 0, eldwen: 0, aldric: 0, varn: 0, khardun: 0, durnhal: 0, myrr: 0, saltmar: 0, umbral: 0 };
@@ -3762,14 +3766,37 @@ function buildSea(ids, adj, N) {
   });
   return { sids, coast, zones };
 }
+// Reinos del mar: su capital va siempre en una provincia que da al mar abierto (un lago no cuenta).
+// Si su lugar quedó tierra adentro, lo cambian con un reino que esté cerca de la costa. Devuelve las provincias que sirven.
+const MAR_F = ['saltmar', 'myrr'];
+const openSea = (geo, N, i) => {
+  if (!geo.adj[i].some(z => z >= N && !geo.sea[z - N].lake)) return false;
+  const [, x, y] = SEEDS[i]; // y con el agua al lado de la ciudad, no en la otra punta de la provincia
+  for (let r = 10; r <= 34; r += 4) for (let a = 0; a < 24; a++) { const px = Math.floor(wmod(x + Math.cos(a * 0.2618) * r) * RS), py = Math.floor((y + Math.sin(a * 0.2618) * r) * RS), z = px < 0 || py < 0 || px >= GW || py >= GH ? -1 : geo.sids[py * GW + px]; if (z >= 0 && !geo.sea[z].lake) return true; }
+  return false;
+};
+function marPlaces(geo, area) {
+  const N = SEEDS.length, room = i => { const q = [i]; for (let k = 0; k < q.length && q.length < 4; k++) for (const n of geo.adj[q[k]]) if (n < N && !q.includes(n)) q.push(n); return q.length >= 4; };
+  const ok = SEEDS.map((s, i) => i).filter(i => area[i] > 2400 && !isReef(i) && openSea(geo, N, i) && room(i));
+  const far = f => Math.min(...ok.map(i => Math.hypot(SEEDS[i][1] - HOMES[f][0], SEEDS[i][2] - HOMES[f][1]))), rng = mulberry32(WSEED + 31), NEAR = 170 * MS;
+  for (const f of MAR_F) {
+    if (!ok.length || far(f) <= NEAR) continue;
+    const can = Object.keys(HOMES).filter(g => g !== 'umbral' && (g === f || !MAR_F.includes(g))).sort((a, b) => far(a) - far(b)), good = can.filter(g => far(g) <= NEAR);
+    const g = good.length ? good[Math.floor(rng() * good.length)] : can[0]; [HOMES[f], HOMES[g]] = [HOMES[g], HOMES[f]];
+  }
+  return ok;
+}
 function assignWorld(geo, area) {
   if (CAMPW) return campWorld(geo, area);
   if (SEEDS[0][0]) return;
   const rng = mulberry32(WSEED + 77), N = SEEDS.length, taken = new Set();
   const dist = (i, x, y) => Math.hypot(SEEDS[i][1] - x, SEEDS[i][2] - y);
-  Object.keys(HOMES).forEach(f => {
-    const [hx, hy] = HOMES[f]; let cap = -1, bd = 1e12;
-    SEEDS.forEach((s, i) => { const d = dist(i, hx, hy); if (!taken.has(i) && area[i] > 2400 && d < bd) { bd = d; cap = i; } });
+  const mar = isMarSeed(WSEED) ? marPlaces(geo, area) : null, order = Object.keys(HOMES);
+  if (mar) order.sort((a, b) => MAR_F.includes(b) - MAR_F.includes(a)); // los del mar eligen primero, así nadie les ocupa la costa
+  order.forEach(f => {
+    const [hx, hy] = HOMES[f], sea = mar && mar.length && MAR_F.includes(f); let cap = -1, bd = 1e12;
+    SEEDS.forEach((s, i) => { let d = dist(i, hx, hy); if (sea) for (const g in HOMES) if (g !== f) d += 2 * Math.max(0, 340 - dist(i, ...HOMES[g])); // ni encima de otro reino
+      if (!taken.has(i) && area[i] > 2400 && d < bd && (!sea || mar.includes(i))) { bd = d; cap = i; } });
     const mine = [cap]; taken.add(cap);
     while (mine.length < 4) {
       let pick = -1, pd = 1e12;
@@ -4013,6 +4040,7 @@ function capOptions(f) {
   go(0, new Set(), [], 0);
   const out = best || mine.map(() => 'corazon');
   const all = mine.map((p, i) => ({ p, tag: out[i], ring: GEO.adj[p.id].filter(n => n < NL && P(n).owner === f).length }));
+  if (RACE(f) === 'myrr' && all.some(o => openSea(GEO, NL, o.p.id))) return all.filter(o => openSea(GEO, NL, o.p.id)); // Saltmar y Puerto Salén, siempre junto al mar abierto
   if (RACE(f) === 'triton' && all.some(o => o.p.coast)) return all.filter(o => o.p.coast); // la corte de los tritones siempre junto al mar
   return all;
 }
@@ -6525,7 +6553,7 @@ const PLAYED = 'vm_played';
 const markPlayed = () => { try { localStorage.setItem(PLAYED, '1'); } catch (e) { } };
 // nunca jugó en este navegador: ni la marca nueva ni rastros de versiones anteriores
 const isNewbie = () => { try { return ![PLAYED, 'vm_esc_n', 'vm_ach', 'vm_tips', 'vm_tut_never', SAVE].some(k => localStorage.getItem(k)); } catch (e) { return false; } };
-const quickSeed = () => (seedWithLayout(Math.random(), 'pangea') | MIX_BIT) >>> 0; // un solo continente: la primera aldea siempre queda cerca y por tierra
+const quickSeed = () => seedWithLayout(Math.random(), 'pangea') >>> 0; // un solo continente: la primera aldea siempre queda cerca y por tierra
 function quickStart() {
   if (NET && window.MP) window.MP.leave();
   try { localStorage.setItem('vm_esc_n', String(+(localStorage.getItem('vm_esc_n') || 0) + 1)); } catch (e) { }
@@ -6546,7 +6574,7 @@ const retoDay = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 1
 function retoCfg(k) {
   let h = 2166136261; for (const c of 'valdmora-reto-' + k) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
   const r = mulberry32(h >>> 0), pool = BASE_FIDS.filter(f => f !== 'umbral'), f = pool[Math.floor(r() * pool.length)];
-  const types = WORLD_PICK.filter(t => t !== 'globo'), type = types[Math.floor(r() * types.length)], seed = (seedWithLayout(r(), type) | MIX_BIT) >>> 0;
+  const types = WORLD_PICK.filter(t => t !== 'globo'), type = types[Math.floor(r() * types.length)], seed = seedWithLayout(r(), type) >>> 0;
   const rest = pool.filter(x => x !== f); for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
   return { k, f, type, seed, foes: rest.slice(0, 2), out: rest.slice(2) };
 }
@@ -7502,9 +7530,9 @@ var ROADTEX3D="data:image/webp;base64,UklGRlY3AABXRUJQVlA4IEo3AADQvACdASoAAQABPm
   }
   function makeSky() { // espacio negro con estrellas y la Vía Láctea (Emiliano 2026-12-23: «el cielo debe ser negro y con estrellas y constelaciones»)
     const mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunVis: { value: 1 }, warm: { value: 0 }, sp: { value: 0 } },
+      uniforms: { sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunVis: { value: 1 }, warm: { value: 0 }, sp: { value: 0 }, dayK: { value: 0 } },
       vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); vec4 p = projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position = p.xyww; }',
-      fragmentShader: `uniform vec3 sunDir; uniform float sunVis; uniform float warm; varying vec3 vD; ${GLSL_NOISE}
+      fragmentShader: `uniform vec3 sunDir; uniform float sunVis; uniform float warm; uniform float dayK; varying vec3 vD; ${GLSL_NOISE}
         float h31(vec3 q){ return fract(sin(dot(q, vec3(12.9898,78.233,37.719))) * 43758.5453); }
         float stars(vec3 d, float sc, float th){ vec3 g = d * sc, q = floor(g); float h = h31(q); if (h < th) return 0.; vec3 o = vec3(fract(h * 17.3), fract(h * 31.7), fract(h * 53.1)) * 0.6 + 0.2; float r = length(fract(g) - o); return smoothstep(0.32, 0.0, r) * (0.35 + 0.65 * fract(h * 91.7)); }
         void main(){ vec3 d = normalize(vD); vec3 c = vec3(0.004,0.006,0.013);
@@ -7518,6 +7546,11 @@ var ROADTEX3D="data:image/webp;base64,UklGRlY3AABXRUJQVlA4IEo3AADQvACdASoAAQABPm
           /* amanecer y atardecer: el sol baja hasta el horizonte (lo tapa el suelo), se pone naranja y enciende una franja cálida a ese lado */
           vec2 hz = normalize(d.xz + 1e-5), sz = normalize(sd.xz + 1e-5); float side = pow(max(dot(hz, sz), 0.), 3.), low = exp(-abs(d.y + 0.02) * 9.);
           c += warm * sunVis * side * low * (vec3(1.,0.42,0.14) * 0.55 + vec3(0.9,0.5,0.6) * 0.15 * exp(-abs(d.y - 0.12) * 6.));
+          /* de día, con la cámara cerca del suelo, el cielo es celeste (Emiliano 2026-12-28): más oscuro arriba, claro en el horizonte, naranja y rosado del lado del sol al amanecer y al atardecer; de noche y al alejarse vuelve el espacio negro */
+          if (dayK > 0.001) { float up = max(d.y, 0.); vec3 sky = mix(vec3(0.56,0.72,0.92), vec3(0.15,0.36,0.74), pow(up, 0.45));
+            float sw = warm * (0.25 + 0.75 * side) * exp(-up * 3.5); sky = mix(sky, mix(vec3(0.98,0.56,0.3), vec3(0.92,0.62,0.66), smoothstep(0.02, 0.25, up)), sw);
+            sky = mix(sky, sky * vec3(0.75,0.72,0.9), warm * (1. - side) * 0.5); if (d.y < 0.) sky = mix(vec3(0.64,0.77,0.92), vec3(0.4,0.5,0.62), min(1., -d.y * 4.));
+            c = mix(c, sky, dayK); }
           c += sunVis * sc * (smoothstep(0.99985, 0.99993, s) * 3. + pow(s, 900.) * (0.8 + warm) + pow(s, 60.) * (0.12 + 0.3 * warm)); gl_FragColor = vec4(c,1.); }` });
     const m = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), mat); m.renderOrder = -1; m.frustumCulled = false; return m;
   }
@@ -8586,10 +8619,11 @@ var ROADTEX3D="data:image/webp;base64,UklGRlY3AABXRUJQVlA4IEo3AADQvACdASoAAQABPm
     const d = Sx * cl * so + Sy * sl + Sz * cl * co, e = Sx * co - Sz * so, n = -Sx * sl * so + Sy * cl - Sz * sl * co, day = d > -0.02, k = day ? 1 : -1;
     SUN_TRUE.set(e, d, -n).normalize(); SUNV.d = d; sunDir.set(e * k, Math.max(day ? 0.12 : 0.3, d * k), -n * k).normalize(); const a = Math.abs(d), warm = day ? Math.exp(-d * d * 22) : 0;
     // luz de cine (referencia Castle Siege, Emiliano 2026-12-28): sol de tarde más fuerte y dorado, cielo azul que rellena desde arriba, rebote cálido del suelo y bruma que se tiñe con el sol
-    const gold = day ? Math.exp(-d * d * 5) : 0; sun.intensity = day ? 1.15 + 1.1 * Math.min(1, a * 2.2) : 0.75 + 0.6 * Math.min(1, a * 1.8);
+    const gold = day ? Math.exp(-d * d * 5) : 0, u0 = sky.material.uniforms; sun.intensity = day ? 1.15 + 1.1 * Math.min(1, a * 2.2) : 0.75 + 0.6 * Math.min(1, a * 1.8);
     if (day) sun.color.setRGB(1, 0.94 - gold * 0.16 - warm * 0.12, 0.84 - gold * 0.3 - warm * 0.2); else sun.color.setRGB(0.78, 0.85, 1);
     hemi.intensity = day ? 0.72 : 0.62; if (day) { hemi.color.setRGB(0.6 + gold * 0.16, 0.7 + gold * 0.06, 0.88 - gold * 0.1); hemi.groundColor.setRGB(0.42 + gold * 0.08, 0.33 + gold * 0.03, 0.22); } else { hemi.color.setHex(0xcfdcea); hemi.groundColor.setHex(0x4a3e2c); }
-    if (scene && scene.fog) scene.fog.color.setRGB(0.36 + gold * 0.16, 0.42 + gold * 0.06, 0.52 - gold * 0.1);   // bruma azul oscura: lo lejano se funde con el cielo negro en vez de quedar gris
+    const dk = Math.max(0, Math.min(1, (d + 0.06) / 0.2)) * (1 - ss(view.dist, 45 * KW(), 120 * KW())); u0.dayK.value = dk; if (stars) stars.visible = dk < 0.55;
+    if (scene && scene.fog) scene.fog.color.setRGB(0.36 + gold * 0.16, 0.42 + gold * 0.06, 0.52 - gold * 0.1).lerp(new THREE.Color(0.58 + gold * 0.26, 0.72 + gold * 0.02, 0.9 - gold * 0.22), dk);   // la bruma toma el color del cielo de esa hora   // bruma azul oscura: lo lejano se funde con el cielo negro en vez de quedar gris
     waterMat.uniforms.sunDir.value.copy(sunDir); const u = sky.material.uniforms; u.sunDir.value.copy(SUN_TRUE); u.sunVis.value = Math.max(0, Math.min(1, (d + 0.06) * 14)); u.warm.value = Math.exp(-d * d * 60); }   /* el disco usa la dirección real del sol: sale y se pone por el horizonte en vez de apagarse */
   function camUpdate() { lastIn = performance.now(); view.pitch = Math.max(0.2, Math.min(1.45, view.pitch)); view.dist = Math.max(8, Math.min(230 * KW(), view.dist)); if (view.dist >= 150 * KW()) view.tx = ((view.tx + WW / 2) % WW + WW) % WW - WW / 2;
     const cx = view.tx + Math.sin(view.yaw) * Math.cos(view.pitch) * view.dist, cz = view.tz + Math.cos(view.yaw) * Math.cos(view.pitch) * view.dist, cy = Math.sin(view.pitch) * view.dist;
@@ -8685,12 +8719,13 @@ var ROADTEX3D="data:image/webp;base64,UklGRlY3AABXRUJQVlA4IEo3AADQvACdASoAAQABPm
   function drawArmyMarks(c, w, h) { const k = devicePixelRatio, sel = EMB.selArmy, grp = EMB.selGroup || []; LIVE.mk = [];
     c.font = `bold ${Math.round(10 * k)}px Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
     const fk = figK(); for (const a of LIVE.arms) { const v = gBend(new THREE.Vector3(a.x, a.y + 0.55 * fk, a.z)).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue;   // el escudo flota arriba de la tropa (su punta sobre las cabezas), no la tapa
-      const bw = 11 * k, bh = 12 * k, x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h - bh * 1.1, on = a.id === sel || grp.includes(a.id);
+      const on = a.id === sel || grp.includes(a.id), dA = cam.position.distanceTo(v3.set(a.x, a.y, a.z)), alA = on ? 1 : 1 - ss(dA, Math.max(40, view.dist * 3.2) * 0.7, Math.max(40, view.dist * 3.2)); if (alA <= 0.02) continue;   // con la cámara baja los escudos lejanos se apagan como los nombres
+      const bw = 11 * k, bh = 12 * k, x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h - bh * 1.1; c.globalAlpha = alA;
       LIVE.mk.push([a.id, x / k, y / k]);
       if (a.fight) { const pr = (performance.now() / 1000 * 1.5) % 1; c.beginPath(); c.arc(x, y + bh * 0.2, bw * (1.3 + pr * 1.1), 0, 7); c.strokeStyle = `rgba(214,60,40,${0.9 * (1 - pr)})`; c.lineWidth = 2.5 * k; c.stroke(); if (!a.meet || a.id < a.meet) swords(c, x, y - bh * 2.1, bw * 0.95); }
       c.beginPath(); c.moveTo(x - bw, y - bh); c.lineTo(x + bw, y - bh); c.lineTo(x + bw, y + bh * 0.25); c.quadraticCurveTo(x + bw, y + bh, x, y + bh * 1.25); c.quadraticCurveTo(x - bw, y + bh, x - bw, y + bh * 0.25); c.closePath();
       c.fillStyle = a.col; c.fill(); c.lineWidth = (on ? 3 : 1.6) * k; c.strokeStyle = on ? '#f2c94c' : 'rgba(20,14,8,.9)'; c.stroke();
-      c.lineWidth = 3 * k; c.strokeStyle = 'rgba(20,14,8,.85)'; c.fillStyle = '#fff'; c.strokeText(a.n, x, y); c.fillText(a.n, x, y); }
+      c.lineWidth = 3 * k; c.strokeStyle = 'rgba(20,14,8,.85)'; c.fillStyle = '#fff'; c.strokeText(a.n, x, y); c.fillText(a.n, x, y); c.globalAlpha = 1; }
     c.textBaseline = 'alphabetic'; }
   // 60 cuadros por segundo mientras se mueve la cámara, 30 si no; la sombra se recalcula sólo al mover
   let lastF = 0, lastIn = performance.now(), GA = 0;
@@ -8744,8 +8779,8 @@ var ROADTEX3D="data:image/webp;base64,UklGRlY3AABXRUJQVlA4IEo3AADQvACdASoAAQABPm
   $('gl').addEventListener('wheel', e => { e.preventDefault(); view.dist *= Math.exp(e.deltaY * 0.0012); camUpdate(); }, { passive: false });
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
   $('pol').addEventListener('click', () => { polit = !polit; $('pol').classList.toggle('on', polit); applyPolit(); });
-  $('nuevo').addEventListener('click', () => { $('wait').hidden = false; setTimeout(() => { init((seedWithLayout(Math.random(), WORLD_TYPES[Math.floor(Math.random() * WORLD_TYPES.length)]) | MIX_BIT) >>> 0); $('wait').hidden = true; }, 30); });
-  $('grande').addEventListener('click', () => { $('wait').hidden = false; setTimeout(() => { init((seedWithLayout(Math.random(), WORLD_TYPES[Math.floor(Math.random() * WORLD_TYPES.length)]) | MIX_BIT | HUGE_BIT) >>> 0); $('lejos').click(); $('wait').hidden = true; }, 30); });
+  $('nuevo').addEventListener('click', () => { $('wait').hidden = false; setTimeout(() => { init((seedWithLayout(Math.random(), WORLD_TYPES[Math.floor(Math.random() * WORLD_TYPES.length)])) >>> 0); $('wait').hidden = true; }, 30); });
+  $('grande').addEventListener('click', () => { $('wait').hidden = false; setTimeout(() => { init((seedWithLayout(Math.random(), WORLD_TYPES[Math.floor(Math.random() * WORLD_TYPES.length)]) | HUGE_BIT) >>> 0); $('lejos').click(); $('wait').hidden = true; }, 30); });
   $('hora').addEventListener('input', e => setSun(+e.target.value));
   $('cerca').addEventListener('click', () => { view.ty = 0; const c = state.provs.find(p => p.capital && p.owner === (GAME ? state.player : 'aldric')) || state.provs.find(p => p.owner === state.player) || state.provs[0]; view.tx = (c.x * RS / S - NX / 2) * SC; view.tz = (c.y * RS / S - NY / 2) * SC; if (SUN_LON0 === null) SUN_LON0 = view.tx * 2 * Math.PI / WW; /* de entrada es de día en tu capital */ view.dist = 34; view.pitch = 0.7; camUpdate(); });
   $('ras').addEventListener('click', () => { $('cerca').click(); view.ty = 0; view.dist = 12; view.pitch = 0.55; camUpdate(); });
@@ -8981,7 +9016,7 @@ var ROADTEX3D="data:image/webp;base64,UklGRlY3AABXRUJQVlA4IEo3AADQvACdASoAAQABPm
     peak() { const { H } = terrain.geometry.userData; let m = 0, mi = 0; for (let i = 0; i < H.length; i++) if (H[i] > m) { m = H[i]; mi = i; } return { x: ((mi % NX) - NX / 2) * SC, z: (((mi / NX) | 0) - NY / 2) * SC, h: m * HS }; } };
   if (EMB) { polit = true; $('bar').hidden = true; $('info').hidden = true; const hp = $('help'); if (hp) hp.hidden = true; }
   if (GAME) { $('cerca').textContent = 'Mi capital'; $('nuevo').hidden = $('grande').hidden = true; const a = document.createElement('a'); a.href = '../'; a.textContent = '← Volver al juego'; a.className = 'volver'; $('bar').prepend(a); }
-  setTimeout(() => loadTex(() => loadAssets(() => { if (GAME) init(GAME.seed, GAME); else { const qs = /[?&]semilla=(\d+)/.exec(location.search); init(qs ? +qs[1] >>> 0 : (seedWithLayout(Math.random(), 'tres') | MIX_BIT) >>> 0); } $('wait').hidden = true; if (!GAME && /[?&]partida/.test(location.search)) $('info').textContent = 'No encontré una partida guardada en este navegador: muestro un mapa de prueba.'; $('cerca').click(); loop(); })), 30);
+  setTimeout(() => loadTex(() => loadAssets(() => { if (GAME) init(GAME.seed, GAME); else { const qs = /[?&]semilla=(\d+)/.exec(location.search); init(qs ? +qs[1] >>> 0 : (seedWithLayout(Math.random(), 'tres')) >>> 0); } $('wait').hidden = true; if (!GAME && /[?&]partida/.test(location.search)) $('info').textContent = 'No encontré una partida guardada en este navegador: muestro un mapa de prueba.'; $('cerca').click(); loop(); })), 30);
 })();
 </script>
 </body></html>

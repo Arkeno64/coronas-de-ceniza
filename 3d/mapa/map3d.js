@@ -340,9 +340,9 @@
   }
   function makeSky() { // espacio negro con estrellas y la Vía Láctea (Emiliano 2026-12-23: «el cielo debe ser negro y con estrellas y constelaciones»)
     const mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunVis: { value: 1 }, warm: { value: 0 }, sp: { value: 0 } },
+      uniforms: { sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunVis: { value: 1 }, warm: { value: 0 }, sp: { value: 0 }, dayK: { value: 0 } },
       vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); vec4 p = projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position = p.xyww; }',
-      fragmentShader: `uniform vec3 sunDir; uniform float sunVis; uniform float warm; varying vec3 vD; ${GLSL_NOISE}
+      fragmentShader: `uniform vec3 sunDir; uniform float sunVis; uniform float warm; uniform float dayK; varying vec3 vD; ${GLSL_NOISE}
         float h31(vec3 q){ return fract(sin(dot(q, vec3(12.9898,78.233,37.719))) * 43758.5453); }
         float stars(vec3 d, float sc, float th){ vec3 g = d * sc, q = floor(g); float h = h31(q); if (h < th) return 0.; vec3 o = vec3(fract(h * 17.3), fract(h * 31.7), fract(h * 53.1)) * 0.6 + 0.2; float r = length(fract(g) - o); return smoothstep(0.32, 0.0, r) * (0.35 + 0.65 * fract(h * 91.7)); }
         void main(){ vec3 d = normalize(vD); vec3 c = vec3(0.004,0.006,0.013);
@@ -356,6 +356,11 @@
           /* amanecer y atardecer: el sol baja hasta el horizonte (lo tapa el suelo), se pone naranja y enciende una franja cálida a ese lado */
           vec2 hz = normalize(d.xz + 1e-5), sz = normalize(sd.xz + 1e-5); float side = pow(max(dot(hz, sz), 0.), 3.), low = exp(-abs(d.y + 0.02) * 9.);
           c += warm * sunVis * side * low * (vec3(1.,0.42,0.14) * 0.55 + vec3(0.9,0.5,0.6) * 0.15 * exp(-abs(d.y - 0.12) * 6.));
+          /* de día, con la cámara cerca del suelo, el cielo es celeste (Emiliano 2026-12-28): más oscuro arriba, claro en el horizonte, naranja y rosado del lado del sol al amanecer y al atardecer; de noche y al alejarse vuelve el espacio negro */
+          if (dayK > 0.001) { float up = max(d.y, 0.); vec3 sky = mix(vec3(0.56,0.72,0.92), vec3(0.15,0.36,0.74), pow(up, 0.45));
+            float sw = warm * (0.25 + 0.75 * side) * exp(-up * 3.5); sky = mix(sky, mix(vec3(0.98,0.56,0.3), vec3(0.92,0.62,0.66), smoothstep(0.02, 0.25, up)), sw);
+            sky = mix(sky, sky * vec3(0.75,0.72,0.9), warm * (1. - side) * 0.5); if (d.y < 0.) sky = mix(vec3(0.64,0.77,0.92), vec3(0.4,0.5,0.62), min(1., -d.y * 4.));
+            c = mix(c, sky, dayK); }
           c += sunVis * sc * (smoothstep(0.99985, 0.99993, s) * 3. + pow(s, 900.) * (0.8 + warm) + pow(s, 60.) * (0.12 + 0.3 * warm)); gl_FragColor = vec4(c,1.); }` });
     const m = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), mat); m.renderOrder = -1; m.frustumCulled = false; return m;
   }
@@ -1424,10 +1429,11 @@
     const d = Sx * cl * so + Sy * sl + Sz * cl * co, e = Sx * co - Sz * so, n = -Sx * sl * so + Sy * cl - Sz * sl * co, day = d > -0.02, k = day ? 1 : -1;
     SUN_TRUE.set(e, d, -n).normalize(); SUNV.d = d; sunDir.set(e * k, Math.max(day ? 0.12 : 0.3, d * k), -n * k).normalize(); const a = Math.abs(d), warm = day ? Math.exp(-d * d * 22) : 0;
     // luz de cine (referencia Castle Siege, Emiliano 2026-12-28): sol de tarde más fuerte y dorado, cielo azul que rellena desde arriba, rebote cálido del suelo y bruma que se tiñe con el sol
-    const gold = day ? Math.exp(-d * d * 5) : 0; sun.intensity = day ? 1.15 + 1.1 * Math.min(1, a * 2.2) : 0.75 + 0.6 * Math.min(1, a * 1.8);
+    const gold = day ? Math.exp(-d * d * 5) : 0, u0 = sky.material.uniforms; sun.intensity = day ? 1.15 + 1.1 * Math.min(1, a * 2.2) : 0.75 + 0.6 * Math.min(1, a * 1.8);
     if (day) sun.color.setRGB(1, 0.94 - gold * 0.16 - warm * 0.12, 0.84 - gold * 0.3 - warm * 0.2); else sun.color.setRGB(0.78, 0.85, 1);
     hemi.intensity = day ? 0.72 : 0.62; if (day) { hemi.color.setRGB(0.6 + gold * 0.16, 0.7 + gold * 0.06, 0.88 - gold * 0.1); hemi.groundColor.setRGB(0.42 + gold * 0.08, 0.33 + gold * 0.03, 0.22); } else { hemi.color.setHex(0xcfdcea); hemi.groundColor.setHex(0x4a3e2c); }
-    if (scene && scene.fog) scene.fog.color.setRGB(0.36 + gold * 0.16, 0.42 + gold * 0.06, 0.52 - gold * 0.1);   // bruma azul oscura: lo lejano se funde con el cielo negro en vez de quedar gris
+    const dk = Math.max(0, Math.min(1, (d + 0.06) / 0.2)) * (1 - ss(view.dist, 45 * KW(), 120 * KW())); u0.dayK.value = dk; if (stars) stars.visible = dk < 0.55;
+    if (scene && scene.fog) scene.fog.color.setRGB(0.36 + gold * 0.16, 0.42 + gold * 0.06, 0.52 - gold * 0.1).lerp(new THREE.Color(0.58 + gold * 0.26, 0.72 + gold * 0.02, 0.9 - gold * 0.22), dk);   // la bruma toma el color del cielo de esa hora   // bruma azul oscura: lo lejano se funde con el cielo negro en vez de quedar gris
     waterMat.uniforms.sunDir.value.copy(sunDir); const u = sky.material.uniforms; u.sunDir.value.copy(SUN_TRUE); u.sunVis.value = Math.max(0, Math.min(1, (d + 0.06) * 14)); u.warm.value = Math.exp(-d * d * 60); }   /* el disco usa la dirección real del sol: sale y se pone por el horizonte en vez de apagarse */
   function camUpdate() { lastIn = performance.now(); view.pitch = Math.max(0.2, Math.min(1.45, view.pitch)); view.dist = Math.max(8, Math.min(230 * KW(), view.dist)); if (view.dist >= 150 * KW()) view.tx = ((view.tx + WW / 2) % WW + WW) % WW - WW / 2;
     const cx = view.tx + Math.sin(view.yaw) * Math.cos(view.pitch) * view.dist, cz = view.tz + Math.cos(view.yaw) * Math.cos(view.pitch) * view.dist, cy = Math.sin(view.pitch) * view.dist;
@@ -1523,12 +1529,13 @@
   function drawArmyMarks(c, w, h) { const k = devicePixelRatio, sel = EMB.selArmy, grp = EMB.selGroup || []; LIVE.mk = [];
     c.font = `bold ${Math.round(10 * k)}px Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
     const fk = figK(); for (const a of LIVE.arms) { const v = gBend(new THREE.Vector3(a.x, a.y + 0.55 * fk, a.z)).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue;   // el escudo flota arriba de la tropa (su punta sobre las cabezas), no la tapa
-      const bw = 11 * k, bh = 12 * k, x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h - bh * 1.1, on = a.id === sel || grp.includes(a.id);
+      const on = a.id === sel || grp.includes(a.id), dA = cam.position.distanceTo(v3.set(a.x, a.y, a.z)), alA = on ? 1 : 1 - ss(dA, Math.max(40, view.dist * 3.2) * 0.7, Math.max(40, view.dist * 3.2)); if (alA <= 0.02) continue;   // con la cámara baja los escudos lejanos se apagan como los nombres
+      const bw = 11 * k, bh = 12 * k, x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h - bh * 1.1; c.globalAlpha = alA;
       LIVE.mk.push([a.id, x / k, y / k]);
       if (a.fight) { const pr = (performance.now() / 1000 * 1.5) % 1; c.beginPath(); c.arc(x, y + bh * 0.2, bw * (1.3 + pr * 1.1), 0, 7); c.strokeStyle = `rgba(214,60,40,${0.9 * (1 - pr)})`; c.lineWidth = 2.5 * k; c.stroke(); if (!a.meet || a.id < a.meet) swords(c, x, y - bh * 2.1, bw * 0.95); }
       c.beginPath(); c.moveTo(x - bw, y - bh); c.lineTo(x + bw, y - bh); c.lineTo(x + bw, y + bh * 0.25); c.quadraticCurveTo(x + bw, y + bh, x, y + bh * 1.25); c.quadraticCurveTo(x - bw, y + bh, x - bw, y + bh * 0.25); c.closePath();
       c.fillStyle = a.col; c.fill(); c.lineWidth = (on ? 3 : 1.6) * k; c.strokeStyle = on ? '#f2c94c' : 'rgba(20,14,8,.9)'; c.stroke();
-      c.lineWidth = 3 * k; c.strokeStyle = 'rgba(20,14,8,.85)'; c.fillStyle = '#fff'; c.strokeText(a.n, x, y); c.fillText(a.n, x, y); }
+      c.lineWidth = 3 * k; c.strokeStyle = 'rgba(20,14,8,.85)'; c.fillStyle = '#fff'; c.strokeText(a.n, x, y); c.fillText(a.n, x, y); c.globalAlpha = 1; }
     c.textBaseline = 'alphabetic'; }
   // 60 cuadros por segundo mientras se mueve la cámara, 30 si no; la sombra se recalcula sólo al mover
   let lastF = 0, lastIn = performance.now(), GA = 0;
@@ -1582,8 +1589,8 @@
   $('gl').addEventListener('wheel', e => { e.preventDefault(); view.dist *= Math.exp(e.deltaY * 0.0012); camUpdate(); }, { passive: false });
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
   $('pol').addEventListener('click', () => { polit = !polit; $('pol').classList.toggle('on', polit); applyPolit(); });
-  $('nuevo').addEventListener('click', () => { $('wait').hidden = false; setTimeout(() => { init((seedWithLayout(Math.random(), WORLD_TYPES[Math.floor(Math.random() * WORLD_TYPES.length)]) | MIX_BIT) >>> 0); $('wait').hidden = true; }, 30); });
-  $('grande').addEventListener('click', () => { $('wait').hidden = false; setTimeout(() => { init((seedWithLayout(Math.random(), WORLD_TYPES[Math.floor(Math.random() * WORLD_TYPES.length)]) | MIX_BIT | HUGE_BIT) >>> 0); $('lejos').click(); $('wait').hidden = true; }, 30); });
+  $('nuevo').addEventListener('click', () => { $('wait').hidden = false; setTimeout(() => { init((seedWithLayout(Math.random(), WORLD_TYPES[Math.floor(Math.random() * WORLD_TYPES.length)])) >>> 0); $('wait').hidden = true; }, 30); });
+  $('grande').addEventListener('click', () => { $('wait').hidden = false; setTimeout(() => { init((seedWithLayout(Math.random(), WORLD_TYPES[Math.floor(Math.random() * WORLD_TYPES.length)]) | HUGE_BIT) >>> 0); $('lejos').click(); $('wait').hidden = true; }, 30); });
   $('hora').addEventListener('input', e => setSun(+e.target.value));
   $('cerca').addEventListener('click', () => { view.ty = 0; const c = state.provs.find(p => p.capital && p.owner === (GAME ? state.player : 'aldric')) || state.provs.find(p => p.owner === state.player) || state.provs[0]; view.tx = (c.x * RS / S - NX / 2) * SC; view.tz = (c.y * RS / S - NY / 2) * SC; if (SUN_LON0 === null) SUN_LON0 = view.tx * 2 * Math.PI / WW; /* de entrada es de día en tu capital */ view.dist = 34; view.pitch = 0.7; camUpdate(); });
   $('ras').addEventListener('click', () => { $('cerca').click(); view.ty = 0; view.dist = 12; view.pitch = 0.55; camUpdate(); });
@@ -1819,5 +1826,5 @@
     peak() { const { H } = terrain.geometry.userData; let m = 0, mi = 0; for (let i = 0; i < H.length; i++) if (H[i] > m) { m = H[i]; mi = i; } return { x: ((mi % NX) - NX / 2) * SC, z: (((mi / NX) | 0) - NY / 2) * SC, h: m * HS }; } };
   if (EMB) { polit = true; $('bar').hidden = true; $('info').hidden = true; const hp = $('help'); if (hp) hp.hidden = true; }
   if (GAME) { $('cerca').textContent = 'Mi capital'; $('nuevo').hidden = $('grande').hidden = true; const a = document.createElement('a'); a.href = '../'; a.textContent = '← Volver al juego'; a.className = 'volver'; $('bar').prepend(a); }
-  setTimeout(() => loadTex(() => loadAssets(() => { if (GAME) init(GAME.seed, GAME); else { const qs = /[?&]semilla=(\d+)/.exec(location.search); init(qs ? +qs[1] >>> 0 : (seedWithLayout(Math.random(), 'tres') | MIX_BIT) >>> 0); } $('wait').hidden = true; if (!GAME && /[?&]partida/.test(location.search)) $('info').textContent = 'No encontré una partida guardada en este navegador: muestro un mapa de prueba.'; $('cerca').click(); loop(); })), 30);
+  setTimeout(() => loadTex(() => loadAssets(() => { if (GAME) init(GAME.seed, GAME); else { const qs = /[?&]semilla=(\d+)/.exec(location.search); init(qs ? +qs[1] >>> 0 : (seedWithLayout(Math.random(), 'tres')) >>> 0); } $('wait').hidden = true; if (!GAME && /[?&]partida/.test(location.search)) $('info').textContent = 'No encontré una partida guardada en este navegador: muestro un mapa de prueba.'; $('cerca').click(); loop(); })), 30);
 })();
