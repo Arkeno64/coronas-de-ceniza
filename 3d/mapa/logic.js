@@ -5,7 +5,7 @@ let W = 3000, H = 2100, RS = 0.75, GW = W * RS, GH = H * RS, MS = 1;
 const HUGE_BIT = 0x80000000;
 const isHugeSeed = s => (s >>> 0) >= HUGE_BIT;
 const MIX_BIT = 0x40000000; // reinos en lugares al azar
-const isMixSeed = s => !!((s >>> 0) & MIX_BIT) || isReefSeed(s);
+const isMixSeed = s => !!((s >>> 0) & MIX_BIT) || isReefSeed(s) || isMarSeed(s);
 // Mapa de la campaña (campana/mundo.js): siempre el mismo mundo, con una semilla que el Juego libre nunca usa
 const CAMP_L = 1073741700, CAMP_SEED = CAMP_L, isCampSeed = s => ((s >>> 0) & 0x3fffffff) >= CAMP_L;
 let CAMPW = false;
@@ -172,15 +172,19 @@ const layoutOf = s => { if (isCampSeed(s)) return 'campana'; const l = (s >>> 0)
 // donde las viejas nunca llegan, así una partida guardada antes conserva su mapa plano. El tipo sigue en (l - 1e9) % 8.
 const WRAP_L = 1e9 + 9e6 * 8;
 const isWrapSeed = s => ((s >>> 0) & 0x3fffffff) >= WRAP_L;
-const seedWithLayout = (rnd, type) => WRAP_L + Math.floor(rnd * 2e5) * 8 + Math.max(0, WORLD_TYPES.indexOf(type));
+// Saltmar y Puerto Salén siempre junto al mar (Emiliano 2026-12-28): la marca es un mundo redondo sin MIX_BIT, que ninguna partida anterior tiene
+// (los reinos salen igual en lugares al azar). La segunda mitad del tramo, desde MAR_REEF, lleva además el arrecife de los tritones.
+const MAR_N = 1e5, MAR_REEF = WRAP_L + MAR_N * 8;
+const isMarSeed = s => { const l = (s >>> 0) & 0x3fffffff; return l >= WRAP_L && l < REEF_L && !((s >>> 0) & MIX_BIT); };
+const seedWithLayout = (rnd, type) => WRAP_L + Math.floor(rnd * MAR_N) * 8 + Math.max(0, WORLD_TYPES.indexOf(type));
 // Arrecife hundido de los tritones (Emiliano 2026-12-21): las partidas con tritones llevan 4 provincias submarinas en medio del mar.
 // La marca va en la semilla (un tramo que ninguna partida anterior usa), así guardados y multijugador recuperan el mismo mapa.
-const REEF_L = WRAP_L + 2e5 * 8, REEF_N = 17700;
-const isReefSeed = s => ((s >>> 0) & 0x3fffffff) >= REEF_L && !isCampSeed(s);
+const REEF_L = WRAP_L + 2e5 * 8;
+const isReefSeed = s => { const l = (s >>> 0) & 0x3fffffff; return (l >= REEF_L && !isCampSeed(s)) || (isMarSeed(s) && l >= MAR_REEF); };
 // Más arrecifes sueltos por el mar (Emiliano 2026-12-21): el tramo ya está lleno, así que la marca es no llevar MIX_BIT (las de v206 siempre lo llevan
 // y conservan su mapa con un solo arrecife); los reinos salen igual en lugares al azar.
 const manyReefs = s => isReefSeed(s) && !((s >>> 0) & MIX_BIT);
-const reefSeed = s => { if (isReefSeed(s)) return s >>> 0; const l = (s >>> 0) & 0x3fffffff; return (((s >>> 0) & HUGE_BIT) | (REEF_L + (Math.floor((l >= 1e9 ? l - 1e9 : l) / 8) % REEF_N) * 8 + Math.max(0, WORLD_TYPES.indexOf(layoutOf(s))))) >>> 0; };
+const reefSeed = s => { if (isReefSeed(s)) return s >>> 0; const l = (s >>> 0) & 0x3fffffff; return (((s >>> 0) & HUGE_BIT) | (MAR_REEF + (Math.floor((l >= 1e9 ? l - 1e9 : l) / 8) % MAR_N) * 8 + Math.max(0, WORLD_TYPES.indexOf(layoutOf(s))))) >>> 0; };
 const isReef = id => id >= 0 && id < SEEDS.length && SEEDS[id][3] === 'arrecife';
 const WORLD_PICK = WORLD_TYPES.filter(t => t !== 'globo'); // 'globo' quedó solo para las partidas que se crearon con él
 const HS = { thalyr: 0, eldwen: 0, aldric: 0, varn: 0, khardun: 0, durnhal: 0, myrr: 0, saltmar: 0, umbral: 0 };
@@ -572,14 +576,37 @@ function buildSea(ids, adj, N) {
   });
   return { sids, coast, zones };
 }
+// Reinos del mar: su capital va siempre en una provincia que da al mar abierto (un lago no cuenta).
+// Si su lugar quedó tierra adentro, lo cambian con un reino que esté cerca de la costa. Devuelve las provincias que sirven.
+const MAR_F = ['saltmar', 'myrr'];
+const openSea = (geo, N, i) => {
+  if (!geo.adj[i].some(z => z >= N && !geo.sea[z - N].lake)) return false;
+  const [, x, y] = SEEDS[i]; // y con el agua al lado de la ciudad, no en la otra punta de la provincia
+  for (let r = 10; r <= 34; r += 4) for (let a = 0; a < 24; a++) { const px = Math.floor(wmod(x + Math.cos(a * 0.2618) * r) * RS), py = Math.floor((y + Math.sin(a * 0.2618) * r) * RS), z = px < 0 || py < 0 || px >= GW || py >= GH ? -1 : geo.sids[py * GW + px]; if (z >= 0 && !geo.sea[z].lake) return true; }
+  return false;
+};
+function marPlaces(geo, area) {
+  const N = SEEDS.length, room = i => { const q = [i]; for (let k = 0; k < q.length && q.length < 4; k++) for (const n of geo.adj[q[k]]) if (n < N && !q.includes(n)) q.push(n); return q.length >= 4; };
+  const ok = SEEDS.map((s, i) => i).filter(i => area[i] > 2400 && !isReef(i) && openSea(geo, N, i) && room(i));
+  const far = f => Math.min(...ok.map(i => Math.hypot(SEEDS[i][1] - HOMES[f][0], SEEDS[i][2] - HOMES[f][1]))), rng = mulberry32(WSEED + 31), NEAR = 170 * MS;
+  for (const f of MAR_F) {
+    if (!ok.length || far(f) <= NEAR) continue;
+    const can = Object.keys(HOMES).filter(g => g !== 'umbral' && (g === f || !MAR_F.includes(g))).sort((a, b) => far(a) - far(b)), good = can.filter(g => far(g) <= NEAR);
+    const g = good.length ? good[Math.floor(rng() * good.length)] : can[0]; [HOMES[f], HOMES[g]] = [HOMES[g], HOMES[f]];
+  }
+  return ok;
+}
 function assignWorld(geo, area) {
   if (CAMPW) return campWorld(geo, area);
   if (SEEDS[0][0]) return;
   const rng = mulberry32(WSEED + 77), N = SEEDS.length, taken = new Set();
   const dist = (i, x, y) => Math.hypot(SEEDS[i][1] - x, SEEDS[i][2] - y);
-  Object.keys(HOMES).forEach(f => {
-    const [hx, hy] = HOMES[f]; let cap = -1, bd = 1e12;
-    SEEDS.forEach((s, i) => { const d = dist(i, hx, hy); if (!taken.has(i) && area[i] > 2400 && d < bd) { bd = d; cap = i; } });
+  const mar = isMarSeed(WSEED) ? marPlaces(geo, area) : null, order = Object.keys(HOMES);
+  if (mar) order.sort((a, b) => MAR_F.includes(b) - MAR_F.includes(a)); // los del mar eligen primero, así nadie les ocupa la costa
+  order.forEach(f => {
+    const [hx, hy] = HOMES[f], sea = mar && mar.length && MAR_F.includes(f); let cap = -1, bd = 1e12;
+    SEEDS.forEach((s, i) => { let d = dist(i, hx, hy); if (sea) for (const g in HOMES) if (g !== f) d += 2 * Math.max(0, 340 - dist(i, ...HOMES[g])); // ni encima de otro reino
+      if (!taken.has(i) && area[i] > 2400 && d < bd && (!sea || mar.includes(i))) { bd = d; cap = i; } });
     const mine = [cap]; taken.add(cap);
     while (mine.length < 4) {
       let pick = -1, pd = 1e12;
@@ -823,6 +850,7 @@ function capOptions(f) {
   go(0, new Set(), [], 0);
   const out = best || mine.map(() => 'corazon');
   const all = mine.map((p, i) => ({ p, tag: out[i], ring: GEO.adj[p.id].filter(n => n < NL && P(n).owner === f).length }));
+  if (RACE(f) === 'myrr' && all.some(o => openSea(GEO, NL, o.p.id))) return all.filter(o => openSea(GEO, NL, o.p.id)); // Saltmar y Puerto Salén, siempre junto al mar abierto
   if (RACE(f) === 'triton' && all.some(o => o.p.coast)) return all.filter(o => o.p.coast); // la corte de los tritones siempre junto al mar
   return all;
 }
@@ -3335,7 +3363,7 @@ const PLAYED = 'vm_played';
 const markPlayed = () => { try { localStorage.setItem(PLAYED, '1'); } catch (e) { } };
 // nunca jugó en este navegador: ni la marca nueva ni rastros de versiones anteriores
 const isNewbie = () => { try { return ![PLAYED, 'vm_esc_n', 'vm_ach', 'vm_tips', 'vm_tut_never', SAVE].some(k => localStorage.getItem(k)); } catch (e) { return false; } };
-const quickSeed = () => (seedWithLayout(Math.random(), 'pangea') | MIX_BIT) >>> 0; // un solo continente: la primera aldea siempre queda cerca y por tierra
+const quickSeed = () => seedWithLayout(Math.random(), 'pangea') >>> 0; // un solo continente: la primera aldea siempre queda cerca y por tierra
 function quickStart() {
   if (NET && window.MP) window.MP.leave();
   try { localStorage.setItem('vm_esc_n', String(+(localStorage.getItem('vm_esc_n') || 0) + 1)); } catch (e) { }
@@ -3356,7 +3384,7 @@ const retoDay = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 1
 function retoCfg(k) {
   let h = 2166136261; for (const c of 'valdmora-reto-' + k) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
   const r = mulberry32(h >>> 0), pool = BASE_FIDS.filter(f => f !== 'umbral'), f = pool[Math.floor(r() * pool.length)];
-  const types = WORLD_PICK.filter(t => t !== 'globo'), type = types[Math.floor(r() * types.length)], seed = (seedWithLayout(r(), type) | MIX_BIT) >>> 0;
+  const types = WORLD_PICK.filter(t => t !== 'globo'), type = types[Math.floor(r() * types.length)], seed = seedWithLayout(r(), type) >>> 0;
   const rest = pool.filter(x => x !== f); for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
   return { k, f, type, seed, foes: rest.slice(0, 2), out: rest.slice(2) };
 }
