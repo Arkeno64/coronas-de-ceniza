@@ -101,7 +101,7 @@ CAMP.add(K => {
   const NR = 8, BURN = 10, live = () => groves().filter(i => !C().burnt['g' + i]);
   function start(m, s, c) {
     const l = L(); c.fog = {}; c.dew = FOG_MAX; c.dewT = state.time + FOG_R;
-    if (m === 1) { c.rel = { antorcha: 'alianza', varn: 'paz', khardun: 'paz' }; s.w = 0; s.next = state.time + 8; s.col = []; s.out = 0; }
+    if (m === 1) { c.rel = { antorcha: 'alianza', varn: 'paz', khardun: 'paz' }; s.w = 0; s.next = state.time + K.calm(8); s.col = []; s.out = 0; }
     if (m === 2) { s.lv = 0; s.seen = 0; load(s); }
     if (m === 3) {
       c.zone = [...forest(), l.campoN, l.campoE, l.campoS, ...ring(), l.kharO, l.kharE, l.varnE, l.varnO, ID('oeste')]; c.zv = 2; c.rel = { varn: 'guerra', khardun: 'guerra' }; const vk = rel('varn', 'khardun'); if (vk) { vk.st = 'guerra'; vk.op = -60; }
@@ -115,9 +115,9 @@ CAMP.add(K => {
   }
   function tick1(s) {
     const R = RAIDS();
-    if (s.w < R.length && state.time >= s.next) { for (const p of R[s.w]) s.col.push(column('antorcha', p, { lan: 5 + s.w, arq: 2 }, T('Hombres con antorchas', 'Men with Torches', 'Homens com tochas'))); s.w++; s.next = state.time + Math.round(17 / Math.sqrt(sc())); K.toastBad(`${T('Entran hombres con antorchas al bosque', 'Men with torches are entering the forest', 'Homens com tochas entram no bosque')} (${s.w}/${R.length})`); }
+    if (s.w < R.length && state.time >= s.next) { for (const p of R[s.w]) s.col.push(column('antorcha', p, { lan: 5 + s.w, arq: 2 }, T('Hombres con antorchas', 'Men with Torches', 'Homens com tochas'))); s.w++; s.next = state.time + K.calm(Math.round(17 / Math.sqrt(sc())), 8); K.toastBad(`${T('Entran hombres con antorchas al bosque', 'Men with torches are entering the forest', 'Homens com tochas entram no bosque')} (${s.w}/${R.length})`); }
     for (const x of s.col) { const at = step(x), a = get(x.id); if (at == null || !a || x.gone) continue; const g = x.path[x.path.length - 1];
-      if (at === g) { if (C().burnt['g' + g]) { x.gone = 1; a.u = zero(); s.out++; continue; } x.brn = x.brn || state.time; if (state.time - x.brn >= BURN) { C().burnt['g' + g] = 1; x.gone = 1; a.u = zero(); s.out++; needFrame = true; state.dirty = true; K.toastBad(`${P(g).name}: ${T('las flores ardieron.', 'the flowers have burned.', 'as flores queimaram.')}`); } } }
+      if (at === g) { if (C().burnt['g' + g]) { x.gone = 1; a.u = zero(); s.out++; continue; } x.brn = x.brn || state.time; if (state.time - x.brn >= K.ease(BURN)) { C().burnt['g' + g] = 1; x.gone = 1; a.u = zero(); s.out++; needFrame = true; state.dirty = true; K.toastBad(`${P(g).name}: ${T('las flores ardieron.', 'the flowers have burned.', 'as flores queimaram.')}`); } } }
     s.col = s.col.filter(x => !x.gone && get(x.id));
     if (live().length < 2) return K.fail(T('Se quemaron tres de los cuatro claros. Sin flores no hay rocío, y sin rocío no hay niebla: Brumalia queda a la vista de todos.', 'Three of the four glades have burned. Without flowers there is no dew, and without dew there is no mist: Brumalia lies open for all to see.', 'Três das quatro clareiras queimaram. Sem flores não há orvalho, e sem orvalho não há névoa: Brumalia fica à vista de todos.'));
     if (s.w >= R.length && !s.col.length) { C().groves = live().length; K.addRes({ madera: 100, oro: 100, grano: 80 });
@@ -250,7 +250,7 @@ CAMP.add(K => {
   function goals(c, s, g) {
     const f = h => fmtH(Math.max(0, h)), nm = i => P(i).name;
     const cols = () => (s.col || []).slice(0, 3).forEach(x => { const a = get(x.id); if (!a) return; const i = a.at === null ? a.to : a.at, nx = a.at === null ? a.to : x.path[Math.min(x.k + 1, x.path.length - 1)], who = a.f === 'varn' ? 'Varn' : a.f === 'khardun' ? 'Khar-Dun' : T('Antorchas', 'Torches', 'Tochas');
-      g.push(x.brn ? { t: `${nm(i)}: ${T('queman las flores. Quedan ', 'burning the flowers. Time left: ', 'queimam as flores. Restam ')}${f(BURN - state.time + x.brn)}`, bad: 1, go: i } : { t: `${who} → ${nm(nx)}${x.lost ? ` · ${T('perdidos', 'lost', 'perdidos')} ${x.lost}/2` : ''}`, go: nx }); });
+      g.push(x.brn ? { t: `${nm(i)}: ${T('queman las flores. Quedan ', 'burning the flowers. Time left: ', 'queimam as flores. Restam ')}${f(K.ease(BURN) - state.time + x.brn)}`, bad: 1, go: i } : { t: `${who} → ${nm(nx)}${x.lost ? ` · ${T('perdidos', 'lost', 'perdidos')} ${x.lost}/2` : ''}`, go: nx }); });
     if (c.m === 1) { g.push({ t: `${T('Pierde a las columnas en la niebla', 'Lose the columns in the mist', 'Perca as colunas na névoa')}: ${s.out}/${NR}`, ok: s.out >= NR }, { t: `${T('Claros de flores a salvo', 'Flower glades safe', 'Clareiras de flores a salvo')}: ${live().length}/4 (${T('mínimo 2', 'at least 2', 'mínimo 2')})`, info: 1, bad: live().length < 3 }); cols(); if (!s.col.length && s.w < 6) g.push({ t: `${T('Llegan en ', 'They arrive in ', 'Chegam em ')}${f(s.next - state.time)}`, info: 1 }); }
     if (c.m === 2) g.push({ t: T('Llega a la ventana del rey sin que te vean', 'Reach the king\'s window unseen', 'Chegue à janela do rei sem ser vista'), ok: 0 });
     if (c.m === 3) { g.push({ t: `${T('Protege el tocón', 'Protect the stump', 'Proteja o toco')}: ${Math.round(s.hp)}/100`, ok: 0, bad: s.hp < 45, go: L().t1 }); const lost = ring().find(i => !mine(P(i))); if (lost != null) g.push({ t: `${T('Recupera', 'Win back', 'Recupere')} ${nm(lost)}`, bad: 1, go: lost }); cols(); if (s.w < 4) g.push({ t: `${T('Próximos ejércitos en ', 'Next armies in ', 'Próximos exércitos em ')}${f(s.next - state.time)} (${s.w}/4)`, info: 1 }); }
