@@ -1,5 +1,5 @@
 // Prueba automática de Valdmora: juega una partida corta como lo haría una persona.
-// Menú → Nueva partida → capital → tocar el mapa → reclutar → fundar una ciudad → guardar → recargar → Continuar.
+// Menú → Nueva partida → capital → tocar el mapa → ver la ciudad de cerca → reclutar → fundar una ciudad → guardar → recargar → Continuar.
 //
 //   node jugar.cjs                 compu (español) y celular (inglés), a la vez
 //   node jugar.cjs celular         solo una de las dos
@@ -126,6 +126,16 @@ async function jugar(nav, nombre, url) {
         state.armies = state.armies.filter(a => a.id !== 987654); seeArmy = window.__ver; selProv = -1; renderPanel(); return o;
       });
       exigir(r.movio && !r.zoom && !r.quedan, 'el mapa quedó trabado después del toque: ' + JSON.stringify(r));
+    },
+    'ver la ciudad de cerca': async () => {
+      await p.evaluate(() => { selArmy = -1; selProv = state.provs.find(q => q.capital && q.owner === state.player).id; renderPanel(); });
+      await p.locator('[data-cview]:visible').first().click();
+      await p.waitForFunction(() => window.CIUDAD && CIUDAD.S, null, { timeout: 30000 }).catch(() => { throw new Error('la ciudad no se abrió'); });
+      await foto('3c-ciudad');
+      const r = await p.evaluate(() => ({ piezas: CIUDAD.S.items.length, gente: CIUDAD.S.ents.length }));
+      exigir(r.piezas > 40 && r.gente > 15, 'la ciudad de cerca quedó vacía: ' + JSON.stringify(r));
+      await p.locator('#cview [data-c=x]').click();
+      exigir(await p.evaluate(() => !CIUDAD.on), 'la ciudad de cerca no se cerró');
     },
     'reclutar': async () => {
       const cap = await p.evaluate(() => { const c = owned(state.player).find(q => q.capital); selProv = c.id; selArmy = -1; centerOn(c.x, c.y); renderPanel(); return c.id; });
