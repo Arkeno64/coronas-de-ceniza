@@ -209,7 +209,7 @@
   function intro(then, film) {
     const run = () => { try { window.ValdIntro.abrir({ base: 'campana/intro/', lang: window.LANG, version: 'larga', film, alTerminar: then, alSaltar: then }); } catch (e) { console.error(e); then(); } };
     if (window.ValdIntro) return run();
-    const s = document.createElement('script'); s.src = 'campana/intro/intro.js?m4' + window.VALD_VER; s.onload = () => window.ValdIntro ? run() : then(); s.onerror = () => { s.remove(); then(); }; document.head.appendChild(s);
+    const s = document.createElement('script'); s.src = 'campana/intro/intro.js?m5' + window.VALD_VER; s.onload = () => window.ValdIntro ? run() : then(); s.onerror = () => { s.remove(); then(); }; document.head.appendChild(s);
   }
   // on: sigue directo en el mapa abierto, con la decisión que ya tomó al ganar las cuatro misiones
   function begin(d, f = 'aldric', on = false) {

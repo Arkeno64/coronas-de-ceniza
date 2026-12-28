@@ -92,7 +92,7 @@
 .vint .tit{position:absolute;left:0;right:0;top:9%;text-align:center;pointer-events:none;opacity:0;padding:0 16px}
 .vint .tit b{display:block;font:700 clamp(42px,9vw,124px)/1 "Cinzel Decorative",Georgia,serif;color:#f0cd78;text-shadow:0 2px 0 #3b2506,0 0 40px rgba(0,0,0,.9),0 0 90px rgba(233,170,70,.35)}
 .vint .tit span{display:block;margin-top:.45em;font-size:clamp(23px,3vw,42px);line-height:1.2;font-weight:700;text-wrap:balance;text-shadow:0 1px 3px #000,0 0 20px #000}
-.vint .tit.pel b{font-size:clamp(38px,7vw,96px)}.vint .tit.pel span{font-size:clamp(19px,2.2vw,30px);font-weight:500}.vint .tit.pel ol{list-style:none;counter-reset:p;display:inline-block;margin:.9em 0 0;padding:.7em 1.3em;text-align:left;background:rgba(10,7,4,.62);border:1px solid rgba(240,205,120,.35);border-radius:8px}.vint .tit.pel li{padding-left:1.3em;text-indent:-1.3em;counter-increment:p;margin:.35em 0}.vint .tit.pel li:before{content:counter(p);display:inline-block;width:1.3em;color:#f0cd78;font-weight:700}
+.vint .tit.pel b{font-size:clamp(38px,7vw,96px)}.vint .tit.pel span{font-size:clamp(19px,2.2vw,30px);font-weight:500}.vint .tit.pel ol{list-style:none;counter-reset:p;display:inline-block;margin:.9em 0 0;padding:.7em 1.3em;text-align:left;background:rgba(10,7,4,.62);border:1px solid rgba(240,205,120,.35);border-radius:8px}.vint .tit.pel li{padding-left:1.3em;text-indent:-1.3em;counter-increment:p;margin:.35em 0}.vint .tit.pel li:before{content:counter(p);text-indent:0;display:inline-block;width:1.3em;color:#f0cd78;font-weight:700}
 .vint .fin{position:absolute;left:0;right:0;bottom:max(12vh,84px);display:flex;flex-wrap:wrap;gap:12px;justify-content:center;opacity:0;visibility:hidden;transition:opacity .8s}
 .vint .fin.ver{opacity:1;visibility:visible}
 .vint button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;min-height:44px;min-width:44px;touch-action:manipulation}
@@ -146,6 +146,23 @@ void main(){
     return { mudo: S.cfg.mute || vol <= 0, vol, volver() { S.set('music', vol); } };
   }
 
+  // Voz de una película que se arma según la partida (campana/marcha.js): una pista con todas las frases; cada una suena cuando llega su texto.
+  // Va aparte de la música porque qué frases tocan cambia de partida en partida. Si no se puede cargar, quedan los textos.
+  function locutor(url, frases, esc) {
+    const AC = window.AudioContext || window.webkitAudioContext, V = { lista: !AC, despierta() { }, calla() { }, sigue() { }, vol() { }, fin() { } }; if (!AC) return V;
+    let ac, buf = null, son = null; try { ac = new AC(); } catch (e) { V.lista = true; return V; }
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
+    const g = ac.createGain(); g.connect(ac.destination);
+    const L = esc.flatMap(e => e.t.filter(x => x[3] && frases[x[3]]).map(x => ({ t: e.ini + x[0] + .15, i: frases[x[3]][0], d: frases[x[3]][1] })));
+    fetch(url).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(b => new Promise((o, n) => ac.decodeAudioData(b, o, n))).then(b => { buf = b; }).catch(() => { }).then(() => { V.lista = true; });
+    V.despierta = () => { if (ac.state !== 'running' && ac.state !== 'closed') { const p = ac.resume(); p && p.catch(() => { }); } };
+    V.calla = () => { if (son) { try { son.n.stop(); } catch (e) { } son = null; } };
+    V.sigue = t => { const x = L.find(x => t >= x.t && t < x.t + x.d - .15); if (son && t >= son.x.t + son.x.d) son = null; if (!x || !buf || son && son.x === x || ac.state !== 'running') return; V.calla(); const n = ac.createBufferSource(); n.buffer = buf; n.connect(g); n.start(0, x.i + t - x.t, x.d - (t - x.t) + .2); son = { n, x }; };
+    V.vol = v => { g.gain.value = Math.max(0, Math.min(1, v)); };
+    V.fin = () => { V.calla(); ac.close && ac.close().catch(() => { }); };
+    return V;
+  }
+
   function abrir(op = {}) {
     const pel = op.film; if (pel) { let s = 0; for (const e of pel.esc) { e.c = e.dur / BAR; e.ini = s; s += e.dur; } pel.esc.total = s; } // película aparte (campana/marcha.js): sus tiempos van en segundos
     const { esc: ESC, mus: MUS, voz: VZ, credito: CRED } = pel || VERS[op.version] || VERS.larga, FINAL = ESC.length - 1;
@@ -166,11 +183,12 @@ void main(){
     const mus = new Audio(base + MUS(lang)); mus.preload = 'auto';
     let t = op.desde || 0, corre = false, vivo = true, ult = 0, espera = 0, mudo = op.mudo ?? !!(juego && juego.mudo), vol = op.volumen ?? (juego && juego.vol > 0 ? Math.min(1, .3 + juego.vol) : 1);
     mus.muted = mudo; mus.volume = lim(vol);
-    const tocar = () => { corre = true; if (Math.abs(mus.currentTime - t) > .1) mus.currentTime = Math.min(t, ESC.total); const p = mus.play(); p && p.catch(() => { }); pinta(); };
-    const parar = () => { corre = false; mus.pause(); pinta(); };
-    const ir = s => { t = lim(s, 0, ESC.total); try { mus.currentTime = t; } catch (e) { } fin.classList.remove('ver'); tocar(); };
+    const voz = pel && pel.voz && !op.prueba && !(typeof SND !== 'undefined' && SND.cfg && SND.cfg.voz === false) ? locutor(base + pel.voz.src(lang), pel.voz.frases[lang], pel.esc) : null; if (voz) voz.vol(mudo ? 0 : vol);
+    const tocar = () => { corre = true; voz && voz.despierta(); if (Math.abs(mus.currentTime - t) > .1) mus.currentTime = Math.min(t, ESC.total); const p = mus.play(); p && p.catch(() => { }); pinta(); };
+    const parar = () => { corre = false; mus.pause(); voz && voz.calla(); pinta(); };
+    const ir = s => { t = lim(s, 0, ESC.total); voz && voz.calla(); try { mus.currentTime = t; } catch (e) { } fin.classList.remove('ver'); tocar(); };
     const pinta = () => { const b = $('.pau'); b.innerHTML = corre ? ICO.pausa : ICO.play; b.setAttribute('aria-label', corre ? L.pausa : L.seguir); $('.son').innerHTML = mudo ? ICO.mudo : ICO.son; };
-    function cerrar(f) { if (!vivo) return; vivo = false; parar(); removeEventListener('keydown', tecla, true); removeEventListener('resize', medir); document.removeEventListener('visibilitychange', oculto); const x = gl && gl.getExtension('WEBGL_lose_context'); x && x.loseContext(); el.remove(); juego && juego.volver(); f && f(); }
+    function cerrar(f) { if (!vivo) return; vivo = false; parar(); voz && voz.fin(); removeEventListener('keydown', tecla, true); removeEventListener('resize', medir); document.removeEventListener('visibilitychange', oculto); const x = gl && gl.getExtension('WEBGL_lose_context'); x && x.loseContext(); el.remove(); juego && juego.volver(); f && f(); }
 
     // ---------- imagen ----------
     const gl = cv.getContext('webgl', { alpha: false, antialias: false, preserveDrawingBuffer: !!op.prueba }); let U = null, c2 = null;
@@ -245,20 +263,22 @@ void main(){
       if (corre) {
         // si la imagen de la escena que sigue todavía no llegó, se espera en vez de mostrar negro
         const i = ESC.findIndex(e => t < e.ini + e.dur), s = i >= 0 && pedir(i); listo = !s || (lista(s.a) && lista(s.b));
-        if (!listo) { if (!mus.paused) mus.pause(); }
+        if (!listo) { if (!mus.paused) mus.pause(); voz && voz.calla(); }
+        else if (voz && !voz.lista && (espera += dt) < 8) { if (!mus.paused) mus.pause(); }
         else if (!mus.error && mus.readyState < 3 && (espera += dt) < 8) { if (mus.paused) mus.play().catch(() => { }); } // que el texto no se adelante a la voz mientras la pista carga
         else { if (mus.paused && !mus.ended && !mus.error && t < ESC.total - .3) { mus.currentTime = t; mus.play().catch(() => { }); }
           const m = mus.currentTime; t += dt; if (!mus.paused && !mus.ended && m > 0) t += lim(m - t, -.25, .25) * (Math.abs(m - t) > .25 ? 1 : .12); }
         if (t >= ESC.total) { t = ESC.total; }
+        if (voz && !mus.paused) voz.sigue(t);
       }
       cuadro(); requestAnimationFrame(bucle);
     }
     // ---------- controles ----------
-    let tq; const mover = () => { el.classList.remove('quieto'); clearTimeout(tq); tq = setTimeout(() => el.classList.add('quieto'), 2600); };
+    let tq; const mover = () => { voz && corre && voz.despierta(); el.classList.remove('quieto'); clearTimeout(tq); tq = setTimeout(() => el.classList.add('quieto'), 2600); };
     const tecla = ev => { ev.stopPropagation(); if (ev.key === 'Escape') saltar(); else if (ev.key === ' ' && ev.target.tagName !== 'BUTTON') { ev.preventDefault(); corre ? parar() : tocar(); } else if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { let i = ESC.findIndex(e => t < e.ini + e.dur); if (i < 0) i = FINAL; ir(ESC[lim(i + (ev.key === 'ArrowRight' ? 1 : t - ESC[i].ini > 1.5 ? 0 : -1), 0, FINAL)].ini); } mover(); };
     const saltar = () => { cerrar(op.alSaltar || op.alTerminar); }, oculto = () => { if (document.hidden && corre) parar(); };
     $('.pau').onclick = () => corre ? parar() : tocar(); $('.sal').onclick = saltar; $('.ok').onclick = () => cerrar(op.alTerminar); $('.otra').onclick = () => ir(0);
-    $('.son').onclick = () => { mudo = !mudo; mus.muted = mudo; pinta(); };
+    $('.son').onclick = () => { mudo = !mudo; mus.muted = mudo; voz && voz.vol(mudo ? 0 : vol); pinta(); };
     el.querySelectorAll('.pts button').forEach((b, i) => b.onclick = () => ir(ESC[i].ini));
     addEventListener('keydown', tecla, true); addEventListener('resize', medir); document.addEventListener('visibilitychange', oculto); el.addEventListener('pointermove', mover); el.addEventListener('pointerdown', mover);
     el.focus({ preventScroll: true }); // si no, la barra espaciadora vuelve a apretar el botón que la abrió
