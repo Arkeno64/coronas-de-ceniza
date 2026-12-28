@@ -58,8 +58,9 @@ def pieza(k, v):
 
 puerta_r = lambda: puerta_m(False); VILLAS = 1
 if REINO != 'saltmar':
-    import importlib; RM = importlib.import_module(REINO); RM.bandera_s = mastil
+    import importlib; RM = importlib.import_module(REINO); [setattr(q, 'bandera_s', mastil) for q in list(sys.modules.values()) if getattr(q, 'bandera_s', None)]      # también en los reinos de los que toma piezas
     for q in ('pieza', 'palacio', 'torre_m', 'lienzo', 'puerta_r', 'materiales_r', 'VILLAS'): globals()[q] = getattr(RM, q, globals().get(q))
+    COMUN = tuple(q for q in COMUN if q not in getattr(RM, 'PROPIAS', ()))      # plantas que este reino tiene a su manera (con nieve, quemadas...)
 else: materiales_r = materiales_s
 def cortar(me, z):      # lo enterrado no se ve
     b = bmesh.new(); b.from_mesh(me); bmesh.ops.bisect_plane(b, geom=b.verts[:] + b.edges[:] + b.faces[:], plane_co=(0, 0, z), plane_no=(0, 0, 1), clear_inner=True); b.to_mesh(me); b.free(); return me
@@ -145,7 +146,9 @@ def todo(t):
         if REINO == 'saltmar' and t.quiere('puertaagua') and i in (0, 1, 2, 3, 4): e = puerta_m(True); t.hacer(f'puertaagua.{i}.0', e.fin('puerta'), 2 * math.pi * i / 16, 18, -1.5, e)
     if t.quiere('torrem'): e = torre_m(0, 3.6, 14, False); t.hacer('torrem.0.0', e.fin('t'), 0, 20, 0, e); e = torre_m(1, 3.6, 14, True); t.hacer('torrem.1.0', e.fin('t'), 0, 20, 0, e); e = torre_m(2, 3.0, 9.5, False); t.hacer('torrem.2.0', e.fin('t'), 0, 20, 0, e)
     # verde
-    hj = [['#4f6428', '#62782f', '#3f5522', '#7a8a3c'], ['#6e7a30', '#87903a', '#5a6a2a', '#a09a48']]; HM = [material('hoja%d' % i, c, bump=0, suciedad=0, trans=.35, variar=.2) for i, c in enumerate(hj)]; R = random.Random(12); ag = material('aguja', ['#2f4a2c', '#3a5834', '#274026', '#48663c'], bump=0, suciedad=0, trans=.15); ol = material('olivo', ['#6f7f58', '#83926a', '#5e6e4a', '#98a57e'], bump=0, suciedad=0, trans=.25)
+    base.NIEVE[0] = getattr(RM, 'NEVADO', False) if REINO != 'saltmar' else False
+    hj = [['#4f6428', '#62782f', '#3f5522', '#7a8a3c'], ['#6e7a30', '#87903a', '#5a6a2a', '#a09a48']]; HM = [material('hoja%d' % i, c, bump=0, suciedad=0, trans=.35, variar=.2) for i, c in enumerate(hj)]; R = random.Random(12); HM = [material('hojab', RM.HOJAS, bump=0, suciedad=0, trans=.3, variar=.2, nieve=False)] * 2 if REINO != 'saltmar' and hasattr(RM, 'HOJAS') else HM; ag = material('aguja', ['#2f4a2c', '#3a5834', '#274026', '#48663c'], bump=0, suciedad=0, trans=.15); ol = material('olivo', ['#6f7f58', '#83926a', '#5e6e4a', '#98a57e'], bump=0, suciedad=0, trans=.25)
+    if REINO != 'saltmar' and hasattr(RM, 'arbol'): [t.hacer(f'frondoso.{i}.0', RM.arbol(i).fin('a'), 0, PX) for i in range(6) if t.quiere('frondoso')]      # árboles propios del reino; los que ya están hechos se saltean
     for i in range(6): t.hacer(f'frondoso.{i}.0', flora.frondoso(i * 7, R.uniform(8, 11), HM[i % 2], MT['corteza']), 0, PX)
     for i in range(3): t.hacer(f'pino.{i}.0', flora.pino(i, R.uniform(9, 12), ag, MT['corteza']), 0, PX); e = Es(i); e.ciprescito(0, 0, 7 + i); t.hacer(f'cipres.{i}.0', e.fin('c'), 0, PX); t.hacer(f'olivo.{i}.0', flora.frondoso(40 + i, 4.6, ol, MT['corteza'], 3200, .12, .44), 0, PX)
     for i in range(6): t.hacer(f'arbusto.{i}.0', flora.arbusto(i, R.uniform(.7, 1.1), HM[i % 2]), 0, PX)

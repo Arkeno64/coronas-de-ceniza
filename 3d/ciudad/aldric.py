@@ -21,6 +21,17 @@ def juntar(s, e, x=0, y=0, rot=0, z=0):       # suma otra malla, corrida y girad
     s.f += [[n + i for i in f] for f in e.f]; s.mi += [mp[i] for i in e.mi]; s.sm += e.sm
     for i, q in e.uv.items(): s.uv[k + i] = q
     s.humo += [tuple(M @ V3(p)) for p in e.humo]; s.mastil += [tuple(M @ V3(p[:3])) + tuple(p[3:]) for p in e.mastil]; return s
+def fuego(s, x, y, z, e=1):      # brasero de piedra con llamas
+    s.torno([(.55 * e, z), (.8 * e, z + .35 * e), (.72 * e, z + .5 * e)], MT['hierro'], 12, (x, y)); R = s.R
+    for i in range(9): a = R.uniform(0, 6.3); q = R.uniform(0, .45) * e; h = R.uniform(.8, 1.7) * e * (1 - q / e * .8); c = (x + math.cos(a) * q, y + math.sin(a) * q); s.torno([(.05, z + .35 * e), (.22 * e, z + .35 * e + h * .25), (.13 * e, z + .35 * e + h * .6), (.01, z + .35 * e + h)], MT['brasa'], 7, c, tapa=False)
+    s.humo.append(tuple(s.M @ V3((x, y, z + 2 * e))))
+def penasco(s, x, y, z, r, mat='roca'):      # piedra partida, con caras planas
+    R = s.R; v, f = esfera((0, 0, 0), (1, 1, 1), 9, 6); q = [(V3((R.gauss(0, 1), R.gauss(0, 1), R.gauss(0, 1) * .6)).normalized(), R.uniform(.62, .95)) for i in range(9)]; a, b, c = r * R.uniform(.8, 1.3), r * R.uniform(.8, 1.2), r * R.uniform(.7, 1.15); P = []
+    for p in v:
+        p = V3(p)
+        for n, d in q: e = p.dot(n); p = p - n * (e - d) if e > d else p      # cortes planos
+        P.append((x + p.x * a, y + p.y * b, z + p.z * c))
+    s.pol(P, f, MT[mat])
 class Con:      # cambia materiales mientras se arma una casa
     def __init__(c, **k): c.k = k
     def __enter__(c): c.a = {q: MT.get(q) for q in c.k}; MT.update({q: MT[v] if isinstance(v, str) else v for q, v in c.k.items()})
