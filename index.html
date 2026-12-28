@@ -752,6 +752,7 @@ img.bimg{border-radius:50%;object-fit:cover;filter:drop-shadow(0 2px 3px rgba(0,
 .portrait.scene::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 2px var(--gold-dim),inset 0 0 14px rgba(0,0,0,.55);background:linear-gradient(180deg,transparent 58%,rgba(14,9,5,.72) 80%,rgba(14,9,5,.94))}
 .portrait.scene .scbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 45%}
 .portrait.scene .scres{position:absolute;z-index:1;left:50%;bottom:34px;width:84px;height:62px;transform:translateX(-50%);object-fit:contain;object-position:50% 100%;filter:drop-shadow(0 2px 3px rgba(0,0,0,.65))}
+.vciu{display:none}@media (max-width:760px),(max-height:520px){.gbtn.vciu{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-color:#e8c06a;color:#ffe7ae}.vciu .ic{width:18px;height:18px}.pvh .gbtn.vciu{min-width:40px}}.portrait.scene[data-cview]{cursor:pointer}.portrait.scene .scsee{position:absolute;z-index:2;left:50%;top:50%;transform:translate(-50%,-50%);padding:5px 9px;border-radius:14px;border:1px solid #e8c06a;background:rgba(24,16,10,.82);color:#ffe7ae;font-size:13px;line-height:1.1;white-space:nowrap}.portrait.scene[data-cview]:hover .scsee,.portrait.scene[data-cview]:focus-visible .scsee{background:#e8c06a;color:#24190e}
 .portrait.scene .scemb{position:relative;z-index:1;width:46px;height:50px;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(0,0,0,.75))}
 .portrait.scene .shield.scemb{width:34px;height:42px}
 .portrait.scene .plabel{position:relative;z-index:1;margin-top:auto;max-width:104px;font-size:17px;text-shadow:0 1px 2px #000,0 0 6px #000}
@@ -2157,7 +2158,8 @@ function sceneHtml(p) {
   const res = dep ? `<img class="scres" src="img/prov/r-${dep}.webp" alt="" title="${esc(DEP_N[dep])}" onerror="this.remove()" draggable="false">` : '';
   const sh = f !== 'neutral' && typeof MENUIMG !== 'undefined' && MENUIMG['sh-' + (F[f].pid || f)];
   const emb = f === 'neutral' ? '' : sh ? `<img class="scemb" src="${sh}" alt="" title="${esc(F[f].name)}" draggable="false">` : `<span class="shield scemb" title="${esc(F[f].name)}" style="background:${rgb(f)}">${embSvg(f)}</span>`;
-  return `<div class="portrait scene" style="--fc:${rgb(f)}">${bg}${res}${emb}<span class="plabel">${f === 'neutral' ? _t('Neutral') : esc(F[f].name.split(' ').pop())}</span></div>`;
+  const see = isCity(p); // la ciudad se abre de cerca tocando su cuadro (ciudad.js)
+  return `<div class="portrait scene"${see ? ` data-cview="${p.id}" role="button" tabindex="0" title="${_t('Ver la ciudad de cerca')}"` : ''} style="--fc:${rgb(f)}">${bg}${res}${emb}${see ? `<span class="scsee">${_t('Ver ciudad')}</span>` : ''}<span class="plabel">${f === 'neutral' ? _t('Neutral') : esc(F[f].name.split(' ').pop())}</span></div>`;
 }
 // súper obras: solo en la capital propia con al menos 4 provincias tuyas alrededor; supercuartel y superastillero se excluyen
 const capRing = p => GEO.adj[p.id].filter(n => n < NL && P(n).owner === p.owner).length;
@@ -8431,14 +8433,15 @@ function czCoast(pts, lim, m) {
   const ang = q => (Math.atan2(q[1], q[0]) + 6.283185) % 6.283185, keep = pts.filter(q => { const i = Math.round(ang(q) / 6.283185 * CSN); return Math.hypot(q[0], q[1]) <= L(i) && !cut[i % CSN] && add.every(o => Math.hypot(o[0] - q[0], o[1] - q[1]) > 2.5); });
   const all = keep.concat(add).sort((a, b) => ang(a) - ang(b)); return all.length >= 4 ? all : czSimplify(r.map((_, i) => at(i)), 0.7);
 }
-function citySprite(p) {
+// V: vista de cerca (ciudad.js). Pide la misma ciudad a V.px píxeles por unidad y recibe las piezas sueltas, sin tocar la caché del mapa
+function citySprite(p, V) {
   const lv = cityLevel(p), key = p.id + '|' + Math.round(lv * 2) + '|' + p.b.muro + '|' + p.owner + '|' + (p.b.supermuro ? 1 : 0) + '|' + (p.capital ? 1 : 0) + '|' + (p.breach ? 1 : 0) + '|' + (p.b.almacen ? 1 : 0);
-  let c = CITY_CACHE.get(key); if (c) { c.fr = FR; if (LOWMEM) { CITY_CACHE.delete(key); CITY_CACHE.set(key, c); } return c; }
+  let c = V ? null : CITY_CACHE.get(key); if (c) { c.fr = FR; if (LOWMEM) { CITY_CACHE.delete(key); CITY_CACHE.set(key, c); } return c; }
   if (czLeft > 0) return null; // las láminas todavía cargan
-  if (cityBudget <= 0) { for (const [k, v] of CITY_CACHE) if (k.startsWith(p.id + '|')) { v.fr = FR; return v; } return null; } // se pinta en un cuadro siguiente
+  if (!V) { if (cityBudget <= 0) { for (const [k, v] of CITY_CACHE) if (k.startsWith(p.id + '|')) { v.fr = FR; return v; } return null; } // se pinta en un cuadro siguiente
   cityBudget--;
-  for (const k of CITY_CACHE.keys()) if (k.startsWith(p.id + '|')) { dropCv(CITY_CACHE.get(k)); CITY_CACHE.delete(k); }
-  const R = cityR(p) * CITY_SCALE, rng = mulberry32(p.id * 977 + 13 + WSEED), race = cityRace(p), neutral = p.owner === 'neutral';
+  for (const k of CITY_CACHE.keys()) if (k.startsWith(p.id + '|')) { dropCv(CITY_CACHE.get(k)); CITY_CACHE.delete(k); } }
+  const PX = V ? V.px : CPX, R = cityR(p) * CITY_SCALE, rng = mulberry32(p.id * 977 + 13 + WSEED), race = cityRace(p), neutral = p.owner === 'neutral';
   const art = capArt(p, race, lv); if (art === false) { cityBudget++; return null; } // la ilustración todavía está cargando
   const cen = p.capital ? null : centroArt(p); if (cen === false) { cityBudget++; return null; }
   let ST = CITY_STYLE[race] || CITY_STYLE.marcas, st = ST.stone; const ink = race === 'umbral' ? '#0c0808' : 'rgba(46,32,20,0.85)';
@@ -8458,8 +8461,8 @@ function citySprite(p) {
   const shape = czFit(czShape(kind, R * 0.92, rng, seaA), R * 0.92, R * 1.1);
   let outline = czCoast(shape, site.lim, sup ? 8.5 : 2.4);
   if (mwS) { top += MT * 0.9; bot += MT * 0.4; Mx += MT * 0.5; }
-  c = document.createElement('canvas'); c.width = Math.ceil(Mx * 2 * CPX); c.height = Math.ceil((top + bot) * CPX);
-  const g = c.getContext('2d'); g.setTransform(CPX, 0, 0, CPX, Mx * CPX, top * CPX);
+  c = document.createElement('canvas'); c.width = Math.ceil(Mx * 2 * PX); c.height = Math.ceil((top + bot) * PX);
+  let g = c.getContext('2d'); g.setTransform(PX, 0, 0, PX, Mx * PX, top * PX);
   // puerto: si el mar está cerca, una dársena abierta hacia el agua
   let port = null;
   if (seaA != null) { const r = R * (race === 'myrr' ? 0.4 : 0.32), pr = site.lim ? Math.max(czPolyRad(outline, seaA) * 0.8, Math.min(R * 1.2, site.art) * (p.capital ? 0.45 : 0.25) + r * 0.9) : czPolyRad(outline, seaA) * 0.8 || R * 0.74; port = { x: Math.cos(seaA) * pr, y: Math.sin(seaA) * pr, r, a: seaA, d: hd, pr, h: hb, mx: hb.x - site.x + Math.cos(seaA) * 6, my: (hb.y - site.y) / CY + Math.sin(seaA) * 6 }; }
@@ -8479,7 +8482,7 @@ function citySprite(p) {
   // suelo de la ciudad
   const gr0 = ST.ground, landClip = czLandClip(site, R * 2);
   g.save(); if (landClip) g.clip(landClip); // el suelo de la ciudad no se derrama sobre el mar
-  g.fillStyle = `rgba(${gr0},${ILU ? 0.5 : 0.85})`; g.beginPath(); outline.forEach(([x, y], i) => { const k = 1.05; i ? g.lineTo(x * k, y * k * CY) : g.moveTo(x * k, y * k * CY); }); g.closePath(); g.fill();
+  if (!V) { g.fillStyle = `rgba(${gr0},${ILU ? 0.5 : 0.85})`; g.beginPath(); outline.forEach(([x, y], i) => { const k = 1.05; i ? g.lineTo(x * k, y * k * CY) : g.moveTo(x * k, y * k * CY); }); g.closePath(); g.fill(); }
   { const q = g.createRadialGradient(0, 0, R * 0.6, 0, 0, R * 1.25); q.addColorStop(0, `rgba(${gr0},${ILU ? 0.22 : 0.45})`); q.addColorStop(1, `rgba(${gr0},0)`); g.save(); g.scale(1, CY); g.fillStyle = q; g.beginPath(); g.arc(0, 0, R * 1.25, 0, 7); g.fill(); g.restore(); }
   g.restore();
   // calles empedradas
@@ -8500,8 +8503,9 @@ function citySprite(p) {
       const bx = lx * ux - ly * uy, by = (lx * uy + ly * ux) * CY;
       pts.push([C[0] + bx + k * L * ux, C[1] + by + k * L * uy]);
     }
-    const blob = (sc) => { g.beginPath(); const P0 = pts.map(([x, y]) => [C[0] + (x - C[0]) * sc, C[1] + (y - C[1]) * sc]); let m = [(P0[NP - 1][0] + P0[0][0]) / 2, (P0[NP - 1][1] + P0[0][1]) / 2]; g.moveTo(m[0], m[1]);
-      for (let i = 0; i < NP; i++) { const c0 = P0[i], c1 = P0[(i + 1) % NP]; g.quadraticCurveTo(c0[0], c0[1], (c0[0] + c1[0]) / 2, (c0[1] + c1[1]) / 2); } g.closePath(); };
+    const blob = (sc, t = g) => { if (t === g) g.beginPath(); const P0 = pts.map(([x, y]) => [C[0] + (x - C[0]) * sc, C[1] + (y - C[1]) * sc]); let m = [(P0[NP - 1][0] + P0[0][0]) / 2, (P0[NP - 1][1] + P0[0][1]) / 2]; t.moveTo(m[0], m[1]);
+      for (let i = 0; i < NP; i++) { const c0 = P0[i], c1 = P0[(i + 1) % NP]; t.quadraticCurveTo(c0[0], c0[1], (c0[0] + c1[0]) / 2, (c0[1] + c1[1]) / 2); } t.closePath(); };
+    if (V) blob(1, V.dock = new Path2D()); else { // de cerca, el agua y los muelles los pinta ciudad.js
     g.save(); if (landClip) g.clip(landClip); g.fillStyle = ILU ? 'rgb(196,186,160)' : '#c9bf9e'; blob(1.12); g.fill(); g.restore(); // orilla de arena, como la costa del mapa
     g.fillStyle = `rgb(${harborSea(p, port.h)})`; blob(1); g.fill();
     const tx = ILU && typeof GROUND !== 'undefined' && GROUND.img.ilu_mar;
@@ -8510,10 +8514,10 @@ function citySprite(p) {
     g.save(); if (landClip) g.clip(landClip); g.lineWidth = 0.22; g.strokeStyle = 'rgba(52,40,26,0.55)'; blob(1); g.stroke(); g.restore();
     // muelles
     g.strokeStyle = '#7a5434'; g.lineWidth = 0.4; g.lineCap = 'butt';
-    for (let i = 0; i < 4; i++) { const a = port.a + Math.PI + (i - 1.5) * 0.55, x0 = port.x + Math.cos(a) * port.r * 0.9, y0 = port.y + Math.sin(a) * port.r * 0.82, x1 = port.x + Math.cos(a) * port.r * 0.45, y1 = port.y + Math.sin(a) * port.r * 0.4; g.beginPath(); g.moveTo(x0, y0 * CY); g.lineTo(x1, y1 * CY); g.stroke(); }
+    for (let i = 0; i < 4; i++) { const a = port.a + Math.PI + (i - 1.5) * 0.55, x0 = port.x + Math.cos(a) * port.r * 0.9, y0 = port.y + Math.sin(a) * port.r * 0.82, x1 = port.x + Math.cos(a) * port.r * 0.45, y1 = port.y + Math.sin(a) * port.r * 0.4; g.beginPath(); g.moveTo(x0, y0 * CY); g.lineTo(x1, y1 * CY); g.stroke(); } }
   }
   // casas: llenan el recinto, se agrupan en manzanas y dejan libres las calles
-  const items = [], add = (y, f) => items.push({ y, f }), occ = new Set(), cell = 0.55;
+  const items = [], add = (y, f, m) => items.push({ y, f, m }), occ = new Set(), cell = 0.55;
   const occKey = (x, y) => Math.round(x / cell) + ',' + Math.round(y / cell);
   const free = (x, y, w, d) => { for (let u = x - w / 2; u <= x + w / 2; u += cell) for (let v = y - d / 2; v <= y + d / 2; v += cell) if (occ.has(occKey(u, v))) return false; return true; };
   const take = (x, y, w, d) => { for (let u = x - w / 2; u <= x + w / 2; u += cell) for (let v = y - d / 2; v <= y + d / 2; v += cell) occ.add(occKey(u, v)); };
@@ -8528,7 +8532,8 @@ function citySprite(p) {
   // edificios dibujados: el pie del dibujo es un rombo de ancho W; se apoya con su vértice de adelante en el suelo
   const bs = czLeft === 0 && typeof CZIMG !== 'undefined' ? czStyle(p, race, rng) : null;
   const ownArt = (a => bs && PUEBLOS[a] ? (isReef(p.id) ? 'reef' : a) : null)(AF(artOwner(p))); // pueblo con edificios propios (trolls)
-  const spr = (k, x, y, W) => { const s = (k === 'espias' && CZI['espias-' + AF(artOwner(p))]) || (ownArt && CZI[ownArt + '-' + k]) || CZI[bs + '-' + k]; if (!s || !s.im.naturalWidth) return false; const H = W * s.height / s.width; add(y, () => g.drawImage(s.im, s.x, s.y, s.width, s.height, x - W / 2, y * CY + W * 0.27 - H, W, H)); return true; };
+  const spr = (k, x, y, W) => { const n = ['espias-' + AF(artOwner(p)), ownArt + '-' + k, bs + '-' + k].find((q, i) => CZI[q] && (i ? i > 1 || ownArt : k === 'espias')), s = CZI[n]; if (!s || !s.im.naturalWidth) return false; const H = W * s.height / s.width, q = V && V.hi(n) || s;
+    add(y, () => g.drawImage(q.im, q.x, q.y, q.width, q.height, x - W / 2, y * CY + W * 0.27 - H, W, H), V && { k, x, y, W, H }); return true; };
   if (bs) { // edificios según lo construido: cuartel, establo, mercado, taller, templo...
     const B = p.b, want = [];
     if (B.cuartel) want.push('cuartel'); if (B.supercuartel) want.push('fortin'); if (B.establo) want.push('establo');
@@ -8568,14 +8573,14 @@ function citySprite(p) {
   const nT = isReef(p.id) ? 0 : Math.round(R * (race === 'thalyr' ? 0.9 : race === 'umbral' ? 0 : 0.25));
   for (let i = 0; i < nT; i++) { const x = (rng() * 2 - 1) * R, y = (rng() * 2 - 1) * R; if (!czInPoly(x, y, inner) || inPort(x, y, 0.5) || !free(x, y, 0.8, 0.8)) continue; take(x, y, 0.8, 0.8); const r = 0.55 + rng() * 0.4; add(y, () => czTree(g, x, y, r, rng)); }
   // monumento: las capitales (y las grandes ciudades thalyr y myrr) usan las ilustraciones de Emiliano; las demás, el dibujado
-  if (art) { const im = art, W = Math.min(site.art, R * (p.capital ? 1.2 : 0.95)), H = W * im.height / im.width, fy = W * 0.26;
-    add(fy / CY, () => { g.fillStyle = 'rgba(34,24,14,0.25)'; g.beginPath(); g.ellipse(W * 0.06, fy - H * 0.12, W * 0.52, W * 0.22, 0, 0, 7); g.fill(); g.drawImage(im, -W / 2, fy - H, W, H); }); }
+  if (art) { const im = art, W = Math.min(site.art, R * (p.capital ? 1.2 : 0.95)) * (V ? V.cap : 1), H = W * im.height / im.width, fy = W * 0.26;
+    add(fy / CY, () => { if (!V) { g.fillStyle = 'rgba(34,24,14,0.25)'; g.beginPath(); g.ellipse(W * 0.06, fy - H * 0.12, W * 0.52, W * 0.22, 0, 0, 7); g.fill(); } const q = V && V.hi('cap-' + Object.keys(CAPART_IMG).find(k => CAPART_IMG[k] === im)); q ? g.drawImage(q.im, q.x, q.y, q.width, q.height, -W / 2, fy - H, W, H) : g.drawImage(im, -W / 2, fy - H, W, H); }, V && { k: 'centro', x: 0, y: 0, W, H }); }
   else if (cen) { const [sx, sy, sw, sh, ax] = cen.v, by = CB * 0.26;
-    add(CB * 0.2, () => { g.fillStyle = 'rgba(34,24,14,0.22)'; g.beginPath(); g.ellipse(CB * 0.05, 0.02 * CB, CB * 0.52, CB * 0.27, 0, 0, 7); g.fill(); g.drawImage(cen.im, sx, sy, sw, sh, -ax * CQ, by - sh * CQ, sw * CQ, sh * CQ); }); }
+    add(CB * 0.2, () => { if (!V) { g.fillStyle = 'rgba(34,24,14,0.22)'; g.beginPath(); g.ellipse(CB * 0.05, 0.02 * CB, CB * 0.52, CB * 0.27, 0, 0, 7); g.fill(); } const q = V && V.hi('cen-' + centroFac(p) + '-' + CENTRO_POS[centroFac(p)].indexOf(cen.v)); q ? g.drawImage(q.im, q.x, q.y, q.width, q.height, -ax * CQ, by - sh * CQ, sw * CQ, sh * CQ) : g.drawImage(cen.im, sx, sy, sw, sh, -ax * CQ, by - sh * CQ, sw * CQ, sh * CQ); }, V && { k: 'centro', x: 0, y: 0, W: CB, H: sh * CQ }); }
   else if (merCity && spr('plaza', 0, 0, MW)) { /* plaza de los tritones */ }
   else czLandmark(g, race, !!p.capital, p.capital ? R * 0.36 : R * 0.2 + 1.4, st, ST, rng, own, ink, items);
   // barcos en la dársena
-  if (port) for (let i = 0; i < 2 + (race === 'myrr' ? 1 : 0); i++) { const a = rng() * 6.283, r = rng() * port.r * 0.5, x = port.x + Math.cos(a) * r, y = port.y + Math.sin(a) * r * 0.9; add(y, () => { const s = 0.9; g.fillStyle = '#5a3b22'; g.strokeStyle = ink; g.lineWidth = 0.07; g.beginPath(); g.ellipse(x, y * CY, 1.1 * s, 0.38 * s, 0, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.moveTo(x, y * CY); g.lineTo(x, y * CY - 1.6 * s); g.stroke(); g.fillStyle = '#f2ead6'; g.beginPath(); g.moveTo(x + 0.05, y * CY - 1.5 * s); g.quadraticCurveTo(x + 0.9 * s, y * CY - 0.9 * s, x + 0.05, y * CY - 0.3 * s); g.fill(); g.stroke(); }); }
+  if (port) for (let i = 0; i < 2 + (race === 'myrr' ? 1 : 0); i++) { const a = rng() * 6.283, r = rng() * port.r * 0.5, x = port.x + Math.cos(a) * r, y = port.y + Math.sin(a) * r * 0.9; add(y, () => { const s = 0.9; g.fillStyle = '#5a3b22'; g.strokeStyle = ink; g.lineWidth = 0.07; g.beginPath(); if (V) { const h = y * CY; g.moveTo(x - 1.35, h - 0.5); g.quadraticCurveTo(x - 1, h + 0.42, x, h + 0.42); g.quadraticCurveTo(x + 1.05, h + 0.42, x + 1.4, h - 0.62); g.quadraticCurveTo(x, h - 0.12, x - 1.35, h - 0.5); } else g.ellipse(x, y * CY, 1.1 * s, 0.38 * s, 0, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.moveTo(x, y * CY); g.lineTo(x, y * CY - 1.6 * s); g.stroke(); g.fillStyle = '#f2ead6'; g.beginPath(); g.moveTo(x + 0.05, y * CY - 1.5 * s); g.quadraticCurveTo(x + 0.9 * s, y * CY - 0.9 * s, x + 0.05, y * CY - 0.3 * s); g.fill(); g.stroke(); }); }
   // murallas: tramos y torres en cada vértice (más torres con más nivel)
   const ring = (pts, h, t, pal, towers, sq, gateSet) => {
     const m = pts.length;
@@ -8647,14 +8652,16 @@ function citySprite(p) {
   if (mwS) { ringF(outline, String(Math.min(5, Math.max(1, W_))), gates, false); }
 
   else if (W_ > 0) ring(outline, 1.3 + W_ * 0.32, 0.8 + W_ * 0.1, race === 'thalyr' && W_ < 3, W_, false, gates);
-  if (sup) { // supermuralla: segundo cinturón más alto con torres cuadradas y foso
+  let far = null; if (sup) { // supermuralla: segundo cinturón más alto con torres cuadradas y foso
     const out2 = openPort(czCoast(shape.map(([x, y]) => [x * 1.3, y * 1.3]), site.lim, 2.4)), sg = new Set(); // supermuralla: más alta y más gruesa (Emiliano 2026-12-08)
     for (const [gx, gy] of gatePts) { let bi = 0, bd = 1e9; out2.forEach((A, i) => { const B = out2[(i + 1) % out2.length], x = (A[0] + B[0]) / 2, y = (A[1] + B[1]) / 2, d = Math.abs(Math.atan2(x * gy - y * gx, x * gx + y * gy)); if (d < bd && Math.hypot(B[0] - A[0], B[1] - A[1]) > 2.5) { bd = d; bi = i; } }); sg.add(bi); } // sus puertas, frente a las de adentro
+    far = { pts: out2, gates: [...sg].map(i => { const A = out2[i], B = out2[(i + 1) % out2.length]; return [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]; }) };
     g.save(); if (landClip) g.clip(landClip); g.lineJoin = 'round'; g.strokeStyle = 'rgba(70,104,118,0.85)'; g.lineWidth = 2.6; g.beginPath(); out2.forEach(([x, y], i) => { const k = 1.07, B = out2[(i + 1) % out2.length]; if (inPort((x + B[0]) / 2, (y + B[1]) / 2, 0.4)) return; g.moveTo(x * k, y * k * CY); g.lineTo(B[0] * k, B[1] * k * CY); }); g.stroke(); g.strokeStyle = 'rgba(140,180,190,0.6)'; g.lineWidth = 0.5; g.stroke(); g.restore();
     if (mwS) ringF(out2, 's', sg, true); else ring(out2, 3.7, 2.3, false, 5, true, sg);
   }
   // pintar de atrás hacia adelante
   items.sort((a, b) => a.y - b.y);
+  if (V) return { c, Mx, top, bot, R, race, own, st, site, port, inPort, outline, gatePts, items, inside: (x, y) => czInPoly(x, y, outline), busy: (x, y) => occ.has(occKey(x, y)), street: onStreet, dry, bs, far, spr, take, free, inner, homes: [HOUSE_C, HOUSE_M, HOUSE_O], artW: art ? Math.min(site.art, R * (p.capital ? 1.2 : 0.95)) : 0, drop: (x, y, w, d) => { for (let u = x - w / 2; u <= x + w / 2; u += cell) for (let v = y - d / 2; v <= y + d / 2; v += cell) occ.delete(occKey(u, v)); }, into: h => { const o = g; g = h; return o; } };
   for (const it of items) it.f();
   c.ox = Mx; c.oy = top; c.cw = Mx * 2; c.ch = top + bot; c.M = Mx;
   c.fr = FR; CITY_CACHE.set(key, c); capMem(CITY_CACHE, LOWMEM ? 5e7 : 1e8); return c;
@@ -11029,6 +11036,12 @@ function spBar() {
   b.title = busy ? _t('El turno se está resolviendo') : `${_t("Pasan ")}${state.opt.turnH || 6}${_t(" horas (1 turno) y el reloj se vuelve a pausar (Enter)")}`;
 }
 function setSpeed(s) { if (spTurns()) { toast(_t('Partida por turnos: el reloj avanza al pulsar «Terminar turno».'), 'bad'); return; } if (NET && NET.speedOk && !NET.speedOk()) { toast(NET.role === 'turns' ? _t('En las partidas por turnos el reloj avanza al cerrar cada turno.') : _t('Solo el anfitrión controla la velocidad.'), 'bad'); return; } if (NET && state.capWait && state.capWait.length) { toast(_t('Esperando a que todos elijan su capital.'), 'bad'); return; } if (s) state.lastSpeed = s; state.speed = s; renderBar(); }
+// vista de cerca de la ciudad: ciudad.js se baja recién la primera vez que se abre
+let CVLOAD = null;
+function openCity(id) { (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v1'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })).then(() => CIUDAD.open(id), () => {}); }
+document.addEventListener('click', e => { const q = e.target.closest && e.target.closest('[data-cview]'); if (q) openCity(+q.dataset.cview); });
+const cityBtn = p => isCity(p) ? `<button class="gbtn small vciu" data-cview="${p.id}" title="${_t('Ver la ciudad de cerca')}">${ico('castle')}<span>${_t('Ver ciudad')}</span></button>` : ''; // en pantallas chicas, donde no entra el cuadro
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.scene[data-cview]')) { e.preventDefault(); openCity(+e.target.dataset.cview); } });
 function renderPanel() { if (!state) return; renderSel(); renderDrawer(); tutPulse(); }
 
 // panel inferior: retrato + datos + tarjeta de órdenes
@@ -11414,10 +11427,10 @@ function renderSel() {
     const stack = `${_t("\n      <div class=\"stack\"><div class=\"stk pop\" title=\"Población: ")}${(p.pop ?? 0).toFixed(1)}${_t(" mil de un máximo de ")}${popCap(p)}${_t(" mil · crece ")}${(popGrowth(p) * 24).toFixed(1)}${_t(" mil por día · obras y reclutas a velocidad ×")}${popSpeed(p).toFixed(2)}${_t(" · cada unidad consume población\">")}${ico('pop')}<b>${(p.pop ?? 0).toFixed(1)}<small>/${popCap(p)}</small></b></div>${RES.filter(k => pr[k] >= 0.5).map(k => `<div class="stk prod" title="${RES_N[k]}${_t(" por día\">")}${ico(k)}<b>+${Math.round(pr[k] * 4)}</b></div>`).join('')}`, hereH = hereHtml(here);
     if (mine) { // tu provincia: una línea de datos, la cola y las dos filas de medallones
       const w = cityWork(p), subS = siegeT.replace(/^ · /, '') + (siegeT ? ' · ' : '') + sub.slice(0, sub.length - siegeT.length).replace(/<\/b> \([^)]*\)/, '</b>');
-      info = `<div class="ttl pvh">${head}<p${siegeT ? ' class="sg"' : ''} title="${esc(subS.replace(/<[^>]*>/g, ''))}">${subS}</p>${defPill(p)}<button class="gbtn small" data-det="${p.id}" title="${_t('Detalles')}"><i>i</i><span>${_t('Detalles')}</span></button>${autoBtn(p)}</div>${balHtml(p)}<div class="pvq${p.queue.length ? '' : ' nq'}">${w.queue}<div class="pvr">${defPill(p)}${stack}</div>${hereH}</div></div>`;
+      info = `<div class="ttl pvh">${head}<p${siegeT ? ' class="sg"' : ''} title="${esc(subS.replace(/<[^>]*>/g, ''))}">${subS}</p>${defPill(p)}${cityBtn(p)}<button class="gbtn small" data-det="${p.id}" title="${_t('Detalles')}"><i>i</i><span>${_t('Detalles')}</span></button>${autoBtn(p)}</div>${balHtml(p)}<div class="pvq${p.queue.length ? '' : ' nq'}">${w.queue}<div class="pvr">${defPill(p)}${stack}</div>${hereH}</div></div>`;
       cmds = w.html;
     } else
-    info = `<div class="ttl">${head}<p>${sub}</p></div>
+    info = `<div class="ttl">${head}<p>${sub}</p></div>${cityBtn(p)}
       ${worthHtml(p, mine)}${defHtml(p)}${stack}
       ${Object.keys(BLD).filter(k => k !== 'ciudad' && bLvl(p, k) > 0).map(k => `<div class="stk bld" title="${BLD[k].n}">${bIco(k, bLvl(p, k), p.owner)}${BLD[k].max > 1 ? `<b>${p.b[k]}</b>` : ''}</div>`).join('')}</div>
       ${hereH}
@@ -12874,7 +12887,7 @@ function frameBody(now) {
   fogAcc += dt; if (fogAcc > 0.4 && playing) { fogAcc = 0; updateFog(); }
   updateDisp(dt);
   emitSmoke(dt);
-  if (V3D.on && (V3D.seed !== state.seed || NET || !playing)) v3dSet(playing && !NET && !CAMPW); const covered = menuCovers(); if (!covered && !V3D.on) { APOS = null; render(); }
+  if (V3D.on && (V3D.seed !== state.seed || NET || !playing)) v3dSet(playing && !NET && !CAMPW); const covered = menuCovers() || !!(window.CIUDAD && CIUDAD.on); if (!covered && !V3D.on) { APOS = null; render(); }
   uiAcc += dt; if (uiAcc > 0.5) { uiAcc = 0; if (playing) { renderBar(); if (!panelPress && performance.now() - selScrollT > 1500) renderSel(); if (tab === 'reinos' || tab === 'ejercitos' || tab === 'investigacion' || tab === 'ranking' || tab === 'provincias') { if (!panelPress) renderDrawer(); } renderLog(); } }
   miniAcc += dt; if (miniAcc > 0.2 && !covered) { miniAcc = 0; renderMini(); }
   saveAcc += dt; if (saveAcc > 5 && playing) { saveAcc = 0; save(); }
