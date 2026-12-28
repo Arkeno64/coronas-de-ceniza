@@ -12,7 +12,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#9fb0b8;font-family:In
 #wait{position:fixed;inset:0;display:grid;place-items:center;background:rgba(10,8,6,.6);color:#f1e3c2;font:20px 'IM Fell English SC',Georgia,serif}#wait[hidden]{display:none}
 </style></head><body>
 <canvas id="gl"></canvas><canvas id="lbl"></canvas>
-<div id="bar"><b>Valdmora 3D</b><button id="cerca">Acercar a Valcorona</button><button id="ras">Ver la capital</button><button id="tropa">Ver un ejército</button><button id="lejos">Ver el mundo</button><button id="pol">Colores de los reinos</button><label>Hora <input id="hora" type="range" min="0" max="24" step="0.25" value="13.5"></label><button id="nuevo">Otro mapa</button><button id="grande">Mundo grande</button><span id="info"></span></div>
+<div id="bar"><b>Valdmora 3D</b><button id="cerca">Acercar a Valcorona</button><button id="ras">Ver la capital</button><button id="tropa">Ver un ejército</button><button id="lejos">Ver el mundo</button><button id="pol">Colores de los reinos</button><label>Hora <input id="hora" type="range" min="0" max="24" step="0.25" value="15.5"></label><button id="nuevo">Otro mapa</button><button id="grande">Mundo grande</button><span id="info"></span></div>
 <div id="help">Arrastrá para moverte · clic derecho o Mayús + arrastrar para girar · rueda para acercar</div>
 <div id="wait">Levantando montañas…</div>
 <script src="../campana/mundo.js"></script>
@@ -8526,7 +8526,7 @@ var ROADTEX3D="data:image/webp;base64,UklGRlY3AABXRUJQVlA4IEo3AADQvACdASoAAQABPm
     }
     g.attributes.aP.needsUpdate = true; g.attributes.aX.needsUpdate = true; buildParch();
   }
-  let SUN_H = 13.5, SUN_LON0 = null, stars = null, cityL = null, bodies = null; const SUN_TRUE = new THREE.Vector3(1, 0, 0), SUNV = { d: 1 };
+  let SUN_H = 15.5, SUN_LON0 = null, stars = null, cityL = null, bodies = null; const SUN_TRUE = new THREE.Vector3(1, 0, 0), SUNV = { d: 1 };
   function setSun(hour) { SUN_H = hour; camUpdate(); window.__sun = [SUNU.value.toArray(), SUNK.value.x, SUN_LON0, sunDir.toArray()]; }
   function updSun() { if (!sun || !SC) return; // el sol queda fijo sobre el planeta: el lado de enfrente es de noche; la luz que ves sale del sol (o la luna) sobre el lugar que mirás
     const w = 2 * Math.PI / WW, latK = 0.985 * Math.PI / 2 / (NY * SC / 2); SUNK.value.x = latK;
@@ -8534,7 +8534,11 @@ var ROADTEX3D="data:image/webp;base64,UklGRlY3AABXRUJQVlA4IEo3AADQvACdASoAAQABPm
     const lon = view.tx * w, lat = Math.max(-1.5, Math.min(1.5, -view.tz * latK)), cl = Math.cos(lat), sl = Math.sin(lat), so = Math.sin(lon), co = Math.cos(lon);
     const d = Sx * cl * so + Sy * sl + Sz * cl * co, e = Sx * co - Sz * so, n = -Sx * sl * so + Sy * cl - Sz * sl * co, day = d > -0.02, k = day ? 1 : -1;
     SUN_TRUE.set(e, d, -n).normalize(); SUNV.d = d; sunDir.set(e * k, Math.max(day ? 0.12 : 0.3, d * k), -n * k).normalize(); const a = Math.abs(d), warm = day ? Math.exp(-d * d * 22) : 0;
-    sun.intensity = 0.75 + 0.95 * Math.min(1, a * 1.8); if (day) sun.color.setRGB(1, 0.95 - warm * 0.25, 0.86 - warm * 0.45); else sun.color.setRGB(0.78, 0.85, 1); hemi.intensity = 0.62;
+    // luz de cine (referencia Castle Siege, Emiliano 2026-12-28): sol de tarde más fuerte y dorado, cielo azul que rellena desde arriba, rebote cálido del suelo y bruma que se tiñe con el sol
+    const gold = day ? Math.exp(-d * d * 5) : 0; sun.intensity = day ? 1.15 + 1.1 * Math.min(1, a * 2.2) : 0.75 + 0.6 * Math.min(1, a * 1.8);
+    if (day) sun.color.setRGB(1, 0.94 - gold * 0.16 - warm * 0.12, 0.84 - gold * 0.3 - warm * 0.2); else sun.color.setRGB(0.78, 0.85, 1);
+    hemi.intensity = day ? 0.72 : 0.62; if (day) { hemi.color.setRGB(0.6 + gold * 0.16, 0.7 + gold * 0.06, 0.88 - gold * 0.1); hemi.groundColor.setRGB(0.42 + gold * 0.08, 0.33 + gold * 0.03, 0.22); } else { hemi.color.setHex(0xcfdcea); hemi.groundColor.setHex(0x4a3e2c); }
+    if (scene && scene.fog) scene.fog.color.setRGB(0.6 + gold * 0.2, 0.68 + gold * 0.06, 0.8 - gold * 0.14);
     waterMat.uniforms.sunDir.value.copy(sunDir); const u = sky.material.uniforms; u.sunDir.value.copy(SUN_TRUE); u.sunVis.value = Math.max(0, Math.min(1, (d + 0.06) * 14)); u.warm.value = Math.exp(-d * d * 60); }   /* el disco usa la dirección real del sol: sale y se pone por el horizonte en vez de apagarse */
   function camUpdate() { lastIn = performance.now(); view.pitch = Math.max(0.2, Math.min(1.45, view.pitch)); view.dist = Math.max(8, Math.min(230 * KW(), view.dist)); if (view.dist >= 150 * KW()) view.tx = ((view.tx + WW / 2) % WW + WW) % WW - WW / 2;
     const cx = view.tx + Math.sin(view.yaw) * Math.cos(view.pitch) * view.dist, cz = view.tz + Math.cos(view.yaw) * Math.cos(view.pitch) * view.dist, cy = Math.sin(view.pitch) * view.dist;
@@ -8556,7 +8560,7 @@ var ROADTEX3D="data:image/webp;base64,UklGRlY3AABXRUJQVlA4IEo3AADQvACdASoAAQABPm
       bodies.star.position.copy(cam.position).addScaledVector(toC.add(up.multiplyScalar(0.32)).add(rt.multiplyScalar(0.42)).normalize(), 1350);   // detrás del globo, asomando por un costado
       bodies.star.material.uniforms.vis.value = Math.max(0, Math.min(1, -SUNV.d * 5 + 0.2)) * (0.35 + 0.65 * gw); }
     if (cam) { const nr = Math.max(0.3, view.dist * 0.06); if (Math.abs(cam.near - nr) > 0.01) { cam.near = nr; cam.updateProjectionMatrix(); } }
-    if (scene && scene.fog) { scene.fog.near = view.dist * 1.1 + gw * 600; scene.fog.far = view.dist * 4 + 120 + gw * 2000; }
+    if (scene && scene.fog) { scene.fog.near = view.dist * 0.5 + gw * 600; scene.fog.far = view.dist * 2.8 + 70 + gw * 2000; }
     if (sun) { // la sombra sigue a la cámara: más nítida de cerca
       sun.target.position.set(view.tx, 0, view.tz); sun.target.updateMatrixWorld(); const r = Math.max(7, Math.min(180, view.dist * 1.9)), sc = sun.shadow.camera; sun.shadow.normalBias = r * 0.0035; sun.shadow.bias = -0.0002;   // de cerca la sombra cubre poco y se ve nítida, sin despegarse de las casas
       sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.updateProjectionMatrix(); sun.position.copy(sun.target.position).addScaledVector(sunDir, 300); } }
@@ -8581,7 +8585,7 @@ var ROADTEX3D="data:image/webp;base64,UklGRlY3AABXRUJQVlA4IEo3AADQvACdASoAAQABPm
   function setupPost() { if (!THREE.EffectComposer || !renderer.capabilities.isWebGL2) return;
     const sz = renderer.getDrawingBufferSize(new THREE.Vector2()), rt = new THREE.WebGLRenderTarget(sz.x, sz.y, { type: THREE.HalfFloatType, samples: 4 });
     const comp = new THREE.EffectComposer(renderer, rt), rp = new THREE.RenderPass(scene, cam); comp.addPass(rp);
-    const fp = new THREE.ShaderPass({ uniforms: { tDiffuse: { value: null }, exposure: { value: 1.0 }, tilt: { value: 0 }, res: { value: new THREE.Vector2(sz.x, sz.y) } },
+    const fp = new THREE.ShaderPass({ uniforms: { tDiffuse: { value: null }, exposure: { value: 1.18 }, tilt: { value: 0 }, res: { value: new THREE.Vector2(sz.x, sz.y) } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader: `uniform sampler2D tDiffuse; uniform float exposure, tilt; uniform vec2 res; varying vec2 vUv;
         vec3 aces(vec3 c){ c *= exposure / 0.6; mat3 m1 = mat3(0.59719,0.07600,0.02840, 0.35458,0.90834,0.13383, 0.04823,0.01566,0.83777); mat3 m2 = mat3(1.60475,-0.10208,-0.00327, -0.53108,1.10813,-0.07276, -0.07367,-0.00605,1.07602);
@@ -8590,9 +8594,10 @@ var ROADTEX3D="data:image/webp;base64,UklGRlY3AABXRUJQVlA4IEo3AADQvACdASoAAQABPm
           float bl = tilt * smoothstep(0.18, 0.5, abs(vUv.y - 0.55)) * 3.5;
           if (bl > 0.05) { vec3 acc = c; float w = 1.; for (int i = 0; i < 8; i++) { float a = float(i) * 2.39996; vec2 o = vec2(cos(a), sin(a)) * bl * (0.5 + float(i) / 8.) / res; acc += texture2D(tDiffuse, vUv + o).rgb; w += 1.; } c = acc / w; }
           c = aces(c);
-          float l = dot(c, vec3(0.2126,0.7152,0.0722)); c = mix(vec3(l), c, 1.12);            // saturación
-          c = (c - 0.5) * 1.06 + 0.5;                                                       // contraste
-          c *= mix(vec3(0.97,0.99,1.04), vec3(1.04,1.0,0.94), smoothstep(0.2, 0.8, l));     // sombras frías, luces cálidas
+          float l = dot(c, vec3(0.2126,0.7152,0.0722));
+          float gr = clamp((c.g - max(c.r, c.b)) * 4., 0., 1.); c = mix(vec3(l), c, 1.04 - 0.22 * gr);   // verdes menos chillones, el resto apenas más vivo
+          c = (c - 0.5) * 1.08 + 0.5;                                                       // contraste
+          c *= mix(vec3(0.95,0.99,1.06), vec3(1.06,1.0,0.9), smoothstep(0.15, 0.75, l));    // sombras frías, luces doradas
           vec2 q = vUv - 0.5; c *= 1. - 0.32 * dot(q, q) * 1.6;                              // viñeta
           gl_FragColor = vec4(clamp(c, 0., 1.), 1.); }` });
     comp.addPass(fp); Object.assign(POST, { on: true, comp, rp, fp });
