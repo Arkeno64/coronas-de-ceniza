@@ -30,7 +30,7 @@
 <meta name="twitter:image" content="https://valdmora.com/img/valdmora-compartir.jpg">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://valdmora.com/#web","url":"https://valdmora.com/","name":"Valdmora","inLanguage":["en","es","pt-BR"],"publisher":{"@id":"https://valdmora.com/#yumio"}},{"@type":"Organization","@id":"https://valdmora.com/#yumio","name":"Yumio Games","url":"https://yumiodesign.com"},{"@type":["VideoGame","WebApplication"],"@id":"https://valdmora.com/#game","name":"Valdmora","url":"https://valdmora.com/","description":"Medieval fantasy grand strategy game in your browser: choose a realm, conquer provinces, forge alliances and claim the Salt Throne, in real time or turn-based, solo or with friends.","image":"https://valdmora.com/img/valdmora-compartir.jpg","screenshot":"https://valdmora.com/img/valdmora-partida.webp","inLanguage":["en","es","pt-BR"],"genre":["Strategy","Grand strategy","Medieval fantasy"],"gamePlatform":["Web browser","PC","Mobile"],"applicationCategory":"GameApplication","operatingSystem":"Web, Windows, macOS, Linux, Android, iOS","playMode":["SinglePlayer","MultiPlayer"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","availability":"https://schema.org/InStock"},"author":{"@id":"https://valdmora.com/#yumio"},"publisher":{"@id":"https://valdmora.com/#yumio"}}]}</script>
 <!-- con la versión en la dirección, el navegador no usa el diccionario viejo (se guarda 7 días) -->
-<script>var VALD_VER="v273";</script><script>/* preprod (pre.valdmora.com): sin métricas, ranking ni compras reales */var VALD_PRE=location.hostname==="pre.valdmora.com";/* app de Android (Capacitor, packaging/mobile): sin compras, login por el navegador del sistema, enlaces a valdmora.com */var VALD_APP=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());if(VALD_APP){document.documentElement.classList.add('vapp');document.write('<style>.vapp a[href="/pricing"],.vapp .ysep:has(+ a[href="/pricing"]){display:none!important}</style>');}if(VALD_APP)document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(!h||h[0]==='#'||/^(javascript|mailto|tel):/i.test(h))return;var u=/^https?:/i.test(h)?h:h[0]==='/'?'https://valdmora.com'+h:null;if(!u||/^https?:\/\/localhost/i.test(u))return;e.preventDefault();Capacitor.Plugins.Browser.open({url:u});},true);</script><script>document.write('<script src="i18n.js?' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=2"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
+<script>var VALD_VER="v274";</script><script>/* preprod (pre.valdmora.com): sin métricas, ranking ni compras reales */var VALD_PRE=location.hostname==="pre.valdmora.com";/* app de Android (Capacitor, packaging/mobile): sin compras, login por el navegador del sistema, enlaces a valdmora.com */var VALD_APP=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());if(VALD_APP){document.documentElement.classList.add('vapp');document.write('<style>.vapp a[href="/pricing"],.vapp .ysep:has(+ a[href="/pricing"]){display:none!important}</style>');}if(VALD_APP)document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(!h||h[0]==='#'||/^(javascript|mailto|tel):/i.test(h))return;var u=/^https?:/i.test(h)?h:h[0]==='/'?'https://valdmora.com'+h:null;if(!u||/^https?:\/\/localhost/i.test(u))return;e.preventDefault();Capacitor.Plugins.Browser.open({url:u});},true);</script><script>document.write('<script src="i18n.js?' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=2"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
 window.PWA = (() => {
   let prompt = null;
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -401,9 +401,9 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 @keyframes mmTitle{0%{filter:drop-shadow(0 3px 2px rgba(0,0,0,.8)) drop-shadow(0 0 14px rgba(0,0,0,.6)) drop-shadow(0 0 0 rgba(240,190,90,0))}100%{filter:drop-shadow(0 3px 2px rgba(0,0,0,.8)) drop-shadow(0 0 14px rgba(0,0,0,.6)) drop-shadow(0 0 16px rgba(240,190,90,.28))}}
 .ovmenu .mmcrown{animation:mmCrown 3s ease-in-out infinite alternate}
 @keyframes mmCrown{0%{filter:drop-shadow(0 0 6px rgba(240,190,80,.45))}100%{filter:drop-shadow(0 0 16px rgba(255,205,100,.85)) drop-shadow(0 0 30px rgba(255,180,60,.35))}}
-.ovmenu .mmbtn.prime{overflow:hidden}
-.ovmenu .mmbtn.prime::after{content:''!important;position:absolute;top:0;bottom:0;left:-40%;width:30%;background:linear-gradient(100deg,transparent,rgba(255,230,160,.28),transparent);transform:skewX(-20deg);animation:mmShine 4.5s ease-in-out infinite;pointer-events:none}
-@keyframes mmShine{0%,60%{left:-40%}100%{left:130%}}
+/* botón principal (Emiliano 2026-12-28): placa de bronce y cuero con leones y corona, arte de su Gemini; el estandarte del reino cuelga encima */
+.ovmenu .mmbtn.prime::after{content:''!important;position:absolute;inset:0;transform:none;background:linear-gradient(100deg,transparent 42%,rgba(255,232,170,.42) 50%,transparent 58%) 130% 0/300% 100% no-repeat;-webkit-mask:url(img/arte/placa-9455583d.webp) center/100% 100%;mask:url(img/arte/placa-9455583d.webp) center/100% 100%;animation:mmShine 5.5s ease-in-out infinite;pointer-events:none}
+@keyframes mmShine{0%,55%{background-position:130% 0}100%{background-position:-30% 0}}
 .ovmenu .mmrail{position:absolute;left:62px;top:0;bottom:0;width:1px;background:linear-gradient(transparent,rgba(232,192,106,.45) 20%,rgba(232,192,106,.45) 80%,transparent)}
 .ovmenu .mmrail::after{content:'';position:absolute;left:-6px;top:50%;width:11px;height:11px;border-left:1px solid rgba(232,192,106,.7);border-bottom:1px solid rgba(232,192,106,.7);transform:translateY(-50%) rotate(45deg);background:#0b0f18}
 .ovmenu .card.mainmenu{position:relative;z-index:2;max-width:none;width:auto;background:none;border:0;box-shadow:none;padding:clamp(40px,12vh,130px) 24px 24px clamp(96px,9vw,140px);gap:clamp(18px,4vh,40px);align-items:flex-start;min-height:100%;justify-content:flex-start}
@@ -420,17 +420,20 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .ovmenu .mmbtn::before,.ovmenu .mmbtn:not(.prime)::after{content:none!important}
 .ovmenu .mmbtn:hover b,.ovmenu .mmbtn:focus b{color:#f6e3b0}
 .ovmenu .mmbtn:hover,.ovmenu .mmbtn:focus{background:linear-gradient(90deg,rgba(232,192,106,.12),rgba(232,192,106,.02));border-color:rgba(232,192,106,.35);box-shadow:none;transform:none}
-.ovmenu .mmbtn.prime{margin-left:-24px;padding:12px 30px 12px 34px;border:2px solid #d9a948;border-radius:8px;background:linear-gradient(180deg,rgba(66,46,18,.92),rgba(30,20,8,.95));box-shadow:0 0 0 1px rgba(0,0,0,.6),0 0 22px rgba(232,170,60,.45),inset 0 0 16px rgba(232,170,60,.25);clip-path:polygon(14px 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,14px 100%,0 50%)}
-.ovmenu .mmbtn.prime b{color:#f6cf74;font-size:clamp(19px,1.75vw,25px)}
-.ovmenu .mmbtn.prime:hover,.ovmenu .mmbtn.prime:focus{background:linear-gradient(180deg,rgba(90,62,22,.95),rgba(40,26,10,.95));border-color:#f0c565;box-shadow:0 0 0 1px rgba(0,0,0,.6),0 0 30px rgba(240,180,70,.6),inset 0 0 18px rgba(240,180,70,.3)}
+.ovmenu .mmbtn.prime{--w:min(470px,62vh);width:var(--w);height:calc(var(--w)*.277);min-width:0;margin:0 0 6px -24px;padding:0 calc(var(--w)*.13);align-items:center;justify-content:center;border:0;border-radius:0;background:none;box-shadow:none;isolation:isolate;transition:transform .2s}
+/* la placa va aparte: así la sombra no se recalcula con cada movimiento del estandarte y del brillo */
+.ovmenu .mmbtn.prime::before{content:''!important;position:absolute;inset:0;z-index:-1;transform:none;background:url(img/arte/placa-9455583d.webp) center/100% 100% no-repeat;filter:drop-shadow(0 6px 10px rgba(0,0,0,.6)) drop-shadow(0 0 14px rgba(232,170,60,.28));transition:filter .2s}
+.ovmenu .mmbtn.prime b{color:#f8d67f;font-weight:700;font-size:calc(var(--w)*.058);line-height:1.1}.ovmenu .mmbtn.prime>.mmchev{display:none}
+.ovmenu .mmbtn.prime:hover,.ovmenu .mmbtn.prime:focus{background:none;box-shadow:none}.ovmenu .mmbtn.prime:hover::before,.ovmenu .mmbtn.prime:focus::before{filter:brightness(1.12) drop-shadow(0 6px 10px rgba(0,0,0,.6)) drop-shadow(0 0 20px rgba(245,185,75,.6))}.ovmenu .mmbtn.prime:hover{transform:scale(1.015)}.ovmenu .mmbtn.prime:active{transform:scale(.99)}
 .ovmenu .mmfoot{opacity:.45;font-size:12px;margin:0;text-align:left;color:#d9d2c2}
 .ovmenu .mmplay{display:flex;flex-direction:column;align-items:flex-start;gap:clamp(4px,1vh,10px)}
 .ovmenu .mmplay .mmlist{margin-top:0}
-.ovmenu .mmhero{align-items:center;gap:14px;min-width:360px;padding:12px 26px 12px 30px}
-.ovmenu .mmhero .shield{width:34px;height:40px;flex:0 0 auto;display:inline-flex;box-shadow:0 2px 6px rgba(0,0,0,.6)}
+.ovmenu .mmbtn.mmhero{justify-content:flex-start;padding:0 calc(var(--w)*.125) 0 calc(var(--w)*.29)}
+.ovmenu .mmhero .ban{position:absolute;left:calc(var(--w)*.128);top:calc(var(--w)*.035);width:calc(var(--w)*.148);height:auto;filter:drop-shadow(0 4px 5px rgba(0,0,0,.65));transform-origin:50% 0;animation:mmBan 6s ease-in-out infinite alternate}.ovmenu .mmhero .shield.ban{height:calc(var(--w)*.18);top:calc(var(--w)*.05)}
+@keyframes mmBan{0%{transform:rotate(-.9deg)}100%{transform:rotate(.9deg)}}@media (prefers-reduced-motion:reduce){.ovmenu .mmhero .ban,.ovmenu .mmbtn.prime::after{animation:none}}
 .ovmenu .mmhtx{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-width:0}
-.ovmenu .mmhero small{font-size:14px;color:#f3e7c8;opacity:.9;white-space:normal}
-.ovmenu .mmhero .mmdrop{margin-left:auto;padding:2px 8px;border-radius:4px;font-size:18px;line-height:1;color:rgba(243,231,200,.55)}.ovmenu .mmhero .mmdrop:hover{color:#ffc2b2;background:rgba(0,0,0,.35)}
+.ovmenu .mmhero small{font-size:max(12.5px,calc(var(--w)*.033));line-height:1.15;color:#f3e7c8;white-space:normal;text-wrap:balance;text-shadow:0 1px 3px rgba(0,0,0,.8)}.ovmenu .mmbtn.mmhero b{font-size:min(calc(var(--w)*.062),calc(var(--w)*.58/(var(--n)*.8)));white-space:nowrap}
+.ovmenu .mmhero .mmdrop{position:absolute;z-index:1;right:calc(var(--w)*.085);top:calc(var(--w)*.012);width:28px;height:28px;display:grid;place-items:center;border-radius:50%;font-size:18px;line-height:1;color:#e9c77a;background:radial-gradient(circle at 40% 30%,#5a3a1c,#24150a);border:2px solid #a87b35;box-shadow:0 2px 5px rgba(0,0,0,.6)}.ovmenu .mmhero .mmdrop:hover{color:#ffc2b2;border-color:#e08a6a}
 .ovmenu .mmgames{margin-top:0;padding-top:12px;border-top:1px solid rgba(232,192,106,.25);width:min(560px,calc(100vw - 48px))}
 .ovmenu .mmgames h4{font-family:'Cinzel',var(--f-title);font-size:14px;letter-spacing:.1em;text-transform:uppercase;color:#d9c08a;margin:0 0 8px}
 .ovmenu .mmgrow{flex-wrap:wrap;overflow:visible;gap:8px}
@@ -468,7 +471,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 @media (max-width:760px){
  .ovmenu .card.mainmenu{padding:96px 18px calc(205px + env(safe-area-inset-bottom)) 30px;gap:22px} /* deja ver «Tus partidas» por encima de la firma y los escudos */
  .ovmenu .mmrail{left:14px}
- .ovmenu .mmlist .mmbtn,.ovmenu .mmhero{min-width:0;width:min(330px,calc(100vw - 60px))}.ovmenu .mmgames{width:calc(100vw - 48px)}
+ .ovmenu .mmbtn.prime{--w:min(420px,calc(100vw - 32px))}.ovmenu .mmlist .mmbtn:not(.prime){min-width:0;width:min(330px,calc(100vw - 60px))}.ovmenu .mmgames{width:calc(100vw - 48px)}
  .ovmenu .mmmeta{position:static;display:grid;grid-template-columns:repeat(4,1fr);width:calc(100vw - 48px);gap:6px}.ovmenu .mmtab{width:auto}.ovmenu .mmmeta .mmtab{min-width:0;padding-left:3px;padding-right:3px}.ovmenu .mmmeta .mmtab b{font-size:clamp(8px,2.25vw,12px)!important;letter-spacing:.01em}
  .ovmenu .mmbtn small{white-space:normal}
  .ovmenu .mmstage{right:auto;top:auto;bottom:0;transform:none;width:125vh;height:69.8vh;left:calc(100vw - .88 * 125vh);-webkit-mask-image:linear-gradient(transparent,#000 18%);mask-image:linear-gradient(transparent,#000 18%)}
@@ -1829,6 +1832,7 @@ const owned = f => state.provs.filter(p => p.owner === f);
 const count = u => u.lan + u.arq + u.cab + (u.gua || 0) + (u.tra || 0) + (u.gal || 0) + (u.nav || 0) + (u.lev || 0) + (EXTRA_U.length ? xsum(u, () => 1) : 0);
 const landN = u => u.lan + u.arq + u.cab + (u.gua || 0) + (EXTRA_U.length ? xsum(u, (T, k) => isShip(k) ? 0 : 1) : 0);
 const shipN = u => (u.tra || 0) + (u.gal || 0) + (u.nav || 0) + (u.lev || 0) + (EXTRA_U.length ? xsum(u, (T, k) => isShip(k) ? 1 : 0) : 0);
+const spent = u => landN(u) < 0.5 && shipN(u) < 0.5; // un resto de menos de media tropa ya no es un ejército
 const capOf = u => (u.tra || 0) * 6 + (u.nav || 0) * 2 + (u.gal || 0) + (u.lev || 0) * 4 + (EXTRA_U.length ? xsum(u, (T, k) => isShip(k) ? T.cap || 0 : 0) : 0);
 let ZT = null; // plantilla de ejército vacío (se rehace si se agregan tipos de unidad)
 const zero = () => { if (!ZT || ZT.n !== UT.length) ZT = { n: UT.length, o: Object.fromEntries(UT.map(k => [k, 0])) }; return { ...ZT.o }; };
@@ -2746,12 +2750,13 @@ function applyDamage(list, lost, sea = false) {
   const s = sumU(list), grp = sea ? SHIPU : LANDU;
   let ks = grp.filter(k => s[k] > 0.01); if (!ks.length) ks = UT;
   const tot = ks.reduce((t, k) => t + s[k], 0); if (tot <= 0) return;
-  const fr = Math.min(1, lost / tot);
+  const fr = Math.min(1, lost / tot); let rest = 0;
   for (const a of list) {
     const tr = RACE(a.f) === 'troll', h = healOf(a) * (tr && a.at != null && has(a.f, 'u_trpi') && P(a.at).owner === a.f ? 0.85 : 1);
     for (const k of ks) { const d = Math.min(a.u[k], a.u[k] * fr * h); a.u[k] -= d; if (tr && !sea && d > 0 && !isShip(k)) { (a.reg || (a.reg = {}))[k] = (a.reg[k] || 0) + d; a.regT = state.time; } }
+    if (spent(a.u)) { rest += count(a.u); for (const k of UT) a.u[k] = 0; a.reg = null; } // el último resto cae con los demás
   }
-  return tot * fr; // bajas causadas
+  return tot * fr + rest; // bajas causadas
 }
 const armySpeed = a => { const ks = LANDU.filter(k => a.u[k] > 0.01); return (ks.length ? Math.min(...ks.map(k => U[k].spd), 1.7) : 1) * (a.eng ? 0.8 : 1) * (RACE(a.f) === 'hada' ? 1.2 : RACE(a.f) === 'gigante' && !has(a.f, 'u_giav') ? 0.8 : RACE(a.f) === 'triton' ? TRITON_LAND : 1); };
 // exploradoras aladas de las hadas: si marchan solas, bosques y montañas no las frenan
@@ -3100,7 +3105,7 @@ function stepCombat(dt) {
   }
   // limpiar ejércitos destruidos
   const before = state.armies.length;
-  state.armies = state.armies.filter(a => { for (const k of UT) if (a.u[k] < 0.02) a.u[k] = 0; const ok = count(a.u) >= 0.15; if (!ok && a.gen) { const D = state.deadA || (state.deadA = []); D.push({ id: a.id, gen: a.gen, f: a.f, t: state.time }); if (D.length > 60) D.shift(); } return ok; });
+  state.armies = state.armies.filter(a => { for (const k of UT) if (a.u[k] < 0.02) a.u[k] = 0; const ok = !spent(a.u); if (!ok && a.gen) { const D = state.deadA || (state.deadA = []); D.push({ id: a.id, gen: a.gen, f: a.f, t: state.time }); if (D.length > 60) D.shift(); } return ok; });
   if (state.armies.length !== before) state.dirty = true;
 }
 // Incursiones neutrales: bandidos y señores libres atacan provincias vecinas mal defendidas
@@ -9261,7 +9266,7 @@ function renderOver(k, s, lw, lod, isc, pol) {
       if (form && shipN(a.u) >= 0.5) { const ss = Math.max(9, 16 * Math.pow(k, 0.35) / k); fleet(ctx, a, x, y - ss * 2.1, ss * 1.7, (DISP.get(a.id) || {}).face || 1, now, mine); }
       SWIM = wade; if (form) drawFormation(a, x, y, k, sel, mine, fighting, now); else drawChip(a, x, y, k, sel, mine, fighting, now); SWIM = false; continue;
     }
-    if (afloat(a) || landN(a.u) < 0.5) {
+    if (afloat(a) || (landN(a.u) < 0.5 && shipN(a.u) >= 0.5)) {
       const d = DISP.get(a.id) || {}, ss = Math.max(9, 16 * Math.pow(k, 0.35) / k);
       if (sel) { ctx.beginPath(); ctx.ellipse(x, y, ss * 1.4, ss * 0.6, 0, 0, 7); ctx.strokeStyle = '#f1c75b'; ctx.lineWidth = ss * 0.08; ctx.stroke(); }
       fleet(ctx, a, x, y, ss, d.face || 1, now, mine);
@@ -12060,8 +12065,8 @@ window.addEventListener('load', () => setTimeout(bootDone, 2500));
 const MM_META = [['rankBtn', _t('Ranking'), 'i-crown'], ['achBtn', _t('Logros'), 'i-banner'], ['shopBtn', _t('Tienda'), 'i-cred'], ['loreBtn', _t('Historia'), 'i-book']];
 const MM_SYS = [['cfgBtn', _t('Configuración'), 'i-gear'], ['helpBtn', _t('Ayuda'), 'i-help'], ['instBtn', _t('Instalar'), 'i-play']];
 const MM_ADMIN = ['godBtn'];
-function mmHero(id, f, title, sub, drop) { // tarjeta «Continuar»: escudo del reino, nombre y en qué va
-  return `<button class="mmbtn prime mmhero" id="${id}"><span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span><span class="mmhtx"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${drop ? `<span class="mmdrop" role="button" tabindex="0" title="${esc(drop)}">×</span>` : '<span class="mmchev">›</span>'}</button>`;
+function mmHero(id, f, title, sub, drop) { // tarjeta «Continuar»: placa con el estandarte del reino, nombre y en qué va
+  return `<button class="mmbtn prime mmhero" id="${id}" style="--n:${Math.max(title.length, 9)}">${ESCUDOS.has(f) ? `<img class="ban" src="img/escudo/es-${f}.webp" alt="" draggable="false">` : `<span class="shield ban" style="background:${rgb(f)}">${embSvg(f)}</span>`}<span class="mmhtx"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${drop ? `<span class="mmdrop" role="button" tabindex="0" title="${esc(drop)}">×</span>` : ''}</button>`;
 }
 function showStart() {
   bootDone(); window.MP_BACK = null;
