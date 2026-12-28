@@ -256,8 +256,36 @@
             float wph = uWind * 0.7 + instanceMatrix[3].x * 0.9 + instanceMatrix[3].z * 0.6; float wk = max(0., position.y - 0.3) * 0.012;
             transformed.x += sin(wph) * wk; transformed.z += cos(wph * 0.8) * wk * 0.6;
           #endif`); }; mt.customProgramCacheKey = () => 'wind' + mt.name; }
+      if (STONE[mt.name]) stoneFx(mt, true);
       mt.needsUpdate = true; parts.push([g, mt]); });
     const geo = BGU.mergeBufferGeometries(parts.map(p => p[0].index ? p[0].toNonIndexed() : p[0]), true); return { geo, mats: parts.map(p => p[1]) }; }
+  // piedra con relieve (referencia Castle Siege, 2026-12-28): manchas de tono por bloque y por zona, piedra algo más cálida y menos blanca, normal más marcada y, en las piezas del kit (base en y = 0), suciedad y humedad al pie del muro
+  const STONE = { Sillar: 1, SillarOscuro: 1, MuroGris: 1, Mamposteria: 1, Muro: 1, Marmol: 1, Revoque: 1, Ladrillo: 1 };
+  function stoneFx(mt, grime) { if (!mt || mt.userData.stone) return; mt.userData.stone = 1; if (mt.normalMap) mt.normalScale.set(1.6, 1.6);
+    const prev = mt.onBeforeCompile, key0 = mt.customProgramCacheKey();
+    mt.onBeforeCompile = function (sh, r) { prev.call(this, sh, r);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSW; varying float vSL; varying vec3 vSN;').replace('#include <begin_vertex>', `#include <begin_vertex>
+        vSL = position.y; { vec4 sw = vec4(position, 1.);
+        #ifdef USE_INSTANCING
+          sw = instanceMatrix * sw;
+        #endif
+        vSW = (modelMatrix * sw).xyz; vec3 sn = objectNormal;
+        #ifdef USE_INSTANCING
+          sn = mat3(instanceMatrix) * sn;
+        #endif
+        vSN = normalize(mat3(modelMatrix) * sn); }`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vSW; varying float vSL; varying vec3 vSN;
+        float sH(float n){ return fract(sin(n) * 43758.5453); }
+        float sN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); float n = dot(i, vec3(1., 57., 113.));
+          return mix(mix(mix(sH(n), sH(n + 1.), f.x), mix(sH(n + 57.), sH(n + 58.), f.x), f.y), mix(mix(sH(n + 113.), sH(n + 114.), f.x), mix(sH(n + 170.), sH(n + 171.), f.x), f.y), f.z); }`).replace('#include <map_fragment>', `#include <map_fragment>
+        { float st = sN(vSW * 2.3) * 0.55 + sN(vSW * 9.) * 0.45; diffuseColor.rgb *= mix(vec3(0.8, 0.79, 0.77), vec3(1.05, 1.01, 0.94), st);
+          ${mt.map ? '' : `if (abs(vSN.y) < 0.7) { float u = abs(vSN.x) > abs(vSN.z) ? vSW.z : vSW.x, row = floor(vSW.y / 0.05), bu = (u + mod(row, 2.) * 0.05) / 0.1, bi = floor(bu);   // sin textura: hiladas de sillares con juntas
+            float jv = min(fract(vSW.y / 0.05), 1. - fract(vSW.y / 0.05)), jh = min(fract(bu), 1. - fract(bu)), j = 1. - smoothstep(0.03, 0.11, min(jv, jh * 0.5));
+            diffuseColor.rgb *= (0.86 + 0.2 * sH(row * 7.1 + bi * 13.7)) * (1. - 0.4 * j); }`}
+          float mx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)); diffuseColor.rgb *= mix(1., 0.86, smoothstep(0.6, 0.95, mx));   // el blanco liso pasa a piedra clara
+          ${grime ? 'float gb = 1. - smoothstep(0.02, 0.55, vSL); diffuseColor.rgb *= mix(vec3(1.), vec3(0.6, 0.58, 0.5), gb * (0.65 + 0.35 * st));' : ''} }`); };
+    mt.customProgramCacheKey = () => key0 + '|piedra' + (grime ? 'g' : ''); mt.needsUpdate = true; }
   const TNC = {}; function texN(k) { if (!window.TEXBN || !TEXBN[k]) return null; if (!TNC[k]) { const t = new THREE.TextureLoader().load(TEXBN[k]); t.wrapS = t.wrapT = THREE.RepeatWrapping; TNC[k] = t; } return TNC[k]; }
   function loadAssets(done) {
     if (!window.ASSET_GLB) return done();
@@ -633,7 +661,7 @@
     // texturas de muros: sillar en torres y torre del homenaje, piedra gris en la muralla, lajas y ladrillo en las casas
     const TB = window.TEXB || {}, texB = (k, rx, ry) => { if (!TB[k]) return null; const t = new THREE.TextureLoader().load(TB[k]); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; return t; };
     const KIT = !!ASSET.casa_a, nrmOf = (k, rx, ry) => { const n = texN(k); if (!n) return null; const q = n.clone(); q.needsUpdate = true; q.repeat.set(rx, ry); return q; };
-    const wallM = (k, rx, ry, c) => { const t = texB(k, rx, ry); return new THREE.MeshStandardMaterial({ color: t ? 0xffffff : c, map: t, roughness: 0.92, vertexColors: KIT, normalMap: KIT ? nrmOf(k, rx, ry) : null }); };
+    const wallM = (k, rx, ry, c) => { const t = texB(k, rx, ry), m = new THREE.MeshStandardMaterial({ color: t ? 0xffffff : c, map: t, roughness: 0.92, vertexColors: KIT, normalMap: KIT ? nrmOf(k, rx, ry) : null }); stoneFx(m, false); return m; };
     const keepM = wallM('sillar', 2, 4, 0xbdb3a0), towerM = wallM('sillar', 1.6, 2, 0xbdb3a0), murM = wallM('muro_gris', 14, 1.2, 0xbdb3a0), houseM = wallM('piedra_lajas', 0.7, 0.7, 0xbdb3a0), brickM = wallM('ladrillo', 0.6, 0.6, 0x9a5a40);
     // tejas: una textura por reino, teñida con su color
     const ROOFT = { aldric: 0.3, varn: 0.15, thalyr: 0.2, eldwen: 0.25, khardun: 0.15, durnhal: 0.2, myrr: 0.2, saltmar: 0.2, umbral: 0.5, neutral: 0 }, roofC = {};
@@ -1728,7 +1756,7 @@
   function focus(x, y, d) { const [gx, gy] = gOf(x, y), [wx, wz] = wOf(gx, gy); view.tx = wx; view.tz = wz; view.ty = 0; if (d) view.dist = d; else if (view.dist > 60) view.dist = 34; camUpdate(); }
   if (EMB) { addEventListener('keydown', e => { if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return; try { parent.document.dispatchEvent(new parent.KeyboardEvent('keydown', { key: e.key, code: e.code, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, bubbles: true })); } catch (err) { } });
     document.documentElement.classList.add('embed'); }
-  window.MAP3D = { focus, groundAt, screenAt(x, y) { const [gx, gy] = gOf(x, y), [wx, wz] = wOf(gx, gy); v3.set(wx, yOf(gx, gy), wz).project(cam); const r = $('gl').getBoundingClientRect(); return [(v3.x + 1) / 2 * r.width + r.left, (1 - v3.y) / 2 * r.height + r.top]; }, screenOf(id) { const a = LIVE.arms.find(q => q.id === id); if (!a) return null; v3.set(a.x, a.y + 0.35, a.z).project(cam); const r = $('gl').getBoundingClientRect(); return [(v3.x + 1) / 2 * r.width + r.left, (1 - v3.y) / 2 * r.height + r.top]; }, get live() { return LIVE; }, stats() { renderer.info.autoReset = false; renderer.info.reset(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam); const r = Object.assign({}, renderer.info.render); renderer.info.autoReset = true; let ms = 0, vis = 0, inst = 0; scene.traverse(o => { if (o.isMesh) { ms++; if (o.isInstancedMesh) inst += o.count; } }); return JSON.stringify(r) + ' geo ' + renderer.info.memory.geometries + ' tex ' + renderer.info.memory.textures + ' meshes ' + ms + ' inst ' + inst; }, get scene() { return scene; }, get provs() { return state.provs; }, info() { return JSON.stringify(renderer.info.render) + ' prog ' + renderer.info.programs.length; }, get veg() { return veg; }, view, camUpdate, setSun, init, get polit() { return polit; }, togglePolit() { $('pol').click(); },
+  window.MAP3D = { get cam() { return cam; }, focus, groundAt, screenAt(x, y) { const [gx, gy] = gOf(x, y), [wx, wz] = wOf(gx, gy); v3.set(wx, yOf(gx, gy), wz).project(cam); const r = $('gl').getBoundingClientRect(); return [(v3.x + 1) / 2 * r.width + r.left, (1 - v3.y) / 2 * r.height + r.top]; }, screenOf(id) { const a = LIVE.arms.find(q => q.id === id); if (!a) return null; v3.set(a.x, a.y + 0.35, a.z).project(cam); const r = $('gl').getBoundingClientRect(); return [(v3.x + 1) / 2 * r.width + r.left, (1 - v3.y) / 2 * r.height + r.top]; }, get live() { return LIVE; }, stats() { renderer.info.autoReset = false; renderer.info.reset(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam); const r = Object.assign({}, renderer.info.render); renderer.info.autoReset = true; let ms = 0, vis = 0, inst = 0; scene.traverse(o => { if (o.isMesh) { ms++; if (o.isInstancedMesh) inst += o.count; } }); return JSON.stringify(r) + ' geo ' + renderer.info.memory.geometries + ' tex ' + renderer.info.memory.textures + ' meshes ' + ms + ' inst ' + inst; }, get scene() { return scene; }, get provs() { return state.provs; }, info() { return JSON.stringify(renderer.info.render) + ' prog ' + renderer.info.programs.length; }, get veg() { return veg; }, view, camUpdate, setSun, init, get polit() { return polit; }, togglePolit() { $('pol').click(); },
     riv() { return RIV; }, g2w(x, y) { return { x: (x - NX / 2) * SC, z: (y - NY / 2) * SC }; },
     toWorld(p) { return { x: (p.x * RS / S - NX / 2) * SC, z: (p.y * RS / S - NY / 2) * SC }; },
     peak() { const { H } = terrain.geometry.userData; let m = 0, mi = 0; for (let i = 0; i < H.length; i++) if (H[i] > m) { m = H[i]; mi = i; } return { x: ((mi % NX) - NX / 2) * SC, z: (((mi / NX) | 0) - NY / 2) * SC, h: m * HS }; } };
