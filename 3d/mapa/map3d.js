@@ -107,9 +107,9 @@
     float fbm4(vec2 p){ float s=0., a=.5; for(int i=0;i<4;i++){ s+=a*vnz(p); p=p*2.03+vec2(1.7,9.2); a*=.5; } return s; }`;
   function makeTerrainMat() {
     const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
-    m.userData.uT = { value: 0 }; m.userData.uTex = { value: TEXARR }; m.userData.uPar = { value: null }; m.userData.uParch = { value: 0 }; m.userData.uExt = { value: new THREE.Vector2(1, 1) };
+    m.userData.uT = { value: 0 }; m.userData.uTex = { value: TEXARR }; m.userData.uPar = { value: null }; m.userData.uParch = { value: 0 }; m.userData.uExt = { value: new THREE.Vector2(1, 1) }; m.userData.uCt = { value: null }; m.userData.uCtR = { value: new THREE.Vector4(0, 0, 64, 0) };
     m.onBeforeCompile = sh => {
-      sh.uniforms.uT = m.userData.uT; sh.uniforms.uTex = m.userData.uTex; if (TEXARR) sh.defines = Object.assign(sh.defines || {}, { USE_TEXARR: 1 }); sh.uniforms.uPar = m.userData.uPar; sh.uniforms.uParch = m.userData.uParch; sh.uniforms.uExt = m.userData.uExt;
+      sh.uniforms.uT = m.userData.uT; sh.uniforms.uTex = m.userData.uTex; if (TEXARR) sh.defines = Object.assign(sh.defines || {}, { USE_TEXARR: 1 }); sh.uniforms.uPar = m.userData.uPar; sh.uniforms.uParch = m.userData.uParch; sh.uniforms.uExt = m.userData.uExt; sh.uniforms.uCt = m.userData.uCt; sh.uniforms.uCtR = m.userData.uCtR; if (m.userData.uCt.value) sh.defines = Object.assign(sh.defines || {}, { USE_CT: 1 });
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>
           attribute vec4 aW; attribute vec4 aX; attribute vec4 aP; varying vec4 vW4; varying vec4 vX4; varying vec4 vP4; varying vec3 vWp; varying vec3 vNw;`)
@@ -124,7 +124,7 @@
           vec3 tx(vec2 p, float l){ vec2 a = p*0.17; vec2 b = mat2(0.8,-0.6,0.6,0.8)*p*0.061 + 7.3; return mix(texture(uTex, vec3(a, l)).rgb, texture(uTex, vec3(b, l)).rgb, 0.45); }
           vec3 txTri(vec3 w, vec3 n, float l){ vec3 a = abs(n); a = pow(a, vec3(4.)); a /= (a.x+a.y+a.z); return texture(uTex, vec3(w.zy*0.17, l)).rgb*a.x + tx(w.xz, l)*a.y + texture(uTex, vec3(w.xy*0.17, l)).rgb*a.z; }
           #endif
-          uniform sampler2D uPar; uniform float uParch; uniform vec2 uExt; varying vec4 vW4; varying vec4 vX4; varying vec4 vP4; varying vec3 vWp; varying vec3 vNw; ${GLSL_NOISE}
+          uniform sampler2D uPar; uniform sampler2D uCt; uniform vec4 uCtR; uniform float uParch; uniform vec2 uExt; varying vec4 vW4; varying vec4 vX4; varying vec4 vP4; varying vec3 vWp; varying vec3 vNw; ${GLSL_NOISE}
           float gRock; float gAO; float gLava; float gCloud; float gLum = 0.5;`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           {
@@ -198,6 +198,22 @@
               T = mix(vec3(dot(T, vec3(0.3,0.59,0.11))), T, 0.82) * vec3(1.0,0.98,0.96);
               col = mix(T * 1.02, snT, snow); gLum = dot(col, vec3(0.3,0.59,0.11));
             }
+            #endif
+            // pie de murallas y edificios (Emiliano 2026-12-28: «la fusión con el suelo»): tierra pisada alrededor, sombra de contacto pegada a la base y pasto que no llega al muro
+            #ifdef USE_CT
+            if (uCtR.w > 0.5) { vec2 uc = vec2((vWp.x - uCtR.x) / uCtR.z + 0.5, 0.5 - (vWp.z - uCtR.y) / uCtR.z), px = 1. / vec2(2048.);
+              float c0 = texture2D(uCt, uc, 1.).r, c1 = 0., c2 = 0.;
+              for (int k = 0; k < 8; k++) { float a = float(k) * 0.785398; vec2 o = vec2(cos(a), sin(a)); c1 += texture2D(uCt, uc + o * px * 5., 1.5).r; c2 += texture2D(uCt, uc + o * px * 24., 3.5).r; }
+              c1 /= 8.; c2 = max(c1, c2 / 8.);
+              float bk = n2 * 0.5 + n3 * 0.5, dirtK = smoothstep(0.02, 0.4, c2 * (0.75 + 0.5 * bk)) * (1. - rk * 0.6) * (1. - snow);
+              vec3 dirtC = mix(vec3(0.40,0.33,0.22), vec3(0.55,0.46,0.31), n2) * (0.85 + 0.3 * smoothstep(0.55, 0.8, vnz(p * 9.)));
+              float ef = smoothstep(0.5, 0.42, max(abs(uc.x - 0.5), abs(uc.y - 0.5)));   // la ventana se desvanece en el borde
+              col = mix(col, dirtC, dirtK * 0.85 * ef);
+              float nb = smoothstep(0.03, 0.35, c1) * (1. - c0) * ef, pv = vnz(p * 17.), pb = smoothstep(0.74, 0.8, pv) * nb;   // piedras sueltas y cascotes al pie
+              col = mix(col, vec3(0.5, 0.48, 0.44) * (0.75 + 0.5 * smoothstep(0.8, 0.9, vnz(p * 17. + vec2(0.06, -0.06)))), pb * 0.85);
+              float tuf = smoothstep(0.62, 0.7, vnz(p * 7. + 11.)) * smoothstep(0.05, 0.2, c2) * smoothstep(0.5, 0.25, c1) * ef;   // matas de pasto donde la tierra pisada se termina
+              col = mix(col, vec3(0.30, 0.36, 0.15) * (0.8 + 0.4 * n3), tuf * 0.7 * (1. - snow));
+              col *= 1. - 0.7 * smoothstep(0.04, 0.45, c1) * (1. - c0 * 0.6) * ef; }
             #endif
             // colores de reino y fronteras
             col = mix(col, vP4.rgb, vP4.a);
@@ -656,7 +672,7 @@
       for (let k = 0; k < NP; k++) { const [x, y] = pts[k], r = Wd[k] * 1.15 + 0.6, top = (HC[k] - 0.035) / HS;   // lecho rebajado bajo la rampa
         for (let yy = Math.floor(y - r); yy <= Math.ceil(y + r); yy++) for (let xx = Math.floor(x - r); xx <= Math.ceil(x + r); xx++) { if (xx < 0 || yy < 0 || xx >= NX || yy >= NY) continue; const i = yy * NX + xx; if (H[i] <= top) continue;
           const d = Math.hypot(xx - x, yy - y), t = d < Wd[k] * 1.15 ? 1 : 1 - (d - Wd[k] * 1.15) / 0.6; if (t <= 0) continue; H[i] = mix(H[i], top, t * t * (3 - 2 * t)); bedMoved = true; } }
-      const m = new THREE.Mesh(g, rmat); m.receiveShadow = true; scene.add(m); groups.push(m); RIVD.push({ pts, T, W: pts.map((_, k) => Wd[k] * Math.min(1, 0.35 + k / 6)), HC, m }); }
+      const m = new THREE.Mesh(g, rmat); m.userData.noCt = 1; m.receiveShadow = true; scene.add(m); groups.push(m); RIVD.push({ pts, T, W: pts.map((_, k) => Wd[k] * Math.min(1, 0.35 + k / 6)), HC, m }); }
     if (bedMoved) { const ps = terrain.geometry.attributes.position; for (let k = 0; k < NX * NY; k++) ps.setY(k, H[k] * HS); ps.needsUpdate = true; terrain.geometry.computeVertexNormals(); }
     // ciudades y capitales
     // texturas de muros: sillar en torres y torre del homenaje, piedra gris en la muralla, lajas y ladrillo en las casas
@@ -1511,7 +1527,7 @@
   function loop() { requestAnimationFrame(loop); if (window.__rtex) window.__rtex.offset.y = -performance.now() * 0.00016; /* corriente del río */ if (window.__spr) for (const ms of window.__spr) ms.rotation.set(-view.pitch * 0.8, view.yaw, 0); if (window.__troops) for (const ms of window.__troops) { const u = ms.userData; let r = ((view.yaw - u.face) % 6.283 + 9.425) % 6.283 - 3.1416, i = Math.abs(r) < 0.8 ? 0 : Math.abs(r) > 2.35 ? 2 : 1;
       const I = window.SPR_IMG['46-lanceros-' + i]; if (ms.material !== u.mats[i][0]) { ms.material = u.mats[i][0]; ms.customDepthMaterial = u.mats[i][1]; } ms.scale.set(u.h * I[1] / I[2] * (i === 1 && r < 0 ? -1 : 1), u.h, 1); ms.rotation.set(-view.pitch * 0.6, view.yaw, 0); } const now = performance.now(), act = now - lastIn < 1500; if (now - lastF < (act ? 16 : 33) - 3) return; lastF = now; renderer.shadowMap.needsUpdate = act || now - lastIn < 1600; const t = (now - t0) / 1000; waterMat.uniforms.t.value = t; terrMat.userData.uT.value = t; WIND.value = t;
     for (const g of groups) if (g.isGroup) g.children.forEach(o => { if (o.userData.flag) o.rotation.y = Math.sin(t * 2 + g.position.x) * 0.25; });
-    cullWorld(now); if (EMB) liveSync(now); if ((++GA & 63) === 1) globeAll(); vegCull(); if (POST.on) { POST.rp.scene = scene; POST.rp.camera = cam; POST.fp.uniforms.tilt.value = 1 - ss(view.dist, 12, 45); POST.comp.render(); } else renderer.render(scene, cam); drawLabels(); }
+    cullWorld(now); try { ctCheck(); } catch (e) { } if (EMB) liveSync(now); if ((++GA & 63) === 1) globeAll(); vegCull(); if (POST.on) { POST.rp.scene = scene; POST.rp.camera = cam; POST.fp.uniforms.tilt.value = 1 - ss(view.dist, 12, 45); POST.comp.render(); } else renderer.render(scene, cam); drawLabels(); }
   // partida real (valdmora.com/ver3d/?partida): toma la partida guardada del juego en este navegador
   const GAME = EMB ? JSON.parse(JSON.stringify(EMB.state)) : (() => { if (!/[?&]partida/.test(location.search)) return null; try { const g = JSON.parse(localStorage.getItem('coronas-ceniza-v5')); return g && g.v === 5 && g.seed && g.provs ? g : null; } catch (e) { return null; } })();
   if (GAME) window.CAPMAX = false; window.__game = !!GAME;
@@ -1530,7 +1546,7 @@
     sky = makeSky(); scene.add(sky);
     hemi = new THREE.HemisphereLight(0xcfdcea, 0x4a3e2c, 0.65); scene.add(hemi);
     sun = new THREE.DirectionalLight(0xfff0d0, 1.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.near = 10; sc.far = 800; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.2; scene.add(sun, sun.target);
-    build(); world = new THREE.Group(); for (const o of scene.children.slice()) if (o !== sky && o !== water && o !== sun && o !== sun.target && o !== hemi) world.add(o); scene.add(world); globeAll();
+    build(); world = new THREE.Group(); for (const o of scene.children.slice()) if (o !== sky && o !== water && o !== sun && o !== sun.target && o !== hemi) world.add(o); scene.add(world); globeAll(); CT.dirty = true;
     ocean = makeOcean(); ocean.material.uniforms.sunDir = waterMat.uniforms.sunDir; ocean.material.uniforms.skyC = waterMat.uniforms.skyC; atmo = makeAtmo(); atmo.material.uniforms.sunDir = waterMat.uniforms.sunDir; stars = makeConst(); cityL = makeLights(); bodies = makeBodies(); scene.add(ocean, atmo, stars, cityL, bodies.m1, bodies.m2, bodies.star);
     renderer.setClearColor(0x000000); waterMat.uniforms.skyC.value.setRGB(0.42, 0.56, 0.76); ocean.material.uniforms.skyC = waterMat.uniforms.skyC; setSun(+$('hora').value);
     $('info').textContent = `Mapa nº ${WSEED % 100000} · ${WORLD_N[layoutOf(WSEED)]} · ${NL} provincias`;
@@ -1699,6 +1715,30 @@
       const [x, z] = wOf(p.x * RS / S, p.y * RS / S); if (nearCam(x, z, 0) >= 0.8) continue; const was = LIVE.bw.get(p.id);
       if (was !== wallSig(p)) return true; if (p.owner === me && old.slice(0, old.lastIndexOf('|')) !== bSig(p)) return true; } return false; };
   // una muralla rota o una obra terminada rearma solo esa ciudad (antes se rearmaba todo el mapa y la pantalla se congelaba varios segundos)
+  // máscara vista desde arriba de todo lo construido (murallas, casas, torres): el terreno la usa para la tierra pisada y la sombra de contacto al pie
+  const CT = { rt: null, cam: null, mat: null };
+  function bakeContact(cx, cz) { if (!renderer || !terrMat || !world) return; const W = 64, D = 64; cx = cx || 0; cz = cz || 0;
+    if (!CT.rt) { CT.rt = new THREE.WebGLRenderTarget(2048, 2048, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true }); CT.mat = new THREE.ShaderMaterial({ uniforms: { hm: { value: null }, g0: { value: new THREE.Vector4() }, hn: { value: new THREE.Vector2() } },   // sólo lo que se levanta del suelo: el piso de la plaza, caminos y campos no cuentan
+      vertexShader: 'varying vec3 vW; void main(){ vec4 p = vec4(position, 1.);\n#ifdef USE_INSTANCING\n p = instanceMatrix * p;\n#endif\n vec4 w = modelMatrix * p; vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `precision highp float; uniform sampler2D hm; uniform vec4 g0; uniform vec2 hn; varying vec3 vW;
+        float hT(vec2 i){ i = clamp(i, vec2(0.), hn - 1.); return texelFetch(hm, ivec2(i), 0).r; }
+        void main(){ vec2 g = (vW.xz - g0.xy) / g0.zw, i = floor(g), f = g - i; float h = mix(mix(hT(i), hT(i + vec2(1., 0.)), f.x), mix(hT(i + vec2(0., 1.)), hT(i + vec2(1., 1.)), f.x), f.y);
+          if (vW.y - h < 0.12) discard; gl_FragColor = vec4(1.); }` }); }
+    if (!CT.hm || CT.hmT !== terrain) { const ps = terrain.geometry.attributes.position, hd = new Float32Array(NX * NY); for (let i = 0; i < NX * NY; i++) hd[i] = ps.getY(i);
+      if (CT.hm) CT.hm.dispose(); CT.hm = new THREE.DataTexture(hd, NX, NY, THREE.RedFormat, THREE.FloatType); CT.hm.needsUpdate = true; CT.hmT = terrain;
+      CT.mat.uniforms.hm.value = CT.hm; CT.mat.uniforms.hn.value.set(NX, NY); CT.mat.uniforms.g0.value.set(ps.getX(0), ps.getZ(0), (ps.getX(NX - 1) - ps.getX(0)) / (NX - 1), (ps.getZ(NX * (NY - 1)) - ps.getZ(0)) / (NY - 1)); }
+    CT.cam = new THREE.OrthographicCamera(-W / 2, W / 2, D / 2, -D / 2, 1, 600); CT.cam.position.set(cx, 300, cz); CT.cam.up.set(0, 0, -1); CT.cam.lookAt(cx, 0, cz); CT.x = cx; CT.z = cz; CT.dirty = false; CT.cam.updateMatrixWorld();
+    const vg = new Set(veg), hid = [], sy = world.scale.y, fog = scene.fog, ov = scene.overrideMaterial, sm = renderer.shadowMap.enabled, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
+    const skip = o => o === terrain || o === water || vg.has(o) || o.userData.noCt || o.isPoints || o.isSprite || o.isLine;
+    world.traverse(o => { if (o.visible && (o.isMesh || o.isPoints || o.isLine || o.isSprite) && skip(o)) { hid.push(o); o.visible = false; } });
+    const top = []; for (const o of scene.children) if (o !== world && o.visible) { top.push(o); o.visible = false; }
+    world.scale.y = 1; world.updateMatrixWorld(true); scene.fog = null; scene.overrideMaterial = CT.mat; renderer.shadowMap.enabled = false;
+    renderer.setRenderTarget(CT.rt); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(scene, CT.cam); renderer.setRenderTarget(null);
+    renderer.setClearColor(cc, ca); renderer.shadowMap.enabled = sm; scene.overrideMaterial = ov; scene.fog = fog; world.scale.y = sy; world.updateMatrixWorld(true);
+    for (const o of hid) o.visible = true; for (const o of top) o.visible = true;
+    terrMat.userData.uCtR.value.set(cx, cz, W, 1); if (terrMat.userData.uCt.value !== CT.rt.texture) { terrMat.userData.uCt.value = CT.rt.texture; terrMat.needsUpdate = true; } }
+  function ctCheck() { if (!terrMat) return; if (view.dist > 70) { terrMat.userData.uCtR.value.w = 0; return; } if (CT.dirty || !CT.rt || Math.hypot(view.tx - CT.x, view.tz - CT.z) > 12 || terrMat.userData.uCtR.value.w < 0.5) bakeContact(view.tx, view.tz); }
+  window.__ct = () => Object.assign(CT, { r: renderer, ext: [NX * SC, NY * SC] });
   function reCity(ids) { const S2 = EMB.state;
     for (const id of ids) { if (S2.provs[id]) state.provs[id] = JSON.parse(JSON.stringify(S2.provs[id]));
       for (const g of groups.slice()) if (g.userData.pid === id) { if (g.parent) g.parent.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); groups.splice(groups.indexOf(g), 1); } }
@@ -1706,7 +1746,7 @@
       for (let j = Math.max(0, Math.floor(cy - R0)); j <= Math.min(NY - 1, Math.ceil(cy + R0)); j++) for (let i = Math.max(0, Math.floor(cx - R0)); i <= Math.min(NX - 1, Math.ceil(cx + R0)); i++) if (Math.hypot(i - cx, j - cy) <= R0) OCC[j * NX + i] = LIVE.occ0[j * NX + i]; }
     const before = new Set(scene.children); LIVE.provLoop(ids.map(id => state.provs[id]).filter(Boolean));
     for (const o of scene.children.slice()) if (!before.has(o)) { world.add(o); o.traverse(m => { if (m.material) { m.frustumCulled = false; [].concat(m.material).forEach(globeMat); } }); }
-    CULL = null; renderer.shadowMap.needsUpdate = true; }
+    CULL = null; renderer.shadowMap.needsUpdate = true; CT.dirty = true; }
   function syncWorld(now) {
     if (now - (LIVE.wt || 0) < 1000) return; LIVE.wt = now; if (!LIVE.bm) { snapB(EMB.state); return; } if (!LIVE.provLoop) return;
     const S2 = EMB.state, ids = [];
