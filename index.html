@@ -9682,7 +9682,7 @@ function drawChip(a, x, y, k, sel, mine, fighting, now) {
   if (d.moving && d.hx !== undefined) { const ax = d.hx, ay = d.hy; ctx.beginPath(); ctx.moveTo(ax * R * 1.75, ay * R * 1.75); ctx.lineTo(ax * R * 1.2 - ay * R * 0.42, ay * R * 1.2 + ax * R * 0.42); ctx.lineTo(ax * R * 1.2 + ay * R * 0.42, ay * R * 1.2 - ax * R * 0.42); ctx.closePath(); ctx.fillStyle = mine ? '#f1c75b' : '#efe2c2'; ctx.fill(); ctx.strokeStyle = 'rgba(28,22,16,0.8)'; ctx.lineWidth = R * 0.08; ctx.stroke(); }
   const hit = d.hit ? Math.max(0, 1 - (now - d.hit) * 3) : 0;
   if (NEWART && k < 0.8) armyShield(a, R, mine);
-  else if (!(window.SQUADIMG && squadDraw(a, R, d, hit, now))) chessPiece(ctx, dominant(a.u), R, a.f, mine, sel, hit, now + (a.id % 7));
+  else if (!squadDraw(a, R, d, hit, now)) armyShield(a, R, mine); // las figuras todavía no bajaron: el escudo del reino, igual que de lejos
   ctx.restore();
   countPill(a, x, y + R * 1.3, R, mine); engMark(a, x - R * 1.75, y + R * 1.3, R);
 }
@@ -9731,7 +9731,7 @@ const SQ_IZQ = new Set(Object.entries({
 }).flatMap(([f, ks]) => ks.split(' ').map(k => f + '-' + k)).concat('gala/eldwen-lev'));
 const sqImg = (f, k) => {
   const gf = GALA_U.includes(k) && facGala(f); if (gf) { const id = 'gala/' + gf + '-' + k; let im = SQ_IMG[id]; if (!im) { im = SQ_IMG[id] = new Image(); im.izq = SQ_IZQ.has(id) || SQ_IZQ.has(gf + '-' + k); im.onload = () => { needFrame = true; }; im.src = `img/gala/${gf}-${k}.webp`; } if (im.complete && im.naturalWidth) return sqOut(im); } // mientras baja, se ve la tropa normal
-   const af = AF(f), id = galaOn(f) && (k === 'lan' || k === 'arq' || k === 'cab') ? 'gala-' + k : af + '-' + k; if (!(id in SQ_IMG)) { const src = SQUADIMG[id] || COSIMG[id] || SQUADIMG[af + '-' + ({ lev: 'nav', cpe: 'cab', amo: 'arq', gua: 'exp', bal: 'arq', exp: 'cab', cle: 'lan', bru: 'gal' }[k] || 'lan')]; if (src) { const im = new Image(); im.izq = SQ_IZQ.has(id); im.src = src; SQ_IMG[id] = im; } else SQ_IMG[id] = null; } const im = SQ_IMG[id]; return im && im.complete && im.naturalWidth ? sqOut(im) : null; };
+   const af = AF(f), id = galaOn(f) && (k === 'lan' || k === 'arq' || k === 'cab') ? 'gala-' + k : af + '-' + k; if (!(id in SQ_IMG)) { const src = SQUADIMG[id] || COSIMG[id] || SQUADIMG[af + '-' + ({ lev: 'nav', cpe: 'cab', amo: 'arq', gua: 'exp', bal: 'arq', exp: 'cab', cle: 'lan', bru: 'gal' }[k] || 'lan')]; if (src) { const im = new Image(); im.izq = SQ_IZQ.has(id); im.onload = () => { needFrame = true; }; im.src = src; SQ_IMG[id] = im; } else SQ_IMG[id] = null; } const im = SQ_IMG[id]; return im && im.complete && im.naturalWidth ? sqOut(im) : null; };
 // contorno oscuro + halo claro, calculado una vez por imagen, para despegar las tropas del bosque
 // dibuja la figura con contorno: (x, y) es el centro de los pies, H la altura de la figura sin contorno
 function sqBlit(c, im, x, y, H) { const sc = H / im.ih, W = im.iw * sc; c.drawImage(im, x - W / 2 - im.pd * sc, y - H - im.pd * sc, im.width * sc, im.height * sc); }
@@ -9757,7 +9757,7 @@ function pickTroops(u, n, max) {
   return ks.filter(k => q[k]).sort((a, b) => u[b] - u[a]).flatMap(k => Array(q[k]).fill(k));
 }
 function squadSlots(u, gr) {
-  const ks = Object.keys(u).filter(k => u[k] >= 0.5 && SQ_KEY[k]), tot = ks.reduce((s, k) => s + u[k], 0); if (!tot) return [];
+  const ks = Object.keys(u).filter(k => u[k] >= 0.5 && SQ_KEY[k]), tot = ks.reduce((s, k) => s + u[k], 0); if (!tot) return [dominant(u)]; // quedan restos de varias tropas, ninguna llega a media: se ve la más numerosa
   const land = ks.filter(k => !isShip(k)), ships = ks.filter(isShip);
   const n = gr ? (tot > 6 ? 2 : 1) : Math.max(2, Math.min(3, Math.round(Math.sqrt(tot)))), out = [];
   const share = (list, m) => { if (!list.length || m <= 0) return; const t = list.reduce((s, k) => s + u[k], 0), q = list.map(k => [k, u[k] / t * m]); q.forEach(e => { const c = Math.max(1, Math.floor(e[1])); e[2] = c; }); let sum = q.reduce((s, e) => s + e[2], 0); q.sort((x, y) => (y[1] - y[2]) - (x[1] - x[2])); while (sum > m) { const e = q.slice().reverse().find(e => e[2] > 1) || q[q.length - 1]; e[2]--; sum--; } let i = 0; while (sum < m) { q[i % q.length][2]++; sum++; i++; } q.sort((x, y) => u[y[0]] - u[x[0]]); for (const [k, , c] of q) for (let j = 0; j < c; j++) out.push(k); };
@@ -9800,72 +9800,6 @@ function squadDraw(a, R, d, hit, now) {
   });
   if (hit > 0.02) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = hit * 0.5; ctx.beginPath(); ctx.ellipse(0, 0, R * 1.8, R * 1.4, 0, 0, 7); ctx.fillStyle = '#ff5030'; ctx.fill(); }
   ctx.restore(); return true;
-}
-// Pieza de ajedrez torneada con el color de la casa y un estandarte que ondea
-// lanceros = peón, arqueros = alfil, caballería = caballo
-// las piezas se dibujan una vez por tamaño en pantalla y fase del estandarte, y luego se copian
-const PIECE = new Map();
-function chessPiece(c, t, R, f, mine, sel, hit, now) {
-  if (hit > 0.02) return chessPieceRaw(c, t, R, f, mine, sel, hit, now);
-  const m = c.getTransform(), sc = Math.hypot(m.a, m.b), px = Math.max(4, Math.round(R * sc * 2) / 2);
-  const ph = Math.floor(((now * 4) / 6.2832 % 1) * 8), key = t + f + (mine ? 1 : 0) + (sel ? 1 : 0) + '|' + px + '|' + ph;
-  let spr = PIECE.get(key);
-  if (!spr) {
-    spr = document.createElement('canvas'); const L = 1.4 * px + 2, T_ = 3.9 * px + 2; spr.width = Math.ceil(3.4 * px + 4); spr.height = Math.ceil(5.2 * px + 4);
-    const g = spr.getContext('2d'); g.translate(L, T_); chessPieceRaw(g, t, px, f, mine, sel, 0, (ph + 0.5) / 8 * 6.2832 / 4); spr.L = L; spr.T = T_;
-    if (PIECE.size > 900) PIECE.delete(PIECE.keys().next().value);
-    PIECE.set(key, spr);
-  }
-  c.drawImage(spr, -spr.L * R / px, -spr.T * R / px, spr.width * R / px, spr.height * R / px);
-}
-function chessPieceRaw(c, t, R, f, mine, sel, hit, now) {
-  const col = fcol(f), rim = mine ? '#f1c75b' : 'rgba(30,22,14,0.85)';
-  const shade = (x0, x1) => { const g = c.createLinearGradient(x0 * R, 0, x1 * R, 0); g.addColorStop(0, 'rgba(0,0,0,0.45)'); g.addColorStop(0.3, 'rgba(255,255,255,0.32)'); g.addColorStop(0.45, 'rgba(255,255,255,0.08)'); g.addColorStop(1, 'rgba(0,0,0,0.5)'); return g; };
-  const paint = (x0 = -1, x1 = 1) => { c.fillStyle = col; c.fill(); c.fillStyle = shade(x0, x1); c.fill(); if (hit) { c.fillStyle = `rgba(255,90,60,${hit * 0.6})`; c.fill(); } c.lineWidth = R * (sel ? 0.16 : 0.09); c.strokeStyle = sel ? '#f1c75b' : rim; c.stroke(); };
-  // estandarte (detrás de la pieza); los neutrales no llevan
-  if (f !== 'neutral') {
-  const top = t === 'arq' ? -1.95 : t === 'cab' ? -1.7 : t === 'gua' ? -1.5 : -1.55, py0 = top - 0.05, py1 = top - 1.55;
-  c.beginPath(); c.moveTo(R * 0.08, py0 * R); c.lineTo(R * 0.08, py1 * R); c.lineWidth = R * 0.11; c.strokeStyle = '#4a3218'; c.stroke();
-  c.beginPath(); c.arc(R * 0.08, py1 * R, R * 0.1, 0, 7); c.fillStyle = '#e8c06a'; c.fill();
-  { const fw = 1.45, fh = 0.85, y0 = py1 + 0.12, wv = i => Math.sin(now * 4 - i * 2.4) * 0.12 * i;
-    c.beginPath(); c.moveTo(R * 0.12, y0 * R);
-    for (let i = 1; i <= 6; i++) { const u = i / 6; c.lineTo(R * (0.12 + fw * u), R * (y0 + wv(u))); }
-    c.lineTo(R * (0.12 + fw * 0.72), R * (y0 + fh * 0.5 + wv(0.72)));
-    c.lineTo(R * (0.12 + fw), R * (y0 + fh + wv(1)));
-    for (let i = 6; i >= 0; i--) { const u = i / 6; c.lineTo(R * (0.12 + fw * u), R * (y0 + fh + wv(u))); }
-    c.closePath(); c.fillStyle = col; c.fill();
-    const g = c.createLinearGradient(R * 0.12, 0, R * (0.12 + fw), 0); for (let i = 0; i <= 4; i++) g.addColorStop(i / 4, `rgba(${i % 2 ? '0,0,0,0.22' : '255,255,255,0.18'})`); c.fillStyle = g; c.fill();
-    c.lineWidth = R * 0.09; c.strokeStyle = mine ? '#f1c75b' : '#efe2c2'; c.stroke();
-    emblem(c, f, R * (0.12 + fw * 0.4), R * (y0 + fh * 0.5 + wv(0.4)), R * 0.36); }
-  }
-  // base torneada común
-  c.beginPath(); c.ellipse(0, R * 0.62, R * 0.98, R * 0.32, 0, 0, Math.PI); c.lineTo(-R * 0.98, R * 0.42); c.ellipse(0, R * 0.42, R * 0.98, R * 0.3, 0, Math.PI, 0, true); c.closePath(); paint();
-  c.beginPath(); c.ellipse(0, R * 0.42, R * 0.98, R * 0.3, 0, 0, 7); c.fillStyle = col; c.fill(); c.fillStyle = 'rgba(255,255,255,0.18)'; c.fill(); c.lineWidth = R * 0.07; c.strokeStyle = rim; c.stroke();
-  if (t === 'gua') { // torre
-    c.beginPath(); c.moveTo(-0.62 * R, 0.4 * R); c.lineTo(-0.45 * R, -0.95 * R); c.lineTo(0.45 * R, -0.95 * R); c.lineTo(0.62 * R, 0.4 * R); c.closePath(); paint(-0.62, 0.62);
-    c.beginPath(); c.moveTo(-0.62 * R, -0.95 * R); for (const [x0, x1] of [[-0.62, -0.32], [-0.15, 0.15], [0.32, 0.62]]) { c.lineTo(x0 * R, -1.45 * R); c.lineTo(x1 * R, -1.45 * R); c.lineTo(x1 * R, -1.18 * R); } c.lineTo(0.62 * R, -0.95 * R); c.closePath(); paint(-0.62, 0.62);
-    c.beginPath(); c.arc(0, -0.35 * R, R * 0.16, 0, 7); c.fillStyle = '#f1c75b'; c.fill();
-  } else if (t === 'cab') { // caballo
-    c.beginPath(); c.moveTo(-0.62 * R, 0.4 * R); c.bezierCurveTo(-0.7 * R, -0.2 * R, -0.35 * R, -0.5 * R, -0.45 * R, -1.0 * R);
-    c.bezierCurveTo(-0.4 * R, -1.45 * R, -0.05 * R, -1.75 * R, 0.25 * R, -1.62 * R); c.lineTo(0.4 * R, -1.78 * R); c.lineTo(0.45 * R, -1.5 * R);
-    c.bezierCurveTo(0.75 * R, -1.25 * R, 0.95 * R, -0.95 * R, 0.92 * R, -0.75 * R); c.bezierCurveTo(0.85 * R, -0.55 * R, 0.6 * R, -0.6 * R, 0.35 * R, -0.75 * R);
-    c.bezierCurveTo(0.25 * R, -0.45 * R, 0.6 * R, -0.1 * R, 0.62 * R, 0.4 * R); c.closePath(); paint(-0.7, 0.95);
-    c.beginPath(); c.arc(0.28 * R, -1.22 * R, R * 0.09, 0, 7); c.fillStyle = 'rgba(20,14,8,0.85)'; c.fill();
-    c.beginPath(); c.moveTo(-0.4 * R, -1.1 * R); c.bezierCurveTo(-0.6 * R, -0.6 * R, -0.5 * R, -0.2 * R, -0.62 * R, 0.2 * R); c.lineWidth = R * 0.12; c.strokeStyle = 'rgba(0,0,0,0.3)'; c.stroke();
-  } else { // cuerpo torneado (peón o alfil)
-    c.beginPath(); c.moveTo(-0.62 * R, 0.4 * R); c.bezierCurveTo(-0.55 * R, 0.05 * R, -0.3 * R, -0.25 * R, -0.28 * R, -0.62 * R); c.lineTo(0.28 * R, -0.62 * R); c.bezierCurveTo(0.3 * R, -0.25 * R, 0.55 * R, 0.05 * R, 0.62 * R, 0.4 * R); c.closePath(); paint(-0.62, 0.62);
-    c.beginPath(); c.ellipse(0, -0.66 * R, R * 0.52, R * 0.15, 0, 0, 7); paint(-0.52, 0.52);
-    if (t === 'arq') { // mitra del alfil
-      c.beginPath(); c.moveTo(0, -1.82 * R); c.bezierCurveTo(0.55 * R, -1.4 * R, 0.5 * R, -0.95 * R, 0.3 * R, -0.78 * R); c.lineTo(-0.3 * R, -0.78 * R); c.bezierCurveTo(-0.5 * R, -0.95 * R, -0.55 * R, -1.4 * R, 0, -1.82 * R); c.closePath(); paint(-0.5, 0.5);
-      c.beginPath(); c.moveTo(0.28 * R, -1.45 * R); c.lineTo(-0.05 * R, -1.08 * R); c.lineWidth = R * 0.1; c.strokeStyle = 'rgba(20,14,8,0.75)'; c.stroke();
-      c.beginPath(); c.arc(0, -1.9 * R, R * 0.12, 0, 7); paint(-0.12, 0.12);
-    } else { // cabeza del peón
-      c.beginPath(); c.arc(0, -1.12 * R, R * 0.44, 0, 7); c.fillStyle = col; c.fill();
-      const g = c.createRadialGradient(-0.16 * R, -1.28 * R, R * 0.05, 0, -1.12 * R, R * 0.46); g.addColorStop(0, 'rgba(255,255,255,0.5)'); g.addColorStop(0.55, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,0.45)'); c.fillStyle = g; c.fill();
-      if (hit) { c.fillStyle = `rgba(255,90,60,${hit * 0.6})`; c.fill(); }
-      c.lineWidth = R * (sel ? 0.16 : 0.09); c.strokeStyle = sel ? '#f1c75b' : rim; c.stroke();
-    }
-  }
 }
 function drawFormation(a, x, y, k, sel, mine, fighting, now) {
   const d = DISP.get(a.id) || { face: 1, faceS: 1, moving: false, walk: 0 }, c = ctx;
@@ -12015,7 +11949,7 @@ function gpuBack() {
   if (WJ && !WJ.done && WJ.then.length) { gpuT = setTimeout(gpuBack, 500); return; } // hay un mundo en camino que alguien espera: se rehace después
   if (window.METR) METR.ev('placa', { dia: state ? Math.floor(state.time / 24) : 0 });
   LOWMEM = true; // desde acá, con topes de memoria más bajos
-  for (const M of [LBL, CITY_CACHE, FIG_CACHE, PIECE]) capCache(M, 0);
+  for (const M of [LBL, CITY_CACHE, FIG_CACHE]) capCache(M, 0);
   LBL_LAST.clear(); LBL_M = null; MARKS.clear(); TT.clear(); TT_KEY = ''; for (const k in SQ_IMG) delete SQ_IMG[k];
   for (const m of Object.values(TROPANIM)) if (m.im) { m.im.close(); m.im = null; m.req = false; }
   for (const M of GROUND.L || []) capCache(M, 0); GROUND.key = null; GROUND.S = null; DECOCV = {}; FIELDCV.length = 0; REEFCV = []; RIVTEX = RIVCV = RIVM = null; CVEIL.k = ''; SPARK_IM = mkSparks();
@@ -13603,6 +13537,7 @@ window.MP = MP;
 
 <script>for (const f of ['campana', 'precios', 'sigilo', 'trolls', 'hadas', 'piezas', 'varn', 'thalyr', 'eldwen', 'khardun', 'durnhal', 'myrr', 'saltmar', 'umbral', 'gnomo', 'centauro', 'triton', 'gigante', 'larga', 'sucesos', 'cerrojo']) document.write('<script src="campana/' + f + '.js?' + VALD_VER + '"><\/script>')</script>
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
-<script src="arte/tropas.d69b3f4b.js" async fetchpriority="low"></script>
+<script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
+<script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>
