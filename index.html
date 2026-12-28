@@ -9207,17 +9207,19 @@ function render() {
   const pol = polView() || valView();
   // fondo estático (color, suelo con texturas, ríos, caminos, relieve y fronteras) en un lienzo aparte: solo se repinta
   // cuando cambia el zoom, el dueño de algo, la niebla o la selección, o la cámara sale del margen ya pintado (calienta mucho menos el celular)
-  baseLayer(k, s, lw, lod, isc, pol);
-  drawBase(s);
+  if (window.MUNDO) MUNDO.cuadro();
+  if (!window.MUNDO || !MUNDO.llena()) { const kb = Math.min(k, zMax()); baseLayer(kb, DPR * kb, Math.max(0.35, 1.05 / kb), lod, kb > 1.4 ? Math.pow(1.4 / kb, 0.35) : 1, pol); drawBase(s); } // más cerca que zMax, el suelo pintado se estira
+  if (window.MUNDO) MUNDO.fondo();
   if (!WRAP) return renderOver(k, s, lw, lod, isc, pol);
   const cx0 = cam.x; for (const o of wrapOffs(cam.x - 300, cam.x + viewW / k + 300)) { cam.x = cx0 - o; try { renderOver(k, s, lw, lod, isc, pol); } finally { cam.x = cx0; } }
 }
 function renderOver(k, s, lw, lod, isc, pol) {
   const vx0 = cam.x - 20, vy0 = cam.y - 20, vx1 = cam.x + viewW / k + 20, vy1 = cam.y + viewH / k + 20;
   ctx.imageSmoothingEnabled = true; ctx.setTransform(s, 0, 0, s, -cam.x * s, -cam.y * s);
-  if (NEWART && !pol && k >= 1.5 && typeof ROADTEX !== 'undefined') roadFolk(ctx, buildRoads().filter(r => r.seed <= 0.5 && !(r.x1 < vx0 || r.x0 > vx1 || r.y1 < vy0 || r.y0 > vy1) && r.ids.every(id => known(id))), k);
+  const SINV = f => window.MUNDO ? MUNDO.sin(f) : f();
+  SINV(() => { if (NEWART && !pol && k >= 1.5 && typeof ROADTEX !== 'undefined') roadFolk(ctx, buildRoads().filter(r => r.seed <= 0.5 && !(r.x1 < vx0 || r.x0 > vx1 || r.y1 < vy0 || r.y0 > vy1) && r.ids.every(id => known(id))), k);
   if (!pol) { drawAmbientSea(k, performance.now() / 1000, vx0, vy0, vx1, vy1); drawShoals(k, performance.now() / 1000, vx0, vy0, vx1, vy1); decor(k); }
-  drawSharedWalls(k, vx0, vy0, vx1, vy1);
+  drawSharedWalls(k, vx0, vy0, vx1, vy1); });
   if (!pol) drawSparks(k, performance.now() / 1000, vx0, vy0, vx1, vy1);
   if (state.camp && (!state.camp.open || state.camp.door) && window.CAMP) CAMP.draw(ctx);
   drawFog(ctx, W, H);
@@ -9242,27 +9244,27 @@ function renderOver(k, s, lw, lod, isc, pol) {
     ctx.setLineDash([2 / k, 5 / k]); ctx.lineWidth = 2.4 / k; ctx.strokeStyle = 'rgba(255,240,200,0.9)'; ctx.stroke(); ctx.setLineDash([]);
   }
   // etiquetas, castillos, asedios
-  const fsz = 12.5 * Math.pow(k, 0.4) / k, showAll = k >= 1.0, showCity = k >= 0.5;
-  for (const id in DEPOSITS) { const p = P(+id); if (!known(+id)) continue; const dx = p.x + (p.city || p.capital ? 30 : 24), dy = p.y - 3; if (k < 0.55 && !p.city) continue; if (dx < vx0 || dx > vx1 || dy < vy0 || dy > vy1) continue; depositIcon(ctx, DEPOSITS[id], dx, dy, (NEWART ? 10.2 : 8.5) * Math.pow(k, 0.35) / k); }
-  if (k >= 0.75) for (const p of state.provs) { if (!p.trait || !known(p.id)) continue; const tx = p.x - (p.city || p.capital ? 30 : 24), ty = p.y - 3; if (tx < vx0 || tx > vx1 || ty < vy0 || ty > vy1) continue; traitIcon(ctx, p.trait, tx, ty, (NEWART ? 9.6 : 8) * Math.pow(k, 0.35) / k); }
+  const kt = Math.min(k, zMax()), muy = k > zMax() * 1.3, fsz = 12.5 * Math.pow(kt, 0.4) / k, showAll = k >= 1.0, showCity = k >= 0.5;
+  if (!muy) for (const id in DEPOSITS) { const p = P(+id); if (!known(+id)) continue; const dx = p.x + (p.city || p.capital ? 30 : 24), dy = p.y - 3; if (k < 0.55 && !p.city) continue; if (dx < vx0 || dx > vx1 || dy < vy0 || dy > vy1) continue; depositIcon(ctx, DEPOSITS[id], dx, dy, (NEWART ? 10.2 : 8.5) * Math.pow(k, 0.35) / k); }
+  if (k >= 0.75 && !muy) for (const p of state.provs) { if (!p.trait || !known(p.id)) continue; const tx = p.x - (p.city || p.capital ? 30 : 24), ty = p.y - 3; if (tx < vx0 || tx > vx1 || ty < vy0 || ty > vy1) continue; traitIcon(ctx, p.trait, tx, ty, (NEWART ? 9.6 : 8) * Math.pow(k, 0.35) / k); }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   for (const p of state.provs) {
     if (p.x < vx0 - 60 || p.x > vx1 + 60 || p.y < vy0 - 30 || p.y > vy1 + 30) continue;
     if (!known(p.id)) continue;
-    const mini = k >= 0.9 && (p.city || p.capital), cs = 0.95, site = mini ? citySite(p) : null, lx = mini ? site.x : p.x; // lx: el nombre va sobre el dibujo de la ciudad
+    const viva = window.MUNDO ? MUNDO.vive(p) : 0, mini = k >= 0.9 && (p.city || p.capital), cs = 0.95, site = mini ? citySite(p) : null, lx = mini ? site.x : p.x; // lx: el nombre va sobre el dibujo de la ciudad
     if (k >= 0.9 && !p.city && !p.capital) ruralBuildings(ctx, p);
-    const yard = (p.b.puerto || p.b.superastillero) && k >= 0.45, yardBack = yard && !AYI['aldric-astillero-frente'] && harborPos(p).y < p.y - 2;
+    const yard = (p.b.puerto || p.b.superastillero) && k >= 0.45 && viva < 0.5, yardBack = yard && !AYI['aldric-astillero-frente'] && harborPos(p).y < p.y - 2;
     if (yardBack) shipyardMini(ctx, p, k);
-    if (p.capital && p.owner === state.player && k >= 0.45) capAura(ctx, p, k, mini);
-    if (mini) cityMini(ctx, p, site.x, site.y);
+    if (p.capital && p.owner === state.player && k >= 0.45 && viva < 0.5) capAura(ctx, p, k, mini);
+    if (mini) { if (viva < 1) { ctx.globalAlpha = 1 - viva; cityMini(ctx, p, site.x, site.y); ctx.globalAlpha = 1; } }
     else if (p.capital) capIcon(ctx, p, p.x, p.y - 2, Math.pow(k, 0.4) / k * 1.15);
     else if (p.city) town(ctx, p.x, p.y - 2, Math.pow(k, 0.4) / k * 1.45, p.owner === 'neutral' ? '#d8c7a0' : '#efe3c6', p.id);
     if (yard && !yardBack) shipyardMini(ctx, p, k);
-    if (p.capital && p.owner === state.player && k >= 0.45) capBanner(ctx, p, k, mini);
+    if (p.capital && p.owner === state.player && k >= 0.45 && viva < 0.5) capBanner(ctx, p, k, mini);
     if (!p.capital && !(showAll || (showCity && p.city))) continue;
     // vista previa: 4 niveles de texto (mares en el decorado; capital en cinta; ciudades y provincias con recursos; menores más chicas y apagadas)
     const tier = !NEWART ? 0 : p.capital ? 1 : (p.city || DEPOSITS[p.id] || p.owner === state.player) ? 2 : 3;
-    const fz = tier === 1 ? fsz * 1.3 : tier === 3 ? fsz * 0.85 : p.capital ? fsz * 1.18 : p.city ? fsz * 1.06 : fsz, ly = mini ? site.y - cityR(p) * CITY_SCALE * (p.capital ? 0.8 : 0.7) - 8 * Math.pow(k, 0.4) / k : p.y - (p.capital ? 22 : p.city ? 17 : 14) * Math.pow(k, 0.4) / k * 1.0;
+    const fz = tier === 1 ? fsz * 1.3 : tier === 3 ? fsz * 0.85 : p.capital ? fsz * 1.18 : p.city ? fsz * 1.06 : fsz, ly = mini ? site.y - cityR(p) * CITY_SCALE * (p.capital ? 0.8 : 0.7) - 8 * Math.pow(kt, 0.4) / k : p.y - (p.capital ? 22 : p.city ? 17 : 14) * Math.pow(k, 0.4) / k * 1.0;
     ctx.font = `${fz}px "IM Fell English SC", Georgia, serif`;
     if (tier === 1) capRibbon(ctx, p, lx, ly, fz);
     else if (tier === 2 && ILU) label(ctx, p.name, lx, ly, fz * 1.06, '$px "IM Fell English SC", Georgia, serif', 0.3, 'rgba(28,17,8,0.92)', '#f4e7c6');
@@ -10168,7 +10170,7 @@ function clampCam() {
 const zMax = () => Math.max(zMin, Math.min(Math.max(4.5, zMin * 10), 10 / DPR));
 function zoomAt(sx, sy, f) { if (GLOBE.on) { if (f > 1) { GLOBE.inAcc += Math.log(f); if (GLOBE.inAcc > 0.25) { const q = globePick(sx, sy); globeOff(q && q[0], q && q[1]); } } return; }
   if (WRAP && f < 1 && cam.z <= zMin * 1.0001) { GLOBE.outAcc *= f; if (GLOBE.outAcc < 0.75) globeOn(); return; } GLOBE.outAcc = 1;
-  const wx = cam.x + sx / cam.z, wy = cam.y + sy / cam.z; cam.z = Math.max(zMin, Math.min(zMax(), cam.z * f)); cam.x = wx - sx / cam.z; cam.y = wy - sy / cam.z; clampCam(); }
+  const wx = cam.x + sx / cam.z, wy = cam.y + sy / cam.z; cam.z = Math.max(zMin, Math.min(window.MUNDO ? MUNDO.tope(wx, wy) : zMax(), cam.z * f)); cam.x = wx - sx / cam.z; cam.y = wy - sy / cam.z; clampCam(); }
 // Zoom de inicio (Emiliano 2026-12-09): cercano/medio y centrado en tu capital, al empezar o cargar una partida
 function camHome() { const me = state && state.player, o = me ? owned(me) : [], c = o.find(p => p.capital) || o[0]; cam.z = Math.max(zMin, viewW < 700 ? 1 : 1.4); if (c) centerOn(c.x, c.y); else centerOn(W / 2, H / 2); }
 function centerOn(x, y) { if (GLOBE.on) { GLOBE.on = false; cam.z = Math.max(cam.z, zMin); } cam.x = x - (PADS.l + (viewW - PADS.l - PADS.r) / 2) / cam.z; cam.y = y - (PADS.t + (viewH - PADS.t - PADS.b) / 2) / cam.z; clampCam(); }
@@ -10346,7 +10348,7 @@ cv.addEventListener('pointermove', e => {
   if (drag) {
     const dx = e.offsetX - drag.sx, dy = e.offsetY - drag.sy;
     if (Math.abs(dx) + Math.abs(dy) > 6) drag.moved = true;
-    if (drag.moved) { cam.x = drag.cx - dx / cam.z; cam.y = drag.cy - dy / cam.z; clampCam(); cv.style.cursor = 'grabbing'; }
+    if (drag.moved) { cam.x = drag.cx - dx / cam.z; cam.y = drag.cy - dy / cam.z; clampCam(); if (window.MUNDO && cam.z > zMax()) { const x = cam.x + viewW / cam.z / 2, y = cam.y + viewH / cam.z / 2, z = MUNDO.tope(x, y); if (z < cam.z) { cam.z = z; cam.x = x - viewW / z / 2; cam.y = y - viewH / z / 2; Object.assign(drag, { sx: e.offsetX, sy: e.offsetY, cx: cam.x, cy: cam.y }); } } cv.style.cursor = 'grabbing'; }
     tip.hidden = true; return;
   }
   if (e.pointerType === 'mouse') hover(e.offsetX, e.offsetY);
@@ -10382,6 +10384,7 @@ const valLab = n => [_t('Poco valiosa'), _t('Modesta'), _t('Buena'), _t('Muy val
 // la ficha de la provincia aparece tras un breve retraso con el ratón quieto en ella (Emiliano: molestaba al jugar)
 let tipWait = null;
 function provTipLater(id, sx, sy) {
+  if (cam.z > zMax() * 1.5) { plainTip(); tip.hidden = true; return; } // de cerca, el cartel de la provincia taparía la ciudad
   if (tipProv === id && !tip.hidden) return;
   if (tipWait && tipWait.id === id) { tipWait.sx = sx; tipWait.sy = sy; return; }
   if (tipWait) clearTimeout(tipWait.t);
@@ -10390,6 +10393,7 @@ function provTipLater(id, sx, sy) {
 }
 function provTip(id, sx, sy) {
   const p = P(id);
+  if (cam.z > zMax() * 1.5) { plainTip(); tip.hidden = true; return; } // de cerca, el cartel de la provincia taparía la ciudad
   if (tipProv === id && !tip.hidden) return; // queda quieta mientras sigues en la misma provincia, para poder llegar a «Ver detalles»
   tipProv = id; tip.classList.add('pcard');
   const pr = provProd(p), dep = DEPOSITS[id], see = canSee(id), di = defInfo(p, p.owner === state.player ? null : state.player), n = worthStars(p), w = worthParts(p);
@@ -11146,7 +11150,9 @@ function spBar() {
 function setSpeed(s) { if (spTurns()) { toast(_t('Partida por turnos: el reloj avanza al pulsar «Terminar turno».'), 'bad'); return; } if (NET && NET.speedOk && !NET.speedOk()) { toast(NET.role === 'turns' ? _t('En las partidas por turnos el reloj avanza al cerrar cada turno.') : _t('Solo el anfitrión controla la velocidad.'), 'bad'); return; } if (NET && state.capWait && state.capWait.length) { toast(_t('Esperando a que todos elijan su capital.'), 'bad'); return; } if (s) state.lastSpeed = s; state.speed = s; renderBar(); }
 // vista de cerca de la ciudad: ciudad.js se baja recién la primera vez que se abre
 let CVLOAD = null;
-function openCity(id) { (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v11'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })).then(() => CIUDAD.open(id), () => {}); }
+const EMUNDO = !/[?&]sinfusion/.test(location.search);
+function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v12'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
+function openCity(id) { cargaCiudad().then(() => { const p = P(id); if (window.MUNDO && p && MUNDO.puede(p) && isCity(p)) { MUNDO.vuela(p); } else CIUDAD.open(id); }, () => {}); } // con la ciudad viva en el mapa, la cámara baja hasta ella
 document.addEventListener('click', e => { const q = e.target.closest && e.target.closest('[data-cview]'); if (q) openCity(+q.dataset.cview); });
 const cityBtn = p => isCity(p) ? `<button class="gbtn small vciu" data-cview="${p.id}" title="${_t('Ver la ciudad de cerca')}">${ico('castle')}<span>${_t('Ver ciudad')}</span></button>` : ''; // en pantallas chicas, donde no entra el cuadro
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.scene[data-cview]')) { e.preventDefault(); openCity(+e.target.dataset.cview); } });
@@ -12979,7 +12985,7 @@ const sinMapa = () => !playing || !!document.querySelector('#overlay:not([hidden
 function frameGap(now) {
   if (menuCovers()) return 250;
   if (now - lastInput < 1500 || needFrame) return 16;
-  const ov = document.getElementById('overlay');
+  const ov = document.getElementById('overlay'); if (window.MUNDO && MUNDO.vivo()) return TOUCH_DEV ? 33 : 24;
   if (playing && !state.over && state.speed > 0) return TOUCH_DEV ? 50 : 33; // en celulares 20 cuadros por segundo con el tiempo corriendo (los ejércitos se mueven lento y el teléfono se calienta mucho menos)
   return 200;
 }
@@ -13725,6 +13731,7 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
-<script src="ejercitos.js?v1" async></script>
+<script src="mundo.js?v1" async></script>
+<script src="ejercitos.js?v2" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>

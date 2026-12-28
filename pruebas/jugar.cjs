@@ -130,13 +130,13 @@ async function jugar(nav, nombre, url) {
     'ver la ciudad de cerca': async () => {
       await p.evaluate(() => { selArmy = -1; selProv = state.provs.find(q => q.capital && q.owner === state.player).id; renderPanel(); });
       await p.locator('[data-cview]:visible').first().click();
-      await p.waitForFunction(() => window.CIUDAD && CIUDAD.S, null, { timeout: 30000 }).catch(() => { throw new Error('la ciudad no se abrió'); });
+      // la ciudad vive en el mapa: la cámara baja hasta ella (mundo.js)
+      await p.waitForFunction(() => MUNDO.visto.length && MUNDO.vive(MUNDO.visto[0].p) === 1 && cam.z > 2.8, null, { timeout: 45000 }).catch(() => { throw new Error('la ciudad viva no apareció en el mapa'); });
       await foto('3c-ciudad');
-      const r = await p.evaluate(() => ({ piezas: CIUDAD.S.m3 ? CIUDAD.S.nf / 6 : CIUDAD.S.items.length, gente: (CIUDAD.S.gente || CIUDAD.S.ents).length }));
-      // en la vista en vivo «items» son solo los edificios que se tocan (una capital recién empezada tiene unos 30): se cuentan las piezas dibujadas
-      exigir(r.piezas > 40 && r.gente > 15, 'la ciudad de cerca quedó vacía: ' + JSON.stringify(r));
-      await p.locator('#cview [data-c=x]').click();
-      exigir(await p.evaluate(() => !CIUDAD.on), 'la ciudad de cerca no se cerró');
+      const r = await p.evaluate(() => ({ piezas: MUNDO.visto[0].nf / 6, gente: MUNDO.visto[0].gente.length, tope: MUNDO.tope(MUNDO.visto[0].sitio.x, MUNDO.visto[0].sitio.y) }));
+      exigir(r.piezas > 40 && r.gente > 15 && r.tope > 40, 'la ciudad de cerca quedó vacía: ' + JSON.stringify(r));
+      await p.evaluate(() => { cam.z = 1.4; const c = MUNDO.visto[0].p; centerOn(c.x, c.y); setSelMin(false); needFrame = true; });
+      await p.waitForFunction(() => !MUNDO.visto.length, null, { timeout: 5000 });
     },
     'reclutar': async () => {
       const cap = await p.evaluate(() => { const c = owned(state.player).find(q => q.capital); selProv = c.id; selArmy = -1; centerOn(c.x, c.y); renderPanel(); return c.id; });
