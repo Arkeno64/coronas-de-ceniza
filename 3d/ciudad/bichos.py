@@ -65,8 +65,13 @@ def carreta(k, f):
             for i in range(n + 1): a = math.pi * i / n; P.append(((.74 - hu * .6) * math.cos(a), y, 1.22 + (.95 - hu) * math.sin(a) ** .85))
         C = [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i) for j in range(F) for i in range(n)]; M.pol(P, C, lo, True); [s.bola((x, y, 1.05), (.24, .26, .22), tela('#a08a60', fibra=50), 12, 8) for x, y in ((-.28, -.85), (.26, -.8), (-.24, .85), (.28, .8), (0, 0))]
     return s
-def animal(k0, f, pasta):
-    s = Bicho(); k = BASE.get(k0, k0); am = 0 if pasta else 1; w = 2 * math.pi * f; osc = mt('ojo', '#14100c', rug=.2, bump=0)
+def cabeza_caballo(s, c, lm, pasta, pelo, crin, osc, oj, R):      # cuello, cabeza y crin
+    a = (1.62 if pasta else .0) + lm; G = lambda p: dobla(c + V3(p), a, c); s.tubo([(0, -.30, 1.14, .15, .18), (*G((0, .12, -.05)), .17, .25), (*G((0, -.02, .10)), .145, .225), (*G((0, -.18, .32)), .105, .165), (*G((0, -.30, .50)), .08, .115)], pelo, 18, 16); b = G((0, -.29, .52)); h = a * .42 + .80; F = lambda p: giraX(b + V3(p), h, b)
+    s.tubo([(*F((0, .10, -.02)), .05, .06), (*F((0, .02, .0)), .09, .115), (*F((0, -.12, -.015)), .085, .115), (*F((0, -.28, .0)), .058, .075), (*F((0, -.42, .0)), .055, .062), (*F((0, -.49, -.005)), .03, .035)], pelo, 20, 14); s.tubo([(*F((0, .0, .115)), .02, .008), (*F((0, -.14, .10)), .03, .012), (*F((0, -.34, .072)), .02, .008)], tela('#efe6d6', rug=.7), 8, 8)
+    for q in (-1, 1): e = F((q * .05, .06, .09)); s.tubo([(*e, .025, .02), (*(e + (F((q * .02, .01, .06)) - F((0, 0, 0))) * oj), .024, .016), (*(e + (F((q * .03, .0, .13)) - F((0, 0, 0))) * oj), .004, .004)], pelo, 7, 8); s.bola(F((q * .083, -.07, .045)), .019, osc, 7, 5)
+    for i in range(26): t = i / 25; g = G((0, .10 - .42 * t + .10, .20 + .42 * t + .03 * math.sin(3 * t))); d = 1; s.tubo([(g.x, g.y, g.z, .02, .035), (g.x + .10, g.y + .02, g.z - .05, .02, .04), (g.x + .135, g.y + .03 + R.uniform(-.02, .02), g.z - .2 + R.uniform(-.04, .04), .006, .012)], crin, 6, 6)
+def animal(k0, f, pasta, torso=False):      # torso: el cuerpo sin cuello, para el centauro (pasta=None: parado)
+    s = Bicho(); k = BASE.get(k0, k0); am = 0 if pasta or pasta is None else 1; w = 2 * math.pi * f; osc = mt('ojo', '#14100c', rug=.2, bump=0)
     D = dict(oveja=dict(L=.42, z=.60, zp=.46, seg=(.18, .16, .10), r=(.075, .045, .03, .032), casco=(.034, .04, mt('pezu', '#2a221c')), ax=.12, amp=.30, cuello=(0, -.44, .72)),
              vaca=dict(L=.78, z=1.0, zp=.86, seg=(.36, .30, .17), r=(.17, .095, .055, .06), casco=(.068, .07, mt('pezu', '#2a221c')), ax=.20, amp=.30, cuello=(0, -.86, 1.16)),
              caballo=dict(L=.62, z=1.15, zp=1.0, seg=(.42, .34, .20), r=(.16, .085, .046, .055), casco=(.062, .07, mt('pezu', '#2a221c')), ax=.17, amp=.34, cuello=(0, -.62, 1.28)))[k]
@@ -77,7 +82,7 @@ def animal(k0, f, pasta):
         if k == 'vaca': [s.bola((q * .20, .80, 1.30), (.08, .10, .07), pelo, 10, 7) for q in (-1, 1)]
     for i, (sx, tr) in enumerate(((-1, 1), (1, 1), (-1, 0), (1, 0))):
         a, sw = marcha(f, i, D['amp'], tr); a *= am; sw *= am; y0 = D['L'] * (.86 if tr else -.80); ang = (a + (.10 if tr else 0), a - (.30 if tr else 0) - sw * (.55 if tr else 1.0), a + (.08 if tr else 0) - sw * .9); L = sum(l * math.cos(q) for l, q in zip(D['seg'], ang)); alto = L + D['casco'][1]; z = D['zp'] if sw > .05 else alto; z = max(alto, min(z, D['zp'])) if sw < .05 else max(D['zp'], alto); s.pata(sx * D['ax'], y0, z, D['seg'], ang, D['r'], caña, D['casco'])
-    if k0 in PELO or k0 == 'buey': carga(s, k0)
+    if not torso and (k0 in PELO or k0 == 'buey'): carga(s, k0)
     dobla.L = dict(oveja=.18, vaca=.42, caballo=.55)[k]; lm = .10 * math.sin(w) if pasta else .02 * math.sin(2 * w)      # cabeceo
     c = V3(D['cuello']) + Z_ * bam; H = []; Hd = lambda x, y, z: V3((x, y, z))
     if k == 'oveja':
@@ -98,11 +103,9 @@ def animal(k0, f, pasta):
         for q in (-1, 1): e = F((q * .08, .06, .08)); s.tubo([(*e, .03, .03), (*(e + V3((q * .13, .0, .04))), .025, .025), (*(e + V3((q * .20, -.04, .14))), .014, .014), (*(e + V3((q * .20, -.07, .21))), .003, .003)], cu, 10, 8); e = F((q * .11, .05, .02)); s.tubo([(*e, .02, .02), (*(e + V3((q * .10, .01, -.01))), .02, .05), (*(e + V3((q * .20, .02, -.05))), .006, .01)], pelo, 8, 8); s.bola(F((q * .10, -.09, .055)), .02, osc, 7, 5)
         o = .05 * math.sin(w); s.tubo([(0, 1.0, 1.22, .035, .04), (o * .5, 1.07, 1.05, .028, .028), (o, 1.07, .70, .022, .022), (o * 1.6, 1.06, .50, .02, .02)], pelo, 12, 8); s.tubo([(o * 1.6, 1.06, .54, .02, .02), (o * 1.8, 1.06, .42, .05, .045), (o * 2, 1.06, .28, .008, .008)], crin, 8, 8); return s
     oj = 1.9 if k0 in ('mula', 'burro') else 1; s.tubo([(0, .84, 1.30, .09, .09), (0, .78, 1.28, .19, .20), (0, .62, 1.24, .265, .27), (0, .40, 1.18, .275, .29), (0, 0, 1.12, .29, .315), (0, -.32, 1.15, .27, .32), (0, -.56, 1.22, .21, .27), (0, -.70, 1.28, .12, .16)], pelo, 32, 22, lambda t, ca, sa: 1 - .14 * max(0, ca) ** 3)
-    a = (1.62 if pasta else .0) + lm; G = lambda p: dobla(c + V3(p), a, c); s.tubo([(0, -.30, 1.14, .15, .18), (*G((0, .12, -.05)), .17, .25), (*G((0, -.02, .10)), .145, .225), (*G((0, -.18, .32)), .105, .165), (*G((0, -.30, .50)), .08, .115)], pelo, 18, 16); b = G((0, -.29, .52)); h = a * .42 + .80; F = lambda p: giraX(b + V3(p), h, b)
-    s.tubo([(*F((0, .10, -.02)), .05, .06), (*F((0, .02, .0)), .09, .115), (*F((0, -.12, -.015)), .085, .115), (*F((0, -.28, .0)), .058, .075), (*F((0, -.42, .0)), .055, .062), (*F((0, -.49, -.005)), .03, .035)], pelo, 20, 14); s.tubo([(*F((0, .0, .115)), .02, .008), (*F((0, -.14, .10)), .03, .012), (*F((0, -.34, .072)), .02, .008)], tela('#efe6d6', rug=.7), 8, 8)
-    for q in (-1, 1): e = F((q * .05, .06, .09)); s.tubo([(*e, .025, .02), (*(e + (F((q * .02, .01, .06)) - F((0, 0, 0))) * oj), .024, .016), (*(e + (F((q * .03, .0, .13)) - F((0, 0, 0))) * oj), .004, .004)], pelo, 7, 8); s.bola(F((q * .083, -.07, .045)), .019, osc, 7, 5)
     R = random.Random(3)
-    for i in range(26): t = i / 25; g = G((0, .10 - .42 * t + .10, .20 + .42 * t + .03 * math.sin(3 * t))); d = 1; s.tubo([(g.x, g.y, g.z, .02, .035), (g.x + .10, g.y + .02, g.z - .05, .02, .04), (g.x + .135, g.y + .03 + R.uniform(-.02, .02), g.z - .2 + R.uniform(-.04, .04), .006, .012)], crin, 6, 6)
+    if torso: s.tubo([(0, -.30, 1.14, .16, .19), (0, -.46, 1.20, .17, .20), (0, -.53, 1.32, .155, .175), (0, -.52, 1.46, .13, .15)], pelo, 14, 18)
+    else: cabeza_caballo(s, c, lm, pasta, pelo, crin, osc, oj, R)
     o = .05 * math.sin(w)
     for i in range(7): x = R.uniform(-.045, .045); s.tubo([(x * .4, .84, 1.36, .025, .03), (x + o * .4, .96, 1.22, .03, .035), (x * 1.6 + o, 1.0, .85, .035, .035), (x * 1.4 + o * 1.6, .97 + R.uniform(-.04, .04), .48 + R.uniform(-.08, .08), .004, .004)], crin, 10, 7)
     return s
