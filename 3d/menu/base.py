@@ -79,14 +79,21 @@ def material(nombre, tonos, rug=.85, metal=0, bump=.25, esc=6, suciedad=.5, emit
     aov(m, mascara)
     return m
 
+def material_tela(nombre, archivo):       # tela pintada (imagen con UV), deja pasar algo de luz
+    m = bpy.data.materials.new(nombre); m.use_nodes = True; N = m.node_tree.nodes; L = m.node_tree.links; P = N['Principled BSDF']; i = N.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(archivo); i.extension = 'EXTEND'
+    L.new(i.outputs[0], P.inputs['Base Color']); P.inputs['Roughness'].default_value = .8; w = N.new('ShaderNodeTexNoise'); w.inputs['Scale'].default_value = 14; b = N.new('ShaderNodeBump'); b.inputs['Strength'].default_value = .25; b.inputs['Distance'].default_value = .03; L.new(w.outputs[0], b.inputs['Height']); L.new(b.outputs[0], P.inputs['Normal'])
+    t = N.new('ShaderNodeBsdfTranslucent'); L.new(i.outputs[0], t.inputs[0]); x = N.new('ShaderNodeMixShader'); x.inputs[0].default_value = .15; L.new(P.outputs[0], x.inputs[1]); L.new(t.outputs[0], x.inputs[2]); L.new(x.outputs[0], N['Material Output'].inputs[0]); aov(m); return m
+
 class Malla:
-    def __init__(s, seed=0): s.v = []; s.f = []; s.mi = []; s.ms = []; s.sm = []; s.R = random.Random(seed); s.M = Matrix()
+    def __init__(s, seed=0): s.v = []; s.f = []; s.mi = []; s.ms = []; s.sm = []; s.R = random.Random(seed); s.M = Matrix(); s.uv = {}
     def m(s, mat):
         if mat not in s.ms: s.ms.append(mat)
         return s.ms.index(mat)
-    def pol(s, pts, caras, mat, suave=False):
+    def pol(s, pts, caras, mat, suave=False, uv=None):     # uv: una coordenada por punto
         n = len(s.v); M = s.M; s.v += [tuple(M @ Vector(p)) for p in pts]; k = s.m(mat)
-        for c in caras: s.f.append([n + i for i in c]); s.mi.append(k); s.sm.append(suave)
+        for c in caras:
+            if uv: s.uv[len(s.f)] = [uv[i] for i in c]
+            s.f.append([n + i for i in c]); s.mi.append(k); s.sm.append(suave)
     CJ = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
     def caja(s, c, X, Y, Z, mat):          # centro y tres semiejes (vectores)
         c = Vector(c); X = Vector(X); Y = Vector(Y); Z = Vector(Z)
@@ -188,6 +195,11 @@ class Malla:
     def fin(s, nombre):
         me = bpy.data.meshes.new(nombre); me.from_pydata(s.v, [], s.f)
         for m in s.ms: me.materials.append(m)
-        me.polygons.foreach_set('material_index', s.mi); me.polygons.foreach_set('use_smooth', s.sm); me.update(); return me
+        me.polygons.foreach_set('material_index', s.mi); me.polygons.foreach_set('use_smooth', s.sm); me.update()
+        if s.uv:
+            L = me.uv_layers.new(name='UVMap').data
+            for i, q in s.uv.items():
+                for j, c in zip(me.polygons[i].loop_indices, q): L[j].uv = c
+        return me
 def poner(s, me, p, rot=0, k=1):
     o = bpy.data.objects.new(me.name, me); o.location = p; o.rotation_euler = (0, 0, rot); o.scale = (k, k, k) if not isinstance(k, tuple) else k; s.collection.objects.link(o); return o
