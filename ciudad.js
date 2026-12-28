@@ -3,7 +3,7 @@
 // tamaño (img/ciudad/*.webp, los mismos dibujos agrandados) con gente, animales, humo, banderas y sombras. Se carga recién al abrirla.
 // Coordenadas: unidades del mapa desde el centro de la ciudad; «suelo» = (x, y) sin aplastar, en pantalla y * CY.
 window.CIUDAD = (() => {
-  const TAU = Math.PI * 2, VER = 'v1', CAP = 0.7; // CAP: el palacio se ve algo más chico que en el mapa, así no tapa los edificios; en el lugar que deja van más casas
+  const TAU = Math.PI * 2, VER = 'v1', VER3 = 'v1', CAP = 0.7; // CAP: el palacio se ve algo más chico que en el mapa, así no tapa los edificios; en el lugar que deja van más casas
   let el, cv, ctx, S = null, cam = { x: 0, y: 0, z: 10 }, raf = 0, last = 0, T = 0, night = 0, nightTo = 0, hover = null, pid = -1, checkT = 0, intro = 0, token = 0, dirtySize = true;
   const api = { on: false, open, close, get S() { return S; }, frame, cam };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
@@ -106,8 +106,23 @@ window.CIUDAD = (() => {
 
   // ---------- armado de la escena ----------
   const css = c => (typeof c === 'string' ? (c[0] === '#' ? [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)) : c.match(/[\d.]+/g).slice(0, 3).map(Number)) : c);
+  // ---------- ciudades a escala real (ciudad3.js): mismo plano, con piezas sombreadas y WebGL ----------
+  let C3 = null, cv3 = null, esc3 = 1, len3 = 0; const small3 = () => Math.min(innerWidth, innerHeight) < 600;
+  const motor3 = () => (C3 = C3 || new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'ciudad3.js?' + VER3; e.onload = ok; e.onerror = () => { C3 = null; no(new Error('ciudad3')); }; document.head.appendChild(e); })).then(() => CIUDAD3.motor());
+  async function build3(p, tk, fac) {
+    if (!await motor3() || tk !== token) return null; let r = null; const V = { px: 6, hi: () => null, cap: 1 }; for (let i = 0; i < 200 && !r; i++) { r = citySprite(p, V); if (!r) await new Promise(q => setTimeout(q, 50)); if (tk !== token) return null; } if (!r) return null; r.R = cityR(p) * CITY_SCALE;
+    const s = await CIUDAD3.armar(p, r, { rnd: mulberry32(p.id * 131 + 5), seguir: () => tk === token, wet: (x, y) => wetAt(r.site.x + x, r.site.y + y * CY), arte: fac }); if (!s) return null; s.key = keyOf(p); s.fac = fac;
+    if (!cv3) { cv3 = CIUDAD3.cv; cv3.className = 'cv3'; el.insertBefore(cv3, cv); } return s;
+  }
+  function draw3() { // el lienzo de siempre queda arriba, transparente, y recibe el mouse
+    const tope = small3() ? 1.6e6 : 4e6, D = Math.min(2, devicePixelRatio || 1, Math.sqrt(tope / (el.clientWidth * el.clientHeight))) * esc3; if (dirtySize) { cv.width = cv.height = 1; dirtySize = false; bound(); }
+    CIUDAD3.dibujar(S, { x: cam.x, y: cam.y, z: cam.z * D }, T, night, hover ? hover.id : 0, Math.round(el.clientWidth * D), Math.round(el.clientHeight * D));
+  }
+  const ES3 = { saltmar: 1 };
+
   async function build(p, tk) {
     const fac = AF(artOwner(p)), reef = isReef(p.id), sty = [];
+    if (ES3[fac] && !reef && !api.sin3) { try { const s = await build3(p, tk, fac); if (s || tk !== token) return s; } catch (e) { console.error(e); } if (tk !== token) return null; }
     { const race = cityRace(p), bs = czStyle(p, race, Math.random); for (const k of Object.keys(CZI)) if (k.startsWith(bs + '-') || k.startsWith(fac + '-') || (reef && k.startsWith('reef-')) || k === 'espias-' + fac) sty.push(k); sty.push('cap-' + (reef ? 'triton-reef' : fac)); for (let i = 0; i < 8; i++) sty.push(`cen-${centroFac(p)}-${i}`); }
     const hi = await artFor(sty); if (tk !== token) return null;
     const R0 = cityR(p) * CITY_SCALE, small = Math.min(innerWidth, innerHeight) < 600, SX = R0 * 1.72 + 6, SY = R0 * 1.14 + 6;
@@ -374,12 +389,15 @@ window.CIUDAD = (() => {
   function frame(t) { // t en ms; las pruebas lo llaman a mano
     const dt = clamp((t - last) / 1000 || 0, 0, 0.05); last = t; T += dt; night += clamp(nightTo - night, -dt * 1.2, dt * 1.2);
     if (intro > 0) { intro = Math.max(0, intro - dt / 1.6); const e = 1 - Math.pow(intro, 3); cam.z = mix(fit() * 0.86, fit() * 1.12, e); bound(); }
-    if (S) { step(S, dt); if ((checkT += dt) > 1) { checkT = 0; refresh(); } draw(); }
+    if (!S) return; if ((checkT += dt) > 1) { checkT = 0; refresh(); } if (!S) return;
+    if (S.m3) { if (CIUDAD3.perdido) { CIUDAD3.perdido = false; const id = pid; close(); return open(id); } CIUDAD3.paso(S, dt, T); draw3(); return; }
+    step(S, dt); draw();
   }
-  function loop(t) { if (!api.on) return; raf = requestAnimationFrame(loop); if (t - last < 15 && last) return; frame(t); }
+  function loop(t) { if (!api.on) return; raf = requestAnimationFrame(loop); if (t - last < 15 && last) return;
+    if (S && S.m3 && last) { const d = t - last; len3 = d > 400 ? len3 : len3 * 0.94 + d * 0.06; if (len3 > 42 && esc3 > 0.55) { esc3 *= 0.8; len3 = 20; } } frame(t); }
 
   // ---------- cámara ----------
-  const fit = () => Math.max(Math.min(el.clientWidth / (S.R * 2.5), el.clientHeight / (S.R * 1.95)), zmin()), zmin = () => Math.max(el.clientWidth / (2 * S.SX), el.clientHeight / (2 * S.SY)), zmax = () => Math.max(S.px * 1.5, fit() * 1.6);
+  const fit = () => Math.max(Math.min(el.clientWidth / (S.R * 2.5), el.clientHeight / (S.R * 1.95)), zmin()), zmin = () => Math.max(el.clientWidth / (2 * S.SX), el.clientHeight / (2 * S.SY)), zmax = () => Math.max(S.px * (S.m3 ? 1.9 : 1.5), fit() * 1.6);
   function bound() { if (!S) return; cam.z = clamp(cam.z, zmin(), zmax()); const w = el.clientWidth / 2 / cam.z, h = el.clientHeight / 2 / cam.z; cam.x = clamp(cam.x, -S.SX + w, S.SX - w); cam.y = clamp(cam.y, S.OY - S.SY + h, S.OY + S.SY - h); }
   function zoomAt(f, mx, my) { intro = 0; const w = el.clientWidth / 2, h = el.clientHeight / 2, wx = cam.x + (mx - w) / cam.z, wy = cam.y + (my - h) / cam.z; cam.z = clamp(cam.z * f, zmin(), zmax()); cam.x = wx - (mx - w) / cam.z; cam.y = wy - (my - h) / cam.z; bound(); }
 
@@ -387,14 +405,14 @@ window.CIUDAD = (() => {
   const BK = { cuartel: 'cuartel', fortin: 'supercuartel', establo: 'establo', espias: 'espias', mercado: 'mercado', gremio: 'mercado', almacen: 'almacen', taller: 'prod', granero: 'prod', molino: 'prod', torre: 'atalaya', academia: 'biblio', templo: 'santua', capilla: 'hospital', puerto: 'puerto' };
   const HN = { plaza: 'Plaza', posada: 'Posada', capilla: 'Capilla', comercio: 'Tienda', mansion: 'Mansión', casagremio: 'Casa de gremio', albergue: 'Albergue', casataller: 'Casa taller', huerto: 'Huerto', granja: 'Granja', quinta: 'Casa de campo', ribera: 'Casa de la ribera', choza: 'Choza', choza2: 'Choza' };
   function nameOf(m, p) { if (m.k === 'centro') return p.capital ? _t('Palacio de ') + p.name : _t('Centro de ') + p.name; const b = BK[m.k]; if (b && p.b[b]) return BLD[b].n + (BLD[b].max > 1 ? ` · ${_t('nivel')} ${p.b[b]}` : ''); if (m.k === 'astillero') return `${BLD.puerto.n} · ${_t('nivel')} ${p.b.puerto}`; return _t(HN[m.k] || 'Casa'); }
-  function pickAt(mx, my) { if (!S) return null; const k = cam.z / S.px, X = (mx - el.clientWidth / 2) / k + (cam.x + S.SX) * S.px, Y = (my - el.clientHeight / 2) / k + (cam.y - S.OY + S.SY) * S.px; for (let i = S.items.length - 1; i >= 0; i--) { const it = S.items[i]; if (!it.m || it.m.k === 'arbol' || X < it.X || Y < it.Y || X >= it.X + it.w || Y >= it.Y + it.h) continue; it.hit = it.hit || it.c.getContext('2d').getImageData(0, 0, it.w, it.h).data; if (it.hit[((Y - it.Y | 0) * it.w + (X - it.X | 0)) * 4 + 3] > 120) return it; } return null; }
+  function pickAt(mx, my) { if (!S) return null; if (S.m3) return CIUDAD3.tocar(S, cam.x + (mx - el.clientWidth / 2) / cam.z, cam.y + (my - el.clientHeight / 2) / cam.z); const k = cam.z / S.px, X = (mx - el.clientWidth / 2) / k + (cam.x + S.SX) * S.px, Y = (my - el.clientHeight / 2) / k + (cam.y - S.OY + S.SY) * S.px; for (let i = S.items.length - 1; i >= 0; i--) { const it = S.items[i]; if (!it.m || it.m.k === 'arbol' || X < it.X || Y < it.Y || X >= it.X + it.w || Y >= it.Y + it.h) continue; it.hit = it.hit || it.c.getContext('2d').getImageData(0, 0, it.w, it.h).data; if (it.hit[((Y - it.Y | 0) * it.w + (X - it.X | 0)) * 4 + 3] > 120) return it; } return null; }
   function tip(mx, my) { const it = pickAt(mx, my), t = el.querySelector('.cvtip'); hover = it; if (!it) { t.hidden = true; return; } t.textContent = nameOf(it.m, S.p); t.hidden = false; const w = t.offsetWidth; t.style.left = clamp(mx - w / 2, 8, el.clientWidth - w - 8) + 'px'; t.style.top = Math.max(60, my - 46) + 'px'; }
 
   // ---------- pantalla ----------
   const keyOf = p => [WSEED, p.id, p.owner, JSON.stringify(p.b), Math.round(cityLevel(p) * 2), p.breach ? 1 : 0, p.capital ? 1 : 0].join('|');
   function ui() {
     if (el) return; el = document.createElement('div'); el.id = 'cview'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
-    el.innerHTML = `<style>#cview{position:fixed;inset:0;z-index:150;background:#1a130c;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}#cview[hidden]{display:none}#cview canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}#cview.drag canvas{cursor:grabbing}
+    el.innerHTML = `<style>#cview{position:fixed;inset:0;z-index:150;background:#1a130c;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}#cview[hidden]{display:none}#cview canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}#cview .cv3[hidden]{display:none}#cview.drag canvas{cursor:grabbing}
 #cview .cvh{position:absolute;left:max(14px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));max-width:calc(100% - 140px);padding:9px 18px 10px;background:linear-gradient(rgba(38,29,20,.93),rgba(22,16,11,.93));border:1px solid var(--gold-dim);border-radius:6px;color:var(--parch);box-shadow:0 3px 14px rgba(0,0,0,.45);pointer-events:none}#cview .cvh h2{margin:0;font-size:clamp(20px,3vw,27px);line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#cview .cvh p{margin:3px 0 0;font-size:14px;opacity:.85}
 #cview .cvb{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;gap:8px}#cview .cvb button{width:46px;height:46px;border-radius:50%;border:1px solid var(--gold-dim);background:linear-gradient(#3d3226,#1f1913);color:var(--parch);font-size:21px;line-height:1;display:grid;place-items:center;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.45)}#cview .cvb button:hover,#cview .cvb button:focus-visible{border-color:#e8c06a;color:#ffe7ae}
 #cview .cvtip{position:absolute;padding:6px 12px;background:rgba(20,14,9,.94);border:1px solid var(--gold-dim);border-radius:5px;color:var(--parch);font-size:15px;white-space:nowrap;pointer-events:none}#cview .cvtip[hidden]{display:none}#cview .cvl{position:absolute;inset:0;display:grid;place-items:center;background:#1a130c;color:var(--parch);font-size:18px;transition:opacity .6s;pointer-events:none}#cview .cvl.out{opacity:0}</style>
@@ -418,12 +436,12 @@ window.CIUDAD = (() => {
     const p = P(id); if (!p || !isCity(p)) return; ui(); const tk = ++token; pid = id; S = null; hover = null; el.hidden = false; api.on = true; nightTo = night = 0; cam.x = 0; cam.y = 0; label(); head(p);
     const l = el.querySelector('.cvl'); l.textContent = _t('Abriendo las puertas de la ciudad…'); l.classList.remove('out'); el.querySelector('.cvtip').hidden = true; el.querySelector('[data-c=x]').focus({ preventScroll: true });
     let s = null; try { s = await build(p, tk); } catch (e) { console.error(e); } if (tk !== token) return; if (!s) return close();
-    S = s; cam.y = -s.R * 0.12; intro = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1; dirtySize = true; cam.z = fit() * 1.12; bound(); last = 0; l.classList.add('out'); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+    S = s; cam.y = -s.R * 0.12; intro = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1; dirtySize = true; cam.z = fit() * 1.12; bound(); last = 0; if (cv3) cv3.hidden = !s.m3; l.classList.add('out'); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
   }
   let busy = false;
   async function refresh() { // si se termina una obra o cambia de dueño, la ciudad se rehace sin cerrar la vista
-    const p = state && P(pid); if (!p || !playing || !isCity(p)) return close(); head(p); if (busy || !S || keyOf(p) === S.key) return; busy = true; const tk = token; try { const s = await build(p, tk); if (s && tk === token) { S = s; hover = null; bound(); } } catch (e) { console.error(e); } busy = false;
+    const p = state && P(pid); if (!p || !playing || !isCity(p)) return close(); head(p); if (busy || !S || keyOf(p) === S.key) return; busy = true; const tk = token; try { const s = await build(p, tk); if (s && tk === token) { const v = S; S = s; hover = null; if (v && v.m3) CIUDAD3.soltar(v); if (cv3) cv3.hidden = !s.m3; dirtySize = true; bound(); } } catch (e) { console.error(e); } busy = false;
   }
-  function close() { token++; api.on = false; cancelAnimationFrame(raf); S = null; hover = null; busy = false; if (el) { el.hidden = true; cv.width = cv.height = 1; } needFrame = true; }
+  function close() { token++; api.on = false; cancelAnimationFrame(raf); if (S && S.m3) { CIUDAD3.soltar(S); if (cv3) cv3.width = cv3.height = 1; } S = null; hover = null; busy = false; if (el) { el.hidden = true; cv.width = cv.height = 1; } needFrame = true; }
   return api;
 })();
