@@ -2854,7 +2854,6 @@ window.I18N_DICT = {
 " cada 6 h (+": [" every 6 h (+", " a cada 6 h (+"],
 "<span class=\"ok\">✓ cumplido</span>": ["<span class=\"ok\">✓ done</span>", "<span class=\"ok\">✓ cumprido</span>"],
 "Consejo · ": ["Tip · ", "Dica · "],
-" provincias</small></span><span class=\"shield\" style=\"background:": [" provinces</small></span><span class=\"shield\" style=\"background:", " províncias</small></span><span class=\"shield\" style=\"background:"],
 " prestigio · 1.º ": [" prestige · 1st ", " prestígio · 1.º "],
 "\">Ver detalles</button><small>": ["\">See details</button><small>", "\">Ver detalhes</button><small>"],
 ": terreno ×": [": terrain ×", ": terreno ×"],
