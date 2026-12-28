@@ -236,11 +236,11 @@ def edificio(k, seed):
     return casa_s(seed)
 # ---------- muralla y palacio
 def almenas(s, x0, x1, y0, y1, z, mat='sillar', a=.9, h=1.15, g=.5):
-    for (o, U, N, l) in s.caras(x0 - .25, x1 + .25, y0 - .25, y1 + .25):
-        s.caja(o + U * l / 2 - N * g / 2 + Z_ * (z + .3), U * l / 2, N * g / 2, Z_ * .4, MT[mat]); n = max(2, round(l / (a * 1.75)))
+    for j, (o, U, N, l) in enumerate(s.caras(x0 - .25, x1 + .25, y0 - .25, y1 + .25)):      # cada cara apenas corrida: si dos piedras caen en el mismo lugar justo, la esquina sale negra
+        o = o + (U + N + Z_) * (.004 * (j + 1)); s.caja(o + U * l / 2 - N * g / 2 + Z_ * (z + .3), U * l / 2, N * g / 2, Z_ * .4, MT[mat]); n = max(2, round(l / (a * 1.75)))
         for i in range(n): u = l * (i + .5) / n; s.caja(o + U * u - N * g / 2 + Z_ * (z + .7 + h / 2), U * a / 2, N * g / 2, Z_ * h / 2, MT[mat]); s.caja(o + U * u - N * g / 2 + Z_ * (z + .75 + h), U * (a / 2 + .06), N * (g / 2 + .06), Z_ * .06, MT['piedra'])
         k = 0
-        while k * .8 < l: s.caja(o + U * (k * .8 + .2) + N * -.02 + Z_ * (z - .35), U * .14, N * .2, Z_ * .28, MT['piedra']); k += 1
+        while k * .8 + .5 < l - .3: s.caja(o + U * (k * .8 + .5) + N * -.02 + Z_ * (z - .35), U * .14, N * .2, Z_ * .28, MT['piedra']); k += 1
 def lienzo(a, b, h=8.5, g=3):
     """tramo de muralla entre dos puntos del mundo, con camino de ronda y almenas afuera"""
     s = Es(int(a.x * 13 + a.y * 7) % 999); a = V3((a.x, a.y, 0)); b = V3((b.x, b.y, 0)); U = (b - a).normalized(); L = (b - a).length; s.M = Matrix.Translation(a) @ Matrix((U, U.cross(-Z_) * -1 if 0 else V3((-U.y, U.x, 0)), Z_)).transposed().to_4x4()

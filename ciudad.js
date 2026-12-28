@@ -3,7 +3,7 @@
 // tamaño (img/ciudad/*.webp, los mismos dibujos agrandados) con gente, animales, humo, banderas y sombras. Se carga recién al abrirla.
 // Coordenadas: unidades del mapa desde el centro de la ciudad; «suelo» = (x, y) sin aplastar, en pantalla y * CY.
 window.CIUDAD = (() => {
-  const TAU = Math.PI * 2, VER = 'v1', VER3 = 'v1', CAP = 0.7; // CAP: el palacio se ve algo más chico que en el mapa, así no tapa los edificios; en el lugar que deja van más casas
+  const TAU = Math.PI * 2, VER = 'v1', VER3 = 'v3', CAP = 0.7; // CAP: el palacio se ve algo más chico que en el mapa, así no tapa los edificios; en el lugar que deja van más casas
   let el, cv, ctx, S = null, cam = { x: 0, y: 0, z: 10 }, raf = 0, last = 0, T = 0, night = 0, nightTo = 0, hover = null, pid = -1, checkT = 0, intro = 0, token = 0, dirtySize = true;
   const api = { on: false, open, close, get S() { return S; }, frame, cam };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
@@ -111,14 +111,14 @@ window.CIUDAD = (() => {
   const motor3 = () => (C3 = C3 || new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'ciudad3.js?' + VER3; e.onload = ok; e.onerror = () => { C3 = null; no(new Error('ciudad3')); }; document.head.appendChild(e); })).then(() => CIUDAD3.motor());
   async function build3(p, tk, fac) {
     if (!await motor3() || tk !== token) return null; let r = null; const V = { px: 6, hi: () => null, cap: 1 }; for (let i = 0; i < 200 && !r; i++) { r = citySprite(p, V); if (!r) await new Promise(q => setTimeout(q, 50)); if (tk !== token) return null; } if (!r) return null; r.R = cityR(p) * CITY_SCALE;
-    const s = await CIUDAD3.armar(p, r, { rnd: mulberry32(p.id * 131 + 5), seguir: () => tk === token, wet: (x, y) => wetAt(r.site.x + x, r.site.y + y * CY), arte: fac }); if (!s) return null; s.key = keyOf(p); s.fac = fac;
+    const s = await CIUDAD3.armar(p, r, { rnd: mulberry32(p.id * 131 + 5), seguir: () => tk === token, wet: (x, y) => wetAt(r.site.x + x, r.site.y + y * CY), arte: fac, centro: (p.id * 5 + (WSEED >>> 0) % 8) % 8 }); if (!s) return null; s.key = keyOf(p); s.fac = fac;
     if (!cv3) { cv3 = CIUDAD3.cv; cv3.className = 'cv3'; el.insertBefore(cv3, cv); } return s;
   }
   function draw3() { // el lienzo de siempre queda arriba, transparente, y recibe el mouse
     const tope = small3() ? 1.6e6 : 4e6, D = Math.min(2, devicePixelRatio || 1, Math.sqrt(tope / (el.clientWidth * el.clientHeight))) * esc3; if (dirtySize) { cv.width = cv.height = 1; dirtySize = false; bound(); }
     CIUDAD3.dibujar(S, { x: cam.x, y: cam.y, z: cam.z * D }, T, night, hover ? hover.id : 0, Math.round(el.clientWidth * D), Math.round(el.clientHeight * D));
   }
-  const ES3 = { saltmar: 1 };
+  const ES3 = { saltmar: 1, aldric: 1 };
 
   async function build(p, tk) {
     const fac = AF(artOwner(p)), reef = isReef(p.id), sty = [];
@@ -397,7 +397,7 @@ window.CIUDAD = (() => {
     if (S && S.m3 && last) { const d = t - last; len3 = d > 400 ? len3 : len3 * 0.94 + d * 0.06; if (len3 > 42 && esc3 > 0.55) { esc3 *= 0.8; len3 = 20; } } frame(t); }
 
   // ---------- cámara ----------
-  const fit = () => Math.max(Math.min(el.clientWidth / (S.R * 2.5), el.clientHeight / (S.R * 1.95)), zmin()), zmin = () => Math.max(el.clientWidth / (2 * S.SX), el.clientHeight / (2 * S.SY)), zmax = () => Math.max(S.px * (S.m3 ? 1.9 : 1.5), fit() * 1.6);
+  const fit = () => Math.max(Math.min(el.clientWidth / (S.R * 2.5), el.clientHeight / (S.R * 1.95)) / (S.aire || 1), zmin()), zmin = () => Math.max(el.clientWidth / (2 * S.SX), el.clientHeight / (2 * S.SY)), zmax = () => Math.max(S.px * (S.m3 ? 1.9 : 1.5), fit() * 1.6);
   function bound() { if (!S) return; cam.z = clamp(cam.z, zmin(), zmax()); const w = el.clientWidth / 2 / cam.z, h = el.clientHeight / 2 / cam.z; cam.x = clamp(cam.x, -S.SX + w, S.SX - w); cam.y = clamp(cam.y, S.OY - S.SY + h, S.OY + S.SY - h); }
   function zoomAt(f, mx, my) { intro = 0; const w = el.clientWidth / 2, h = el.clientHeight / 2, wx = cam.x + (mx - w) / cam.z, wy = cam.y + (my - h) / cam.z; cam.z = clamp(cam.z * f, zmin(), zmax()); cam.x = wx - (mx - w) / cam.z; cam.y = wy - (my - h) / cam.z; bound(); }
 
