@@ -2295,7 +2295,7 @@ function buildCost(p, k) {
   return c;
 }
 // ---------- Al tomar una ciudad (Emiliano 2026-12-14): Capturar, Saquear o Arrasar ----------
-// Capturar: la ciudad queda con sus edificios dañados (no funcionan) y cada uno se repara de una vez al 25 % de lo que costó y tardó.
+// Capturar: los edificios conservan su nivel; unos 4 de cada 10 quedan dañados (no funcionan) y cada uno se repara de una vez al 25 % de lo que costó y tardó.
 // Saquear: botín del 50 % de lo que costaron sus edificios + 20 de oro y de grano por mil habitantes; la ciudad queda sin edificios.
 // Arrasar: botín del 80 % + 40 por mil habitantes; la ciudad vuelve a ser aldea (no en capitales ni en Valcorona).
 const CONQ_H = 24, REP_X = 0.25, SACK_X = 0.5, RAZE_X = 0.8, SACK_POP = 20, RAZE_POP = 40, SACK_POPL = 2 / 3, RAZE_POPL = 1 / 3;
@@ -2317,10 +2317,11 @@ function conqLoot(p, mode) {
   return o;
 }
 const repAll = p => { const o = {}; let h = 0; if (p.dmg) for (const k in p.dmg) { const c = repCost(p, k); for (const r in c) o[r] = (o[r] || 0) + c[r]; h += repTime(p, k); } return { c: o, h }; };
-// la toma pone los edificios (menos murallas) como dañados
-function conqDamage(p) {
-  const d = p.dmg || {};
-  for (const k in p.b) if (BLD[k] && k !== 'muro' && k !== 'ciudad' && p.b[k] > 0) { d[k] = Math.max(d[k] || 0, p.b[k]); p.b[k] = 0; }
+// la toma daña algunos edificios: dejan de funcionar hasta repararlos, sin perder su nivel. Los demás siguen andando. Por hambre casi no hay daños
+const DMG_TOMA = 0.4, DMG_HAMBRE = 0.12;
+function conqDamage(p, hun) {
+  const d = p.dmg || {}, L = Object.keys(p.b).filter(k => BLD[k] && k !== 'muro' && k !== 'ciudad' && p.b[k] > 0), x = L.filter(() => Math.random() < (hun ? DMG_HAMBRE : DMG_TOMA)); if (!hun && L.length && !x.length) x.push(L[Math.random() * L.length | 0]);
+  for (const k of x) { d[k] = Math.max(d[k] || 0, p.b[k]); p.b[k] = 0; }
   if (Object.keys(d).length) p.dmg = d; else delete p.dmg;
 }
 // decide qué hacer con la ciudad tomada; el jugador tiene CONQ_H horas (o dos turnos) para cambiar Capturar por Saquear o Arrasar
@@ -2983,6 +2984,15 @@ function armiesHere(id) {
   if (!APOS || APOS.t !== state.time || APOS.n !== state.armies.length || APOS.s !== state) { const m = new Map(); for (const b of state.armies) if (b.at !== null) { let l = m.get(b.at); if (!l) m.set(b.at, l = []); l.push(b); } APOS = { t: state.time, n: state.armies.length, s: state, m }; }
   return APOS.m.get(id) || [];
 }
+// los que sitian una ciudad acampan de cara a la muralla, del lado por el que llegaron; si son varios se reparten alrededor
+const cercando = a => a.at === null && a.atWall != null && a.atWall === a.to && !a.meet && isCity(P(a.to));
+const CERCO = new Map();
+function cercoPos(a) {
+  const p = P(a.to), i = state.armies.filter(b => cercando(b) && b.to === a.to).indexOf(a), R = cityR(p) * CITY_SCALE, key = [WSEED, p.id, a.from, i, Math.round(R)].join(), v = CERCO.get(key); if (v) return v; if (CERCO.size > 300) CERCO.clear();
+  const c = citySite(p), q = P(a.from), g0 = Math.atan2((q.y - c.y) / 0.62, wdx(q.x - c.x)), l = R * 1.04 + 19; let best = null;
+  for (let k = 0; k < 26; k++) { const g = g0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.8 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.12, x = c.x + Math.cos(g) * l, y = c.y + Math.sin(g) * l * 0.62; let n = 0; for (const [u, w] of [[0, 0], [9, 0], [-9, 0], [0, 6], [0, -6]]) if (wetAt(x + u, y + w)) n++; if (!best || n < best[0]) best = [n, x, y]; if (!n) break; }
+  const o = [best[1], best[2]]; CERCO.set(key, o); return o;
+}
 function armyPos(a) {
   if (a.at !== null) {
     const p = P(a.at), gs = armiesHere(a.at).filter(inGar);
@@ -2993,7 +3003,7 @@ function armyPos(a) {
     const ang = -Math.PI / 2 + (i / n) * Math.PI * 2, r = 13 + n * 1.5;
     return [p.x + Math.cos(ang) * r, p.y + 15 + Math.sin(ang) * r * 0.75];
   }
-  const A = P(a.from), B = P(a.to);
+  const A = P(a.from), B = P(a.to); if (cercando(a)) return cercoPos(a);
   if ((A.sea || B.sea) && typeof seaPos === 'function') { const q = seaPos(a.from, a.to, a.prog); if (q) return q; } // por mar se navega solo por el agua (Emiliano 2026-12-12)
   if (typeof legPos === 'function') { const q = legPos(a.from, a.to, a.prog, a.lib); if (q) return q; } // rodea las ciudades y cruza las murallas por la puerta (Emiliano 2026-12-29)
   if (typeof roadPos === 'function') { const q = roadPos(a.from, a.to, a.prog); if (q) return q; } // por camino se marcha sobre su trazado (Emiliano 2026-12-09)
@@ -3146,6 +3156,9 @@ function tacDim(a, t) { // frente y fondo de la tropa, igual que como la dibuja 
   const tot = LANDU.reduce((q, k) => q + (a.u[k] || 0), 0) || 1, m = TAC_JIN[t], h = Math.max(6, a.u[t] * Math.min(20, 1000 / tot) * (m ? 0.5 : 1)), ex = m ? 1.7 : TAC_TIRO[t] ? 1.35 : 1.05, ey = m ? 3.3 : TAC_TIRO[t] ? 1.7 : 1.35, c = Math.max(4, Math.ceil(Math.sqrt(h * 2.2 * ey / ex)));
   return [c * ex / 3.2, Math.ceil(h / c) * ey / 3.2];
 }
+// la milicia de una ciudad también forma y pelea a la vista: un ejército de mentira que vive en p.mt mientras dura la batalla (el número real sigue siendo p.gar)
+function milicia(p) { const g = garOf(p); if (!isCity(p) || g < 2) { delete p.mt; return null; } const m = p.mt || (p.mt = { id: -1 - p.id, at: p.id, mil: 1, u: zero(), path: [], mor: 1 }); m.f = p.owner; m.u.lan = g * 0.6; m.u.arq = g * 0.4; return m; }
+const tacMil = () => state.provs.filter(p => p.mt && tacOf(p.mt)).map(p => p.mt), tacTodos = () => state.armies.concat(tacMil());
 function tacCampo(p, a) { // dónde se pelea: al sur de la ciudad, en tierra firme; en el camino, donde se cruzaron
   if (!p) return armyPos(a);
   try {
@@ -3155,13 +3168,13 @@ function tacCampo(p, a) { // dónde se pelea: al sur de la ciudad, en tierra fir
   } catch (e) { return [p.x, p.y + 30]; }
 }
 function tacPon(a, o, dir, i) { // la formación de arranque: a pie adelante, tiradores atrás, jinetes en las puntas. dir: 1 mira al sur, -1 al norte
-  const T = a.tac = { t: state.time, o, b: {}, q: {}, m: {}, ...(a.ga && a.gl ? { au: 1 } : {}) }, L = LANDU.filter(k => a.u[k] >= 0.5), pie = L.filter(k => !TAC_JIN[k] && !TAC_TIRO[k]), tir = L.filter(k => TAC_TIRO[k] && !TAC_JIN[k]), jin = L.filter(k => TAC_JIN[k]), y0 = -dir * (TAC.sep + i * 14), g = dir * Math.PI / 2;
+  const T = a.tac = { t: state.time, o, b: {}, q: {}, m: {}, ...(a.asl && a.asl[0] === a.at ? { au: a.asl[1] } : a.ga && a.gl ? { au: 1 } : {}) }, L = LANDU.filter(k => a.u[k] >= 0.5), pie = L.filter(k => !TAC_JIN[k] && !TAC_TIRO[k]), tir = L.filter(k => TAC_TIRO[k] && !TAC_JIN[k]), jin = L.filter(k => TAC_JIN[k]), y0 = -dir * (TAC.sep + i * 14), g = dir * Math.PI / 2;
   const fila = (l, y) => { const w = l.map(k => tacDim(a, k)[0] + 2), tot = w.reduce((q, v) => q + v, 0); let x = -tot / 2; l.forEach((k, j) => { T.b[k] = [x + w[j] / 2, y, g, 0, 0]; x += w[j]; }); return tot / 2; };
   const h = Math.max(fila(pie, y0), fila(tir, y0 - dir * (pie.length ? 9 : 0))); jin.forEach((k, j) => { T.b[k] = [(j % 2 ? -1 : 1) * (h + 5 + tacDim(a, k)[0] / 2 + (j >> 1) * 8), y0, g, 0, 0]; });
   return T;
 }
 function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde cada bando
-  const E = [A, B].map(l => l.filter(a => !inGar(a) && LANDU.some(k => a.u[k] >= 0.5))); // un resto de 0,3 lanceros y 0,3 arqueros ya no forma
+  const E = [A, B].map(l => l.filter(a => LANDU.some(k => a.u[k] >= 0.5))); // la guarnición también forma;  un resto de 0,3 lanceros y 0,3 arqueros ya no forma
   if (!E[0].length || !E[1].length || !E.flat().some(a => isHuman(a.f))) return [E[1].length ? 1 : 8, E[0].length ? 1 : 8]; // a los restos sueltos se los termina enseguida
   const v = E.flat().map(tacOf).find(Boolean), o = v ? v.o : tacCampo(p, A[0]).map(n => Math.round(n * 10) / 10), norte = p && p.owner !== fa && B.some(b => b.f === p.owner) ? 1 : 0; // el dueño forma del lado de su ciudad
   const G = E.map((l, s) => l.flatMap((a, i) => { const nuevo = !tacOf(a) || a.tac.o[0] !== o[0], T = nuevo ? tacPon(a, o, s === norte ? 1 : -1, i) : a.tac; T.t = state.time; T.nw = nuevo ? 1 : 0;
@@ -3207,19 +3220,19 @@ function tacArenga(a) { const T = tacOf(a); if (!T || !a.gl || T.w) return false
 // quién manda: 1 confía en el general, 0 dirige el jugador (T.au). Cuánto sabe usar las órdenes el que manda: la IA según la dificultad, el general según la confianza que le tienen
 const tacLv = a => isHuman(a.f) ? a.tac && a.tac.au === 1 ? genLv(a) : 0 : difOf() === DIFS.facil ? 0 : difOf() === DIFS.dificil ? 1 : 0.5;
 function tacManda(a, v, siempre) { const T = tacOf(a); if (siempre != null) { if (siempre && a.gl) a.ga = 1; else delete a.ga; } if (!T) return siempre != null;
-  for (const b of state.armies) { const V = b.f === a.f && tacOf(b); if (!V || V.o[0] !== T.o[0] || V.o[1] !== T.o[1]) continue; V.au = v ? 1 : 0; if (!v) continue; const lv = genLv(b), jin = state.armies.some(e => { const W = hostile(e.f, a.f) && tacOf(e); return W && W.o[0] === T.o[0] && W.o[1] === T.o[1] && Object.keys(W.b).some(k => TAC_JIN[k]); });
+  for (const b of state.armies) { const V = b.f === a.f && tacOf(b); if (!V || V.o[0] !== T.o[0] || V.o[1] !== T.o[1]) continue; V.au = v ? 1 : 0; if (!v) continue; const lv = genLv(b), jin = tacTodos().some(e => { const W = hostile(e.f, a.f) && tacOf(e); return W && W.o[0] === T.o[0] && W.o[1] === T.o[1] && Object.keys(W.b).some(k => TAC_JIN[k]); });
     for (const k in V.b) if (TAC_JIN[k] && !V.b[k][4] && !V.q[k] && Math.random() < 0.7 * lv) { if (jin) { V.m[k] = 'car'; continue; } const x = Math.sign(V.b[k][0]) || 1, y = Math.sign(V.b[k][1]) || 1; V.q[k] = [[x * 40, -y * 4], [x * 22, -y * (TAC.sep + 14)]]; } } return true; }
 // órdenes de los botones: 'car' cargar, 'agu' aguantar, 'atr' retroceder, 'lib' pelear por su cuenta. Sin tropa, para todo el ejército
 function tacModo(a, m, t) { const T = tacOf(a); if (!T) return false; if (!T.m) T.m = {}; let n = 0;
   for (const k of t ? [t] : Object.keys(T.b)) { const b = T.b[k]; if (!b || tacHuye(b)) continue; n++; const tq = T.q[k]; delete T.m[k];
     if (m === 'agu') { T.m[k] = 'agu'; delete T.q[k]; } else if (m === 'car') { if (TAC_TIRO[k] && !TAC_JIN[k]) { delete T.q[k]; continue; } T.m[k] = 'car'; if (tq && typeof tq[0] !== 'string') delete T.q[k]; } else if (m === 'lib') delete T.q[k];
-    else if (m === 'atr') { let e = null, d = 1e9; for (const x of state.armies) { const V = x !== a && hostile(x.f, a.f) && tacOf(x); if (V && V.o[0] === T.o[0] && V.o[1] === T.o[1]) for (const j in V.b) { const l = Math.hypot(V.b[j][0] - b[0], V.b[j][1] - b[1]); if (l < d) { d = l; e = V.b[j]; } } } if (!e) continue; const x = b[0] - e[0], y = b[1] - e[1], l = Math.hypot(x, y) || 1; let X = b[0] + x / l * 22, Y = b[1] + y / l * 22; const R = tacR(a), g = Math.hypot(X, Y); if (g > R) { X *= R / g; Y *= R / g; } if (wetAt(T.o[0] + X, T.o[1] + Y * TACY)) continue; T.q[k] = [[X, Y]]; T.m[k] = undefined; delete T.m[k]; b[4] = 0; } }
+    else if (m === 'atr') { let e = null, d = 1e9; for (const x of tacTodos()) { const V = x !== a && hostile(x.f, a.f) && tacOf(x); if (V && V.o[0] === T.o[0] && V.o[1] === T.o[1]) for (const j in V.b) { const l = Math.hypot(V.b[j][0] - b[0], V.b[j][1] - b[1]); if (l < d) { d = l; e = V.b[j]; } } } if (!e) continue; const x = b[0] - e[0], y = b[1] - e[1], l = Math.hypot(x, y) || 1; let X = b[0] + x / l * 22, Y = b[1] + y / l * 22; const R = tacR(a), g = Math.hypot(X, Y); if (g > R) { X *= R / g; Y *= R / g; } if (wetAt(T.o[0] + X, T.o[1] + Y * TACY)) continue; T.q[k] = [[X, Y]]; T.m[k] = undefined; delete T.m[k]; b[4] = 0; } }
   return n > 0;
 }
 function tacVa(p, A, B, fa, dt) { try { return tacStep(p, A, B, fa, dt); } catch (e) { if (!tacVa.e) { tacVa.e = 1; console.error(e); } return [1, 1]; } } // un fallo acá no puede frenar la partida
 function tacOrden(a, t, x, y) { // el jugador manda una tropa a un lugar del campo o contra una tropa enemiga
   const T = tacOf(a); if (!T || !T.b[t] || tacHuye(T.b[t]) || !isFinite(x) || !isFinite(y)) return false; const R = tacR(a), l = Math.hypot(x, y); if (l > R) { x *= R / l; y *= R / l; }
-  for (const e of state.armies) { const V = e !== a && hostile(e.f, a.f) && tacOf(e); if (V && V.o[0] === T.o[0] && V.o[1] === T.o[1]) for (const k in V.b) if (Math.hypot(V.b[k][0] - x, V.b[k][1] - y) < tacDim(e, k)[0] / 2 + 1) { T.q[t] = [e.id + k]; T.b[t][4] = 0; if (T.m && T.m[t] === 'agu') delete T.m[t]; return true; } }
+  for (const e of tacTodos()) { const V = e !== a && hostile(e.f, a.f) && tacOf(e); if (V && V.o[0] === T.o[0] && V.o[1] === T.o[1]) for (const k in V.b) if (Math.hypot(V.b[k][0] - x, V.b[k][1] - y) < tacDim(e, k)[0] / 2 + 1) { T.q[t] = [e.id + k]; T.b[t][4] = 0; if (T.m && T.m[t] === 'agu') delete T.m[t]; return true; } }
   if (wetAt(T.o[0] + x, T.o[1] + y * TACY)) return false; T.q[t] = [[Math.round(x * 10) / 10, Math.round(y * 10) / 10]]; T.b[t][4] = 0; if (T.m) delete T.m[t]; return true;
 }
 function stepCombat(dt) {
@@ -3265,7 +3278,7 @@ function stepCombat(dt) {
     if (garOf(p) > 0.05) {
       const A = list.filter(a => a.f === att), uA = sumU(A), K = 0.065 * dt * rnd(0.85, 1.15);
       const sA = power(uA, null, 'atk', att, false) * vetOf(A) * genMul(A) * (0.4 + 0.6 * moraleOf(A)) * (p.b.muro ? 1 + 0.1 * engAt(pid, att) : 1);
-      const kA = applyDamage(A, garOf(p) * GAR_ATK * defMult(p) * K) || 0, kG = Math.min(p.gar, sA * K / GAR_DEF);
+      const M = milicia(p), [tA, tM] = M ? tacVa(p, A, [M], att, dt) : [1, 1], kA = applyDamage(A, garOf(p) * GAR_ATK * defMult(p) * K * tM) || 0, kG = Math.min(p.gar, sA * K * tA / GAR_DEF);
       p.gar = Math.max(0, garOf(p) - kG); giveXp(A, kG); tally(att, 'dead', kA); tally(att, 'kill', kG); tally(p.owner, 'kill', kA); if (state.obj) objKill(att, p.owner, kG); p.siege = null;
       battleTick('p' + pid, p, att, p.owner, kA + kG, count(uA) + garOf(p), p.x, p.y, false, A);
       if (!p.battle || state.time - p.battle > 6) addLog(`${_t("La milicia de ")}${p.name}${_t(" resiste a ")}${fname(att)}.`, 'me', [att, p.owner]);
@@ -3303,7 +3316,7 @@ function stepCombat(dt) {
     // barcos solos en costa ajena vuelven al mar
     else if (!q.sea && landN(a.u) < 0.5 && !a.path.length && q.owner !== a.f && rel(a.f, q.owner).st !== 'alianza') { const z = GEO.adj[q.id].find(n => n >= NL); if (z !== undefined) a.path = [z]; }
   }
-  for (const a of state.armies) { genRise(a); if (a.tac && !tacOf(a)) delete a.tac; }
+  for (const a of state.armies) { genRise(a); if (a.tac && !tacOf(a)) delete a.tac; if (a.asl && !a.tac && (a.at === null ? a.to !== a.asl[0] : a.at !== a.asl[0] || P(a.at).owner === a.f)) delete a.asl; } for (const p of state.provs) if (p.mt && !tacOf(p.mt)) delete p.mt;
   // limpiar ejércitos destruidos
   const before = state.armies.length;
   state.armies = state.armies.filter(a => { for (const k of UT) if (a.u[k] < 0.02) a.u[k] = 0; const ok = !spent(a.u); if (!ok && a.gen) { const D = state.deadA || (state.deadA = []); D.push({ id: a.id, gen: a.gen, f: a.f, t: state.time }); if (D.length > 60) D.shift(); } return ok; });
@@ -3343,7 +3356,7 @@ function capture(p, f, hun = false) { // hun: cayó por hambre, vacía y sin pel
     return;
   }
   if (isCity(p) && !origen(p) && p.owner !== 'neutral') p.fo = p.owner; // la ciudad guarda los rasgos de quien la levantó
-  const old = p.owner; p.owner = f; ROADV++; if (old !== f) { tally(f, 'take', 1); tally(old, 'lost', 1); } if (old !== 'neutral' && old !== f) { const r = rel(f, old); if (r.st === 'guerra') { r.tk = state.time; r.net = (r.net || 0) + (f < old ? 1 : -1); } } p.siege = null; p.queue = []; if (hun) { p.pop = 0; p.wallDmg = 0; p.breach = false; p.slow = state.time + ASE.slowH; p.hunT = 1; } else { p.pop = Math.max(1, (p.pop ?? popInit(p)) * 0.75); p.b.muro = Math.max(0, p.b.muro - 1); p.wallDmg = wallMax(p); p.breach = p.b.muro > 0; } p.b.prod = Math.max(0, p.b.prod - 1); state.dirty = true;
+  const old = p.owner; p.owner = f; ROADV++; if (old !== f) { tally(f, 'take', 1); tally(old, 'lost', 1); } if (old !== 'neutral' && old !== f) { const r = rel(f, old); if (r.st === 'guerra') { r.tk = state.time; r.net = (r.net || 0) + (f < old ? 1 : -1); } } p.siege = null; p.queue = []; if (hun) { p.pop = 0; p.wallDmg = 0; p.breach = false; p.slow = state.time + ASE.slowH; p.hunT = 1; } else { p.pop = Math.max(1, (p.pop ?? popInit(p)) * 0.75); if (!isCity(p)) p.b.muro = Math.max(0, p.b.muro - 1); p.wallDmg = wallMax(p); p.breach = p.b.muro > 0; } if (!isCity(p)) p.b.prod = Math.max(0, p.b.prod - 1); state.dirty = true;
   if (isCity(p) && old !== 'neutral') { p.roadAt = state.time + 48; if (isHuman(f)) addLog(`${_t("Construyendo los caminos de ")}${p.name}${_t(": 2 días antes de cualquier otra obra.")}`, '', f); }
   if (hun) addLog(`${F[f].name}${_t(" asedió ")}${p.name}${_t(" hasta que todos murieron de hambre. La ciudad cayó sin pelea.")}`, 'me', { [f]: 'me', [old]: 'bad' });
   else addLog(`${F[f].name}${_t(" toma ")}${p.name}${old === 'neutral' ? '' : _t(' de ') + F[old].name}.`, '', { [f]: 'good', [old]: 'bad' });
@@ -3351,7 +3364,7 @@ function capture(p, f, hun = false) { // hun: cayó por hambre, vacía y sin pel
   if (p.capital && old !== 'neutral') addLog(`${_t("¡Cae la capital ")}${p.name}${_t("! El estandarte de ")}${F[old].name}${_t(" arde.")}`, 'me', { [f]: 'good', [old]: 'bad' });
   delete p.conq; unrTake(p, f, old, hun);
   if (isCity(p)) {
-    conqDamage(p);
+    conqDamage(p, hun);
     if (isHuman(f)) { p.conq = { f, until: state.time + conqWin() }; if (hun) p.conq.h = Math.round(pop0 * 1000) / 1000; else addLog(`${p.name}${_t(": elige Capturar, Saquear o Arrasar.")}`, 'me', f); }
     else conqDo(p, f, aiConq(p, f, hun), hun);
   }
@@ -5096,6 +5109,7 @@ function runCmd(f, c) {
     case 'lift': { const a = A(c.a); return !!a && a.at === null && a.atWall === a.to && !a.meet && turnBack(a); }
     case 'retreat': { const a = A(c.a); return !!a && retreat(a); }
     case 'stop': { const a = A(c.a); if (!a) return false; a.path = []; a.ord = []; delete a.fuera; return true; }
+    case 'tasl': { const a = A(c.a); if (!a || !P(c.p)) return false; if (c.s && a.gl) a.ga = 1; a.asl = [c.p, c.v ? 1 : 0]; return true; } // cómo se pelea el asalto por la brecha
     case 'tacc': { const a = A(c.a); return !!a && tacManda(a, c.v, c.s); }
     case 'tac': { const a = A(c.a); if (!a) return false; const ok = tacOrden(a, c.t, +c.x, +c.y); if (ok) a.tac.au = 0; return ok; }
     case 'tacm': { const a = A(c.a); if (!a) return false; const ok = c.m === 'are' ? tacArenga(a) : tacModo(a, c.m, c.t); if (ok) a.tac.au = 0; return ok; }
@@ -8205,7 +8219,9 @@ function emitSmoke(dt) {
 }
 
 // ---------- Ciudades en miniatura: crecen con el nivel y muestran sus murallas ----------
-function cityLevel(p) { return (p.capital ? 3 : p.city ? 1 : 0) + p.b.prod + (p.b.mercado || 0) * 0.8; }
+// lo que se ve en la ciudad: un edificio dañado sigue en pie con su nivel (Emiliano 2026-12-29: «los edificios deben respetar el nivel en el cual estaban»)
+const bVer = p => { if (!p.dmg) return p.b; const o = { ...p.b }; for (const k in p.dmg) o[k] = Math.max(o[k] || 0, p.dmg[k]); return o; };
+function cityLevel(p) { const b = bVer(p); return (p.capital ? 3 : p.city ? 1 : 0) + b.prod + (b.mercado || 0) * 0.8; }
 // Ciudades vistas desde arriba, como maquetas: cientos de tejados con sombra, patios, calles y murallas.
 // Se pintan una vez por ciudad (en caché) y crecen con su nivel.
 const CITY_CACHE = new Map(), CPX = 5; // píxeles por unidad de mapa en la caché
@@ -8730,7 +8746,7 @@ function czCoast(pts, lim, m) {
 }
 // V: vista de cerca (ciudad.js). Pide la misma ciudad a V.px píxeles por unidad y recibe las piezas sueltas, sin tocar la caché del mapa
 function citySprite(p, V) {
-  const lv = cityLevel(p), key = p.id + '|' + Math.round(lv * 2) + '|' + p.b.muro + '|' + p.owner + '|' + (p.b.supermuro ? 1 : 0) + '|' + (p.capital ? 1 : 0) + '|' + (p.breach ? 1 : 0) + '|' + (p.b.almacen ? 1 : 0);
+  const pb = bVer(p), lv = cityLevel(p), key = p.id + '|' + Math.round(lv * 2) + '|' + p.b.muro + '|' + p.owner + '|' + (p.b.supermuro ? 1 : 0) + '|' + (p.capital ? 1 : 0) + '|' + (p.breach ? 1 : 0) + '|' + (pb.almacen ? 1 : 0);
   let c = V ? null : CITY_CACHE.get(key); if (c) { c.fr = FR; if (LOWMEM) { CITY_CACHE.delete(key); CITY_CACHE.set(key, c); } return c; }
   if (czLeft > 0) return null; // las láminas todavía cargan
   if (!V) { if (cityBudget <= 0) { for (const [k, v] of CITY_CACHE) if (k.startsWith(p.id + '|')) { v.fr = FR; return v; } return null; } // se pinta en un cuadro siguiente
@@ -8830,7 +8846,7 @@ function citySprite(p, V) {
   const spr = (k, x, y, W) => { const n = ['espias-' + AF(artOwner(p)), ownArt + '-' + k, bs + '-' + k].find((q, i) => CZI[q] && (i ? i > 1 || ownArt : k === 'espias')), s = CZI[n]; if (!s || !s.im.naturalWidth) return false; const H = W * s.height / s.width, q = V && V.hi(n) || s;
     add(y, () => g.drawImage(q.im, q.x, q.y, q.width, q.height, x - W / 2, y * CY + W * 0.27 - H, W, H), V && { k, x, y, W, H }); return true; };
   if (bs) { // edificios según lo construido: cuartel, establo, mercado, taller, templo...
-    const B = p.b, want = [];
+    const B = pb, want = [];
     if (B.cuartel) want.push('cuartel'); if (B.supercuartel) want.push('fortin'); if (B.establo) want.push('establo');
     if (B.espias) want.push('espias');
     if (B.mercado) want.push('mercado'); if (B.mercado >= 2) want.push('plaza'); if (B.mercado >= 3) want.push('gremio');
@@ -10309,15 +10325,15 @@ function updateDisp(dt) {
     alive.add(a.id);
     const ap = armyPos(a); let [tx, ty, rhx, rhy] = ap; const px = tx, py = ty, ang = ap.ang ?? 1; ty += off;
     // ejércitos que marchan por el mismo camino se separan un poco para que se vean todos
-    if (a.at === null && !a.meet && !(afloat(a) && seaRoute(a.from, a.to))) { const A = P(a.from), B = P(a.to), L = pdist(A, B) || 1, o = ((a.id % 3) - 1) * (fijo ? 4 : 9 * Math.pow(cam.z, 0.3) / cam.z) * ang; tx += -(B.y - A.y) / L * o; ty += wdx(B.x - A.x) / L * o; }
+    const cer = cercando(a); if (a.at === null && !cer && !a.meet && !(afloat(a) && seaRoute(a.from, a.to))) { const A = P(a.from), B = P(a.to), L = pdist(A, B) || 1, o = ((a.id % 3) - 1) * (fijo ? 4 : 9 * Math.pow(cam.z, 0.3) / cam.z) * ang; tx += -(B.y - A.y) / L * o; ty += wdx(B.x - A.x) / L * o; }
     if (a.at !== null) { const p = P(a.at); tx = p.x + (tx - p.x) * spread; ty = p.y + 15 + (ty - p.y - 15) * spread; if (a.esp && a.esp[0] === a.at) { tx = px; ty = py + off; } }
     { const bp = boardPt(a); if (bp) { tx = bp[0]; ty = bp[1] + off * 0.3; } }
-    let d = DISP.get(a.id); if (d) { d.tx = a.at !== null ? tx : null; d.ty = ty; }
+    let d = DISP.get(a.id); if (d) { d.tx = a.at !== null || cer ? tx : null; if (cer) d.cer = now; d.ty = ty; }
     const n = count(a.u);
     if (!d) { DISP.set(a.id, { x: tx, y: ty, face: 1, faceS: 1, moving: false, walk: 0, hx: 1, hy: 0, n, born: dispInit ? now : 0, dust: 0 }); continue; }
     if (!Number.isFinite(d.x + d.y)) { d.x = tx; d.y = ty; }
     if (WRAP) { const sh = d.x - (tx - wdx(tx - d.x)); if (sh) d.x -= sh; } // del otro lado de la costura: se mueve la copia más cercana
-    const moving = a.at === null, kf = moving ? 1 : Math.min(1, dt * 4);
+    const moving = a.at === null && !cer, kf = moving && !(now - d.cer < 1.5) ? 1 : Math.min(1, dt * 4);
     const dx = (tx - d.x) * kf, dy = (ty - d.y) * kf;
     d.x += dx; d.y += dy;
     const dist = Math.hypot(dx, dy);
@@ -11418,7 +11434,7 @@ function setSpeed(s) { if (spTurns()) { toast(_t('Partida por turnos: el reloj a
 // vista de cerca de la ciudad: ciudad.js se baja recién la primera vez que se abre
 let CVLOAD = null;
 const EMUNDO = !/[?&]sinfusion/.test(location.search);
-function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v22'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
+function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v23'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
 function openCity(id) { cargaCiudad().then(() => { const p = P(id); if (window.MUNDO && p && MUNDO.puede(p) && isCity(p)) { MUNDO.vuela(p); } else CIUDAD.open(id); }, () => {}); } // con la ciudad viva en el mapa, la cámara baja hasta ella
 const cityBtn = () => ''; // «Ver ciudad» ya no existe: la ciudad se ve en el mapa, acercándose (Emiliano 2026-12-28)
 function renderPanel() { if (!state) return; renderSel(); renderDrawer(); tutPulse(); }
@@ -11719,7 +11735,7 @@ function conqHtml(p, box) {
   const hun = p.conq.h != null, ra = repAll(p), sk = conqLoot(p, 'sack'), rz = conqLoot(p, 'raze'), cr = canRaze(p), lost = (p.pop || 0);
   const btn = (m, body, dis, t) => `<button class="cqb ${m}" data-act="conq" data-m="${m}" data-p="${p.id}"${dis ? ' disabled' : ''}${t ? ` title="${t}"` : ''}><img class="cqi" src="img/conq/${m}.webp" alt="" onerror="this.remove()" draggable="false"><b>${CONQ_N[m]}</b><span>${body}</span></button>`;
   return `<div class="cqbox"><div class="cqh">${box ? `<button class="linkbtn" data-act="conqgo" data-p="${p.id}">${esc(p.name)}</button>` : `<b>${esc(p.name)}</b>`}<small>${fmtH(p.conq.until - state.time)}</small></div><div class="cqrow">
-    ${btn('cap', Object.keys(ra.c).length ? `${costHtml(ra.c, state.factions[me].res)}<span class="cst">${ico('hammer')}${fmtH(ra.h)}</span>` : '<span class="cst">0</span>', false, _t('Edificios dañados: se reparan'))}
+    ${btn('cap', Object.keys(ra.c).length ? `${costHtml(ra.c, state.factions[me].res)}<span class="cst">${ico('hammer')}${fmtH(ra.h)}</span>` : '<span class="cst">0</span>', false, _t('Los edificios conservan su nivel. Los dañados se reparan'))}
     ${hun ? '' : btn('sack', `${gainHtml(sk)}<span class="cst">${ico('pop')}−${Math.round(lost * (1 - SACK_POPL) * 10) / 10}</span>`, false, _t('Sin edificios'))}
     ${btn('raze', hun ? '<span class="cst">0</span>' : `${gainHtml(rz)}<span class="cst">${ico('pop')}−${Math.round(lost * (1 - RAZE_POPL) * 10) / 10}</span>`, !cr, cr ? _t('Deja de ser ciudad') : _t('Las capitales no se arrasan'))}
   </div></div>`;
@@ -13297,10 +13313,11 @@ function frameBody(now) {
 // ---------- Panel de batalla: fuerzas, cada tropa con su valor, y las órdenes ----------
 const BTL = { no: 0, key: '', vis: new Map(), el: document.getElementById('btl') };
 function btlVer(a) { const T = tacOf(a); if (!T) return; BTL.no = 0; selArmy = a.id; selProv = -1; selGroup = []; if (state.speed > 1 && !NET) state.speed = 1; btlTick(); cam.z = viewW < 700 ? 7.5 : 14; calcPads(); centerOn(...T.o); cam.z = viewW < 700 ? 7.5 : 14; renderPanel(); needFrame = true; }
-const btlLado = (a, mio) => { const T = a.tac; return state.armies.filter(b => { const V = tacOf(b); return V && V.o[0] === T.o[0] && V.o[1] === T.o[1] && (mio ? !hostile(b.f, a.f) : hostile(b.f, a.f)); }); };
+const btlLado = (a, mio) => { const T = a.tac; return tacTodos().filter(b => { const V = tacOf(b); return V && V.o[0] === T.o[0] && V.o[1] === T.o[1] && (mio ? !hostile(b.f, a.f) : hostile(b.f, a.f)); }); };
 function btlTick() {
   const el = BTL.el, me = state && playing ? state.player : null;
-  if (me) for (const a of state.armies) if (a.f === me && tacOf(a)) { const v = BTL.vis.get(a.id); BTL.vis.set(a.id, a.tac.t); if ((v == null || a.tac.t - v > 2 || a.tac.t < v - 1) && btlLado(a).length) btlPregunta(a); }
+  if (me) for (const a of state.armies) if (a.f === me && tacOf(a)) { const v = BTL.vis.get(a.id); BTL.vis.set(a.id, a.tac.t); if ((v == null || a.tac.t - v > 2 || a.tac.t < v - 1) && btlLado(a).length) { if (a.asl && a.tac.au === 0) btlVer(a); else btlPregunta(a); } }
+  if (me) btlBrecha(me);
   const a = me && state.armies.find(x => x.id === selArmy && x.f === me), T = a && !selGroup.length && a.id !== BTL.no && tacOf(a), ve = !!(T && Object.keys(T.b).length && btlLado(a).length);
   if (BTL.no) { const q = state && state.armies.find(x => x.id === BTL.no); if (!q || !tacOf(q)) BTL.no = 0; }
   if (ve !== document.body.classList.contains('enbtl')) { document.body.classList.toggle('enbtl', ve); el.hidden = !ve; BTL.key = ''; if (!ve) { if (window.MUNDO && MUNDO.elige) MUNDO.elige(0, null); } setTimeout(calcPads, 0); } if (!ve) return;
@@ -13319,9 +13336,21 @@ function btlPregunta(a) {
   if (a.tac.au != null) return; const otro = M.find(b => b !== a && b.f === a.f && a.tac && b.tac.au != null); if (otro) { cmd({ k: 'tacc', a: a.id, v: otro.tac.au }); return; }
   if (nb < 2) { cmd({ k: 'tacc', a: a.id, v: 1 }); return; } // un resto de tropa no merece la pregunta
   if (!a.gl || document.getElementById('overlay').hidden === false || document.querySelector('#btlq:not([hidden])') || window.CAMPW || document.querySelector('#pdet:not([hidden])')) { btlAvisa(a); return; }
-  let el = document.getElementById('btlq'); if (!el) { el = document.createElement('div'); el.id = 'btlq'; el.addEventListener('click', ev => { const b = ev.target.closest('[data-q]'); if (!b) return; el.hidden = true; const x = state.armies.find(q => q.id === el.a); if (!NET && el.v > 0) state.speed = el.v; SND.play('click'); if (!x || !tacOf(x)) return; const q = b.dataset.q; cmd({ k: 'tacc', a: x.id, v: q === 'yo' ? 0 : 1, ...(q === 'si' ? { s: 1 } : {}) }); if (q === 'yo') btlVer(x); else BTL.no = x.id; renderPanel(); }); document.body.appendChild(el); }
-  el.a = a.id; el.v = state.speed; if (!NET) state.speed = 0; const c = Math.round(a.gc || 0), dic = c < 25 ? _t('Todavía le falta práctica: usa pocas órdenes.') : c < 60 ? _t('Ya sabe cuándo cargar y cuándo aguantar.') : _t('Pelea como un veterano: rodea, carga y arenga a tiempo.');
-  el.innerHTML = `<div class="frame pdcard" role="dialog" aria-label="${_t('¿Quién dirige la batalla?')}"><div class="pd-h">${genPic(a, 'big')}<div><h2>${esc(armyName(a))}${_t(' entró en batalla')}</h2><p>${esc(a.gen)} · ${a.gw || 0}${_t(' victorias')} · ${_t('Confianza')} ${c} %</p></div></div><div class="btop" style="--ca:${rgb(a.f)};--cb:${rgb(E[0].f)}"><b>${Math.ceil(na)}</b><span class="bfz"><i style="width:${(100 * na / (na + nb || 1)).toFixed(0)}%"></i></span><b>${Math.ceil(nb)}</b></div><p class="hint">${dic}</p><div class="bqs"><button class="gbtn gold" data-q="yo"><b>${_t('Dirigir yo')}</b><small>${_t('Das las órdenes a cada tropa')}</small></button><button class="gbtn" data-q="gen"><b>${_t('Confiar en el general')}</b><small>${_t('Pelea solo, gana confianza y más experiencia')}</small></button></div><button class="linkbtn" data-q="si">${_t('Confiar siempre en este general')}</button></div>`; el.hidden = false; SND.play('attack');
+  const el = btlEl();
+  btlModal(el, a, null, na, nb, E[0].f);
+}
+function btlEl() { let el = document.getElementById('btlq'); if (!el) { el = document.createElement('div'); el.id = 'btlq'; el.addEventListener('click', ev => { const b = ev.target.closest('[data-q]'); if (!b) return; el.hidden = true; const x = state.armies.find(q => q.id === el.a); if (!NET && el.v > 0) state.speed = el.v; SND.play('click'); const q = b.dataset.q; if (el.br != null) { if (x) { cmd({ k: 'tasl', a: x.id, p: el.br, v: q === 'yo' ? 0 : 1, ...(q === 'si' ? { s: 1 } : {}) }); renderPanel(); } return; } if (!x || !tacOf(x)) return; cmd({ k: 'tacc', a: x.id, v: q === 'yo' ? 0 : 1, ...(q === 'si' ? { s: 1 } : {}) }); if (q === 'yo') btlVer(x); else BTL.no = x.id; renderPanel(); }); document.body.appendChild(el); } return el; }
+function btlModal(el, a, pb, na, nb, fb) { // pb: la ciudad con la brecha recién abierta
+  el.br = pb ? pb.id : null; el.a = a.id; el.v = state.speed; if (!NET) state.speed = 0; const c = Math.round(a.gc || 0), dic = c < 25 ? _t('Todavía le falta práctica: usa pocas órdenes.') : c < 60 ? _t('Ya sabe cuándo cargar y cuándo aguantar.') : _t('Pelea como un veterano: rodea, carga y arenga a tiempo.');
+  el.innerHTML = `<div class="frame pdcard" role="dialog" aria-label="${_t('¿Quién dirige la batalla?')}"><div class="pd-h">${genPic(a, 'big')}<div><h2>${pb ? `${_t('Se abrió la brecha en ')}${esc(pb.name)}` : `${esc(armyName(a))}${_t(' entró en batalla')}`}</h2><p>${esc(a.gen)} · ${a.gw || 0}${_t(' victorias')} · ${_t('Confianza')} ${c} %</p></div></div><div class="btop" style="--ca:${rgb(a.f)};--cb:${rgb(fb)}"><b>${Math.ceil(na)}</b><span class="bfz"><i style="width:${(100 * na / (na + nb || 1)).toFixed(0)}%"></i></span><b>${Math.ceil(nb)}</b></div><p class="hint">${dic}</p><div class="bqs"><button class="gbtn gold" data-q="yo"><b>${pb ? _t('Dirigir el asalto') : _t('Dirigir yo')}</b><small>${_t('Das las órdenes a cada tropa')}</small></button><button class="gbtn" data-q="gen"><b>${_t('Confiar en el general')}</b><small>${_t('Pelea solo, gana confianza y más experiencia')}</small></button></div><button class="linkbtn" data-q="si">${_t('Confiar siempre en este general')}</button></div>`; el.hidden = false; SND.play('attack');
+}
+// cayó la muralla: antes de que la tropa entre, el jugador elige cómo se pelea el asalto
+function btlBrecha(me) {
+  const M = BTL.mur || (BTL.mur = new Map()); if (BTL.murS !== state) { BTL.murS = state; M.clear(); }
+  for (const [id, L] of [...M]) { const p = P(id); if (!p.breach) { if (!wallMen(p).some(a => a.f === me)) M.delete(id); continue; } M.delete(id); if (p.owner === me) continue;
+    const Q = state.armies.filter(a => L.includes(a.id)), a = Q.filter(x => x.gl).sort((x, y) => landN(y.u) - landN(x.u))[0] || Q[0], D = state.armies.filter(x => x.at === id && hostile(x.f, me)).reduce((q, x) => q + landN(x.u), 0) + garOf(p), n = Q.reduce((q, x) => q + landN(x.u), 0); if (!a) continue;
+    if (a.gl && !a.ga && D >= 2 && document.getElementById('overlay').hidden && !document.querySelector('#btlq:not([hidden])') && !window.CAMPW && !document.querySelector('#pdet:not([hidden])')) btlModal(btlEl(), a, p, n, D, p.owner); else toast(`${_t('Se abrió la brecha en ')}${p.name}`, 'good'); }
+  for (const p of state.provs) if ((p.hg || p.wallDmg > 0) && !p.breach) { const l = wallMen(p).filter(a => a.f === me); if (l.some(a => isAssault(a, p, l))) M.set(p.id, l.map(a => a.id)); }
 }
 function btlAvisa(a) { // empezó una pelea del jugador: puede ir a dirigirla o dejar que sigan solos
   if (document.getElementById('overlay').hidden === false) return; const box = document.getElementById('feed'), e = document.createElement('div'); e.className = 'toast bavi'; e.innerHTML = `<span>${esc(armyName(a))}${_t(' entró en batalla')}</span><button class="gbtn gold">${_t('Dirigir')}</button>`;
@@ -13852,14 +13881,14 @@ const MP = (() => {
   const R3 = (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1000) / 1000 : v;
   function packSnap(st) {
     const o = { ...st }; delete o.seen;
-    o.provs = st.provs.map(p => [p.owner, p.capital ? 1 : 0, p.city ? 1 : 0, p.b, p.queue, p.siege, p.battle, p.pop, p.auto ? 1 : 0, p.trait, p.terrain, p.ash ?? 0, p.ter0, p.dmg || 0, p.conq || 0, p.snow || 0, p.rn ? p.name : 0, p.gar ?? null, p.wallDmg || 0, p.breach ? 1 : 0, p.autoF || 0, p.auto && p.autoWhy || 0, p.roadAt || 0, p.umbRaid || 0, p.food ?? null, p.hg || 0, p.slow || 0, p.unr || 0, p.fo || 0]); // terreno y ceniza viva al final (los clientes viejos los ignoran); luego edificios dañados y elección de conquista
+    o.provs = st.provs.map(p => [p.owner, p.capital ? 1 : 0, p.city ? 1 : 0, p.b, p.queue, p.siege, p.battle, p.pop, p.auto ? 1 : 0, p.trait, p.terrain, p.ash ?? 0, p.ter0, p.dmg || 0, p.conq || 0, p.snow || 0, p.rn ? p.name : 0, p.gar ?? null, p.wallDmg || 0, p.breach ? 1 : 0, p.autoF || 0, p.auto && p.autoWhy || 0, p.roadAt || 0, p.umbRaid || 0, p.food ?? null, p.hg || 0, p.slow || 0, p.unr || 0, p.fo || 0, p.mt || 0]); // terreno y ceniza viva al final (los clientes viejos los ignoran); luego edificios dañados y elección de conquista
     o.log = st.log.slice(-40);
     return PORT.out(JSON.parse(JSON.stringify(o, R3)));
   }
   function unpackInto(o) {
     PORT.in(o);
     const provs = state.provs, seen = state.seen || {}, myFac = state.player, oldLog = state.log || [];
-    o.provs.forEach((a, i) => { const p = provs[i]; [p.owner, p.capital, p.city, p.b, p.queue, p.siege, p.battle, p.pop, p.auto, p.trait] = a; p.capital = !!p.capital; p.city = !!p.city; p.auto = !!p.auto; if (a.length > 10) { p.terrain = a[10]; p.ash = a[11]; if (a[12]) p.ter0 = a[12]; } if (a.length > 13) { if (a[13]) p.dmg = a[13]; else delete p.dmg; if (a[14]) p.conq = a[14]; else delete p.conq; } if (a.length > 15) p.snow = a[15]; if (a[16]) { p.name = a[16]; p.rn = 1; } if (a.length > 17) { if (a[17] == null) delete p.gar; else p.gar = a[17]; p.wallDmg = a[18]; p.breach = !!a[19]; if (a[20]) p.autoF = a[20]; else delete p.autoF; if (a[21]) p.autoWhy = a[21]; else delete p.autoWhy; if (a[22]) p.roadAt = a[22]; else delete p.roadAt; if (a[23]) p.umbRaid = a[23]; else delete p.umbRaid; if (a[24] != null) p.food = a[24]; else delete p.food; p.hg = a[25] || null; if (a[26]) p.slow = a[26]; else delete p.slow; if (a[27]) p.unr = a[27]; else delete p.unr; if (a[28]) p.fo = a[28]; else delete p.fo; } });
+    o.provs.forEach((a, i) => { const p = provs[i]; [p.owner, p.capital, p.city, p.b, p.queue, p.siege, p.battle, p.pop, p.auto, p.trait] = a; p.capital = !!p.capital; p.city = !!p.city; p.auto = !!p.auto; if (a.length > 10) { p.terrain = a[10]; p.ash = a[11]; if (a[12]) p.ter0 = a[12]; } if (a.length > 13) { if (a[13]) p.dmg = a[13]; else delete p.dmg; if (a[14]) p.conq = a[14]; else delete p.conq; } if (a.length > 15) p.snow = a[15]; if (a[16]) { p.name = a[16]; p.rn = 1; } if (a.length > 17) { if (a[17] == null) delete p.gar; else p.gar = a[17]; p.wallDmg = a[18]; p.breach = !!a[19]; if (a[20]) p.autoF = a[20]; else delete p.autoF; if (a[21]) p.autoWhy = a[21]; else delete p.autoWhy; if (a[22]) p.roadAt = a[22]; else delete p.roadAt; if (a[23]) p.umbRaid = a[23]; else delete p.umbRaid; if (a[24] != null) p.food = a[24]; else delete p.food; p.hg = a[25] || null; if (a[26]) p.slow = a[26]; else delete p.slow; if (a[27]) p.unr = a[27]; else delete p.unr; if (a[28]) p.fo = a[28]; else delete p.fo; if (a[29]) p.mt = a[29]; else delete p.mt; } });
     const ns = { ...o, provs, seen: { ...seen, ...(o.seen || {}) } };
     const byN = new Map(); for (const l of oldLog) if (l.n) byN.set(l.n, l); for (const l of o.log) byN.set(l.n, l);
     ns.log = [...byN.values()].sort((a, b) => a.n - b.n).slice(-300);
@@ -14055,7 +14084,7 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
-<script src="mundo.js?v16" async></script>
-<script src="ejercitos.js?v10" async></script>
+<script src="mundo.js?v17" async></script>
+<script src="ejercitos.js?v11" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>
