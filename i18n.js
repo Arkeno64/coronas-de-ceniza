@@ -1337,6 +1337,8 @@ window.I18N_DICT = {
 ": ya está unida a tu red.": [": now joined to your network.", ": já está ligada à sua rede."],
 "Reclutas esperando en ": ["Recruits waiting in ", "Recrutas esperando em "],
 ": llegaste al límite de ": [": you reached the limit of ", ": você chegou ao limite de "],
+" ejércitos y allí no hay ninguno que los reciba. Lleva un ejército a esa provincia, une dos ejércitos o funda otra ciudad.": [" armies and none is there to take them in. Bring an army to that province, merge two armies or found another city.", " exércitos e não há nenhum lá para recebê-los. Leve um exército a essa província, una dois exércitos ou funde outra cidade."],
+"No se puede dividir en el mar: no hay barcos suficientes para dos flotas": ["Cannot split at sea: not enough ships for two fleets", "Não dá para dividir no mar: não há navios suficientes para duas frotas"],
 " ejércitos y los de la provincia están completos. Saca un ejército de allí o funda otra ciudad.": [" armies and the province's are full. Move an army out or found another city.", " exércitos e os da província estão completos. Tire um exército de lá ou funde outra cidade."],
 " terminado en ": [" finished in ", " concluído em "],
 " termina una maravilla en ": [" completes a wonder in ", " conclui uma maravilha em "],

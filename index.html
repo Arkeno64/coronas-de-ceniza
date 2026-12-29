@@ -2976,11 +2976,19 @@ function depart(a) {
   { const L = a.fuera ? libres(a)[1] : a.esp && a.esp[0] === a.at && !P(a.at).sea && !P(a.path[0]).sea && !onRoad(a.at, a.path[0]) ? [...puestoDe(a), ...campo0(P(a.path[0]))] : null; if (L) a.lib = L; else delete a.lib; if (a.fuera) a.campo = 1; else delete a.campo; } delete a.esp;
   a.lastFrom = a.at; a.from = a.at; a.to = a.path.shift(); a.at = null; a.prog = 0;
 }
+// al dividir en alta mar cada parte se lleva barcos y solo la gente que cabe en ellos; si no alcanza para dos flotas no se divide (antes la parte sin barcos se ahogaba)
+function splitSea(a, u) {
+  const ok = () => canSail(a.f, a.u) && canSail(a.f, u), pasa = (x, y, k) => { x[k] -= 1; y[k] += 1; }; if (ok()) return true;
+  if (shipN(u) < 0.5) { const k = SHIPU.filter(k => a.u[k] >= 1).sort((x, y) => U[x].cap - U[y].cap)[0]; if (!k || shipN(a.u) < 1.5) return false; pasa(a.u, u, k); }
+  for (let i = 0; i < 400 && landN(u) > capOf(u) + 0.01; i++) { const k = LANDU.find(k => u[k] >= 1); if (!k) return false; pasa(u, a.u, k); }
+  for (let i = 0; i < 400 && landN(a.u) > capOf(a.u) + 0.01; i++) { const k = LANDU.find(k => a.u[k] >= 1); if (!k || landN(u) + 1 > capOf(u) + 0.01) return false; pasa(a.u, u, k); }
+  return ok();
+}
 function splitArmy(a, fr) {
   if (!armyRoom(a.f)) return null;
   const u = {}; for (const k of UT) { u[k] = Math.floor(a.u[k] * fr); a.u[k] -= u[k]; }
-  if (count(u) < 1) { for (const k of UT) a.u[k] += u[k]; return null; }
-  const b = newArmy(a.f, a.at, u); b.xp = a.xp || 0; return b;
+  if (count(u) < 1 || (P(a.at) && P(a.at).sea && !splitSea(a, u))) { for (const k of UT) a.u[k] += u[k]; return null; }
+  const b = newArmy(a.f, a.at, u); b.xp = a.xp || 0; a.cut = (a.cut || 0) + 1; return b; // cut: mundo.js no toma por caídos a los que se separan
 }
 // ejércitos por provincia, recalculado una vez por cuadro (antes se filtraba la lista entera por cada ejército)
 let APOS = null;
@@ -3422,7 +3430,7 @@ function stepEconomy(dt) {
         const lim = armySize(p.owner);
         let a = state.armies.find(x => x.at === p.id && x.f === p.owner && !x.path.length && count(x.u) + q.n <= lim && (x.gar == null || garUsed(p) + q.n <= garLim(p)));
         if (!a && armyRoom(p.owner)) a = newArmy(p.owner, p.id, zero());
-        if (!a) { q.left = 0; if (!q.wait) { q.wait = true; if (isHuman(p.owner)) addLog(`${_t("Reclutas esperando en ")}${p.name}${_t(": llegaste al límite de ")}${armyCap(p.owner)}${_t(" ejércitos y los de la provincia están completos. Saca un ejército de allí o funda otra ciudad.")}`, 'bad', p.owner); } continue; }
+        if (!a) { q.left = 0; if (!q.wait) { q.wait = true; if (isHuman(p.owner)) addLog(`${_t("Reclutas esperando en ")}${p.name}${_t(": llegaste al límite de ")}${armyCap(p.owner)}${state.armies.some(x => x.at === p.id && x.f === p.owner && !x.path.length && x.gar == null) ? _t(" ejércitos y los de la provincia están completos. Saca un ejército de allí o funda otra ciudad.") : _t(" ejércitos y allí no hay ninguno que los reciba. Lleva un ejército a esa provincia, une dos ejércitos o funda otra ciudad.")}`, 'bad', p.owner); } continue; }
         p.queue.shift();
         a.u[q.t] += q.n;
         if (isHuman(p.owner)) addLog(`${q.n} ${U[q.t].n.toLowerCase()} ${isShip(q.t) ? _t('botados') : _t('listos')}${_t(" en ")}${p.name}.`, 'good', p.owner);
@@ -11735,7 +11743,7 @@ function cityWork(p) {
   }
   // cola
   const queue = p.queue.length ? `<div class="cwq">${p.queue.map((q, i) => { const nm = q.kind === 'unit' ? `${U[q.t].n} ×${q.n}` : q.rep ? `${BLD[q.k].n}${_t(": reparar → ")}${q.rep}` : `${BLD[q.k].n}${BLD[q.k].max > 1 ? ' ' + (bLvl(p, q.k) + 1) : ''}`; const pc = i === 0 ? Math.round((1 - q.left / q.total) * 100) : 0;
-    return `<div class="cwqi${i ? ' wait' : ''}"><span class="cwqic">${q.kind === 'unit' ? ico(q.t) : bIco(q.k, bLvl(p, q.k) + 1)}</span><span class="cwqt"><b>${nm}</b><small>${i === 0 ? fmtH(q.left) : _t('en espera')}</small><i style="width:${pc}%"></i></span><button class="cwx" data-act="unq" data-i="${i}" title="${q.kind === 'unit' ? _t('Cancelar: vuelve el 80 % de los recursos') : _t('Cancelar: vuelve la mitad de los recursos')}">✕</button></div>`; }).join('')}</div>` : `${_t("<div class=\"cwq empty\">Cola vacía: elige una obra o una tropa.</div>")}`;
+    return `<div class="cwqi${i ? ' wait' : ''}"><span class="cwqic">${q.kind === 'unit' ? ico(q.t) : bIco(q.k, bLvl(p, q.k) + 1)}</span><span class="cwqt"><b>${nm}</b><small>${i === 0 && !(q.wait && q.left <= 0) ? fmtH(q.left) : _t('en espera')}</small><i style="width:${pc}%"></i></span><button class="cwx" data-act="unq" data-i="${i}" title="${q.kind === 'unit' ? _t('Cancelar: vuelve el 80 % de los recursos') : _t('Cancelar: vuelve la mitad de los recursos')}">✕</button></div>`; }).join('')}</div>` : `${_t("<div class=\"cwq empty\">Cola vacía: elige una obra o una tropa.</div>")}`;
   const qty = `<div class="cwqty">${[1, 5, 10, 'max'].map(n => `<button class="${recQty === n ? 'on' : ''}" data-act="rqty" data-n="${n}">${n === 'max' ? _t('Máx') : n}</button>`).join('')}</div>`;
   // en el celular se alterna con pestañas; en la compu se ven las dos filas
   const tabs = `<div class="cwtabs"><button class="cwtab${cityTab === 'build' ? ' on' : ''}" data-act="ctab" data-t="build">${ico('hammer')}${_t('Construir')} <small>${nOk}</small></button><button class="cwtab${cityTab === 'rec' ? ' on' : ''}" data-act="ctab" data-t="rec" ${canAnyRec ? '' : _t('disabled title="Esta provincia no tiene cuartel ni astillero"')}>${ico('lan')}${_t('Reclutar')}</button>${cityTab === 'rec' ? qty : ''}</div>`;
@@ -12119,7 +12127,7 @@ function provsHtml() {
       <div class="ph"><button class="pname" data-act="goprov" data-p="${p.id}">${p.capital ? '★ ' : ''}${esc(p.name)}</button><span class="ptag">${p.capital ? _t('capital') : isCity(p) ? _t('ciudad') : _t('aldea')}${_t("</span>\n        <span class=\"ppop\" title=\"Población · velocidad de obras ×")}${popSpeed(p).toFixed(2)}">${ico('pop')}${p.pop.toFixed(1)}/${popCap(p)}</span>
         <label class="pauto" title="Gestión automática: construye y recluta solo según el enfoque"><input type="checkbox" data-act="autoprov" data-p="${p.id}" ${p.auto ? 'checked' : ''}>Auto</label></div>
       ${p.auto ? `<div class="pautorow">${autoFocusBtns(p, ' sm')}<span class="afwhy">${esc(p.autoWhy || _t('Revisando qué hacer…'))}</span></div>` : ''}
-      <div class="pq">${q ? p.queue.map((x, i) => `<button class="qslot sm" data-act="unq" data-p="${p.id}" data-i="${i}" title="${x.kind === 'unit' ? x.n + ' ' + U[x.t].n.toLowerCase() : BLD[x.k].n}${_t(" · clic para cancelar\" style=\"--p:")}${i === 0 ? (1 - x.left / x.total) * 360 : 0}deg">${(x.kind === 'unit' ? ico(x.t) : bIco(x.k, bLvl(p, x.k) + 1))}${x.kind === 'unit' ? `<b>${x.n}</b>` : ''}</button>`).join('') + `<span class="qtime">${fmtH(q.left / popSpeed(p))}</span>` : _t('<span class="hint">Cola libre</span>')}</div>
+      <div class="pq">${q ? p.queue.map((x, i) => `<button class="qslot sm" data-act="unq" data-p="${p.id}" data-i="${i}" title="${x.kind === 'unit' ? x.n + ' ' + U[x.t].n.toLowerCase() : BLD[x.k].n}${_t(" · clic para cancelar\" style=\"--p:")}${i === 0 ? (1 - x.left / x.total) * 360 : 0}deg">${(x.kind === 'unit' ? ico(x.t) : bIco(x.k, bLvl(p, x.k) + 1))}${x.kind === 'unit' ? `<b>${x.n}</b>` : ''}</button>`).join('') + `<span class="qtime">${q.wait && q.left <= 0 ? _t('en espera') : fmtH(q.left / popSpeed(p))}</span>` : _t('<span class="hint">Cola libre</span>')}</div>
       <div class="pacts">${recK.map(k => { const c = unitCost(me, k), ok = afford(fs.res, c) && popOk(p, k, 1); return `<button class="pa" data-act="rec" data-p="${p.id}" data-t="${k}" data-n="1" ${ok ? '' : 'disabled'} data-tip="u:${p.id}:${k}:1">${ico(k)}</button>`; }).join('')}${recK.length && blds.length ? '<span class="psep"></span>' : ''}${blds.map(([k, c]) => { const ok = afford(fs.res, c) && !queuedBuild(p, k); return `<button class="pa b" data-act="build" data-p="${p.id}" data-k="${k}" ${ok ? '' : 'disabled'} data-tip="b:${p.id}:${k}">${bIco(k)}${BLD[k].max > 1 ? `<small>${bLvl(p, k) + 1}</small>` : ''}</button>`; }).join('')}</div>
     </div>`;
   }
@@ -12321,7 +12329,7 @@ document.addEventListener('click', ev => {
   if (act === 'sally' && a) { if (cmd({ k: 'sally', a: a.id })) { toast(_t('El ejército sale a pelear'), 'me'); SND.play('attack'); } }
   if ((act === 'sgas' || act === 'sgce') && a) cmd({ k: 'smode', a: a.id, m: act === 'sgas' ? 'asaltar' : 'cercar' });
   if (act === 'sgno' && a) { if (cmd({ k: 'lift', a: a.id })) { toast(_t('Se levanta el sitio'), 'me'); SND.play('march'); } }
-  if (act === 'split' && a) { if (a.at !== null) { const n = cmd({ k: 'split', a: a.id }); if (n && n.id) selArmy = n.id; } }
+  if (act === 'split' && a) { if (a.at !== null) { const n = cmd({ k: 'split', a: a.id }); if (n && n.id) selArmy = n.id; else if (P(a.at).sea) toast(_t('No se puede dividir en el mar: no hay barcos suficientes para dos flotas'), 'bad'); } }
   if (act === 'retreat' && a) { const ok = cmd({ k: 'retreat', a: a.id }); toast(ok ? `${esc(a.name || _t('El ejército'))}${_t(" se retira")}` : _t('No hay por dónde retirarse'), ok ? 'me' : 'bad'); if (ok) SND.play('march'); }
   if (act === 'stop' && a) { for (const x of selGroup.length ? groupArmies() : [a]) cmd({ k: 'stop', a: x.id }); }
   if (act === 'mergehere' && a && a.at !== null) { const ids = [a.id].concat(state.armies.filter(x => x.f === state.player && x.id !== a.id && x.at === a.at && !x.path.length && x.gar == null).sort((x, y) => count(y.u) - count(x.u)).map(x => x.id)); const n = cmd({ k: 'merge', ids }); toast(n ? `${_t("Ejércitos unidos: ")}${Math.round(count(a.u))}${_t(" tropas")}` : _t('No se pudieron unir: superan el máximo de tropas'), 'me'); SND.play('select'); }
@@ -14101,7 +14109,7 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
-<script src="mundo.js?v23" async></script>
+<script src="mundo.js?v24" async></script>
 <script src="ejercitos.js?v12" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>
