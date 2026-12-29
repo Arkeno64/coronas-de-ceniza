@@ -3123,7 +3123,8 @@ function tacPon(a, o, dir, i) { // la formación de arranque: a pie adelante, ti
   return T;
 }
 function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde cada bando
-  const E = [A, B].map(l => l.filter(a => !inGar(a) && landN(a.u) >= 0.5)); if (!E[0].length || !E[1].length || !E.flat().some(a => isHuman(a.f))) return [1, 1];
+  const E = [A, B].map(l => l.filter(a => !inGar(a) && LANDU.some(k => a.u[k] >= 0.5))); // un resto de 0,3 lanceros y 0,3 arqueros ya no forma
+  if (!E[0].length || !E[1].length || !E.flat().some(a => isHuman(a.f))) return [1, 1];
   const v = E.flat().map(tacOf).find(Boolean), o = v ? v.o : tacCampo(p, A[0]).map(n => Math.round(n * 10) / 10), norte = p && p.owner !== fa && B.some(b => b.f === p.owner) ? 1 : 0; // el dueño forma del lado de su ciudad
   const G = E.map((l, s) => l.flatMap((a, i) => { const nuevo = !tacOf(a) || a.tac.o[0] !== o[0], T = nuevo ? tacPon(a, o, s === norte ? 1 : -1, i) : a.tac; T.t = state.time; T.nw = nuevo ? 1 : 0;
     for (const k in T.b) if (!(a.u[k] >= 0.5)) { delete T.b[k]; delete T.q[k]; }
@@ -3147,6 +3148,7 @@ function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde
   const parte = (s, k) => { let n = 0, m = 0; for (const q of G[s]) { n += q.n; if (q.k === k) m += q.n; } return n ? m / n : 0; }; // power() ya cuenta la ventaja promedio entre tropas: acá vale la del enemigo que tiene enfrente
   return G.map((L, s) => { let n = 0, m = 0; for (const q of L) { const w = q.n * (statOf(q.k, 'atk', q.a.f) || 1); let c = TAC.lejos; if (q.b[4]) { c = 1; const e = G[1 - s].find(x => x.id === q.b[5]); if (e && e.b[4] && e.b[5] !== q.id) { const z = Math.cos(Math.atan2(q.b[1] - e.b[1], q.b[0] - e.b[0]) - e.b[2]); q.b[3] = z < -0.5 ? 2 : z < 0.5 ? 1 : 0; c += q.b[3] === 2 ? TAC.atras : q.b[3] ? TAC.lado : 0; } if (e) c *= (1 + (e.k === U[q.k].strong ? 0.5 : e.k === U[q.k].weak ? -0.3 : 0)) / (1 + 0.5 * parte(1 - s, U[q.k].strong) - 0.3 * parte(1 - s, U[q.k].weak)); } for (let i = 0; i < 3; i++) q.b[i] = Math.round(q.b[i] * 100) / 100; n += w; m += w * c; } return n ? m / n : 1; });
 }
+function tacVa(p, A, B, fa, dt) { try { return tacStep(p, A, B, fa, dt); } catch (e) { if (!tacVa.e) { tacVa.e = 1; console.error(e); } return [1, 1]; } } // un fallo acá no puede frenar la partida
 function tacOrden(a, t, x, y) { // el jugador manda una tropa a un lugar del campo o contra una tropa enemiga
   const T = tacOf(a); if (!T || !T.b[t] || !isFinite(x) || !isFinite(y)) return false; const R = tacR(a), l = Math.hypot(x, y); if (l > R) { x *= R / l; y *= R / l; }
   for (const e of state.armies) { const V = e !== a && hostile(e.f, a.f) && tacOf(e); if (V && V.o[0] === T.o[0] && V.o[1] === T.o[1]) for (const k in V.b) if (Math.hypot(V.b[k][0] - x, V.b[k][1] - y) < tacDim(e, k)[0] / 2 + 1) { T.q[t] = [e.id + k]; T.b[t][4] = 0; return true; } }
@@ -3171,7 +3173,7 @@ function stepCombat(dt) {
       const sB = (fb === p.owner ? power(uB, uA, 'def', fb) * defMult(p) : power(uB, uA, 'atk', fb, sea) * (fa === p.owner ? 1 : defMult(p, fb) * 0.5 + 0.5)) * vetOf(B) * genMul(B, fb === p.owner) * (RACE(fb) === 'triton' && !p.coast && !sea ? 0.8 : 1) * campPow(fb, p);
       const K = 0.065 * dt * rnd(0.85, 1.15), mA = 0.4 + 0.6 * moraleOf(A), mB = 0.4 + 0.6 * moraleOf(B);
       const eA = fa !== p.owner && p.b.muro ? 1 + 0.1 * engAt(pid, fa) * (has(fa, 'u_mart') ? 2 : 1) : 1, eB = fb !== p.owner && p.b.muro ? 1 + 0.1 * engAt(pid, fb) * (has(fb, 'u_mart') ? 2 : 1) : 1;
-      const [tA, tB] = sea ? [1, 1] : tacStep(p, A, B, fa, dt); // dónde está parada cada tropa
+      const [tA, tB] = sea ? [1, 1] : tacVa(p, A, B, fa, dt); // dónde está parada cada tropa
       // la guarnición pelea junto a la milicia
       let dB = sA * mA * eA * K * tA, dA = sB * mB * eB * K * tB;
       if (!sea && (fa === p.owner || fb === p.owner) && garOf(p) > 0.05 && garArm(p).length) {
@@ -3219,7 +3221,7 @@ function stepCombat(dt) {
     done.add(a.id); done.add(b.id);
     if (a.ench !== b.id) { a.ench = b.id; b.ench = a.id; if (has(a.f, 'u_haen')) b.mor = Math.max(0.3, (b.mor ?? 1) - 0.25); if (has(b.f, 'u_haen')) a.mor = Math.max(0.3, (a.mor ?? 1) - 0.25); }
     const K = 0.065 * dt * rnd(0.85, 1.15), sA = power(a.u, b.u, 'atk', a.f) * vetOf([a]) * genMul([a]) * (0.4 + 0.6 * (a.mor ?? 1)), sB = power(b.u, a.u, 'atk', b.f) * vetOf([b]) * genMul([b]) * (0.4 + 0.6 * (b.mor ?? 1));
-    const [tA, tB] = P(a.from).sea || P(a.to).sea ? [1, 1] : tacStep(null, [a], [b], a.f, dt);
+    const [tA, tB] = P(a.from).sea || P(a.to).sea ? [1, 1] : tacVa(null, [a], [b], a.f, dt);
     const kB = applyDamage([b], sA * K * tA) || 0, kA = applyDamage([a], sB * K * tB) || 0; giveXp([a], kB); giveXp([b], kA); tally(a.f, 'dead', kA); tally(a.f, 'kill', kB); tally(b.f, 'dead', kB); tally(b.f, 'kill', kA); if (state.obj) { objKill(a.f, b.f, kB); objKill(b.f, a.f, kA); }
     const A = P(a.from), B = P(a.to), near = (a.from < a.to ? a.prog : 1 - a.prog) < 0.5 ? P(Math.min(a.from, a.to)) : P(Math.max(a.from, a.to));
     const [x, y] = armyPos(a);
@@ -13878,7 +13880,7 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
-<script src="mundo.js?v10" async></script>
+<script src="mundo.js?v11" async></script>
 <script src="ejercitos.js?v7" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>
