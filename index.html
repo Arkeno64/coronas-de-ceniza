@@ -6495,7 +6495,7 @@ const DPR_FULL = DPR;
 // los cuadros tardan demasiado durante unos segundos, el mapa baja de resolución y las tropas quedan quietas. Dura hasta recargar la página.
 let LIGHT = false, slowT = 0;
 function lightOn(why) {
-  if (LIGHT) return; LIGHT = true; DPR = 1;
+  if (LIGHT) return; LIGHT = why || 'slow'; DPR = 1;
   resize(); TT.clear(); TT_KEY = ''; BASE.dirty = true; needFrame = true;
   if (window.METR) METR.ev('liviano', { why });
   toast(why === 'soft' ? _t('Tu navegador está dibujando sin la placa de video y por eso el juego va lento. Bajamos el detalle del mapa. Para solucionarlo, activa la aceleración gráfica en la configuración del navegador y reinícialo.') : _t('El juego iba lento en este equipo: bajamos el detalle del mapa para que responda mejor.'), '', false, 12000);
@@ -10069,14 +10069,14 @@ function decor(k = 1) {
 const DISP = new Map();
 let dispInit = false;
 function updateDisp(dt) {
-  const alive = new Set(), form = cam.z >= 1.6, spread = form ? 1.9 : Math.max(1, 11 * Math.pow(cam.z, 0.3) / cam.z * 1.25 / 16), off = form ? 17 * Math.pow(cam.z, 0.45) / cam.z : 0;
+  const alive = new Set(), fijo = !!(window.MUNDO && MUNDO.fija()), form = cam.z >= 1.6, spread = fijo ? 1.5 : form ? 1.9 : Math.max(1, 11 * Math.pow(cam.z, 0.3) / cam.z * 1.25 / 16), off = form && !fijo ? 17 * Math.pow(cam.z, 0.45) / cam.z : 0; // con el mapa vivo nada depende del zoom: las tropas quedan quietas en el terreno
   const now = performance.now() / 1000, fs = 19 * Math.pow(cam.z, 0.45) / cam.z;
   const vx0 = cam.x - 40, vy0 = cam.y - 40, vx1 = cam.x + viewW / cam.z + 40, vy1 = cam.y + viewH / cam.z + 40;
   for (const a of state.armies) {
     alive.add(a.id);
     let [tx, ty, rhx, rhy] = armyPos(a); const px = tx, py = ty; ty += off;
     // ejércitos que marchan por el mismo camino se separan un poco para que se vean todos
-    if (a.at === null && !a.meet && !(afloat(a) && seaRoute(a.from, a.to))) { const A = P(a.from), B = P(a.to), L = pdist(A, B) || 1, o = ((a.id % 3) - 1) * 9 * Math.pow(cam.z, 0.3) / cam.z; tx += -(B.y - A.y) / L * o; ty += wdx(B.x - A.x) / L * o; }
+    if (a.at === null && !a.meet && !(afloat(a) && seaRoute(a.from, a.to))) { const A = P(a.from), B = P(a.to), L = pdist(A, B) || 1, o = ((a.id % 3) - 1) * (fijo ? 4 : 9 * Math.pow(cam.z, 0.3) / cam.z); tx += -(B.y - A.y) / L * o; ty += wdx(B.x - A.x) / L * o; }
     if (a.at !== null) { const p = P(a.at); tx = p.x + (tx - p.x) * spread; ty = p.y + 15 + (ty - p.y - 15) * spread; }
     { const bp = boardPt(a); if (bp) { tx = bp[0]; ty = bp[1] + off * 0.3; } }
     let d = DISP.get(a.id);
@@ -10096,7 +10096,7 @@ function updateDisp(dt) {
     d.faceS += (d.face - d.faceS) * Math.min(1, dt * 8);
     // el paso avanza con la distancia recorrida en pantalla, con un mínimo para que se vea la marcha
     const scr = dist * cam.z;
-    d.moving = moving || dist > 0.05;
+    d.moving = moving || (!fijo && dist > 0.05);
     if (d.moving) d.walk += Math.max(scr * 0.55, moving && state.speed > 0 && playing ? dt * 7 : 0);
     if (d.tr || estelaOf(a.f)) estelaMark(a, d, moving, dt, px, py);
     // polvo detrás de la marcha
@@ -10463,7 +10463,7 @@ function armyAtScreen(sx, sy) {
   const real = window.MUNDO && MUNDO.toca && MUNDO.toca(sx, sy); if (real) return real;
   let best = null, bd = 1e9;
   for (const a of visArmies()) {
-    const [x, y] = dpos(a), px = camRel(x) * k, tq = est && !inGar(a) && !afloat(a) ? EJER.toque(a, k) : null, R = tq ? tq[1] : R0, py = (y - cam.y) * k + (tq ? tq[0] : -R * (form ? 0.45 : 0.5)), d = Math.hypot(px - sx, py - sy);
+    const [x, y] = dpos(a), tq = est && !inGar(a) && !afloat(a) ? EJER.toque(a, k) : null, px = camRel(x) * k + (tq ? tq[2] : 0), R = tq ? tq[1] : R0, py = (y - cam.y) * k + (tq ? tq[0] : -R * (form ? 0.45 : 0.5)), d = Math.hypot(px - sx, py - sy);
     const bias = a.f === state.player ? -4 : 0;
     if (d < R && d + bias < bd) { bd = d + bias; best = a; }
   }
@@ -11158,7 +11158,7 @@ function setSpeed(s) { if (spTurns()) { toast(_t('Partida por turnos: el reloj a
 // vista de cerca de la ciudad: ciudad.js se baja recién la primera vez que se abre
 let CVLOAD = null;
 const EMUNDO = !/[?&]sinfusion/.test(location.search);
-function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v15'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
+function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v16'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
 function openCity(id) { cargaCiudad().then(() => { const p = P(id); if (window.MUNDO && p && MUNDO.puede(p) && isCity(p)) { MUNDO.vuela(p); } else CIUDAD.open(id); }, () => {}); } // con la ciudad viva en el mapa, la cámara baja hasta ella
 const cityBtn = () => ''; // «Ver ciudad» ya no existe: la ciudad se ve en el mapa, acercándose (Emiliano 2026-12-28)
 function renderPanel() { if (!state) return; renderSel(); renderDrawer(); tutPulse(); }
@@ -13736,7 +13736,7 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
-<script src="mundo.js?v5" async></script>
-<script src="ejercitos.js?v4" async></script>
+<script src="mundo.js?v6" async></script>
+<script src="ejercitos.js?v5" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>
