@@ -131,8 +131,45 @@ const q = cuadro(t, a.f, H, e, d.moving ? 'c' : 'a', d.moving ? d.walk / 6.2832 
     c.globalAlpha = al0; const R = (12 + 3 * n2) * px, py = n3 > 0.5 ? ey + 10 * px : y + (n2 > 0.5 ? pm * 0.14 + 12 * px : 9 * px), pxx = n3 > 0.5 ? ex : x;
     countPill(a, pxx, py, R, mine); engMark(a, pxx - R * 1.75, py, R);
   }
+  // ---------- barcos: los mismos en todos los zoom, a escala real y con su gente a bordo (3d/ciudad/naves.py) ----------
+  const NV = 'v1', KN = 3.2, CYN = 0.62, ANCHO = { tra: 11, gal: 15, nav: 13, lev: 18 }, LARGO = { tra: 24, gal: 32, nav: 32, lev: 50 }, GRANDES = { gigante: 1.45, troll: 1.2, centauro: 1.2, gnomo: 0.85, hada: 0.88 }, HOJA = new Map(), CHICO = matchMedia('(pointer: coarse)').matches; let NAVES = null, sinNaves = false;
+  function hojaNave(r, k) {
+    if (!NAVES) { NAVES = {}; fetch('img/ciudad3/naves.json?' + NV).then(q => q.json()).then(q => { NAVES = q; NAVES.ok = 1; needFrame = true; }).catch(() => { sinNaves = true; needFrame = true; }); } if (!NAVES.ok) return null; if (!NAVES[r]) r = 'neutral'; if (!NAVES[r]) return null;
+    const id = r + '-' + k; let h = HOJA.get(id); if (!h) { h = { J: NAVES[r][k], im: null, mini: null }; HOJA.set(id, h); const im = new Image(); im.onload = () => { im.onload = null; const m = lienzo(im.width / 4, im.height / 4), g = m.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, m.width, m.height); h.mini = m; if (CHICO) { const u = lienzo(im.width * 0.75, im.height * 0.75), w = u.getContext('2d'); w.imageSmoothingQuality = 'high'; w.drawImage(im, 0, 0, u.width, u.height); h.im = u; im.src = 'data:,'; } else h.im = im; needFrame = true; }; im.src = `img/ciudad3/nave-${id}.webp?${NV}`; }
+    h.uso = performance.now(); if (HOJA.size > (CHICO ? 8 : 14)) for (const [q, v] of HOJA) if (v.uso < h.uso - 20000) { for (const w of [v.im, v.mini]) if (w) w.getContext ? (w.width = w.height = 0) : (w.src = 'data:,'); HOJA.delete(q); } return h.im ? h : null;
+  }
+  const ESPUMA = (() => { const q = lienzo(48, 48), g = q.getContext('2d'); for (let i = 0; i < 26; i++) { const a = i * 2.4, r = Math.sqrt(i / 26) * 15, x = 24 + Math.cos(a) * r, y = 24 + Math.sin(a) * r, l = g.createRadialGradient(x, y, 0, x, y, 7); l.addColorStop(0, 'rgba(242,251,255,.34)'); l.addColorStop(1, 'rgba(242,251,255,0)'); g.fillStyle = l; g.fillRect(0, 0, 48, 48); } return q; })();
+  // un barco: x, y = centro en el agua; (hx, hy) = hacia dónde mira en el mapa; m = tamaño (1 = real); va = navegando
+  function barco(c, r, k, x, y, hx, hy, m, k0, now, i, va) {
+    const h = hojaNave(r, k); if (!h) return false; const fb = -hy / CYN, d = ((Math.round(Math.atan2(fb, hx) * 4 / Math.PI) % 8) + 8) % 8, v = h.J.v[d], z = m / KN / h.J.ppm, e = c.getTransform().a, L = LARGO[k] * (GRANDES[r] || 1) * m / KN, l = Math.hypot(hx, fb) || 1, ux = hx / l, uy = -fb / l * CYN, al = c.globalAlpha;
+    if (va && L * k0 > 9) { // estela: dos bigotes que se abren desde la proa y la espuma que deja la popa
+      const nx = fb / l, ny = hx / l * CYN, W = L * 0.2; c.lineCap = 'round';
+      for (const q of [-1, 1]) for (let j = 0; j < 7; j++) { const t0 = j / 7, t1 = t0 + 0.12, o = 0.5 + 0.5 * Math.sin(now * 3 - j * 1.4 + i), P = t => [x + ux * L * (0.46 - t * 1.25) + nx * q * W * (0.12 + t * 1.5), y + uy * L * (0.46 - t * 1.25) + ny * q * W * (0.12 + t * 1.5)]; c.globalAlpha = al * (1 - t0) * (0.35 + 0.25 * o); c.strokeStyle = '#f2fbff'; c.lineWidth = L * (0.022 + 0.012 * o); c.beginPath(); c.moveTo(...P(t0)); c.lineTo(...P(t1)); c.stroke(); }
+      for (let j = 0; j < 6; j++) { const t = ((now * 0.35 + j / 6 + i * 0.37) % 1), X = x - ux * L * (0.46 + t * 0.8), Y = y - uy * L * (0.46 + t * 0.8); c.globalAlpha = al * 0.6 * (1 - t); const w = L * (0.11 + t * 0.2); c.drawImage(ESPUMA, X - w, Y - w * CYN, w * 2, w * 2 * CYN); }
+    }
+    const b = Math.sin(now * 1.3 + i * 1.9), mini = z * e < 0.3, S = mini ? h.mini : h.im, q = mini ? 0.25 : CHICO ? 0.75 : 1; c.globalAlpha = al; c.imageSmoothingEnabled = true; c.save(); c.translate(x, y + b * 0.22 * m / KN); c.rotate(Math.sin(now * 0.9 + i * 2.3) * 0.012);
+    c.drawImage(S, v[0] * q, v[1] * q, v[2] * q, v[3] * q, -v[4] * z, -v[5] * z, v[2] * z, v[3] * z); c.restore(); return true;
+  }
+  const deLejos = (k, L) => Math.max(1, Math.min(2.6, 25 / (L / KN * k))); // muy de lejos los barcos no se achican del todo
+  const flotaDe = a => { const L = []; for (const k of ['lev', 'nav', 'gal']) for (let i = 0, n = Math.min(6, Math.ceil(a.u[k] >= 0.5 ? a.u[k] : 0)); i < n; i++) L.push(k); const t = a.u.tra >= 0.5 ? Math.ceil(a.u.tra) : 0, g = RACE(a.f) === 'triton' ? 0 : landN(a.u); const T = Math.min(12, Math.max(t, g >= 0.5 && afloat(a) ? Math.ceil(g / 10) : 0)); for (let i = 0; i < T; i++) L.push('tra'); return L; };
+  // toda la flota en formación; aparte: solo los barcos, sin estandarte ni placa. Devuelve false si todavía no hay arte y hay que usar el dibujo viejo
+  function flota(c, a, x, y, k0, sel, mine, fighting, now, aparte) {
+    if (sinNaves) return false; const d = DISP.get(a.id) || {}, px = 1 / k0, r = a.f === 'neutral' ? 'neutral' : AF(a.f), gr = GRANDES[r] || 1; let L = flotaDe(a); if (!L.length) return true; const m = deLejos(k0, LARGO[L[L.length - 1]] * gr); if (k0 < 1.3) L = L.slice(0, 1); else if (k0 < 2) L = L.slice(0, 5);
+    let F = d.fl; if (!F || F.n !== L.join()) F = d.fl = { n: L.join(), q: [], an: aparte ? Math.atan2(-aparte[1] / CYN, aparte[0]) : Math.atan2(-(d.hy || 0) / CYN, d.hx || 1), t: now };
+    const dt = Math.min(0.2, Math.max(0, now - F.t)), va = !!d.moving; F.t = now; if (va || aparte) { const an = aparte ? Math.atan2(-aparte[1] / CYN, aparte[0]) : Math.atan2(-(d.hy || 0) / CYN, d.hx || 1); let g = an - F.an; g = Math.atan2(Math.sin(g), Math.cos(g)); F.an += g * Math.min(1, dt * 1.5); }
+    const ca = Math.cos(F.an), sb = Math.sin(F.an), cols = Math.max(1, Math.round(Math.sqrt(L.length * 0.8))), B = []; let v = 0; // filas de proa a popa, en metros
+    for (let i = 0; i < L.length;) { const f = L.slice(i, i + cols), w = Math.max(...f.map(q => ANCHO[q])) * gr * 1.55, l = Math.max(...f.map(q => LARGO[q])) * gr * 1.12; f.forEach((q, j) => B.push([q, (j - (f.length - 1) / 2) * w, -v - l / 2 - (j % 2) * l * 0.24])); v += l; i += cols; }
+    const P = []; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; B.forEach(([q, u, w], i) => { w += aparte ? v : v / 2; const X = (sb * u + ca * w) * m / KN, Y = -(-ca * u + sb * w) * CYN * m / KN; let t = 1; if (i || !aparte) for (; t > 0 && [-4, 0, 4].some(o => !wetAt(x + X * t + o, y + Y * t)); t -= 0.25); // ninguno sobre la tierra: se arriman al centro
+      const e = F.q[i] || (F.q[i] = [X * t, Y * t]), s = Math.min(1, dt * 1.6); if (t <= 0 && P.some(p => Math.hypot(p[1] - e[0], p[2] - e[1]) < 3)) { e[0] = e[1] = 0; return; } e[0] += (X * t - e[0]) * s; e[1] += (Y * t - e[1]) * s; P.push([q, e[0], e[1], i]); const R = LARGO[q] * gr * m / KN * 0.45; x0 = Math.min(x0, e[0] - R); x1 = Math.max(x1, e[0] + R); y0 = Math.min(y0, e[1] - R); y1 = Math.max(y1, e[1] + R * 0.6); });
+    F.c = [(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2];
+    if (!aparte && (sel || fighting)) { c.save(); c.beginPath(); c.ellipse(x + F.c[0], y + F.c[1], F.c[2] * 1.14 + 7 * px, F.c[3] * 1.18 + 6 * px, 0, 0, 7); c.lineWidth = 2.4 * px; if (sel) { c.fillStyle = 'rgba(241,199,91,.10)'; c.fill(); c.setLineDash([9 * px, 6 * px]); c.lineDashOffset = -now * 22 * px; } c.strokeStyle = fighting ? '#d63c28' : '#f1c75b'; c.stroke(); c.restore(); }
+    for (const [q, X, Y, i] of P.sort((p, q) => p[2] - q[2])) barco(c, r, q, x + X, y + Y, ca, -sb * CYN, m, k0, now, i, va); if (va || k0 > 2) needFrame = true; if (aparte) return true;
+    const h = (a.f === 'neutral' ? 0.68 : 1) * (k0 < 4.5 ? Math.min(56, 34 + 9 * k0) : Math.max(44, 56 - (k0 - 4.5) * 2)) * px, f = P[0] || [0, 0, 0], by = y + F.c[1] - F.c[3] * 0.1; if (threatOf(a)) threatHalo(c, x, y, 34 * px, 18 * px, now); // estandarte y placa miden siempre lo mismo en la pantalla
+    estandarte(c, a, x + F.c[0], by, h, c.getTransform().a, now, borde(a, mine)); countPill(a, x + F.c[0], by + 9 * px, 13 * px, mine); engMark(a, x + F.c[0] - 23 * px, by + 9 * px, 13 * px); return true;
+  }
+  const tocaFlota = (a, k) => { const F = (DISP.get(a.id) || {}).fl; if (sinNaves || !F || !F.c) return null; return [F.c[1] * k - 12, Math.max(28, Math.min(90, Math.max(F.c[2], F.c[3]) * k * 0.85)), F.c[0] * k]; };
   // dónde tocar para elegirlo, en píxeles desde su posición: [corrimiento vertical, radio]
   const toque = (a, k) => { const K = cortes(), d = DISP.get(a.id) || {}, b = (d.any || 0) * k, x = (d.anx || 0) * k; return k < K.tropas ? [b - 20, 28, x] : k < K.formado ? [b - 26, 40, x] : [b - 20, 58, x]; };
-  return { dibujar, estima, toque, cortes };
+  return { dibujar, estima, toque, cortes, flota, barco, tocaFlota, deLejos: (k, t) => deLejos(k, LARGO[t]) };
 })();
 try { needFrame = true; } catch (e) { } // si el juego ya está abierto, que se vea enseguida
