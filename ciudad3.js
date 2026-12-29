@@ -107,7 +107,7 @@ else if(m>4.5){float a=max(0.,1.-length(u-.5)*2.);a*=a*cr.w;if(a<.01)discard;o=v
 else{float a=cr.w;o=vec4(mix(vec3(.93,.92,.88),vec3(.34,.33,.34),smoothstep(.72,.95,u.x))*a,a);x=vec4(0);gl_FragDepth=0.;return;}
 o=c;x=vec4((w.z+2.)/62.,0.,m<.5?cr.y:0.,1.)*c.a;gl_FragDepth=fondo(w.y,w.z)-.0004;}`;
   const FS_FINAL = COMUN + `
-uniform sampler2D E,X;uniform vec4 cam;uniform vec2 res;uniform vec4 borde;in vec2 w;out vec4 o;
+uniform sampler2D E,X;uniform vec4 cam;uniform vec2 res;uniform vec4 borde;uniform float arrecife;in vec2 w;out vec4 o;
 vec3 luz(vec3 c,float v){vec3 n=c*vec3(.36,.47,.78);float l=dot(c,vec3(.3,.59,.11));n=mix(n,vec3(l)*vec3(.29,.40,.70),.45);return mix(c,n,noche*(1.-v));}
 float nube(vec2 p){return smoothstep(.44,.70,fbm(p*.011+vec2(-t*.012,t*.004)));}
 float onda(vec2 p){return fbm(p*vec2(.55,.8)+vec2(t*.10,-t*.05))*.6+fbm(p*vec2(1.5,2.1)+vec2(-t*.22,t*.13))*.4;}
@@ -117,16 +117,31 @@ vec3 kpz=k;c=ce;if(x.g>.02){float al=x.g;vec2 q=vec2(p.x,(w.y+1.5*CE)/SE);float 
 float dd=c.r/max(al,.01)*8.,sol=c.g/max(al,.01),mu=c.b/max(al,.01);
 float mar=1.-mu,gr=fbm(q*.045+vec2(t*.012,-t*.008));vec3 so=mix(vec3(.40,.50,.38),vec3(.20,.42,.40),smoothstep(0.,1.6,dd));so=mix(so,vec3(.105,.315,.335),smoothstep(1.,6.5,dd)*mix(.92,.55,mu));so=mix(so,vec3(.075,.26,.295),smoothstep(.45,.7,gr)*.55*mar*smoothstep(3.,8.,dd));so=mix(so,so*vec3(1.12,1.08,.92),smoothstep(.5,.32,gr)*.6);
 so*=1.+(g.x*.30-g.y*.20)*mix(.8,.6,mu);
-vec3 re=vec3(.52,.62,.62);float hit=0.;for(int i=1;i<=14;i++){float h=.32*pow(1.38,float(i))-.15;vec2 r=u+vec2(g.x*min(h,4.)*.13*cam.z,(2.*h*CE+g.y*min(h,4.)*.3)*cam.w*.5);if(r.y>.995)break;vec4 xx=texture(X,r);float zz=xx.r*62.-2.,we=xx.g<.1&&zz>-1.42?1.-smoothstep(.25+.10*h,.6+.32*h,abs(zz-h+1.5)):0.;we*=1.-hit;re=mix(re,texture(E,r).rgb*vec3(.86,.95,.95),we);hit+=we;}
-float fr=mix(.10,.20,smoothstep(0.,2.5,dd))+.24*hit;k=mix(so,re,fr);
+vec3 re=vec3(.52,.62,.62);float hit=0.;for(int i=1;i<=14;i++){if(arrecife>.5)break;float h=.32*pow(1.38,float(i))-.15;vec2 r=u+vec2(g.x*min(h,4.)*.13*cam.z,(2.*h*CE+g.y*min(h,4.)*.3)*cam.w*.5);if(r.y>.995)break;vec4 xx=texture(X,r);float zz=xx.r*62.-2.,we=xx.g<.1&&zz>-1.42?1.-smoothstep(.25+.10*h,.6+.32*h,abs(zz-h+1.5)):0.;we*=1.-hit;re=mix(re,texture(E,r).rgb*vec3(.86,.95,.95),we);hit+=we;}
+float fr=(mix(.10,.20,smoothstep(0.,2.5,dd))+.24*hit)*(1.-arrecife);k=mix(so,re,fr);
 vec2 ga=q*vec2(1.5,3.3)+vec2(-t*.34,t*.22);float bri=smoothstep(.46,.80,ns(ga)*ns(ga*1.9+vec2(t*.5,3.))*1.35)*smoothstep(.46,.68,fbm(q*.10+vec2(t*.03,9.)));k+=bri*vec3(.36,.33,.22)*(.15+.85*sol)*(1.-.75*noche);
 k*=mix(vec3(.60,.68,.78),vec3(1.),sol);
 float con=smoothstep(.0,mix(.5,.9,mu),dd);k*=mix(mix(.96,.60,mu),1.,con);
-float es=(1.-mu)*smoothstep(.6,.0,abs(dd-.5-.35*sin(t*.7+q.x*.25+q.y*.2)-(o0-.5)*1.6))*smoothstep(.3,.6,ns(q*vec2(.9,1.4)+t*.15));k=mix(k,vec3(.80,.82,.72),es*.5);
+float es=(1.-mu)*smoothstep(.6,.0,abs(dd-.5-.35*sin(t*.7+q.x*.25+q.y*.2)-(o0-.5)*1.6))*smoothstep(.3,.6,ns(q*vec2(.9,1.4)+t*.15));k=mix(k,vec3(.80,.82,.72),es*.5*(1.-arrecife));
 k=mix(k,kpz,mz);v=0.;}
 k*=1.-.15*nube(p)*(1.-noche);float fl=.86+.14*sin(t*7.+floor(w.x*.5)*3.1)*sin(t*4.3+floor(w.x*.5));k=luz(k,v*.9);k+=v*vec3(1.,.55,.16)*(.05+.46*noche)*fl;
 if(noche>.01){float r=0.;for(int i=0;i<8;i++){float a=float(i)*.785;r+=texture(X,u+vec2(cos(a)*cam.z,sin(a)*cam.w)*.7).b+texture(X,u+vec2(cos(a+.4)*cam.z,sin(a+.4)*cam.w)*1.7).b*.8;}k+=r*.085*noche*vec3(1.,.5,.16)*fl*(c.rgb*1.5+.10)*(1.-step(.5,x.g)*.6);}
-vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06;if(borde.z<=0.)k*=1.-.24*smoothstep(.36,.9,length(vi)*1.25);float al=1.;if(borde.z>0.){vec2 qb=vec2(w.x/borde.z,(w.y-borde.y)/borde.w);if(borde.x>.5){qb=abs(qb)+(fbm(w*.05)-.5)*.1;al=smoothstep(.98,.85,qb.x)*smoothstep(.98,.80,qb.y);}else{qb*=qb;al=smoothstep(1.,.78,sqrt(sqrt(dot(qb,qb)))+(fbm(w*.03)-.5)*.22);}}vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
+vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06;if(borde.z<=0.)k*=1.-.24*smoothstep(.36,.9,length(vi)*1.25);float al=1.;if(borde.z>0.){vec2 qb=vec2(w.x/borde.z,(w.y-borde.y)/borde.w);if(borde.x>.5){qb=abs(qb)+(fbm(w*.05)-.5)*.1;al=smoothstep(.98,.85,qb.x)*smoothstep(.98,.80,qb.y);}else{qb*=qb;al=smoothstep(1.,.78,sqrt(sqrt(dot(qb,qb)))+(fbm(w*.03)-.5)*.22);}}// El agua cubre también techos y murallas. La luz se mueve en coordenadas del mundo.
+if(arrecife>.5){
+  float fondo=1.-smoothstep(0.,32.,z);
+  float agua=mix(.68,1.,fondo)*(1.-smoothstep(.01,.35,x.g));
+  vec2 uv=w*vec2(.115,.165);
+  float a=ns(uv+vec2(t*.11,-t*.08)), b=ns(uv.yx*1.37+vec2(-t*.07,t*.09));
+  float red=1.-smoothstep(.0,.075,abs(a-b));
+  float haz=pow(.5+.5*sin(w.x*.048+w.y*.029+a*.8+t*.18),6.);
+  vec3 azul=k*vec3(.42,.82,.89)+vec3(.012,.095,.135)*(1.-noche*.65);
+  azul+=vec3(.22,.86,.88)*(red*.12+haz*.09)*(1.-noche*.8);
+  vec2 oleaje=w*vec2(.45,1.9)+vec2(-t*.34,t*.22);
+  float brillo=smoothstep(.48,.81,ns(oleaje)*ns(oleaje*1.9+vec2(t*.5,3.))*1.35);
+  k=mix(k,mix(azul,vec3(.09,.31,.36)*(1.-noche*.6),.32),agua);
+  k+=vec3(.28,.38,.34)*brillo*agua*(1.-.8*noche);
+}
+vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
 
   // ---------- arranque ----------
   function motor() { // el contexto se crea una vez; sin WebGL2, ciudad.js sigue con la vista pintada
@@ -135,7 +150,7 @@ vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; P = {}; F = null; BIO = null; QS.length = 0; ARTE = {}; for (const k in COMUNES) delete COMUNES[k]; api.caidas = (api.caidas || 0) + 1; for (const k in TROPA) delete TROPA[k]; api.perdido = true; });
     const prog = (n, vs, fs, at, un) => { const p = gl.createProgram(); for (const [k, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(k); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(n + ' ' + gl.getShaderInfoLog(o)); gl.attachShader(p, o); } at.forEach((a, i) => gl.bindAttribLocation(p, i, a)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(n + ' ' + gl.getProgramInfoLog(p)); const u = {}; for (const q of un) u[q] = gl.getUniformLocation(p, q); P[n] = { p, u }; };
     const c = ['Sm', 'sR', 't', 'noche', 'cam', 'clima', 'Bm', 'bS'];
-    try { prog('sombra', VS_SOMBRA, FS_SOMBRA2, ['p', 'q', 'r'], ['Z', 'sR']); prog('sombraR', VS_SOMBRAR, FS_SOMBRAR, ['p'], ['sR']); prog('relieve', VS_RELIEVE, FS_RELIEVE, ['p', 'n'], [...c, 'T', 'org']); prog('suelo', VS_SUELO, FS_SUELO, ['p'], [...c, 'M1', 'M2', 'M3', 'T', 'gR']); prog('pieza', VS_PIEZA, FS_PIEZA, ['p', 'q', 'r', 'e'], [...c, 'A0', 'D0', 'A1', 'D1', 'marca']); prog('cosa', VS_COSA, FS_COSA, ['p', 'q', 'r'], [...c, 'G', 'B', 'V']); prog('final', VS_SUELO, FS_FINAL, ['p'], [...c, 'E', 'X', 'res', 'borde']); }
+    try { prog('sombra', VS_SOMBRA, FS_SOMBRA2, ['p', 'q', 'r'], ['Z', 'sR']); prog('sombraR', VS_SOMBRAR, FS_SOMBRAR, ['p'], ['sR']); prog('relieve', VS_RELIEVE, FS_RELIEVE, ['p', 'n'], [...c, 'T', 'org']); prog('suelo', VS_SUELO, FS_SUELO, ['p'], [...c, 'M1', 'M2', 'M3', 'T', 'gR']); prog('pieza', VS_PIEZA, FS_PIEZA, ['p', 'q', 'r', 'e'], [...c, 'A0', 'D0', 'A1', 'D1', 'marca']); prog('cosa', VS_COSA, FS_COSA, ['p', 'q', 'r'], [...c, 'G', 'B', 'V']); prog('final', VS_SUELO, FS_FINAL, ['p'], [...c, 'E', 'X', 'res', 'borde', 'arrecife']); }
     catch (e) { console.error(e); malo = true; gl = null; return false; }
     const b = gl.createBuffer(), v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); P.tri = v; return true;
   }
@@ -199,6 +214,51 @@ vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06
     const paso = (o, s, n) => { let k = 0; for (let q = 0; q < n; q++) g[q] = f[o + q * s]; v[0] = 0; z[0] = -INF; z[1] = INF; for (let q = 1; q < n; q++) { let s1; do { const r = v[k]; s1 = (g[q] + q * q - g[r] - r * r) / (2 * q - 2 * r); } while (s1 <= z[k] && --k > -1); k++; v[k] = q; z[k] = s1; z[k + 1] = INF; } k = 0; for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; const r = v[k]; f[o + q * s] = (q - r) * (q - r) + g[r]; } };
     for (let x = 0; x < w; x++) paso(x, w, h); for (let y = 0; y < h; y++) paso(y * w, 1, w); for (let i = 0; i < f.length; i++) f[i] = Math.min(400, Math.sqrt(f[i]) * d); return f;
   }
+  // El mismo algoritmo corre en un único trabajador y en el respaldo sin Worker.
+  function campoDistancia(m, w, h, d, firmado) {
+    const a = distancia(m, w, h, d);
+    if (firmado) {
+      const b = distancia(m.map(v => v ? 0 : 1), w, h, d);
+      for (let i = 0; i < a.length; i++) a[i] -= b[i];
+    }
+    return a;
+  }
+  let obrero, serie = 0;
+  const pendientes = new Map();
+  function sinObrero() {
+    if (obrero) obrero.terminate();
+    obrero = null;
+    for (const resolver of pendientes.values()) resolver(null);
+    pendientes.clear();
+  }
+  async function medirDistancia(m, w, h, d, firmado = false) {
+    const local = () => campoDistancia(m, w, h, d, firmado);
+    if (m.length < 32768 || obrero === null || !window.Worker) return local();
+    if (!obrero) {
+      const fuente = [distancia.toString(), campoDistancia.toString(),
+        'onmessage = ({data}) => { const [id, ...args] = data; const a = campoDistancia(...args); postMessage([id, a], [a.buffer]); };'];
+      const url = URL.createObjectURL(new Blob([fuente.join('\n')], { type: 'text/javascript' }));
+      try {
+        obrero = new Worker(url);
+        obrero.onmessage = ({ data: [id, a] }) => {
+          const resolver = pendientes.get(id);
+          pendientes.delete(id);
+          if (resolver) resolver(a);
+        };
+        obrero.onerror = e => { e.preventDefault(); sinObrero(); };
+        obrero.onmessageerror = sinObrero;
+      } catch { sinObrero(); return local(); }
+      finally { URL.revokeObjectURL(url); }
+    }
+    const id = ++serie;
+    // Conservar la máscara original para poder recuperar la escena si falla el trabajador.
+    const a = await new Promise(resolve => {
+      const timer = setTimeout(sinObrero, 8000);
+      pendientes.set(id, valor => { clearTimeout(timer); resolve(valor); });
+      try { obrero.postMessage([id, m, w, h, d, firmado]); } catch { sinObrero(); }
+    });
+    return a || local();
+  }
   function curva(p, paso = 2) { // línea suave que pasa por los puntos, con pasos parejos
     const o = []; for (let i = 0; i < p.length - 1; i++) { const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)], n = Math.max(1, Math.round(Math.hypot(c[0] - b[0], c[1] - b[1]) / paso)); for (let j = 0; j < n; j++) { const t = j / n, t2 = t * t, t3 = t2 * t; o.push([0, 1].map(k => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t2 + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t3))); } } o.push(p[p.length - 1]); return o;
   }
@@ -223,7 +283,7 @@ vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06
     for (const L of CA.vias) { g.beginPath(); L.forEach((q, i) => i ? g.lineTo(q[0] * K, -q[1] * K) : g.moveTo(q[0] * K, -q[1] * K)); g.stroke(); } for (const [x, y, r] of CA.claros) { g.beginPath(); g.ellipse(x * K, -y * K - r * 0.6, r, r * 1.5, 0, 0, TAU); g.fill(); }
     for (const q of CA.rios) { g.save(); g.transform(K, 0, 0, -K / 0.62, -q.x * K, q.y * K / 0.62); g.fill(q.path); g.restore(); }
     const q = g.getImageData(0, 0, w, h).data, m = new Uint8Array(N); for (let i = 0; i < N; i++) m[i] = q[i * 4 + 3] > 100 ? 1 : 0; if (C.wet) for (let j = 0; j < h; j += 3) for (let i = 0; i < w; i += 3) if (C.wet((i * D - ga) / K, -(j * D + y0) / K)) for (let u = 0; u < 3 && j + u < h; u++) for (let v = 0; v < 3 && i + v < w; v++) m[(j + u) * w + i + v] = 1;
-    const libre = distancia(m, w, h, D); await espera(); if (!C.seguir()) return null;
+    const libre = await medirDistancia(m, w, h, D); await espera(); if (!C.seguir()) return null;
     const WA = new Float32Array(N).fill(NaN), WB = new Float32Array(N), tuerce = (k, X, Y) => { WA[k] = 20 * (rui(X / 44, Y / 44, 1) - 0.5) + 9 * (rui(X / 17, Y / 17, 2) - 0.5); WB[k] = 20 * (rui(X / 44, Y / 44, 3) - 0.5) + 9 * (rui(X / 17, Y / 17, 4) - 0.5); };
     let hay = false; const PEN = 5; for (const { p, q, l } of SG) { const R = Math.max(p.R, q.R) * 1.25 + 14, i0 = Math.max(0, Math.floor((Math.min(p.a, q.a) - R + ga) / D)), i1 = Math.min(w, Math.ceil((Math.max(p.a, q.a) + R + ga) / D)), j0 = Math.max(0, Math.floor((Math.min(p.b, q.b) - R - y0) / D)), j1 = Math.min(h, Math.ceil((Math.max(p.b, q.b) + R - y0) / D));
       for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const k = j * w + i; if (WA[k] !== WA[k]) tuerce(k, i * D - ga + ox, j * D + y0 + oy); const a = i * D - ga + WA[k], b = j * D + y0 + WB[k]; const t = l ? clamp(((a - p.a) * (q.a - p.a) + (b - p.b) * (q.b - p.b)) / (l * l), 0, 1) : 0, r = Math.hypot(a - mix(p.a, q.a, t), b - mix(p.b, q.b, t)) / mix(p.R, q.R, t); if (r >= 1.25) continue; const f = 1 - r / 1.25, mo = mix(p.m, q.m, t), v = mix(p.A, q.A, t) * (1 - 0.8 * t * (1 - t) * Math.min(1, l / 60)) * mix(f * f * (3 - 2 * f), Math.pow(f, 1.35), mo); const v2 = v / 60, v4 = v2 * v2; E0[k] += v4 * v4 * v2; hay = true; } }
@@ -251,11 +311,11 @@ vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06
     const lz = document.createElement('canvas'); lz.width = w; lz.height = h; const g = lz.getContext('2d', { willReadFrequently: true }); g.lineJoin = g.lineCap = 'round';
     const mascara = f => { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.setTransform(1 / d, 0, 0, 1 / d, ga / d, -gb0 / d); g.fillStyle = g.strokeStyle = '#fff'; f(g); const q = g.getImageData(0, 0, w, h).data, m = new Uint8Array(N); for (let i = 0; i < N; i++) m[i] = q[i * 4 + 3] > 127 ? 1 : 0; return m; };
     const linea = (P, an) => { g.lineWidth = an; g.beginPath(); P.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.stroke(); }, poli = P => { g.beginPath(); P.forEach(q => g.lineTo(...q)); g.closePath(); g.fill(); };
-    const no = m => m.map(v => v ? 0 : 1), signo = m => { const a = distancia(m, w, h, d), b = distancia(no(m), w, h, d); for (let i = 0; i < N; i++) a[i] -= b[i]; return a; }; // afuera > 0
+    const signo = m => medirDistancia(m, w, h, d, true);
     const suave = f => { const t = new Float32Array(N); for (let v = 0; v < 2; v++) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = j * w + i; t[k] = (f[k - (i > 0)] + 2 * f[k] + f[k + (i < w - 1)]) / 4; } for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = j * w + i; f[k] = (t[j ? k - w : k] + 2 * t[k] + t[j < h - 1 ? k + w : k]) / 4; } } return f; };
     const lee = (f, a, b) => { let x = clamp(X(a) - 0.5, 0, w - 1.001), y = clamp(Y(b) - 0.5, 0, h - 1.001); const i = x | 0, j = y | 0; x -= i; y -= j; const k = j * w + i; return (f[k] * (1 - x) + f[k + 1] * x) * (1 - y) + (f[k + w] * (1 - x) + f[k + w + 1] * x) * y; };
     const dentro = r.port ? (x, y, m) => r.inPort(x, y, m) : () => false, pal = (x, y) => { const q = aP(x * kp, y * kp); return [PAL[0] + q[0], PAL[1] + q[1]]; };
-    const dm = signo(mascara(() => poli(muro))); await espera(); if (!C.seguir()) return null;
+    const dm = await signo(mascara(() => poli(muro))); await espera(); if (!C.seguir()) return null;
     // --- agua: dársena del palacio, canal, puerto y mar
     const DARS = [[-20, -25], [-20, -39], [28, -39], [39, -28], [39, 24], [25, 24], [25, -25]].map(q => pal(...q)); let canal = null, salida = null;
     const pf = puertas.reduce((a, b) => b[1] < a[1] ? b : a, puertas[0] || [0, -99]);
@@ -266,7 +326,7 @@ vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06
     const anc = b => salida ? mix(4.8, 13, ss(salida[1] - 10, salida[1] - 70, b)) * (b > salida[1] - 4 ? Math.max(0.8, kp) : 1) : 6;
     let mar = null; if ((p.coast || CA) && C.wet) { const q = 3, c = document.createElement('canvas'); c.width = Math.ceil(w / q); c.height = Math.ceil(h / q); const e = c.getContext('2d'), im = e.createImageData(c.width, c.height); let n = 0; for (let j = 0; j < c.height; j++) for (let i = 0; i < c.width; i++) { const a = (i + 0.5) * q * d - ga, b = (j + 0.5) * q * d + gb0, x = a / K, y = -b / K; if (C.wet(x, y) || dentro(x, y, 0)) { im.data[(j * c.width + i) * 4 + 3] = 255; n++; } } if (n) { e.putImageData(im, 0, 0); mar = c; } }
     const mAgua = mascara(() => { if (dar) poli(DARS); if (canal) for (let i = 1; i < canal.length; i++) { const [a, b] = canal[i]; linea([canal[i - 1], [a, b]], 2 * anc(b)); } if (CA) for (const q of CA.rios) { g.save(); g.transform(K, 0, 0, -K / 0.62, -q.x * K, q.y * K / 0.62); g.fill(q.path); g.restore(); } if (mar) { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(mar, -ga, gb0, mar.width * 3 * d, mar.height * 3 * d); } });
-    const hayAgua = mAgua.some(v => v), dw = hayAgua ? suave(signo(mAgua)) : new Float32Array(N).fill(99); await espera(); if (!C.seguir()) return null;
+    const hayAgua = mAgua.some(v => v), dw = hayAgua ? suave(await signo(mAgua)) : new Float32Array(N).fill(99); await espera(); if (!C.seguir()) return null;
     // --- calles y caminos
     const calles = [], cam = [], cierra = P => [...P, P[0]]; let anillo;
     if (CA) { } else if (cap && !dar) { anillo = [[0, -48], [17, -36], [36, -17], [48, 0], [36, 17], [17, 36], [0, 47], [-17, 36], [-36, 17], [-48, 0], [-36, -17], [-17, -36]].map(q => [q[0] * kp, q[1] * kp]); calles.push(curva(cierra(anillo))); }
@@ -281,14 +341,14 @@ vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06
     }
     if (PV) for (const c of PV.caminos) { let P = c.map(m2).filter(q => lee(dm, ...q) > 6 && Math.abs(q[0]) < ga + 30 && q[1] > gb0 - 30 && q[1] < gb1 + 30); if (P.length < 2) continue; if (Math.hypot(...P[0]) > Math.hypot(...P[P.length - 1])) P.reverse(); const e = puertas.reduce((a, q) => Math.hypot(q[0] - P[0][0], q[1] - P[0][1]) < Math.hypot(a[0] - P[0][0], a[1] - P[0][1]) ? q : a, puertas[0]); if (e && Math.hypot(...P[0]) < Rm * 1.5) P = [[e[0] * 0.98, e[1] * 0.98], [e[0] * 1.16, e[1] * 1.16], ...P.filter(q => Math.hypot(...q) > Rm * 1.3)]; cam.push(curva(P)); }
     calles.splice(0, calles.length, ...partes(calles)); cam.splice(0, cam.length, ...partes(cam));
-    const dc = distancia(mascara(() => calles.forEach(c => linea(c, 0.8))), w, h, d), dk = distancia(mascara(() => cam.forEach(c => linea(c, 0.8))), w, h, d); await espera(); if (!C.seguir()) return null;
+    const dc = await medirDistancia(mascara(() => calles.forEach(c => linea(c, 0.8))), w, h, d), dk = await medirDistancia(mascara(() => cam.forEach(c => linea(c, 0.8))), w, h, d); await espera(); if (!C.seguir()) return null;
     // --- cerros del mapa: cada uno en su lugar, sin tapar caminos ni agua
     s.cerros = []; const RE = CA && CA.cerros.length ? await relieve(CA, K, C, s.SX * K + 14, gb0 - 84, gb1 + 6) : null; if (!C.seguir()) return null; s.RE = RE; const alt = RE ? RE.alto : () => 0; s.alto = alt;
     // --- edificios: los del mapa, en su orden, separados a escala real
-    const G = 28 * kp, solido = CA ? (() => { const m = new Uint8Array(N); if (RE) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) m[j * w + i] = alt((i + 0.5) * d - ga, (j + 0.5) * d + gb0) > 1.2 ? 1 : 0; return m; })() : mascara(() => { if (cap) { if (dar) poli(DARS); poli([[-G, -G], [G, -G], [G, G], [-G, G]].map(q => { const e = aP(...q); return [PAL[0] + e[0], PAL[1] + e[1]]; })); } else poli([[-15, -14], [15, -14], [15, 14], [-15, 14]].map(q => aP(...q))); }), ds = signo(solido), dx = ds.map((v, i) => Math.min(v, dw[i]));
+    const G = 28 * kp, solido = CA ? (() => { const m = new Uint8Array(N); if (RE) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) m[j * w + i] = alt((i + 0.5) * d - ga, (j + 0.5) * d + gb0) > 1.2 ? 1 : 0; return m; })() : mascara(() => { if (cap) { if (dar) poli(DARS); poli([[-G, -G], [G, -G], [G, G], [-G, G]].map(q => { const e = aP(...q); return [PAL[0] + e[0], PAL[1] + e[1]]; })); } else poli([[-15, -14], [15, -14], [15, 14], [-15, 14]].map(q => aP(...q))); }), ds = await signo(solido), dx = ds.map((v, i) => Math.min(v, dw[i]));
     // murallas de frontera del mapa: tramos de 3,3 m contados desde el principio de la frontera, para que dos cuadros vecinos coincidan
     const FR = []; if (PV && PV.muros) for (const m of PV.muros) { const P = curva(m.pts.map(m2), 2.2), L = []; let r = 0; for (let i = 1; i < P.length; i++) { const [x0, y0] = P[i - 1], [x1, y1] = P[i], l = Math.hypot(x1 - x0, y1 - y0); if (!l) continue; while (r < l) { L.push([x0 + (x1 - x0) * r / l, y0 + (y1 - y0) * r / l, 0]); r += 3.3; } r -= l; } if (L.length < 3) continue; for (let i = 0; i < L.length; i++) { const a = L[Math.max(0, i - 2)], b = L[Math.min(L.length - 1, i + 2)]; L[i][2] = Math.atan2(b[1] - a[1], b[0] - a[0]); } FR.push({ L, nivel: m.nivel, roto: m.roto, pasos: (m.pasos || []).map(m2) }); }
-    const dMu = FR.length ? distancia(mascara(() => FR.forEach(m => linea(m.L, 2))), w, h, d) : null;
+    const dMu = FR.length ? await medirDistancia(mascara(() => FR.forEach(m => linea(m.L, 2))), w, h, d) : null;
     const pieza = (k, alt) => A.k[k] || A.k[alt || 'casa'], E = [];
     const nuevo = (k, a, b, m) => { const vs = pieza(k), v = Math.floor(rnd() * vs.length), o = vs[v].length > 1 && rnd() < 0.42 ? 1 : 0, q = vs[v][o]; return { k, q, a, b, m, pie: q.pie, fuera: lee(dm, a, b) > 0 }; };
     // con mucha población, las casas sueltas dejan lugar a casas de tres y cuatro plantas y a manzanas de casas pegadas, sobre todo hacia el centro
@@ -312,7 +372,7 @@ vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06
     const lejos0 = r.far ? r.far.pts.map(m2) : null; if (PV && A.k.astillero && hayAgua) for (const [x, y, sup, mio] of PV.astilleros || []) { const [a0, b0] = m2([x, y]); let best = null; for (let i = -30; i <= 30; i++) for (let j = -30; j <= 30; j++) { const a = a0 + i * 3, b = b0 + j * 3, q = Math.hypot(i, j) * 3; if (q > 90 || Math.abs(a) > ga - 6 || b < gb0 + 6 || b > gb1 - 6) continue; const u = lee(dw, a, b); if (u < 7 || u > 15 || lee(dm, a, b) < 13) continue; const v = q + Math.abs(u - 10.5) * 1.5 + 2 * Math.max(0, 11 - lee(dk, a, b)) + 3 * alt(a, b) + (lejos0 && lejos0.some(q => (q[0] - a) ** 2 + (q[1] - b) ** 2 < 170) ? 60 : 0); if (!best || v < best[2]) best = [a, b, v]; } if (!best) continue;
       const e = nuevo('astillero', best[0], best[1], { k: 'astillero' }); cajas([e]); e.fuera = true; e.esc = sup ? 1.55 : 1.2; e.hx *= e.esc; e.hy *= e.esc; for (let i = E.length - 1; i >= 0; i--) if (Math.abs(E[i].x - e.x) < E[i].hx + e.hx && Math.abs(E[i].y - e.y) < E[i].hy + e.hy) E.splice(i, 1); if (!mio) e.m = { k: 'astillero', x, y }; E.push(e); }
     // --- lista de piezas a dibujar
-    const dF = r.far ? distancia(mascara(() => linea([...r.far.pts, r.far.pts[0]].map(m2), 0.8)), w, h, d) : null, lejos = (a, b, m) => (!dF || lee(dF, a, b) > m) && (!dMu || lee(dMu, a, b) > Math.min(m, 5)); // la supermuralla despeja su franja sin correr lo demás
+    const dF = r.far ? await medirDistancia(mascara(() => linea([...r.far.pts, r.far.pts[0]].map(m2), 0.8)), w, h, d) : null, lejos = (a, b, m) => (!dF || lee(dF, a, b) > m) && (!dMu || lee(dMu, a, b) > Math.min(m, 5)); // la supermuralla despeja su franja sin correr lo demás
     const pon = (q, a, b, o = {}) => { if (!q) return null; if (o.verde && !lejos(a, b, o.verde)) return null; const e = { q, a, b, z: o.z || 0, k: o.k || 1, sesgo: o.sesgo || 0.35, tono: o.tono || 1, id: 0, fz: o.fz || 0, pl: o.plano || 0, mu: o.mu || 0 }; (o.movil ? s.movil : s.fijo).push(e); if (!o.sinExtra) { for (const m of q.mastil || []) { const c = aP(m[0], m[1]); s.mastil.push({ a: a + c[0] * e.k, b: b + c[1] * e.k, z: e.z + m[2] * e.k, w: (m[3] || 1.4) * e.k, f: rnd() * 9 }); } for (const m of q.humo || []) if (rnd() < 0.6) { const c = aP(m[0], m[1]); s.humo.push({ a: a + c[0] * e.k, b: b + c[1] * e.k, z: e.z + m[2] * e.k, f: rnd(), e: 0.8 + rnd() * 0.5 }); } } return e; };
     let id = 1; const item = (e, m, q, x, y, hx, hy, z) => { e.id = id; s.items.push({ m, id: id++, x, y, hx, hy, z }); };
     for (const e of E) { const [a, b] = aP(e.x - e.cx, e.y - e.cy); e.a = a; e.b = b; const ro = C.rotos && C.rotos(e.m), i = pon(e.q, a, b, { k: e.esc || 1, tono: (0.97 + rnd() * 0.06) * (ro ? 0.52 : 1) }); if (ro) s.rotos.push({ a, b, z: e.q.z[1] * 0.72, f: a * 0.37 % 1, r: Math.min(e.hx, e.hy) }); item(i, e.m, e.q, e.x, e.y, e.hx, e.hy, e.q.z[1]); if (e.k === 'molino') s.aspas = [...(s.aspas || []), { a, b, f: rnd() }]; }
@@ -348,13 +408,13 @@ vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06
         pon(A.k[nm][Math.round(th / TAU * 32) % 32][0], a, b, { k: ks, mu: 1 });
         const orilla = i > 0 && est[i - 1] === 2 || i + 1 < L.length && est[i + 1] === 2 || i === 0 || i === L.length - 1; if (orilla || (i % 14 === 7 && u > 3)) { torre(i); u = 0; } u++; } }
     // --- corrales y campos
-    const ocup = E.map(e => [e.x - e.hx, e.x + e.hx, e.y - e.hy, e.y + e.hy]), dp = distancia(mascara(() => { for (const o of ocup) poli([[o[0], o[2]], [o[1], o[2]], [o[1], o[3]], [o[0], o[3]]].map(q => aP(...q))); FR.forEach(m => linea(m.L, 3)); }), w, h, d); await espera(); if (!C.seguir()) return null;
+    const ocup = E.map(e => [e.x - e.hx, e.x + e.hx, e.y - e.hy, e.y + e.hy]), dp = await medirDistancia(mascara(() => { for (const o of ocup) poli([[o[0], o[2]], [o[1], o[2]], [o[1], o[3]], [o[0], o[3]]].map(q => aP(...q))); FR.forEach(m => linea(m.L, 3)); }), w, h, d); await espera(); if (!C.seguir()) return null;
     const corr = [], afuera = (a, b, m) => lee(dm, a, b) > m + 3 && lee(dw, a, b) > m && lee(dk, a, b) > m && lee(dp, a, b) > m; for (let i = 0; i < (CA ? CA.corrales : 2 + Math.min(3, B.establo || 0)); i++) for (let t = 0; t < 200; t++) { let a = U(-ga * 0.8, ga * 0.8), b = U(gb0 * 0.75, gb1 * 0.65); if (!afuera(a, b, 11) || corr.some(c => Math.hypot(c.a - a, c.b - b) < 30)) continue; const k = i && i <= (B.establo || 0) && A.r !== 'centauro' ? 'caballo' : i % 2 ? 'vaca' : 'oveja'; if (!lejos(a, b, 15)) { let q = 1; for (let m = 0; m < 80; m++) { const t2 = m * 2.4, x = a + m * 0.7 * Math.cos(t2), y = b + m * 0.7 * Math.sin(t2); if (lejos(x, y, 15) && afuera(x, y, 11) && !corr.some(c => Math.hypot(c.a - x, c.b - y) < 26)) { a = x; b = y; q = 0; break; } } if (q) break; } corr.push({ a, b, k }); pon(A.k.corral[0][0], a, b); for (let j = 0; j < (k === 'oveja' ? 10 : 5); j++) { let x = a, y = b; for (let n = 0; n < 40; n++) { const q = 6 * Math.sqrt(rnd()), o = rnd() * TAU; x = a + q * Math.cos(o); y = b + q * Math.sin(o) * 0.9; if (!estorba(x - a, y - b) && !s.pasto.some(e => Math.hypot(e.a - x, e.b - y) < (k === 'oveja' ? 1.5 : 2.6))) break; } s.pasto.push({ k, a: x, b: y, ca: a, cb: b, d: Math.floor(rnd() * 8), t: U(0, 9), f: rnd() * 8 }); } break; }
     const ce = [], idm = new Uint8Array(N), info = []; for (let t = 0; t < 1600 && ce.length < (CA ? CA.campos : 16 + (B.prod || 0) * 4) * Math.pow(K / K0, 2.4); t++) { const a = U(-ga, ga), b = U(gb0 * 0.98, gb1 * 0.98); if (lee(dm, a, b) < 16 || (CA && !CA.siembra(a / K, -b / K)) || ce.some(q => Math.hypot(q[0] - a, q[1] - b) < 46)) continue; ce.push([a, b]); }
     const CUL = { trigo: [7, 8], cebada: [9, 9], rastrojo: [10, 10], arado: [11, 12], huerta: [13, 13], vid: [14, 14], olivo: [20, 20] }; const dcf = new Float32Array(N).fill(9);
     for (const [a0, b0] of ce) { const n = 3 + Math.floor(rnd() * 3), r0 = U(28, 42), f = rnd() * 9, sem = Array.from({ length: n }, () => { const t = rnd() * TAU, q = r0 * 0.75 * Math.sqrt(rnd()); return [a0 + q * Math.cos(t), b0 + q * Math.sin(t)]; }), cu = Array.from({ length: n }, () => { const k = elige(['trigo', 'trigo', 'trigo', 'cebada', 'cebada', 'arado', 'huerta', 'vid', 'rastrojo', 'olivo']); return elige(CUL[k]); }), base = info.length; info.push(...cu); if (info.length > 250) break;
       for (let j = Math.max(0, Math.floor(Y(b0 - r0 * 1.6))); j < Math.min(h, Y(b0 + r0 * 1.6)); j++) for (let i = Math.max(0, Math.floor(X(a0 - r0 * 1.6))); i < Math.min(w, X(a0 + r0 * 1.6)); i++) { const k = j * w + i; if (idm[k]) continue; let a = (i + 0.5) * d - ga, b = (j + 0.5) * d + gb0; const a1 = a + 5 * Math.sin(b * 0.07 + 1) + 3.2 * Math.sin(a * 0.11 + b * 0.05), b1 = b + 5 * Math.sin(a * 0.08) + 3 * Math.sin(b * 0.13 + 2), th = Math.atan2(b1 - b0, a1 - a0), rr = r0 * (1 + 0.2 * Math.sin(2 * th + f) + 0.13 * Math.sin(3 * th + f * 2) + 0.07 * Math.sin(5 * th)), q = Math.hypot(a1 - a0, b1 - b0); if (q > rr) continue; let m1 = 1e9, m3 = 1e9, z = 0; for (let e = 0; e < n; e++) { const v = Math.hypot(a1 - sem[e][0], b1 - sem[e][1]); if (v < m1) { m3 = m1; m1 = v; z = e; } else if (v < m3) m3 = v; } if (dm[k] < 9 || dw[k] < 8 || dk[k] < 5 || dp[k] < 4 || (CA && ds[k] < 5) || (dF && dF[k] < 6.5) || (dMu && dMu[k] < 6.5) || corr.some(c => Math.hypot(c.a - a, c.b - b) < 10.5)) continue; idm[k] = base + z + 1; dcf[k] = Math.min((m3 - m1) / 2, rr - q); } await espera(); if (!C.seguir()) return null; }
-    const lin = distancia(idm.map((v, k) => v && v === idm[k + 1] && v === idm[k + w] ? 0 : 1), w, h, d); // también cuenta el borde con el campo vecino
+    const lin = await medirDistancia(idm.map((v, k) => v && v === idm[k + 1] && v === idm[k + w] ? 0 : 1), w, h, d); // también cuenta el borde con el campo vecino
     for (let i = 0; i < N; i++) dcf[i] = idm[i] ? Math.min(dcf[i], lin[i]) : 0;
     const cultivo = (a, b) => { const v = idm[clamp(Math.floor(Y(b)), 0, h - 1) * w + clamp(Math.floor(X(a)), 0, w - 1)]; return v ? info[v - 1] : 0; };
     // --- verde
@@ -376,7 +436,7 @@ vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06
       } }
     await espera(); if (!C.seguir()) return null;
     // --- lo que lee el suelo
-    const dz = distancia(mascara(() => { for (const o of E) if (/^(plaza|mercado|templo|academia)$/.test(o.k) || (o.m && o.m.k === 'centro')) poli([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => aP(o.x + i * o.hx, o.y + j * o.hy))); }), w, h, d); // los patios de piedra se rodean de adoquines
+    const dz = await medirDistancia(mascara(() => { for (const o of E) if (/^(plaza|mercado|templo|academia)$/.test(o.k) || (o.m && o.m.k === 'centro')) poli([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => aP(o.x + i * o.hx, o.y + j * o.hy))); }), w, h, d); // los patios de piedra se rodean de adoquines
     const t1 = new Uint8Array(N * 4), t2 = new Uint8Array(N * 4), t3 = new Uint8Array(N); for (let i = 0; i < N; i++) { const mu = Math.abs(dm[i]), patio = 0.62 * (1 - ss(0, 3, dp[i])), z = Math.max(1 - ss(1.6, 4.2, dc[i]), 1 - ss(2.2, 5, dk[i]), patio, 0.42 * (1 - ss(-6, 3, dm[i])), B.muro && !CA ? 1 - ss(2, 6, mu) : 0, cap || CA ? 0 : 0.8 * (1 - ss(2, 9, ds[i])), corr.length ? 0 : 0);
       t1[i * 4] = clamp(dw[i] / 16 + 0.5, 0, 1) * 255; t1[i * 4 + 1] = clamp(1 - dm[i] / 10, 0, 1) * 255; // muelle de piedra junto a la ciudad; afuera baja de a poco hasta la playa
       t1[i * 4 + 2] = z * 255; t1[i * 4 + 3] = Math.max(1 - ss(1.4, 3.2, dc[i]), dm[i] < 0 ? 1 - ss(1.4, 3.6, dz[i]) : 0) * 255; t2[i * 4 + 1] = clamp(dcf[i] / 8, 0, 1) * 255; t2[i * 4 + 2] = CA ? 0 : clamp((dar ? Math.min(6.5 - dw[i], -dm[i], 8 - ds[i]) : (cap ? 6 : 1) - ds[i]) / 8 + 0.5, 0, 1) * 255; t2[i * 4 + 3] = (dp[i] < 0.1 ? 1 : Math.exp(-dp[i] / 1.1)) * (B.muro && !CA && mu < 2.5 ? 1 : 1) * 255; t3[i] = idm[i] ? info[idm[i] - 1] : 0; }
@@ -627,7 +687,7 @@ vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06
     pintarAsedio(s, cosa, ve, T, noche, clamp(6 / ppm, 1.15, 2));
     if (nc) { usa(P.cosa, { G: A.G, B: A.B, V: A.V }); gl.bindVertexArray(s.vc.v); gl.bindBuffer(gl.ARRAY_BUFFER, s.vc.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, BC, 0, nc); gl.drawArrays(gl.TRIANGLES, 0, nc / 9); }
     for (const [f, L] of [...(c.tropas || []), ...(s.maq && s.maq.length ? [['asedio', s.maq.map(m => [m.k, m.fr, m.d, m.a, m.b])], [s.maq.f, s.maq.flatMap(m => m.gente)]] : [])]) { const H = hojaTropa(f); if (!H) continue; nc = 0; pintarTropa(s, H, L, cosa, ve, ppm); if (!nc) continue; usa(P.cosa, { G: A.G, B: A.B, V: H.X }); gl.bindVertexArray(s.vc.v); gl.bindBuffer(gl.ARRAY_BUFFER, s.vc.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, BC, 0, nc); gl.drawArrays(gl.TRIANGLES, 0, nc / 9); }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); if (c.funde) { gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.SCISSOR_TEST); } gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); usa(P.final, { E: F.E, X: F.X }); gl.uniform2f(P.final.u.res, w, h); gl.uniform4f(P.final.u.borde, s.CA ? 1 : 0, -s.OY * K, c.funde ? s.SX * K : 0, s.SY * K); gl.bindVertexArray(P.tri); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST); return true;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); if (c.funde) { gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.SCISSOR_TEST); } gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); usa(P.final, { E: F.E, X: F.X }); gl.uniform1f(P.final.u.arrecife, s.p.terrain === 'arrecife' ? 1 : 0); gl.uniform2f(P.final.u.res, w, h); gl.uniform4f(P.final.u.borde, s.CA ? 1 : 0, -s.OY * K, c.funde ? s.SX * K : 0, s.SY * K); gl.bindVertexArray(P.tri); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST); return true;
   }
   function tocar(s, x, y) { // edificio bajo el dedo: x,y en unidades del mapa
     const K = s.K, a = x * K, yy = -y * K; let best = null, bb = 1e9; for (const it of s.items) for (let z = it.z; z >= 0; z -= 0.7) { const [u, v] = aM(a, (yy - z * CE) / SE); if (Math.abs(u - it.x) <= it.hx && Math.abs(v - it.y) <= it.hy) { const b = (it.y - it.x) * H2; if (b < bb) { bb = b; best = it; } break; } } return best;
