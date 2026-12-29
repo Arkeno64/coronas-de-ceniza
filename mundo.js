@@ -66,7 +66,7 @@ window.MUNDO = (() => {
     const ab = !!p.tile, key = ab ? claveCampo(p) : claveCiudad(p); pide = p.id; let s = null;
     try { const sigue = () => pide === p.id && !!state, C = ab && abierto(p); s = ab ? await CIUDAD.campo({ id: p.x * 31 + p.y | 0, owner: 'neutral', terrain: p.L[0][0].terrain, b: {} }, sigue, C, p.mar ? 'aldric' : artOwner(p.L[0][0])) : await CIUDAD.escena(p, sigue, campo); if (s && s !== 'no') { s.campo = ab; if (ab) { s.r.site.x = p.x; s.r.site.y = p.y; } } } catch (e) { console.error(e); mal(); }
     if (pide === p.id) pide = null; if (!s) return; if (s === 'no') { falla = true; return; }
-    const v = E.get(p.id); s.key = key; s.pid = p.id; s.sitio = { x: s.r.site.x, y: s.r.site.y }; s.nace = v ? v.nace : T; s.uso = T; if (v) { if (!s.campo && s.poblar && v.alarma) CIUDAD3.hereda(s, v); CIUDAD3.soltar(v); } E.set(p.id, s); needFrame = true; { const viendo = new Set([s, ...visto].map(q => q.A)), van = CIUDAD3.podar(viendo); if (van.length) for (const [i, q] of E) if (van.includes(q.A)) { CIUDAD3.soltar(q); E.delete(i); } }
+    const v = E.get(p.id); s.key = key; s.pid = p.id; s.sitio = { x: s.r.site.x, y: s.r.site.y }; s.nace = v ? v.nace : T; s.uso = T; if (v) { if (!s.campo && s.poblar && v.alarma) CIUDAD3.hereda(s, v); CIUDAD3.soltar(v); } E.set(p.id, s); needFrame = true; { const viendo = new Set([s, ...visto].map(q => q.A)), van = CIUDAD3.podar(viendo); if (van.length) for (const [i, q] of E) if (van.includes(q.A && q.A.raiz || q.A)) { CIUDAD3.soltar(q); E.delete(i); } }
     while (E.size > MAX) { const q = [...E.values()].filter(o => o !== s).sort((a, b) => a.uso - b.uso)[0]; CIUDAD3.soltar(q); E.delete(q.pid); }
   }
   function busca() { // la ciudad más cercana al centro de la pantalla, y las de al lado

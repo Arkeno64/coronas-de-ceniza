@@ -2335,7 +2335,7 @@ function conqDo(p, f, mode, hun = !!(p.conq && p.conq.h != null)) { // por hambr
   for (const k in p.b) if (k !== 'ciudad') p.b[k] = 0;
   delete p.dmg; p.queue = p.queue.filter(q => q.kind === 'unit' && canRecruit(p, q.t)); p.wallDmg = 0; p.breach = false;
   if (!hun) p.pop = Math.max(1, (p.pop || 1) * (mode === 'raze' ? RAZE_POPL : SACK_POPL));
-  if (mode === 'raze') { p.city = false; p.roadAt = 0; delete p.unr; } else unrAdd(p, UNR.sack);
+  if (mode === 'raze') { p.city = false; delete p.fo; p.roadAt = 0; delete p.unr; } else unrAdd(p, UNR.sack);
   ROADV++; state.dirty = true;
   const tot = RES.reduce((a, r) => a + loot[r], 0);
   if (hun) addLog(`${F[f].name}${_t(" destruye ")}${p.name}${_t(": no quedaba nadie dentro.")}`, '', { [f]: 'me' });
@@ -2880,7 +2880,7 @@ const legLen = a => a.lib ? Math.hypot(wdx(a.lib[2] - a.lib[0]), a.lib[3] - a.li
 // los tramos de una marcha libre: en línea recta hasta el punto elegido; por cada provincia intermedia se pasa por donde la cruza esa recta. [i] es el tramo que termina en la parada i (0: el actual)
 function libres(a) {
   const o = [a.at === null ? a.lib || null : null]; if (!a.fuera) return o; const L = a.path, fin = L.length ? P(L[L.length - 1]) : null; if (!fin) return o; const X = fin.x + a.fuera[1], Y = fin.y + a.fuera[2]; let c = a.at !== null ? puestoDe(a) : a.lib ? [a.lib[2], a.lib[3]] : campo0(P(a.to));
-  L.forEach((id, i) => { const q = P(id); let d = [X, Y]; if (i < L.length - 1) { const vx = wdx(X - c[0]), vy = Y - c[1], l2 = vx * vx + vy * vy || 1, t = clamp((wdx(q.x - c[0]) * vx + (q.y - c[1]) * vy) / l2, 0, 1), nx = c[0] + vx * t, ny = c[1] + vy * t; d = campo0(q); for (const m of [1, 0.8, 0.6, 0.4, 0.2]) { const x = q.x + wdx(nx - q.x) * m, y = q.y + (ny - q.y) * m; if (pisable(q, x, y)) { d = [x, y]; break; } } } o.push(P(a.at ?? a.to).sea && !i || q.sea ? null : [c[0], c[1], d[0], d[1]].map(v => Math.round(v * 10) / 10)); c = d; }); return o;
+  L.forEach((id, i) => { const q = P(id); let d = [X, Y]; if (i < L.length - 1) { const vx = wdx(X - c[0]), vy = Y - c[1], l2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, (wdx(q.x - c[0]) * vx + (q.y - c[1]) * vy) / l2)), nx = c[0] + vx * t, ny = c[1] + vy * t; d = campo0(q); for (const m of [1, 0.8, 0.6, 0.4, 0.2]) { const x = q.x + wdx(nx - q.x) * m, y = q.y + (ny - q.y) * m; if (pisable(q, x, y)) { d = [x, y]; break; } } } o.push(P(a.at ?? a.to).sea && !i || q.sea ? null : [c[0], c[1], d[0], d[1]].map(v => Math.round(v * 10) / 10)); c = d; }); return o;
 }
 const campo0 = p => typeof campDe === 'function' && NEWART && !p.sea ? campDe(p) : [p.x, p.y + 15], puestoDe = a => a.esp && a.esp[0] === a.at ? [P(a.at).x + a.esp[1], P(a.at).y + a.esp[2]] : campo0(P(a.at));
 const pisable = (p, x, y) => { if (provAt(x, y) !== p.id || wetAt(x, y) || mtnAt(x, y)) return false; const h = hoyoDe(p); return !h || !enHoyo(h, x, y); }; // ¿se puede acampar ahí? Ni en el agua, ni en el cerro, ni dentro de la ciudad
@@ -2999,7 +2999,7 @@ function armyPos(a) {
     if (inGar(a)) return [p.x + 17 + gs.indexOf(a) * 11, p.y - 5]; // guarnecidos: un escudo sobre la ciudad
     const here = gs.length ? armiesHere(a.at).filter(b => !inGar(b)) : armiesHere(a.at), i = here.indexOf(a), n = here.length;
     if (a.esp && a.esp[0] === a.at) return [p.x + a.esp[1], p.y + a.esp[2]]; // acampó donde el jugador lo mandó, fuera del camino
-    if (n === 1) return [p.x, p.y + 15];
+    if (n < 2 || i < 0) return [p.x, p.y + 15]; // recién llegado: la lista de este cuadro todavía no lo tiene
     const ang = -Math.PI / 2 + (i / n) * Math.PI * 2, r = 13 + n * 1.5;
     return [p.x + Math.cos(ang) * r, p.y + 15 + Math.sin(ang) * r * 0.75];
   }
@@ -3355,6 +3355,7 @@ function capture(p, f, hun = false) { // hun: cayó por hambre, vacía y sin pel
     }
     return;
   }
+  if (isCity(p) && !origen(p) && p.owner !== 'neutral') p.fo = p.owner; // la ciudad guarda los rasgos de quien la levantó
   const old = p.owner; p.owner = f; ROADV++; if (old !== f) { tally(f, 'take', 1); tally(old, 'lost', 1); } if (old !== 'neutral' && old !== f) { const r = rel(f, old); if (r.st === 'guerra') { r.tk = state.time; r.net = (r.net || 0) + (f < old ? 1 : -1); } } p.siege = null; p.queue = []; if (hun) { p.pop = 0; p.wallDmg = 0; p.breach = false; p.slow = state.time + ASE.slowH; p.hunT = 1; } else { p.pop = Math.max(1, (p.pop ?? popInit(p)) * 0.75); if (!isCity(p)) p.b.muro = Math.max(0, p.b.muro - 1); p.wallDmg = wallMax(p); p.breach = p.b.muro > 0; } if (!isCity(p)) p.b.prod = Math.max(0, p.b.prod - 1); state.dirty = true;
   if (isCity(p) && old !== 'neutral') { p.roadAt = state.time + 48; if (isHuman(f)) addLog(`${_t("Construyendo los caminos de ")}${p.name}${_t(": 2 días antes de cualquier otra obra.")}`, '', f); }
   if (hun) addLog(`${F[f].name}${_t(" asedió ")}${p.name}${_t(" hasta que todos murieron de hambre. La ciudad cayó sin pelea.")}`, 'me', { [f]: 'me', [old]: 'bad' });
@@ -3424,7 +3425,7 @@ function stepEconomy(dt) {
       } else {
         p.queue.shift();
         if (q.rep) { p.b[q.k] = Math.max(p.b[q.k] || 0, q.rep); if (p.dmg) { delete p.dmg[q.k]; if (!Object.keys(p.dmg).length) delete p.dmg; } }
-        else if (q.k === 'ciudad') { p.city = true; p.pop = Math.max(p.pop, CITY_POP); p.b.muro = Math.max(1, p.b.muro); } else if (BLD[q.k].max === 1) p.b[q.k] = 1; else p.b[q.k] = (p.b[q.k] || 0) + 1;
+        else if (q.k === 'ciudad') { p.city = true; p.fo = p.owner; p.pop = Math.max(p.pop, CITY_POP); p.b.muro = Math.max(1, p.b.muro); } else if (BLD[q.k].max === 1) p.b[q.k] = 1; else p.b[q.k] = (p.b[q.k] || 0) + 1;
         if (BLD[q.k] && BLD[q.k].capSuper && isHuman(p.owner)) addLog(`¡${BLD[q.k].n}${_t(" terminado en ")}${p.name}!`, 'good', p.owner);
         else if (BLD[q.k] && BLD[q.k].wonder) { addLog(`¡${F[p.owner].name}${_t(" termina una maravilla en ")}${p.name}: ${BLD[q.k].n}!`, 'me', { [p.owner]: 'good' }); sagaEvent('wonder', p.owner, null, `${BLD[q.k].n}${_t(" en ")}${p.name}`); }
         else if (q.rep && isHuman(p.owner)) addLog(`${_t("Reparado en ")}${p.name}: ${BLD[q.k].n.toLowerCase()}${BLD[q.k].max > 1 ? _t(' nivel ') + p.b[q.k] : ''}.`, 'good', p.owner);
@@ -8277,8 +8278,10 @@ const embSvg = f => EMB[f] ? `<svg class="emb" viewBox="0 0 24 24" aria-hidden="
 // arquitectura de la capital según el pueblo que la fundó
 // dueño original de una provincia para el arte: con Umbral que despierta de a poco, su rincón del mapa es tierra libre y su fortaleza está donde despertó
 // en el mapa de la campaña el reino de origen viene en .cm.own (la semilla nace neutral): da la capital ilustrada y el estilo de cada ciudad
+// de quién son los rasgos de una ciudad: de quien la fundó, aunque después la conquiste otro (Emiliano 2026-12-29: «que los edificios de la ciudad queden con los rasgos del dueño original»)
+const origen = p => { if (p.fo) return p.fo; const s = seedF(p.id); return s && s !== 'neutral' ? s : ''; };
 const seedF = id => { const S = SEEDS[id], s = S && S[4], U = state && state.umb; if (U && id === U.cap) return 'umbral'; if (S && S.cm && S.cm.own) return S.cm.own; return U && s === 'umbral' ? 'neutral' : s; };
-const capRace = p => ART_RACE(RACE(seedF(p.id)) || RACE(p.owner) || 'marcas');
+const capRace = p => ART_RACE(RACE(origen(p)) || RACE(p.owner) || 'marcas');
 // ---------- Ciudades ilustradas en perspectiva (Emiliano 2026-12-08) ----------
 // Cada ciudad es una maqueta vista en 3/4: murallas con altura, torres con techo, casas con tejado a dos aguas,
 // un monumento según el pueblo que la fundó y puerto si está en la costa. Todo sale de la semilla de la ciudad,
@@ -8293,7 +8296,7 @@ const CITY_STYLE = {
 };
 // pueblo de la arquitectura: el que la fundó; las ciudades libres toman el estilo de su tierra
 function cityRace(p) {
-  const r = RACE(seedF(p.id)); if (r) return ART_RACE(r);
+  const r = RACE(origen(p)); if (r) return ART_RACE(r);
   if (p.owner !== 'neutral') return ART_RACE(RACE(p.owner)) || 'marcas';
   const t = p.terrain; return t === 'bosque' ? 'thalyr' : t === 'montana' || t === 'colina' || t === 'nieve' ? 'durn' : t === 'costa' ? 'myrr' : t === 'ceniza' ? 'umbral' : 'marcas';
 }
@@ -8597,7 +8600,7 @@ const REEFSUELO = "img/arte/reefsuelo-6a745748.webp";
 // ilustraciones de capitales: una por reino fundador; las grandes ciudades thalyr y myrr usan la segunda lámina
 const CAPART_IMG = {};
 // reino cuyo arte lleva la provincia: el dueño original del mapa; las tierras neutrales que toma un pueblo sumado (hadas, trolls...) llevan el arte del pueblo
-const artOwner = p => { if (isReef(p.id)) return 'triton'; const s = seedF(p.id); return s && s !== 'neutral' ? s : (p.owner !== 'neutral' && F[p.owner] && F[p.owner].extra ? p.owner : s || p.owner); };
+const artOwner = p => { if (isReef(p.id)) return 'triton'; const s = origen(p); return s ? s : (p.owner !== 'neutral' && F[p.owner] && F[p.owner].extra ? p.owner : seedF(p.id) || p.owner); };
 // centro de las ciudades comunes (láminas de Emiliano 2026-12-22): 8 variantes por reino y pueblo, en img/centros/<reino>.webp
 // cada variante: [x, y, ancho, alto, centro del pie, ancho del pie]
 const CENTRO_POS = {"centauro":[[0,0,134,109,67,134],[136,0,128,97,64,128],[266,0,117,134,58,117],[385,0,133,102,66,132],[0,136,120,115,60,119],[122,136,110,134,55,110],[234,136,135,123,66,130],[371,136,119,121,60,119]],"gigante":[[0,0,133,134,66,131],[135,0,128,132,64,127],[265,0,109,140,55,108],[376,0,127,117,64,125],[0,142,126,118,62,122],[128,142,125,128,62,125],[255,142,119,137,60,118],[376,142,128,116,64,127]],"triton":[[0,0,129,109,64,129],[131,0,129,117,64,129],[262,0,125,130,62,125],[389,0,125,119,62,125],[0,132,124,115,62,124],[126,132,129,106,64,125],[257,132,128,116,64,128],[387,132,128,109,64,128]],"aldric":[[0,0,126,141,63,126],[128,0,121,135,60,121],[251,0,103,136,52,102],[356,0,135,129,68,135],[0,143,138,134,69,138],[140,143,105,129,52,105],[247,143,149,122,74,149],[398,143,97,116,48,97]],"varn":[[0,0,112,133,56,112],[114,0,132,120,66,132],[248,0,119,127,60,119],[369,0,119,108,60,119],[0,135,123,133,62,121],[125,135,128,129,64,128],[255,135,145,127,72,145],[402,135,107,116,54,107]],"thalyr":[[0,0,72,138,36,71],[74,0,95,125,48,94],[171,0,113,134,56,113],[286,0,108,127,54,108],[0,140,119,133,60,118],[121,140,96,129,48,95],[219,140,106,130,54,105],[327,140,97,139,48,97]],"eldwen":[[0,0,129,133,64,112],[131,0,130,100,66,129],[263,0,123,128,62,123],[388,0,98,135,49,98],[0,137,124,101,62,124],[126,137,133,112,66,133],[261,137,119,127,58,113],[382,137,129,130,63,112]],"khardun":[[0,0,148,128,74,147],[150,0,105,129,52,105],[257,0,148,127,74,146],[407,0,104,133,52,103],[0,135,126,131,64,125],[128,135,130,131,66,129],[260,135,129,100,65,128],[391,135,136,112,68,135]],"durnhal":[[0,0,134,137,67,134],[136,0,111,106,56,111],[249,0,127,118,64,126],[378,0,130,104,66,129],[0,139,126,139,63,126],[128,139,122,119,61,122],[252,139,138,124,69,138],[392,139,126,131,63,126]],"myrr":[[0,0,125,118,62,125],[127,0,133,120,66,133],[262,0,83,133,42,83],[347,0,125,111,62,125],[0,135,97,132,48,97],[99,135,117,104,58,117],[218,135,126,120,63,126],[346,135,116,108,58,116]],"saltmar":[[0,0,127,134,64,127],[129,0,126,138,64,123],[257,0,94,140,47,94],[353,0,104,124,52,104],[0,142,82,140,41,82],[84,142,134,116,67,134],[220,142,108,118,54,108],[330,142,117,117,59,116]],"umbral":[[0,0,82,142,41,82],[84,0,135,102,68,135],[221,0,132,119,66,131],[355,0,125,114,62,125],[0,144,121,122,60,121],[123,144,119,134,60,119],[244,144,130,96,65,128],[376,144,117,135,58,117]],"troll":[[0,0,130,129,65,130],[132,0,134,129,67,134],[268,0,130,106,65,130],[400,0,99,135,50,99],[0,137,129,113,64,129],[131,137,131,133,66,131],[264,137,135,111,68,135],[401,137,133,98,66,133]],"hada":[[0,0,117,129,58,117],[119,0,117,127,58,117],[238,0,128,135,63,88],[368,0,124,125,62,124],[0,137,115,129,58,115],[117,137,127,113,64,127],[246,137,91,143,46,91],[339,137,121,131,61,108]]};
@@ -8765,7 +8768,7 @@ function citySprite(p, V) {
   const MT = 6.6, MRY = 0.265; // ancho en el mapa de una pieza de la lámina
   const site = citySite(p), dry = (x, y, m) => { for (let i = 0; i < 8; i++) if (wetAt(site.x + x + Math.cos(i * 0.785) * m, site.y + (y + Math.sin(i * 0.785) * m) * CY)) return false; return true; };
   const hb = p.coast && !isReef(p.id) ? harborPos(p) : null, hd = hb ? Math.hypot(hb.x - site.x, (hb.y - site.y) / CY) : 1e9, seaA = hd < R * 1.7 ? hb.ga : null;
-  const raw = RACE(seedF(p.id)) || (neutral ? '' : RACE(p.owner)), kind = neutral && rng() < 0.4 ? 'irr' : CITY_SHAPE[raw] || CITY_SHAPE[race] || 'burgo';
+  const raw = RACE(origen(p)) || (neutral ? '' : RACE(p.owner)), kind = neutral && rng() < 0.4 ? 'irr' : CITY_SHAPE[raw] || CITY_SHAPE[race] || 'burgo';
   const shape = czFit(czShape(kind, R * 0.92, rng, seaA), R * 0.92, R * 1.1);
   let outline = czCoast(shape, site.lim, sup ? 8.5 : 2.4);
   if (mwS) { top += MT * 0.9; bot += MT * 0.4; Mx += MT * 0.5; }
@@ -10328,6 +10331,7 @@ function updateDisp(dt) {
     let d = DISP.get(a.id); if (d) { d.tx = a.at !== null || cer ? tx : null; if (cer) d.cer = now; d.ty = ty; }
     const n = count(a.u);
     if (!d) { DISP.set(a.id, { x: tx, y: ty, face: 1, faceS: 1, moving: false, walk: 0, hx: 1, hy: 0, n, born: dispInit ? now : 0, dust: 0 }); continue; }
+    if (!Number.isFinite(d.x + d.y)) { d.x = tx; d.y = ty; }
     if (WRAP) { const sh = d.x - (tx - wdx(tx - d.x)); if (sh) d.x -= sh; } // del otro lado de la costura: se mueve la copia más cercana
     const moving = a.at === null && !cer, kf = moving && !(now - d.cer < 1.5) ? 1 : Math.min(1, dt * 4);
     const dx = (tx - d.x) * kf, dy = (ty - d.y) * kf;
@@ -11430,7 +11434,7 @@ function setSpeed(s) { if (spTurns()) { toast(_t('Partida por turnos: el reloj a
 // vista de cerca de la ciudad: ciudad.js se baja recién la primera vez que se abre
 let CVLOAD = null;
 const EMUNDO = !/[?&]sinfusion/.test(location.search);
-function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v22'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
+function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v23'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
 function openCity(id) { cargaCiudad().then(() => { const p = P(id); if (window.MUNDO && p && MUNDO.puede(p) && isCity(p)) { MUNDO.vuela(p); } else CIUDAD.open(id); }, () => {}); } // con la ciudad viva en el mapa, la cámara baja hasta ella
 const cityBtn = () => ''; // «Ver ciudad» ya no existe: la ciudad se ve en el mapa, acercándose (Emiliano 2026-12-28)
 function renderPanel() { if (!state) return; renderSel(); renderDrawer(); tutPulse(); }
@@ -13877,14 +13881,14 @@ const MP = (() => {
   const R3 = (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1000) / 1000 : v;
   function packSnap(st) {
     const o = { ...st }; delete o.seen;
-    o.provs = st.provs.map(p => [p.owner, p.capital ? 1 : 0, p.city ? 1 : 0, p.b, p.queue, p.siege, p.battle, p.pop, p.auto ? 1 : 0, p.trait, p.terrain, p.ash ?? 0, p.ter0, p.dmg || 0, p.conq || 0, p.snow || 0, p.rn ? p.name : 0, p.gar ?? null, p.wallDmg || 0, p.breach ? 1 : 0, p.autoF || 0, p.auto && p.autoWhy || 0, p.roadAt || 0, p.umbRaid || 0, p.food ?? null, p.hg || 0, p.slow || 0, p.unr || 0, p.mt || 0]); // terreno y ceniza viva al final (los clientes viejos los ignoran); luego edificios dañados y elección de conquista
+    o.provs = st.provs.map(p => [p.owner, p.capital ? 1 : 0, p.city ? 1 : 0, p.b, p.queue, p.siege, p.battle, p.pop, p.auto ? 1 : 0, p.trait, p.terrain, p.ash ?? 0, p.ter0, p.dmg || 0, p.conq || 0, p.snow || 0, p.rn ? p.name : 0, p.gar ?? null, p.wallDmg || 0, p.breach ? 1 : 0, p.autoF || 0, p.auto && p.autoWhy || 0, p.roadAt || 0, p.umbRaid || 0, p.food ?? null, p.hg || 0, p.slow || 0, p.unr || 0, p.fo || 0, p.mt || 0]); // terreno y ceniza viva al final (los clientes viejos los ignoran); luego edificios dañados y elección de conquista
     o.log = st.log.slice(-40);
     return PORT.out(JSON.parse(JSON.stringify(o, R3)));
   }
   function unpackInto(o) {
     PORT.in(o);
     const provs = state.provs, seen = state.seen || {}, myFac = state.player, oldLog = state.log || [];
-    o.provs.forEach((a, i) => { const p = provs[i]; [p.owner, p.capital, p.city, p.b, p.queue, p.siege, p.battle, p.pop, p.auto, p.trait] = a; p.capital = !!p.capital; p.city = !!p.city; p.auto = !!p.auto; if (a.length > 10) { p.terrain = a[10]; p.ash = a[11]; if (a[12]) p.ter0 = a[12]; } if (a.length > 13) { if (a[13]) p.dmg = a[13]; else delete p.dmg; if (a[14]) p.conq = a[14]; else delete p.conq; } if (a.length > 15) p.snow = a[15]; if (a[16]) { p.name = a[16]; p.rn = 1; } if (a.length > 17) { if (a[17] == null) delete p.gar; else p.gar = a[17]; p.wallDmg = a[18]; p.breach = !!a[19]; if (a[20]) p.autoF = a[20]; else delete p.autoF; if (a[21]) p.autoWhy = a[21]; else delete p.autoWhy; if (a[22]) p.roadAt = a[22]; else delete p.roadAt; if (a[23]) p.umbRaid = a[23]; else delete p.umbRaid; if (a[24] != null) p.food = a[24]; else delete p.food; p.hg = a[25] || null; if (a[26]) p.slow = a[26]; else delete p.slow; if (a[27]) p.unr = a[27]; else delete p.unr; if (a[28]) p.mt = a[28]; else delete p.mt; } });
+    o.provs.forEach((a, i) => { const p = provs[i]; [p.owner, p.capital, p.city, p.b, p.queue, p.siege, p.battle, p.pop, p.auto, p.trait] = a; p.capital = !!p.capital; p.city = !!p.city; p.auto = !!p.auto; if (a.length > 10) { p.terrain = a[10]; p.ash = a[11]; if (a[12]) p.ter0 = a[12]; } if (a.length > 13) { if (a[13]) p.dmg = a[13]; else delete p.dmg; if (a[14]) p.conq = a[14]; else delete p.conq; } if (a.length > 15) p.snow = a[15]; if (a[16]) { p.name = a[16]; p.rn = 1; } if (a.length > 17) { if (a[17] == null) delete p.gar; else p.gar = a[17]; p.wallDmg = a[18]; p.breach = !!a[19]; if (a[20]) p.autoF = a[20]; else delete p.autoF; if (a[21]) p.autoWhy = a[21]; else delete p.autoWhy; if (a[22]) p.roadAt = a[22]; else delete p.roadAt; if (a[23]) p.umbRaid = a[23]; else delete p.umbRaid; if (a[24] != null) p.food = a[24]; else delete p.food; p.hg = a[25] || null; if (a[26]) p.slow = a[26]; else delete p.slow; if (a[27]) p.unr = a[27]; else delete p.unr; if (a[28]) p.fo = a[28]; else delete p.fo; if (a[29]) p.mt = a[29]; else delete p.mt; } });
     const ns = { ...o, provs, seen: { ...seen, ...(o.seen || {}) } };
     const byN = new Map(); for (const l of oldLog) if (l.n) byN.set(l.n, l); for (const l of o.log) byN.set(l.n, l);
     ns.log = [...byN.values()].sort((a, b) => a.n - b.n).slice(-300);
@@ -14080,7 +14084,7 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
-<script src="mundo.js?v16" async></script>
-<script src="ejercitos.js?v9" async></script>
+<script src="mundo.js?v17" async></script>
+<script src="ejercitos.js?v11" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>
