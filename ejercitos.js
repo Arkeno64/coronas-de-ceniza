@@ -86,7 +86,7 @@ window.EJER = (() => {
   function ancla(a, k) { const [x, y] = (window.MUNDO && MUNDO.sitioDe && MUNDO.sitioDe(a)) || estima(a), d = DISP.get(a.id); if (!d) return [x, y];
     // el estandarte camina hasta su lugar nuevo al llegar, al salir y al mudarse; nunca salta
     const t = performance.now() / 1000, dt = t - (d.ant || 0), X = d.x + x, Y = d.y + y, ex = d.ax == null ? 0 : wdx(X - d.ax), ey = d.ay == null ? 0 : Y - d.ay, l = Math.hypot(ex, ey); d.ant = t;
-    if (d.ax == null || dt > 1 || l > 170 || l < 0.2) { d.ax = X; d.ay = Y; } else { const p = Math.min(1, dt * (d.moving ? 5 : 1.6)); d.ax += ex * p; d.ay += ey * p; needFrame = true; }
+    if (d.ax == null || dt > 1 || !(l < 170) || l < 0.2) { d.ax = X; d.ay = Y; } else { const p = Math.min(1, dt * (d.moving ? 5 : 1.6)); d.ax += ex * p; d.ay += ey * p; needFrame = true; }
     d.anx = wdx(d.ax - d.x); d.any = d.ay - d.y; return [d.anx, d.any]; }
   // de cerca, sus soldados se ven a escala real en el terreno (mundo.js): acá van solo el estandarte, las placas y la marca de elegido
   function real(a, R, x, y, k, sel, mine, fighting, now, d, px, e) {
