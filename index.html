@@ -9176,6 +9176,33 @@ function drawShoals(k, now, vx0, vy0, vx1, vy1) {
   for (const REEF of REEFS) if (REEF.x + REEF.r >= vx0 && REEF.x - REEF.r <= vx1 && REEF.y + REEF.r >= vy0 && REEF.y - REEF.r <= vy1) for (let i = 0; i < (REEF.n === 4 ? 4 : REEF.n); i++) { const a = now * 0.035 * (i % 2 ? 1 : -1) + i * 1.7, d = REEF.r * (0.42 + 0.13 * i), x = REEF.x + Math.cos(a) * d, y = REEF.y + Math.sin(a) * d * 0.8, w = 12, h = w * sh / sw, dir = -Math.sin(a) * (i % 2 ? 1 : -1);
     ctx.save(); ctx.globalAlpha = 0.7 * Math.min(1, Math.abs(dir) * 4); ctx.translate(x, y); if (dir > 0) ctx.scale(-1, 1); ctx.drawImage(im, sx, sy, sw, sh, -w / 2, -h / 2, w, h); ctx.restore(); }
 }
+// Perfil de Nerath bajo el oleaje, sin generar una textura de ciudad.
+const perfilNerath = new Path2D('M-25 6L-22 0V-6L-19 -12L-16 -6V0L-13 -2V-10L-10 -18L-7 -10V-6H-5V-14Q0 -18 0 -27Q0 -18 5 -14V-6H7V-10L10 -18L13 -10V-2L16 0V-6L19 -12L22 -6V0L25 6Q0 18 -25 6Z');
+function nerathBajoElAgua(c, o, k) {
+  c.save();
+  c.translate(o.x, o.y);
+  const escala = Math.pow(k, -0.45);
+  c.scale(escala, escala);
+  const fondo = c.createRadialGradient(0, 0, 4, 0, 0, 34);
+  fondo.addColorStop(0, 'rgba(88,226,207,.45)');
+  fondo.addColorStop(1, 'rgba(88,226,207,0)');
+  c.fillStyle = fondo;
+  c.fillRect(-34,-34,68,68);
+  c.fillStyle = 'rgba(4,47,69,.59)';
+  c.fill(perfilNerath);
+  c.strokeStyle = 'rgba(191,255,243,.5)';
+  c.lineWidth = .85;
+  const t = performance.now() * .0013;
+  c.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const y = -16 + 5*i + Math.sin(t+i), x = (i%2 ? -26 : -15) + 3*Math.sin(t+i*2);
+    c.moveTo(x,y);
+    c.bezierCurveTo(x+9,y-3,x+15,y+3,x+23,y);
+    c.quadraticCurveTo(x+30,y-2,x+35,y);
+  }
+  c.stroke();
+  c.restore();
+}
 function cityMini(c, p, x, y) { const spr = citySprite(p); if (!spr) { needFrame = true; town(c, x, y, Math.pow(cam.z, 0.4) / cam.z * 1.45, p.owner === 'neutral' ? '#d8c7a0' : '#efe3c6', p.id); return; } c.drawImage(spr, x - spr.ox, y - spr.oy, spr.cw, spr.ch); }
 function tower(c, x, y, s, h, lv) {
   const w = (1.6 + lv * 0.25) * s;
@@ -9548,7 +9575,7 @@ function renderOver(k, s, lw, lod, isc, pol) {
     const yard = (p.b.puerto || p.b.superastillero) && k >= 0.45 && viva < 0.5, yardBack = yard && !AYI['aldric-astillero-frente'] && harborPos(p).y < p.y - 2;
     if (yardBack) shipyardMini(ctx, p, k);
     if (p.capital && p.owner === state.player && k >= 0.45 && viva < 0.5) capAura(ctx, p, k, mini);
-    if (isReef(p.id) && k < 3 && !pol) { /* La ciudad se descubre al acercarse al arrecife. */ }
+    if (isReef(p.id) && k < 3 && !pol) { if (p.city || p.capital) nerathBajoElAgua(ctx, site || p, k); }
     else if (mini) { if (viva < 1) { ctx.globalAlpha = 1 - viva; cityMini(ctx, p, site.x, site.y); ctx.globalAlpha = 1; } }
     else if (p.capital) capIcon(ctx, p, p.x, p.y - 2, Math.pow(k, 0.4) / k * 1.15);
     else if (p.city) town(ctx, p.x, p.y - 2, Math.pow(k, 0.4) / k * 1.45, p.owner === 'neutral' ? '#d8c7a0' : '#efe3c6', p.id);
@@ -9557,7 +9584,7 @@ function renderOver(k, s, lw, lod, isc, pol) {
     if (!p.capital && !(showAll || (showCity && p.city))) continue;
     // vista previa: 4 niveles de texto (mares en el decorado; capital en cinta; ciudades y provincias con recursos; menores más chicas y apagadas)
     const tier = !NEWART ? 0 : p.capital ? 1 : (p.city || DEPOSITS[p.id] || p.owner === state.player) ? 2 : 3;
-    const fz = tier === 1 ? fsz * 1.3 : tier === 3 ? fsz * 0.85 : p.capital ? fsz * 1.18 : p.city ? fsz * 1.06 : fsz, ly = mini ? site.y - cityR(p) * CITY_SCALE * (p.capital ? 0.8 : 0.7) - 8 * Math.pow(kt, 0.4) / k : p.y - (p.capital ? 22 : p.city ? 17 : 14) * Math.pow(k, 0.4) / k * 1.0;
+    const fz = tier === 1 ? fsz * 1.3 : tier === 3 ? fsz * 0.85 : p.capital ? fsz * 1.18 : p.city ? fsz * 1.06 : fsz, ly = isReef(p.id) && k < 3 && !pol && (p.city || p.capital) ? (site || p).y - 46 * Math.pow(k, -0.45) : mini ? site.y - cityR(p) * CITY_SCALE * (p.capital ? 0.8 : 0.7) - 8 * Math.pow(kt, 0.4) / k : p.y - (p.capital ? 22 : p.city ? 17 : 14) * Math.pow(k, 0.4) / k * 1.0;
     ctx.font = `${fz}px "IM Fell English SC", Georgia, serif`;
     if (tier === 1) capRibbon(ctx, p, lx, ly, fz);
     else if (tier === 2 && ILU) label(ctx, p.name, lx, ly, fz * 1.06, '$px "IM Fell English SC", Georgia, serif', 0.3, 'rgba(28,17,8,0.92)', '#f4e7c6');
