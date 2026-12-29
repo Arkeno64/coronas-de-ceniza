@@ -25,6 +25,8 @@ window.I18N_DICT = {
 " ganó ": [" has won ", " venceu "],
 " batallas y puede aprender una habilidad. Elígela en el panel de su ejército.": [" battles and can learn a skill. Choose it in their army's panel.", " batalhas e pode aprender uma habilidade. Escolha no painel do seu exército."],
 " victorias": [" victories", " vitórias"],
+" es el general de ": [" is now the general of ", " é o general de "],
+"Sin general: junta dos tipos de tropa": ["No general: combine two troop types", "Sem general: junte dois tipos de tropa"],
 "Mejorar general": ["Upgrade general", "Melhorar general"],
 "Elige una habilidad": ["Choose a skill", "Escolha uma habilidade"],
 "Un ejército con dos o más tipos de tropa tiene general: suma un 5 % de fuerza. Cada 6 batallas ganadas aprende una habilidad, hasta tres. Al unir ejércitos queda al mando el que tiene más victorias. Si el ejército es destruido, el general muere.": ["An army with two or more troop types has a general, who adds 5% strength. Every 6 battles won they learn a skill, up to three. When you merge armies, the one with the most victories takes command. If the army is destroyed, the general dies.", "Um exército com dois ou mais tipos de tropa tem general, que soma 5 % de força. A cada 6 batalhas vencidas ele aprende uma habilidade, até três. Ao unir exércitos, comanda quem tem mais vitórias. Se o exército for destruído, o general morre."],
