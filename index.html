@@ -6876,7 +6876,7 @@ function* buildCoast() {
   COAST = { path, rings, rpaths, bandL: Int32Array.from(bandL), bandS: Int32Array.from(bandS), key: WSEED }; dropCv(SEACV); SEACV = null;
 }
 // caminos de tierra entre ciudades (Emiliano 2026-12-08): red mínima entre ciudades vecinas por tierra, trazada con textura
-let ROADS = { sig: '', list: [] }, ROADIM = null;
+let ROADS = { sig: '', list: [], by: new Map() }, ROADIM = null;
 function buildRoads() {
   const edges = roadEdges(), sig = ROADE.sig;
   if (sig === ROADS.sig) return ROADS.list;
@@ -7004,6 +7004,7 @@ function trazo(S, T, ids, hoyos) {
 }
 // la puerta de la muralla de frontera entre dos provincias: donde la cruza la marcha normal
 function pasoMuro(a, b) {
+  if (onRoad(a, b)) buildRoads();
   const L = BORD.filter(e => (e.a === a && e.b === b) || (e.a === b && e.b === a)); if (!L.length) return null; const rd = onRoad(a, b), key = Math.min(a, b) + '-' + Math.max(a, b) + (rd ? 'c' : ''); if (LEGS.pasos.has(key)) return LEGS.pasos.get(key);
   const A = P(Math.min(a, b)), B = P(Math.max(a, b)); let pts = rd && ROADS.by.get(A.id + '-' + B.id) ? ROADS.by.get(A.id + '-' + B.id).pts : null; if (!pts) { const S = campDe(A), T = campDe(B); T[0] = S[0] + wdx(T[0] - S[0]); pts = trazo(S, T, [A.id, B.id], [hoyoDe(A), hoyoDe(B)].filter(Boolean)) || [S, T]; }
   let r = null, bd = 1e9; const X = pts[0][0]; for (const e of L) for (let i = 1; i < e.pts.length; i++) { const sh = wdx(e.pts[i][0] - X) + X - e.pts[i][0], [cx, cy] = [e.pts[i - 1][0] + sh, e.pts[i - 1][1]], [dx, dy] = [e.pts[i][0] + sh - cx, e.pts[i][1] - cy], l = Math.hypot(dx, dy); if (!l) continue;
@@ -9175,6 +9176,33 @@ function drawShoals(k, now, vx0, vy0, vx1, vy1) {
   for (const REEF of REEFS) if (REEF.x + REEF.r >= vx0 && REEF.x - REEF.r <= vx1 && REEF.y + REEF.r >= vy0 && REEF.y - REEF.r <= vy1) for (let i = 0; i < (REEF.n === 4 ? 4 : REEF.n); i++) { const a = now * 0.035 * (i % 2 ? 1 : -1) + i * 1.7, d = REEF.r * (0.42 + 0.13 * i), x = REEF.x + Math.cos(a) * d, y = REEF.y + Math.sin(a) * d * 0.8, w = 12, h = w * sh / sw, dir = -Math.sin(a) * (i % 2 ? 1 : -1);
     ctx.save(); ctx.globalAlpha = 0.7 * Math.min(1, Math.abs(dir) * 4); ctx.translate(x, y); if (dir > 0) ctx.scale(-1, 1); ctx.drawImage(im, sx, sy, sw, sh, -w / 2, -h / 2, w, h); ctx.restore(); }
 }
+// Perfil de Nerath bajo el oleaje, sin generar una textura de ciudad.
+const perfilNerath = new Path2D('M-25 6L-22 0V-6L-19 -12L-16 -6V0L-13 -2V-10L-10 -18L-7 -10V-6H-5V-14Q0 -18 0 -27Q0 -18 5 -14V-6H7V-10L10 -18L13 -10V-2L16 0V-6L19 -12L22 -6V0L25 6Q0 18 -25 6Z');
+function nerathBajoElAgua(c, o, k) {
+  c.save();
+  c.translate(o.x, o.y);
+  const escala = Math.pow(k, -0.45);
+  c.scale(escala, escala);
+  const fondo = c.createRadialGradient(0, 0, 4, 0, 0, 34);
+  fondo.addColorStop(0, 'rgba(88,226,207,.45)');
+  fondo.addColorStop(1, 'rgba(88,226,207,0)');
+  c.fillStyle = fondo;
+  c.fillRect(-34,-34,68,68);
+  c.fillStyle = 'rgba(4,47,69,.59)';
+  c.fill(perfilNerath);
+  c.strokeStyle = 'rgba(191,255,243,.5)';
+  c.lineWidth = .85;
+  const t = performance.now() * .0013;
+  c.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const y = -16 + 5*i + Math.sin(t+i), x = (i%2 ? -26 : -15) + 3*Math.sin(t+i*2);
+    c.moveTo(x,y);
+    c.bezierCurveTo(x+9,y-3,x+15,y+3,x+23,y);
+    c.quadraticCurveTo(x+30,y-2,x+35,y);
+  }
+  c.stroke();
+  c.restore();
+}
 function cityMini(c, p, x, y) { const spr = citySprite(p); if (!spr) { needFrame = true; town(c, x, y, Math.pow(cam.z, 0.4) / cam.z * 1.45, p.owner === 'neutral' ? '#d8c7a0' : '#efe3c6', p.id); return; } c.drawImage(spr, x - spr.ox, y - spr.oy, spr.cw, spr.ch); }
 function tower(c, x, y, s, h, lv) {
   const w = (1.6 + lv * 0.25) * s;
@@ -9547,7 +9575,8 @@ function renderOver(k, s, lw, lod, isc, pol) {
     const yard = (p.b.puerto || p.b.superastillero) && k >= 0.45 && viva < 0.5, yardBack = yard && !AYI['aldric-astillero-frente'] && harborPos(p).y < p.y - 2;
     if (yardBack) shipyardMini(ctx, p, k);
     if (p.capital && p.owner === state.player && k >= 0.45 && viva < 0.5) capAura(ctx, p, k, mini);
-    if (mini) { if (viva < 1) { ctx.globalAlpha = 1 - viva; cityMini(ctx, p, site.x, site.y); ctx.globalAlpha = 1; } }
+    if (isReef(p.id) && k < 3 && !pol) { if (p.city || p.capital) nerathBajoElAgua(ctx, site || p, k); }
+    else if (mini) { if (viva < 1) { ctx.globalAlpha = 1 - viva; cityMini(ctx, p, site.x, site.y); ctx.globalAlpha = 1; } }
     else if (p.capital) capIcon(ctx, p, p.x, p.y - 2, Math.pow(k, 0.4) / k * 1.15);
     else if (p.city) town(ctx, p.x, p.y - 2, Math.pow(k, 0.4) / k * 1.45, p.owner === 'neutral' ? '#d8c7a0' : '#efe3c6', p.id);
     if (yard && !yardBack) shipyardMini(ctx, p, k);
@@ -9555,7 +9584,7 @@ function renderOver(k, s, lw, lod, isc, pol) {
     if (!p.capital && !(showAll || (showCity && p.city))) continue;
     // vista previa: 4 niveles de texto (mares en el decorado; capital en cinta; ciudades y provincias con recursos; menores más chicas y apagadas)
     const tier = !NEWART ? 0 : p.capital ? 1 : (p.city || DEPOSITS[p.id] || p.owner === state.player) ? 2 : 3;
-    const fz = tier === 1 ? fsz * 1.3 : tier === 3 ? fsz * 0.85 : p.capital ? fsz * 1.18 : p.city ? fsz * 1.06 : fsz, ly = mini ? site.y - cityR(p) * CITY_SCALE * (p.capital ? 0.8 : 0.7) - 8 * Math.pow(kt, 0.4) / k : p.y - (p.capital ? 22 : p.city ? 17 : 14) * Math.pow(k, 0.4) / k * 1.0;
+    const fz = tier === 1 ? fsz * 1.3 : tier === 3 ? fsz * 0.85 : p.capital ? fsz * 1.18 : p.city ? fsz * 1.06 : fsz, ly = isReef(p.id) && k < 3 && !pol && (p.city || p.capital) ? (site || p).y - 46 * Math.pow(k, -0.45) : mini ? site.y - cityR(p) * CITY_SCALE * (p.capital ? 0.8 : 0.7) - 8 * Math.pow(kt, 0.4) / k : p.y - (p.capital ? 22 : p.city ? 17 : 14) * Math.pow(k, 0.4) / k * 1.0;
     ctx.font = `${fz}px "IM Fell English SC", Georgia, serif`;
     if (tier === 1) capRibbon(ctx, p, lx, ly, fz);
     else if (tier === 2 && ILU) label(ctx, p.name, lx, ly, fz * 1.06, '$px "IM Fell English SC", Georgia, serif', 0.3, 'rgba(28,17,8,0.92)', '#f4e7c6');
@@ -12545,7 +12574,7 @@ function showStart() {
     <nav class="mmsys">${MM_SYS.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mini" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}<span class="mmadm" hidden><button class="mmbtn mini" id="admBtn" title="${_t('Herramientas de administración')}"><svg><use href="#i-lock"/></svg><b>Admin</b></button><span class="mmadmlist" hidden>${items.filter(it => MM_ADMIN.includes(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</span></span>${langPicker('mmlang')}</nav>
     <p class="mmesc">${_t('¿Se ve muy chico? Tu navegador está en modo «Sitio de escritorio». Desactívalo en su menú para jugar más cómodo.')}</p>
     <p class="mmfoot">${_t('Flechas para moverte · Enter para elegir')}</p></div>
-  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? ' · PREPROD' : ''}</small>`;
+  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? ' · PREPROD M29' : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
   // ciudad viva de fondo (Emiliano 2026-12-28): un pueblo distinto en cada visita. Si no se puede cargar, vuelve el fondo del caballero
   const vivo = ov.querySelector('#mmVivo'); if (vivo) window.CIUDAD_VIVA.poner(vivo, { alFallar: () => { window.CIUDAD_VIVA = null; if (vivo.isConnected && document.getElementById('mainMenu')) showStart(); } });
@@ -13174,7 +13203,7 @@ function showNewGame0(st) {
   ov.innerHTML = `<div class="card ngcard" data-step="1" data-mode="${mode}${_t("\"><div class=\"nghead\"><h1>Nueva partida</h1></div><div class=\"ngsteps\"><span class=\"on\"><i>1</i>Modo</span><span><i>2</i>Facción</span><span><i>3</i>Partida</span><span><i>4</i>Capital</span></div>\n  <div class=\"ngbody ngs0\"><div class=\"ngmodes\">")}${NG_MODES().map(m => `<button class="ngmode${m.id === mode ? ' on' : ''}" data-m="${m.id}"><span class="ngmic">${ico(m.ic)}</span><span class="ngmtx"><b>${esc(m.n)}</b><small>${esc(m.d)}</small></span><span class="ngmtag">${esc(m.t)}</span><span class="mmchev">›</span></button>`).join('')}${_t("</div>\n  <div class=\"btns\"><button class=\"ghost\" id=\"backBtn0\">Volver al menú</button></div></div>\n  <div class=\"ngbody ngs1\"><div class=\"ngl\">\n  <div class=\"kwrap\"><div class=\"kplate\">Elige tu facción</div><div class=\"kgrid\">")}${PLAYABLE().map(f => `<button class="fac kcard ${f === pick ? 'on' : ''}" data-f="${f}">${PORTRAIT[f] ? `<img src="${PORTRAIT[f]}" alt="" draggable="false">` : ''}<span class="kemb shield" style="background:${rgb(f)}">${embSvg(f)}</span><span class="kname">${esc(F[f].name)}</span></button>`).join('')}<button class="fac kcard krand ${pick === 'random' ? 'on' : ''}${_t("\" data-f=\"random\"><span class=\"krq\">?</span><span class=\"kname\">Reino al azar</span></button>")}${['umbral'].map(f => `<button class="fac kcard kwide ${f === pick ? 'on' : ''} ${facOk(f) ? '' : 'locked'}" data-f="${f}">${PORTRAIT[f] ? `<img src="${PORTRAIT[f]}" alt="" draggable="false">` : ''}<span class="kemb shield" style="background:${rgb(f)}">${embSvg(f)}</span><span class="kname">${esc(F[f].name)}</span>${facOk(f) ? '' : `<span class="klk">${ico('lock')}${shopCost('reino:' + f)}</span>`}</button>`).join('')}<div class="kpbrow">${PIDS.map(p => 'p:' + p).map(f => `<button class="fac kcard kpueblo ${f === pick ? 'on' : ''} ${facOk(f) ? '' : 'locked'}" data-f="${f}" style="--pc:${PUEBLOS[f.slice(2)].rgb.join(',')}">${PORTRAIT[f.slice(2)] ? `<img src="${PORTRAIT[f.slice(2)]}" alt="" draggable="false">` : ''}<span class="kemb shield" style="background:rgb(${PUEBLOS[f.slice(2)].rgb})"><svg class="emb" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" fill="#fff3d6" d="${P_EMB[f.slice(2)]}"/></svg></span><span class="kname">${esc(PUEBLOS[f.slice(2)].people)}${_t("</span><span class=\"kptag\">Pueblo</span>")}${facOk(f) ? '' : `<span class="klk">${ico('lock')}${shopCost(shopIdOf(f))}</span>`}</button>`).join('')}<button class="kcard kpueblo locked kpronto" style="--pc:${PRONTO.rgb}"><img src="${PRONTO.img}" alt="" draggable="false"><span class="kname">${esc(PRONTO.n)}</span><span class="klk">${_t('Próximamente')}</span></button>${_t("</div></div></div></div><div class=\"ngside\"><div class=\"kpic\" id=\"kPic\"></div>\n  <div class=\"kdetail\" id=\"kDetail\"></div>\n  <div class=\"btns\"><button class=\"btn\" id=\"nextBtn\">Siguiente</button><button class=\"ghost\" id=\"backBtn\">Atrás</button></div></div></div>\n  <div class=\"ngbody ngs2\"><div class=\"ngl\"><button class=\"ngpick\" id=\"ngPick\" title=\"Cambiar de facción\"></button></div><div class=\"ngr\">\n  <div class=\"oesc\"><h3>Escaramuza</h3><p class=\"hint\">4 reinos · ")}${ESC_DAY}${_t(" días · ritmo rápido, sin niebla. Al final gana el reino con más prestigio; cada capital enemiga que tengas suma +")}${ESC_CAP}${_t(".</p></div>\n  <div class=\"nesc\"><h3>Opciones de la partida</h3><div class=\"gopts\">\n    <label><input type=\"checkbox\" id=\"optFog\" checked><span><b>Niebla de guerra</b></span></label>\n    <label><input type=\"checkbox\" id=\"optHidden\" checked><span><b>Mapa oculto</b></span></label>\n    <label><input type=\"checkbox\" id=\"optObj\" checked><span><b>Objetivos secretos</b></span></label>\n    <label title=\"Al volver, el mundo avanza un día por cada hora que no jugaste (hasta 3 días)\"><input type=\"checkbox\" id=\"optLive\"")}${(() => { try { return localStorage.getItem(LIVE_OFF) === '1' ? '' : ' checked'; } catch (e) { return ' checked'; } })()}${_t("><span><b>El reino sigue sin ti</b></span></label></div></div>\n  <div class=\"nesc\"><h3>Reinos en la partida</h3><label class=\"mtype\"><span>Reinos</span><select id=\"optRealms\"></select></label></div>\n  <div><h3>Dificultad</h3><div class=\"gopts pace\">")}${Object.entries(DIFS).map(([k, v]) => `<label><input type="radio" name="dif" value="${k}"${k === lastDif ? ' checked' : ''}><span><b>${v.n}</b></span></label>`).join('')}${_t("</div></div>\n  <div class=\"nesc\"><h3>Ritmo de la partida</h3><div class=\"gopts pace\">")}${Object.entries(PACES).map(([k, v]) => `<label><input type="radio" name="pace" value="${k}"${k === lastPace ? ' checked' : ''}><span><b>${v.n}</b></span></label>`).join('')}${_t("</div></div>\n  <div class=\"nesc\"><h3>Tiempo real o turnos</h3><div class=\"gopts\">\n    <label><input type=\"radio\" name=\"spMode\" value=\"real\" checked><span><b>Tiempo real</b></span></label>\n    <label><input type=\"radio\" name=\"spMode\" value=\"turns\"><span><b>Por turnos</b></span></label></div></div>\n  <div><h3>Mapa</h3><label class=\"mtype\"><span>Tipo de mundo</span><select id=\"mapType\"><option value=\"random\"")}${mapType === 'random' ? ' selected' : ''}${_t(">Aleatorio</option>")}${WORLD_PICK.map(t => `<option value="${t}"${mapType === t ? ' selected' : ''}>${WORLD_N[t]}</option>`).join('')}</select></label><div class="gopts nesc">
     <label><input type="radio" name="mapSize" value="std" ${mapHuge ? '' : 'checked'}${_t("><span><b>Estándar</b></span></label>\n    <label><input type=\"radio\" name=\"mapSize\" value=\"huge\" ")}${mapHuge ? 'checked' : ''}${_t("><span><b>Enorme</b></span></label></div></div>\n  <div class=\"btns\"><button class=\"btn\" id=\"goBtn\">Empezar la partida</button><button class=\"ghost\" id=\"prevBtn\">Atrás</button></div></div></div></div>")}`;
   ov.hidden = false;
-  let adT = 0; const detail = () => baseView(() => { clearTimeout(adT); adT = setTimeout(() => { if (window.MUNDO && pick !== 'random') MUNDO.adelanta(pick); }, 900); ov.querySelector('#kDetail').innerHTML = facDetail(pick); ov.querySelector('#kPic').innerHTML = facPic(pick); ov.querySelector('#ngPick').innerHTML = facPic(pick) + `<b>${esc(pick === 'random' ? _t('Reino al azar') : pickName(pick))}${_t("</b><small>Cambiar de facción</small>")}`; const rg = ov.querySelector('#pRegion'); if (rg) rg.addEventListener('change', () => { lastRegion = rg.value; }); bindLock(ov, pick, () => { const sv = lastPick; showNewGame(2); lastPick = sv; }); const ok = pick === 'random' || facOk(pick); ov.querySelector('#nextBtn').disabled = !ok; ov.querySelector('#goBtn').disabled = !ok; fillRealms(); });
+  let adT = 0; const detail = () => baseView(() => { clearTimeout(adT); adT = setTimeout(() => { if (window.MUNDO && pick !== 'random') MUNDO.adelanta(pick.startsWith('p:') ? pick.slice(2) : pick); }, 900); ov.querySelector('#kDetail').innerHTML = facDetail(pick); ov.querySelector('#kPic').innerHTML = facPic(pick); ov.querySelector('#ngPick').innerHTML = facPic(pick) + `<b>${esc(pick === 'random' ? _t('Reino al azar') : pickName(pick))}${_t("</b><small>Cambiar de facción</small>")}`; const rg = ov.querySelector('#pRegion'); if (rg) rg.addEventListener('change', () => { lastRegion = rg.value; }); bindLock(ov, pick, () => { const sv = lastPick; showNewGame(2); lastPick = sv; }); const ok = pick === 'random' || facOk(pick); ov.querySelector('#nextBtn').disabled = !ok; ov.querySelector('#goBtn').disabled = !ok; fillRealms(); });
   // reinos en la partida: de 2 a 9 (10 si juegas con un pueblo, que se suma); por defecto, todos
   const fillRealms = () => { const sel = ov.querySelector('#optRealms'), pb = isP(pick), max = BASE_FIDS.length + (pb ? 1 : 0), cur = Math.min(max, lastRealms || max);
     sel.innerHTML = Array.from({ length: max - 1 }, (_, i) => max - i).map(n => `<option value="${n}"${n === cur ? ' selected' : ''}>${n === max ? `${n}${_t(" reinos (todos")}${pb ? _t(', con tu pueblo') : ''})` : n === 2 ? (pick === 'umbral' ? _t('2 reinos: tú y uno al azar') : _t('2 reinos: tú contra Umbral')) : `${n}${_t(" reinos")}`}</option>`).join(''); };
@@ -13223,6 +13252,7 @@ let lastDif = (() => { try { const v = localStorage.getItem('valdmora-dif'); ret
 let lastPace = (() => { try { return localStorage.getItem('coronas-pace') || 'estandar'; } catch (e) { return 'estandar'; } })();
 // mismo marco que «Nueva partida» (Emiliano 2026-12-26): las 4 provincias a la izquierda, la elegida con su detalle a la derecha y un botón para confirmar
 function showCapPick(pick, onChoose) {
+  if (window.MUNDO) MUNDO.adelanta(pick);
   const ov = document.getElementById('overlay'), opts = capOptions(pick), reto = !!(state && state.opt && state.opt.reto);
   let sel = Math.max(0, opts.findIndex(o => o.p.capital));
   const pic = o => `<img src="${CAPIMG[o.tag]}" alt="" draggable="false">`;
@@ -13254,6 +13284,7 @@ function showCapPick(pick, onChoose) {
     playing = true; const cap = owned(pick).find(p => p.capital);
     selProv = cap.id; selArmy = -1; tab = ''; tintDirty = true; lastLogLen = -1; updateFog(true);
     camHome();
+    if (window.MUNDO) MUNDO.preparaCapital();
     tutAsk(beginGame);
     renderAll();
   });
@@ -14131,7 +14162,7 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
-<script src="mundo.js?v28" async></script>
+<script src="mundo.js?v29" async></script>
 <script src="ejercitos.js?v14" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>
