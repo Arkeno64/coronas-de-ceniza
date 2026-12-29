@@ -9568,7 +9568,7 @@ function renderOver(k, s, lw, lod, isc, pol) {
     }
     const fighting = !!a.meet || (a.at !== null && armiesHere(a.at).some(b => hostile(a.f, b.f)));
     const wade = swims(a, x, y), nadan = RACE(a.f) === 'triton' && landN(a.u) >= 0.5 && EJER_ON && window.EJER && window.MUNDO && MUNDO.tropa && !!MUNDO.tropa(a); // de cerca nadan los soldados de verdad (mundo.js)
-    if (nadan) { if (shipN(a.u) >= 0.5) { const ss = Math.max(9, 16 * Math.pow(k, 0.35) / k); fleet(ctx, a, x, y - ss * 2.1, ss * 1.7, (DISP.get(a.id) || {}).face || 1, now, mine); } }
+    if (nadan) { if (shipN(a.u) >= 0.5) { const d = DISP.get(a.id) || {}, nx = d.anx || 0, ny = d.any || 0, q = Math.hypot(nx, ny), ss = Math.min(5, Math.max(9, 16 * Math.pow(k, 0.35) / k)); fleet(ctx, a, x + nx + (q > 1 ? nx / q : 0) * 15, y + ny + (q > 1 ? ny / q * 12 : -9), ss, d.face || 1, now, mine); } } // sus barcos de guerra, chicos y del lado de mar abierto, sin tapar la ciudad
     else if (wade || (RACE(a.f) === 'triton' && landN(a.u) >= 0.5 && afloat(a))) { // los tritones nadan con sus propias tropas, sin barcos; si llevan barcos de guerra, van detrás
       if (form && shipN(a.u) >= 0.5) { const ss = Math.max(9, 16 * Math.pow(k, 0.35) / k); fleet(ctx, a, x, y - ss * 2.1, ss * 1.7, (DISP.get(a.id) || {}).face || 1, now, mine); }
       SWIM = wade; if (form) drawFormation(a, x, y, k, sel, mine, fighting, now); else drawChip(a, x, y, k, sel, mine, fighting, now); SWIM = false; continue;
@@ -11441,7 +11441,7 @@ function setSpeed(s) { if (spTurns()) { toast(_t('Partida por turnos: el reloj a
 // vista de cerca de la ciudad: ciudad.js se baja recién la primera vez que se abre
 let CVLOAD = null;
 const EMUNDO = !/[?&]sinfusion/.test(location.search);
-function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v29'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
+function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v30'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
 function openCity(id) { cargaCiudad().then(() => { const p = P(id); if (window.MUNDO && p && MUNDO.puede(p) && isCity(p)) { MUNDO.vuela(p); } else CIUDAD.open(id); }, () => {}); } // con la ciudad viva en el mapa, la cámara baja hasta ella
 const cityBtn = () => ''; // «Ver ciudad» ya no existe: la ciudad se ve en el mapa, acercándose (Emiliano 2026-12-28)
 function renderPanel() { if (!state) return; renderSel(); renderDrawer(); tutPulse(); }
