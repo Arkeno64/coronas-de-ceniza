@@ -3,7 +3,7 @@
 import sys, os, io, json, glob, math, numpy as np; from PIL import Image; from scipy import ndimage as nd
 sys.path.append(os.path.dirname(os.path.abspath(__file__)) + '/../menu'); from tela import tela
 PZ, SU, RE, CO = sys.argv[1], sys.argv[2], (sys.argv[3:] or ['saltmar'])[0], (sys.argv[4:] or [''])[0]; O = os.path.dirname(os.path.abspath(__file__)) + '/../../img/ciudad3/'; os.makedirs(O, exist_ok=True); W = 4096; L = lambda f: np.asarray(Image.open(f)).astype('f4')
-TELA = dict(aldric='humanos', khardun='enanos'); COMUN = ('frondoso', 'pino', 'arbusto', 'roca', 'parva', 'trasto', 'corral', 'bote', 'aspas', 'olivo')
+TELA = dict(cerros='humanos', aldric='humanos', khardun='enanos'); COMUN = ('frondoso', 'pino', 'arbusto', 'roca', 'parva', 'trasto', 'corral', 'bote', 'aspas', 'olivo')
 DE = {os.path.basename(f)[:-5]: PZ for f in glob.glob(PZ + '/*.json')}
 if CO: DE.update({n: CO for n in (os.path.basename(f)[:-5] for f in glob.glob(CO + '/*.json')) if n.split('.')[0] in COMUN and n not in DE})
 N = sorted(DE); P = {n: json.load(open(f'{DE[n]}/{n}.json')) for n in N}
