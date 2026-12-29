@@ -65,8 +65,8 @@ window.EJER = (() => {
 
   // el ejército formado: infantería adelante, tiradores detrás, jinetes en los flancos
   function bloques(a, p, rot) {
-    const u = unidades(a), tot = u.reduce((s, v) => s + v[1], 0), red = tot > 40 ? 40 / tot : 1, sep = espSep(a.f), aire = p * 0.55;
-    const bl = u.map(([t, n]) => { const m = MONTAN.has(t), v = Math.max(1, Math.round(n * red)), cols = Math.max(1, Math.min(m ? 4 : 6, Math.ceil(Math.sqrt(v * (m ? 1.5 : 2.4))))), sx = p * (m ? 0.86 : 0.56) * sep, sy = p * (m ? 0.42 : 0.34) * sep, filas = Math.ceil(v / cols); return { t, n, v, cols, filas, sx, sy, w: cols * sx, h: (filas - 1) * sy }; });
+    const u = unidades(a), sep = espSep(a.f), aire = p * 0.55;
+    const bl = u.map(([t, n]) => { const m = MONTAN.has(t), v = figurasPeloton(t, n), cols = Math.ceil(Math.sqrt(v * (m ? 1.5 : 2.4))), sx = p * (m ? 0.86 : 0.56) * sep, sy = p * (m ? 0.42 : 0.34) * sep, filas = Math.ceil(v / cols); return { t, n, v, cols, filas, sx, sy, w: cols * sx, h: (filas - 1) * sy }; });
     const pie = bl.filter(b => !MONTAN.has(b.t) && !TIRAN.has(b.t)), tir = bl.filter(b => TIRAN.has(b.t)), ala = bl.filter(b => MONTAN.has(b.t)), ancho = l => l.reduce((s, b) => s + b.w + aire, -aire);
     const fila = (l, y) => { let x = -ancho(l) / 2; for (const b of l) { b.x = x + b.w / 2; b.y = y; x += b.w + aire; } };
     const hp = Math.max(0, ...pie.map(b => b.h)); if (pie.length && tir.length) { fila(tir, -hp - p * 1.05 - rot); fila(pie, 0); } else fila(pie.length ? pie : tir, 0);
@@ -103,7 +103,7 @@ window.EJER = (() => {
     const c = ctx, d = DISP.get(a.id) || { face: 1, faceS: 1, moving: false, walk: 0 }, px = 1 / k0, e = c.getTransform().a, K = cortes(), ES = window.MUNDO && MUNDO.estampa && k0 > 1.3 ? MUNDO.estampa(a) : null, n2 = ES ? 0 : suave(K.tropas - 0.2, K.tropas + 0.05, k), n3 = ES ? 0 : suave(K.formado - 0.25, K.formado + 0.05, k);
     const TR = window.MUNDO && MUNDO.tropa ? MUNDO.tropa(a) : null; if (TR) return real(a, TR, x, y, k, sel, mine, fighting, now, d, px, e);
     const chico = viewW < 700 ? 0.82 : 1, pop = d.born ? Math.min(1, (now - d.born) * 2.5) : 1, tot = Math.ceil(count(a.u)), cara = d.faceS === undefined ? d.face : d.faceS, col = borde(a, mine);
-    const p = (n3 > 0 ? (18 + 4.4 * k) * chico : 0) * px, pm = (24 + 7 * k) * px * chico, bl = n3 > 0 ? bloques(a, p, 27 * px) : [];
+    const p = (n3 > 0 ? (18 + 4.4 * k) * chico * Math.min(0.46, 1.8 / Math.sqrt(Math.max(1, tot))) : 0) * px, pm = (24 + 7 * k) * px * chico, bl = n3 > 0 ? bloques(a, p, 27 * px) : [];
     // lo que ocupa en el suelo
     let x0 = -18 * px, x1 = 18 * px, y0 = 0; if (n3 > 0.5) for (const b of bl) { x0 = Math.min(x0, b.x - b.w / 2 - p * 0.3); x1 = Math.max(x1, b.x + b.w / 2 + p * 0.3); y0 = Math.min(y0, b.y - b.h); } else if (n2 > 0.5) { x0 = -pm * 1.25; x1 = pm * 1.25; }
     const cx = x + (x0 + x1) / 2, cy = y + y0 / 2, rw = (x1 - x0) / 2 + 6 * px, rh = Math.max(9 * px, -y0 / 2 + (n2 > 0.5 ? 13 : 8) * px), aro = m => { c.beginPath(); c.ellipse(cx, cy, rw * m, rh * m, 0, 0, 7); };
@@ -151,16 +151,35 @@ const q = cuadro(t, a.f, H, e, d.moving ? 'c' : 'a', d.moving ? d.walk / 6.2832 
     c.drawImage(S, v[0] * q, v[1] * q, v[2] * q, v[3] * q, -v[4] * z, -v[5] * z, v[2] * z, v[3] * z); c.restore(); return true;
   }
   const deLejos = (k, L) => Math.max(1, Math.min(2.6, 25 / (L / KN * k))); // muy de lejos los barcos no se achican del todo
-  const flotaDe = a => { const L = []; for (const k of ['lev', 'nav', 'gal']) for (let i = 0, n = Math.min(6, Math.ceil(a.u[k] >= 0.5 ? a.u[k] : 0)); i < n; i++) L.push(k); const t = a.u.tra >= 0.5 ? Math.ceil(a.u.tra) : 0, g = RACE(a.f) === 'triton' ? 0 : landN(a.u); const T = Math.min(12, Math.max(t, g >= 0.5 && afloat(a) ? Math.ceil(g / 10) : 0)); for (let i = 0; i < T; i++) L.push('tra'); return L; };
+  const flotaDe = a => {
+    const L = [];
+    if (RACE(a.f) === 'triton') return L;
+    for (const k of ['lev', 'nav', 'gal', 'tra']) {
+      const n = a.u[k] >= 0.5 ? Math.ceil(a.u[k]) : 0;
+      for (let i = 0; i < n; i++) L.push(k);
+    }
+    // Embarque sin flota propia necesita un transporte visual.
+    if (!L.length && landN(a.u) >= 0.5 && afloat(a)) L.push('tra');
+    return L;
+  };
   // toda la flota en formación; aparte: solo los barcos, sin estandarte ni placa. Devuelve false si todavía no hay arte y hay que usar el dibujo viejo
   function flota(c, a, x, y, k0, sel, mine, fighting, now, aparte) {
-    if (sinNaves) return false; const d = DISP.get(a.id) || {}, px = 1 / k0, r = a.f === 'neutral' ? 'neutral' : AF(a.f), gr = GRANDES[r] || 1; let L = flotaDe(a); if (!L.length) return true; const m = deLejos(k0, LARGO[L[L.length - 1]] * gr); if (k0 < 1.3) L = L.slice(0, 1); else if (k0 < 2) L = L.slice(0, 5);
+    if (sinNaves) return false; const d = DISP.get(a.id) || {}, px = 1 / k0, r = a.f === 'neutral' ? 'neutral' : AF(a.f), gr = GRANDES[r] || 1; const L = flotaDe(a); if (!L.length) return true; const m = deLejos(k0, LARGO[L[L.length - 1]] * gr);
     let F = d.fl; if (!F || F.n !== L.join()) F = d.fl = { n: L.join(), q: [], an: aparte ? Math.atan2(-aparte[1] / CYN, aparte[0]) : Math.atan2(-(d.hy || 0) / CYN, d.hx || 1), t: now };
     const dt = Math.min(0.2, Math.max(0, now - F.t)), va = !!d.moving; F.t = now; if (va || aparte) { const an = aparte ? Math.atan2(-aparte[1] / CYN, aparte[0]) : Math.atan2(-(d.hy || 0) / CYN, d.hx || 1); let g = an - F.an; g = Math.atan2(Math.sin(g), Math.cos(g)); F.an += g * Math.min(1, dt * 1.5); }
     const ca = Math.cos(F.an), sb = Math.sin(F.an), cols = Math.max(1, Math.round(Math.sqrt(L.length * 0.8))), B = []; let v = 0; // filas de proa a popa, en metros
     for (let i = 0; i < L.length;) { const f = L.slice(i, i + cols), w = Math.max(...f.map(q => ANCHO[q])) * gr * 1.55, l = Math.max(...f.map(q => LARGO[q])) * gr * 1.12; f.forEach((q, j) => B.push([q, (j - (f.length - 1) / 2) * w, -v - l / 2 - (j % 2) * l * 0.24])); v += l; i += cols; }
-    const P = []; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; B.forEach(([q, u, w], i) => { w += aparte ? v : v / 2; const X = (sb * u + ca * w) * m / KN, Y = -(-ca * u + sb * w) * CYN * m / KN; let t = 1; if (i || !aparte) for (; t > 0 && [-4, 0, 4].some(o => !wetAt(x + X * t + o, y + Y * t)); t -= 0.25); // ninguno sobre la tierra: se arriman al centro
-      const e = F.q[i] || (F.q[i] = [X * t, Y * t]), s = Math.min(1, dt * 1.6); if (t <= 0 && P.some(p => Math.hypot(p[1] - e[0], p[2] - e[1]) < 3)) { e[0] = e[1] = 0; return; } e[0] += (X * t - e[0]) * s; e[1] += (Y * t - e[1]) * s; P.push([q, e[0], e[1], i]); const R = LARGO[q] * gr * m / KN * 0.45; x0 = Math.min(x0, e[0] - R); x1 = Math.max(x1, e[0] + R); y0 = Math.min(y0, e[1] - R); y1 = Math.max(y1, e[1] + R * 0.6); });
+    const P = []; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; B.forEach(([q, u, w], i) => { w += aparte ? v : v / 2; let X = (sb * u + ca * w) * m / KN, Y = -(-ca * u + sb * w) * CYN * m / KN; let t = 1; if (i || !aparte) for (; t > 0 && [-4, 0, 4].some(o => !wetAt(x + X * t + o, y + Y * t)); t -= 0.25); // ninguno sobre la tierra: se arriman al centro
+      if (t <= 0) {
+        // Busca agua alrededor de la costa sin descartar barcos de la formación.
+        for (let j = 0; j < 32; j++) {
+          const ang = (i + j) * 2.39996, radio = (6 + 3 * Math.sqrt(i + j)) * m;
+          const dx = Math.cos(ang) * radio, dy = Math.sin(ang) * radio * CYN;
+          if (wetAt(x + dx, y + dy) && !P.some(p => Math.hypot(p[1] - dx, p[2] - dy) < 3)) { X = dx; Y = dy; t = 1; break; }
+        }
+      }
+      const e = F.q[i] || (F.q[i] = [X * t, Y * t]), s = Math.min(1, dt * 0.75);
+      e[0] += (X * t - e[0]) * s; e[1] += (Y * t - e[1]) * s; P.push([q, e[0], e[1], i]); const R = LARGO[q] * gr * m / KN * 0.45; x0 = Math.min(x0, e[0] - R); x1 = Math.max(x1, e[0] + R); y0 = Math.min(y0, e[1] - R); y1 = Math.max(y1, e[1] + R * 0.6); });
     F.c = [(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2];
     if (!aparte && (sel || fighting)) { c.save(); c.beginPath(); c.ellipse(x + F.c[0], y + F.c[1], F.c[2] * 1.14 + 7 * px, F.c[3] * 1.18 + 6 * px, 0, 0, 7); c.lineWidth = 2.4 * px; if (sel) { c.fillStyle = 'rgba(241,199,91,.10)'; c.fill(); c.setLineDash([9 * px, 6 * px]); c.lineDashOffset = -now * 22 * px; } c.strokeStyle = fighting ? '#d63c28' : '#f1c75b'; c.stroke(); c.restore(); }
     for (const [q, X, Y, i] of P.sort((p, q) => p[2] - q[2])) barco(c, r, q, x + X, y + Y, ca, -sb * CYN, m, k0, now, i, va); if (va || k0 > 2) needFrame = true; if (aparte) return true;
@@ -170,6 +189,6 @@ const q = cuadro(t, a.f, H, e, d.moving ? 'c' : 'a', d.moving ? d.walk / 6.2832 
   const tocaFlota = (a, k) => { const F = (DISP.get(a.id) || {}).fl; if (sinNaves || !F || !F.c) return null; return [F.c[1] * k - 12, Math.max(28, Math.min(90, Math.max(F.c[2], F.c[3]) * k * 0.85)), F.c[0] * k]; };
   // dónde tocar para elegirlo, en píxeles desde su posición: [corrimiento vertical, radio]
   const toque = (a, k) => { const K = cortes(), d = DISP.get(a.id) || {}, b = (d.any || 0) * k, x = (d.anx || 0) * k; return k < K.tropas ? [b - 20, 28, x] : k < K.formado ? [b - 26, 40, x] : [b - 20, 58, x]; };
-  return { dibujar, estima, toque, cortes, flota, barco, tocaFlota, deLejos: (k, t) => deLejos(k, LARGO[t]) };
+  return { dibujar, estima, toque, cortes, flotaDe, flota, barco, tocaFlota, deLejos: (k, t) => deLejos(k, LARGO[t]) };
 })();
 try { needFrame = true; } catch (e) { } // si el juego ya está abierto, que se vea enseguida
