@@ -3,7 +3,7 @@
 import sys, os, io, json, glob, math, numpy as np; from PIL import Image; from scipy import ndimage as nd
 sys.path.append(os.path.dirname(os.path.abspath(__file__)) + '/../menu'); from tela import tela
 PZ, SU, RE, CO = sys.argv[1], sys.argv[2], (sys.argv[3:] or ['saltmar'])[0], (sys.argv[4:] or [''])[0]; O = os.path.dirname(os.path.abspath(__file__)) + '/../../img/ciudad3/'; os.makedirs(O, exist_ok=True); W = 4096; L = lambda f: np.asarray(Image.open(f)).astype('f4')
-TELA = dict(cerros='humanos', aldric='humanos', khardun='enanos'); COMUN = ('frondoso', 'pino', 'arbusto', 'roca', 'parva', 'trasto', 'corral', 'bote', 'aspas', 'olivo')
+TELA = dict(cerros='humanos', adornos='humanos', aldric='humanos', khardun='enanos'); COMUN = ('frondoso', 'pino', 'arbusto', 'roca', 'parva', 'trasto', 'corral', 'bote', 'aspas', 'olivo')
 DE = {os.path.basename(f)[:-5]: PZ for f in glob.glob(PZ + '/*.json')}
 if CO: DE.update({n: CO for n in (os.path.basename(f)[:-5] for f in glob.glob(CO + '/*.json')) if n.split('.')[0] in COMUN and n not in DE})
 N = sorted(DE); P = {n: json.load(open(f'{DE[n]}/{n}.json')) for n in N}
@@ -19,7 +19,7 @@ def acomoda(it, ancho, alto, pad, par):      # estantes; devuelve dónde va cada
 R, H = acomoda([(n, P[n]['w'], P[n]['h']) for n in N], W, 4096, 8, 8); H = [math.ceil(h / 8) * 8 for h in H]; Hs = [np.zeros((h, W, 4), 'u1') for h in H]; Ds = [np.zeros((h // 2, W // 2, 3), 'u1') for h in H]
 for n in N:
     J = P[n]; k, x, y = R[n]; (y0, x0) = J.pop('_c'); w, h = J['w'], J['h']; pr = lambda a: np.pad(a, ((0, 2), (0, 2)) + ((0, 0),) * (a.ndim - 2))[y0:y0 + h, x0:x0 + w]; l = pr(L(f'{DE[n]}/{n}-l.png')[..., :3]); s = pr(L(f'{DE[n]}/{n}-s.png')[..., :3]); d = pr(np.load(f'{DE[n]}/{n}-d.npy').astype('f4')); a = d[..., 0]
-    if RE not in ('saltmar', 'aldric', 'eldwen'):      # el fuego sale salmón del render: naranja con corazón amarillo, solo donde hay luz propia
+    if RE not in ('saltmar', 'aldric', 'eldwen') and n.split('.')[0] not in ('hada', 'myrr', 'triton'):      # el fuego sale salmón del render: naranja con corazón amarillo, solo donde hay luz propia
         m = (d[..., 2] > .3) & (l[..., 0] > 190) & (l[..., 0] - l[..., 1] > 34) & (l[..., 2] > l[..., 1] * .55) & (l[..., 1] < 205); t = np.clip((l[..., 1] - 100) / 95, 0, 1); l = l.copy(); l[..., 1] = np.where(m, 104 + t * 122, l[..., 1]); l[..., 2] = np.where(m, 26 + t * 74, l[..., 2])
     i = nd.distance_transform_edt(a < .93, return_distances=False, return_indices=True) if (a >= .93).any() else np.indices(a.shape); q = l[i[0], i[1]]; Hs[k][y:y + h, x:x + w] = np.dstack([q, np.clip(a, 0, 1) * 255 + .5]).astype('u1')
     lu = lambda c: c @ np.array([.3, .59, .11]); S = nd.gaussian_filter(lu(s), .6) / np.maximum(nd.gaussian_filter(lu(l), .6), 4); z0, z1 = J['z']; e = np.dstack([np.clip((d[..., 1] - z0) / max(z1 - z0, .01), 0, 1), np.clip(S / 1.25, 0, 1), np.clip(d[..., 2], 0, 1)])[i[0], i[1]]
