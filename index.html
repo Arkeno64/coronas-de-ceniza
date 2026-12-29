@@ -11200,6 +11200,29 @@ function etaOf(a) {
   return h + prep;
 }
 const selEl = document.getElementById('sel'), drawer = document.getElementById('drawer'), drawerBody = document.getElementById('drawerBody');
+// la barra y los paneles se rehacen dos veces por segundo: en el iPhone, cada imagen nueva tarda un instante en verse y la interfaz titilaba.
+// Acá el texto nuevo se compara con lo que ya está y solo se cambia lo distinto; las imágenes que siguen iguales no se tocan (Emiliano 2026-12-29)
+const HTML0 = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+function igualar(a, b) { // deja los hijos de a como los de b
+  let x = a.firstChild, y = b.firstChild;
+  while (y) { const sy = y.nextSibling;
+    if (!x) { a.appendChild(document.importNode(y, true)); y = sy; continue; }
+    const sx = x.nextSibling;
+    if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName || x.id !== y.id) a.replaceChild(document.importNode(y, true), x);
+    else if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; }
+    else {
+      for (const n of [...x.attributes]) if (!y.hasAttribute(n.name)) x.removeAttribute(n.name);
+      for (const n of y.attributes) if (x.getAttribute(n.name) !== n.value) { x.setAttribute(n.name, n.value); if (n.name === 'value' && 'value' in x) x.value = n.value; }
+      if (x.nodeName === 'INPUT' && x.checked !== y.hasAttribute('checked')) x.checked = y.hasAttribute('checked');
+      igualar(x, y);
+    }
+    x = sx; y = sy; }
+  while (x) { const s = x.nextSibling; a.removeChild(x); x = s; }
+}
+const sinTitilar = el => { if (el) Object.defineProperty(el, 'innerHTML', { configurable: true, get() { return HTML0.get.call(this); }, set(h) { const t = document.createElement('template'); t.innerHTML = h; igualar(this, t.content); } }); };
+sinTitilar(selEl); for (const id of ['res', 'clock', 'rankBadge']) sinTitilar(document.getElementById(id));
+// el cajón tiene campos con sus propios avisos: se rehace entero, pero conserva las imágenes ya abiertas
+Object.defineProperty(drawerBody, 'innerHTML', { configurable: true, get() { return HTML0.get.call(this); }, set(h) { const M = new Map(); for (const i of this.querySelectorAll('img')) { const s = i.getAttribute('src'); if (i.complete && i.naturalWidth) (M.get(s) || M.set(s, []).get(s)).push(i); } const t = document.createElement('template'); t.innerHTML = h; for (const i of t.content.querySelectorAll('img')) { const L = M.get(i.getAttribute('src')), v = L && L.pop(); if (!v) continue; for (const n of [...v.attributes]) if (!i.hasAttribute(n.name)) v.removeAttribute(n.name); for (const n of i.attributes) if (v.getAttribute(n.name) !== n.value) v.setAttribute(n.name, n.value); i.replaceWith(v); } this.replaceChildren(t.content); } });
 
 const ESCUDOS = new Set(['aldric', 'varn', 'thalyr', 'eldwen', 'khardun', 'durnhal', 'myrr', 'saltmar', 'umbral', 'troll', 'hada', 'centauro', 'triton', 'gigante', 'gnomo']);
 function renderBar() {
@@ -11259,7 +11282,7 @@ function setSpeed(s) { if (spTurns()) { toast(_t('Partida por turnos: el reloj a
 // vista de cerca de la ciudad: ciudad.js se baja recién la primera vez que se abre
 let CVLOAD = null;
 const EMUNDO = !/[?&]sinfusion/.test(location.search);
-function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v18'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
+function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v19'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
 function openCity(id) { cargaCiudad().then(() => { const p = P(id); if (window.MUNDO && p && MUNDO.puede(p) && isCity(p)) { MUNDO.vuela(p); } else CIUDAD.open(id); }, () => {}); } // con la ciudad viva en el mapa, la cámara baja hasta ella
 const cityBtn = () => ''; // «Ver ciudad» ya no existe: la ciudad se ve en el mapa, acercándose (Emiliano 2026-12-28)
 function renderPanel() { if (!state) return; renderSel(); renderDrawer(); tutPulse(); }
@@ -11665,7 +11688,7 @@ function renderSel() {
     // no se rehace si nada cambió, ni mientras el jugador desplaza el panel (antes el scroll volvía al inicio)
     if (html === selEl.__html && selEl.dataset.k === key) { if (ttPt) setTimeout(showTT, 0); return; }
     const keep = []; if (selEl.dataset.k === key) selEl.querySelectorAll('*').forEach((el, i) => { if (el.scrollTop || el.scrollLeft) keep.push([el.className, i, el.scrollTop, el.scrollLeft]); });
-    selEl.innerHTML = html; selEl.__html = html;
+    selEl.innerHTML = html; selEl.__html = html; if (selEl.dataset.k !== key) selEl.querySelectorAll('*').forEach(e => { if (e.scrollTop) e.scrollTop = 0; if (e.scrollLeft) e.scrollLeft = 0; });
     if (keep.length) { const all = selEl.querySelectorAll('*'); for (const [c, i, t, l] of keep) { const el = all[i] && all[i].className === c ? all[i] : selEl.getElementsByClassName(c.split(' ')[0])[0]; if (el) { el.scrollTop = t; el.scrollLeft = l; } } }
     selEl.dataset.k = key; }
   if (ttPt) setTimeout(showTT, 0);
@@ -13852,7 +13875,7 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
-<script src="mundo.js?v9" async></script>
-<script src="ejercitos.js?v6" async></script>
+<script src="mundo.js?v10" async></script>
+<script src="ejercitos.js?v7" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>

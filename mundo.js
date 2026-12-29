@@ -52,7 +52,7 @@ window.MUNDO = (() => {
     const ab = !!p.tile, key = ab ? claveCampo(p) : CIUDAD.clave(p); pide = p.id; let s = null;
     try { const sigue = () => pide === p.id && !!state, C = ab && abierto(p); s = ab ? await CIUDAD.campo({ id: p.x * 31 + p.y | 0, owner: 'neutral', terrain: p.L[0][0].terrain, b: {} }, sigue, C, p.mar ? 'aldric' : artOwner(p.L[0][0])) : await CIUDAD.escena(p, sigue, campo); if (s && s !== 'no') { s.campo = ab; if (ab) { s.r.site.x = p.x; s.r.site.y = p.y; } } } catch (e) { console.error(e); falla = true; }
     if (pide === p.id) pide = null; if (!s) return; if (s === 'no') { falla = true; return; }
-    const v = E.get(p.id); s.key = key; s.pid = p.id; s.sitio = { x: s.r.site.x, y: s.r.site.y }; s.nace = v ? v.nace : T; s.uso = T; if (v) CIUDAD3.soltar(v); E.set(p.id, s); needFrame = true;
+    const v = E.get(p.id); s.key = key; s.pid = p.id; s.sitio = { x: s.r.site.x, y: s.r.site.y }; s.nace = v ? v.nace : T; s.uso = T; if (v) CIUDAD3.soltar(v); E.set(p.id, s); needFrame = true; { const viendo = new Set([s, ...visto].map(q => q.A)), van = CIUDAD3.podar(viendo); if (van.length) for (const [i, q] of E) if (van.includes(q.A)) { CIUDAD3.soltar(q); E.delete(i); } }
     while (E.size > MAX) { const q = [...E.values()].filter(o => o !== s).sort((a, b) => a.uso - b.uso)[0]; CIUDAD3.soltar(q); E.delete(q.pid); }
   }
   function busca() { // la ciudad más cercana al centro de la pantalla, y las de al lado
@@ -75,7 +75,7 @@ window.MUNDO = (() => {
     if (activo()) for (const s of E.values()) m = Math.max(m, b * Math.pow(CERCA / b, (s.campo ? suave(1, 0.9, lejos(s, x, y)) : suave(1, 0.6, lejos(s, x, y))))); return m; } // hasta dónde se puede acercar en ese lugar
   function cuadro() { // una vez por cuadro, antes de dibujar el mapa
     const t = performance.now() / 1000, dt = Math.min(0.05, Math.max(0, t - antes)), real = (t - antes) * 1000; antes = t; T += dt; visto = [];
-    if (cuadro.mundo !== WSEED) { cuadro.mundo = WSEED; limpia(); } if (!activo()) { carteles(); return; } if (window.CIUDAD3 && CIUDAD3.perdido) { CIUDAD3.perdido = false; E.clear(); biomas.mal = true; }
+    if (cuadro.mundo !== WSEED) { cuadro.mundo = WSEED; limpia(); } if (!activo()) { carteles(); return; } if (window.CIUDAD3 && CIUDAD3.perdido) { CIUDAD3.perdido = false; E.clear(); biomas.mal = true; if (CIUDAD3.caidas > 1) { falla = true; limpia(); needFrame = true; return; } } // si la placa se cae dos veces, en ese aparato queda el mapa pintado
     if (noche !== aNoche) { noche += Math.max(-dt * 1.2, Math.min(dt * 1.2, aNoche - noche)); needFrame = true; }
     if (vuelo) vuelta(dt); biomas(); busca(); if (cam.z <= ENTRA) { carteles(); return; }
     const [mx, my] = centro(); for (const s of E.values()) if (Math.abs(wdx(s.sitio.x - mx)) < s.SX + viewW / cam.z / 2 && Math.abs(s.sitio.y - my) < s.SY + viewH / cam.z / 2) { s.uso = T; visto.push(s); CIUDAD3.paso(s, dt, T); }
