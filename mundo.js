@@ -230,11 +230,12 @@ window.MUNDO = (() => {
   }
   function forma(s, a, r) { // acampado: cada tropa en su lugar, en terreno libre y sin pisar a las demás
     const o = s.poblar, K = s.K, [x, y] = base(a), pv = MUR().some(q => q.e.a === a.at || q.e.b === a.at) ? a.at : null, pa = wdx(x - s.sitio.x) * K, pb = -(y - s.sitio.y) * K / CY, propia = a.f === s.duenio, en = Math.hypot(pa, pb) < o.Rm * 0.9; let an;
-    const cer = cercando(a), [ex, ey] = cer ? [0, 0] : EJER.estima(a), ca = pa + ex * K, cb = pb - ey * K / CY; an = cer ? Math.atan2(-pb, -pa) : en ? Math.atan2(cb, ca) : -Math.PI / 2; // arranca donde ya se veía de lejos, así no se corre al acercarse
+    const cer = cercando(a), [ex, ey] = cer ? [0, 0] : EJER.estima(a), ca0 = pa + ex * K, cb0 = pb - ey * K / CY; let ca = ca0, cb = cb0; an = cer ? Math.atan2(-pb, -pa) : en ? Math.atan2(cb, ca) : -Math.PI / 2; // arranca donde ya se veía de lejos, así no se corre al acercarse
     const fr = cer || propia || !en ? 1 : -1, fa = Math.cos(an) * fr, fb = Math.sin(an) * fr, L = r.bl; ordena(L);
     const otros = ajenos(s, r), fijo = a.pos && a.pos.at === a.at ? a.pos : {};
     for (const b of L) { const f = fijo[b.t]; b.pv = pv; b.ok = f ? 1 : 0; if (f) { b.a = f[0] * K + pa; b.b = -f[1] * K / CY + pb; b.fa = Math.cos(f[2]); b.fb = Math.sin(f[2]); } } let ja = 0, jb = 0; // cada tropa busca cerca de donde quedó la anterior
-    const mar = nada(a) && o.dw(pa, pb) < 0.8; // en el agua entran en cualquier lado
+    const arr = nada(a) && isReef(a.at), mar = nada(a) && (arr || o.dw(pa, pb) < 0.8); // en el agua entran en cualquier lado; junto a una ciudad del arrecife, del lado de afuera de la muralla
+    if (arr) for (let i = 0; i < 40 && L.some(b => [0, b.h >> 1, b.h - 1].some(q => { const [u, v] = puesto(b, q), X = ca + fb * (b.u + u) + fa * (b.v + v), Y = cb - fa * (b.u + u) + fb * (b.v + v); return o.dw(X, Y) > 0.6 || o.dm(X, Y) < 7; })); i++) { ca += Math.cos(an) * 5; cb += Math.sin(an) * 5; }
     for (const b of L) { if (b.ok) continue; if (mar) { b.fa = fa; b.fb = fb; b.a = ca + fb * b.u + fa * b.v; b.b = cb - fa * b.u + fb * b.v; b.ok = 1; continue; } b.fa = fa; b.fb = fb; const a0 = ca + fb * b.u + fa * b.v + ja, b0 = cb - fa * b.u + fb * b.v + jb; bus: for (const [q, G] of [[0, 14], [1, 20], [0, 60], [1, 100], [2, 140]]) for (let g = 0; g < G; g += 4) for (let i = 0, n = g ? Math.ceil(g * 0.9) + 4 : 1; i < n; i++) { const t = i / n * 6.2832; b.a = a0 + Math.cos(t) * g; b.b = b0 + Math.sin(t) * g; if (sirve(s, b, q, otros, L)) { b.ok = 1; ja += (b.a - a0) * 0.7; jb += (b.b - b0) * 0.7; break bus; } } }
     r.bl = L.filter(b => b.ok);
   }

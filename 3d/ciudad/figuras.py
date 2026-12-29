@@ -30,6 +30,10 @@ if __name__ == '__main__':
         paso = {k: 4 * te * .86 * math.sin(math.radians(AMP * .95)) for k, _ in PI}; paso['caballero'] = 4 * dict(gigante=1.86 * math.sin(.22), troll=.96 * math.sin(.34), hada=.93 * math.sin(.36), gnomo=.53 * math.sin(.34), centauro=.77 * math.sin(.34)).get(r, .96 * math.sin(.34))
     else:
         sal = O + 'fig-' + re; C = ((240, 264) if re in ('troll', 'gigante', 'centauro') else (168, 184), (.5, .24)); te = TALLA.get(re, 1.76) / 1.76; T = tiras(f'{D}/{re}-pasean.png', *C, [(k, [('', 10)]) for k in PASEAN], 54) + tiras(f'{D}/{re}-hablan.png', *C, [(k + '.h', [('', 8)]) for k in PASEAN], 54) + [(*q[:6], q[6][:QUIETOS[q[0]]], q[7]) for q in tiras(f'{D}/{re}-quietos.png', *C, [(k, [('', 8)]) for k in QUIETOS], 54)]; paso = {k: (4 * .77 * math.sin(.34) if re == 'centauro' else 4 * te * .86 * math.sin(math.radians(AMP * a))) * (.68 if k == 'chico' else 1) for k, a in PASEAN.items()}
+    kg = 1 if re.startswith('tropa') else dict(gigante=.63, troll=.78, centauro=.75).get(re, 1)      # las hojas de los grandes, más chicas: arriba de 8192 de alto la placa las rechaza y el teléfono se queda sin memoria
+    if kg < 1:
+        def achica(c): n = (max(1, round(c.shape[1] * kg)), max(1, round(c.shape[0] * kg))); return np.array(Image.fromarray(c).convert('RGBa').resize(n, Image.LANCZOS).convert('RGBA'))
+        T = [(k, d, max(1, round(a * kg)), max(1, round(b * kg)), ax * kg, ay * kg, [achica(c) for c in C], ppm * kg) for k, d, a, b, ax, ay, C, ppm in T]
     P = sorted([(q[3], q[2], i, j) for i, q in enumerate(T) for j in range(len(q[6]))], reverse=True); W = 3072; x = y = h = 0; pos = {}
     for b, a, i, j in P:
         if x + a > W: x = 0; y += h + 2; h = 0
