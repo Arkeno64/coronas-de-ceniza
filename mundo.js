@@ -91,7 +91,7 @@ window.MUNDO = (() => {
       if (o.dm(a1, b1) < 7 || o.dw(a1, b1) < 4 || !(q > 2 || (q ? o.firme(a1, b1) : o.libre(a1, b1))) || (q < 2 && o.dk(a1, b1) < 3.5) || otros.some(e => enBloque(e, A, B, 2.5)) || L.some(e => e !== b && e.ok && enBloque(e, A, B, 2))) return false; } return true;
   }
   // el jugador puede mandar cada tropa a otro lugar dentro de este radio (en unidades del mapa) alrededor de su ejército
-  const radio = a => { const s = visto.find(q => q.pid === (R.get(a.id) || {}).s); return s && !s.campo && lejos(s, ...dpos(a)) < 0.5 ? Math.max(46, s.poblar.Rm / s.K + 26) : 46; };
+  const radio = a => radio0(a) * (genSk(a, 'don') ? 1.6 : 1), radio0 = a => { const s = visto.find(q => q.pid === (R.get(a.id) || {}).s); return s && !s.campo && lejos(s, ...dpos(a)) < 0.5 ? Math.max(46, s.poblar.Rm / s.K + 26) : 46; };
   function forma(s, a, r) { // acampado: cada tropa en su lugar, en terreno libre y sin pisar a las demás
     const o = s.poblar, K = s.K, [x, y] = dpos(a), pa = wdx(x - s.sitio.x) * K, pb = -(y - s.sitio.y) * K / CY, propia = a.f === s.duenio, en = Math.hypot(pa, pb) < o.Rm * 0.9; let an;
     if (en) { const g = o.puertas.length ? o.puertas.reduce((q, v) => v[1] < q[1] ? v : q) : [0, -1]; an = propia ? Math.atan2(g[1], g[0]) : -Math.PI / 2 + ((a.id * 0.618) % 1 - 0.5) * 3.6; } else an = Math.atan2(pb, pa);
