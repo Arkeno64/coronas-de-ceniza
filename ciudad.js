@@ -454,7 +454,7 @@ window.CIUDAD = (() => {
   }
   function ficha(k) { OB.ficha = k && mia() ? k : null; taller(true); if (k && el.clientWidth < 700) { OB.barra = false; taller(true); } }
   function taller(ya) { // carteles, recursos, barra y ficha; se llama cada medio segundo y después de cada orden
-    if (!el || !api.on) return; const p = S && mia(), w = el.querySelector('.cvw'), f = el.querySelector('.cvf'), r = el.querySelector('.cvr'), b = el.querySelector('[data-c=o]'); el.classList.toggle('mia', !!p); b.hidden = r.hidden = !p;
+    if (!el || !(api.on || MAPA.on)) return; const p = S && mia(), w = el.querySelector('.cvw'), f = el.querySelector('.cvf'), r = el.querySelector('.cvr'), b = el.querySelector('[data-c=o]'); el.classList.toggle('mia', !!p); b.hidden = r.hidden = !p;
     if (!p) { w.hidden = f.hidden = true; OB.ficha = null; carteles(null); return; } if (OB.press && !ya) return;
     const lv = JSON.stringify(p.b); if (OB.lv && OB.lv !== lv) { const v = JSON.parse(OB.lv); for (const k in p.b) if ((p.b[k] || 0) > (v[k] || 0) && BLD[k]) { OB.nuevo[k] = T + 12; toastea(p, k); } } OB.lv = lv;
     const R = state.factions[state.player].res; poner(r, RES.map(k => `<span title="${RES_N[k]}">${ico(k)}${Math.floor(R[k])}</span>`).join(''), 'r');
@@ -509,15 +509,35 @@ window.CIUDAD = (() => {
   function label() { const b = el.querySelector('[data-c=n]'), t = nightTo ? _t('Ver de día') : _t('Ver de noche'); b.textContent = nightTo ? '☀' : '☾'; b.title = t; b.setAttribute('aria-label', t); const x = el.querySelector('[data-c=x]'); x.title = _t('Volver al mapa'); x.setAttribute('aria-label', x.title); const o = el.querySelector('[data-c=o]'); o.title = _t('Construir y reclutar'); o.setAttribute('aria-label', o.title); }
   function head(p) { el.querySelector('.cvh h2').textContent = p.name; el.querySelector('.cvh p').textContent = `${p.owner === 'neutral' ? _t('Neutral') : F[p.owner].name}${known(p.id) && p.pop != null ? ` · ${p.pop.toFixed(1)} ${_t('mil habitantes')}` : ''}`; }
   async function open(id) {
-    const p = P(id); if (!p || !isCity(p)) return; ui(); const tk = ++token; pid = id; S = null; hover = null; el.hidden = false; api.on = true; nightTo = night = 0; cam.x = 0; cam.y = 0; label(); head(p); Object.assign(OB, { ficha: null, puestos: null, nuevo: {}, lv: null, html: {}, barra: innerWidth >= 700 && innerHeight >= 520 }); taller(true);
+    enMapa(null); const p = P(id); if (!p || !isCity(p)) return; ui(); const tk = ++token; pid = id; S = null; hover = null; el.hidden = false; api.on = true; nightTo = night = 0; cam.x = 0; cam.y = 0; label(); head(p); Object.assign(OB, { ficha: null, puestos: null, nuevo: {}, lv: null, html: {}, barra: innerWidth >= 700 && innerHeight >= 520 }); taller(true);
     const l = el.querySelector('.cvl'); l.textContent = _t('Abriendo las puertas de la ciudad…'); l.classList.remove('out'); el.querySelector('.cvtip').hidden = true; el.querySelector('[data-c=x]').focus({ preventScroll: true });
     let s = null; try { s = await build(p, tk); } catch (e) { console.error(e); } if (tk !== token) return; if (!s) return close();
     S = s; cam.y = -s.R * 0.12; intro = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1; dirtySize = true; cam.z = fit() * 1.12; bound(); last = 0; if (cv3) cv3.hidden = !s.m3; l.classList.add('out'); OB.alto = 0; taller(true); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
   }
+  // ---------- la ciudad vista en el propio mapa (mundo.js): mismos carteles, nombres y fichas, sin pantalla aparte ----------
+  const MAPA = { on: false, el: null, vieja: null, t: 0 };
+  function panel() { const v = innerWidth < 760 ? -1 : pid; if (selProv !== v || selArmy !== -1) { selProv = v; selArmy = -1; tintDirty = true; renderPanel(); } } // en el celular la ficha y el panel no entran juntos
+  function capa() { ui(); const q = MAPA.el = document.createElement('div'); q.id = 'mcity'; q.hidden = true;
+    q.innerHTML = '<div class="cvk"></div><div class="cvtip" hidden></div><div class="cvf" hidden></div><div class="cvn" role="status" hidden></div><div class="cvw" hidden></div><div class="cvr" hidden></div><button data-c="o" hidden></button>'; const m = document.getElementById('map'); m.after(q);
+    const st = el.querySelector('style'); st.textContent = st.textContent.replace(/#cview (?=\.cv[qkfnt])/g, ':is(#cview,#mcity) ') + '#mcity{position:absolute;inset:0;pointer-events:none;overflow:hidden}#mcity[hidden]{display:none}#mcity .cvf{pointer-events:auto;right:84px;top:150px;max-height:calc(100% - 470px);min-height:200px}#mcity .cvn{top:96px}@media (max-width:760px){#mcity .cvf{right:64px;left:12px;width:auto;top:172px;bottom:auto;min-height:0;max-height:60%}#mcity .cvn{top:170px}}';
+    q.addEventListener('click', e => { const o = e.target.closest('.cvf [data-act]'); if (o) { if (!o.disabled) orden(o); return; } const c = e.target.closest('.cvq'); if (c) { SND.play('select'); panel(); ficha(OB.ficha === c.dataset.q ? null : c.dataset.q); } });
+    q.addEventListener('wheel', e => { if (e.target.closest('.cvf')) return; e.preventDefault(); const r = m.getBoundingClientRect(); globalThis.zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0016)); }, { passive: false }); q.querySelector('.cvf').addEventListener('pointerdown', () => { OB.press = true; }); }
+  function enMapa(s, x, y, z) { // cada cuadro: la ciudad que se está mirando y la cámara del mapa medida desde su centro
+    if (api.on) return; if (!s) { if (MAPA.on) { MAPA.on = false; OB.ficha = null; for (const e of OB.car.values()) e.remove(); OB.car.clear(); MAPA.el.hidden = true; el = MAPA.vieja; S = null; hover = null; } return; }
+    if (!MAPA.on) { if (!MAPA.el) capa(); MAPA.on = true; MAPA.vieja = el; el = MAPA.el; el.hidden = false; S = null; }
+    if (S !== s) { const otra = pid !== s.pid || !S; S = s; pid = s.pid; hover = null; OB.puestos = null; if (otra) { for (const e of OB.car.values()) e.remove(); OB.car.clear(); Object.assign(OB, { ficha: null, nuevo: {}, lv: null, html: {}, barra: false, alto: 0 }); } MAPA.t = 0; }
+    cam.x = x; cam.y = y; cam.z = z; const t = performance.now(); if (t - MAPA.t > 500) { T += Math.min(1, (t - MAPA.t) / 1000); MAPA.t = t; taller(); } ubicar();
+  }
+  function enMapaToca(mx, my) { // un toque en el mapa: abre la ficha del edificio, o dice qué casa es
+    if (!MAPA.on || !S) return false; const it = pickAt(mx, my), k = it && it.m && llave(it.m), p = k && mia(), q = el.querySelector('.cvtip');
+    if (p && (p.b[k] > 0 || (p.dmg && p.dmg[k]))) { q.hidden = true; panel(); ficha(k); return true; } if (OB.ficha) ficha(null); tip(mx, my); clearTimeout(MAPA.tq); MAPA.tq = setTimeout(() => { q.hidden = true; }, 2200); return false;
+  }
+  function enMapaSobre(mx, my) { if (!MAPA.on || !S) return false; tip(mx, my); clearTimeout(MAPA.tq); return !!hover; }
+  const enMapaFuera = () => { if (MAPA.on) { hover = null; el.querySelector('.cvtip').hidden = true; } };
   let busy = false;
   async function refresh() { // si se termina una obra o cambia de dueño, la ciudad se rehace sin cerrar la vista
     const p = state && P(pid); if (!p || !playing || !isCity(p)) return close(); head(p); if (busy || !S || keyOf(p) === S.key) return; busy = true; const tk = token; try { const s = await build(p, tk); if (s && tk === token) { const v = S; S = s; hover = null; OB.puestos = null; if (v && v.m3) CIUDAD3.soltar(v); if (cv3) cv3.hidden = !s.m3; dirtySize = true; bound(); taller(true); } } catch (e) { console.error(e); } busy = false;
   }
   function close() { token++; api.on = false; cancelAnimationFrame(raf); if (S && S.m3) { CIUDAD3.soltar(S); if (cv3) cv3.width = cv3.height = 1; } S = null; hover = null; busy = false; OB.ficha = null; htHide(); for (const e of OB.car.values()) e.remove(); OB.car.clear(); if (el) { el.hidden = true; cv.width = cv.height = 1; } needFrame = true; }
-  Object.assign(api, { escena, campo, clave: p => keyOf(p), hay: p => !!ES3[ESTILO(p)] && !isReef(p.id) }); return api;
+  Object.assign(api, { enMapa, enMapaToca, enMapaSobre, enMapaFuera, escena, campo, clave: p => keyOf(p), hay: p => !!ES3[ESTILO(p)] && !isReef(p.id) }); return api;
 })();

@@ -61,14 +61,15 @@ window.MUNDO = (() => {
   function tope(x, y) { const b = zMax(); let m = b; if (activo()) for (const s of E.values()) m = Math.max(m, b * Math.pow(CERCA / b, (s.campo ? suave(1, 0.9, lejos(s, x, y)) : suave(1, 0.6, lejos(s, x, y))))); return m; } // hasta dónde se puede acercar en ese lugar
   function cuadro() { // una vez por cuadro, antes de dibujar el mapa
     const t = performance.now() / 1000, dt = Math.min(0.05, Math.max(0, t - antes)), real = (t - antes) * 1000; antes = t; T += dt; visto = [];
-    if (cuadro.mundo !== WSEED) { cuadro.mundo = WSEED; limpia(); } if (!activo()) return; if (window.CIUDAD3 && CIUDAD3.perdido) { CIUDAD3.perdido = false; E.clear(); }
-    if (vuelo) vuelta(dt); busca(); if (cam.z <= ENTRA) return;
+    if (cuadro.mundo !== WSEED) { cuadro.mundo = WSEED; limpia(); } if (!activo()) { carteles(); return; } if (window.CIUDAD3 && CIUDAD3.perdido) { CIUDAD3.perdido = false; E.clear(); }
+    if (noche !== aNoche) { noche += Math.max(-dt * 1.2, Math.min(dt * 1.2, aNoche - noche)); needFrame = true; }
+    if (vuelo) vuelta(dt); busca(); if (cam.z <= ENTRA) { carteles(); return; }
     const [mx, my] = centro(); for (const s of E.values()) if (Math.abs(wdx(s.sitio.x - mx)) < s.SX + viewW / cam.z / 2 && Math.abs(s.sitio.y - my) < s.SY + viewH / cam.z / 2) { s.uso = T; visto.push(s); CIUDAD3.paso(s, dt, T); }
     visto.sort((a, b) => (b.campo ? 1 : 0) - (a.campo ? 1 : 0) || lejos(b, ...centro()) - lejos(a, ...centro()));
     TODOS.length = 0; for (const s of [...visto].reverse()) tropas(s, Math.min(0.5, real / 1000));
     for (const s of visto) { const M = new Map(); for (const [f, q, x, y, S] of TODOS) { let v = q; if (S !== s) { const [a, b] = local(s, x, y); if (Math.abs(a) > s.SX * s.K || Math.abs(b) > s.SY * s.K / CY) continue; v = [q[0], q[1], q[2], a, b]; } let L = M.get(f); if (!L) M.set(f, L = []); L.push(v); } s.tropas = [...M]; }
     if (R.size > 60) for (const [i, r] of R) if (T - r.vez > 20) R.delete(i);
-    if (visto.length && real < 400) { len = len * 0.94 + real * 0.06; if (len > 55 && esc > 0.5) { esc *= 0.8; len = 25; } }
+    if (visto.length && real < 400) { len = len * 0.94 + real * 0.06; if (len > 55 && esc > 0.5) { esc *= 0.8; len = 25; } } carteles();
   }
   // ---------- tropas a escala real: cada unidad del juego son 20 soldados, formados en bloques o en columna si marchan ----------
   const TODOS = [], HOMBRES = 20, TOPE = viewW < 700 ? 500 : 1000, FIG = { lan: 'lancero', arq: 'arquero', gua: 'guardia', cab: 'caballero' }, FILA = { gua: 0, lan: 1, arq: 2, cab: 3 }, R = new Map();
@@ -143,6 +144,7 @@ window.MUNDO = (() => {
   function clic(sx, sy) { // devuelve true si el toque ya quedó atendido
     if (selGroup.length) { eleg = null; return false; } const h = cual(sx, sy), a = state.armies.find(q => q.id === selArmy && q.f === state.player); if (eleg && (!a || eleg.id !== a.id)) eleg = null;
     if (h) { if (eleg && a === h.a && eleg.t === h.t) { eleg = null; return false; } const nueva = !eleg; eleg = { id: h.a.id, t: h.t }; selArmy = h.a.id; pendingWar = null; if (nueva) toast(_t('Toca un lugar dentro del círculo, o arrastra la tropa, para moverla sola.'), 'me'); renderPanel(); needFrame = true; return true; }
+    if (!eleg && !a && !toca(sx, sy) && window.CIUDAD && CIUDAD.enMapaToca && CIUDAD.enMapaToca(sx, sy)) return true;
     if (!eleg || toca(sx, sy)) return false; const [x, y] = toWorld(sx, sy), [cx, cy] = dpos(a); if (Math.hypot(wdx(x - cx), (y - cy) / CY) > radio(a)) return false; manda(a, eleg.t, x, y); return true;
   }
   const agarra = (sx, sy) => { const h = cual(sx, sy); mano = h ? { ...h, sx, sy, va: false } : null; return !!mano; };
@@ -156,19 +158,24 @@ window.MUNDO = (() => {
     if (m && m.q) { pol(m.q.b); c.fillStyle = m.q.ok ? 'rgba(110,200,90,.38)' : 'rgba(214,60,40,.38)'; c.fill(); c.lineWidth = 3 * px; c.strokeStyle = m.q.ok ? '#c9f5a8' : '#ff9a86'; c.stroke(); if (v) { c.beginPath(); c.moveTo(...aMapa(r, v.a, v.b, x)); c.lineTo(...aMapa(r, m.q.b.a, m.q.b.b, x)); c.setLineDash([7 * px, 6 * px]); c.stroke(); } }
     c.restore();
   }
+  let noche = 0, aNoche = 0; // 0 de día, 1 de noche
+  function carteles() { // de cerca, los edificios de la ciudad que se mira muestran su nivel y su ficha
+    const [x, y] = centro(), s = cam.z > (innerWidth < 700 ? 8 : 10) && [...visto].reverse().find(q => !q.campo && fuerza(q) > 0.9 && lejos(q, x, y) < 0.85); if (window.CIUDAD && CIUDAD.enMapa) CIUDAD.enMapa(s || null, s ? wdx(x - s.sitio.x) : 0, s ? y - s.sitio.y : 0, cam.z);
+    const b = document.getElementById('znoche'); if (b) { const v = visto.length > 0; if (b.hidden === v) b.hidden = !v; } }
+  function sobre(sx, sy) { if (!window.CIUDAD || !CIUDAD.enMapaSobre) return false; if (cual(sx, sy) || toca(sx, sy)) { CIUDAD.enMapaFuera(); return false; } return CIUDAD.enMapaSobre(sx, sy); }
   const guarda = {};
   function fondo() { // encima del suelo pintado: las ciudades vivas, con el borde fundido
     if (!visto.length) return; const lim = viewW < 700 ? 1.6e6 : 4e6, D = Math.min(DPR, Math.sqrt(lim / (viewW * viewH))) * (LIGHT ? 0.5 : esc), w = Math.round(viewW * D), h = Math.round(viewH * D), [x, y] = centro();
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; const q = visto.filter(tapa).pop(), L = q ? visto.slice(visto.indexOf(q)) : visto;
     if (LIGHT) { // sin placa de video: la ciudad se redibuja pocas veces por segundo, para que el resto del juego responda
-      const k = [cam.x, cam.y, cam.z, w, h, L.length].join(), t = performance.now(); if (guarda.k === k && t - guarda.t < 600 && L.every(s => fuerza(s) === 1)) { ctx.drawImage(guarda.c, 0, 0, cv.width, cv.height); ctx.restore(); return; }
-      guarda.c = guarda.c || document.createElement('canvas'); guarda.c.width = w; guarda.c.height = h; guarda.k = k; const g = guarda.c.getContext('2d'); for (const s of L) if (CIUDAD3.dibujar(s, { x: wdx(x - s.sitio.x), y: y - s.sitio.y, z: cam.z * D, funde: 1, tropas: s.tropas }, T, 0, 0, w, h)) { g.globalAlpha = fuerza(s); g.drawImage(CIUDAD3.cv, 0, 0); } guarda.t = performance.now(); ctx.drawImage(guarda.c, 0, 0, cv.width, cv.height); ctx.restore(); return; }
-    for (const s of L) { if (!CIUDAD3.dibujar(s, { x: wdx(x - s.sitio.x), y: y - s.sitio.y, z: cam.z * D, funde: 1, tropas: s.tropas }, T, 0, 0, w, h)) continue; ctx.globalAlpha = fuerza(s); ctx.drawImage(CIUDAD3.cv, 0, 0, cv.width, cv.height); } ctx.restore();
+      const k = [cam.x, cam.y, cam.z, w, h, L.length, noche].join(), t = performance.now(); if (guarda.k === k && t - guarda.t < 600 && L.every(s => fuerza(s) === 1)) { ctx.drawImage(guarda.c, 0, 0, cv.width, cv.height); ctx.restore(); return; }
+      guarda.c = guarda.c || document.createElement('canvas'); guarda.c.width = w; guarda.c.height = h; guarda.k = k; const g = guarda.c.getContext('2d'); for (const s of L) if (CIUDAD3.dibujar(s, { x: wdx(x - s.sitio.x), y: y - s.sitio.y, z: cam.z * D, funde: 1, tropas: s.tropas }, T, noche, 0, w, h)) { g.globalAlpha = fuerza(s); g.drawImage(CIUDAD3.cv, 0, 0); } guarda.t = performance.now(); ctx.drawImage(guarda.c, 0, 0, cv.width, cv.height); ctx.restore(); return; }
+    for (const s of L) { if (!CIUDAD3.dibujar(s, { x: wdx(x - s.sitio.x), y: y - s.sitio.y, z: cam.z * D, funde: 1, tropas: s.tropas }, T, noche, 0, w, h)) continue; ctx.globalAlpha = fuerza(s); ctx.drawImage(CIUDAD3.cv, 0, 0, cv.width, cv.height); } ctx.restore();
   }
   // lo pintado que ya no va donde está la ciudad viva: se recorta su lugar
   function sin(f) { const L = visto.filter(s => fuerza(s) > 0.5); if (!L.length) return f(); ctx.save(); for (const s of L) { ctx.beginPath(); ctx.rect(cam.x - 50, cam.y - 50, viewW / cam.z + 100, viewH / cam.z + 100); const x = cam.x + wdx(s.sitio.x - cam.x); if (s.campo) ctx.rect(x - TX / 2, s.sitio.y - TY / 2, TX, TY); else { ctx.moveTo(x + s.SX * 0.9, s.sitio.y); ctx.ellipse(x, s.sitio.y, s.SX * 0.9, s.SY * 0.9, 0, 0, Math.PI * 2, true); } ctx.clip('evenodd'); } try { return f(); } finally { ctx.restore(); } }
   return {
-    get mano() { return mano; }, clic, agarra, lleva, suelta, marcas, manda, cual, radio,
+    get mano() { return mano; }, sobre, carteles, get noche() { return noche; }, noches() { aNoche = aNoche ? 0 : 1; needFrame = true; return aNoche; }, clic, agarra, lleva, suelta, marcas, manda, cual, radio,
     cuadro, fondo, sin, limpia, get E() { return E; }, get visto() { return visto; },
     vive: p => { const s = visto.find(s => s.pid === p.id) || (p.city || p.capital ? null : visto.find(s => s.campo && lejos(s, p.x, p.y) < 0.86)); return s ? fuerza(s) : 0; }, // cuánto reemplaza a la ciudad pintada
     llena: cubierto, vivo: () => visto.length > 0 || !!vuelo,

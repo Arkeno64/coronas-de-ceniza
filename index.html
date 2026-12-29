@@ -1094,7 +1094,7 @@ a.ylogo:hover{color:#fff}
     <button data-tab="cronica" title="Crónica" aria-label="Crónica"><svg class="ic"><use href="#i-scroll"/></svg></button>
     <button data-tab="ayuda" title="Cómo jugar" aria-label="Cómo jugar"><svg class="ic"><use href="#i-help"/></svg></button>
     <button data-tab="opciones" title="Perfil, sonido y vista del mapa" aria-label="Perfil y opciones"><svg class="ic"><use href="#i-user"/></svg></button>
-    <div class="zoomgrp"><button id="zfind" title="Buscar una provincia" aria-label="Buscar una provincia"><svg class="ic"><use href="#i-find"/></svg></button><button id="zin" title="Acercar" aria-label="Acercar">+</button><button id="zout" title="Alejar" aria-label="Alejar">−</button><button id="zval" title="Ver el valor de las provincias (V)" aria-label="Ver el valor de las provincias">★</button><button id="zfit" title="Ver todo" aria-label="Ver todo el mapa"><svg class="ic"><use href="#i-target"/></svg></button></div>
+    <div class="zoomgrp"><button id="zfind" title="Buscar una provincia" aria-label="Buscar una provincia"><svg class="ic"><use href="#i-find"/></svg></button><button id="zin" title="Acercar" aria-label="Acercar">+</button><button id="zout" title="Alejar" aria-label="Alejar">−</button><button id="zval" title="Ver el valor de las provincias (V)" aria-label="Ver el valor de las provincias">★</button><button id="znoche" title="Ver de noche" aria-label="Ver de noche" hidden>☾</button><button id="zfit" title="Ver todo" aria-label="Ver todo el mapa"><svg class="ic"><use href="#i-target"/></svg></button></div>
   </nav>
   <aside id="drawer" class="frame" hidden><div class="dhead"><h3 id="drawerTitle"></h3><button id="drawerClose" aria-label="Cerrar"><svg class="ic"><use href="#i-close"/></svg></button></div><div id="drawerBody"></div></aside>
   <div class="bottom">
@@ -2203,7 +2203,7 @@ function sceneHtml(p) {
   const sh = f !== 'neutral' && typeof MENUIMG !== 'undefined' && MENUIMG['sh-' + (F[f].pid || f)];
   const emb = f === 'neutral' ? '' : sh ? `<img class="scemb" src="${sh}" alt="" title="${esc(F[f].name)}" draggable="false">` : `<span class="shield scemb" title="${esc(F[f].name)}" style="background:${rgb(f)}">${embSvg(f)}</span>`;
   const see = isCity(p); // la ciudad se abre de cerca tocando su cuadro (ciudad.js)
-  return `<div class="portrait scene"${see ? ` data-cview="${p.id}" role="button" tabindex="0" title="${_t('Ver la ciudad de cerca')}"` : ''} style="--fc:${rgb(f)}">${bg}${res}${emb}${see ? `<span class="scsee">${_t('Ver ciudad')}</span>` : ''}<span class="plabel">${f === 'neutral' ? _t('Neutral') : esc(F[f].name.split(' ').pop())}</span></div>`;
+  return `<div class="portrait scene"${''} style="--fc:${rgb(f)}">${bg}${res}${emb}<span class="plabel">${f === 'neutral' ? _t('Neutral') : esc(F[f].name.split(' ').pop())}</span></div>`;
 }
 // súper obras: solo en la capital propia con al menos 4 provincias tuyas alrededor; supercuartel y superastillero se excluyen
 const capRing = p => GEO.adj[p.id].filter(n => n < NL && P(n).owner === p.owner).length;
@@ -10455,6 +10455,7 @@ document.getElementById('zin').addEventListener('click', () => { if (GLOBE.on) g
 document.getElementById('zout').addEventListener('click', () => { if (WRAP && cam.z <= zMin * 1.0001) globeOn(); else zoomAt(viewW / 2, viewH / 2, 1 / 1.5); });
 { const sm = document.getElementById('selMin'); if (sm) sm.addEventListener('click', () => { const on = document.body.classList.toggle('selmin'); sm.textContent = on ? _t('▴ Desplegar') : _t('▾ Plegar'); SND.play('click'); }); }
 document.getElementById('zfit').addEventListener('click', () => { if (WRAP) { if (GLOBE.on) globeOff(); else globeOn(); return; } cam.z = zMin; centerOn(W / 2, H / 2); });
+{ const zn = document.getElementById('znoche'); if (zn) zn.addEventListener('click', () => { if (!window.MUNDO) return; SND.play('click'); const n = MUNDO.noches(), t = n ? _t('Ver de día') : _t('Ver de noche'); zn.textContent = n ? '☀' : '☾'; zn.title = t; zn.setAttribute('aria-label', t); }); }
 { const zv = document.getElementById('zval'); if (zv) { zv.classList.toggle('on', valView()); zv.addEventListener('click', () => setMapStyle(valView() ? 'clasico' : 'valor')); } }
 
 function armyAtScreen(sx, sy) {
@@ -10484,6 +10485,7 @@ function traitAt(sx, sy) {
 let hoverProv = -1;
 function hover(sx, sy) {
   if (GLOBE.on) { tip.hidden = true; cv.style.cursor = globePick(sx, sy) ? 'grab' : ''; return; }
+  if (window.MUNDO && MUNDO.sobre && MUNDO.sobre(sx, sy)) { tip.hidden = true; tipProv = -1; cv.style.cursor = 'pointer'; return; }
   const a = armyAtScreen(sx, sy); let text = '';
   { const [x, y] = toWorld(sx, sy), id = placeAt(x, y); hoverProv = a ? -1 : id; if (tipWait && tipWait.id !== hoverProv) { clearTimeout(tipWait.t); tipWait = null; } }
   const mineSel = state.armies.find(x => x.id === selArmy && x.f === state.player);
@@ -11156,11 +11158,9 @@ function setSpeed(s) { if (spTurns()) { toast(_t('Partida por turnos: el reloj a
 // vista de cerca de la ciudad: ciudad.js se baja recién la primera vez que se abre
 let CVLOAD = null;
 const EMUNDO = !/[?&]sinfusion/.test(location.search);
-function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v14'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
+function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v15'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
 function openCity(id) { cargaCiudad().then(() => { const p = P(id); if (window.MUNDO && p && MUNDO.puede(p) && isCity(p)) { MUNDO.vuela(p); } else CIUDAD.open(id); }, () => {}); } // con la ciudad viva en el mapa, la cámara baja hasta ella
-document.addEventListener('click', e => { const q = e.target.closest && e.target.closest('[data-cview]'); if (q) openCity(+q.dataset.cview); });
-const cityBtn = p => isCity(p) ? `<button class="gbtn small vciu" data-cview="${p.id}" title="${_t('Ver la ciudad de cerca')}">${ico('castle')}<span>${_t('Ver ciudad')}</span></button>` : ''; // en pantallas chicas, donde no entra el cuadro
-document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.scene[data-cview]')) { e.preventDefault(); openCity(+e.target.dataset.cview); } });
+const cityBtn = () => ''; // «Ver ciudad» ya no existe: la ciudad se ve en el mapa, acercándose (Emiliano 2026-12-28)
 function renderPanel() { if (!state) return; renderSel(); renderDrawer(); tutPulse(); }
 
 // panel inferior: retrato + datos + tarjeta de órdenes
@@ -13736,7 +13736,7 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
-<script src="mundo.js?v4" async></script>
+<script src="mundo.js?v5" async></script>
 <script src="ejercitos.js?v4" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>

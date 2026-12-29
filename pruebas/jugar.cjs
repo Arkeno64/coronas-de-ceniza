@@ -129,9 +129,9 @@ async function jugar(nav, nombre, url) {
     },
     'ver la ciudad de cerca': async () => {
       await p.evaluate(() => { selArmy = -1; selProv = state.provs.find(q => q.capital && q.owner === state.player).id; renderPanel(); });
-      await p.locator('[data-cview]:visible').first().click();
-      // la ciudad vive en el mapa: la cámara baja hasta ella (mundo.js)
-      await p.waitForFunction(() => MUNDO.visto.length && MUNDO.vive(MUNDO.visto[0].p) === 1 && cam.z > 2.8, null, { timeout: 45000 }).catch(() => { throw new Error('la ciudad viva no apareció en el mapa'); });
+      // la ciudad vive en el mapa: alcanza con acercarse (mundo.js)
+      await p.evaluate(() => { const c = P(selProv); cam.z = 11; centerOn(c.x, c.y); needFrame = true; });
+      await p.waitForFunction(() => MUNDO.visto.length && MUNDO.vive(MUNDO.visto[0].p) === 1 && document.querySelectorAll('#mcity .cvq').length > 0, null, { timeout: 45000 }).catch(() => { throw new Error('la ciudad viva no apareció en el mapa'); });
       await foto('3c-ciudad');
       const r = await p.evaluate(() => ({ piezas: MUNDO.visto[0].nf / 6, gente: MUNDO.visto[0].gente.length, tope: MUNDO.tope(MUNDO.visto[0].sitio.x, MUNDO.visto[0].sitio.y) }));
       exigir(r.piezas > 40 && r.gente > 15 && r.tope > 40, 'la ciudad de cerca quedó vacía: ' + JSON.stringify(r));
