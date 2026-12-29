@@ -1,10 +1,10 @@
 # Ejército en 3D con el mismo cuerpo, la misma ropa y la misma luz que los vecinos de «Ver ciudad» (vecinos.py):
 # lancero, arquero, guardia y caballero, parados y marchando, en ocho rumbos.
-# uso: python tropas.py <salida.png> <reino> marcha|quieto     (con VER=3 sale una prueba de cerca)
+# uso: python tropas.py <salida.png> <reino> marcha|quieto|pelea     (con VER=3 sale una prueba de cerca)
 import sys, os; sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
 import vecinos as W; from vecinos import *
 import bichos as B
-PPMT = 72; CELT = (168, 212); PIET = (.5, .22); CELC = (240, 284); PIEC = (.5, .27)      # celda del que va a pie y del montado
+PPMT = 72; CELT = (168, 212); PIET = (.5, .22); CELC = (240, 284); PIEC = (.5, .27); CELP = (300, 264); CELQ = (320, 300); PIEP = (.5, .36)      # celda del que va a pie, del montado y de los que pelean
 acero = lambda: mt('acero', '#b4b8c0', rug=.32, metal=.85, bump=.08); bronce = lambda: mt('bronce', '#c09a50', rug=.35, metal=.85); asta = lambda: mt('asta', '#6b4c30', bump=.6)
 class Soldado(Traje):
     def vestir(t):      # la ropa de siempre, más botas cerradas, guantes y cuello de malla
@@ -75,6 +75,31 @@ def tropa(re):
         arquero={**base_, 'a': '#5c6338', 'camisa': '#cbbb98', 'chaleco': '#6b4029', 'abierto': 0, 'orla': o, 'saya': .34, 'gorro': 'capucha', 'gc': az, 'lleva': ['arco', 'carcaj'], 'brazos': TIRO, 'mus': .5},
         guardia={**base_, 'saya': .46, 'gorro': 'casco', 'capa': capa, 'lcapa': 1.0, 'lleva': ['capa', 'coraza', 'alabarda', 'penacho'], 'brazos': {**LARGA, 'lup': (.2, -.05, -1), 'lfore': (.02, -.4, -1)}, 'mus': .85, 'ancho': 1.05 * g.get('ancho', 1)},
         caballero={**base_, 'monta': 1, 'pelaje': 'corcel', 'saya': .22, 'gorro': 'yelmo', 'capa': az, 'lcapa': .62, 'lleva': ['capa', 'coraza', 'pica', 'adarga', 'penacho'], 'brazos': JINETE, 'mus': .8})
+def gira(M, n, c, eje, gr, corre=0):      # gira lo agregado a la malla desde el vértice n
+    a = math.radians(gr); C, S_ = math.cos(a), math.sin(a)
+    for i in range(n, len(M.v)):
+        x, y, z = (M.v[i][j] - c[j] for j in range(3)); z += corre
+        if eje == 'x': y, z = y * C - z * S_, y * S_ + z * C
+        else: x, z = x * C + z * S_, -x * S_ + z * C
+        M.v[i] = (x + c[0], y + c[1], z + c[2])
+def bajada(f):      # el arma se inclina hacia adelante en la mano (d['cae'], en grados)
+    def g(t):
+        n = len(t.M.v); f(t)
+        if t.d.get('cae'): gira(t.M, n, tuple(t.J['r-hand']), 'x', t.d['cae'], t.d.get('corre', 0) * t.k)
+    return g
+Soldado.l_pica = bajada(Soldado.l_pica); Soldado.l_alabarda = bajada(Soldado.l_alabarda)
+ZANCO = dict(rthigh=(-.08, .42, -1), rshin=(-.04, .5, -1), lthigh=(.08, -.55, -1), lshin=(.02, .12, -1)); TUMBA = dict(rthigh=(-.30, -.10, -1), rshin=(-.02, .30, -1), lthigh=(.22, -.45, -1), lshin=(.10, .60, -1))
+def pelea(k, d, f):      # 0 toma impulso, 1 golpea, 2 caído
+    if f == 2:
+        if k == 'caballero': H = montado(None, d, None); gira(H, 0, (0, 0, 0), 'y', 88)
+        else: H = Soldado({**d, 'piernas_p': TUMBA, 'brazos': dict(rup=(-.8, .1, -.7), rfore=(-.7, .1, -.5), lup=(.7, .1, -.2), lfore=(.5, .1, .7)), 'inclina': 0}, None).M; gira(H, 0, (0, 0, 0), 'x', 88)
+        A = np.array([tuple(v) for v in H.v]); z = np.percentile(A[:, 2], 4); m = (np.percentile(A[:, :2], 3, 0) + np.percentile(A[:, :2], 97, 0)) / 2; H.v = [(v[0] - m[0], v[1] - m[1], max(.01 + .02 * (i % 7) / 7, v[2] - z)) for i, v in enumerate(H.v)]; return H
+    if k == 'caballero': return montado(None, {**d, 'cae': (62, 84)[f], 'corre': (-.35, .05)[f], 'brazos': {**JINETE, 'rup': ((-.35, .35, -1), (-.3, -.6, -1))[f], 'rfore': (-.05, -1, (.05, .12)[f])}}, None)
+    e = {**d, 'piernas_p': ZANCO, 'inclina': (2, 13)[f]}
+    if k == 'arquero': e['brazos'] = dict(lup=(.10, -1, -.06), lfore=(.02, -1, .02), rup=((-.55, -.75, -.05), (-.75, .45, -.02))[f], rfore=((.35, -1, .05), (.75, -.65, .06))[f])
+    elif k == 'lancero': e.update(cae=(74, 84)[f], corre=(-.45, -.10)[f], brazos=dict(rup=((-.25, .55, -1), (-.2, -.8, -.7))[f], rfore=(-.02, -1, (-.05, .05)[f]), lup=(.25, -.55, -1), lfore=(-.20, -1, .05)))
+    else: e.update(cae=(-28, 72)[f], corre=(-.1, -.25)[f], brazos=dict(rup=((-.55, -.35, .35), (-.2, -.8, -.6))[f], rfore=((-.1, -.35, 1), (.05, -1, -.1))[f], lup=((.1, -.7, .1), (.2, -.7, -.7))[f], lfore=((-.55, -.4, .8), (-.35, -1, -.05))[f]))
+    return Soldado(e, None).M
 B.BASE['corcel'] = 'caballo'; B.PELO['corcel'] = ('#4a2c1c', '#17100b'); A0 = B.carga
 B.carga = lambda s, k: None if k == 'corcel' else A0(s, k)
 def malla(d, f):
@@ -82,15 +107,16 @@ def malla(d, f):
     return Soldado(d, f).M
 if __name__ == '__main__':
     sal, re, que = sys.argv[1:4]; s = escena(32); luz(s, 5.6, (1, .83, .62), (.56, .66, .86), .75); s.view_settings.exposure = .5; s.render.film_transparent = True; s.render.image_settings.file_format = 'PNG'; s.render.image_settings.color_mode = 'RGBA'
-    ver = int(os.environ.get('VER', 0)); T = tropa(re); so = os.environ.get('SOLO'); ks = so.split(',') if so else list(T); nf = 10 if que == 'marcha' else 1; cu = [i / nf for i in range(nf)] if que == 'marcha' else [None]
+    ver = int(os.environ.get('VER', 0)); T = tropa(re); so = os.environ.get('SOLO'); ks = so.split(',') if so else list(T); nf = 10 if que == 'marcha' else 1; cu = [i / nf for i in range(nf)] if que == 'marcha' else [0, 1, 2] if que == 'pelea' else [None]
     if ver: cu = cu[2:3] if que == 'marcha' else cu
     for grupo, cel, pie in ((['lancero', 'arquero', 'guardia'], CELT, PIET), (['caballero'], CELC, PIEC)):
         ks_ = [k for k in grupo if k in ks]
         if not ks_: continue
+        if que == 'pelea': cel = CELP if grupo[0] != 'caballero' else CELQ; pie = PIEP
         for o in [o for o in s.objects if o.type == 'MESH']: bpy.data.objects.remove(o)
         ppm = PPMT * (ver or 1); C = tuple(q * (ver or 1) for q in cel); rum = (7, 1, 3, 5) if ver else range(8); cols = 4 if ver else 8; W_, H_ = C[0] * len(cu) * (cols if ver else 2), C[1] * len(ks_) * (1 if ver else 4); cw, ch = C[0] / ppm, C[1] / ppm
         for t, k in enumerate(ks_):
             for i, f in enumerate(cu):
-                me = malla(T[k], f).fin(k)
-                for j, d in enumerate(rum): r, x = (t, j) if ver else (t * 4 + j // 2, j % 2 * len(cu) + i); poner(s, me, S((x + pie[0]) * cw - W_ / ppm / 2, (H_ / ppm / 2 - (r + 1 - pie[1]) * ch) / SE), giro(d))
+                me = (pelea(k, T[k], f) if que == 'pelea' else malla(T[k], f)).fin(k)
+                for j, d in enumerate(rum): r, x = (t, i * cols + j) if ver else (t * 4 + j // 2, j % 2 * len(cu) + i); poner(s, me, S((x + pie[0]) * cw - W_ / ppm / 2, (H_ / ppm / 2 - (r + 1 - pie[1]) * ch) / SE), giro(d))
         camara(s, 0, 0, max(W_, H_) / ppm, W_, H_); s.render.filepath = sal.replace('.png', '-monta.png') if grupo[0] == 'caballero' else sal; bpy.ops.render.render(write_still=True)
