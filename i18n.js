@@ -3,6 +3,9 @@
 // _t busca el texto en I18N_DICT y devuelve la traducción del idioma elegido; si no la encuentra, deja el español.
 // Para traducir un texto nuevo: envolverlo en _t(...) y agregar aquí una línea "español": ["English", "Português"].
 window.I18N_DICT = {
+"Mapa de lejos": ["Map from afar", "Mapa de longe"],
+"Usar el mapa ilustrado al alejarte": ["Use the illustrated map when zoomed out", "Usar o mapa ilustrado ao se afastar"],
+"Sin marcar, se ve la misma tierra viva en todos los niveles de zoom.": ["Unchecked, the same living land shows at every zoom level.", "Desmarcado, a mesma terra viva aparece em todos os níveis de zoom."],
 "Ver batalla": ["See battle", "Ver batalha"],
 "Acerca el mapa al campo de batalla. Ahí puedes mover cada tropa.": ["Zooms the map in on the battlefield. There you can move each troop.", "Aproxima o mapa do campo de batalha. Lá você pode mover cada tropa."],
 "Por detrás +50 %": ["From behind +50%", "Por trás +50 %"],

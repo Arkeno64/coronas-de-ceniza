@@ -6592,15 +6592,20 @@ function optsHtml(menu) {
   <p class="hint">${_t('La épica cambia según el momento y en guerra suena más intensa. La ambiental es música clásica para jugar tranquilo.')}${SND.track ? `${_t(" Sonando ahora: <b>")}${esc(SND.track)}</b>.` : ''}</p>
   <p class="hint">${_t('Música épica de')} <a href="https://www.scottbuckley.com.au" target="_blank" rel="noopener">Scott Buckley</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>): Into The Wilds, Song Of The Forge, Fate and Fortune, Memories Of Stone, The Summoning, Juggernaut, Path Through The Mountains. ${_t('Música ambiental: Absolution, de Scott Buckley (CC BY 4.0); Tchaikovsky, Brahms, Grieg y Beethoven, grabaciones de Musopen de dominio público.')}</p>
   <label class="optrow chk"><input type="checkbox" data-snd="mute" ${c.mute ? 'checked' : ''}${_t("><span>Silenciar todo</span></label>\n  <h4>Vista del mapa</h4>\n  <div class=\"segbtn\"><button class=\"ghost small")}${!polView() ? ' on' : ''}${_t("\" data-act=\"mapstyle\" data-k=\"clasico\">Clásica</button><button class=\"ghost small")}${polView() ? ' on' : ''}${_t("\" data-act=\"mapstyle\" data-k=\"politico\">Política</button><button class=\"ghost small")}${valView() ? ' on' : ''}${_t("\" data-act=\"mapstyle\" data-k=\"valor\">Valor</button></div>\n  <p class=\"hint\">La vista política pinta cada reino con su color y apaga el terreno en grises. También con la tecla <b>V</b>.</p>\n  <h4>Partidas de un jugador</h4>\n  <label class=\"optrow chk\"><input type=\"checkbox\" data-live ")}${liveCfgOn() ? 'checked' : ''}${_t("><span>El reino sigue sin ti</span></label>\n  <p class=\"hint\">Al volver, el mundo avanzó un día por cada hora que no jugaste (hasta 3 días). ")}${playing && liveEligible() ? _t('Cambiarlo afecta a esta partida y a las nuevas.') : _t('Es la opción por defecto de las partidas nuevas.')}</p>
+  <h4>${_t('Mapa de lejos')}</h4>
+  <label class="optrow chk"><input type="checkbox" data-ilus ${LEJOS_ILU() ? 'checked' : ''}><span>${_t('Usar el mapa ilustrado al alejarte')}</span></label>
+  <p class="hint">${_t('Sin marcar, se ve la misma tierra viva en todos los niveles de zoom.')}</p>
   ${ANIM_DEV ? `<h4>${_t('Tropas')}</h4><label class="optrow chk"><input type="checkbox" data-mov ${animOn ? 'checked' : ''}><span>${_t('Tropas animadas al acercar el mapa')}</span></label>` : ''}
   ${menu && !playing ? '' : `${_t("<h4>Esta partida</h4>\n  <p class=\"hint\">Niebla de guerra: <b>")}${o.fog ? _t('sí') : 'no'}${_t("</b> · Mapa oculto: <b>")}${o.hidden ? _t('sí') : 'no'}</b>${o.mode && o.mode !== 'single' ? `${_t(" · Modo: <b>")}${esc(MODE_N[o.mode] || o.mode)}</b>` : ''}</p>`}`;
 }
+const LEJOS_ILU = () => { try { return localStorage.getItem('valdmora-lejos') === '0'; } catch (e) { return false; } }; // el jugador prefiere el mapa ilustrado al alejarse
 // "El reino sigue sin ti": activado por defecto; el jugador puede apagarlo (Configuración o Nueva partida)
 const LIVE_OFF = 'vm_live_off';
 function liveEligible() { const o = state && state.opt; return !!(o && !state.over && !NET && o.sp !== 'turns' && (!o.mode || o.mode === 'single') && !o.esc && !o.reto); }
 function liveCfgOn() { if (playing && liveEligible()) return !!state.opt.live; try { return localStorage.getItem(LIVE_OFF) !== '1'; } catch (e) { return true; } }
 document.addEventListener('change', e => {
-  const t = e.target; if (!t || !t.matches || !t.matches('input[data-live]')) return;
+  const t = e.target; if (t && t.matches && t.matches('input[data-ilus]')) { try { localStorage.setItem('valdmora-lejos', t.checked ? '0' : '1'); } catch (e) { } if (window.MUNDO) MUNDO.lejos(!t.checked); BASE.dirty = true; needFrame = true; return; }
+  if (!t || !t.matches || !t.matches('input[data-live]')) return;
   try { if (t.checked) localStorage.removeItem(LIVE_OFF); else localStorage.setItem(LIVE_OFF, '1'); } catch (er) { }
   if (playing && liveEligible()) { state.opt.live = t.checked; if (window.METR) METR.ev('clk', { id: 'live_' + (t.checked ? 'on' : 'off') }); try { save(); } catch (er) { } }
   toast(t.checked ? _t('El reino seguirá avanzando mientras no estés.') : _t('Listo: el mundo te espera en pausa cuando no estés.'), 'me');
@@ -7213,7 +7218,7 @@ function realmWalls(c, edges, k) {
       for (let gy = Math.floor(y0 / 256); gy <= Math.floor(y1 / 256); gy++) for (let gx = Math.floor(x0 / 256); gx <= Math.floor(x1 / 256); gx++) for (const o of TGRID.c.get(gx + ',' + gy) || []) {
         const t = o.te; if (!t || seen.has(o.i) || t.lod > tl || t.x < x0 || t.x > x1 || t.y < y0 || t.y > y1) continue;
         let near = false; for (let i = 0; i < e.pts.length && !near; i++) { const [px, py] = e.pts[i], dy = t.y - py; near = Math.abs(t.x - px) < t.w * 0.5 + 4 && dy > -3 && dy < t.h + 2; }
-        if (!near) continue; seen.add(o.i); items.push({ y: t.y, f: () => drawTerr(c, t, aqW) }); } } }
+        if (!near || window.MUNDO && MUNDO.conFotos()) continue; seen.add(o.i); items.push({ y: t.y, f: () => drawTerr(c, t, aqW) }); } } }
   if (!items.length) return false;
   items.sort((a, b) => a.y - b.y);
   const keep = czWT; c.save(); c.lineCap = 'butt'; c.lineJoin = 'miter'; for (const it of items) it.f(); c.restore(); czWT = keep;
@@ -7228,7 +7233,7 @@ function drawBorders(k, vx0, vy0, vx1, vy1) {
   if (ILU) { c.setLineDash([0.01, 3.6 / Math.sqrt(k)]); c.lineWidth = Math.max(0.8, 1.6 / Math.sqrt(k)); c.strokeStyle = 'rgba(246,238,220,0.85)'; for (const e of inner) c.stroke(e.path); c.setLineDash([]); }
   else { c.setLineDash([3.2 / Math.sqrt(k), 2.6 / Math.sqrt(k)]); c.lineWidth = Math.max(0.5, 1.15 / Math.sqrt(k)); c.strokeStyle = 'rgba(58,40,22,0.55)'; for (const e of inner) c.stroke(e.path); c.setLineDash([]); }
   // murallas por provincia (Emiliano 2026-12-09: «por provincia, como antes»): solo en los bordes de provincias amuralladas, con el muro de las ciudades
-  if (FRONT_WALLS && k >= FW_MINK) realmWalls(c, wallE, k);
+  if (FRONT_WALLS && k >= FW_MINK && !(k > 2 && window.MUNDO && MUNDO.conFotos())) realmWalls(c, wallE, k);
   if (ILU) { c.setLineDash([0.01, 5 / Math.sqrt(k)]); c.lineWidth = Math.max(1.4, 3.4 / Math.sqrt(k)); c.strokeStyle = 'rgba(32,20,10,0.9)'; for (const e of realm) c.stroke(e.path); c.setLineDash([]); }
   else { c.lineWidth = Math.max(0.9, 3.2 / Math.sqrt(k)); c.strokeStyle = 'rgba(244,234,208,0.5)'; for (const e of realm) c.stroke(e.path);
   c.lineWidth = Math.max(0.6, 1.9 / Math.sqrt(k)); c.strokeStyle = 'rgba(46,30,16,0.9)'; for (const e of realm) c.stroke(e.path); }
@@ -9412,6 +9417,7 @@ function paintBase(x0, y0, s, k, W2, H2, lw, lod, isc, pol) {
     if (NEWART && !pol) drawRoads(k, vx0, vy0, vx1, vy1);
     if (k >= TERR_K()) terrLayer(k, vx0, vy0, vx1, vy1, lod, k > 2.2 ? 2 : 1, isc, lw);
     if (pol) ctx.restore();
+    if (window.MUNDO && MUNDO.lamina) MUNDO.lamina(ctx, x0, y0, x0 + W2 / s, y0 + H2 / s); // de lejos, las fotos de la tierra viva
     if (NEWART && !pol && BORD.length) drawBorders(k, vx0, vy0, vx1, vy1);
   }
 }
@@ -11418,7 +11424,7 @@ function setSpeed(s) { if (spTurns()) { toast(_t('Partida por turnos: el reloj a
 // vista de cerca de la ciudad: ciudad.js se baja recién la primera vez que se abre
 let CVLOAD = null;
 const EMUNDO = !/[?&]sinfusion/.test(location.search);
-function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v22'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
+function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v23'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
 function openCity(id) { cargaCiudad().then(() => { const p = P(id); if (window.MUNDO && p && MUNDO.puede(p) && isCity(p)) { MUNDO.vuela(p); } else CIUDAD.open(id); }, () => {}); } // con la ciudad viva en el mapa, la cámara baja hasta ella
 const cityBtn = () => ''; // «Ver ciudad» ya no existe: la ciudad se ve en el mapa, acercándose (Emiliano 2026-12-28)
 function renderPanel() { if (!state) return; renderSel(); renderDrawer(); tutPulse(); }
@@ -14055,7 +14061,7 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
-<script src="mundo.js?v16" async></script>
+<script src="mundo.js?v17" async></script>
 <script src="ejercitos.js?v10" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>
