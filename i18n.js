@@ -3,6 +3,8 @@
 // _t busca el texto en I18N_DICT y devuelve la traducción del idioma elegido; si no la encuentra, deja el español.
 // Para traducir un texto nuevo: envolverlo en _t(...) y agregar aquí una línea "español": ["English", "Português"].
 window.I18N_DICT = {
+"Ver batalla": ["See battle", "Ver batalha"],
+"Acerca el mapa al campo de batalla. Ahí puedes mover cada tropa.": ["Zooms the map in on the battlefield. There you can move each troop.", "Aproxima o mapa do campo de batalha. Lá você pode mover cada tropa."],
 "Por detrás +50 %": ["From behind +50%", "Por trás +50 %"],
 "De costado +25 %": ["Flanked +25%", "Pelo flanco +25 %"],
 "Toca una tropa enemiga para atacarla, o un lugar para ir. De costado pega 25 % más; por detrás, 50 %.": ["Tap an enemy troop to attack it, or a place to go there. From the side it hits 25% harder; from behind, 50%.", "Toque em uma tropa inimiga para atacá-la, ou em um lugar para ir. Pelo flanco bate 25 % mais; por trás, 50 %."],
