@@ -11441,7 +11441,7 @@ function setSpeed(s) { if (spTurns()) { toast(_t('Partida por turnos: el reloj a
 // vista de cerca de la ciudad: ciudad.js se baja recién la primera vez que se abre
 let CVLOAD = null;
 const EMUNDO = !/[?&]sinfusion/.test(location.search);
-function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v28'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
+function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v29'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
 function openCity(id) { cargaCiudad().then(() => { const p = P(id); if (window.MUNDO && p && MUNDO.puede(p) && isCity(p)) { MUNDO.vuela(p); } else CIUDAD.open(id); }, () => {}); } // con la ciudad viva en el mapa, la cámara baja hasta ella
 const cityBtn = () => ''; // «Ver ciudad» ya no existe: la ciudad se ve en el mapa, acercándose (Emiliano 2026-12-28)
 function renderPanel() { if (!state) return; renderSel(); renderDrawer(); tutPulse(); }

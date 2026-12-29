@@ -3,7 +3,7 @@
 // tamaño (img/ciudad/*.webp, los mismos dibujos agrandados) con gente, animales, humo, banderas y sombras. Se carga recién al abrirla.
 // Coordenadas: unidades del mapa desde el centro de la ciudad; «suelo» = (x, y) sin aplastar, en pantalla y * CY.
 window.CIUDAD = (() => {
-  const TAU = Math.PI * 2, VER = 'v1', VER3 = 'v26', CAP = 0.7; // CAP: el palacio se ve algo más chico que en el mapa, así no tapa los edificios; en el lugar que deja van más casas
+  const TAU = Math.PI * 2, VER = 'v1', VER3 = 'v27', CAP = 0.7; // CAP: el palacio se ve algo más chico que en el mapa, así no tapa los edificios; en el lugar que deja van más casas
   let el, cv, ctx, S = null, cam = { x: 0, y: 0, z: 10 }, raf = 0, last = 0, T = 0, night = 0, nightTo = 0, hover = null, pid = -1, checkT = 0, intro = 0, token = 0, dirtySize = true;
   const api = { on: false, open, close, get S() { return S; }, frame, cam };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
@@ -135,7 +135,7 @@ window.CIUDAD = (() => {
   }
   const ESTILO = p => { const f = AF(artOwner(p)); return ES3[f] ? f : PRESTA[f] || f; }, PRESTA = { neutral: 'myrr', troll: 'khardun', gigante: 'khardun', gnomo: 'durnhal', hada: 'eldwen', centauro: 'varn', triton: 'saltmar' }; // prestado hasta que tengan su propio arte
   // las ciudades libres usan el arte de Myrr, que es el más parecido a su dibujo del mapa
-  const ES3 = { saltmar: 1, aldric: 1, eldwen: 1, khardun: 1, durnhal: 1, thalyr: 1, umbral: 1, varn: 1, myrr: 1, hada: 1, troll: 1, gnomo: 1, gigante: 1, triton: 1 }; // reinos con el arte ya dibujado
+  const ES3 = { saltmar: 1, aldric: 1, eldwen: 1, khardun: 1, durnhal: 1, thalyr: 1, umbral: 1, varn: 1, myrr: 1, hada: 1, troll: 1, gnomo: 1, gigante: 1, triton: 1, centauro: 1 }; // reinos con el arte ya dibujado
 
   async function build(p, tk) {
     const fac = ESTILO(p), reef = isReef(p.id), sty = [];
