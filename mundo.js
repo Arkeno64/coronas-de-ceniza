@@ -18,12 +18,25 @@ window.MUNDO = (() => {
   function cuadro1(i, j) { // un cuadro del mapa: qué provincias toca
     const n = Math.round(W / TX); i = ((i % n) + n) % n; const id = 't' + i + ',' + j; let q = CUAD.get(id); if (!q) { q = { id, tile: 1, x: (i + 0.5) * TX, y: (j + 0.5) * TY, L: [] }; const c = new Map(); for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const o = prov(q.x + a * TX * 0.24, q.y + b * TY * 0.24); if (o) c.set(o, (c.get(o) || 0) + 1); } q.L = [...c].sort((a, b) => b[1] - a[1]); if (!q.L.length) { q.mar = true; q.L = [[{ id: -1, terrain: 'costa', owner: 'neutral' }, 1]]; } CUAD.set(id, q); } return q;
   }
+  // el bioma del mundo entero en una lámina chica (un punto cada 10 unidades): nieve, ceniza, seco y verde. Va borroneada, para que una provincia se funda con la otra
+  const BP = 10; let BD = null, bFirma = '';
+  function seco(p) { const s = SEEDS[p.id] || [], t = s[3], sur = Math.max(0, Math.min(1, (p.y / H - 0.7) / 0.12)); return p.trait === 'arido' ? 1 : p.trait === 'pantano' ? 0 : t === 'costa' ? 0.38 + 0.2 * sur : t === 'llanura' ? 0.12 + 0.62 * sur : t === 'colina' ? 0.24 + 0.4 * sur : 0; }
+  const verde = p => { const t = (SEEDS[p.id] || [])[3]; return p.trait === 'pantano' ? 0.95 : t === 'bosque' ? 1 : t === 'montana' ? 0.05 : t === 'colina' ? 0.36 : t === 'costa' ? 0.5 : p.trait === 'fertil' ? 0.66 : 0.52; };
+  function biomas() {
+    if (!window.CIUDAD3 || !CIUDAD3.listo) return; const f = state.provs.map(p => Math.round((p.snow || 0) * 8) + '' + Math.round((p.ash || 0) * 8) + p.terrain[0]).join(''); if (f === bFirma && !biomas.mal) return; if (bFirma && !biomas.mal && T - biomas.t < 3) return; biomas.t = T; biomas.mal = false; bFirma = f;
+    const w = Math.round(W / BP), h = Math.round(H / BP), A = new Float32Array(w * h * 5), G = biomas.g && biomas.g.m === WSEED ? biomas.g : (biomas.g = { m: WSEED, p: Int16Array.from({ length: w * h }, (_, i) => { const q = prov((i % w + 0.5) * BP, ((i / w | 0) + 0.5) * BP); return q ? q.id : -1; }) }), V = state.provs.map(p => [p.terrain === 'nieve' ? Math.max(0.35, p.snow || 0) : p.snow || 0, p.terrain === 'ceniza' ? Math.max(0.35, p.ash || 0) : p.ash || 0, seco(p), verde(p)]);
+    for (let i = 0; i < w * h; i++) { const v = V[G.p[i]]; if (v) { for (let c = 0; c < 4; c++) A[i * 5 + c] = v[c]; A[i * 5 + 4] = 1; } }
+    let a = A, b = new Float32Array(a.length); for (let n = 0; n < 6; n++) { const v = n % 2, r = n < 4 ? 2 : 4; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 5; c++) { let s = 0; for (let k = -r; k <= r; k++) s += v ? a[(Math.min(h - 1, Math.max(0, y + k)) * w + x) * 5 + c] : a[(y * w + (x + k + w) % w) * 5 + c]; b[(y * w + x) * 5 + c] = s / (2 * r + 1); } [a, b] = [b, a]; }
+    BD = { w, h, d: new Uint8Array(w * h * 4) }; for (let i = 0; i < w * h; i++) { const k = a[i * 5 + 4]; for (let c = 0; c < 4; c++) BD.d[i * 4 + c] = k > 0.001 ? Math.round(255 * Math.min(1, a[i * 5 + c] / k)) : c === 3 ? 128 : 0; }
+    CIUDAD3.bioma(BD.d, w, h, W, H); needFrame = true;
+  }
+  const bEn = (x, y) => { if (!BD) return null; const i = (Math.min(BD.h - 1, Math.max(0, y / BP | 0)) * BD.w + (wmod(x) / BP | 0) % BD.w) * 4; return [BD.d[i] / 255, BD.d[i + 1] / 255, BD.d[i + 2] / 255, BD.d[i + 3] / 255]; };
   const clima = q => { let s = 0, c = 0, n = 0; for (const [p, k] of q.L) { s += (p.snow || (p.terrain === 'nieve' ? 1 : 0)) * k; c += Math.max(p.ash || 0, p.terrain === 'ceniza' ? 1 : 0) * k; n += k; } return [Math.round(s / n * 4) / 4, Math.round(c / n * 4) / 4]; };
-  const claveCampo = q => q.mar ? 'mar' : ['c', ...clima(q), artOwner(q.L[0][0])].join();
+  const claveCampo = q => q.mar ? 'mar' : ['c', artOwner(q.L[0][0])].join();
   function abierto(p) {
-    const sx = TX / 2 + SOBRA, sy = TY / 2 + SOBRA, cerca = (x, y, m) => Math.abs(wdx(x - p.x)) < sx + m && Math.abs(y - p.y) < sy + m, X = x => wdx(x - p.x), Y = y => (y - p.y) / CY, pe = i => p.L.reduce((s, [o, k]) => s + (TIERRA[o.terrain] || TIERRA.colina)[i] * k, 0) / p.L.reduce((s, o) => s + o[1], 0);
+    const sx = TX / 2 + SOBRA, sy = TY / 2 + SOBRA, cerca = (x, y, m) => Math.abs(wdx(x - p.x)) < sx + m && Math.abs(y - p.y) < sy + m, X = x => wdx(x - p.x), Y = y => (y - p.y) / CY, pe = i => p.L.reduce((s, [o, k]) => s + (TIERRA[o.terrain] || TIERRA.colina)[i] * (o.trait === 'arido' ? 0.4 : o.trait === 'pantano' && i === 3 ? 2 : 1) * k, 0) / p.L.reduce((s, o) => s + o[1], 0);
     const casas = []; for (const [o] of p.L) { if (o.id < 0 || o.city || o.capital || isReef(o.id)) continue; if (!RURAL.has(o.id) && !czLeft) ruralPlan(o); for (const e of (RURAL.get(o.id) || {}).items || []) if (cerca(e.x, e.y, -4)) casas.push([X(e.x), Y(e.y), e.name]); }
-    return { x: p.x, y: p.y, sx, sy, d: 0.8, campos: p.mar ? 0 : Math.round(pe(0) * 30), corrales: p.mar ? 0 : Math.round(pe(1)), granjas: p.mar ? 0 : Math.round(pe(2) * 3), monte: pe(3), edif: casas, clima: clima(p),
+    return { x: p.x, y: p.y, sx, sy, d: 0.8, campos: p.mar ? 0 : Math.round(pe(0) * 30), corrales: p.mar ? 0 : Math.round(pe(1)), granjas: p.mar ? 0 : Math.round(pe(2) * 3), monte: pe(3), edif: casas, clima: clima(p), bioma: (x, y) => bEn(p.x + x, p.y + y * CY),
       siembra: (x, y) => { const o = prov(p.x + x, p.y + y * CY); return !!o && !isReef(o.id) && (TIERRA[o.terrain] || TIERRA.colina)[0] > 0.08 + 0.5 * mulberry32((x * 7 + y * 13) | 0)(); },
       arboles: TERR.filter(t => /oak|pine|forest/.test(t.kind) && cerca(t.x, t.y, 12)).map(t => [X(t.x), Y(t.y), t.kind === 'pine' ? 'pino' : 'frondoso']),
       cerros: TERR.filter(t => /peak|hill|volc/.test(t.kind) && cerca(t.x, t.y, 34)).map(t => [X(t.x), Y(t.y), t.w, t.kind === 'hill' ? 'bajo' : t.kind === 'volc' || (t.x * 7.31 + t.y * 3.17) % 1 < 0.45 ? 'medio' : 'alto', (t.x * 13.7 + t.y * 5.3) % 1]),
@@ -32,7 +45,7 @@ window.MUNDO = (() => {
   }
   function campo(p, sitio) { // lo que rodea a la ciudad, tal como está en el mapa: bosques y caminos
     const R = cityR(p) * CITY_SCALE, sx = R * 2.1, sy = R * 1.42, cerca = (x, y, m) => Math.abs(x - sitio.x) < sx + m && Math.abs(y - sitio.y) < sy + m;
-    return { sx, sy, d: 0.6, arboles: TERR.filter(t => /oak|pine|forest/.test(t.kind) && cerca(t.x, t.y, 12)).map(t => [t.x - sitio.x, (t.y - sitio.y) / CY, t.kind === 'pine' ? 'pino' : 'frondoso']),
+    return { sx, sy, d: 0.6, bioma: (x, y) => bEn(sitio.x + x, sitio.y + y * CY), arboles: TERR.filter(t => /oak|pine|forest/.test(t.kind) && cerca(t.x, t.y, 12)).map(t => [t.x - sitio.x, (t.y - sitio.y) / CY, t.kind === 'pine' ? 'pino' : 'frondoso']),
       caminos: buildRoads().filter(r => r.ids.includes(p.id)).map(r => { const P = r.pts.map(q => [q[0] - sitio.x, (q[1] - sitio.y) / CY]); if (r.ids[0] !== p.id) P.reverse(); const o = []; for (const q of P) if (!o.length || Math.hypot(q[0] - o[o.length - 1][0], q[1] - o[o.length - 1][1]) > 5) o.push(q); return o; }) };
   }
   async function trae(p) { // arma la escena de una ciudad sin frenar el mapa
@@ -62,9 +75,9 @@ window.MUNDO = (() => {
     if (activo()) for (const s of E.values()) m = Math.max(m, b * Math.pow(CERCA / b, (s.campo ? suave(1, 0.9, lejos(s, x, y)) : suave(1, 0.6, lejos(s, x, y))))); return m; } // hasta dónde se puede acercar en ese lugar
   function cuadro() { // una vez por cuadro, antes de dibujar el mapa
     const t = performance.now() / 1000, dt = Math.min(0.05, Math.max(0, t - antes)), real = (t - antes) * 1000; antes = t; T += dt; visto = [];
-    if (cuadro.mundo !== WSEED) { cuadro.mundo = WSEED; limpia(); } if (!activo()) { carteles(); return; } if (window.CIUDAD3 && CIUDAD3.perdido) { CIUDAD3.perdido = false; E.clear(); }
+    if (cuadro.mundo !== WSEED) { cuadro.mundo = WSEED; limpia(); } if (!activo()) { carteles(); return; } if (window.CIUDAD3 && CIUDAD3.perdido) { CIUDAD3.perdido = false; E.clear(); biomas.mal = true; }
     if (noche !== aNoche) { noche += Math.max(-dt * 1.2, Math.min(dt * 1.2, aNoche - noche)); needFrame = true; }
-    if (vuelo) vuelta(dt); busca(); if (cam.z <= ENTRA) { carteles(); return; }
+    if (vuelo) vuelta(dt); biomas(); busca(); if (cam.z <= ENTRA) { carteles(); return; }
     const [mx, my] = centro(); for (const s of E.values()) if (Math.abs(wdx(s.sitio.x - mx)) < s.SX + viewW / cam.z / 2 && Math.abs(s.sitio.y - my) < s.SY + viewH / cam.z / 2) { s.uso = T; visto.push(s); CIUDAD3.paso(s, dt, T); }
     visto.sort((a, b) => (b.campo ? 1 : 0) - (a.campo ? 1 : 0) || lejos(b, ...centro()) - lejos(a, ...centro()));
     TODOS.length = 0; for (const s of [...visto].reverse()) tropas(s, Math.min(0.5, real / 1000));
