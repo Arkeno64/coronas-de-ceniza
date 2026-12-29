@@ -1,27 +1,30 @@
 # Máquinas de asedio a escala real para el mapa vivo: catapulta (carga, tiro y vuelta), ariete techado (golpe) y torre (cerrada, abriendo, abierta).
 # uso: python asedio.py catapulta|ariete|torre|escombro <carpeta>      después: python asedio.py hoja <carpeta>  -> img/ciudad3/tropa-asedio.webp y .json (la lee hojaTropa de ciudad3.js)
 import sys, os, json, math; A_ = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [A_]
-PPM = 34; TAN = dict(catapulta=(8, (290, 250), (.5, .36)), ariete=(6, (330, 270), (.5, .40)), torre=(3, (330, 500), (.5, .24)))      # cuadros, celda y pie
+PPM = 34;      # la cámara da 54 píxeles por metro del modelo: la lámina se achica a 34
+ESC = 34 / 54; TAN = dict(catapulta=(8, (350, 330), (.5, .38)), ariete=(6, (580, 420), (.5, .32)), torre=(3, (560, 740), (.5, .17)))      # cuadros, celda y pie
 def hoja(D):
     import numpy as np; from PIL import Image
     T = []
     for k, (n, (W, H), pie) in TAN.items():
-        A = np.array(Image.open(f'{D}/{k}.png'))
+        A = Image.open(f'{D}/{k}.png'); W, H = round(W * ESC), round(H * ESC); A = np.array(A.resize((W * n, H * 8), Image.LANCZOS))
         for d in range(8):
             C = [A[d * H:(d + 1) * H, i * W:(i + 1) * W] for i in range(n)]; m = np.max([c[..., 3] for c in C], 0) > 6; ys, xs = np.where(m); assert xs.min() > 0 and xs.max() < W - 1 and ys.min() > 0 and ys.max() < H - 1, (k, d, 'se sale de la celda')
             x0, x1, y0, y1 = xs.min() - 1, xs.max() + 2, ys.min() - 1, ys.max() + 2; T.append((k, d, x1 - x0, y1 - y0, pie[0] * W - x0, (1 - pie[1]) * H - y0, [c[y0:y1, x0:x1] for c in C]))
-    P = sorted([(q[3], q[2], i, j) for i, q in enumerate(T) for j in range(len(q[6]))], reverse=True); W = 3072; x = y = h = 0; pos = {}
+    P = sorted([(q[3], q[2], i, j) for i, q in enumerate(T) for j in range(len(q[6]))], reverse=True); W = 2560; x = y = h = 0; pos = {}
     for b, a, i, j in P:
         if x + a > W: x = 0; y += h + 2; h = 0
         pos[i, j] = (int(x), int(y)); x += a + 2; h = max(h, b)
     H = int(y + h); S_ = np.zeros((H, W, 4), 'u1'); J = {}
     for i, (k, d, a, b, ax, ay, C) in enumerate(T):
-        J.setdefault(k, dict(ppm=PPM, v=[None] * 8))['v'][d] = dict(w=int(a), h=int(b), ax=round(float(ax), 1), ay=round(float(ay), 1), f=[list(pos[i, j]) for j in range(len(C))])
+        J.setdefault(k, dict(ppm=34, v=[None] * 8))['v'][d] = dict(w=int(a), h=int(b), ax=round(float(ax), 1), ay=round(float(ay), 1), f=[list(pos[i, j]) for j in range(len(C))])
         for j, c in enumerate(C): u, v = pos[i, j]; S_[v:v + b, u:u + a] = c
     S_[S_[..., 3] < 6] = 0; O = A_ + '/../../img/ciudad3/tropa-asedio'; Image.fromarray(S_).save(O + '.webp', quality=82, method=5, alpha_quality=85); json.dump(dict(w=W, h=H, p=J), open(O + '.json', 'w'), separators=(',', ':')); print(W, H, os.path.getsize(O + '.webp') // 1024, 'KB')
 if __name__ == '__main__' and sys.argv[1] == 'hoja': hoja(sys.argv[2]); sys.exit()
 import random, bichos as B; from bichos import *
-ma = mt('mad_a', '#6b4a2c', bump=.9, esc=16, variar=.3); mo = mt('mad_b', '#4a3220', bump=.9, esc=18, variar=.3); hi = mt('hierro_a', '#3c3d42', rug=.45, bump=.3); so = tela('#a8946a', fibra=50); cu = mt('cuero_a', '#7d5a3a', rug=.75, bump=.7, esc=9, variar=.45); pi = mt('bala', '#7f7a70', bump=1, esc=10)
+
+def mats():
+    global ma, mo, hi, so, cu, pi; ma = mt('mad_a', '#6b4a2c', bump=.9, esc=16, variar=.3); mo = mt('mad_b', '#4a3220', bump=.9, esc=18, variar=.3); hi = mt('hierro_a', '#3c3d42', rug=.45, bump=.3); so = tela('#a8946a', fibra=50); cu = mt('cuero_a', '#7d5a3a', rug=.75, bump=.7, esc=9, variar=.45); pi = mt('bala', '#7f7a70', bump=1, esc=10)
 def rueda(M, x, y, r, g=.16):      # rueda maciza con llanta y cubo; eje en X
     n = 20
     for q in (-1, 1): M.pol([(x + q * g / 2, y, r)] + [(x + q * g / 2, y + r * math.cos(2 * math.pi * i / n), r + r * math.sin(2 * math.pi * i / n)) for i in range(n)], [((0, 1 + i, 1 + (i + 1) % n) if q > 0 else (0, 1 + (i + 1) % n, 1 + i)) for i in range(n)], ma)
@@ -85,7 +88,7 @@ def torre(i):      # cuatro pisos que se angostan, cueros mojados al frente y a 
     for q in (-1, 1): M.palo(o + V3((q * k * .9, 0, 0)) + d * L, (q * w(H), -w(H), H), .035, .035, so, 6)
     M.palo((0, w(H), H), (0, w(H), H + 1.9), .06, .04, mo, 7); return s
 if __name__ == '__main__':
-    k, D = sys.argv[1:3]; n, cel, pie = TAN[k]; s = escena(32); luz(s, 5.6, (1, .83, .62), (.56, .66, .86), .75); s.view_settings.exposure = .5; s.render.film_transparent = True; s.render.image_settings.file_format = 'PNG'; s.render.image_settings.color_mode = 'RGBA'
+    k, D = sys.argv[1:3]; n, cel, pie = TAN[k]; s = escena(int(os.environ.get("MU", 20))); mats(); luz(s, 5.6, (1, .83, .62), (.56, .66, .86), .75); s.view_settings.exposure = .5; s.render.film_transparent = True; s.render.image_settings.file_format = 'PNG'; s.render.image_settings.color_mode = 'RGBA'
     W_, H_ = cel[0] * n, cel[1] * 8; cw, ch = cel[0] / PPM, cel[1] / PPM
     for i in range(n):
         me = globals()[k](i).M.fin(f'{k}{i}')

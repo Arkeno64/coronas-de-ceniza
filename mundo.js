@@ -66,7 +66,7 @@ window.MUNDO = (() => {
     const ab = !!p.tile, key = ab ? claveCampo(p) : claveCiudad(p); pide = p.id; let s = null;
     try { const sigue = () => pide === p.id && !!state, C = ab && abierto(p); s = ab ? await CIUDAD.campo({ id: p.x * 31 + p.y | 0, owner: 'neutral', terrain: p.L[0][0].terrain, b: {} }, sigue, C, p.mar ? 'aldric' : artOwner(p.L[0][0])) : await CIUDAD.escena(p, sigue, campo); if (s && s !== 'no') { s.campo = ab; if (ab) { s.r.site.x = p.x; s.r.site.y = p.y; } } } catch (e) { console.error(e); mal(); }
     if (pide === p.id) pide = null; if (!s) return; if (s === 'no') { falla = true; return; }
-    const v = E.get(p.id); s.key = key; s.pid = p.id; s.sitio = { x: s.r.site.x, y: s.r.site.y }; s.nace = v ? v.nace : T; s.uso = T; if (v) CIUDAD3.soltar(v); E.set(p.id, s); needFrame = true; { const viendo = new Set([s, ...visto].map(q => q.A)), van = CIUDAD3.podar(viendo); if (van.length) for (const [i, q] of E) if (van.includes(q.A)) { CIUDAD3.soltar(q); E.delete(i); } }
+    const v = E.get(p.id); s.key = key; s.pid = p.id; s.sitio = { x: s.r.site.x, y: s.r.site.y }; s.nace = v ? v.nace : T; s.uso = T; if (v) { if (!s.campo && s.poblar && v.alarma) CIUDAD3.hereda(s, v); CIUDAD3.soltar(v); } E.set(p.id, s); needFrame = true; { const viendo = new Set([s, ...visto].map(q => q.A)), van = CIUDAD3.podar(viendo); if (van.length) for (const [i, q] of E) if (van.includes(q.A)) { CIUDAD3.soltar(q); E.delete(i); } }
     while (E.size > MAX) { const q = [...E.values()].filter(o => o !== s).sort((a, b) => a.uso - b.uso)[0]; CIUDAD3.soltar(q); E.delete(q.pid); }
   }
   function busca() { // la ciudad más cercana al centro de la pantalla, y las de al lado
@@ -75,6 +75,13 @@ window.MUNDO = (() => {
     const L = state.provs.filter(p => Math.abs(wdx(p.x - x)) < an + 25 && Math.abs(p.y - y) < al + 20 && conviene(p)).sort(cerca).slice(0, 3);
     if (cam.z > CAMPO * 0.8 && (LIGHT !== 'soft' || window.CAMPOYA)) { const T = []; for (let i = Math.floor((x - an - SOBRA) / TX); i <= Math.floor((x + an + SOBRA) / TX); i++) for (let j = Math.max(0, Math.floor((y - al - SOBRA) / TY)); j <= Math.min(H / TY - 1, Math.floor((y + al + SOBRA) / TY)); j++) { const q = cuadro1(i, j); if (q.mar || q.L.some(o => known(o[0].id))) T.push(q); } L.push(...T.sort(cerca).slice(0, MAX - 1 - L.length)); }
     const p = L.find(q => { const s = E.get(q.id); if (s) s.uso = T; return !s || s.key !== (q.tile ? claveCampo(q) : claveCiudad(q)); }); if (p) trae(p);
+  }
+  // lo que se ve de un asedio en la ciudad: ciudad3.js esconde a la gente, prende los incendios y mueve las máquinas
+  function sitiada(s) {
+    if (T - (s.tsit || -9) < 0.4) { if (s.sit) s.sit.corre = state.speed > 0; return; } s.tsit = T; const p = P(s.pid), antes = s.sit; s.sit = null; if (!p || !canSee(p.id)) return;
+    const L = wallMen(p), X = state.armies.filter(a => (a.at === p.id ? !a.path.length : p.breach && a.at === null && a.to === p.id && a.prog > 0.8) && hostile(a.f, p.owner) && LANDU.some(t => a.u[t] >= 0.5)), pelea = X.length && (p.siege || X.some(a => a.at === null) || p.battle && state.time - p.battle < 2); if (!L.length && !pelea) return;
+    const Q = L.length ? L : X, j = Q.reduce((a, b) => count(b.u) > count(a.u) ? b : a), as = L.some(a => isAssault(a, p, L)), d = wallMax(p) ? Math.min(1, (p.wallDmg || 0) / wallMax(p)) : 1; let dir = antes ? antes.dir : -Math.PI / 2; if (L.length) { const [a, b] = local(s, ...dpos(j)); dir = Math.atan2(b, a); }
+    s.sit = { f: j.f, dir, as, b: !L.length, d, eng: engSum(Q), n: L.length ? as ? 1 + Math.round(d * 5) : 0 : p.siege ? 6 : 4, corre: state.speed > 0, tapado: (a, b) => { for (const r of R.values()) if (r.s === s.pid && T - r.vez < 2) for (const q of r.bl) if (enBloque(q, a, b, 3)) return true; return false; } };
   }
   function limpia() { for (const s of E.values()) CIUDAD3.soltar(s); E.clear(); R.clear(); CUAD.clear(); pide = null; visto = []; }
   // vuelo de cámara hasta una ciudad; cualquier gesto del jugador lo corta
@@ -92,7 +99,7 @@ window.MUNDO = (() => {
     if (cuadro.mundo !== WSEED) { cuadro.mundo = WSEED; limpia(); } if (!activo()) { carteles(); return; } if (window.CIUDAD3 && CIUDAD3.perdido) { CIUDAD3.perdido = false; E.clear(); biomas.mal = true; if (CIUDAD3.caidas > 1) { falla = true; limpia(); needFrame = true; return; } } // si la placa se cae dos veces, en ese aparato queda el mapa pintado
     if (noche !== aNoche) { noche += Math.max(-dt * 1.2, Math.min(dt * 1.2, aNoche - noche)); needFrame = true; }
     if (vuelo) vuelta(dt); biomas(); busca(); if (cam.z <= ENTRA) { carteles(); return; }
-    const [mx, my] = centro(); for (const s of E.values()) if (Math.abs(wdx(s.sitio.x - mx)) < s.SX + viewW / cam.z / 2 && Math.abs(s.sitio.y - my) < s.SY + viewH / cam.z / 2) { s.uso = T; visto.push(s); CIUDAD3.paso(s, dt, T); }
+    const [mx, my] = centro(); for (const s of E.values()) if (Math.abs(wdx(s.sitio.x - mx)) < s.SX + viewW / cam.z / 2 && Math.abs(s.sitio.y - my) < s.SY + viewH / cam.z / 2) { s.uso = T; visto.push(s); if (!s.campo) sitiada(s); CIUDAD3.paso(s, dt, T); }
     visto.sort((a, b) => (b.campo ? 1 : 0) - (a.campo ? 1 : 0) || lejos(b, ...centro()) - lejos(a, ...centro()));
     TODOS.length = 0; sendas = 0; for (const s of [...visto].reverse()) tropas(s, Math.min(0.5, real / 1000));
     for (const s of visto) { const M = new Map(); for (const [f, q, x, y, S] of TODOS) { let v = q; if (S !== s) { const [a, b] = local(s, x, y); if (Math.abs(a) > s.SX * s.K || Math.abs(b) > s.SY * s.K / CY) continue; v = [q[0], q[1], q[2], a, b]; } let L = M.get(f); if (!L) M.set(f, L = []); L.push(v); } s.tropas = [...M]; }
@@ -101,7 +108,7 @@ window.MUNDO = (() => {
   }
   // ---------- tropas a escala real: cada unidad del juego son 20 soldados, formados en bloques o en columna si marchan ----------
   const TODOS = [], HOMBRES = 20, TOPE = viewW < 700 ? 500 : 1000, FIG = { lan: 'lancero', arq: 'arquero', gua: 'guardia', cab: 'caballero' }, FILA = { gua: 0, lan: 1, arq: 2, cab: 3 }, R = new Map();
-  const conTropa = a => CIUDAD3.CON_TROPA.has(a.f) && !inGar(a) && !afloat(a) && LANDU.some(t => a.u[t] >= 0.5);
+  const conTropa = a => CIUDAD3.CON_TROPA.has(a.f) && (!inGar(a) || tacOf(a)) && !afloat(a) && LANDU.some(t => a.u[t] >= 0.5);
   function bloquesDe(a) { // [{ t, n, h, cols, esp, w, l }] en metros
     const u = LANDU.filter(t => a.u[t] >= 0.5).map(t => [t, Math.ceil(a.u[t])]).sort((p, q) => FILA[p[0]] - FILA[q[0]]), tot = u.reduce((s, q) => s + q[1], 0), hx = Math.min(HOMBRES, TOPE / tot), o = [];
     for (const [t, n] of u) { const m = t === 'cab', h = Math.max(6, Math.round(n * hx * (m ? 0.5 : 1))), ex = m ? 1.7 : t === 'arq' ? 1.35 : 1.05, ey = m ? 3.3 : t === 'arq' ? 1.7 : 1.35, cols = Math.max(4, Math.ceil(Math.sqrt(h * 2.2 * ey / ex))); o.push({ t, n, h, cols, ex, ey, w: cols * ex, l: Math.ceil(h / cols) * ey }); }
@@ -114,7 +121,7 @@ window.MUNDO = (() => {
   const donde = (s, a, b) => { const x = s.sitio.x + a / s.K, y = s.sitio.y - b * CY / s.K, S = duenia(x, y); return S === s ? [s, a, b] : S ? [S, ...local(S, x, y)] : null; };
   const ajenos = (s, r) => [...R.values()].filter(q => q !== r && q.s === s.pid && !q.marcha).flatMap(q => q.bl);
   // el lugar fijo del ejército acampado, aunque su marca todavía se esté corriendo
-  const base = a => { const d = DISP.get(a.id); return d && d.tx != null && a.at !== null ? [d.tx, d.ty] : dpos(a); };
+  const base = a => { const d = DISP.get(a.id); return d && d.tx != null && (a.at !== null || cercando(a)) ? [d.tx, d.ty] : dpos(a); };
   const macizo = (s, a, b) => { const D = donde(s, a, b); return !!D && !!D[0].poblar.pisa && D[0].poblar.pisa(D[1], D[2]); }; // edificio, cerro o muralla
   const vado = (s, a, b) => { const D = donde(s, a, b); return !!D && D[0].poblar.dw(D[1], D[2]) < 0.8 && D[0].poblar.dk(D[1], D[2]) > 3; };
   const cruza = (s, a, b, x, y) => { const n = Math.ceil(Math.hypot(x - a, y - b) / 1.2); for (let i = 1; i < n; i++) { const u = a + (x - a) * i / n, v = b + (y - b) * i / n; if (macizo(s, u, v) || vado(s, u, v)) return true; } return false; };
@@ -167,8 +174,8 @@ window.MUNDO = (() => {
   }
   function forma(s, a, r) { // acampado: cada tropa en su lugar, en terreno libre y sin pisar a las demás
     const o = s.poblar, K = s.K, [x, y] = base(a), pv = MUR().some(q => q.e.a === a.at || q.e.b === a.at) ? a.at : null, pa = wdx(x - s.sitio.x) * K, pb = -(y - s.sitio.y) * K / CY, propia = a.f === s.duenio, en = Math.hypot(pa, pb) < o.Rm * 0.9; let an;
-    const [ex, ey] = EJER.estima(a), ca = pa + ex * K, cb = pb - ey * K / CY; an = en ? Math.atan2(cb, ca) : -Math.PI / 2; // arranca donde ya se veía de lejos, así no se corre al acercarse
-    const fr = propia || !en ? 1 : -1, fa = Math.cos(an) * fr, fb = Math.sin(an) * fr, L = r.bl; ordena(L);
+    const cer = cercando(a), [ex, ey] = cer ? [0, 0] : EJER.estima(a), ca = pa + ex * K, cb = pb - ey * K / CY; an = cer ? Math.atan2(-pb, -pa) : en ? Math.atan2(cb, ca) : -Math.PI / 2; // arranca donde ya se veía de lejos, así no se corre al acercarse
+    const fr = cer || propia || !en ? 1 : -1, fa = Math.cos(an) * fr, fb = Math.sin(an) * fr, L = r.bl; ordena(L);
     const otros = ajenos(s, r), fijo = a.pos && a.pos.at === a.at ? a.pos : {};
     for (const b of L) { const f = fijo[b.t]; b.pv = pv; b.ok = f ? 1 : 0; if (f) { b.a = f[0] * K + pa; b.b = -f[1] * K / CY + pb; b.fa = Math.cos(f[2]); b.fb = Math.sin(f[2]); } } let ja = 0, jb = 0; // cada tropa busca cerca de donde quedó la anterior
     for (const b of L) { if (b.ok) continue; b.fa = fa; b.fb = fb; const a0 = ca + fb * b.u + fa * b.v + ja, b0 = cb - fa * b.u + fb * b.v + jb; bus: for (const [q, G] of [[0, 14], [1, 20], [0, 60], [1, 100], [2, 140]]) for (let g = 0; g < G; g += 4) for (let i = 0, n = g ? Math.ceil(g * 0.9) + 4 : 1; i < n; i++) { const t = i / n * 6.2832; b.a = a0 + Math.cos(t) * g; b.b = b0 + Math.sin(t) * g; if (sirve(s, b, q, otros, L)) { b.ok = 1; ja += (b.a - a0) * 0.7; jb += (b.b - b0) * 0.7; break bus; } } }
@@ -179,7 +186,7 @@ window.MUNDO = (() => {
   function caen(s, a, G, n) { const L = G.filter(g => g.a === g.a && g.bl && g.bl.eng); if (!L.length) return; const f = Math.min(1, 60 / n); for (let i = 0; i < n; i++) { if (Math.random() > f) continue; const g = L[Math.random() * Math.min(L.length, L.length * 0.7) | 0], [x, y] = [s.sitio.x + g.a / s.K, s.sitio.y - g.b * CY / s.K]; CAIDOS.push([a.f, FIG[g.bl.t] || 'lancero', x, y, g.d, T]); } while (CAIDOS.length > 400) CAIDOS.shift(); }
   function tropas(s, dt) { // mueve a los soldados de esta escena y arma la lista para dibujar
     const K = s.K, o = s.poblar, sal = new Map(); s.duenio = s.campo ? null : P(s.pid).owner; s.lista = [];
-    for (const a of visArmies()) { if (!conTropa(a)) continue; const VT = tacOf(a), [x, y] = VT ? campoT(VT) : dpos(a), pa = wdx(x - s.sitio.x) * K, pb = -(y - s.sitio.y) * K / CY; if (duenia(x, y) !== s || !CIUDAD3.hojaTropa(a.f)) continue; const r0 = R.get(a.id); if (r0 && r0.vez === T && r0.s !== s.pid) continue; // si dos escenas se pisan, lo dibuja una sola
+    for (const a of [...visArmies(), ...tacMil().filter(m => canSee(m.at))]) { if (!conTropa(a)) continue; const VT = tacOf(a), [x, y] = VT ? campoT(VT) : dpos(a), pa = wdx(x - s.sitio.x) * K, pb = -(y - s.sitio.y) * K / CY; if (duenia(x, y) !== s || !CIUDAD3.hojaTropa(a.f)) continue; const r0 = R.get(a.id); if (r0 && r0.vez === T && r0.s !== s.pid) continue; // si dos escenas se pisan, lo dibuja una sola
       const V = VT, d = DISP.get(a.id) || {}, m = !!d.moving && !V, com = LANDU.map(t => Math.ceil(a.u[t] || 0)).join(), ciu = a.at !== null && !m && conviene(P(a.at)); if (!V && ciu && !r0 && !visto.some(q => q.pid === a.at)) continue; const clave = (ciu ? 'c' + Math.round(cityR(P(a.at)) / 4) : '') + '|' + com + '|' + a.at + '|' + m + '|' + a.f + '|' + (V ? 'V' : a.pos ? JSON.stringify(a.pos) : '') + (a.esp ? a.esp.join() : ''); let r = r0;
       if (!r) { r = { s: s.pid, G: null, ras: [] }; R.set(a.id, r); }
       if (r.s !== s.pid) { const cx = wdx(r.sx - s.sitio.x), cy = r.sy - s.sitio.y, k0 = r.K, pasa = (u, v) => [(cx + u / k0) * K, -(cy - v * CY / k0) * K / CY]; if (r.G) for (const g of r.G) [g.a, g.b] = pasa(g.a, g.b); r.ras = r.ras.map(q => pasa(...q)); for (const b of r.bl) { [b.a, b.b] = pasa(b.a, b.b); } r.s = s.pid; r.K = K; r.sx = s.sitio.x; r.sy = s.sitio.y; }
@@ -236,7 +243,7 @@ window.MUNDO = (() => {
     c.save(); c.beginPath(); c.ellipse(x, y, Rd, Rd * CY, 0, 0, Math.PI * 2); c.lineWidth = 5 * px; c.strokeStyle = 'rgba(20,14,8,.45)'; c.stroke(); c.lineWidth = 2.4 * px; c.strokeStyle = '#f6e3a8'; c.setLineDash([12 * px, 8 * px]); c.lineDashOffset = -now * 14 * px; c.stroke(); c.setLineDash([]);
     const v = r.bl.find(b => b.t === (m || el).t); if (v) { pol(v); c.fillStyle = 'rgba(255,236,170,.30)'; c.fill(); c.lineWidth = 3.4 * px; c.strokeStyle = '#fff3cf'; c.stroke(); }
     if (m && m.q) { pol(m.q.b); c.fillStyle = m.q.ok ? 'rgba(110,200,90,.38)' : 'rgba(214,60,40,.38)'; c.fill(); c.lineWidth = 3 * px; c.strokeStyle = m.q.ok ? '#c9f5a8' : '#ff9a86'; c.stroke(); if (v) { c.beginPath(); c.moveTo(...aMapa(r, v.a, v.b, x)); c.lineTo(...aMapa(r, m.q.b.a, m.q.b.b, x)); c.setLineDash([7 * px, 6 * px]); c.stroke(); } }
-    if (V && v && V.q[v.t]) { const q = V.q[v.t]; let p = null; if (typeof q[0] === 'string') { for (const e of state.armies) { const W = tacOf(e); if (W) for (const k in W.b) if (e.id + k === q[0]) p = enMapaT(W, W.b[k]); } } else p = enMapaT(V, q[q.length - 1]); if (p) { c.beginPath(); c.moveTo(...aMapa(r, v.a, v.b, x)); c.lineTo(x + wdx(p[0] - x), p[1]); c.setLineDash([7 * px, 6 * px]); c.lineWidth = 3 * px; c.strokeStyle = '#ffd98a'; c.stroke(); } } // adónde va
+    if (V && v && V.q[v.t]) { const q = V.q[v.t]; let p = null; if (typeof q[0] === 'string') { for (const e of tacTodos()) { const W = tacOf(e); if (W) for (const k in W.b) if (e.id + k === q[0]) p = enMapaT(W, W.b[k]); } } else p = enMapaT(V, q[q.length - 1]); if (p) { c.beginPath(); c.moveTo(...aMapa(r, v.a, v.b, x)); c.lineTo(x + wdx(p[0] - x), p[1]); c.setLineDash([7 * px, 6 * px]); c.lineWidth = 3 * px; c.strokeStyle = '#ffd98a'; c.stroke(); } } // adónde va
     c.restore();
   }
   let noche = 0, aNoche = 0; // 0 de día, 1 de noche
