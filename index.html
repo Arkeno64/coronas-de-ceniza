@@ -12568,7 +12568,7 @@ function showStart() {
   })();
   const on = (id, fn) => { const b = ov.querySelector('#' + id); if (b) b.addEventListener('click', () => { SND.play('click'); fn(); }); };
   on('mpBackBtn', () => { ov.hidden = true; renderAll(); });
-  if (saved && window.MUNDO) setTimeout(() => MUNDO.adelanta(saved.player), 2500); // las piezas de tu reino se bajan mientras estás en el menú
+  if (saved && window.MUNDO) setTimeout(() => MUNDO.adelanta(saved.player), 500); // las piezas de tu reino se bajan mientras estás en el menú
   // × de la tarjeta «Continuar»: abre la confirmación de abandonar
   ov.querySelectorAll('.mmhero .mmdrop').forEach(x => x.addEventListener('click', ev => { ev.stopPropagation(); SND.play('click'); if (inMP) confirmAbandon(state, true); else confirmAbandon(saved, false); }));
   on('admBtn', () => { const l = ov.querySelector('.mmadmlist'); if (l) l.hidden = !l.hidden; });
@@ -14109,7 +14109,7 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
-<script src="mundo.js?v25" async></script>
+<script src="mundo.js?v26" async></script>
 <script src="ejercitos.js?v12" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>
