@@ -8192,6 +8192,7 @@ function drawAmbientSea(k, now, vx0, vy0, vx1, vy1) {
     const c = seaCurve(a, b), per = 40 + (i % 5) * 9, u = ((now + i * 13.7) % per) / per, t = u < 0.5 ? u * 2 : 2 - u * 2;
     const t2 = Math.min(1, Math.max(0, t + (u < 0.5 ? 0.01 : -0.01)));
     const sp = seaPos(a, b, t), sp2 = sp && seaPos(a, b, t2), [x, y] = sp || qpt(c, t), [x2] = sp2 || qpt(c, t2); if (x < vx0 || x > vx1 || y < vy0 || y > vy1) return;
+    if (EJER_ON && window.EJER && EJER.barco) { const q = i % 3 ? 'tra' : 'nav'; if (EJER.barco(ctx, 'neutral', q, x + 10, y + 4, x2 - x, (sp2 ? sp2[1] : qpt(c, t2)[1]) - y, EJER.deLejos(k, q) * 0.9, k, now, i, true)) return; }
     const mim = window.ROADFOLK && ROADFOLK.mercante ? (window.__mercIm || (window.__mercIm = Object.assign(new Image(), { src: ROADFOLK.mercante }))) : null;
     if (mim && mim.naturalWidth) { const H = s * 1.9, W = H * mim.naturalWidth / mim.naturalHeight, bob = Math.sin(now * 1.4 + i) * s * 0.05; ctx.save(); ctx.translate(x + 10, y + 4 + bob); ctx.scale(x2 >= x ? 1 : -1, 1); ctx.drawImage(mim, -W / 2, -H * 0.85, W, H); ctx.restore(); return; }
     ship(ctx, x + 10, y + 4, s * 0.8, x2 >= x ? 1 : -1, '#efe6cf', '#8a6a3e', now, false);
@@ -9558,7 +9559,7 @@ function renderOver(k, s, lw, lod, isc, pol) {
     ctx.restore();
   }
   // ejércitos: fichas de lejos, tropas con estandarte de cerca
-  const R = 11 * Math.pow(k, 0.3) / k, now = performance.now() / 1000, form = k >= 1.6;
+  const R = 11 * Math.pow(k, 0.3) / k, now = performance.now() / 1000, form = k >= 1.6, FLOTA = EJER_ON && window.EJER && EJER.flota;
   drawEstelas(k); drawFx(k, 0);
   const sorted = ARM.slice().sort((a, b) => dpos(a)[1] - dpos(b)[1]);
   for (const a of sorted) {
@@ -9572,21 +9573,23 @@ function renderOver(k, s, lw, lod, isc, pol) {
     }
     const fighting = !!a.meet || (a.at !== null && armiesHere(a.at).some(b => hostile(a.f, b.f)));
     const wade = swims(a, x, y), nadan = RACE(a.f) === 'triton' && landN(a.u) >= 0.5 && EJER_ON && window.EJER && window.MUNDO && MUNDO.tropa && !!MUNDO.tropa(a); // de cerca nadan los soldados de verdad (mundo.js)
-    if (nadan) { if (shipN(a.u) >= 0.5) { const d = DISP.get(a.id) || {}, nx = d.anx || 0, ny = d.any || 0, q = Math.hypot(nx, ny), ss = Math.min(5, Math.max(9, 16 * Math.pow(k, 0.35) / k)); fleet(ctx, a, x + nx + (q > 1 ? nx / q : 0) * 15, y + ny + (q > 1 ? ny / q * 12 : -9), ss, d.face || 1, now, mine); } } // sus barcos de guerra, chicos y del lado de mar abierto, sin tapar la ciudad
+    if (nadan) { if (shipN(a.u) >= 0.5) { const d = DISP.get(a.id) || {}, nx = d.anx || 0, ny = d.any || 0, q = Math.hypot(nx, ny), ss = Math.min(5, Math.max(9, 16 * Math.pow(k, 0.35) / k)); const X = x + nx + (q > 1 ? nx / q : 0) * 15, Y = y + ny + (q > 1 ? ny / q * 12 : -9); if (!EJER.flota(ctx, a, X, Y, k, sel, mine, fighting, now, [d.hx || 1, d.hy || 0])) fleet(ctx, a, x + nx + (q > 1 ? nx / q : 0) * 15, y + ny + (q > 1 ? ny / q * 12 : -9), ss, d.face || 1, now, mine); } } // sus barcos de guerra, chicos y del lado de mar abierto, sin tapar la ciudad
     else if (wade || (RACE(a.f) === 'triton' && landN(a.u) >= 0.5 && afloat(a))) { // los tritones nadan con sus propias tropas, sin barcos; si llevan barcos de guerra, van detrás
-      if (form && shipN(a.u) >= 0.5) { const ss = Math.max(9, 16 * Math.pow(k, 0.35) / k); fleet(ctx, a, x, y - ss * 2.1, ss * 1.7, (DISP.get(a.id) || {}).face || 1, now, mine); }
+      if (form && shipN(a.u) >= 0.5) { const ss = Math.max(9, 16 * Math.pow(k, 0.35) / k), h = DISP.get(a.id) || {}; if (!FLOTA || !EJER.flota(ctx, a, x, y - 9, k, sel, mine, fighting, now, [h.hx || 1, h.hy || 0])) fleet(ctx, a, x, y - ss * 2.1, ss * 1.7, (DISP.get(a.id) || {}).face || 1, now, mine); }
       SWIM = wade; if (form) drawFormation(a, x, y, k, sel, mine, fighting, now); else drawChip(a, x, y, k, sel, mine, fighting, now); SWIM = false; continue;
     }
     if (!nadan && afloat(a) || (landN(a.u) < 0.5 && shipN(a.u) >= 0.5)) {
       const d = DISP.get(a.id) || {}, ss = Math.max(9, 16 * Math.pow(k, 0.35) / k);
+      if (FLOTA && EJER.flota(ctx, a, x, y, k, sel, mine, fighting, now)) continue;
       if (sel) { ctx.beginPath(); ctx.ellipse(x, y, ss * 1.4, ss * 0.6, 0, 0, 7); ctx.strokeStyle = '#f1c75b'; ctx.lineWidth = ss * 0.08; ctx.stroke(); }
       fleet(ctx, a, x, y, ss, d.face || 1, now, mine);
       countPill(a, x, y + ss * 0.55, ss * 0.5, mine); continue;
     }
     if (a.emb && a.at !== null && shipN(a.u) >= 0.5 && hasYard(a.f, P(a.at))) { // subiendo a bordo: los barcos esperan en el muelle
       const h = harborPos(P(a.at)), ss = Math.max(9, 16 * Math.pow(k, 0.35) / k), fx0 = h.x + Math.cos(h.a) * ss * 1.3, fy0 = h.y + Math.sin(h.a) * ss * 1.1;
-      fleet(ctx, a, fx0, fy0, ss * 0.85, Math.cos(h.a) >= 0 ? 1 : -1, now, mine);
-      const w = ss * 2.4, bh = Math.max(1.2, ss * 0.16), bx = x - w / 2, by = y - ss * 1.9, fr = 1 - a.emb.left / a.emb.total;
+      const viva = FLOTA && EJER.flota(ctx, a, h.x + Math.cos(h.a) * 9, h.y + Math.sin(h.a) * 8, k, sel, mine, fighting, now, [Math.cos(h.a), Math.sin(h.a)]);
+      if (!viva) fleet(ctx, a, fx0, fy0, ss * 0.85, Math.cos(h.a) >= 0 ? 1 : -1, now, mine);
+      const w = viva ? 70 / k : ss * 2.4, bh = viva ? 6 / k : Math.max(1.2, ss * 0.16), bx = x - w / 2, by = viva ? y + 26 / k : y - ss * 1.9, fr = 1 - a.emb.left / a.emb.total;
       ctx.fillStyle = 'rgba(42,29,16,0.85)'; ctx.fillRect(bx, by, w, bh); ctx.fillStyle = '#7fb4d8'; ctx.fillRect(bx, by, w * Math.max(0, Math.min(1, fr)), bh);
     }
     if (EJER_ON && window.EJER) EJER.dibujar(a, x, y, k, sel, mine, fighting, now);
@@ -9855,14 +9858,14 @@ function engMark(a, x, y, R) {
 function countPill(a, x, y, R, mine) {
   const n = String(Math.ceil(count(a.u))), c = ctx;
   c.font = `700 ${R * 0.95}px "Alegreya Sans", sans-serif`; c.textAlign = 'left'; c.textBaseline = 'middle';
-  const tw = c.measureText(n).width, ic = R * 1.05, w = ic + tw + R * 0.55, h = R * 1.08, x0 = x - w / 2, y0 = y - h / 2;
+  const tw = c.measureText(n).width, ic = R * 1.05, w = ic + tw + R * 0.55, h = R * 1.26, x0 = x - w / 2, y0 = y - R * 0.54;
   const rr = (X, Y, W_, H_, r) => { c.beginPath(); c.roundRect ? c.roundRect(X, Y, W_, H_, r) : c.rect(X, Y, W_, H_); };
   rr(x0 + R * 0.08, y0 + R * 0.12, w, h, R * 0.22); c.fillStyle = 'rgba(0,0,0,0.35)'; c.fill();
   rr(x0, y0, w, h, R * 0.22); c.fillStyle = '#f4ecd8'; c.fill(); c.lineWidth = R * 0.08; c.strokeStyle = mine ? '#d9a93a' : 'rgba(40,30,18,0.7)'; c.stroke();
   // franja con el color de la casa y el símbolo de la tropa
   c.save(); rr(x0, y0, w, h, R * 0.22); c.clip(); c.fillStyle = fcol(a.f); c.fillRect(x0, y0, ic, h); c.restore();
   unitGlyph(c, dominant(a.u), x0 + ic / 2, y, R * 0.36);
-  c.fillStyle = '#2a1d10'; c.fillText(n, x0 + ic + R * 0.25, y + R * 0.04);
+  c.fillStyle = '#2a1d10'; c.fillText(n, x0 + ic + R * 0.25, y + R * 0.02);
   { const lv = vetLvl(a); if (lv > 1) { const bx = x0 + w + R * 0.2, by = y0 + R * 0.05, br = R * 0.5; // insignia de nivel
     c.beginPath(); c.moveTo(bx, by - br); c.lineTo(bx + br * 0.9, by - br * 0.45); c.lineTo(bx + br * 0.9, by + br * 0.35); c.lineTo(bx, by + br); c.lineTo(bx - br * 0.9, by + br * 0.35); c.lineTo(bx - br * 0.9, by - br * 0.45); c.closePath();
     c.fillStyle = lv >= 7 ? '#c0392b' : lv >= 4 ? '#e3b13f' : '#b9b2a2'; c.fill(); c.lineWidth = R * 0.08; c.strokeStyle = '#2a1d10'; c.stroke();
@@ -10726,7 +10729,7 @@ function armyAtScreen(sx, sy) {
   const real = window.MUNDO && MUNDO.toca && MUNDO.toca(sx, sy); if (real) return real;
   let best = null, bd = 1e9;
   for (const a of visArmies()) {
-    const [x, y] = dpos(a), tq = est && !inGar(a) && !afloat(a) ? EJER.toque(a, k) : null, px = camRel(x) * k + (tq ? tq[2] : 0), R = tq ? tq[1] : R0, py = (y - cam.y) * k + (tq ? tq[0] : -R * (form ? 0.45 : 0.5)), d = Math.hypot(px - sx, py - sy);
+    const [x, y] = dpos(a), tq = est && !inGar(a) ? (afloat(a) || (landN(a.u) < 0.5 && shipN(a.u) >= 0.5) ? EJER.tocaFlota(a, k) : EJER.toque(a, k)) : null, px = camRel(x) * k + (tq ? tq[2] : 0), R = tq ? tq[1] : R0, py = (y - cam.y) * k + (tq ? tq[0] : -R * (form ? 0.45 : 0.5)), d = Math.hypot(px - sx, py - sy);
     const bias = a.f === state.player ? -4 : 0;
     if (d < R && d + bias < bd) { bd = d + bias; best = a; }
   }
@@ -11445,7 +11448,7 @@ function setSpeed(s) { if (spTurns()) { toast(_t('Partida por turnos: el reloj a
 // vista de cerca de la ciudad: ciudad.js se baja recién la primera vez que se abre
 let CVLOAD = null;
 const EMUNDO = !/[?&]sinfusion/.test(location.search);
-function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v34'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
+function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v35'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
 function openCity(id) { cargaCiudad().then(() => { const p = P(id); if (window.MUNDO && p && MUNDO.puede(p) && isCity(p)) { MUNDO.vuela(p); } else CIUDAD.open(id); }, () => {}); } // con la ciudad viva en el mapa, la cámara baja hasta ella
 const cityBtn = () => ''; // «Ver ciudad» ya no existe: la ciudad se ve en el mapa, acercándose (Emiliano 2026-12-28)
 function renderPanel() { if (!state) return; renderSel(); renderDrawer(); tutPulse(); }
@@ -14099,6 +14102,6 @@ window.MP = MP;
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
 <script src="mundo.js?v23" async></script>
-<script src="ejercitos.js?v11" async></script>
+<script src="ejercitos.js?v12" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>
