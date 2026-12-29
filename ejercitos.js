@@ -87,6 +87,7 @@ window.EJER = (() => {
   function real(a, R, x, y, k, sel, mine, fighting, now, d, px, e) {
     const c = ctx, col = borde(a, mine), al0 = c.globalAlpha, K = cortes(), lejos = 1 - suave(4.5, 8, cam.z); let [cx, cy] = R.c; x += (cx - x) * R.f; y += (cy - y) * R.f;
     if (sel || fighting) { c.globalAlpha = al0 * R.f; c.lineWidth = 2.4 * px; c.strokeStyle = fighting ? '#d63c28' : '#f1c75b'; for (const b of R.bl) { c.beginPath(); b.e.forEach((q, i) => i ? c.lineTo(...q) : c.moveTo(...q)); c.closePath(); c.fillStyle = fighting ? 'rgba(214,60,40,.10)' : 'rgba(241,199,91,.14)'; c.fill(); c.setLineDash([9 * px, 5 * px]); c.lineDashOffset = -now * 26 * px; c.stroke(); } c.setLineDash([]); c.globalAlpha = al0; }
+    if (mine) MUNDO.marcas(c, a, px, now);
     if (threatOf(a)) threatHalo(c, x, y, 34 * px, 18 * px, now);
     const h = (46 + 22 * lejos) * px, by = Math.min(y, ...R.bl.map(b => b.c[1])); estandarte(c, a, x, by, h, e, now, col); c.globalAlpha = al0;
     if (cam.z > 6) for (const b of R.bl) { const yb = Math.max(...b.e.map(q => q[1])); placa(c, a, b.c[0], yb + 9 * px, 14 * px, b.n, mine, cam.z > 10 ? U[b.t].n : ''); }

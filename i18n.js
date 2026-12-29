@@ -2135,6 +2135,8 @@ window.I18N_DICT = {
 "Arrastra para girar el mundo · haz clic en un lugar para acercarte": ["Drag to rotate the world · click a place to zoom in", "Arraste para girar o mundo · clique num lugar para aproximar"],
 "No hay ejércitos tuyos dentro del lazo.": ["None of your armies are inside the lasso.", "Nenhum exército seu dentro do laço."],
 " ejércitos seleccionados: haz clic en un destino para mandarlos juntos.": [" armies selected: click a destination to send them together.", " exércitos selecionados: clique num destino para enviá-los juntos."],
+"Toca un lugar dentro del círculo, o arrastra la tropa, para moverla sola.": ["Tap a spot inside the circle, or drag the troop, to move it on its own.", "Toque em um lugar dentro do círculo, ou arraste a tropa, para movê-la sozinha."],
+"Ahí no entra esa tropa": ["That troop doesn't fit there", "Essa tropa não cabe aí"],
 "Ejército seleccionado.": ["Army selected.", "Exército selecionado."],
 "Poco valiosa": ["Of little value", "Pouco valiosa"],
 "Modesta": ["Modest", "Modesta"],
