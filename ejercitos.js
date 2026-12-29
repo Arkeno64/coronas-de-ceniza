@@ -76,14 +76,18 @@ window.EJER = (() => {
   }
 
   // acampado, el ejército se para al sur de la ciudad o de la aldea, siempre en el mismo punto del terreno: el zoom no lo corre
-  function estima(a) {
+  function estima(a) { if (a.esp && a.esp[0] === a.at) return [0, 0]; // acampó en el punto que eligió el jugador
     const d = DISP.get(a.id), P0 = a.at !== null && a.at >= 0 && !(d && d.moving) ? P(a.at) : null; if (!P0) return [0, 0];
     const L = armiesAt(a.at), i = Math.max(0, L.findIndex(q => q.id === a.id)), n = L.length, ciu = P0.city || P0.capital, id = [a.at, n, i, ciu ? cityR(P0).toFixed(0) : 0].join(); if (d && d.bk === id) return d.bq;
     const [x, y] = dpos(a), s = ciu ? citySite(P0) : { x, y }, m = ciu ? cityR(P0) * CITY_SCALE * 0.66 + 9 : 5, l = (i - (n - 1) / 2) * 24, seco = (X, Y) => ![[0, 0], [8, 0], [-8, 0], [0, -5], [0, 5]].some(([u, v]) => wetAt(X + u, Y + v)); let q = [0, 0];
     bus: for (const g of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.4, -2.4, 3.14]) for (const f of [1, 1.25, 0.8]) { const X = s.x + Math.sin(g) * m * f / 0.66 + l * Math.cos(g), Y = s.y + Math.cos(g) * m * f; if (seco(X, Y)) { q = [wdx(X - x), Y - y]; break bus; } }
     if (d) { d.bk = id; d.bq = q; } return q;
   }
-  function ancla(a, k) { const [x, y] = (window.MUNDO && MUNDO.sitioDe && MUNDO.sitioDe(a)) || estima(a), d = DISP.get(a.id); if (d) { d.anx = x; d.any = y; } return [x, y]; }
+  function ancla(a, k) { const [x, y] = (window.MUNDO && MUNDO.sitioDe && MUNDO.sitioDe(a)) || estima(a), d = DISP.get(a.id); if (!d) return [x, y];
+    // el estandarte camina hasta su lugar nuevo al llegar, al salir y al mudarse; nunca salta
+    const t = performance.now() / 1000, dt = t - (d.ant || 0), X = d.x + x, Y = d.y + y, ex = d.ax == null ? 0 : wdx(X - d.ax), ey = d.ay == null ? 0 : Y - d.ay, l = Math.hypot(ex, ey); d.ant = t;
+    if (d.ax == null || dt > 1 || l > 170 || l < 0.2) { d.ax = X; d.ay = Y; } else { const p = Math.min(1, dt * (d.moving ? 5 : 1.6)); d.ax += ex * p; d.ay += ey * p; needFrame = true; }
+    d.anx = wdx(d.ax - d.x); d.any = d.ay - d.y; return [d.anx, d.any]; }
   // de cerca, sus soldados se ven a escala real en el terreno (mundo.js): acá van solo el estandarte, las placas y la marca de elegido
   function real(a, R, x, y, k, sel, mine, fighting, now, d, px, e) {
     const c = ctx, col = borde(a, mine), al0 = c.globalAlpha, K = cortes(), lejos = 1 - suave(4.5, 8, cam.z); if (R.marcha) [x, y] = R.c;

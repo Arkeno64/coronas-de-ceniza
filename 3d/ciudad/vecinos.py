@@ -3,7 +3,7 @@
 import sys, os, json, math; A_ = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [A_ + '/../menu', A_ + '/../unidades']
 import base; base.EL = 38.3; import numpy as np
 from base import *; import mh
-V3 = Vector; X_, Y_, Z_ = V3((1, 0, 0)), V3((0, 1, 0)), V3((0, 0, 1)); PPM = 54; NF = 10; CEL = (112, 132); GRANDE = ('troll', 'gigante', 'centauro'); CELG = (176, 200); PIE = (.5, .24)      # celda y dónde pisa (fracción desde abajo a la izquierda)
+V3 = Vector; X_, Y_, Z_ = V3((1, 0, 0)), V3((0, 1, 0)), V3((0, 0, 1)); PPM = 54; NF = 10; CEL = (168, 184); GRANDE = ('troll', 'gigante', 'centauro'); CELG = (240, 264); PIE = (.5, .24)      # celda y dónde pisa (fracción desde abajo a la izquierda)
 SE, CE = math.sin(math.radians(38.3)), math.cos(math.radians(38.3)); mats = {}; AMP = 22      # amplitud del paso, en grados
 def tela(c, c2=None, fibra=90, rug=.95):      # paño: trama fina, tonos parejos y desgaste
     k = 'tela' + c

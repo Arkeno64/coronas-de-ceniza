@@ -4,7 +4,7 @@
 import sys, os; sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
 import vecinos as W; from vecinos import *
 import bichos as B, monturas as Mo, razas as Rz
-PPMT = 72; CELT = (168, 212); PIET = (.5, .22); CELC = (240, 284); PIEC = (.5, .27); CELP = (300, 264); CELQ = (320, 300); PIEP = (.5, .36); PPMR = dict(gigante=46, troll=60, centauro=60)      # celda del que va a pie, del montado y de los que pelean
+PPMT = 72; CELT = (176, 244); PIET = (.5, .22); CELC = (272, 336); PIEC = (.5, .27); CELP = (320, 316); CELQ = (360, 356); PIEP = (.5, .36); PPMR = dict(gigante=46, troll=60, centauro=60); PPMC = dict(gigante=38)      # celda del que va a pie, del montado y de los que pelean
 acero = lambda: mt('acero', '#b4b8c0', rug=.32, metal=.85, bump=.08); bronce = lambda: mt('bronce', '#c09a50', rug=.35, metal=.85); asta = lambda: mt('asta', '#6b4c30', bump=.6)
 class Soldado(Traje):
     def vestir(t):      # la ropa de siempre, más botas cerradas, guantes y cuello de malla
@@ -116,7 +116,7 @@ if __name__ == '__main__':
         if not ks_: continue
         if que == 'pelea': cel = CELP if grupo[0] != 'caballero' else CELQ; pie = PIEP
         for o in [o for o in s.objects if o.type == 'MESH']: bpy.data.objects.remove(o)
-        ppm = PPMR.get(re, PPMT) * (ver or 1); C = tuple(q * (ver or 1) for q in cel); rum = (7, 1, 3, 5) if ver else range(8); cols = 4 if ver else 8; W_, H_ = C[0] * len(cu) * (cols if ver else 2), C[1] * len(ks_) * (1 if ver else 4); cw, ch = C[0] / ppm, C[1] / ppm
+        ppm = (PPMC if grupo[0] == 'caballero' else PPMR).get(re, PPMR.get(re, PPMT)) * (ver or 1); C = tuple(q * (ver or 1) for q in cel); rum = (7, 1, 3, 5) if ver else range(8); cols = 4 if ver else 8; W_, H_ = C[0] * len(cu) * (cols if ver else 2), C[1] * len(ks_) * (1 if ver else 4); cw, ch = C[0] / ppm, C[1] / ppm
         for t, k in enumerate(ks_):
             for i, f in enumerate(cu):
                 me = (pelea(k, T[k], f) if que == 'pelea' else malla(T[k], f)).fin(k)
