@@ -3,7 +3,7 @@
 // tamaño (img/ciudad/*.webp, los mismos dibujos agrandados) con gente, animales, humo, banderas y sombras. Se carga recién al abrirla.
 // Coordenadas: unidades del mapa desde el centro de la ciudad; «suelo» = (x, y) sin aplastar, en pantalla y * CY.
 window.CIUDAD = (() => {
-  const TAU = Math.PI * 2, VER = 'v1', VER3 = 'v12', CAP = 0.7; // CAP: el palacio se ve algo más chico que en el mapa, así no tapa los edificios; en el lugar que deja van más casas
+  const TAU = Math.PI * 2, VER = 'v1', VER3 = 'v13', CAP = 0.7; // CAP: el palacio se ve algo más chico que en el mapa, así no tapa los edificios; en el lugar que deja van más casas
   let el, cv, ctx, S = null, cam = { x: 0, y: 0, z: 10 }, raf = 0, last = 0, T = 0, night = 0, nightTo = 0, hover = null, pid = -1, checkT = 0, intro = 0, token = 0, dirtySize = true;
   const api = { on: false, open, close, get S() { return S; }, frame, cam };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
@@ -116,17 +116,23 @@ window.CIUDAD = (() => {
   }
   // para el mapa (mundo.js): la misma ciudad, sin abrir la vista aparte
   async function escena(p, seguir, campo) {
-    const fac = AF(artOwner(p)); if (!await motor3()) return 'no'; if (!seguir()) return null; const V = { px: 6, hi: () => null, cap: 1 }; let r = null; for (let i = 0; i < 200 && !r; i++) { r = citySprite(p, V); if (!r) await new Promise(q => setTimeout(q, 50)); if (!seguir()) return null; } if (!r) return null; r.R = cityR(p) * CITY_SCALE;
+    const fac = ESTILO(p); if (!await motor3()) return 'no'; if (!seguir()) return null; const V = { px: 6, hi: () => null, cap: 1 }; let r = null; for (let i = 0; i < 200 && !r; i++) { r = citySprite(p, V); if (!r) await new Promise(q => setTimeout(q, 50)); if (!seguir()) return null; } if (!r) return null; r.R = cityR(p) * CITY_SCALE;
     return CIUDAD3.armar(p, r, { rnd: mulberry32(p.id * 131 + 5), seguir, wet: (x, y) => wetAt(r.site.x + x, r.site.y + y * CY), arte: fac, centro: (p.id * 5 + (WSEED >>> 0) % 8) % 8, prov: campo(p, r.site) });
+  }
+  // campo abierto entre ciudades: una provincia sin plano de ciudad (mundo.js le pasa lo que hay en el mapa)
+  async function campo(p, seguir, C, due) {
+    if (!await motor3()) return 'no'; if (!seguir()) return null; const L = 1e4, r = { R: C.sx / 1.9, site: { x: C.x, y: C.y }, outline: [[L, L], [L + 1, L], [L, L + 1]], gatePts: [], items: [] };
+    return CIUDAD3.armar({ ...p, capital: false, city: false, pop: 5, breach: false }, r, { rnd: mulberry32(p.id * 977 + 3), seguir, wet: (x, y) => wetAt(C.x + x, C.y + y * CY), arte: ES3[AF(due)] ? AF(due) : 'aldric', campo: C, prov: C });
   }
   function draw3() { // el lienzo de siempre queda arriba, transparente, y recibe el mouse
     const tope = small3() ? 1.6e6 : 4e6, D = Math.min(2, devicePixelRatio || 1, Math.sqrt(tope / (el.clientWidth * el.clientHeight))) * esc3; if (dirtySize) { cv.width = cv.height = 1; dirtySize = false; bound(); }
     CIUDAD3.dibujar(S, { x: cam.x, y: cam.y, z: cam.z * D }, T, night, hover ? hover.id : 0, Math.round(el.clientWidth * D), Math.round(el.clientHeight * D));
   }
-  const ES3 = { saltmar: 1, aldric: 1, eldwen: 1, khardun: 1, durnhal: 1, thalyr: 1 }; // reinos con el arte ya dibujado
+  const ESTILO = p => { const f = AF(artOwner(p)); return f === 'neutral' ? 'myrr' : f; }; // las ciudades libres usan el arte de Myrr, que es el más parecido a su dibujo del mapa
+  const ES3 = { saltmar: 1, aldric: 1, eldwen: 1, khardun: 1, durnhal: 1, thalyr: 1, umbral: 1, varn: 1, myrr: 1 }; // reinos con el arte ya dibujado
 
   async function build(p, tk) {
-    const fac = AF(artOwner(p)), reef = isReef(p.id), sty = [];
+    const fac = ESTILO(p), reef = isReef(p.id), sty = [];
     if (ES3[fac] && !reef && !api.sin3) { try { const s = await build3(p, tk, fac); if (s || tk !== token) return s; } catch (e) { console.error(e); } if (tk !== token) return null; }
     { const race = cityRace(p), bs = czStyle(p, race, Math.random); for (const k of Object.keys(CZI)) if (k.startsWith(bs + '-') || k.startsWith(fac + '-') || (reef && k.startsWith('reef-')) || k === 'espias-' + fac) sty.push(k); sty.push('cap-' + (reef ? 'triton-reef' : fac)); for (let i = 0; i < 8; i++) sty.push(`cen-${centroFac(p)}-${i}`); }
     const hi = await artFor(sty); if (tk !== token) return null;
@@ -513,5 +519,5 @@ window.CIUDAD = (() => {
     const p = state && P(pid); if (!p || !playing || !isCity(p)) return close(); head(p); if (busy || !S || keyOf(p) === S.key) return; busy = true; const tk = token; try { const s = await build(p, tk); if (s && tk === token) { const v = S; S = s; hover = null; OB.puestos = null; if (v && v.m3) CIUDAD3.soltar(v); if (cv3) cv3.hidden = !s.m3; dirtySize = true; bound(); taller(true); } } catch (e) { console.error(e); } busy = false;
   }
   function close() { token++; api.on = false; cancelAnimationFrame(raf); if (S && S.m3) { CIUDAD3.soltar(S); if (cv3) cv3.width = cv3.height = 1; } S = null; hover = null; busy = false; OB.ficha = null; htHide(); for (const e of OB.car.values()) e.remove(); OB.car.clear(); if (el) { el.hidden = true; cv.width = cv.height = 1; } needFrame = true; }
-  Object.assign(api, { escena, clave: p => keyOf(p), hay: p => !!ES3[AF(artOwner(p))] && !isReef(p.id) }); return api;
+  Object.assign(api, { escena, campo, clave: p => keyOf(p), hay: p => !!ES3[ESTILO(p)] && !isReef(p.id) }); return api;
 })();
