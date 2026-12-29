@@ -37,6 +37,7 @@ class Traje:
             pose[sd + 'thigh'] = (sg * .03, -math.sin(th), -math.cos(th)); pose[sd + 'shin'] = (0, -math.sin(th - kn), -math.cos(th - kn))
             ar = -math.radians(26 * am) * math.sin(ph) * q; cd = .28 + .22 * max(0, math.sin(ar)); pose[sd + 'up'] = (sg * .16, -math.sin(ar), -math.cos(ar)); pose[sd + 'fore'] = (sg * .02, -math.sin(ar + cd), -math.cos(ar + cd))
         pose.update(d.get('piernas_p', {}))
+        if d.get('vuela'): b_ = .10 * math.sin(w * q + .6); pose.update(rthigh=(-.05, .28 + b_, -1), rshin=(-.02, .95, -1), lthigh=(.05, .05 - b_, -1), lshin=(.02, .70, -1))      # en el aire: piernas recogidas hacia atrás
         for k, v in d.get('brazos', {}).items(): pose[k] = v
         if 'gesto' in d: pose.update(gesto(d, d['gesto']))
         P, F, L, J = cuerpo(H, d.get('mus', .4), d.get('ancho', 1), d.get('piernas', 1), pose, bool(fem)); inc = math.radians(d.get('inclina', 3)); hp = J['pelvis'].z if 'pelvis' in J else H * .53
@@ -46,6 +47,12 @@ class Traje:
         P = [tor(p) for p in P]; J = {k: tor(p) for k, p in J.items()}; zm = min(p.z for p in P); t.k = H / 1.75; P = [p - Z_ * zm for p in P]; J = {k: p - Z_ * zm for k, p in J.items()}
         if d.get('cabeza'):      # cabeza más grande (o más chica) que la de una persona
             nk = J['neck'].copy(); cz = lambda p: nk + (p - nk) * d['cabeza']; P = [cz(p) if l == 'head' else p for p, l in zip(P, L)]; J = {k: cz(p) if 'eye' in k else p for k, p in J.items()}
+        if d.get('flaco'):      # puro hueso: brazos, piernas y panza se afinan hacia su eje
+            fl = d['flaco'] * t.k; nn = [V3() for _ in P]
+            for f in F:
+                n = (P[f[1]] - P[f[0]]).cross(P[f[2]] - P[f[0]])
+                for i in f: nn[i] += n
+            P = [p - (n.normalized() * fl * (1 if l in ('upper', 'fore', 'thigh', 'shin') else .8 if l == 'torso' and p.z < J['neck'].z - .3 * t.k else .3 if l in ('hand', 'neck') else 0) if n.length > 1e-9 else V3()) for p, n, l in zip(P, nn, L)]
         t.P, t.F, t.L, t.J, t.H = P, F, L, J, H; t.M = Malla(3); t.top = max(p.z for p in P); t.hp = hp - zm; t.asta = None
         for q in 'lr':      # manos cerradas: los dedos se recogen hacia la palma
             h, e = J[q + '-hand'], J[q + '-elbow']; u = (h - e).normalized()
@@ -108,21 +115,22 @@ class Traje:
         # calzado y piernas
         fa = d.get('falda'); lf = fa if fa else 0
         t.capa(lambda f: L[f[0]] == 'foot' or (L[f[0]] == 'shin' and P[f[0]].z < d.get('cana', .2) * k + .02 and min(P[i].z for i in f) < .5), bota, .016, .004); 
-        t.capa(lambda f: L[f[0]] in ('thigh', 'shin'), B if not fa else A, .004 if fa else lambda i: .022 + .012 * (L[i] == 'shin'), 0 if fa else .009, .8)
+        ds = d.get('desnudas'); t.capa(lambda f: L[f[0]] in ('thigh', 'shin'), PI if ds else B if not fa else A, .002 if ds else .004 if fa else lambda i: .022 + .012 * (L[i] == 'shin'), 0 if fa or ds else .009, .8)
         # camisa: mangas flojas con arrugas en el codo
-        man = d.get('manga', 1); C = tela(d.get('camisa', d['a'])); el = {s: J[s + '-elbow'] for s in 'lr'}
+        man = d.get('manga', 1); dn = d.get('desnudo'); C = PI if dn else tela(d.get('camisa', d['a'])); el = {s: J[s + '-elbow'] for s in 'lr'}
         def eb(i):
+            if dn: return .002
             if L[i] == 'torso': return .02
             s = 'l' if P[i].x > 0 else 'r'; q = min(1, (P[i] - el[s]).length / (.2 * k)); return .026 + .016 * (1 - q)
-        t.capa(lambda f: all(L[i] in ('upper', 'fore', 'torso') for i in f) and (man or not all(L[i] == 'fore' for i in f)) and all(P[i].z < nz - .012 * k or abs(P[i].x) > .1 * k for i in f), C, eb, .011, .75)
-        if man:       # puños
+        t.capa(lambda f: all(L[i] in ('upper', 'fore', 'torso') for i in f) and (man or not all(L[i] == 'fore' for i in f)) and all(P[i].z < nz - .012 * k or abs(P[i].x) > .1 * k for i in f), C, eb, 0 if dn else .011, .75)
+        if man and not dn:       # puños
             for s in 'lr':
                 h, e = J[s + '-hand'], el[s]; u = (h - e).normalized(); c = h - u * .055 * k; M.palo(c, c + u * .035 * k, .046 * k, .043 * k, tela(d.get('orla', d.get('camisa', d['a']))), 14)
-        if 'chaleco' in d: t.torso_banda(tela(d['chaleco']), .034, wz - .02, nz - .03 * k, (lambda p: not (abs(p.x) < .03 * k and p.y < 0)) if d.get('abierto', 1) else None)
+        if d.get('chaleco'): t.torso_banda(tela(d['chaleco']), .034, wz - .02, nz - .03 * k, (lambda p: not (abs(p.x) < .03 * k and p.y < 0)) if d.get('abierto', 1) else None)
         # saya o falda
-        orla = tela(d['orla']) if 'orla' in d else None; t.capa(lambda f: all(L[i] in ('torso', 'thigh') and wz - .16 * k < P[i].z < wz + .1 * k for i in f), A, .024)
+        orla = tela(d['orla']) if d.get('orla') else None; t.capa(lambda f: all(L[i] in ('torso', 'thigh') and wz - .16 * k < P[i].z < wz + .1 * k for i in f), A, .024)
         if fa: t.falda(wz + .02 * k, fa * k, A, .10, 10, .032, orla=orla, filas=18)
-        elif d.get('saya', 1): t.falda(wz + .02 * k, wz - d.get('saya', .36) * k, A, .055, 8, .022, orla=orla, filas=10)
+        elif d.get('saya', 1): t.falda(wz + .02 * k, wz - d.get('saya', .36) * k, A, .055 + .07 * (d.get('saya', .36) > .6), 8, .022, orla=orla, filas=10)
         if d.get('delantal'): D = tela(d['delantal']); zb = (fa * k + .1 * k) if fa else wz - .42 * k; t.falda(wz + .03 * k, zb, D, .10 if fa else .06, 10 if fa else 8, .03 if fa else .02, -math.pi / 2 - .75, -math.pi / 2 + .75, .014 * k, filas=14); t.torso_banda(D, .036, wz, nz - .16 * k, lambda p: p.y < 0 and abs(p.x) < .1 * k) if d.get('peto') else None
         t.tubo(wz + .035 * k, .045 * k, cu, .026)
         if d.get('bolsa', 1): c, r = t.contorno(wz, ('torso', 'thigh'), 48, .05 * k, .03); a = -math.pi / 2 + .95; t.bola((c[0] + r[36] * math.cos(a) * 1.25, c[1] + r[36] * math.sin(a) * 1.05, wz - .05 * k), (.045 * k, .035 * k, .06 * k), cu)
@@ -167,7 +175,7 @@ class Traje:
         if not m: m = mats['ala' + c] = material('ala' + c, [c], suciedad=0, bump=.1, rug=.2, trans=.6); P_ = m.node_tree.nodes['Principled BSDF']; P_.inputs['Alpha'].default_value = .78; P_.inputs['Emission Color'].default_value = lin(c); P_.inputs['Emission Strength'].default_value = .16
         ner = mt('nervio', '#f2ecff', rug=.4)
         for q in (-1, 1):
-            for L_, an, w in ((.62, .62, .20), (.40, -.45, .15)):
+            for L_, an, w in ((.98, .58, .27), (.70, -.38, .20)):
                 D = V3((q * math.cos(ab), math.sin(ab), 0)); u = (D * math.cos(an) + Z_ * math.sin(an)) * k; v = (Z_ * math.cos(an) - D * math.sin(an)) * k; n = 12; P = [b]
                 for i in range(1, n): x = i / n; P += [b + u * L_ * x + v * w * math.sin(math.pi * x ** .72) ** .8, b + u * L_ * x - v * w * .8 * math.sin(math.pi * x ** .8) ** .9]
                 P.append(b + u * L_); t.M.pol(P, [(0, 2, 1)] + [(2 * i - 1, 2 * i, 2 * i + 2, 2 * i + 1) for i in range(1, n - 1)] + [(2 * n - 3, 2 * n - 2, 2 * n - 1)], m, True); t.M.palo(b, b + u * L_ * .93, .008 * k, .003, ner, 5); [t.M.palo(b, b + u * L_ * .72 + v * w * e * .8, .005 * k, .002, ner, 4) for e in (-.7, .75)]
@@ -238,10 +246,11 @@ class Traje:
         import bichos as Bi; k = t.k; M = t.M; z = t.hp + .03 * k; e = t.d.get('cabalgadura', 1); n0 = 'centauro' + c; Bi.PELO[n0] = (c, cr); Bi.BASE[n0] = 'caballo'; B = Bi.animal(n0, t.w / (2 * math.pi) if t.q else 0, 0 if t.q else None, torso=True).M; sube = 1.38 * e - z
         q = [i for i, f in enumerate(M.f) if max(M.v[j][2] for j in f) >= z - .12 * k]; M.f, M.mi, M.sm = ([L[i] for i in q] for L in (M.f, M.mi, M.sm)); M.v = [(v[0], v[1] - .50 * e, v[2] + sube) for v in M.v]; n = len(M.v)
         M.v += [(v[0] * e, v[1] * e, v[2] * e) for v in B.v]; mm = [M.m(x) for x in B.ms]; M.f += [[n + i for i in f] for f in B.f]; M.mi += [mm[i] for i in B.mi]; M.sm += B.sm
-    def fin(t, n):
+    def cierra(t):
         if t.d.get('caballo'): t.caballo(*t.d['caballo'])
-        return t.M.fin(n)
-def bastante(**k): return dict(k)
+        if t.d.get('vuela'): h = t.d['vuela'] + .05 * math.sin(t.w + t.d.get('gesto', 0) * .8); t.M.v = [(v[0], v[1], v[2] + h) for v in t.M.v]
+        return t.M
+    def fin(t, n): return t.cierra().fin(n)
 PASEAN = ['aldeana', 'criada', 'labriego', 'changarin', 'viajero', 'mercader', 'viejo', 'chico', 'guardia', 'pescador']; QUIETOS = {'q.pesca': 4, 'q.sentado': 4, 'q.siembra': 8}      # cuadros de cada uno
 PORTA = dict(rup=(-.2, -.45, -1), rfore=(-.05, -1, .15)); CESTA = dict(lup=(.3, -.25, -1), lfore=(-.1, -1, .1)); LANZA = dict(rup=(-.2, -.35, -1), rfore=(-.05, -1, .2), lup=(.35, -.1, -1), lfore=(.05, -.8, -.45)); HOMBRO = dict(rup=(-.45, -.35, -.55), rfore=(.15, -.15, 1)); SENT = dict(lthigh=(.16, -1, -.12), rthigh=(-.16, -1, -.12), lshin=(.02, -.12, -1), rshin=(-.02, -.02, -1))
 def pueblo(c, **mas):      # el mismo elenco para todos los reinos, vestido con los colores y las prendas de cada uno
@@ -308,6 +317,7 @@ GENTE = dict(
     umbral=grauls(dict(lino='#6e655c', lino2='#5a524c', f1='#4a3a3c', f2='#5c3430', f2b='#2f2828', m1='#54463a', m2='#3f3c3e', m3='#4a3434', calza='#38322e', calza2='#282426', cuero='#3c2a20', rico='#5a1f22', capa='#2c2428', capa2='#3e3430', orla='#8a4a2c', oro='#8c5a34', guardia='#34282c', pelos=['#1c1816', '#2a2220', '#4a4642'], piel=['#8f8a80', '#7c766e'])),
     aldric=pueblo(dict(lino='#ddd2b8', lino2='#cbbb98', f1='#55646f', f2='#7a4a3a', f2b='#4a3a2c', m1='#8f6d40', m2='#5d6448', m3='#5a5148', calza='#5a4a38', calza2='#3f3a38', cuero='#6b4029', rico='#6e3438', capa='#3a4a62', capa2='#5b4a34', orla='#b3924f', oro='#b98f45', guardia='#465874', pelos=['#6b4424', '#8a5f34', '#33231a'], piel=['#c08d6a', '#b57f5a'])),
     saltmar=pueblo(dict(lino='#e6dcc6', lino2='#d6c8a8', f1='#4d7072', f2='#a0664a', f2b='#6a4450', m1='#c2a368', m2='#5f7d7a', m3='#8a5a44', calza='#7a6a4e', calza2='#4a4038', cuero='#7a4a2e', rico='#70394a', capa='#45666a', capa2='#6a5a40', orla='#d0b070', oro='#c79a4a', guardia='#663848', pelos=['#3a2418', '#54341f', '#1f1611'], piel=['#b9805a', '#a56d47']), pescador=dict(peinado='corto', gc='#8a2f3a'), viajero=dict(gorro='paja', capa='#6a5a40')))
+import razas; razas.aplica(globals())
 def giro(d): return math.radians(d * 45 + 135)      # rumbo en pantalla: 0 derecha, 2 al fondo
 def lamina(s, sal, pueblo, filas, nd=8):      # filas: [(quién, [cuadros])], todas con la misma cantidad
     CEL = tuple(v * PPM // 54 for v in CELG) if pueblo in GRANDE else globals()['CEL']; G = GENTE[pueblo]; nf = len(filas[0][1]); cols = nf * 2; W, H = CEL[0] * cols, CEL[1] * (len(filas) * nd // 2); cw, ch = CEL[0] / PPM, CEL[1] / PPM
