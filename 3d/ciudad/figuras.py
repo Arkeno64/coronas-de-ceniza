@@ -25,6 +25,8 @@ if __name__ == '__main__':
         r = re[6:]; sal = O + re; T = []; te = TALLA.get(r, 1.76) / 1.76; PI, MO = [('lancero', 1), ('arquero', 1), ('guardia', 1)], [('caballero', 1)]
         for q, su, n in (('marcha', '', 10), ('quieto', '.q', 1)):
             for f, L, c, pie in (('', PI, (168, 212), (.5, .22)), ('-monta', MO, (240, 284), (.5, .27))): T += tiras(f'{D}/{r}-{q}{f}.png', c, pie, [(k + su, [('', n)]) for k, _ in L], 72)
+        for f, L, c in (('', PI, (300, 264)), ('-monta', MO, (320, 300))):      # .a = ataque (impulso y golpe), .x = caído
+            if os.path.exists(f'{D}/{r}-pelea{f}.png'): T += tiras(f'{D}/{r}-pelea{f}.png', c, (.5, .36), [(k, [('.a', 2), ('.x', 1)]) for k, _ in L], 72)
         paso = {k: 4 * te * .86 * math.sin(math.radians(AMP * .95)) for k, _ in PI}; paso['caballero'] = 4 * .96 * math.sin(.34)
     else:
         sal = O + 'fig-' + re; C = ((176, 200) if re in ('troll', 'gigante', 'centauro') else (112, 132), (.5, .24)); te = TALLA.get(re, 1.76) / 1.76; T = tiras(f'{D}/{re}-pasean.png', *C, [(k, [('', 10)]) for k in PASEAN], 54) + tiras(f'{D}/{re}-hablan.png', *C, [(k + '.h', [('', 8)]) for k in PASEAN], 54) + [(*q[:6], q[6][:QUIETOS[q[0]]], q[7]) for q in tiras(f'{D}/{re}-quietos.png', *C, [(k, [('', 8)]) for k in QUIETOS], 54)]; paso = {k: (4 * .96 * math.sin(.34) if re == 'centauro' else 4 * te * .86 * math.sin(math.radians(AMP * a))) * (.68 if k == 'chico' else 1) for k, a in PASEAN.items()}

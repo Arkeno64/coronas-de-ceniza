@@ -51,7 +51,7 @@ window.MUNDO = (() => {
   }
   function limpia() { for (const s of E.values()) CIUDAD3.soltar(s); E.clear(); R.clear(); CUAD.clear(); pide = null; visto = []; }
   // vuelo de cámara hasta una ciudad; cualquier gesto del jugador lo corta
-  let vuelo = null; const corta = () => { vuelo = null; }; for (const ev of ['pointerdown', 'wheel', 'keydown']) addEventListener(ev, corta, { capture: true, passive: true });
+  let vuelo = null; Object.defineProperty(vuela, 'on', { get: () => !!vuelo }); const corta = () => { vuelo = null; }; for (const ev of ['pointerdown', 'wheel', 'keydown']) addEventListener(ev, corta, { capture: true, passive: true });
   function vuela(p) { if (viewW < 700) setSelMin(true); else { selProv = -1; renderPanel(); } calcPads(); const s = citySite(p), R = cityR(p) * CITY_SCALE; vuelo = { x: s.x, y: s.y, z: Math.min(CERCA * 0.5, Math.min((viewW - PADS.l - PADS.r) / (R * 2.3), (viewH - PADS.t - PADS.b) / (R * 1.6))), t: 0 }; needFrame = true; }
   function vuelta(dt) {
     vuelo.t += dt; const q = 1 - Math.exp(-dt * 4), k = cam.z, mx = PADS.l + (viewW - PADS.l - PADS.r) / 2, my = PADS.t + (viewH - PADS.t - PADS.b) / 2, x = cam.x + mx / k, y = cam.y + my / k;
@@ -185,12 +185,12 @@ window.MUNDO = (() => {
   function sobre(sx, sy) { if (!window.CIUDAD || !CIUDAD.enMapaSobre) return false; if (cual(sx, sy) || toca(sx, sy)) { CIUDAD.enMapaFuera(); return false; } return CIUDAD.enMapaSobre(sx, sy); }
   const guarda = {};
   function fondo() { // encima del suelo pintado: las ciudades vivas, con el borde fundido
-    if (!visto.length) return; const lim = viewW < 700 ? 1.6e6 : 4e6, D = Math.min(DPR, Math.sqrt(lim / (viewW * viewH))) * (LIGHT ? 0.5 : esc), w = Math.round(viewW * D), h = Math.round(viewH * D), [x, y] = centro();
+    if (!visto.length) return; const lim = viewW < 700 ? 1.2e6 : 4e6, D = Math.min(DPR, Math.sqrt(lim / (viewW * viewH))) * (LIGHT ? 0.5 : esc), w = Math.round(viewW * D), h = Math.round(viewH * D), [x, y] = centro();
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; const q = visto.filter(tapa).pop(), L = q ? visto.slice(visto.indexOf(q)) : visto;
     if (LIGHT) { // sin placa de video: la ciudad se redibuja pocas veces por segundo, para que el resto del juego responda
       const k = [cam.x, cam.y, cam.z, w, h, L.length, noche].join(), t = performance.now(); if (guarda.k === k && t - guarda.t < 600 && L.every(s => fuerza(s) === 1)) { ctx.drawImage(guarda.c, 0, 0, cv.width, cv.height); ctx.restore(); return; }
       guarda.c = guarda.c || document.createElement('canvas'); guarda.c.width = w; guarda.c.height = h; guarda.k = k; const g = guarda.c.getContext('2d'); for (const s of L) if (CIUDAD3.dibujar(s, { x: wdx(x - s.sitio.x), y: y - s.sitio.y, z: cam.z * D, funde: 1, tropas: s.tropas }, T, noche, 0, w, h)) { g.globalAlpha = fuerza(s); g.drawImage(CIUDAD3.cv, 0, 0); } guarda.t = performance.now(); ctx.drawImage(guarda.c, 0, 0, cv.width, cv.height); ctx.restore(); return; }
-    for (const s of L) { if (!CIUDAD3.dibujar(s, { x: wdx(x - s.sitio.x), y: y - s.sitio.y, z: cam.z * D, funde: 1, tropas: s.tropas }, T, noche, 0, w, h)) continue; ctx.globalAlpha = fuerza(s); ctx.drawImage(CIUDAD3.cv, 0, 0, cv.width, cv.height); } ctx.restore();
+    for (const s of L) { if (!CIUDAD3.dibujar(s, { x: wdx(x - s.sitio.x), y: y - s.sitio.y, z: cam.z * D, funde: 1, tropas: s.tropas }, T, noche, 0, w, h)) continue; const [X, Y, A, B] = CIUDAD3.zona, fx = cv.width / w, fy = cv.height / h; if (A < 1 || B < 1) continue; ctx.globalAlpha = fuerza(s); ctx.drawImage(CIUDAD3.cv, X, Y, A, B, X * fx, Y * fy, A * fx, B * fy); } ctx.restore();
   }
   // lo pintado que ya no va donde está la ciudad viva: se recorta su lugar
   function sin(f) { const L = visto.filter(s => fuerza(s) > 0.5); if (!L.length) return f(); ctx.save(); for (const s of L) { ctx.beginPath(); ctx.rect(cam.x - 50, cam.y - 50, viewW / cam.z + 100, viewH / cam.z + 100); const x = cam.x + wdx(s.sitio.x - cam.x); if (s.campo) ctx.rect(x - TX / 2, s.sitio.y - TY / 2, TX, TY); else { ctx.moveTo(x + s.SX * 0.9, s.sitio.y); ctx.ellipse(x, s.sitio.y, s.SX * 0.9, s.SY * 0.9, 0, 0, Math.PI * 2, true); } ctx.clip('evenodd'); } try { return f(); } finally { ctx.restore(); } }
