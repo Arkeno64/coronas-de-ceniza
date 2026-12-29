@@ -4,6 +4,9 @@ def aplica(ns):
     g = globals(); g.update({k: v for k, v in ns.items() if not k.startswith('__')}); T = ns['Traje']
     for k, f in PRENDAS.items(): setattr(T, k, f)
     ns['GENTE'].update({r: viste(r, G) for r, G in ns['GENTE'].items()})
+    for r, G in ns['GENTE'].items():      # la guardia de la ciudad lleva el escudo y el arma de los lanceros de su raza
+        d = G['guardia']; L = tropa_de(r, d, {k: {} for k in ('lancero', 'arquero', 'guardia', 'caballero')})['lancero']
+        if 'escudo' in L and 'arma' in L: d.update(escudo=L['escudo'], arma=L['arma'], lleva=[{'lanza': 'arma', 'escudo': 'rodela'}.get(q, q) for q in d['lleva']])
 PRENDAS = {}
 def prenda(f): PRENDAS[f.__name__] = f; return f
 def met(c='#b4b8c0', rug=.34): return mt('metal', c, rug=rug, metal=.85, bump=.08)
@@ -227,8 +230,9 @@ def l_sable(t, mano='r'):      # hoja curva de abordaje
     k = t.k; h = t.J[mano + '-hand'] + V3((0, -.05 * k, 0)); ac = met('#c8ccd2'); n = 10; P = []
     for i in range(n + 1): u = i / n; c = h + V3((0, -.10 - .22 * u ** 2 - .10 * u, .10 + .62 * u)) * k; w = V3((0, .030 * (1 - .75 * u ** 2), .008)) * k; P += [c - w, c + w]
     t.M.pol([p + V3((q, 0, 0)) for q in (-.007 * k, .007 * k) for p in P], [f for o in (0, 2 * n + 2) for f in [(o + 2 * i, o + 2 * i + 1, o + 2 * i + 3, o + 2 * i + 2) for i in range(n)]] + [(2 * i + s, 2 * i + 2 + s, 2 * n + 2 + 2 * i + 2 + s, 2 * n + 2 + 2 * i + s) for i in range(n) for s in (0, 1)], ac, False); t.M.palo(h + V3((0, .02, -.10)) * k, h + V3((0, -.03, .10)) * k, .020 * k, .020 * k, mt('cuero', '#3a2618'), 8); t.bola(h + V3((0, -.06, .02)) * k, (.05 * k, .045 * k, .07 * k), met('#d0a850'), 10, 7)
+SABLE = l_sable
 @prenda
-def l_sable2(t): t.l_sable('l')
+def l_sable2(t): SABLE(t, 'l')
 @prenda
 def l_mosquete(t):      # al hombro al marchar; apuntado si el brazo izquierdo va adelante
     k = t.k; r, l = t.J['r-hand'], t.J['l-hand']; ap = l.y < t.J['l-shoulder'].y - .40 * k; o = (r + V3((0, -.02, .02)) * k) if ap else r + V3((0, -.05, -.05)) * k; u = ((l + V3((0, 0, .05)) * k) - o).normalized() if ap else V3((-.05, .42, 1)).normalized(); wo = mt('nogal', '#5a3420', rug=.5, bump=.3); s = -.26 if ap else -.12; t.M.palo(o + u * s * k, o + u * .10 * k, .046 * k, .028 * k, wo, 8); t.M.palo(o + u * .08 * k, o + u * .80 * k, .027 * k, .020 * k, wo, 8); up = V3((0, 0, .03 * k)) if ap else V3((0, -.03 * k, .01 * k)); t.M.palo(o + u * .10 * k + up, o + u * 1.18 * k + up, .016 * k, .014 * k, met('#8a8d92'), 9); [t.M.palo(o + u * q * k, o + u * (q + .03) * k, .034 * k, .034 * k, met('#d0a850'), 9) for q in (.32, .62)]; t.bola(o + u * .10 * k + up, .03 * k, met('#6a6d72'), 7, 5)
@@ -260,7 +264,7 @@ def viste(r, G):
     if r == 'umbral':
         for i, k in enumerate(H + F + ('chico',)): con([k], piel='#cfc4a8', flaco=.024, ancho=.98, mus=.2, peinado='calvo', gorro='capucha', gc=('#231f22', '#2c2620', '#1c2422', '#31201f')[i % 4], nariz=0, barba=0, mas=['calavera', 'harapos'], harapo=('#1f1c1e', '#2b2420', '#1d2624')[i % 3], delantal=None, a=('#2c272a', '#3a302a', '#27302e')[i % 3], camisa='#2a2526', chaleco=None, orla='#3f8a68' if i % 3 == 0 else '#4a4038', inclina=9)
         con(['changarin', 'pescador'], gorro=None, camisa='#171413', manga=0, mas=['costillas']); con(['viejo'], alto=1.8, inclina=17); con(['chico'], alto=1.2)
-    if r == 'troll': con(todos, piel='#7f9a4c'); con(['changarin', 'pescador'], piel='#6f8f52'); con(H, ('pieles',), ancho=1.5, desnudo=1, chaleco=None, manga=0, desnudas=1, cana=.05, bota='#4a3a28', saya=.34, colmillos=1, mas=['piel', 'brazales'], cpiel='#5a4a34', nariz=1.9, orejas=2.1); con(['labriego', 'changarin', 'guardia'], mas=['dientes']); con(['viajero'], desnudo=0); con(F, ('pieles',), ancho=1.34, desnudas=1, mas=['piel', 'dientes'], cpiel='#6a5638', chaleco='#5a4028', gorro=None, orejas=2., delantal=None, falda=.5); con(['chico'], orejas=2., desnudas=1)
+    if r == 'troll': con(todos, piel='#728a4c'); con(['changarin', 'pescador'], piel='#65804f'); con(H, ('pieles',), ancho=1.5, desnudo=1, chaleco=None, manga=0, desnudas=1, cana=.05, bota='#4a3a28', saya=.34, colmillos=1, mas=['piel', 'brazales'], cpiel='#5a4a34', nariz=1.9, orejas=2.1); con(['labriego', 'changarin', 'guardia'], mas=['dientes']); con(['viajero'], desnudo=0); con(F, ('pieles',), ancho=1.34, desnudas=1, mas=['piel', 'dientes'], cpiel='#6a5638', chaleco='#5a4028', gorro=None, orejas=2., delantal=None, falda=.5); con(['chico'], orejas=2., desnudas=1)
     if r == 'gnomo': con(H, cabeza=1.6, alto=1.06, ancho=1.42, barba=.8, pelo='#c8552a', lbarba=.34, trenzas=5, anillos=0, mas=['barbon', 'gafas'], chaleco='#6e4424', abierto=0, camisa='#d8c49a', bota='#4a2a18', nariz=2.1); con(['viejo'], pelo='#ece6da', lbarba=.5); con(['viajero', 'changarin'], ('canasto', 'capa', 'saco'), mas=['herramientas'], brazos={}, inclina=4); con(F, cabeza=1.55, mas=['gafas'], pelo='#c8552a'); con(['chico'], cabeza=1.6, mas=['gafas'], pelo='#d8783a'); con(['guardia'], gorro='hierro', metal='#a8683a', metal2='#d0a050')
     if r == 'hada':
         FL = (('#6a9a3a', '#86b04a', '#4f7f30'), ('#d070a8', '#e89ac8', '#b85a94'), ('#8a7ad0', '#b0a0ea', '#6a5ab8'), ('#e0b850', '#f0d078', '#c89a38'))
@@ -292,7 +296,7 @@ def tropa_de(r, g, T):      # lancero, arquero, guardia y caballero según las i
     if r == 'umbral':
         X = dict(a='#26292b', camisa='#151413', chaleco=None, metal='#3a4044', metal2='#5a6a60', orla='#3f8a68', harapo='#1f2422', saya=.34, grebas=0, sinmalla=1, inclina=4); es = ('lagrima', '#2e3438', '#5a6a68', 'verde', 1.)
         S = dict(lancero=dict(X, gorro=None, lleva=['calavera', 'costillas', 'placas', 'harapos', 'arma', 'rodela'], arma=('astillada', 2.2, '#6a7278', '#3a302a'), escudo=es), arquero=dict(X, gorro='capucha', gc='#1c2220', carco='#cfc4a8', lleva=['calavera', 'costillas', 'harapos', 'arco', 'carcaj']), guardia=dict(X, gorro='cuernos', cuerno=1.2, puas=1, hombrera=1.15, capa='#161a1a', lleva=['calavera', 'capa', 'placas', 'harapos', 'arma'], arma=('hachon', 2.0, '#6a7278', '#2a2420')),
-            caballero=dict(X, gorro='capucha', gc='#16201c', capa='#16201c', lcapa=.8, pelaje='espectro', gualdrapa=None, lleva=['calavera', 'capa', 'placas', 'arma'], arma=('espectral', 2.4, '#6a7278', '#2a2420')))
+            caballero=dict(X, gorro='capucha', gc='#16201c', capa='#16201c', lcapa=.8, pelaje='espectro', gualdrapa=None, lleva=['calavera', 'capa', 'placas', 'arma'], arma=('espectral', 2.25, '#6a7278', '#2a2420')))
     if r == 'varn':
         ro = '#9c2a22'; X = dict(a=ro, camisa=ro, chaleco=None, metal='#c0894a', orla='#d8ab5c', saya=.40, desnudas=1, cana=.3, bota='#5a3420', sinmalla=1); es = ('torre', ro, '#d8ab5c', 'rayo', .95); L = ['segmentada', 'brazales']
         S = dict(lancero=dict(X, gorro='romano', lleva=L + ['arma', 'rodela'], arma=('pilum', 1.9, '#b4b8c0', '#6b4a2c'), escudo=es), arquero=dict(X, gorro='velo', gc='#b8925c', metal='#8a5230', lleva=L + ['arco', 'carcaj']), guardia=dict(X, gorro='romano', transversal=1, metal='#d8a850', capa=ro, lleva=['capa'] + L + ['arma'], arma=('punta', 2.2, '#d8ab5c', '#4b3420')), caballero=dict(X, gorro='romano', capa=ro, lcapa=.6, pelaje='bayo', lleva=['capa'] + L + ['arma', 'rodela'], arma=('pilum', 2.2, '#b4b8c0', '#6b4a2c'), escudo=('redondo', ro, '#d8ab5c', 'rayo', 1.), gualdrapa=(ro, '#d8ab5c'), barda=('#8a2a20', '#d8ab5c')))
