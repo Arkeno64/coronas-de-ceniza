@@ -942,7 +942,7 @@ body.sinjuego .overlay:not(.ovmenu):not(:has(.endcard)){background:linear-gradie
 #genload img{width:clamp(264px,26.4vw,456px);max-width:74vw;height:auto;filter:drop-shadow(0 6px 14px rgba(0,0,0,.85));animation:bootIn .9s ease-out}
 #genload b{font:700 clamp(34px,7vw,64px)/1 'Cinzel',Georgia,serif;letter-spacing:.06em;color:#e8c06a}
 #genload span{font:600 15px/1.3 'Cinzel',Georgia,serif;letter-spacing:.22em;text-transform:uppercase;opacity:.85;text-align:center;padding:0 16px;max-width:90vw}#genload span:after{content:'';display:inline-block;width:1.4em;text-align:left;animation:bootDots 1.4s steps(4) infinite}
-#genload i{width:min(240px,60vw);height:2px;background:rgba(232,192,106,.18);position:relative;overflow:hidden}#genload i:after{content:'';position:absolute;inset:0;width:40%;background:linear-gradient(90deg,transparent,#e8c06a,transparent);animation:bootBar 1.3s ease-in-out infinite}
+#genload i.av:after{width:var(--q)!important;background:#e8c06a!important;animation:none!important;transform:none!important;transition:width .3s}#genload i{width:min(240px,60vw);height:2px;background:rgba(232,192,106,.18);position:relative;overflow:hidden}#genload i:after{content:'';position:absolute;inset:0;width:40%;background:linear-gradient(90deg,transparent,#e8c06a,transparent);animation:bootBar 1.3s ease-in-out infinite}
 @keyframes bootIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}@keyframes bootBar{from{transform:translateX(-100%)}to{transform:translateX(250%)}}@keyframes bootDots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
 
 /* firma Yumio Games (Emiliano 2026-12-09): copyright + logo como yumiodesign.com */
@@ -6708,10 +6708,10 @@ function softGpu() {
 let softSeen = null, slowAt = 0, slowOn = false;
 function slowWatch(gap, want) {
   if (LIGHT || V3D.on || !playing || menuCovers()) { slowT = 0; slowAt = 0; return; }
-  if (softSeen === null) { softSeen = softGpu(); if (softSeen) { lightOn('soft'); return; } }
+  if (softSeen === null) softSeen = softGpu(); if (softSeen) { lightOn('soft'); return; }
   const now = performance.now(); if (!slowAt) { slowAt = now; slowOn = false; return; }
   if (!slowOn) { slowOn = now - slowAt > 20000 || (now - slowAt > 2000 && !BASE.left); return; }
-  if (want > 50 || gap > 3000) return; // en pausa se dibuja poco a propósito; un salto largo es la pestaña oculta o la Mac dormida
+  if (want > 50 || gap > 3000 || window.MUNDO && MUNDO.ocupado()) return; // en pausa se dibuja poco a propósito; un salto largo es la pestaña oculta o la Mac dormida
   slowT = gap > 110 ? slowT + Math.min(gap, 500) : Math.max(0, slowT - gap * 2);
   if (slowT > 4000) lightOn('lento');
 }
@@ -11441,7 +11441,7 @@ function setSpeed(s) { if (spTurns()) { toast(_t('Partida por turnos: el reloj a
 // vista de cerca de la ciudad: ciudad.js se baja recién la primera vez que se abre
 let CVLOAD = null;
 const EMUNDO = !/[?&]sinfusion/.test(location.search);
-function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v30'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
+function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v31'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
 function openCity(id) { cargaCiudad().then(() => { const p = P(id); if (window.MUNDO && p && MUNDO.puede(p) && isCity(p)) { MUNDO.vuela(p); } else CIUDAD.open(id); }, () => {}); } // con la ciudad viva en el mapa, la cámara baja hasta ella
 const cityBtn = () => ''; // «Ver ciudad» ya no existe: la ciudad se ve en el mapa, acercándose (Emiliano 2026-12-28)
 function renderPanel() { if (!state) return; renderSel(); renderDrawer(); tutPulse(); }
@@ -12362,7 +12362,8 @@ function genShow() {
   const sp = genEl.querySelector('span'), next = () => { let m; do m = GEN_MSG[Math.floor(Math.random() * GEN_MSG.length)]; while (m === sp.textContent && GEN_MSG.length > 1); sp.textContent = m; };
   next(); clearInterval(genTick); genTick = setInterval(next, 10000); genEl.classList.remove('out'); genAt = performance.now();
 }
-function genHide() { if (!genEl) return; const el = genEl, wait = Math.max(0, 900 - (performance.now() - genAt)); setTimeout(() => { clearInterval(genTick); el.classList.add('out'); setTimeout(() => { if (el.classList.contains('out')) { el.remove(); if (genEl === el) genEl = null; } }, 700); }, wait); }
+function genAvance(q) { if (!genEl) return; const i = genEl.querySelector('i'); i.classList.add('av'); i.style.setProperty('--q', Math.round(q * 100) + '%'); }
+function genHide() { if (!genEl || window.MUNDO && MUNDO.tapado()) return; const el = genEl, wait = Math.max(0, 900 - (performance.now() - genAt)); setTimeout(() => { clearInterval(genTick); el.classList.add('out'); setTimeout(() => { if (el.classList.contains('out')) { el.remove(); if (genEl === el) genEl = null; } }, 700); }, wait); }
 // El mundo se va haciendo de a poco mientras se elige en el menú (2026-12-26): al empezar solo se espera lo que falte.
 // WJ: el mundo hecho o en marcha. kind 'new' = sirve para cualquier partida nueva; used = ya se jugó en él; then = quiénes lo esperan
 let WJ = null;
@@ -12552,6 +12553,7 @@ function showStart() {
   })();
   const on = (id, fn) => { const b = ov.querySelector('#' + id); if (b) b.addEventListener('click', () => { SND.play('click'); fn(); }); };
   on('mpBackBtn', () => { ov.hidden = true; renderAll(); });
+  if (saved && window.MUNDO) setTimeout(() => MUNDO.adelanta(saved.player), 2500); // las piezas de tu reino se bajan mientras estás en el menú
   // × de la tarjeta «Continuar»: abre la confirmación de abandonar
   ov.querySelectorAll('.mmhero .mmdrop').forEach(x => x.addEventListener('click', ev => { ev.stopPropagation(); SND.play('click'); if (inMP) confirmAbandon(state, true); else confirmAbandon(saved, false); }));
   on('admBtn', () => { const l = ov.querySelector('.mmadmlist'); if (l) l.hidden = !l.hidden; });
@@ -13135,7 +13137,7 @@ function showNewGame0(st) {
   ov.innerHTML = `<div class="card ngcard" data-step="1" data-mode="${mode}${_t("\"><div class=\"nghead\"><h1>Nueva partida</h1></div><div class=\"ngsteps\"><span class=\"on\"><i>1</i>Modo</span><span><i>2</i>Facción</span><span><i>3</i>Partida</span><span><i>4</i>Capital</span></div>\n  <div class=\"ngbody ngs0\"><div class=\"ngmodes\">")}${NG_MODES().map(m => `<button class="ngmode${m.id === mode ? ' on' : ''}" data-m="${m.id}"><span class="ngmic">${ico(m.ic)}</span><span class="ngmtx"><b>${esc(m.n)}</b><small>${esc(m.d)}</small></span><span class="ngmtag">${esc(m.t)}</span><span class="mmchev">›</span></button>`).join('')}${_t("</div>\n  <div class=\"btns\"><button class=\"ghost\" id=\"backBtn0\">Volver al menú</button></div></div>\n  <div class=\"ngbody ngs1\"><div class=\"ngl\">\n  <div class=\"kwrap\"><div class=\"kplate\">Elige tu facción</div><div class=\"kgrid\">")}${PLAYABLE().map(f => `<button class="fac kcard ${f === pick ? 'on' : ''}" data-f="${f}">${PORTRAIT[f] ? `<img src="${PORTRAIT[f]}" alt="" draggable="false">` : ''}<span class="kemb shield" style="background:${rgb(f)}">${embSvg(f)}</span><span class="kname">${esc(F[f].name)}</span></button>`).join('')}<button class="fac kcard krand ${pick === 'random' ? 'on' : ''}${_t("\" data-f=\"random\"><span class=\"krq\">?</span><span class=\"kname\">Reino al azar</span></button>")}${['umbral'].map(f => `<button class="fac kcard kwide ${f === pick ? 'on' : ''} ${facOk(f) ? '' : 'locked'}" data-f="${f}">${PORTRAIT[f] ? `<img src="${PORTRAIT[f]}" alt="" draggable="false">` : ''}<span class="kemb shield" style="background:${rgb(f)}">${embSvg(f)}</span><span class="kname">${esc(F[f].name)}</span>${facOk(f) ? '' : `<span class="klk">${ico('lock')}${shopCost('reino:' + f)}</span>`}</button>`).join('')}<div class="kpbrow">${PIDS.map(p => 'p:' + p).map(f => `<button class="fac kcard kpueblo ${f === pick ? 'on' : ''} ${facOk(f) ? '' : 'locked'}" data-f="${f}" style="--pc:${PUEBLOS[f.slice(2)].rgb.join(',')}">${PORTRAIT[f.slice(2)] ? `<img src="${PORTRAIT[f.slice(2)]}" alt="" draggable="false">` : ''}<span class="kemb shield" style="background:rgb(${PUEBLOS[f.slice(2)].rgb})"><svg class="emb" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" fill="#fff3d6" d="${P_EMB[f.slice(2)]}"/></svg></span><span class="kname">${esc(PUEBLOS[f.slice(2)].people)}${_t("</span><span class=\"kptag\">Pueblo</span>")}${facOk(f) ? '' : `<span class="klk">${ico('lock')}${shopCost(shopIdOf(f))}</span>`}</button>`).join('')}<button class="kcard kpueblo locked kpronto" style="--pc:${PRONTO.rgb}"><img src="${PRONTO.img}" alt="" draggable="false"><span class="kname">${esc(PRONTO.n)}</span><span class="klk">${_t('Próximamente')}</span></button>${_t("</div></div></div></div><div class=\"ngside\"><div class=\"kpic\" id=\"kPic\"></div>\n  <div class=\"kdetail\" id=\"kDetail\"></div>\n  <div class=\"btns\"><button class=\"btn\" id=\"nextBtn\">Siguiente</button><button class=\"ghost\" id=\"backBtn\">Atrás</button></div></div></div>\n  <div class=\"ngbody ngs2\"><div class=\"ngl\"><button class=\"ngpick\" id=\"ngPick\" title=\"Cambiar de facción\"></button></div><div class=\"ngr\">\n  <div class=\"oesc\"><h3>Escaramuza</h3><p class=\"hint\">4 reinos · ")}${ESC_DAY}${_t(" días · ritmo rápido, sin niebla. Al final gana el reino con más prestigio; cada capital enemiga que tengas suma +")}${ESC_CAP}${_t(".</p></div>\n  <div class=\"nesc\"><h3>Opciones de la partida</h3><div class=\"gopts\">\n    <label><input type=\"checkbox\" id=\"optFog\" checked><span><b>Niebla de guerra</b></span></label>\n    <label><input type=\"checkbox\" id=\"optHidden\" checked><span><b>Mapa oculto</b></span></label>\n    <label><input type=\"checkbox\" id=\"optObj\" checked><span><b>Objetivos secretos</b></span></label>\n    <label title=\"Al volver, el mundo avanza un día por cada hora que no jugaste (hasta 3 días)\"><input type=\"checkbox\" id=\"optLive\"")}${(() => { try { return localStorage.getItem(LIVE_OFF) === '1' ? '' : ' checked'; } catch (e) { return ' checked'; } })()}${_t("><span><b>El reino sigue sin ti</b></span></label></div></div>\n  <div class=\"nesc\"><h3>Reinos en la partida</h3><label class=\"mtype\"><span>Reinos</span><select id=\"optRealms\"></select></label></div>\n  <div><h3>Dificultad</h3><div class=\"gopts pace\">")}${Object.entries(DIFS).map(([k, v]) => `<label><input type="radio" name="dif" value="${k}"${k === lastDif ? ' checked' : ''}><span><b>${v.n}</b></span></label>`).join('')}${_t("</div></div>\n  <div class=\"nesc\"><h3>Ritmo de la partida</h3><div class=\"gopts pace\">")}${Object.entries(PACES).map(([k, v]) => `<label><input type="radio" name="pace" value="${k}"${k === lastPace ? ' checked' : ''}><span><b>${v.n}</b></span></label>`).join('')}${_t("</div></div>\n  <div class=\"nesc\"><h3>Tiempo real o turnos</h3><div class=\"gopts\">\n    <label><input type=\"radio\" name=\"spMode\" value=\"real\" checked><span><b>Tiempo real</b></span></label>\n    <label><input type=\"radio\" name=\"spMode\" value=\"turns\"><span><b>Por turnos</b></span></label></div></div>\n  <div><h3>Mapa</h3><label class=\"mtype\"><span>Tipo de mundo</span><select id=\"mapType\"><option value=\"random\"")}${mapType === 'random' ? ' selected' : ''}${_t(">Aleatorio</option>")}${WORLD_PICK.map(t => `<option value="${t}"${mapType === t ? ' selected' : ''}>${WORLD_N[t]}</option>`).join('')}</select></label><div class="gopts nesc">
     <label><input type="radio" name="mapSize" value="std" ${mapHuge ? '' : 'checked'}${_t("><span><b>Estándar</b></span></label>\n    <label><input type=\"radio\" name=\"mapSize\" value=\"huge\" ")}${mapHuge ? 'checked' : ''}${_t("><span><b>Enorme</b></span></label></div></div>\n  <div class=\"btns\"><button class=\"btn\" id=\"goBtn\">Empezar la partida</button><button class=\"ghost\" id=\"prevBtn\">Atrás</button></div></div></div></div>")}`;
   ov.hidden = false;
-  const detail = () => baseView(() => { ov.querySelector('#kDetail').innerHTML = facDetail(pick); ov.querySelector('#kPic').innerHTML = facPic(pick); ov.querySelector('#ngPick').innerHTML = facPic(pick) + `<b>${esc(pick === 'random' ? _t('Reino al azar') : pickName(pick))}${_t("</b><small>Cambiar de facción</small>")}`; const rg = ov.querySelector('#pRegion'); if (rg) rg.addEventListener('change', () => { lastRegion = rg.value; }); bindLock(ov, pick, () => { const sv = lastPick; showNewGame(2); lastPick = sv; }); const ok = pick === 'random' || facOk(pick); ov.querySelector('#nextBtn').disabled = !ok; ov.querySelector('#goBtn').disabled = !ok; fillRealms(); });
+  let adT = 0; const detail = () => baseView(() => { clearTimeout(adT); adT = setTimeout(() => { if (window.MUNDO && pick !== 'random') MUNDO.adelanta(pick); }, 900); ov.querySelector('#kDetail').innerHTML = facDetail(pick); ov.querySelector('#kPic').innerHTML = facPic(pick); ov.querySelector('#ngPick').innerHTML = facPic(pick) + `<b>${esc(pick === 'random' ? _t('Reino al azar') : pickName(pick))}${_t("</b><small>Cambiar de facción</small>")}`; const rg = ov.querySelector('#pRegion'); if (rg) rg.addEventListener('change', () => { lastRegion = rg.value; }); bindLock(ov, pick, () => { const sv = lastPick; showNewGame(2); lastPick = sv; }); const ok = pick === 'random' || facOk(pick); ov.querySelector('#nextBtn').disabled = !ok; ov.querySelector('#goBtn').disabled = !ok; fillRealms(); });
   // reinos en la partida: de 2 a 9 (10 si juegas con un pueblo, que se suma); por defecto, todos
   const fillRealms = () => { const sel = ov.querySelector('#optRealms'), pb = isP(pick), max = BASE_FIDS.length + (pb ? 1 : 0), cur = Math.min(max, lastRealms || max);
     sel.innerHTML = Array.from({ length: max - 1 }, (_, i) => max - i).map(n => `<option value="${n}"${n === cur ? ' selected' : ''}>${n === max ? `${n}${_t(" reinos (todos")}${pb ? _t(', con tu pueblo') : ''})` : n === 2 ? (pick === 'umbral' ? _t('2 reinos: tú y uno al azar') : _t('2 reinos: tú contra Umbral')) : `${n}${_t(" reinos")}`}</option>`).join(''); };
@@ -13288,6 +13290,7 @@ const menuCovers = () => { const ov = document.getElementById('overlay'); return
 const sinMapa = () => !playing || !!document.querySelector('#overlay:not([hidden]) .tutask'); // la pregunta del tutorial también, para que responda enseguida
 function frameGap(now) {
   if (menuCovers()) return 250;
+  if (window.MUNDO && MUNDO.tapado()) return 60; // con la pantalla de carga puesta, todo el tiempo es para armar el mapa
   if (window.MUNDO && MUNDO.vivo()) { const q = now - lastInput; return TOUCH_DEV ? (q < 1200 || MUNDO.vuela.on ? 33 : q < 25000 ? 55 : 85) : q < 1500 || MUNDO.vuela.on ? 16 : 33; } // con el mapa vivo se dibuja mucho: al moverlo, fluido; quieto, lo justo para que la gente camine (el iPhone se calentaba)
   if (now - lastInput < 1500 || needFrame) return 16;
   const ov = document.getElementById('overlay');
@@ -13305,7 +13308,7 @@ function frame(now) {
 function frameBody(now) {
   APOS = null;
   const dt = Math.min(0.25, (now - last) / 1000); last = now;
-  simTick(dt, true);
+  if (NET || !window.MUNDO || !MUNDO.tapado()) simTick(dt, true);
   if (playing && state.over && !endShown) { endShown = true; showEnd(); SND.say(state.over.win ? 'victoria' : 'derrota'); }
   if (!state.over) endShown = false;
   fogAcc += dt; if (fogAcc > 0.4 && playing) { fogAcc = 0; updateFog(); }
@@ -14091,7 +14094,7 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
-<script src="mundo.js?v20" async></script>
+<script src="mundo.js?v21" async></script>
 <script src="ejercitos.js?v11" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>
