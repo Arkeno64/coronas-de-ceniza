@@ -4,6 +4,7 @@ window.MUNDO = (() => {
   const ENTRA = 2, LLENA = 2.8, CERCA = 88, CAMPO = innerWidth < 700 ? 5 : 3.8 * Math.max(1, innerWidth / 1500, innerHeight / 950), MAX = innerWidth < 700 ? 7 : 16, TX = 120, TY = 84, SOBRA = 14; // el campo va en cuadros de TX x TY, que se pisan SOBRA para fundirse // zoom en que aparece y en que ya se ve entera; zoom más cercano; ciudades en memoria
   const E = new Map(); let pide = null, falla = false, T = 0, antes = 0, esc = 1, len = 0, visto = [];
   const suave = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+  let malas = 0; const mal = () => { falla = true; if (malas++ < 6) setTimeout(() => { falla = false; busca.q = estampa.q = 0; needFrame = true; }, 3000 * malas); }; // una descarga cortada (celular con poca señal) se vuelve a intentar
   const activo = () => !falla && EMUNDO && playing && !polView() && !valView() && !GLOBE.on && !(window.CIUDAD && CIUDAD.on);
   const centro = () => [cam.x + viewW / cam.z / 2, cam.y + viewH / cam.z / 2];
   const lejos = (s, x, y) => { const u = Math.abs(wdx(x - s.sitio.x)) / s.SX, v = Math.abs(y - s.sitio.y) / s.SY; if (s.campo) return Math.max(u, v); return Math.pow(u * u * u * u + v * v * v * v, 0.25); }; // 0 en el centro, 1 en el borde
@@ -63,14 +64,14 @@ window.MUNDO = (() => {
   }
   async function trae(p) { // arma la escena de una ciudad sin frenar el mapa
     const ab = !!p.tile, key = ab ? claveCampo(p) : claveCiudad(p); pide = p.id; let s = null;
-    try { const sigue = () => pide === p.id && !!state, C = ab && abierto(p); s = ab ? await CIUDAD.campo({ id: p.x * 31 + p.y | 0, owner: 'neutral', terrain: p.L[0][0].terrain, b: {} }, sigue, C, p.mar ? 'aldric' : artOwner(p.L[0][0])) : await CIUDAD.escena(p, sigue, campo); if (s && s !== 'no') { s.campo = ab; if (ab) { s.r.site.x = p.x; s.r.site.y = p.y; } } } catch (e) { console.error(e); falla = true; }
+    try { const sigue = () => pide === p.id && !!state, C = ab && abierto(p); s = ab ? await CIUDAD.campo({ id: p.x * 31 + p.y | 0, owner: 'neutral', terrain: p.L[0][0].terrain, b: {} }, sigue, C, p.mar ? 'aldric' : artOwner(p.L[0][0])) : await CIUDAD.escena(p, sigue, campo); if (s && s !== 'no') { s.campo = ab; if (ab) { s.r.site.x = p.x; s.r.site.y = p.y; } } } catch (e) { console.error(e); mal(); }
     if (pide === p.id) pide = null; if (!s) return; if (s === 'no') { falla = true; return; }
     const v = E.get(p.id); s.key = key; s.pid = p.id; s.sitio = { x: s.r.site.x, y: s.r.site.y }; s.nace = v ? v.nace : T; s.uso = T; if (v) CIUDAD3.soltar(v); E.set(p.id, s); needFrame = true; { const viendo = new Set([s, ...visto].map(q => q.A)), van = CIUDAD3.podar(viendo); if (van.length) for (const [i, q] of E) if (van.includes(q.A)) { CIUDAD3.soltar(q); E.delete(i); } }
     while (E.size > MAX) { const q = [...E.values()].filter(o => o !== s).sort((a, b) => a.uso - b.uso)[0]; CIUDAD3.soltar(q); E.delete(q.pid); }
   }
   function busca() { // la ciudad más cercana al centro de la pantalla, y las de al lado
     if (pide !== null || cam.z < ENTRA * 0.8) return; const [x, y] = centro(), an = viewW / cam.z * 0.5, al = viewH / cam.z * 0.5, cerca = (a, b) => Math.hypot(wdx(a.x - x), a.y - y) - Math.hypot(wdx(b.x - x), b.y - y);
-    if (!window.CIUDAD) { if (!busca.q) { busca.q = 1; cargaCiudad().catch(() => { falla = true; }); } return; }
+    if (!window.CIUDAD) { if (!busca.q) { busca.q = 1; cargaCiudad().catch(mal); } return; }
     const L = state.provs.filter(p => Math.abs(wdx(p.x - x)) < an + 25 && Math.abs(p.y - y) < al + 20 && conviene(p)).sort(cerca).slice(0, 3);
     if (cam.z > CAMPO * 0.8 && (LIGHT !== 'soft' || window.CAMPOYA)) { const T = []; for (let i = Math.floor((x - an - SOBRA) / TX); i <= Math.floor((x + an + SOBRA) / TX); i++) for (let j = Math.max(0, Math.floor((y - al - SOBRA) / TY)); j <= Math.min(H / TY - 1, Math.floor((y + al + SOBRA) / TY)); j++) { const q = cuadro1(i, j); if (q.mar || q.L.some(o => known(o[0].id))) T.push(q); } L.push(...T.sort(cerca).slice(0, MAX - 1 - L.length)); }
     const p = L.find(q => { const s = E.get(q.id); if (s) s.uso = T; return !s || s.key !== (q.tile ? claveCampo(q) : claveCiudad(q)); }); if (p) trae(p);
@@ -131,7 +132,7 @@ window.MUNDO = (() => {
   // de lejos, antes de que el terreno sea vivo: los mismos soldados, ya dibujados en una estampa
   const EST = new Map(), QE = 7;
   function estampa(a) {
-    if (!activo() || LIGHT === 'soft' && !window.CAMPOYA) return null; if (!window.CIUDAD3 || !CIUDAD3.listo) { if (!estampa.q) { estampa.q = 1; cargaCiudad().then(() => CIUDAD.motor3()).then(q => { if (!q) falla = true; }).catch(() => { falla = true; }); } return null; } if (!conTropa(a)) return null; const H = CIUDAD3.hojaTropa(a.f); if (!H) return null; const V = tacOf(a), r = V ? null : acampa(a), d = DISP.get(a.id) || {}, m = !!d.moving && !V, ang = m ? Math.round(Math.atan2(-(d.hy || 0) / CY, d.hx || 0) / 0.7854) : 0, [ex, ey] = m || V ? [0, 0] : EJER.estima(a), key = [V ? JSON.stringify(V.b) : '', LANDU.map(t => Math.ceil(a.u[t] || 0)), a.f, a.at, m, ang, r ? r.clave : ex.toFixed(1) + ey.toFixed(1)].join();
+    if (!activo() || LIGHT === 'soft' && !window.CAMPOYA) return null; if (!window.CIUDAD3 || !CIUDAD3.listo) { if (!estampa.q) { estampa.q = 1; cargaCiudad().then(() => CIUDAD.motor3()).then(q => { if (!q) falla = true; }).catch(mal); } return null; } if (!conTropa(a)) return null; const H = CIUDAD3.hojaTropa(a.f); if (!H) return null; const V = tacOf(a), r = V ? null : acampa(a), d = DISP.get(a.id) || {}, m = !!d.moving && !V, ang = m ? Math.round(Math.atan2(-(d.hy || 0) / CY, d.hx || 0) / 0.7854) : 0, [ex, ey] = m || V ? [0, 0] : EJER.estima(a), key = [V ? JSON.stringify(V.b) : '', LANDU.map(t => Math.ceil(a.u[t] || 0)), a.f, a.at, m, ang, r ? r.clave : ex.toFixed(1) + ey.toFixed(1)].join();
     let e = EST.get(a.id); if (e && e.key === key) return e; const L = [], K = r ? r.K : 3.2; let bl;
     if (V) { const [x, y] = dpos(a); for (const b of bloquesDe(a)) { const w = V.b[b.t]; if (!w) continue; const [X, Y] = enMapaT(V, w), fa = Math.cos(w[2]), fb = -Math.sin(w[2]); for (let q = 0; q < b.h; q++) { const [u, v] = puesto(b, q); L.push([b.t, wdx(X - x) + (fb * u + fa * v) / K, Y - y - (-fa * u + fb * v) * CY / K, fa, fb]); } } }
     else if (r) { const [x, y] = dpos(a); for (const b of r.bl) for (let q = 0; q < b.h; q++) { const [u, v] = puesto(b, q), [X, Y] = aMapa(r, b.a + b.fb * u + b.fa * v, b.b - b.fa * u + b.fb * v, x); L.push([b.t, X - x, Y - y, b.fa, b.fb]); } }
