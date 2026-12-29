@@ -32,12 +32,25 @@ window.MUNDO = (() => {
   }
   const bEn = (x, y) => { if (!BD) return null; const i = (Math.min(BD.h - 1, Math.max(0, y / BP | 0)) * BD.w + (wmod(x) / BP | 0) % BD.w) * 4; return [BD.d[i] / 255, BD.d[i + 1] / 255, BD.d[i + 2] / 255, BD.d[i + 3] / 255]; };
   const clima = q => { let s = 0, c = 0, n = 0; for (const [p, k] of q.L) { s += (p.snow || (p.terrain === 'nieve' ? 1 : 0)) * k; c += Math.max(p.ash || 0, p.terrain === 'ceniza' ? 1 : 0) * k; n += k; } return [Math.round(s / n * 4) / 4, Math.round(c / n * 4) / 4]; };
-  const claveCampo = q => q.mar ? 'mar' : ['c', artOwner(q.L[0][0])].join();
+  // murallas de frontera que pasan por un recuadro del mapa, y una firma para rehacer la escena cuando se levantan, crecen o caen
+  let mT = -1, mL = [], mF = ''; const MUR = () => { if (mT !== T) { mT = T; mL = sharedWallPts(); mF = SHARED_KEY + state.provs.map(p => p.b.muro ? (p.b.supermuro ? 6 : p.b.muro) : p.city ? '.' : '').join(''); } return mL; }; // una sola vez por cuadro
+  const murosEn = (x, y, sx, sy) => MUR().flatMap(o => wrapOffs(x - sx, x + sx).filter(d => o.x1 + d > x - sx && o.x0 + d < x + sx && o.y1 > y - sy && o.y0 < y + sy).map(d => [o, d]));
+  const nivelM = o => Math.max(...[P(o.e.a), P(o.e.b)].map(q => q.owner === 'neutral' ? 0 : q.b.supermuro ? 6 : q.b.muro || 0));
+  function firmaM(q, x, y, sx, sy) { const L = murosEn(x, y, sx, sy).map(([o]) => o.e.a + '-' + o.e.b + ':' + nivelM(o) + (o.broken ? 'x' : '')); return L.length ? '|' + L.join() : ''; }
+  const muros = (x, y, sx, sy) => murosEn(x, y, sx + 8, sy + 10).map(([o, d]) => ({ pts: o.e.pts.map(q => [q[0] + d - x, (q[1] - y) / CY]), nivel: nivelM(o), roto: o.broken }));
+  // las chacras se juntan alrededor de las ciudades y en las tierras de labranza (fértiles o con grano); en el resto queda alguna suelta
+  function chacras(x, y, o) {
+    let m = o.trait === 'fertil' || DEPOSITS[o.id] === 'grano' ? 0.85 : 0.05; for (const q of state.provs) if ((q.city || q.capital) && Math.abs(q.y - y) < 150 && Math.abs(wdx(q.x - x)) < 120) { const c = citySite(q), R = cityR(q) * CITY_SCALE, l = Math.hypot(wdx(c.x - x), (c.y - y) / CY); m = Math.max(m, 1 - suave(R * 1.5, R * 1.5 + 34, l)); }
+    return m * (0.75 + 0.35 * Math.sin(x * 0.09 + 2 * Math.sin(y * 0.05)) * Math.cos(y * 0.11 + 1.3));
+  }
+  const claveCampo = q => { if (q.mar) return 'mar'; MUR(); if (q.fk !== mF) { q.fk = mF; q.fm = firmaM(q, q.x, q.y, TX / 2 + SOBRA, TY / 2 + SOBRA) + '/' + state.provs.filter(p => p.city && Math.abs(wdx(p.x - q.x)) < 150 && Math.abs(p.y - q.y) < 130).length; } return 'c,' + artOwner(q.L[0][0]) + q.fm; };
+  const FMC = new Map(), claveCiudad = p => { MUR(); const v = FMC.get(p.id); if (v && v[0] === mF + CIUDAD.clave(p)) return v[1]; const s = citySite(p), R = cityR(p) * CITY_SCALE; const k = CIUDAD.clave(p); FMC.set(p.id, [mF + k, k + firmaM(p, s.x, s.y, R * 2.1, R * 1.42)]); return FMC.get(p.id)[1]; };
   function abierto(p) {
     const sx = TX / 2 + SOBRA, sy = TY / 2 + SOBRA, cerca = (x, y, m) => Math.abs(wdx(x - p.x)) < sx + m && Math.abs(y - p.y) < sy + m, X = x => wdx(x - p.x), Y = y => (y - p.y) / CY, pe = i => p.L.reduce((s, [o, k]) => s + (TIERRA[o.terrain] || TIERRA.colina)[i] * (o.trait === 'arido' ? 0.4 : o.trait === 'pantano' && i === 3 ? 2 : 1) * k, 0) / p.L.reduce((s, o) => s + o[1], 0);
+    let den = 0; if (!p.mar) for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const x = p.x + i * sx / 3.5, y = p.y + j * sy / 3.5, o = prov(x, y); if (o && !isReef(o.id)) den += chacras(x, y, o) / 49; }
     const casas = []; for (const [o] of p.L) { if (o.id < 0 || o.city || o.capital || isReef(o.id)) continue; if (!RURAL.has(o.id) && !czLeft) ruralPlan(o); for (const e of (RURAL.get(o.id) || {}).items || []) if (cerca(e.x, e.y, -4)) casas.push([X(e.x), Y(e.y), e.name]); }
-    return { x: p.x, y: p.y, sx, sy, d: 0.8, campos: p.mar ? 0 : Math.round(pe(0) * 30), corrales: p.mar ? 0 : Math.round(pe(1)), granjas: p.mar ? 0 : Math.round(pe(2) * 3), monte: pe(3), edif: casas, clima: clima(p), bioma: (x, y) => bEn(p.x + x, p.y + y * CY),
-      siembra: (x, y) => { const o = prov(p.x + x, p.y + y * CY); return !!o && !isReef(o.id) && (TIERRA[o.terrain] || TIERRA.colina)[0] > 0.08 + 0.5 * mulberry32((x * 7 + y * 13) | 0)(); },
+    return { x: p.x, y: p.y, sx, sy, d: 0.8, campos: p.mar ? 0 : Math.round(pe(0) * 28 * den), corrales: p.mar ? 0 : Math.round(pe(1) * 1.4 * den), granjas: p.mar ? 0 : Math.round(pe(2) * 4 * den), muros: p.mar ? [] : muros(p.x, p.y, sx, sy), monte: pe(3), edif: casas, clima: clima(p), bioma: (x, y) => bEn(p.x + x, p.y + y * CY),
+      siembra: (x, y) => { const o = prov(p.x + x, p.y + y * CY); return !!o && !isReef(o.id) && Math.min(1, (TIERRA[o.terrain] || TIERRA.colina)[0] * 1.6) * chacras(p.x + x, p.y + y * CY, o) > 0.02 + 0.75 * mulberry32((x * 7 + y * 13) | 0)(); },
       arboles: TERR.filter(t => /oak|pine|forest/.test(t.kind) && cerca(t.x, t.y, 12)).map(t => [X(t.x), Y(t.y), t.kind === 'pine' ? 'pino' : 'frondoso']),
       cerros: TERR.filter(t => /peak|hill|volc/.test(t.kind) && cerca(t.x, t.y, 34)).map(t => [X(t.x), Y(t.y), t.w, t.kind === 'hill' ? 'bajo' : t.kind === 'volc' || (t.x * 7.31 + t.y * 3.17) % 1 < 0.45 ? 'medio' : 'alto', (t.x * 13.7 + t.y * 5.3) % 1]),
       rios: (RIVPOLY || []).flatMap(o => wrapOffs(p.x - sx - 10, p.x + sx + 10).filter(d => o.x1 + d > p.x - sx - 6 && o.x0 + d < p.x + sx + 6 && o.y1 > p.y - sy - 6 && o.y0 < p.y + sy + 6).map(d => ({ path: o.path, x: p.x - d, y: p.y }))),
@@ -45,11 +58,11 @@ window.MUNDO = (() => {
   }
   function campo(p, sitio) { // lo que rodea a la ciudad, tal como está en el mapa: bosques y caminos
     const R = cityR(p) * CITY_SCALE, sx = R * 2.1, sy = R * 1.42, cerca = (x, y, m) => Math.abs(x - sitio.x) < sx + m && Math.abs(y - sitio.y) < sy + m;
-    return { sx, sy, d: 0.6, bioma: (x, y) => bEn(sitio.x + x, sitio.y + y * CY), arboles: TERR.filter(t => /oak|pine|forest/.test(t.kind) && cerca(t.x, t.y, 12)).map(t => [t.x - sitio.x, (t.y - sitio.y) / CY, t.kind === 'pine' ? 'pino' : 'frondoso']),
+    return { sx, sy, d: 0.6, muros: muros(sitio.x, sitio.y, sx, sy), bioma: (x, y) => bEn(sitio.x + x, sitio.y + y * CY), arboles: TERR.filter(t => /oak|pine|forest/.test(t.kind) && cerca(t.x, t.y, 12)).map(t => [t.x - sitio.x, (t.y - sitio.y) / CY, t.kind === 'pine' ? 'pino' : 'frondoso']),
       caminos: buildRoads().filter(r => r.ids.includes(p.id)).map(r => { const P = r.pts.map(q => [q[0] - sitio.x, (q[1] - sitio.y) / CY]); if (r.ids[0] !== p.id) P.reverse(); const o = []; for (const q of P) if (!o.length || Math.hypot(q[0] - o[o.length - 1][0], q[1] - o[o.length - 1][1]) > 5) o.push(q); return o; }) };
   }
   async function trae(p) { // arma la escena de una ciudad sin frenar el mapa
-    const ab = !!p.tile, key = ab ? claveCampo(p) : CIUDAD.clave(p); pide = p.id; let s = null;
+    const ab = !!p.tile, key = ab ? claveCampo(p) : claveCiudad(p); pide = p.id; let s = null;
     try { const sigue = () => pide === p.id && !!state, C = ab && abierto(p); s = ab ? await CIUDAD.campo({ id: p.x * 31 + p.y | 0, owner: 'neutral', terrain: p.L[0][0].terrain, b: {} }, sigue, C, p.mar ? 'aldric' : artOwner(p.L[0][0])) : await CIUDAD.escena(p, sigue, campo); if (s && s !== 'no') { s.campo = ab; if (ab) { s.r.site.x = p.x; s.r.site.y = p.y; } } } catch (e) { console.error(e); falla = true; }
     if (pide === p.id) pide = null; if (!s) return; if (s === 'no') { falla = true; return; }
     const v = E.get(p.id); s.key = key; s.pid = p.id; s.sitio = { x: s.r.site.x, y: s.r.site.y }; s.nace = v ? v.nace : T; s.uso = T; if (v) CIUDAD3.soltar(v); E.set(p.id, s); needFrame = true; { const viendo = new Set([s, ...visto].map(q => q.A)), van = CIUDAD3.podar(viendo); if (van.length) for (const [i, q] of E) if (van.includes(q.A)) { CIUDAD3.soltar(q); E.delete(i); } }
@@ -60,7 +73,7 @@ window.MUNDO = (() => {
     if (!window.CIUDAD) { if (!busca.q) { busca.q = 1; cargaCiudad().catch(() => { falla = true; }); } return; }
     const L = state.provs.filter(p => Math.abs(wdx(p.x - x)) < an + 25 && Math.abs(p.y - y) < al + 20 && conviene(p)).sort(cerca).slice(0, 3);
     if (cam.z > CAMPO * 0.8 && (LIGHT !== 'soft' || window.CAMPOYA)) { const T = []; for (let i = Math.floor((x - an - SOBRA) / TX); i <= Math.floor((x + an + SOBRA) / TX); i++) for (let j = Math.max(0, Math.floor((y - al - SOBRA) / TY)); j <= Math.min(H / TY - 1, Math.floor((y + al + SOBRA) / TY)); j++) { const q = cuadro1(i, j); if (q.mar || q.L.some(o => known(o[0].id))) T.push(q); } L.push(...T.sort(cerca).slice(0, MAX - 1 - L.length)); }
-    const p = L.find(q => { const s = E.get(q.id); if (s) s.uso = T; return !s || s.key !== (q.tile ? claveCampo(q) : CIUDAD.clave(q)); }); if (p) trae(p);
+    const p = L.find(q => { const s = E.get(q.id); if (s) s.uso = T; return !s || s.key !== (q.tile ? claveCampo(q) : claveCiudad(q)); }); if (p) trae(p);
   }
   function limpia() { for (const s of E.values()) CIUDAD3.soltar(s); E.clear(); R.clear(); CUAD.clear(); pide = null; visto = []; }
   // vuelo de cámara hasta una ciudad; cualquier gesto del jugador lo corta
