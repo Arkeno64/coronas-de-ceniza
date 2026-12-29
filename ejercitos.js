@@ -91,7 +91,7 @@ window.EJER = (() => {
     if (mine) MUNDO.marcas(c, a, px, now);
     if (threatOf(a)) threatHalo(c, x, y, 34 * px, 18 * px, now);
     const h = (46 + 22 * lejos) * px, by = y; estandarte(c, a, x, by, h, e, now, col); c.globalAlpha = al0;
-    if (cam.z > 6) for (const b of R.bl) { const yb = Math.max(...b.e.map(q => q[1])); placa(c, a, b.c[0], yb + 9 * px, 14 * px, b.n, mine, cam.z > 10 ? U[b.t].n : ''); }
+    if (cam.z > 6) for (const b of R.bl) { const yb = Math.max(...b.e.map(q => q[1])); placa(c, a, b.c[0], yb + 9 * px, 14 * px, b.n, mine, cam.z > 10 ? U[b.t].n : ''); if (b.fl && fighting) { const ya = Math.min(...b.e.map(q => q[1])) - 7 * px, tx = b.fl === 2 ? _t('Por detrás +50 %') : _t('De costado +25 %'); c.font = `700 ${12 * px}px "Alegreya Sans","Inter",system-ui,sans-serif`; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 3.4 * px; c.strokeStyle = 'rgba(20,14,8,.9)'; c.strokeText(tx, b.c[0], ya); c.fillStyle = mine ? '#ffe08a' : '#ff9a86'; c.fillText(tx, b.c[0], ya); } }
     countPill(a, x, by + 9 * px, 13 * px, mine); engMark(a, x - 23 * px, by + 9 * px, 13 * px);
   }
   function dibujar(a, x, y, k0, sel, mine, fighting, now) {

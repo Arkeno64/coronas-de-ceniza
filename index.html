@@ -627,7 +627,8 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 
 /* celular: panel inferior plegable, menos datos a la vista y órdenes siempre visibles */
 .vetbadge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 4px;clip-path:polygon(50% 0,95% 22%,95% 68%,50% 100%,5% 68%,5% 22%);background:#b9b2a2;color:#2a1d10;font:800 12px 'Alegreya Sans',sans-serif;vertical-align:middle}.vetbadge.l4,.vetbadge.l5,.vetbadge.l6{background:#e3b13f}.vetbadge.l7,.vetbadge.l8,.vetbadge.l9{background:#c0392b;color:#fff3d6}
-.genrow{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;font-size:12.5px;margin-top:3px}.genrow .ic{width:14px;height:14px;vertical-align:-2px}.genrow i{font-style:normal;padding:0 6px;border:1px solid var(--gold-dim);border-radius:9px;font-size:11.5px}
+.genrow{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;font-size:12.5px;margin-top:3px}.gav{display:inline-block;flex:none;width:34px;height:34px;border-radius:50%;background-size:300% 300%;border:1px solid var(--gold-dim)}.gav.big{width:76px;height:76px;border-radius:6px}.portrait .gav.full{position:absolute;inset:2px;width:auto;height:auto;border:0;border-radius:5px;background-size:auto 300%}.portrait .gav.full~.plabel{position:absolute;left:0;right:0;bottom:6px;max-width:none;font-size:18px;text-shadow:0 0 5px #000,0 1px 3px #000}@media (min-width:700px){#sel .genrow .gav{display:none}}
+.genrow .ic{width:14px;height:14px;vertical-align:-2px}.genrow i{font-style:normal;padding:0 6px;border:1px solid var(--gold-dim);border-radius:9px;font-size:11.5px}
 #genpk{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:12px;background:rgba(0,0,0,.6)}.gsks{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:10px}.gsks button{display:grid;grid-template-columns:26px 1fr;gap:2px 8px;align-items:center;text-align:left;padding:10px;border:1px solid var(--gold-dim);border-radius:5px;background:linear-gradient(#3d3226,#1f1913);color:var(--parch)}.gsks button:hover:not(:disabled){border-color:var(--gold)}.gsks button:disabled{opacity:.4}.gsks .ic{width:22px;height:22px;grid-row:span 2}.gsks b{color:var(--gold);font-size:15px}.gsks span{font-size:13px}
 .portrait .vetbadge{position:absolute;top:6px;right:6px;min-width:24px;height:26px;font-size:14px}
 .vetrow{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center;font-size:12.5px}.vetrow .pbar{grid-column:2;display:block;height:6px;background:rgba(0,0,0,.4);border-radius:3px;overflow:hidden}.vetrow .pbar i{display:block;height:100%;background:linear-gradient(90deg,#b98a3a,#f1c75b)}.vetrow small{grid-column:2;color:var(--parch-dim);font-size:11.5px}.vetrow .vetbadge{grid-row:span 3}
@@ -1904,8 +1905,12 @@ const genPts = a => a.gl ? Math.max(0, Math.min(GEN_MAX, Math.floor((a.gw || 0) 
 const genMul = (list, def) => { let n = 0, m = 0; for (const a of list) { const c = count(a.u); n += c; if (a.gl) m += c * (GEN_BASE + (genSk(a, def ? 'mur' : 'van') ? 0.1 : 0)); } return n ? 1 + m / n : 1; };
 function genRise(a) { // ¿ya junta dos tipos de tropa de tierra?
   if (a.gl || a.f === 'neutral') return; let n = 0; for (const k of LANDU) if (a.u[k] >= 0.5) n++; if (n < 2) return;
-  genOf(a); const c = state.chars && state.chars[a.f], g = c && c.gens && c.gens[a.gen]; a.gl = 1; a.gw = g ? g.w : 0;
+  genOf(a); const c = state.chars && state.chars[a.f], g = c && c.gens && c.gens[a.gen]; a.gl = 1; a.gw = g ? g.w : 0; a.av = genFace(a);
 }
+// retratos: img/gen/<reino>.webp, lámina de 3×3 (0-4 hombres, 5-8 mujeres); no se repite mientras quede uno libre en el reino
+const genArt = f => ({ osric: 'aldric', antorcha: 'aldric', gharrak: 'umbral' })[f] || f;
+function genFace(a) { const w = !!(state.fem && state.fem[a.gen]), all = w ? [5, 6, 7, 8] : [0, 1, 2, 3, 4], used = state.armies.filter(b => b !== a && b.f === a.f && b.gl).map(b => b.av), free = all.filter(i => !used.includes(i)); return pick(free.length ? free : all); }
+const genPic = (a, cls = '') => a.gl && a.av != null ? `<span class="gav ${cls}" style="background-image:url(img/gen/${genArt(a.f)}.webp);background-position:${a.av % 3 * 50}% ${Math.floor(a.av / 3) * 50}%"></span>` : '';
 function genLearn(a, k) { if (!GSK[k] || genPts(a) < 1 || genSk(a, k)) return false; (a.gsk || (a.gsk = [])).push(k); state.dirty = true; return true; }
 function genWin(a) {
   if (!a.gl) return; a.gw = (a.gw || 0) + 1; if (!genPts(a)) return;
@@ -1913,7 +1918,7 @@ function genWin(a) {
   if (a.gw % GEN_STEP === 0) addLog(`${a.gen}${_t(' ganó ')}${a.gw}${_t(' batallas y puede aprender una habilidad. Elígela en el panel de su ejército.')}`, 'good', a.f);
 }
 // al unir ejércitos queda al mando el general con más victorias
-function genMix(x, y) { if (y.gl && (!x.gl || (y.gw || 0) > (x.gw || 0) || ((y.gw || 0) === (x.gw || 0) && (y.gsk || []).length > (x.gsk || []).length))) { x.gen = y.gen; x.gl = 1; x.gw = y.gw || 0; if (y.gsk) x.gsk = y.gsk.slice(); else delete x.gsk; } }
+function genMix(x, y) { if (y.gl && (!x.gl || (y.gw || 0) > (x.gw || 0) || ((y.gw || 0) === (x.gw || 0) && (y.gsk || []).length > (x.gsk || []).length))) { x.gen = y.gen; x.av = y.av; x.gl = 1; x.gw = y.gw || 0; if (y.gsk) x.gsk = y.gsk.slice(); else delete x.gsk; } }
 // al juntar ejércitos la experiencia se promedia según las tropas (los reclutas nuevos la diluyen)
 function mixXp(x, y) { genMix(x, y); const cx = count(x.u), cy = count(y.u); x.xp = cx + cy > 0 ? ((x.xp || 0) * cx + (y.xp || 0) * cy) / (cx + cy) : 0; }
 // nombres de ejércitos (Emiliano 2026-12-03): «3.ª Legión», cada reino con su palabra; se pueden renombrar
@@ -3088,6 +3093,62 @@ function stepMorale(dt) {
 }
 const moraleOf = list => { let n = 0, m = 0; for (const a of list) { const c = count(a.u); n += c; m += c * (a.mor ?? 1); } return n ? m / n : 1; };
 const campPow = (f, p) => state.camp && window.CAMP ? CAMP.pow(f, p) : 1; // ventajas que da la historia (los trolls en el barro)
+// ---------- Batalla en vivo (Emiliano 2026-12-29: «Mover tropas en vivo sobre el mapa») ----------
+// Cuando pelea un jugador, cada tropa tiene su lugar en el campo y pega según dónde está: de frente ×1, de costado +25 %, por detrás +50 %, según a quién tiene enfrente (caballería contra arqueros…), y si todavía no llega al enemigo, ×0,4.
+// Una tropa trabada mira siempre a su primer enemigo: por eso otra puede agarrarla de costado. El resto de la cuenta (fuerza, terreno, moral) no cambia.
+// a.tac = { t: última hora, o: [x, y] centro del campo en el mapa, b: { tropa: [x, y, ángulo, costado (0, 1 o 2), trabada, enemigo] }, q: { tropa: [[x, y]…] órdenes } }.
+// x, y se miden en el suelo desde el centro; en el mapa, y se achata por TACY. No depende del zoom ni de qué se esté dibujando.
+const TACY = 0.62, TAC = { lado: 0.25, atras: 0.5, lejos: 0.4, pie: 40, jin: 85, R: 62, sep: 21 }, TAC_TIRO = { arq: 26, bal: 26, amo: 22, cle: 30 }, TAC_JIN = { cab: 1, cpe: 1, amo: 1 };
+const tacOf = a => a.tac && state.time - a.tac.t < 0.35 && state.time >= a.tac.t - 0.01 ? a.tac : null;
+const tacR = a => TAC.R * (genSk(a, 'don') ? 1.6 : 1);
+function tacDim(a, t) { // frente y fondo de la tropa, igual que como la dibuja mundo.js
+  const tot = LANDU.reduce((q, k) => q + (a.u[k] || 0), 0) || 1, m = TAC_JIN[t], h = Math.max(6, a.u[t] * Math.min(20, 1000 / tot) * (m ? 0.5 : 1)), ex = m ? 1.7 : TAC_TIRO[t] ? 1.35 : 1.05, ey = m ? 3.3 : TAC_TIRO[t] ? 1.7 : 1.35, c = Math.max(4, Math.ceil(Math.sqrt(h * 2.2 * ey / ex)));
+  return [c * ex / 3.2, Math.ceil(h / c) * ey / 3.2];
+}
+function tacCampo(p, a) { // dónde se pelea: al sur de la ciudad, en tierra firme; en el camino, donde se cruzaron
+  if (!p) return armyPos(a);
+  try {
+    const ciu = p.city || p.capital, c = ciu ? citySite(p) : { x: p.x, y: p.y + 15 }, m = ciu ? cityR(p) * CITY_SCALE * 0.66 + 24 : 4, seco = (x, y) => { let n = 0; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if (wetAt(x + i * 13, y + j * 9)) n++; return n; }; let best = null;
+    for (const g of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.4, -2.4, 3.14]) for (const f of [1, 1.3]) { const x = c.x + Math.sin(g) * m * f / 0.66, y = c.y + Math.cos(g) * m * f, n = seco(x, y); if (!n) return [x, y]; if (!best || n < best[0]) best = [n, x, y]; }
+    return [best[1], best[2]];
+  } catch (e) { return [p.x, p.y + 30]; }
+}
+function tacPon(a, o, dir, i) { // la formación de arranque: a pie adelante, tiradores atrás, jinetes en las puntas. dir: 1 mira al sur, -1 al norte
+  const T = a.tac = { t: state.time, o, b: {}, q: {} }, L = LANDU.filter(k => a.u[k] >= 0.5), pie = L.filter(k => !TAC_JIN[k] && !TAC_TIRO[k]), tir = L.filter(k => TAC_TIRO[k] && !TAC_JIN[k]), jin = L.filter(k => TAC_JIN[k]), y0 = -dir * (TAC.sep + i * 14), g = dir * Math.PI / 2;
+  const fila = (l, y) => { const w = l.map(k => tacDim(a, k)[0] + 2), tot = w.reduce((q, v) => q + v, 0); let x = -tot / 2; l.forEach((k, j) => { T.b[k] = [x + w[j] / 2, y, g, 0, 0]; x += w[j]; }); return tot / 2; };
+  const h = Math.max(fila(pie, y0), fila(tir, y0 - dir * (pie.length ? 9 : 0))); jin.forEach((k, j) => { T.b[k] = [(j % 2 ? -1 : 1) * (h + 5 + tacDim(a, k)[0] / 2 + (j >> 1) * 8), y0, g, 0, 0]; });
+  return T;
+}
+function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde cada bando
+  const E = [A, B].map(l => l.filter(a => !inGar(a) && landN(a.u) >= 0.5)); if (!E[0].length || !E[1].length || !E.flat().some(a => isHuman(a.f))) return [1, 1];
+  const v = E.flat().map(tacOf).find(Boolean), o = v ? v.o : tacCampo(p, A[0]).map(n => Math.round(n * 10) / 10), norte = p && p.owner !== fa && B.some(b => b.f === p.owner) ? 1 : 0; // el dueño forma del lado de su ciudad
+  const G = E.map((l, s) => l.flatMap((a, i) => { const nuevo = !tacOf(a) || a.tac.o[0] !== o[0], T = nuevo ? tacPon(a, o, s === norte ? 1 : -1, i) : a.tac; T.t = state.time; T.nw = nuevo ? 1 : 0;
+    for (const k in T.b) if (!(a.u[k] >= 0.5)) { delete T.b[k]; delete T.q[k]; }
+    return LANDU.filter(k => a.u[k] >= 0.5).map(k => ({ a, k, T, b: T.b[k] || (T.b[k] = [0, (s === norte ? -1 : 1) * TAC.sep, 0, 0, 0]), d: tacDim(a, k), n: a.u[k], id: a.id + k })); }));
+  G.forEach((L, s) => { for (const q of L) if (q.T.nw && TAC_JIN[q.k] && !isHuman(q.a.f) && Math.random() < (difOf() === DIFS.facil ? 0 : difOf() === DIFS.dificil ? 0.7 : 0.35)) { const x = Math.sign(q.b[0]) || 1, y = Math.sign(q.b[1]) || 1; q.T.q[q.k] = [[x * 40, -y * 4], [x * 22, -y * (TAC.sep + 14)]]; } }); // la IA a veces rodea con la caballería
+  for (let sub = 0, z = Math.random() < 0.5 ? 1 : 0; sub < 2; sub++) [0, 1].map(i => i ^ z ^ sub).forEach(s => { const L = G[s], O = G[1 - s]; for (const q of L) {
+    const b = q.b, h = dt / 2 * (TAC_JIN[q.k] ? TAC.jin : TAC.pie) * (RACE(q.a.f) === 'gigante' ? 0.8 : 1); let Q = q.T.q[q.k], foe = O.find(e => e.id === b[5]) || null;
+    const lejos = e => Math.hypot(e.b[0] - b[0], e.b[1] - b[1]), alc = e => TAC_TIRO[q.k] || (q.d[1] + e.d[1]) / 2 + 0.6;
+    if (Q && Q.length && typeof Q[0] === 'string') { const e = O.find(x => x.id === Q[0]); if (e) { foe = e; b[5] = e.id; } else { delete q.T.q[q.k]; Q = null; } } // orden de atacar a una tropa en particular
+    else if (Q && Q.length) { // orden de ir a un lugar: va, esquivando a los enemigos
+      const [tx, ty] = Q[0]; let x = tx - b[0], y = ty - b[1]; const l = Math.hypot(x, y); b[4] = 0; b[3] = 0; b[5] = undefined;
+      if (l <= h + 0.5) { b[0] = tx; b[1] = ty; Q.shift(); if (!Q.length) delete q.T.q[q.k]; continue; }
+      x /= l; y /= l; for (const e of O) { const u = b[0] - e.b[0], w = b[1] - e.b[1], g = Math.hypot(u, w) || 1, R = e.d[0] / 2 + 7; if (g < R && l > 6) { const z = (1 - g / R) * 2.2, c = x * w - y * u > 0 ? 1 : -1; x += u / g * z - w / g * z * c * -0.6; y += w / g * z + u / g * z * c * -0.6; } }
+      const m = Math.hypot(x, y) || 1; b[0] += x / m * h; b[1] += y / m * h; b[2] = Math.atan2(y, x); continue;
+    }
+    if (!foe || !(b[4] && lejos(foe) <= alc(foe) + 3) && !(Q && Q.length)) { let m = 1e9; foe = null; for (const e of O) { const l = lejos(e) - (e.k === 'arq' && TAC_JIN[q.k] ? 6 : 0); if (l < m) { m = l; foe = e; } } b[5] = foe.id; }
+    const l = lejos(foe), r = alc(foe), x = (foe.b[0] - b[0]) / (l || 1), y = (foe.b[1] - b[1]) / (l || 1); b[2] = Math.atan2(y, x);
+    if (l > r) { const m = Math.min(h, l - r); b[0] += x * m; b[1] += y * m; } b[4] = l - r < 0.8 ? 1 : 0; b[3] = 0;
+    for (const e of L) if (e !== q && !TAC_TIRO[q.k]) { const u = b[0] - e.b[0], w = b[1] - e.b[1], g = Math.hypot(u, w), R = Math.min(9, (q.d[0] + e.d[0]) * 0.38); if (g < R) { const z = Math.min(1.5, (R - g) / 2), gg = g || 1; b[0] += (g ? u / gg : 1) * z; b[1] += w / gg * z * 0.4; } } // no se encima con los suyos
+  } });
+  const parte = (s, k) => { let n = 0, m = 0; for (const q of G[s]) { n += q.n; if (q.k === k) m += q.n; } return n ? m / n : 0; }; // power() ya cuenta la ventaja promedio entre tropas: acá vale la del enemigo que tiene enfrente
+  return G.map((L, s) => { let n = 0, m = 0; for (const q of L) { const w = q.n * (statOf(q.k, 'atk', q.a.f) || 1); let c = TAC.lejos; if (q.b[4]) { c = 1; const e = G[1 - s].find(x => x.id === q.b[5]); if (e && e.b[4] && e.b[5] !== q.id) { const z = Math.cos(Math.atan2(q.b[1] - e.b[1], q.b[0] - e.b[0]) - e.b[2]); q.b[3] = z < -0.5 ? 2 : z < 0.5 ? 1 : 0; c += q.b[3] === 2 ? TAC.atras : q.b[3] ? TAC.lado : 0; } if (e) c *= (1 + (e.k === U[q.k].strong ? 0.5 : e.k === U[q.k].weak ? -0.3 : 0)) / (1 + 0.5 * parte(1 - s, U[q.k].strong) - 0.3 * parte(1 - s, U[q.k].weak)); } for (let i = 0; i < 3; i++) q.b[i] = Math.round(q.b[i] * 100) / 100; n += w; m += w * c; } return n ? m / n : 1; });
+}
+function tacOrden(a, t, x, y) { // el jugador manda una tropa a un lugar del campo o contra una tropa enemiga
+  const T = tacOf(a); if (!T || !T.b[t] || !isFinite(x) || !isFinite(y)) return false; const R = tacR(a), l = Math.hypot(x, y); if (l > R) { x *= R / l; y *= R / l; }
+  for (const e of state.armies) { const V = e !== a && hostile(e.f, a.f) && tacOf(e); if (V && V.o[0] === T.o[0] && V.o[1] === T.o[1]) for (const k in V.b) if (Math.hypot(V.b[k][0] - x, V.b[k][1] - y) < tacDim(e, k)[0] / 2 + 1) { T.q[t] = [e.id + k]; T.b[t][4] = 0; return true; } }
+  if (wetAt(T.o[0] + x, T.o[1] + y * TACY)) return false; T.q[t] = [[Math.round(x * 10) / 10, Math.round(y * 10) / 10]]; T.b[t][4] = 0; return true;
+}
 function stepCombat(dt) {
   const byProv = new Map();
   for (const a of state.armies) if (a.at !== null) { if (!byProv.has(a.at)) byProv.set(a.at, []); byProv.get(a.at).push(a); }
@@ -3107,8 +3168,9 @@ function stepCombat(dt) {
       const sB = (fb === p.owner ? power(uB, uA, 'def', fb) * defMult(p) : power(uB, uA, 'atk', fb, sea) * (fa === p.owner ? 1 : defMult(p, fb) * 0.5 + 0.5)) * vetOf(B) * genMul(B, fb === p.owner) * (RACE(fb) === 'triton' && !p.coast && !sea ? 0.8 : 1) * campPow(fb, p);
       const K = 0.065 * dt * rnd(0.85, 1.15), mA = 0.4 + 0.6 * moraleOf(A), mB = 0.4 + 0.6 * moraleOf(B);
       const eA = fa !== p.owner && p.b.muro ? 1 + 0.1 * engAt(pid, fa) * (has(fa, 'u_mart') ? 2 : 1) : 1, eB = fb !== p.owner && p.b.muro ? 1 + 0.1 * engAt(pid, fb) * (has(fb, 'u_mart') ? 2 : 1) : 1;
+      const [tA, tB] = sea ? [1, 1] : tacStep(p, A, B, fa, dt); // dónde está parada cada tropa
       // la guarnición pelea junto a la milicia
-      let dB = sA * mA * eA * K, dA = sB * mB * eB * K;
+      let dB = sA * mA * eA * K * tA, dA = sB * mB * eB * K * tB;
       if (!sea && (fa === p.owner || fb === p.owner) && garOf(p) > 0.05 && garArm(p).length) {
         const mp = garOf(p) * GAR_ATK * defMult(p) * K, split = (u, d) => { const fr = garOf(p) / (garOf(p) + count(u)); p.gar = Math.max(0, garOf(p) - d * fr / GAR_DEF); return d * (1 - fr); };
         if (fa === p.owner) { dB += mp; dA = split(uA, dA); } else { dA += mp; dB = split(uB, dB); }
@@ -3154,7 +3216,8 @@ function stepCombat(dt) {
     done.add(a.id); done.add(b.id);
     if (a.ench !== b.id) { a.ench = b.id; b.ench = a.id; if (has(a.f, 'u_haen')) b.mor = Math.max(0.3, (b.mor ?? 1) - 0.25); if (has(b.f, 'u_haen')) a.mor = Math.max(0.3, (a.mor ?? 1) - 0.25); }
     const K = 0.065 * dt * rnd(0.85, 1.15), sA = power(a.u, b.u, 'atk', a.f) * vetOf([a]) * genMul([a]) * (0.4 + 0.6 * (a.mor ?? 1)), sB = power(b.u, a.u, 'atk', b.f) * vetOf([b]) * genMul([b]) * (0.4 + 0.6 * (b.mor ?? 1));
-    const kB = applyDamage([b], sA * K) || 0, kA = applyDamage([a], sB * K) || 0; giveXp([a], kB); giveXp([b], kA); tally(a.f, 'dead', kA); tally(a.f, 'kill', kB); tally(b.f, 'dead', kB); tally(b.f, 'kill', kA); if (state.obj) { objKill(a.f, b.f, kB); objKill(b.f, a.f, kA); }
+    const [tA, tB] = P(a.from).sea || P(a.to).sea ? [1, 1] : tacStep(null, [a], [b], a.f, dt);
+    const kB = applyDamage([b], sA * K * tA) || 0, kA = applyDamage([a], sB * K * tB) || 0; giveXp([a], kB); giveXp([b], kA); tally(a.f, 'dead', kA); tally(a.f, 'kill', kB); tally(b.f, 'dead', kB); tally(b.f, 'kill', kA); if (state.obj) { objKill(a.f, b.f, kB); objKill(b.f, a.f, kA); }
     const A = P(a.from), B = P(a.to), near = (a.from < a.to ? a.prog : 1 - a.prog) < 0.5 ? P(Math.min(a.from, a.to)) : P(Math.max(a.from, a.to));
     const [x, y] = armyPos(a);
     battleTick('m' + Math.min(a.id, b.id) + '-' + Math.max(a.id, b.id), near.sea ? (A.sea ? B : A) : near, a.f, b.f, kA + kB, count(a.u) + count(b.u), x, y, true, [a, b]);
@@ -3167,7 +3230,7 @@ function stepCombat(dt) {
     // barcos solos en costa ajena vuelven al mar
     else if (!q.sea && landN(a.u) < 0.5 && !a.path.length && q.owner !== a.f && rel(a.f, q.owner).st !== 'alianza') { const z = GEO.adj[q.id].find(n => n >= NL); if (z !== undefined) a.path = [z]; }
   }
-  for (const a of state.armies) genRise(a);
+  for (const a of state.armies) { genRise(a); if (a.tac && !tacOf(a)) delete a.tac; }
   // limpiar ejércitos destruidos
   const before = state.armies.length;
   state.armies = state.armies.filter(a => { for (const k of UT) if (a.u[k] < 0.02) a.u[k] = 0; const ok = !spent(a.u); if (!ok && a.gen) { const D = state.deadA || (state.deadA = []); D.push({ id: a.id, gen: a.gen, f: a.f, t: state.time }); if (D.length > 60) D.shift(); } return ok; });
@@ -4959,6 +5022,7 @@ function runCmd(f, c) {
     case 'lift': { const a = A(c.a); return !!a && a.at === null && a.atWall === a.to && !a.meet && turnBack(a); }
     case 'retreat': { const a = A(c.a); return !!a && retreat(a); }
     case 'stop': { const a = A(c.a); if (!a) return false; a.path = []; a.ord = []; return true; }
+    case 'tac': { const a = A(c.a); return !!a && tacOrden(a, c.t, +c.x, +c.y); }
     case 'gsk': { const a = A(c.a); return !!a && genLearn(a, c.s); }
     case 'rename': { const a = A(c.a), n = String(c.n || '').replace(/[<>]/g, '').trim().slice(0, 32); if (!a) return false; a.name = n || autoArmyName(f); return true; }
     case 'clearord': { const a = A(c.a); if (!a) return false; a.ord = []; return true; }
@@ -9374,7 +9438,7 @@ function renderOver(k, s, lw, lod, isc, pol) {
     ctx.fillStyle = 'rgba(241,199,91,0.12)'; ctx.fill(); ctx.setLineDash([6 / k, 4 / k]); ctx.lineDashOffset = -now * 20 / k; ctx.lineWidth = 2 / k; ctx.strokeStyle = '#f1c75b'; ctx.stroke(); ctx.setLineDash([]);
   }
   drawClouds(k, now);
-  for (const p of state.provs) if (p.battle && state.time - p.battle < 0.3 && canSee(p.id)) swords(ctx, p.x, p.y - 2 - R * 1.6, R * (0.9 + 0.1 * Math.sin(now * 8)));
+  for (const p of state.provs) if (p.battle && state.time - p.battle < 0.3 && canSee(p.id) && !ARM.some(a => a.at === p.id && tacOf(a))) swords(ctx, p.x, p.y - 2 - R * 1.6, R * (0.9 + 0.1 * Math.sin(now * 8)));
   for (const a of ARM) if (a.meet && a.id < a.meet) { const [x, y] = dpos(a); swords(ctx, x, y - R * 1.8, R * (0.9 + 0.1 * Math.sin(now * 8))); }
   // batallas grandes: quedan marcadas en el mapa con su nombre
   if (state.battles && k >= 0.55) for (const b of state.battles) {
@@ -10141,13 +10205,15 @@ function updateDisp(dt) {
       const est = !wet && d.tr; d.dust += est ? 0 : dt * (form ? 9 : 5);
       while (d.dust > 1) { d.dust--; const r = (form ? fs * 0.22 : 3.2 / Math.sqrt(cam.z)); fx({ k: 'dust', sea: wet, x: d.x - d.hx * r * 2.5 + (Math.random() - 0.5) * r * 2, y: d.y + r * 1.4 + (Math.random() - 0.5) * r, vx: -d.hx * r * 1.5 + (Math.random() - 0.5) * r, vy: -r * 0.6, r, t: 0, life: 0.9 + Math.random() * 0.6 }); }
     }
+    const real = tacOf(a) && window.MUNDO && MUNDO.tropa && MUNDO.tropa(a); // de cerca pelean los soldados de verdad (mundo.js): sin caídos ni chispas pintadas
     // bajas: destello y un caído que se desvanece
     if (n < d.n - 0.999) {
       const lost = Math.min(3, Math.floor(d.n - n)); d.n = n; d.hit = now;
-      if (vis && form) for (let i = 0; i < lost; i++) fx({ k: 'fall', x: d.x + (Math.random() - 0.5) * fs * 2, y: d.y + (Math.random() - 0.2) * fs * 0.8, r: fs, f: a.f, face: Math.random() < 0.5 ? 1 : -1, t2: dominant(a.u), t: 0, life: 2.2 });
+      if (vis && form && !real) for (let i = 0; i < lost; i++) fx({ k: 'fall', x: d.x + (Math.random() - 0.5) * fs * 2, y: d.y + (Math.random() - 0.2) * fs * 0.8, r: fs, f: a.f, face: Math.random() < 0.5 ? 1 : -1, t2: dominant(a.u), t: 0, life: 2.2 });
     } else if (n > d.n) d.n = n;
     // combate: chispas y flechas
-    if (vis && a.at !== null && playing && state.speed > 0) {
+    if (real && vis && playing && state.speed > 0) { const V = a.tac; for (const t in TAC_TIRO) { const b = V.b[t], e = b && b[4] && t !== 'cle' && state.armies.find(q => q.tac && b[5] && b[5].startsWith(q.id + '') && q.tac.b[b[5].slice((q.id + '').length)]); if (!e || Math.random() > dt * 9) continue; const w = e.tac.b[b[5].slice((e.id + '').length)], z = () => (Math.random() - 0.5) * 9; fx({ k: 'arrow', x: V.o[0] + b[0] + z(), y: V.o[1] + (b[1] + z() * 0.3) * TACY, tx: V.o[0] + w[0] + z(), ty: V.o[1] + (w[1] + z() * 0.3) * TACY, h: 5 + Math.random() * 2, r: 0.16, t: 0, life: 0.8 + Math.random() * 0.3 }); } }
+    else if (vis && a.at !== null && playing && state.speed > 0) {
       const foe = enemyNear(a);
       if (foe && Math.random() < dt * (form ? 10 : 4)) {
         const [ex, ey] = dpos(foe), mx = (d.x + ex) / 2, my = (d.y + ey) / 2 - (form ? fs * 0.4 : 2), r = form ? fs * 0.09 : 1.3 / Math.sqrt(cam.z);
@@ -10463,7 +10529,7 @@ function showArmyDetail0(id) {
   const tot = count(a.u), lim = armySize(a.f);
   el.innerHTML = `${_t("<div class=\"frame pdcard armysheet\" role=\"dialog\" aria-label=\"Ficha de ")}${esc(armyName(a))}">
     <button class="pdx" data-x aria-label="Cerrar">✕</button>
-    <div class="pd-h"><span class="shield big" style="background:${rgb(a.f)}">${embSvg(a.f)}</span><div><h2>${esc(armyName(a))}</h2><p>${esc(F[a.f].name)}${a.gl ? `${_t(" · al mando de <b>")}${esc(a.gen)}</b> · ${a.gw || 0}${_t(" victorias")}${(a.gsk || []).map(k => ` · ${GSK[k].n}`).join('')}` : ''}${_t("</p></div></div>\n    <div class=\"pd-grid\">\n      <section><h3>Tropas</h3><table class=\"adt\"><tr><th></th><th>Cant.</th><th>Ataque</th><th>Defensa</th><th>Veloc.</th></tr>")}${ks.map(k => `<tr><td>${ico(k)} ${U[k].n}</td><td><b>${Math.ceil(a.u[k] - 0.001)}</b></td><td>${statOf(k, 'atk', a.f)}</td><td>${statOf(k, 'def', a.f)}</td><td>${U[k].spd != null ? '×' + U[k].spd : '—'}</td></tr>`).join('')}${_t("</table>\n        <p class=\"hint\">Tu reino: ")}${Math.round(troopsOf(a.f))}${_t(" de ")}${lim}${_t(" tropas")}${has(a.f, 'mando') ? '' : _t(' (100 con Estado mayor)')}${_t(" y ")}${armiesOf(a.f)}${_t(" de ")}${armyCap(a.f)}${_t(" ejércitos.</p></section>\n      <section><h3>Fuerza</h3><table>")}${row(`${ico('atk')}${_t(" Ataque")}${sea ? _t(' en el mar') : ''}`, `<b>${Math.round(power(a.u, null, 'atk', a.f, sea) * vm)}</b>`)}${row(`${ico('def')}${_t(" Defensa")}`, `<b>${Math.round(power(a.u, null, 'def', a.f, sea) * vm)}</b>`)}${row(_t('Moral'), `<b style="color:${mor >= 80 ? '#8fc36a' : mor >= 55 ? '#e8c06a' : '#e0715a'}">${mor}${_t(" %</b> · baja lejos de tu territorio")}`)}${row(_t('Experiencia'), `${_t("nivel <b>")}${vetLvl(a)}</b> · ${Math.floor(a.xp || 0)}${_t(" bajas causadas")}${vetNext(a) ? `${_t(" · próximo nivel a las ")}${vetNext(a)}` : ''}`)}${row(_t('Máquinas de asedio'), `${a.eng || 0}${_t(" de ")}${ENG_MAX}`)}${row(_t('Mantenimiento'), `${upk.toFixed(1)}${_t(" de grano por día")}`)}${_t("</table></section>\n      <section><h3>Situación</h3><table>")}${row(_t('Dónde está'), esc(loc))}${row(_t('Destino'), dest ? esc(dest) + (a.at === null || (a.path || []).length ? `${_t(" · llega en ")}${fmtH(etaOf(a))}` : '') : _t('quieto'))}${a.ord && a.ord.length ? row(_t('Luego'), a.ord.map(i => esc(P(i).name)).join(' → ')) : ''}${a.meet ? row(_t('Estado'), _t('<b class="warn">peleando en el camino</b>')) : ''}${a.atWall != null && a.at === null ? row(_t('Estado'), `${_t("<b class=\"warn\">derribando la muralla de ")}${esc(P(a.atWall).name)}</b> · ${Math.round(wallHp(P(a.atWall)))}/${Math.round(wallMax(P(a.atWall)))}`) : ''}${_t("</table>\n        <h3>Batallas de su general</h3>")}${bats.length ? `<ul class="sg-b">${bats.map(b => `<li class="${b.win === a.f ? 'win' : 'loss'}">${esc(b.name)} · ${dayS(b.t)} · ${b.win === a.f ? _t('victoria') : _t('derrota')}${b.story ? `<p class="sg-st">${esc(b.story)}</p>` : ''}</li>`).join('')}</ul>` : _t('<p class="hint">Todavía no peleó una batalla grande.</p>')}${_t("</section>\n    </div>\n    <div class=\"btns\"><button class=\"gbtn\" data-x>Cerrar</button>")}${a.f === me ? _t('<button class="gbtn gold" id="adGo">Centrar en el mapa</button>') : ''}</div></div>`;
+    <div class="pd-h">${genPic(a, 'big') || `<span class="shield big" style="background:${rgb(a.f)}">${embSvg(a.f)}</span>`}<div><h2>${esc(armyName(a))}</h2><p>${esc(F[a.f].name)}${a.gl ? `${_t(" · al mando de <b>")}${esc(a.gen)}</b> · ${a.gw || 0}${_t(" victorias")}${(a.gsk || []).map(k => ` · ${GSK[k].n}`).join('')}` : ''}${_t("</p></div></div>\n    <div class=\"pd-grid\">\n      <section><h3>Tropas</h3><table class=\"adt\"><tr><th></th><th>Cant.</th><th>Ataque</th><th>Defensa</th><th>Veloc.</th></tr>")}${ks.map(k => `<tr><td>${ico(k)} ${U[k].n}</td><td><b>${Math.ceil(a.u[k] - 0.001)}</b></td><td>${statOf(k, 'atk', a.f)}</td><td>${statOf(k, 'def', a.f)}</td><td>${U[k].spd != null ? '×' + U[k].spd : '—'}</td></tr>`).join('')}${_t("</table>\n        <p class=\"hint\">Tu reino: ")}${Math.round(troopsOf(a.f))}${_t(" de ")}${lim}${_t(" tropas")}${has(a.f, 'mando') ? '' : _t(' (100 con Estado mayor)')}${_t(" y ")}${armiesOf(a.f)}${_t(" de ")}${armyCap(a.f)}${_t(" ejércitos.</p></section>\n      <section><h3>Fuerza</h3><table>")}${row(`${ico('atk')}${_t(" Ataque")}${sea ? _t(' en el mar') : ''}`, `<b>${Math.round(power(a.u, null, 'atk', a.f, sea) * vm)}</b>`)}${row(`${ico('def')}${_t(" Defensa")}`, `<b>${Math.round(power(a.u, null, 'def', a.f, sea) * vm)}</b>`)}${row(_t('Moral'), `<b style="color:${mor >= 80 ? '#8fc36a' : mor >= 55 ? '#e8c06a' : '#e0715a'}">${mor}${_t(" %</b> · baja lejos de tu territorio")}`)}${row(_t('Experiencia'), `${_t("nivel <b>")}${vetLvl(a)}</b> · ${Math.floor(a.xp || 0)}${_t(" bajas causadas")}${vetNext(a) ? `${_t(" · próximo nivel a las ")}${vetNext(a)}` : ''}`)}${row(_t('Máquinas de asedio'), `${a.eng || 0}${_t(" de ")}${ENG_MAX}`)}${row(_t('Mantenimiento'), `${upk.toFixed(1)}${_t(" de grano por día")}`)}${_t("</table></section>\n      <section><h3>Situación</h3><table>")}${row(_t('Dónde está'), esc(loc))}${row(_t('Destino'), dest ? esc(dest) + (a.at === null || (a.path || []).length ? `${_t(" · llega en ")}${fmtH(etaOf(a))}` : '') : _t('quieto'))}${a.ord && a.ord.length ? row(_t('Luego'), a.ord.map(i => esc(P(i).name)).join(' → ')) : ''}${a.meet ? row(_t('Estado'), _t('<b class="warn">peleando en el camino</b>')) : ''}${a.atWall != null && a.at === null ? row(_t('Estado'), `${_t("<b class=\"warn\">derribando la muralla de ")}${esc(P(a.atWall).name)}</b> · ${Math.round(wallHp(P(a.atWall)))}/${Math.round(wallMax(P(a.atWall)))}`) : ''}${_t("</table>\n        <h3>Batallas de su general</h3>")}${bats.length ? `<ul class="sg-b">${bats.map(b => `<li class="${b.win === a.f ? 'win' : 'loss'}">${esc(b.name)} · ${dayS(b.t)} · ${b.win === a.f ? _t('victoria') : _t('derrota')}${b.story ? `<p class="sg-st">${esc(b.story)}</p>` : ''}</li>`).join('')}</ul>` : _t('<p class="hint">Todavía no peleó una batalla grande.</p>')}${_t("</section>\n    </div>\n    <div class=\"btns\"><button class=\"gbtn\" data-x>Cerrar</button>")}${a.f === me ? _t('<button class="gbtn gold" id="adGo">Centrar en el mapa</button>') : ''}</div></div>`;
   el.hidden = false;
   const g = el.querySelector('#adGo'); if (g) g.addEventListener('click', () => { el.hidden = true; selArmy = a.id; const [x, y] = dpos(a); centerOn(x, y); renderPanel(); });
 }
@@ -11559,7 +11625,7 @@ function renderSel() {
     const mor = Math.round((a.mor ?? 1) * 100), morTxt = `${_t(" · moral <b style=\"color:")}${mor >= 80 ? '#8fc36a' : mor >= 55 ? '#e8c06a' : '#e0715a'}${_t("\" title=\"La moral baja lejos de tu territorio y de tu capital y se recupera en tierra propia. Con moral baja pelea peor.\">")}${mor} %</b>`;
     const engTxt = a.eng || a.engB ? ` · ${ico('cat')} ${a.eng || 0}${_t(" máquinas de asedio")}${a.engB ? `${_t(" (otra lista en ")}${fmtH(a.engB)})` : ''}` : '';
     const ordTxt = a.ord && a.ord.length ? `${_t(" · luego ")}${a.ord.map(i => esc(P(i).name)).join(' → ')} <button class="linkbtn" data-act="clearord">quitar</button>` : '';
-    portrait = `<div class="portrait aport" data-ainfo="${a.id}${_t("\" title=\"Ver ficha del ejército\" style=\"--fc:")}${rgb(a.f)}">${ico(dominant(a.u), 'big')}<span class="plabel">${Math.ceil(count(a.u))}</span>${vetLvl(a) > 1 ? `<span class="vetbadge l${vetLvl(a)}">${vetLvl(a)}</span>` : ''}</div>`;
+    portrait = `<div class="portrait aport" data-ainfo="${a.id}${_t("\" title=\"Ver ficha del ejército\" style=\"--fc:")}${rgb(a.f)}">${genPic(a, 'full') || ico(dominant(a.u), 'big')}<span class="plabel">${Math.ceil(count(a.u))}</span>${vetLvl(a) > 1 ? `<span class="vetbadge l${vetLvl(a)}">${vetLvl(a)}</span>` : ''}</div>`;
     info = `<div class="ttl"><h2 class="aname"><span>${esc(armyName(a))}</span><button class="linkbtn renbtn" data-act="rename" title="Cambiar el nombre del ejército">✎</button></h2><p>${loc}${embTxt}${fighting ? _t(' · <b class="warn">en batalla</b>') : ''}${morTxt}${engTxt}${ordTxt}</p></div>
       <div class="stack">${UT.filter(k => !isShip(k) || a.u[k] >= 0.5).map(k => `<div class="stk ${a.u[k] < 0.5 ? 'off' : ''}" title="${U[k].n}">${ico(k)}<b>${Math.ceil(a.u[k] - 0.001)}</b></div>`).join('')}${_t("\n      <div class=\"stat\" title=\"Ataque")}${afloat(a) ? _t(' en el mar') : ''}">${ico('atk')}<b>${Math.round(power(a.u, null, 'atk', a.f, afloat(a)) * vetMult(a))}</b></div><div class="stat" title="Defensa">${ico('def')}<b>${Math.round(power(a.u, null, 'def', a.f, afloat(a)) * vetMult(a))}</b></div></div>
       ${vetHtml(a)}${genHtml(a)}
@@ -11911,12 +11977,12 @@ function vetHtml(a) {
 // el general en el panel del ejército: nombre, victorias, habilidades y, si le toca, el botón para mejorarlo
 function genHtml(a) {
   if (!a.gl) return ''; const w = a.gw || 0, n = (a.gsk || []).length, nx = GEN_STEP * (n + 1);
-  return `<div class="genrow"><span>${ico('crown')} <b>${esc(a.gen)}</b> · ${n >= GEN_MAX ? `${w}${_t(' victorias')}` : `${w}/${nx}${_t(' victorias')}`}</span>${(a.gsk || []).map(k => `<i title="${GSK[k].d}">${ico(GSK[k].i)}${GSK[k].n}</i>`).join('')}${genPts(a) ? `<button class="gbtn gold" data-act="gensk">${_t('Mejorar general')}</button>` : ''}</div>`;
+  return `<div class="genrow">${genPic(a)}<span><b>${esc(a.gen)}</b> · ${n >= GEN_MAX ? `${w}${_t(' victorias')}` : `${w}/${nx}${_t(' victorias')}`}</span>${(a.gsk || []).map(k => `<i title="${GSK[k].d}">${ico(GSK[k].i)}${GSK[k].n}</i>`).join('')}${genPts(a) ? `<button class="gbtn gold" data-act="gensk">${_t('Mejorar general')}</button>` : ''}</div>`;
 }
 function showGenPick(id) {
   const a = state.armies.find(x => x.id === id); if (!a || !genPts(a)) return; let el = document.getElementById('genpk'); if (el) el.remove();
   el = document.createElement('div'); el.id = 'genpk'; document.body.appendChild(el);
-  el.innerHTML = `<div class="frame pdcard" role="dialog" aria-label="${_t('Mejorar general')}"><button class="pdx" data-x aria-label="${_t('Cerrar')}">✕</button><div class="pd-h"><div><h2>${esc(a.gen)}</h2><p>${a.gw}${_t(' victorias')} · ${_t('Elige una habilidad')}</p></div></div><div class="gsks">${Object.keys(GSK).map(k => `<button data-gsk="${k}" ${genSk(a, k) ? 'disabled' : ''}>${ico(GSK[k].i)}<b>${GSK[k].n}</b><span>${GSK[k].d}</span></button>`).join('')}</div></div>`;
+  el.innerHTML = `<div class="frame pdcard" role="dialog" aria-label="${_t('Mejorar general')}"><button class="pdx" data-x aria-label="${_t('Cerrar')}">✕</button><div class="pd-h">${genPic(a, 'big')}<div><h2>${esc(a.gen)}</h2><p>${a.gw}${_t(' victorias')} · ${_t('Elige una habilidad')}</p></div></div><div class="gsks">${Object.keys(GSK).map(k => `<button data-gsk="${k}" ${genSk(a, k) ? 'disabled' : ''}>${ico(GSK[k].i)}<b>${GSK[k].n}</b><span>${GSK[k].d}</span></button>`).join('')}</div></div>`;
   el.addEventListener('click', e => { const b = e.target.closest('[data-gsk]'); if (b && !b.disabled) { cmd({ k: 'gsk', a: id, s: b.dataset.gsk }); el.remove(); renderPanel(); } else if (e.target === el || e.target.closest('[data-x]')) el.remove(); });
 }
 function armiesHtml() {
@@ -13785,6 +13851,6 @@ window.MP = MP;
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
 <script src="mundo.js?v7" async></script>
-<script src="ejercitos.js?v5" async></script>
+<script src="ejercitos.js?v6" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>
