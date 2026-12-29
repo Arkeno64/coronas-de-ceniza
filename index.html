@@ -628,6 +628,12 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 /* celular: panel inferior plegable, menos datos a la vista y órdenes siempre visibles */
 .vetbadge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 4px;clip-path:polygon(50% 0,95% 22%,95% 68%,50% 100%,5% 68%,5% 22%);background:#b9b2a2;color:#2a1d10;font:800 12px 'Alegreya Sans',sans-serif;vertical-align:middle}.vetbadge.l4,.vetbadge.l5,.vetbadge.l6{background:#e3b13f}.vetbadge.l7,.vetbadge.l8,.vetbadge.l9{background:#c0392b;color:#fff3d6}
 .genrow{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;font-size:12.5px;margin-top:3px}.gav{display:inline-block;flex:none;width:34px;height:34px;border-radius:50%;background-size:300% 300%;border:1px solid var(--gold-dim)}.gav.big{width:76px;height:76px;border-radius:6px}.portrait .gfull{position:absolute;inset:2px;overflow:hidden;border-radius:5px}.gfull .gav{position:absolute;height:100%;width:auto;aspect-ratio:1;left:50%;transform:translateX(-50%);border:0;border-radius:0}.portrait .gfull~.plabel{position:absolute;left:0;right:0;bottom:6px;max-width:none;font-size:18px;text-shadow:0 0 5px #000,0 1px 3px #000}@media (min-width:700px){#sel .genrow .gav{display:none}}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text}body:has(#sel[hidden]) #selMin{display:none!important}
+#btl{flex:1;min-width:0;max-width:1100px;margin:0 auto;padding:8px 12px;display:flex;flex-direction:column;gap:7px}#btl[hidden]{display:none}body.enbtl #sel,body.enbtl #selMin{display:none!important}
+.btop{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700}.btop b{min-width:26px;text-align:center}.bfz{flex:1;height:12px;border-radius:6px;overflow:hidden;background:var(--cb);border:1px solid #000}.bfz i{display:block;height:100%;background:var(--ca);transition:width .4s}.btop button{flex:none;width:36px;height:36px;border:1px solid var(--gold-dim);border-radius:6px;background:#1d1610;color:var(--gold);font-size:16px;cursor:pointer}
+.btps,.bord{display:flex;gap:6px;overflow-x:auto}.btps button,.bord button{flex:1 1 0;min-width:62px;border:1px solid var(--gold-dim);border-radius:6px;background:linear-gradient(#33271b,#20170f);color:#f4e8cf;font:600 13px Inter,'Alegreya Sans',sans-serif;padding:5px 4px;min-height:48px;cursor:pointer}.btps button.on{border-color:#ffe08a;box-shadow:0 0 0 1px #ffe08a inset;background:#4a3820}.btps .ic{width:17px;height:17px;vertical-align:-3px;margin-right:3px}.btps small{display:block;font-weight:500;font-size:12px;color:#d9c7a0;white-space:nowrap}.btps small.mal{color:#ff9a86}.btps small.bien{color:#b9e39a}.bval{display:block;height:5px;margin:3px 4px;border-radius:3px;background:rgba(0,0,0,.5);overflow:hidden}.bval i{display:block;height:100%}
+.bord button{min-height:44px;color:var(--gold)}.bord button.oro{background:linear-gradient(#e9c877,#b98a35);color:#2a1d10}.bord button:disabled{opacity:.4;cursor:default}.bavi{display:flex;align-items:center;gap:10px}.bavi button{flex:none;min-height:40px;padding:0 14px;pointer-events:auto}#feed .toast.bavi{pointer-events:auto}
+@media (max-width:760px){#btl{margin:0;flex:none;padding:7px 8px;gap:6px}.btps button,.bord button{min-width:0;font-size:12.5px;padding:4px 2px}}
 .gno{opacity:.75}.genrow .ic{width:14px;height:14px;vertical-align:-2px}.genrow i{font-style:normal;padding:0 6px;border:1px solid var(--gold-dim);border-radius:9px;font-size:11.5px}
 #genpk{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:12px;background:rgba(0,0,0,.6)}.gsks{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:10px}.gsks button{display:grid;grid-template-columns:26px 1fr;gap:2px 8px;align-items:center;text-align:left;padding:10px;border:1px solid var(--gold-dim);border-radius:5px;background:linear-gradient(#3d3226,#1f1913);color:var(--parch)}.gsks button:hover:not(:disabled){border-color:var(--gold)}.gsks button:disabled{opacity:.4}.gsks .ic{width:22px;height:22px;grid-row:span 2}.gsks b{color:var(--gold);font-size:15px}.gsks span{font-size:13px}
 .portrait .vetbadge{position:absolute;top:6px;right:6px;min-width:24px;height:26px;font-size:14px}
@@ -1102,6 +1108,7 @@ a.ylogo:hover{color:#fff}
   <aside id="drawer" class="frame" hidden><div class="dhead"><h3 id="drawerTitle"></h3><button id="drawerClose" aria-label="Cerrar"><svg class="ic"><use href="#i-close"/></svg></button></div><div id="drawerBody"></div></aside>
   <div class="bottom">
     <div class="miniwrap frame"><canvas id="mini" aria-label="Minimapa"></canvas></div>
+    <section id="btl" class="frame" hidden></section>
     <button id="selMin" aria-label="Plegar o desplegar el panel">▾ Plegar</button>
     <section id="sel" class="frame"></section>
   </div>
@@ -2821,10 +2828,10 @@ function applyDamage(list, lost, sea = false) {
   const s = sumU(list), grp = sea ? SHIPU : LANDU;
   let ks = grp.filter(k => s[k] > 0.01); if (!ks.length) ks = UT;
   const tot = ks.reduce((t, k) => t + s[k], 0); if (tot <= 0) return;
-  const fr = Math.min(1, lost / tot); let rest = 0;
+  const fr = Math.min(1, lost / tot), D = sea ? null : tacBajas(list, ks, lost, tot); let rest = 0;
   for (const a of list) {
     const tr = RACE(a.f) === 'troll', h = healOf(a) * (genSk(a, 'cir') ? 0.85 : 1) * (tr && a.at != null && has(a.f, 'u_trpi') && P(a.at).owner === a.f ? 0.85 : 1);
-    for (const k of ks) { const d = Math.min(a.u[k], a.u[k] * fr * h); a.u[k] -= d; if (tr && !sea && d > 0 && !isShip(k)) { (a.reg || (a.reg = {}))[k] = (a.reg[k] || 0) + d; a.regT = state.time; } }
+    for (const k of ks) { const d = Math.min(a.u[k], (D ? D.get(a.id + k) || 0 : a.u[k] * fr) * h); a.u[k] -= d; if (tr && !sea && d > 0 && !isShip(k)) { (a.reg || (a.reg = {}))[k] = (a.reg[k] || 0) + d; a.regT = state.time; } }
     if (spent(a.u)) { rest += count(a.u); for (const k of UT) a.u[k] = 0; a.reg = null; } // el último resto cae con los demás
   }
   return tot * fr + rest; // bajas causadas
@@ -3099,9 +3106,20 @@ const campPow = (f, p) => state.camp && window.CAMP ? CAMP.pow(f, p) : 1; // ven
 // ---------- Batalla en vivo (Emiliano 2026-12-29: «Mover tropas en vivo sobre el mapa») ----------
 // Cuando pelea un jugador, cada tropa tiene su lugar en el campo y pega según dónde está: de frente ×1, de costado +25 %, por detrás +50 %, según a quién tiene enfrente (caballería contra arqueros…), y si todavía no llega al enemigo, ×0,4.
 // Una tropa trabada mira siempre a su primer enemigo: por eso otra puede agarrarla de costado. El resto de la cuenta (fuerza, terreno, moral) no cambia.
-// a.tac = { t: última hora, o: [x, y] centro del campo en el mapa, b: { tropa: [x, y, ángulo, costado (0, 1 o 2), trabada, enemigo] }, q: { tropa: [[x, y]…] órdenes } }.
+// a.tac = { t: última hora, o: [x, y] centro del campo en el mapa, b: { tropa: [x, y, ángulo, costado (0, 1 o 2), trabada, enemigo, valor 0-1, impulso 0-1, huye hasta, cuántos eran] }, q: { tropa: [[x, y]…] órdenes }, m: { tropa: 'agu' aguanta | 'car' carga }, w: hora de la arenga }.
+// Emiliano 2026-12-28: «Necesita más jugabilidad». Valor: baja con las muertes, más de costado y por detrás; en 0,2 la tropa huye un rato y después vuelve. Impulso: se junta corriendo hacia el enemigo y se gasta en el choque; frenar la carga es aguantar con lanzas. Arenga: una por batalla, si el ejército tiene general.
 // x, y se miden en el suelo desde el centro; en el mapa, y se achata por TACY. No depende del zoom ni de qué se esté dibujando.
-const TACY = 0.62, TAC = { lado: 0.25, atras: 0.5, lejos: 0.4, pie: 40, jin: 85, R: 62, sep: 21 }, TAC_TIRO = { arq: 26, bal: 26, amo: 22, cle: 30 }, TAC_JIN = { cab: 1, cpe: 1, amo: 1 };
+const TACY = 0.62, TAC = { lado: 0.25, atras: 0.5, lejos: 0.4, pie: 40, jin: 85, R: 62, sep: 21 }, TAC_TIRO = { arq: 26, bal: 26, amo: 22, cle: 30 }, TAC_JIN = { cab: 1, cpe: 1, amo: 1 }, TAC_LAN = { lan: 1, gua: 1 }, VAL = { huye: 0.2, muerte: 1, lado: 0.1, atras: 0.22, dura: 0.7, vuelve: 0.55, grito: 0.4, gritoH: 1 };
+const TGOLPE = { t: -1, m: new Map() }; // a quién le pegaron en este paso, y cuánto (no se guarda en la partida)
+const tacVal = b => b[6] == null ? 1 : b[6], tacHuye = b => (b[8] || 0) > state.time;
+// las bajas caen sobre la tropa que está recibiendo los golpes, no parejas en todo el ejército
+function tacBajas(list, ks, lost, tot) {
+  if (TGOLPE.t !== state.time || !list.some(a => tacOf(a))) return null; const L = []; let g = 0;
+  for (const a of list) for (const k of ks) if (a.u[k] > 0) { const w = TGOLPE.m.get(a.id + k) || 0; g += w; L.push({ id: a.id + k, n: a.u[k], w, d: 0 }); } if (!g) return null;
+  for (const e of L) e.w = 0.25 * e.n / tot + 0.75 * e.w / g; let r = Math.min(lost, tot);
+  for (let i = 0; i < 6 && r > 1e-9; i++) { const V = L.filter(e => e.n - e.d > 1e-9), W = V.reduce((q, e) => q + e.w, 0); if (!V.length || !W) break; let u = 0; for (const e of V) { const d = Math.min(e.n - e.d, r * e.w / W); e.d += d; u += d; } r -= u; }
+  return new Map(L.map(e => [e.id, e.d]));
+}
 const tacOf = a => a.tac && state.time - a.tac.t < 0.35 && state.time >= a.tac.t - 0.01 ? a.tac : null;
 const tacR = a => TAC.R * (genSk(a, 'don') ? 1.6 : 1);
 function tacDim(a, t) { // frente y fondo de la tropa, igual que como la dibuja mundo.js
@@ -3117,42 +3135,67 @@ function tacCampo(p, a) { // dónde se pelea: al sur de la ciudad, en tierra fir
   } catch (e) { return [p.x, p.y + 30]; }
 }
 function tacPon(a, o, dir, i) { // la formación de arranque: a pie adelante, tiradores atrás, jinetes en las puntas. dir: 1 mira al sur, -1 al norte
-  const T = a.tac = { t: state.time, o, b: {}, q: {} }, L = LANDU.filter(k => a.u[k] >= 0.5), pie = L.filter(k => !TAC_JIN[k] && !TAC_TIRO[k]), tir = L.filter(k => TAC_TIRO[k] && !TAC_JIN[k]), jin = L.filter(k => TAC_JIN[k]), y0 = -dir * (TAC.sep + i * 14), g = dir * Math.PI / 2;
+  const T = a.tac = { t: state.time, o, b: {}, q: {}, m: {} }, L = LANDU.filter(k => a.u[k] >= 0.5), pie = L.filter(k => !TAC_JIN[k] && !TAC_TIRO[k]), tir = L.filter(k => TAC_TIRO[k] && !TAC_JIN[k]), jin = L.filter(k => TAC_JIN[k]), y0 = -dir * (TAC.sep + i * 14), g = dir * Math.PI / 2;
   const fila = (l, y) => { const w = l.map(k => tacDim(a, k)[0] + 2), tot = w.reduce((q, v) => q + v, 0); let x = -tot / 2; l.forEach((k, j) => { T.b[k] = [x + w[j] / 2, y, g, 0, 0]; x += w[j]; }); return tot / 2; };
   const h = Math.max(fila(pie, y0), fila(tir, y0 - dir * (pie.length ? 9 : 0))); jin.forEach((k, j) => { T.b[k] = [(j % 2 ? -1 : 1) * (h + 5 + tacDim(a, k)[0] / 2 + (j >> 1) * 8), y0, g, 0, 0]; });
   return T;
 }
 function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde cada bando
   const E = [A, B].map(l => l.filter(a => !inGar(a) && LANDU.some(k => a.u[k] >= 0.5))); // un resto de 0,3 lanceros y 0,3 arqueros ya no forma
-  if (!E[0].length || !E[1].length || !E.flat().some(a => isHuman(a.f))) return [1, 1];
+  if (!E[0].length || !E[1].length || !E.flat().some(a => isHuman(a.f))) return [E[1].length ? 1 : 8, E[0].length ? 1 : 8]; // a los restos sueltos se los termina enseguida
   const v = E.flat().map(tacOf).find(Boolean), o = v ? v.o : tacCampo(p, A[0]).map(n => Math.round(n * 10) / 10), norte = p && p.owner !== fa && B.some(b => b.f === p.owner) ? 1 : 0; // el dueño forma del lado de su ciudad
   const G = E.map((l, s) => l.flatMap((a, i) => { const nuevo = !tacOf(a) || a.tac.o[0] !== o[0], T = nuevo ? tacPon(a, o, s === norte ? 1 : -1, i) : a.tac; T.t = state.time; T.nw = nuevo ? 1 : 0;
-    for (const k in T.b) if (!(a.u[k] >= 0.5)) { delete T.b[k]; delete T.q[k]; }
+    for (const k in T.b) if (!(a.u[k] >= 0.5)) { delete T.b[k]; delete T.q[k]; if (T.m) delete T.m[k]; } if (!T.m) T.m = {};
     return LANDU.filter(k => a.u[k] >= 0.5).map(k => ({ a, k, T, b: T.b[k] || (T.b[k] = [0, (s === norte ? -1 : 1) * TAC.sep, 0, 0, 0]), d: tacDim(a, k), n: a.u[k], id: a.id + k })); }));
   G.forEach((L, s) => { for (const q of L) if (q.T.nw && TAC_JIN[q.k] && !isHuman(q.a.f) && Math.random() < (difOf() === DIFS.facil ? 0 : difOf() === DIFS.dificil ? 0.7 : 0.35)) { const x = Math.sign(q.b[0]) || 1, y = Math.sign(q.b[1]) || 1; q.T.q[q.k] = [[x * 40, -y * 4], [x * 22, -y * (TAC.sep + 14)]]; } }); // la IA a veces rodea con la caballería
+  for (const s of [0, 1]) for (const q of G[s]) { // el valor de cada tropa
+    const b = q.b, m = q.T.m[q.k]; if (b[6] == null) b[6] = 1; const antes = b[9] || q.n, p = Math.max(0, (antes - q.n) / antes); b[9] = q.n;
+    b[6] -= p * VAL.muerte * (b[3] === 2 ? 1.7 : b[3] ? 1.3 : 1) * (m === 'agu' ? 0.75 : 1) + (b[3] === 2 ? VAL.atras : b[3] ? VAL.lado : 0) * dt - (b[4] ? 0 : 0.05 * dt); b[6] = Math.max(0, Math.min(1, b[6]));
+    if (b[8] && !tacHuye(b)) { b[8] = 0; b[6] = Math.max(b[6], VAL.vuelve); } // se rehace
+    if (!b[8] && b[6] < VAL.huye) { b[8] = state.time + VAL.dura; b[4] = b[3] = b[7] = 0; b[5] = undefined; delete q.T.q[q.k]; delete q.T.m[q.k]; }
+  }
+  G.forEach((L, s) => { const dif = difOf(), lv = dif === DIFS.facil ? 0 : dif === DIFS.dificil ? 1 : 0.5; if (!lv) return; const jin = G[1 - s].some(e => TAC_JIN[e.k]); // la IA también usa las órdenes
+    for (const q of L) if (!isHuman(q.a.f) && !tacHuye(q.b)) { const T = q.T, b = q.b;
+      if (T.nw && TAC_LAN[q.k] && jin && Math.random() < lv * 0.5) T.m[q.k] = 'agu'; else if (T.m[q.k] === 'agu' && (!jin || Math.random() < dt * 0.5)) delete T.m[q.k];
+      if (TAC_JIN[q.k] && b[4] && !(b[7] > 0.05) && !T.q[q.k] && Math.random() < dt * 0.35 * lv) { const e = G[1 - s].find(x => x.id === b[5]); if (e) { const x = b[0] - e.b[0], y = b[1] - e.b[1], l = Math.hypot(x, y) || 1; T.q[q.k] = [[b[0] + x / l * 20, b[1] + y / l * 20]]; b[4] = 0; } } // sale y vuelve a cargar
+      if (q.a.gl && !T.w && L.filter(e => e.a === q.a && tacVal(e.b) < 0.45).length * 2 >= L.filter(e => e.a === q.a).length && Math.random() < lv * dt * 3) tacArenga(q.a); } });
   for (let sub = 0, z = Math.random() < 0.5 ? 1 : 0; sub < 2; sub++) [0, 1].map(i => i ^ z ^ sub).forEach(s => { const L = G[s], O = G[1 - s]; for (const q of L) {
-    const b = q.b, h = dt / 2 * (TAC_JIN[q.k] ? TAC.jin : TAC.pie) * (RACE(q.a.f) === 'gigante' ? 0.8 : 1); let Q = q.T.q[q.k], foe = O.find(e => e.id === b[5]) || null;
+    const b = q.b, modo = q.T.m[q.k], h = dt / 2 * (TAC_JIN[q.k] ? TAC.jin : TAC.pie) * (RACE(q.a.f) === 'gigante' ? 0.8 : 1) * (modo === 'car' ? 1.5 : 1);
+    if (tacHuye(b)) { let x = 0, y = 0; for (const e of O) { const u = b[0] - e.b[0], w = b[1] - e.b[1], g = Math.max(4, Math.hypot(u, w)); x += u / g / g; y += w / g / g; } const m = Math.hypot(x, y) || 1, r = Math.hypot(b[0], b[1]) < TAC.R * 0.9 ? h * 1.15 : 0; b[0] += x / m * r; b[1] += y / m * r; b[2] = Math.atan2(y, x); b[4] = 0; b[3] = 0; continue; } // huye
+    let Q = q.T.q[q.k], foe = O.find(e => e.id === b[5]) || null;
     const lejos = e => Math.hypot(e.b[0] - b[0], e.b[1] - b[1]), alc = e => TAC_TIRO[q.k] || (q.d[1] + e.d[1]) / 2 + 0.6;
     if (Q && Q.length && typeof Q[0] === 'string') { const e = O.find(x => x.id === Q[0]); if (e) { foe = e; b[5] = e.id; } else { delete q.T.q[q.k]; Q = null; } } // orden de atacar a una tropa en particular
     else if (Q && Q.length) { // orden de ir a un lugar: va, esquivando a los enemigos
       const [tx, ty] = Q[0]; let x = tx - b[0], y = ty - b[1]; const l = Math.hypot(x, y); b[4] = 0; b[3] = 0; b[5] = undefined;
       if (l <= h + 0.5) { b[0] = tx; b[1] = ty; Q.shift(); if (!Q.length) delete q.T.q[q.k]; continue; }
       x /= l; y /= l; for (const e of O) { const u = b[0] - e.b[0], w = b[1] - e.b[1], g = Math.hypot(u, w) || 1, R = e.d[0] / 2 + 7; if (g < R && l > 6) { const z = (1 - g / R) * 2.2, c = x * w - y * u > 0 ? 1 : -1; x += u / g * z - w / g * z * c * -0.6; y += w / g * z + u / g * z * c * -0.6; } }
-      const m = Math.hypot(x, y) || 1; b[0] += x / m * h; b[1] += y / m * h; b[2] = Math.atan2(y, x); continue;
+      const m = Math.hypot(x, y) || 1; b[0] += x / m * h; b[1] += y / m * h; b[2] = Math.atan2(y, x); b[7] = TAC_JIN[q.k] ? Math.min(0.6, (b[7] || 0) + h / 30) : 0; continue;
     }
     if (!foe || !(b[4] && lejos(foe) <= alc(foe) + 3) && !(Q && Q.length)) { let m = 1e9; foe = null; for (const e of O) { const l = lejos(e) - (e.k === 'arq' && TAC_JIN[q.k] ? 6 : 0); if (l < m) { m = l; foe = e; } } b[5] = foe.id; }
     const l = lejos(foe), r = alc(foe), x = (foe.b[0] - b[0]) / (l || 1), y = (foe.b[1] - b[1]) / (l || 1); b[2] = Math.atan2(y, x);
-    if (l > r) { const m = Math.min(h, l - r); b[0] += x * m; b[1] += y * m; } b[4] = l - r < 0.8 ? 1 : 0; b[3] = 0;
-    for (const e of L) if (e !== q && !TAC_TIRO[q.k]) { const u = b[0] - e.b[0], w = b[1] - e.b[1], g = Math.hypot(u, w), R = Math.min(9, (q.d[0] + e.d[0]) * 0.38); if (g < R) { const z = Math.min(1.5, (R - g) / 2), gg = g || 1; b[0] += (g ? u / gg : 1) * z; b[1] += w / gg * z * 0.4; } } // no se encima con los suyos
+    if (l > r && modo !== 'agu') { const m = Math.min(h, l - r); b[0] += x * m; b[1] += y * m; if (TAC_JIN[q.k] || modo === 'car') b[7] = Math.min(1, (b[7] || 0) + m / 18); } else if (l - r < 0.8) { b[7] = (b[7] || 0) * Math.exp(-dt / 2 / 0.35); if (b[7] < 0.05) { b[7] = 0; if (modo === 'car') delete q.T.m[q.k]; } } b[4] = l - r < 0.8 ? 1 : 0; b[3] = 0;
+    for (const e of L) if (e !== q && !TAC_TIRO[q.k]) { const u = b[0] - e.b[0], w = b[1] - e.b[1], g = Math.hypot(u, w), R = tacHuye(e.b) ? 0 : Math.min(14, (q.d[0] + e.d[0]) * 0.47); if (g < R) { const z = Math.min(1.5, (R - g) / 2), gg = g || 1; b[0] += (g ? u / gg : 1) * z; b[1] += w / gg * z * 0.4; } } // no se encima con los suyos
   } });
   const parte = (s, k) => { let n = 0, m = 0; for (const q of G[s]) { n += q.n; if (q.k === k) m += q.n; } return n ? m / n : 0; }; // power() ya cuenta la ventaja promedio entre tropas: acá vale la del enemigo que tiene enfrente
-  return G.map((L, s) => { let n = 0, m = 0; for (const q of L) { const w = q.n * (statOf(q.k, 'atk', q.a.f) || 1); let c = TAC.lejos; if (q.b[4]) { c = 1; const e = G[1 - s].find(x => x.id === q.b[5]); if (e && e.b[4] && e.b[5] !== q.id) { const z = Math.cos(Math.atan2(q.b[1] - e.b[1], q.b[0] - e.b[0]) - e.b[2]); q.b[3] = z < -0.5 ? 2 : z < 0.5 ? 1 : 0; c += q.b[3] === 2 ? TAC.atras : q.b[3] ? TAC.lado : 0; } if (e) c *= (1 + (e.k === U[q.k].strong ? 0.5 : e.k === U[q.k].weak ? -0.3 : 0)) / (1 + 0.5 * parte(1 - s, U[q.k].strong) - 0.3 * parte(1 - s, U[q.k].weak)); } for (let i = 0; i < 3; i++) q.b[i] = Math.round(q.b[i] * 100) / 100; n += w; m += w * c; } return n ? m / n : 1; });
+  TGOLPE.t = state.time; TGOLPE.m.clear();
+  return G.map((L, s) => { let n = 0, m = 0; for (const q of L) { const w = q.n * (statOf(q.k, 'atk', q.a.f) || 1); let c = TAC.lejos; if (q.b[4]) { c = 1; const e = G[1 - s].find(x => x.id === q.b[5]); if (e && e.b[4] && e.b[5] !== q.id) { const z = Math.cos(Math.atan2(q.b[1] - e.b[1], q.b[0] - e.b[0]) - e.b[2]); q.b[3] = z < -0.5 ? 2 : z < 0.5 ? 1 : 0; c += q.b[3] === 2 ? TAC.atras : q.b[3] ? TAC.lado : 0; }
+    if (e) { const fr = !q.b[3], fir = e.T.m[e.k] === 'agu' && fr, im = q.b[7] || 0; if (tacHuye(e.b)) c *= 1.3; if (im) c *= 1 + im * (TAC_JIN[q.k] ? 2 : 0.4) * (fir ? TAC_LAN[e.k] ? -0.3 : 0.4 : 1); if (fir) c *= 0.6; } // carga contra una línea que aguanta: con lanzas, el que pierde es el que carga
+    if (e) c *= (1 + (e.k === U[q.k].strong ? 0.5 : e.k === U[q.k].weak ? -0.3 : 0)) / (1 + 0.5 * parte(1 - s, U[q.k].strong) - 0.3 * parte(1 - s, U[q.k].weak)); } if (tacHuye(q.b)) c = 0.08; else { if (q.T.w && state.time - q.T.w < VAL.gritoH) c *= 1.25; const e = G[1 - s].find(x => x.id === q.b[5]); if (e) TGOLPE.m.set(e.id, (TGOLPE.m.get(e.id) || 0) + w * c); } for (const i of [0, 1, 2, 6, 7, 9]) q.b[i] = Math.round((q.b[i] || 0) * 100) / 100; n += w; m += w * c; } return n ? m / n : 1; });
+}
+// el general grita una vez por batalla: los que huyen vuelven, todos recuperan valor y pegan 25 % más durante una hora
+function tacArenga(a) { const T = tacOf(a); if (!T || !a.gl || T.w) return false; T.w = state.time || 0.001; for (const k in T.b) { const b = T.b[k]; b[8] = 0; b[6] = Math.min(1, Math.max(VAL.vuelve, tacVal(b)) + VAL.grito); } return true; }
+// órdenes de los botones: 'car' cargar, 'agu' aguantar, 'atr' retroceder, 'lib' pelear por su cuenta. Sin tropa, para todo el ejército
+function tacModo(a, m, t) { const T = tacOf(a); if (!T) return false; if (!T.m) T.m = {}; let n = 0;
+  for (const k of t ? [t] : Object.keys(T.b)) { const b = T.b[k]; if (!b || tacHuye(b)) continue; n++; const tq = T.q[k]; delete T.m[k];
+    if (m === 'agu') { T.m[k] = 'agu'; delete T.q[k]; } else if (m === 'car') { if (TAC_TIRO[k] && !TAC_JIN[k]) { delete T.q[k]; continue; } T.m[k] = 'car'; if (tq && typeof tq[0] !== 'string') delete T.q[k]; } else if (m === 'lib') delete T.q[k];
+    else if (m === 'atr') { let e = null, d = 1e9; for (const x of state.armies) { const V = x !== a && hostile(x.f, a.f) && tacOf(x); if (V && V.o[0] === T.o[0] && V.o[1] === T.o[1]) for (const j in V.b) { const l = Math.hypot(V.b[j][0] - b[0], V.b[j][1] - b[1]); if (l < d) { d = l; e = V.b[j]; } } } if (!e) continue; const x = b[0] - e[0], y = b[1] - e[1], l = Math.hypot(x, y) || 1; let X = b[0] + x / l * 22, Y = b[1] + y / l * 22; const R = tacR(a), g = Math.hypot(X, Y); if (g > R) { X *= R / g; Y *= R / g; } if (wetAt(T.o[0] + X, T.o[1] + Y * TACY)) continue; T.q[k] = [[X, Y]]; T.m[k] = undefined; delete T.m[k]; b[4] = 0; } }
+  return n > 0;
 }
 function tacVa(p, A, B, fa, dt) { try { return tacStep(p, A, B, fa, dt); } catch (e) { if (!tacVa.e) { tacVa.e = 1; console.error(e); } return [1, 1]; } } // un fallo acá no puede frenar la partida
 function tacOrden(a, t, x, y) { // el jugador manda una tropa a un lugar del campo o contra una tropa enemiga
-  const T = tacOf(a); if (!T || !T.b[t] || !isFinite(x) || !isFinite(y)) return false; const R = tacR(a), l = Math.hypot(x, y); if (l > R) { x *= R / l; y *= R / l; }
-  for (const e of state.armies) { const V = e !== a && hostile(e.f, a.f) && tacOf(e); if (V && V.o[0] === T.o[0] && V.o[1] === T.o[1]) for (const k in V.b) if (Math.hypot(V.b[k][0] - x, V.b[k][1] - y) < tacDim(e, k)[0] / 2 + 1) { T.q[t] = [e.id + k]; T.b[t][4] = 0; return true; } }
-  if (wetAt(T.o[0] + x, T.o[1] + y * TACY)) return false; T.q[t] = [[Math.round(x * 10) / 10, Math.round(y * 10) / 10]]; T.b[t][4] = 0; return true;
+  const T = tacOf(a); if (!T || !T.b[t] || tacHuye(T.b[t]) || !isFinite(x) || !isFinite(y)) return false; const R = tacR(a), l = Math.hypot(x, y); if (l > R) { x *= R / l; y *= R / l; }
+  for (const e of state.armies) { const V = e !== a && hostile(e.f, a.f) && tacOf(e); if (V && V.o[0] === T.o[0] && V.o[1] === T.o[1]) for (const k in V.b) if (Math.hypot(V.b[k][0] - x, V.b[k][1] - y) < tacDim(e, k)[0] / 2 + 1) { T.q[t] = [e.id + k]; T.b[t][4] = 0; if (T.m && T.m[t] === 'agu') delete T.m[t]; return true; } }
+  if (wetAt(T.o[0] + x, T.o[1] + y * TACY)) return false; T.q[t] = [[Math.round(x * 10) / 10, Math.round(y * 10) / 10]]; T.b[t][4] = 0; if (T.m) delete T.m[t]; return true;
 }
 function stepCombat(dt) {
   const byProv = new Map();
@@ -5028,6 +5071,7 @@ function runCmd(f, c) {
     case 'retreat': { const a = A(c.a); return !!a && retreat(a); }
     case 'stop': { const a = A(c.a); if (!a) return false; a.path = []; a.ord = []; return true; }
     case 'tac': { const a = A(c.a); return !!a && tacOrden(a, c.t, +c.x, +c.y); }
+    case 'tacm': { const a = A(c.a); return !!a && (c.m === 'are' ? tacArenga(a) : tacModo(a, c.m, c.t)); }
     case 'gsk': { const a = A(c.a); return !!a && genLearn(a, c.s); }
     case 'rename': { const a = A(c.a), n = String(c.n || '').replace(/[<>]/g, '').trim().slice(0, 32); if (!a) return false; a.name = n || autoArmyName(f); return true; }
     case 'clearord': { const a = A(c.a); if (!a) return false; a.ord = []; return true; }
@@ -10429,7 +10473,7 @@ cv.addEventListener('pointerdown', e => {
   cv.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
   if (GLOBE.on) { if (pointers.size === 1) GLOBE.drag = { sx: e.offsetX, sy: e.offsetY, lon: GLOBE.lon, lat: GLOBE.lat, moved: false, t: performance.now(), px: e.offsetX, py: e.offsetY }; else if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: cam.z }; GLOBE.drag = null; } GLOBE.vlon = GLOBE.vlat = 0; return; }
   if (pointers.size === 1 && e.shiftKey && playing && !state.over) { lasso = { pts: [toWorld(e.offsetX, e.offsetY)], sx: e.offsetX, sy: e.offsetY, moved: false }; drag = null; return; }
-  if (window.MUNDO && MUNDO.agarra) { if (pointers.size === 1 && playing) MUNDO.agarra(e.offsetX, e.offsetY); else MUNDO.suelta(false); }
+  if (window.MUNDO && MUNDO.agarra) { if (pointers.size === 1 && playing) MUNDO.agarra(e.offsetX, e.offsetY, e.pointerType === 'touch'); else MUNDO.suelta(false); }
   if (pointers.size === 1) drag = { sx: e.offsetX, sy: e.offsetY, cx: cam.x, cy: cam.y, moved: false };
   else if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: cam.z }; drag = null; }
 });
@@ -12124,7 +12168,7 @@ document.addEventListener('click', ev => {
   const bp = b.dataset.p !== undefined ? P(+b.dataset.p) : P(selProv);
   if (act === 'mapstyle') { setMapStyle(b.dataset.k); return; }
   if (act === 'pnav') { provNav(+b.dataset.d); return; }
-  if (act === 'verbat' && a && tacOf(a)) { const [x, y] = a.tac.o; if (viewW < 700) setSelMin(true); cam.z = viewW < 700 ? 6.5 : 9; calcPads(); centerOn(x, y); needFrame = true; return; }
+  if (act === 'verbat' && a && tacOf(a)) { btlVer(a); return; }
   if (act === 'gensk' && a) { showGenPick(a.id); return; }
   if (act === 'ainfo' && a) { showArmyDetail(a.id); return; }
   if (act === 'chron') { chronView = b.dataset.v; renderDrawer(); return; }
@@ -13156,10 +13200,41 @@ function frameBody(now) {
   updateDisp(dt);
   emitSmoke(dt);
   if (V3D.on && (V3D.seed !== state.seed || NET || !playing)) v3dSet(playing && !NET && !CAMPW); const covered = menuCovers() || !!(window.CIUDAD && CIUDAD.on); if (!covered && !V3D.on) { APOS = null; render(); }
+  BTL.dt = (BTL.dt || 0) + dt; if (BTL.dt > 0.25) { BTL.dt = 0; btlTick(); }
   uiAcc += dt; if (uiAcc > 0.5) { uiAcc = 0; if (playing) { renderBar(); if (!panelPress && performance.now() - selScrollT > 1500) renderSel(); if (tab === 'reinos' || tab === 'ejercitos' || tab === 'investigacion' || tab === 'ranking' || tab === 'provincias') { if (!panelPress) renderDrawer(); } renderLog(); } }
   miniAcc += dt; if (miniAcc > 0.2 && !covered) { miniAcc = 0; renderMini(); }
   saveAcc += dt; if (saveAcc > 5 && playing) { saveAcc = 0; save(); }
 }
+// ---------- Panel de batalla: fuerzas, cada tropa con su valor, y las órdenes ----------
+const BTL = { no: 0, key: '', vis: new Map(), el: document.getElementById('btl') };
+function btlVer(a) { const T = tacOf(a); if (!T) return; BTL.no = 0; selArmy = a.id; selProv = -1; selGroup = []; if (state.speed > 1 && !NET) state.speed = 1; btlTick(); cam.z = viewW < 700 ? 7.5 : 14; calcPads(); centerOn(...T.o); cam.z = viewW < 700 ? 7.5 : 14; renderPanel(); needFrame = true; }
+const btlLado = (a, mio) => { const T = a.tac; return state.armies.filter(b => { const V = tacOf(b); return V && V.o[0] === T.o[0] && V.o[1] === T.o[1] && (mio ? !hostile(b.f, a.f) : hostile(b.f, a.f)); }); };
+function btlTick() {
+  const el = BTL.el, me = state && playing ? state.player : null;
+  if (me) for (const a of state.armies) if (a.f === me && tacOf(a)) { const v = BTL.vis.get(a.id); BTL.vis.set(a.id, a.tac.t); if ((v == null || a.tac.t - v > 2 || a.tac.t < v - 1) && btlLado(a).length && !(a.id === selArmy && document.body.classList.contains('enbtl'))) btlAvisa(a); }
+  const a = me && state.armies.find(x => x.id === selArmy && x.f === me), T = a && !selGroup.length && a.id !== BTL.no && tacOf(a), ve = !!(T && Object.keys(T.b).length && btlLado(a).length);
+  if (BTL.no) { const q = state && state.armies.find(x => x.id === BTL.no); if (!q || !tacOf(q)) BTL.no = 0; }
+  if (ve !== document.body.classList.contains('enbtl')) { document.body.classList.toggle('enbtl', ve); el.hidden = !ve; BTL.key = ''; if (!ve) { if (window.MUNDO && MUNDO.elige) MUNDO.elige(0, null); } setTimeout(calcPads, 0); } if (!ve) return;
+  const ks = LANDU.filter(k => T.b[k] && a.u[k] >= 0.5), eg = window.MUNDO && MUNDO.elegida && MUNDO.elegida(), t = eg && eg.id === a.id && ks.includes(eg.t) ? eg.t : null, key = [a.id, ks, a.gl].join();
+  if (key !== BTL.key) { BTL.key = key; const E = btlLado(a)[0];
+    el.style.setProperty('--ca', rgb(me)); el.style.setProperty('--cb', rgb(E.f));
+    el.innerHTML = `<div class="btop"><b data-n="a"></b><span class="bfz"><i></i></span><b data-n="b"></b><button data-b="x" aria-label="${_t('Volver al panel del ejército')}">✕</button></div><div class="btps">${ks.map(k => `<button data-t="${k}">${ico(k)}<span></span><em class="bval"><i></i></em><small></small></button>`).join('')}</div><div class="bord"><button data-b="car" title="${_t('Corre y golpea fuerte en el choque. La caballería rinde más; contra lanceros que aguantan, menos.')}">${_t('Cargar')}</button><button data-b="agu" title="${_t('No se mueve y recibe menos golpes de frente. Los lanceros frenan la carga.')}">${_t('Aguantar')}</button><button data-b="atr" title="${_t('Se aparta del enemigo. Sirve para volver a cargar.')}">${_t('Atrás')}</button>${a.gl ? `<button data-b="are" class="oro" title="${_t('Una vez por batalla: los que huyen vuelven y todos pegan 25 % más durante una hora.')}">${_t('Arenga')}</button>` : ''}<button data-b="ret">${_t('Retirada')}</button></div>`; setTimeout(calcPads, 0); }
+  const na = btlLado(a, true).reduce((q, b) => q + landN(b.u), 0), nb = btlLado(a).reduce((q, b) => q + landN(b.u), 0), pon = (e, v) => { if (e.textContent !== v) e.textContent = v; };
+  pon(el.querySelector('[data-n=a]'), '' + Math.ceil(na)); pon(el.querySelector('[data-n=b]'), '' + Math.ceil(nb)); el.querySelector('.bfz i').style.width = (100 * na / (na + nb || 1)).toFixed(0) + '%';
+  for (const k of ks) { const e = el.querySelector(`[data-t=${k}]`), b = T.b[k], v = tacVal(b), q = T.q[k], m = T.m && T.m[k], [tx, c] = tacHuye(b) ? [_t('¡Huyen!'), 'mal'] : b[7] > 0.35 ? [_t('¡Carga!'), 'bien'] : b[3] === 2 ? [_t('Por detrás'), 'bien'] : b[3] ? [_t('De costado'), 'bien'] : m === 'agu' ? [_t('Aguantan'), ''] : b[4] ? [_t('Pelean'), ''] : m === 'car' ? [_t('Cargando'), ''] : q ? [_t('En marcha'), ''] : [_t('Avanzan'), '']; e.classList.toggle('on', t === k); e.title = U[k].n; pon(e.querySelector('span'), '' + Math.ceil(a.u[k])); const s = e.querySelector('small'); pon(s, tx); s.className = c; const i = e.querySelector('i'); i.style.width = Math.round(v * 100) + '%'; i.style.background = v > 0.6 ? '#8fc36a' : v > 0.35 ? '#e8c06a' : '#e0715a'; }
+  const g = el.querySelector('[data-b=are]'); if (g) g.disabled = !!T.w;
+}
+function btlAvisa(a) { // empezó una pelea del jugador: puede ir a dirigirla o dejar que sigan solos
+  if (document.getElementById('overlay').hidden === false) return; const box = document.getElementById('feed'), e = document.createElement('div'); e.className = 'toast bavi'; e.innerHTML = `<span>${esc(armyName(a))}${_t(' entró en batalla')}</span><button class="gbtn gold">${_t('Dirigir')}</button>`;
+  e.querySelector('button').addEventListener('click', () => { e.remove(); const b = state.armies.find(x => x.id === a.id); if (b && tacOf(b)) btlVer(b); }); box.appendChild(e); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => e.remove(), 12000);
+}
+BTL.el.addEventListener('click', ev => {
+  const e = ev.target.closest('button'), a = state.armies.find(x => x.id === selArmy); if (!e || !a) return; const eg = window.MUNDO && MUNDO.elegida && MUNDO.elegida(), t = eg && eg.id === a.id ? eg.t : undefined; SND.play('click');
+  if (e.dataset.t) { MUNDO.elige(a.id, t === e.dataset.t ? null : e.dataset.t); btlTick(); return; }
+  const m = e.dataset.b; if (m === 'x') { BTL.no = a.id; zoomAt(viewW / 2, viewH / 2, 3.2 / cam.z); btlTick(); renderPanel(); return; }
+  if (m === 'ret') { const ok = cmd({ k: 'retreat', a: a.id }); toast(ok ? `${armyName(a)}${_t(" se retira")}` : _t('No hay por dónde retirarse'), ok ? 'me' : 'bad'); btlTick(); return; }
+  if (cmd({ k: 'tacm', a: a.id, m, t: m === 'are' ? undefined : t })) { if (m === 'are') toast(`${a.gen}: ${_t('¡Por el reino! ¡A ellos!')}`, 'good'); SND.play(m === 'atr' ? 'march' : 'attack'); } btlTick(); needFrame = true;
+});
 // la simulación de un cuadro (sin dibujar); también la usa el reloj de fondo cuando la pestaña está oculta
 function simTick(dt, net) {
   const ovHidden = document.getElementById('overlay').hidden;
@@ -13880,7 +13955,7 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
-<script src="mundo.js?v12" async></script>
-<script src="ejercitos.js?v7" async></script>
+<script src="mundo.js?v13" async></script>
+<script src="ejercitos.js?v8" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>
