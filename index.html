@@ -628,7 +628,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 /* celular: panel inferior plegable, menos datos a la vista y órdenes siempre visibles */
 .vetbadge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 4px;clip-path:polygon(50% 0,95% 22%,95% 68%,50% 100%,5% 68%,5% 22%);background:#b9b2a2;color:#2a1d10;font:800 12px 'Alegreya Sans',sans-serif;vertical-align:middle}.vetbadge.l4,.vetbadge.l5,.vetbadge.l6{background:#e3b13f}.vetbadge.l7,.vetbadge.l8,.vetbadge.l9{background:#c0392b;color:#fff3d6}
 .genrow{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;font-size:12.5px;margin-top:3px}.gav{display:inline-block;flex:none;width:34px;height:34px;border-radius:50%;background-size:300% 300%;border:1px solid var(--gold-dim)}.gav.big{width:76px;height:76px;border-radius:6px}.portrait .gfull{position:absolute;inset:2px;overflow:hidden;border-radius:5px}.gfull .gav{position:absolute;height:100%;width:auto;aspect-ratio:1;left:50%;transform:translateX(-50%);border:0;border-radius:0}.portrait .gfull~.plabel{position:absolute;left:0;right:0;bottom:6px;max-width:none;font-size:18px;text-shadow:0 0 5px #000,0 1px 3px #000}@media (min-width:700px){#sel .genrow .gav{display:none}}
-.genrow .ic{width:14px;height:14px;vertical-align:-2px}.genrow i{font-style:normal;padding:0 6px;border:1px solid var(--gold-dim);border-radius:9px;font-size:11.5px}
+.gno{opacity:.75}.genrow .ic{width:14px;height:14px;vertical-align:-2px}.genrow i{font-style:normal;padding:0 6px;border:1px solid var(--gold-dim);border-radius:9px;font-size:11.5px}
 #genpk{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:12px;background:rgba(0,0,0,.6)}.gsks{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:10px}.gsks button{display:grid;grid-template-columns:26px 1fr;gap:2px 8px;align-items:center;text-align:left;padding:10px;border:1px solid var(--gold-dim);border-radius:5px;background:linear-gradient(#3d3226,#1f1913);color:var(--parch)}.gsks button:hover:not(:disabled){border-color:var(--gold)}.gsks button:disabled{opacity:.4}.gsks .ic{width:22px;height:22px;grid-row:span 2}.gsks b{color:var(--gold);font-size:15px}.gsks span{font-size:13px}
 .portrait .vetbadge{position:absolute;top:6px;right:6px;min-width:24px;height:26px;font-size:14px}
 .vetrow{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center;font-size:12.5px}.vetrow .pbar{grid-column:2;display:block;height:6px;background:rgba(0,0,0,.4);border-radius:3px;overflow:hidden}.vetrow .pbar i{display:block;height:100%;background:linear-gradient(90deg,#b98a3a,#f1c75b)}.vetrow small{grid-column:2;color:var(--parch-dim);font-size:11.5px}.vetrow .vetbadge{grid-row:span 3}
@@ -1906,6 +1906,7 @@ const genMul = (list, def) => { let n = 0, m = 0; for (const a of list) { const 
 function genRise(a) { // ¿ya junta dos tipos de tropa de tierra?
   if (a.gl || a.f === 'neutral') return; let n = 0; for (const k of LANDU) if (a.u[k] >= 0.5) n++; if (n < 2) return;
   genOf(a); const c = state.chars && state.chars[a.f], g = c && c.gens && c.gens[a.gen]; a.gl = 1; a.gw = g ? g.w : 0; a.av = genFace(a);
+  if (a.f === state.player && playing && state.time !== genRise.t) { genRise.t = state.time; toast(`${a.gen}${_t(' es el general de ')}${armyName(a)}`, 'good'); } // de a uno, para no tapar la pantalla
 }
 // retratos: img/gen/<reino>.webp, lámina de 3×3 (0-4 hombres, 5-8 mujeres); no se repite mientras quede uno libre en el reino
 const genArt = f => ({ osric: 'aldric', antorcha: 'aldric', gharrak: 'umbral' })[f] || f;
@@ -5031,7 +5032,7 @@ function runCmd(f, c) {
     case 'split': { const a = A(c.a); if (!a || a.at === null) return false; return splitArmy(a, 0.5); }
     case 'merge': {
       const g = (c.ids || []).map(A).filter(Boolean); let n = 0;
-      for (const x of g) for (const y of g) if (x !== y && x.gar == null && y.gar == null && x.at !== null && x.at === y.at && !x.path.length && !y.path.length && count(y.u) > 0 && count(x.u) > 0 && count(x.u) + count(y.u) <= armySize(x.f) + 0.01) { mixXp(x, y); for (const k of UT) { x.u[k] += y.u[k]; y.u[k] = 0; } x.eng = Math.min(ENG_MAX, (x.eng || 0) + (y.eng || 0)); y.eng = 0; n++; }
+      for (const x of g) for (const y of g) if (x !== y && x.gar == null && y.gar == null && x.at !== null && x.at === y.at && !x.path.length && !y.path.length && count(y.u) > 0 && count(x.u) > 0 && count(x.u) + count(y.u) <= armySize(x.f) + 0.01) { mixXp(x, y); for (const k of UT) { x.u[k] += y.u[k]; y.u[k] = 0; } x.eng = Math.min(ENG_MAX, (x.eng || 0) + (y.eng || 0)); y.eng = 0; genRise(x); n++; }
       state.armies = state.armies.filter(x => count(x.u) > 0.01); return n;
     }
     case 'eng': { const a = A(c.a); if (!a) return false; return buyEngine(a); }
@@ -12001,7 +12002,7 @@ function vetHtml(a) {
 }
 // el general en el panel del ejército: nombre, victorias, habilidades y, si le toca, el botón para mejorarlo
 function genHtml(a) {
-  if (!a.gl) return ''; const w = a.gw || 0, n = (a.gsk || []).length, nx = GEN_STEP * (n + 1);
+  if (!a.gl) return landN(a.u) >= 0.5 && a.f !== 'neutral' ? `<div class="genrow gno">${ico('split')}<span>${_t('Sin general: junta dos tipos de tropa')}</span></div>` : ''; const w = a.gw || 0, n = (a.gsk || []).length, nx = GEN_STEP * (n + 1);
   return `<div class="genrow">${genPic(a)}<span><b>${esc(a.gen)}</b> · ${n >= GEN_MAX ? `${w}${_t(' victorias')}` : `${w}/${nx}${_t(' victorias')}`}</span>${(a.gsk || []).map(k => `<i title="${GSK[k].d}">${ico(GSK[k].i)}${GSK[k].n}</i>`).join('')}${genPts(a) ? `<button class="gbtn gold" data-act="gensk">${_t('Mejorar general')}</button>` : ''}</div>`;
 }
 function showGenPick(id) {
