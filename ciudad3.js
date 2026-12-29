@@ -2,7 +2,7 @@
 // por separado, con su altura) y las compone en WebGL2 con sombras entre ellas, agua, campos irregulares y gente que camina.
 // Lo usa ciudad.js para los reinos que ya tienen piezas (REINOS). Medidas en metros: a = derecha, b = hacia el fondo, z = arriba; en pantalla y = b*SE + z*CE.
 window.CIUDAD3 = (() => {
-  const V = 'v23', REINOS = { saltmar: { dar: 1, verde: ['cipres', 'olivo', 'olivo', 'frondoso', 'frondoso'] }, aldric: {}, eldwen: { verde: ['frondoso', 'frondoso', 'pino'] }, khardun: { verde: ['pino'], nieve: 0.5, pinar: 1 }, umbral: { ceniza: 1 }, varn: {}, thalyr: { verde: ['pino', 'frondoso', 'frondoso'] }, durnhal: { verde: ['pino', 'pino', 'frondoso'], pinar: 1 }, myrr: { verde: ['cipres', 'olivo', 'olivo', 'frondoso'] }, troll: { pinar: 1, verde: ['pino', 'frondoso'] }, gnomo: {}, hada: { verde: ['frondoso'] }, centauro: { verde: ['frondoso', 'frondoso', 'olivo'] }, gigante: { verde: ['pino'], nieve: 0.8, pinar: 1 }, triton: { verde: ['frondoso', 'olivo'] } }, // dar: el palacio tiene dársena, canal y faro
+  const V = 'v24', REINOS = { saltmar: { dar: 1, verde: ['cipres', 'olivo', 'olivo', 'frondoso', 'frondoso'] }, aldric: {}, eldwen: { verde: ['frondoso', 'frondoso', 'pino'] }, khardun: { verde: ['pino'], nieve: 0.5, pinar: 1 }, umbral: { ceniza: 1 }, varn: {}, thalyr: { verde: ['pino', 'frondoso', 'frondoso'] }, durnhal: { verde: ['pino', 'pino', 'frondoso'], pinar: 1 }, myrr: { verde: ['cipres', 'olivo', 'olivo', 'frondoso'] }, troll: { pinar: 1, verde: ['pino', 'frondoso'] }, gnomo: {}, hada: { verde: ['frondoso'] }, centauro: { verde: ['frondoso', 'frondoso', 'olivo'] }, gigante: { verde: ['pino'], nieve: 0.8, pinar: 1 }, triton: { verde: ['frondoso', 'olivo'] } }, // dar: el palacio tiene dársena, canal y faro
     DIR = 'img/ciudad3/', K0 = 2.8, SE = Math.sin(38.3 * Math.PI / 180), CE = Math.cos(38.3 * Math.PI / 180), SOL = [-1, 0.28, 0.74], LX = SOL[0] / SOL[2], LY = SOL[1] / SOL[2], HN = Math.hypot(1, 0.28), HX = -1 / HN, HY = 0.28 / HN, H2 = Math.SQRT1_2, TAU = Math.PI * 2, AGUA = -1.5;
   const TS = 512 / 22, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
   const aM = (a, b) => [(a - b) * H2, (a + b) * H2], aP = (x, y) => [(x + y) * H2, (y - x) * H2]; // pantalla <-> ejes de los edificios
@@ -135,21 +135,30 @@ vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06
   async function gentes(A, g) { // las mismas piezas, con la gente de otra raza
     if (!g || g === A.r || !GENTES.has(g)) return A; const M = A.gen = A.gen || {}; if (!M[g]) M[g] = (async () => { const [GV, b] = await Promise.all([baja('fig-' + g + '.json', 'json'), baja('fig-' + g + '.webp', 'blob')]), im = await trozo(b), V = subeHoja(im, { pre: 1, mip: 1, medio: 1 }); im.src = NADA; return Object.assign(Object.create(A), { GV, V, F: Object.assign({}, A.GB.p, GV.p), raiz: A }); })().catch(e => { console.warn(e); M[g] = null; return A; }); return M[g];
   }
-  async function arte(r) { // las piezas del reino, una vez por sesión; en pantallas chicas, a la mitad
-    if (ARTE[r]) { ARTE[r].uso = performance.now(); return ARTE[r]; } const ch = CHICO ? '-m' : '-l', su = REINOS[r].suelo || 'suelo';
-    const [J, B0, GV, bc, bl, gb, gv, sb] = await Promise.all([baja(r + '.json', 'json'), baja('bichos.json', 'json'), baja('fig-' + r + '.json', 'json'), baja(r + '-c.bin', 'blob'), baja(r + ch + '.bin', 'blob'), baja('bichos.webp', 'blob'), baja('fig-' + r + '.webp', 'blob'), baja(su + '.webp', 'blob')]), n = J.hojas; let GB = B0; // las hojas de un reino viajan juntas en dos archivos
+  // las piezas del reino: primero lo que hace falta para la tierra y los edificios; la gente y los animales vienen aparte (conGente), así el mapa aparece enseguida
+  const CH = CHICO ? '-m' : '-l', CC = CHICO ? '-mc' : '-c', PIDE = {}, LISTA = {}, suelo = r => REINOS[r].suelo || 'suelo';
+  const pide = (f, q) => PIDE[f] = PIDE[f] || baja(f, q).catch(e => { delete PIDE[f]; throw e; }), saca = (f, q) => pide(f, q).then(v => { delete PIDE[f]; return v; });
+  function adelanta(r) { if (!ADORNOS) for (const [f, q] of [['.json', 'json'], [CC + '.bin', 'blob'], [CH + '.bin', 'blob']]) { pide('adornos' + f, q).catch(() => { }); if (!CERROS) pide('cerros' + f, q).catch(() => { }); } if (!REINOS[r] || ARTE[r] || LISTA[r]) return; for (const [f, q] of [[r + '.json', 'json'], [r + CC + '.bin', 'blob'], [r + CH + '.bin', 'blob'], ...(COMUNES[suelo(r)] ? [] : [[suelo(r) + '.webp', 'blob']])]) pide(f, q).catch(() => { }); } // se va bajando mientras se arma el mundo
+  function arte(r) { if (ARTE[r]) { ARTE[r].uso = performance.now(); return Promise.resolve(ARTE[r]); } return LISTA[r] = LISTA[r] || arteBase(r).finally(() => { delete LISTA[r]; }); }
+  async function arteBase(r) { // una vez por sesión; en pantallas chicas, a la mitad
+    const su = suelo(r), [J, bc, bl, sb] = await Promise.all([saca(r + '.json', 'json'), saca(r + CC + '.bin', 'blob'), saca(r + CH + '.bin', 'blob'), COMUNES[su] ? null : saca(su + '.webp', 'blob')]), n = J.hojas; // las hojas de un reino viajan juntas en dos archivos
     // de a una imagen por vez, y se suelta apenas está en la placa: abiertas todas juntas, el iPhone se quedaba sin memoria
-    const hoja = (b, c, o, f) => trozo(b, c).then(async im => { const x = f ? f(im) : subeHoja(im, o); im.src = NADA; await espera(); return x; }), A = { J, GV, L: [], D: [], r, uso: performance.now() };
-    for (let i = 0; i < n; i++) { A.L.push(await hoja(bl, J.f[ch][i], { pre: 1, mip: 1 })); A.D.push(await hoja(bc, J.f['-c'][i], { cerca: 1, medio: 1 })); }
-    A.Z = await hoja(bc, J.f['-c'][n], { uno: 1, cerca: 1 }); A.B = await hoja(bc, J.f['-c'][n + 1], { pre: 1, mip: 1 }); A.V = await hoja(gv, null, { pre: 1, mip: 1, medio: 1 });
+    const A = { J, L: [], D: [], r, uso: performance.now() };
+    for (let i = 0; i < n; i++) { A.L.push(await hoja(bl, J.f[CH][i], { pre: 1, mip: 1 })); A.D.push(await hoja(bc, J.f[CC][i], { cerca: 1 })); }
+    A.Z = await hoja(bc, J.f[CC][n], { uno: 1, cerca: 1 }); A.B = await hoja(bc, J.f[CC][n + 1], { pre: 1, mip: 1 });
+    A.T = COMUNES[su] || (COMUNES[su] = await hoja(sb, null, null, im => { const c = document.createElement('canvas'); c.width = 512; c.height = 512 * 16; const g = c.getContext('2d'); for (let i = 0; i < 16; i++) g.drawImage(im, i % 4 * 512, (i >> 2) * 512, 512, 512, 0, i * 512, 512, 512);
+      const T = gl.createTexture(); gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D_ARRAY, T); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, 512, 512, 16, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(g.getImageData(0, 0, 512, 512 * 16).data.buffer)); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); c.width = c.height = 1; return T; }));
+    A.k = {}; for (const q of Object.keys(J.p)) { const [k, v, o] = q.split('.'), a = A.k[k] = A.k[k] || []; (a[v] = a[v] || [])[o] = J.p[q]; J.p[q].n = q; } return ARTE[r] = A;
+  }
+  const hoja = (b, c, o, f) => trozo(b, c).then(async im => { const x = f ? f(im) : subeHoja(im, o); im.src = NADA; await espera(); return x; });
+  function conGente(A) { return A.GV ? Promise.resolve(A) : A.pg = A.pg || (async () => { // la gente del reino y los animales
+    const r = A.r, [B0, GV, gb, gv] = await Promise.all([baja('bichos.json', 'json'), baja('fig-' + r + '.json', 'json'), COMUNES.bichos && !VIDA[r] ? null : baja('bichos.webp', 'blob'), baja('fig-' + r + '.webp', 'blob')]); let GB = B0; A.V = await hoja(gv, null, { pre: 1, mip: 1, medio: 1 });
     let vida = null; if (VIDA[r]) try { const [J2, im2] = await Promise.all([baja(`vida-${r}.json`, 'json'), baja(`vida-${r}.webp`, 'blob').then(b => trozo(b))]); vida = { J2, im2 }; } catch (e) { console.warn('sin vida suelta', e); } // si falta, la ciudad se ve igual, sin ellas
     if (vida) A.G = await hoja(gb, null, null, im => { const { J2, im2 } = vida, c = document.createElement('canvas'), k = CHICO ? 0.5 : 1, y = im.height + 2; GB.w = Math.max(im.width, im2.width); GB.h = y + im2.height; c.width = GB.w * k; c.height = GB.h * k; const g = c.getContext('2d'); g.scale(k, k); g.drawImage(im, 0, 0); g.drawImage(im2, 0, y); im2.src = NADA;
       for (const q of Object.values(J2.p)) for (const v of q.v) if (v) for (const f of v.f) f[1] += y; Object.assign(GB.p, J2.p); const t = textura(c, { pre: 1, mip: 1 }); c.width = c.height = 1; A.solo = 1; return t; });
     else { const q = COMUNES.bichos || (COMUNES.bichos = { J: B0, t: await hoja(gb, null, { pre: 1, mip: 1, medio: 1 }) }); GB = q.J; A.G = q.t; }
-    A.GB = GB; A.F = Object.assign({}, GB.p, GV.p); A.T = COMUNES[su] || (COMUNES[su] = await hoja(sb, null, null, im => { const c = document.createElement('canvas'); c.width = 512; c.height = 512 * 16; const g = c.getContext('2d'); for (let i = 0; i < 16; i++) g.drawImage(im, i % 4 * 512, (i >> 2) * 512, 512, 512, 0, i * 512, 512, 512);
-      const T = gl.createTexture(); gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D_ARRAY, T); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, 512, 512, 16, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(g.getImageData(0, 0, 512, 512 * 16).data.buffer)); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); c.width = c.height = 1; return T; }));
-    A.k = {}; for (const q of Object.keys(J.p)) { const [k, v, o] = q.split('.'), a = A.k[k] = A.k[k] || []; (a[v] = a[v] || [])[o] = J.p[q]; J.p[q].n = q; } return ARTE[r] = A;
-  }
+    A.GB = GB; A.F = Object.assign({}, GB.p, GV.p); A.GV = GV; if (ARTE[r] !== A) for (const x of [A.V, A.solo ? A.G : null]) if (x) gl.deleteTexture(x); return A;
+  })().catch(e => { A.pg = null; throw e; }); }
 
   // ---------- plano de la ciudad ----------
   function distancia(m, w, h, d) { // distancia de cada celda a la más cercana con m = 1 (Felzenszwalb)
@@ -166,15 +175,15 @@ vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06
   const arteCerros = () => CERROS = CERROS || hojaSuelta('cerros').catch(e => { CERROS = null; console.warn(e); return null; });
   const arteAdornos = () => ADORNOS = ADORNOS || hojaSuelta('adornos').catch(e => { ADORNOS = null; console.warn(e); return null; });
   async function hojaSuelta(cual) {
-    { const ch = Math.min(innerWidth, innerHeight) < 600 ? '-m' : '-l', [J, bc, bl] = await Promise.all([['.json', 'json'], ['-c.bin', 'blob'], [ch + '.bin', 'blob']].map(([f, q]) => fetch(`${DIR}${cual}${f}?${V}`).then(x => { if (!x.ok) throw new Error('sin ' + cual); return x[q](); }))), de = (b, c) => { const u = URL.createObjectURL(b.slice(c[0], c[0] + c[1], 'image/webp')); return imagen(u).finally(() => URL.revokeObjectURL(u)); }, [l, d, z] = await Promise.all([de(bl, J.f[ch][0]), de(bc, J.f['-c'][0]), de(bc, J.f['-c'][1])]);
-      return { J, L: textura(l, { pre: 1, mip: 1 }), D: subeHoja(d, { cerca: 1, medio: 1 }), Z: textura(z, { uno: 1, cerca: 1 }) }; }
+    { const ch = Math.min(innerWidth, innerHeight) < 600 ? '-m' : '-l', [J, bc, bl] = await Promise.all([['.json', 'json'], [CC + '.bin', 'blob'], [ch + '.bin', 'blob']].map(([f, q]) => saca(cual + f, q))), de = (b, c) => { const u = URL.createObjectURL(b.slice(c[0], c[0] + c[1], 'image/webp')); return imagen(u).finally(() => URL.revokeObjectURL(u)); }, [l, d, z] = await Promise.all([de(bl, J.f[ch][0]), de(bc, J.f[CC][0]), de(bc, J.f[CC][1])]);
+      return { J, L: textura(l, { pre: 1, mip: 1 }), D: textura(d, { cerca: 1 }), Z: textura(z, { uno: 1, cerca: 1 }) }; }
   }
   const CERRO = { alto: [[0, 128, 104], [2, 140, 100]], medio: [[1, 112, 96], [3, 100, 84]], bajo: [[4, 96, 80], [5, 118, 84], [6, 84, 72]] }; // pieza, largo y ancho en metros
   // cuánta gente vive (0 = pueblo chico, 1 = gran capital): con eso la ciudad ocupa más terreno y tiene más casas, más altas
   const poblada = p => clamp(((p.pop || 0) - 5) / 23, 0, 1);
   async function armar(p, r, C) { // r = plano del mapa (citySprite); C = { rnd, seguir, wet }
     const gen = poblada(p), K = K0 * (1 + 0.34 * gen); // metros por unidad del mapa
-    if (!motor()) return null; const A = await gentes(await arte(C.arte), C.gente); if (!C.seguir()) return null;
+    if (!motor()) return null; const foto = !!C.seguir.foto; let A = await arte(C.arte); if (!foto) A = await gentes(await conGente(A), C.gente); if (!C.seguir()) return null;
     const J = A.J, rnd = C.rnd, U = (a, b) => a + rnd() * (b - a), elige = a => a[Math.floor(rnd() * a.length)], cap = !!p.capital, dar = cap && !!REINOS[C.arte].dar, B = bVer(p), m2 = q => [q[0] * K, -q[1] * K], R0 = r.R;
     const s = { m3: 1, K, gen, clima: [p.terrain === 'nieve' ? 1 : REINOS[C.arte].nieve || 0, p.terrain === 'ceniza' ? 1 : REINOS[C.arte].ceniza || 0], p, r, R: R0, SX: R0 * 1.9, SY: R0 * 1.18, OY: -R0 * 0.06, aire: r.far ? 1.32 : 1.05, px: 50, items: [], A, fijo: [], movil: [], mastil: [], humo: [], rotos: [], gente: [], pasto: [], rutas: [] };
     const CA = C.campo || null; s.CA = CA; const PV = C.prov; s.PV = PV; if (CA) s.clima = CA.clima; if (PV) { s.SX = PV.sx; s.SY = PV.sy; s.OY = 0; } // la provincia entera: bosques y caminos salen del mapa (PV.arboles, PV.caminos)
@@ -317,7 +326,7 @@ vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06
     const PU = s.puertas || [], BR = [...(s.brechas || []), ...FR.filter(m => m.roto).flatMap(m => m.L.map(q => [q[0], q[1], 4]))], CM = B.muro && !CA;
     s.poblar.enPuerta = (a, b, m = 0) => PU.some(q => { const x = a - q.a, y = b - q.b, h = Math.hypot(...q.u) || 1, u = (x * q.u[0] + y * q.u[1]) / h, v = (x * q.u[1] - y * q.u[0]) / h; return Math.abs(u) < 2.3 + m && Math.abs(v) < 6.5 + m; });
     s.poblar.pisa = (a, b) => ((CM && Math.abs(lee(dm, a, b)) < 1.7) || (dF && lee(dF, a, b) < 2) || lee(dp, a, b) < 0.45 || corr.some(q => (q.a - a) ** 2 + (q.b - b) ** 2 < 64) || (!CA && s.cerros.some(q => (q.a - a) ** 2 + (q.b - b) ** 2 < 1.7)) || (lee(ds, a, b) < 0.45 && lee(dm, a, b) < 0) || (lee(ds, a, b) < 0.45 && !!CA)) && !s.poblar.enPuerta(a, b) && !BR.some(q => Math.hypot(q[0] - a, q[1] - b) < q[2]);
-    vida(s); subir(s); return s;
+    if (foto) s.quietos = s.charlas = s.puestos = s.red = s.aves = []; else vida(s); subir(s); return s;
   }
 
   // ---------- gente, animales y carretas ----------
@@ -440,6 +449,7 @@ vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06
     const g = s.A.F[e.k]; if (e.anda) { if (mira && !(e.corre > 0) && s.pasto.some(q => q !== e && (q.a - e.a) * e.x + (q.b - e.b) * e.y > 0 && Math.hypot(q.a - e.a, q.b - e.b) < cu + (SUELTO[q.k] || [0.7])[0])) { e.t = 0; return; } e.a += e.x * e.v * dt; e.b += e.y * e.v * dt; e.f = (e.f + e.v * dt / g.paso * 8) % 8; } else e.f = (e.f + dt * (ave ? 5 : 1.2)) % 6;
   }
   function pintar(s, cosa, ve, T, ppm, noche) {
+    if (!s.A.GV) return;
     const A = s.A, te = (A.GV.talla || 1.76) / 1.76, L = [], hay = s.hay = Math.min(1 - noche * 0.62, 1 - (s.alarma || 0) * 1.02), PU = s.puente, fuegos = s.puestos.filter(e => e.k === 'fogon' && ve(e.a, e.b * SE, 8));
     const fig = (k, fr, d, a, b, al) => { const q = A.F[k], g = q.v[d || 0]; let h = 0; if (PU && Math.abs(a - PU[0]) < 9 && Math.abs(b - PU[1]) < 5) { h = 2.1 * (1 - ((a - PU[0]) / 9) ** 2) + 0.1; b = PU[1] + clamp(b - PU[1], -1.3, 1.3); } L.push([g, g.f[fr % g.f.length], a, b, al, h, q.ppm, A.GV.p[k] ? 1 : 0, k === 'fogon' ? 1 : fuegos.reduce((m, f) => Math.max(m, 0.8 * clamp(1.25 - Math.hypot(f.a - a, f.b - b) / 4, 0, 1)), 0), k === 'fogon' ? 1 : 0]); };
     for (const e of s.gente) { if (e.n > hay && !e.carro || s.alarma > e.n) continue; if (e.carro && noche > 0.5 && e.n > 0.5) continue; if (!ve(e.a, e.b * SE, 7)) continue; if (e.carro && e.ox != null) { const h = Math.hypot(e.ox, e.oy) || 1; fig(e.carro, e.r | 0, e.dc, e.a - e.ox / h * TIRO, e.b - e.oy / h * TIRO, 1.9); } if (e.para > 0 && A.F[e.k + '.h']) fig(e.k + '.h', e.fh | 0, e.dir, e.a, e.b, (e.k === 'chico' ? 1.25 : 1.75) * te); else if (CUERPO[e.k] && e.guia && e.guia.para > 0 && A.F[e.k + '.p']) fig(e.k + '.p', T * 4 | 0, e.dir, e.a, e.b, 0.7); else fig(e.k, e.f | 0, e.dir, e.a, e.b, CUERPO[e.k] ? A.F[e.k].alto || 1.7 : (e.k === 'chico' ? 1.25 : 1.75) * te); }
@@ -559,5 +569,5 @@ vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06
     const K = s.K, a = x * K, yy = -y * K; let best = null, bb = 1e9; for (const it of s.items) for (let z = it.z; z >= 0; z -= 0.7) { const [u, v] = aM(a, (yy - z * CE) / SE); if (Math.abs(u - it.x) <= it.hx && Math.abs(v - it.y) <= it.hy) { const b = (it.y - it.x) * H2; if (b < bb) { bb = b; best = it; } break; } } return best;
   }
   function soltar(s) { if (!s || !gl) return; for (const t of [s.M1, s.M2, s.M3, s.Sm]) gl.deleteTexture(t); for (const v of [s.vf, s.vm, s.vc, s.vq]) if (v) { gl.deleteBuffer(v.b); gl.deleteVertexArray(v.v); } const i = QS.findIndex(q => q.s === s); if (i >= 0) { QS[i].s = null; QS[i].k = ''; QS[i].T = -9; } }
-  const api = { get listo() { return !!gl; }, REINOS, hojaTropa, CON_TROPA, rumbo, bioma, podar, caidas: 0, armar, hereda, dibujar, paso, tocar, soltar, motor, get cv() { return cv; }, get zona() { return zona; }, prueba: 0, SE, CE, perdido: false }; return api;
+  const api = { get listo() { return !!gl; }, REINOS, adelanta, hojaTropa, CON_TROPA, rumbo, bioma, podar, caidas: 0, armar, hereda, dibujar, paso, tocar, soltar, motor, get cv() { return cv; }, get zona() { return zona; }, prueba: 0, SE, CE, perdido: false }; return api;
 })();

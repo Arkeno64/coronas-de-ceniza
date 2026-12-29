@@ -3,7 +3,7 @@
 // tamaño (img/ciudad/*.webp, los mismos dibujos agrandados) con gente, animales, humo, banderas y sombras. Se carga recién al abrirla.
 // Coordenadas: unidades del mapa desde el centro de la ciudad; «suelo» = (x, y) sin aplastar, en pantalla y * CY.
 window.CIUDAD = (() => {
-  const TAU = Math.PI * 2, VER = 'v1', VER3 = 'v27', CAP = 0.7; // CAP: el palacio se ve algo más chico que en el mapa, así no tapa los edificios; en el lugar que deja van más casas
+  const TAU = Math.PI * 2, VER = 'v1', VER3 = 'v28', CAP = 0.7; // CAP: el palacio se ve algo más chico que en el mapa, así no tapa los edificios; en el lugar que deja van más casas
   let el, cv, ctx, S = null, cam = { x: 0, y: 0, z: 10 }, raf = 0, last = 0, T = 0, night = 0, nightTo = 0, hover = null, pid = -1, checkT = 0, intro = 0, token = 0, dirtySize = true;
   const api = { on: false, open, close, get S() { return S; }, frame, cam };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
@@ -108,7 +108,7 @@ window.CIUDAD = (() => {
   const css = c => (typeof c === 'string' ? (c[0] === '#' ? [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)) : c.match(/[\d.]+/g).slice(0, 3).map(Number)) : c);
   // ---------- ciudades a escala real (ciudad3.js): mismo plano, con piezas sombreadas y WebGL ----------
   let C3 = null, cv3 = null, esc3 = 1, len3 = 0; const small3 = () => Math.min(innerWidth, innerHeight) < 600;
-  const motor3 = () => (C3 = C3 || new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'ciudad3.js?' + VER3; e.onload = ok; e.onerror = () => { C3 = null; no(new Error('ciudad3')); }; document.head.appendChild(e); })).then(() => CIUDAD3.motor());
+  const guion3 = () => C3 = C3 || new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'ciudad3.js?' + VER3; e.onload = ok; e.onerror = () => { C3 = null; no(new Error('ciudad3')); }; document.head.appendChild(e); }), motor3 = () => guion3().then(() => CIUDAD3.motor()), adelanta = f => guion3().then(() => CIUDAD3.adelanta(ES3[AF(f)] ? AF(f) : 'aldric')).catch(() => { }); // adelanta: baja las piezas de un reino antes de que hagan falta
   async function build3(p, tk, fac) {
     if (!await motor3() || tk !== token) return null; let r = null; const V = { px: 6, hi: () => null, cap: 1 }; for (let i = 0; i < 200 && !r; i++) { r = citySprite(p, V); if (!r) await new Promise(q => setTimeout(q, 50)); if (tk !== token) return null; } if (!r) return null; r.R = cityR(p) * CITY_SCALE;
     const s = await CIUDAD3.armar(p, r, { rnd: mulberry32(p.id * 131 + 5), seguir: () => tk === token, wet: (x, y) => wetAt(r.site.x + x, r.site.y + y * CY), arte: fac, gente: AF(artOwner(p)), centro: (p.id * 5 + (WSEED >>> 0) % 8) % 8 }); if (!s) return null; s.key = keyOf(p); s.fac = fac;
@@ -545,5 +545,5 @@ window.CIUDAD = (() => {
     const p = state && P(pid); if (!p || !playing || !isCity(p)) return close(); head(p); if (busy || !S || keyOf(p) === S.key) return; busy = true; const tk = token; try { const s = await build(p, tk); if (s && tk === token) { const v = S; S = s; hover = null; OB.puestos = null; if (v && v.m3) CIUDAD3.soltar(v); if (cv3) cv3.hidden = !s.m3; dirtySize = true; bound(); taller(true); } } catch (e) { console.error(e); } busy = false;
   }
   function close() { token++; api.on = false; cancelAnimationFrame(raf); if (S && S.m3) { CIUDAD3.soltar(S); if (cv3) cv3.width = cv3.height = 1; } S = null; hover = null; busy = false; OB.ficha = null; htHide(); for (const e of OB.car.values()) e.remove(); OB.car.clear(); if (el) { el.hidden = true; cv.width = cv.height = 1; } needFrame = true; }
-  Object.assign(api, { motor3, enMapa, enMapaToca, enMapaSobre, enMapaFuera, escena, campo, clave: p => keyOf(p), hay: p => !!ES3[ESTILO(p)] }); return api;
+  Object.assign(api, { motor3, adelanta, enMapa, enMapaToca, enMapaSobre, enMapaFuera, escena, campo, clave: p => keyOf(p), hay: p => !!ES3[ESTILO(p)] }); return api;
 })();
