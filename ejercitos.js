@@ -75,33 +75,35 @@ window.EJER = (() => {
     return bl;
   }
 
-  // acampado, el ejército se para delante del nombre o de la ciudad, sin taparlos; en marcha vuelve al camino
-  function baja(a, k) {
-    const d = DISP.get(a.id), P0 = a.at !== null && a.at >= 0 && !(d && d.moving) ? P(a.at) : null, K = cortes(), n3 = suave(K.formado - 0.25, K.formado + 0.05, k);
-    let q = 0;
-    if (P0) { const n2 = suave(K.tropas - 0.2, K.tropas + 0.05, k), m = P0.city || P0.capital ? Math.max((30 + 14 * n2) / k, 13 + n3 * 13) : (30 + 18 * n2 * (1 - n3)) / k * (armiesAt(a.at).length > 1 ? 0.35 : 1), id = a.at + ',' + armiesAt(a.at).length + '|' + m.toFixed(0) + '|' + (d ? (d.x | 0) + ',' + (d.y | 0) : '');
-      if (d && d.bk === id) q = d.bq; else { const [x, y] = dpos(a); for (const f of [1, 0.75, 0.5, 0.25]) if (![4, 0, -5].some(j => wetAt(x, y + m * f + j)) && !wetAt(x + 7, y + m * f) && !wetAt(x - 7, y + m * f)) { q = m * f; break; } if (d) { d.bk = id; d.bq = q; } } } // nunca en el agua
-    if (!d) return q; d.baj = d.baj === undefined ? q : d.baj + (q - d.baj) * 0.12; if (Math.abs(q - d.baj) * k > 0.5) needFrame = true; return d.baj;
+  // acampado, el ejército se para al sur de la ciudad o de la aldea, siempre en el mismo punto del terreno: el zoom no lo corre
+  function estima(a) {
+    const d = DISP.get(a.id), P0 = a.at !== null && a.at >= 0 && !(d && d.moving) ? P(a.at) : null; if (!P0) return [0, 0];
+    const L = armiesAt(a.at), i = Math.max(0, L.findIndex(q => q.id === a.id)), n = L.length, ciu = P0.city || P0.capital, id = [a.at, n, i, ciu ? cityR(P0).toFixed(0) : 0].join(); if (d && d.bk === id) return d.bq;
+    const [x, y] = dpos(a), s = ciu ? citySite(P0) : { x, y }, m = ciu ? cityR(P0) * CITY_SCALE * 0.66 + 9 : 5, l = (i - (n - 1) / 2) * 24, seco = (X, Y) => ![[0, 0], [8, 0], [-8, 0], [0, -5], [0, 5]].some(([u, v]) => wetAt(X + u, Y + v)); let q = [0, 0];
+    bus: for (const g of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.4, -2.4, 3.14]) for (const f of [1, 1.25, 0.8]) { const X = s.x + Math.sin(g) * m * f / 0.66 + l * Math.cos(g), Y = s.y + Math.cos(g) * m * f; if (seco(X, Y)) { q = [wdx(X - x), Y - y]; break bus; } }
+    if (d) { d.bk = id; d.bq = q; } return q;
   }
+  function ancla(a, k) { const [x, y] = (window.MUNDO && MUNDO.sitioDe && MUNDO.sitioDe(a)) || estima(a), d = DISP.get(a.id); if (d) { d.anx = x; d.any = y; } return [x, y]; }
   // de cerca, sus soldados se ven a escala real en el terreno (mundo.js): acá van solo el estandarte, las placas y la marca de elegido
   function real(a, R, x, y, k, sel, mine, fighting, now, d, px, e) {
-    const c = ctx, col = borde(a, mine), al0 = c.globalAlpha, K = cortes(), lejos = 1 - suave(4.5, 8, cam.z); let [cx, cy] = R.c; x += (cx - x) * R.f; y += (cy - y) * R.f;
+    const c = ctx, col = borde(a, mine), al0 = c.globalAlpha, K = cortes(), lejos = 1 - suave(4.5, 8, cam.z); if (R.marcha) [x, y] = R.c;
     if (sel || fighting) { c.globalAlpha = al0 * R.f; c.lineWidth = 2.4 * px; c.strokeStyle = fighting ? '#d63c28' : '#f1c75b'; for (const b of R.bl) { c.beginPath(); b.e.forEach((q, i) => i ? c.lineTo(...q) : c.moveTo(...q)); c.closePath(); c.fillStyle = fighting ? 'rgba(214,60,40,.10)' : 'rgba(241,199,91,.14)'; c.fill(); c.setLineDash([9 * px, 5 * px]); c.lineDashOffset = -now * 26 * px; c.stroke(); } c.setLineDash([]); c.globalAlpha = al0; }
     if (mine) MUNDO.marcas(c, a, px, now);
     if (threatOf(a)) threatHalo(c, x, y, 34 * px, 18 * px, now);
-    const h = (46 + 22 * lejos) * px, by = Math.min(y, ...R.bl.map(b => b.c[1])); estandarte(c, a, x, by, h, e, now, col); c.globalAlpha = al0;
+    const h = (46 + 22 * lejos) * px, by = y; estandarte(c, a, x, by, h, e, now, col); c.globalAlpha = al0;
     if (cam.z > 6) for (const b of R.bl) { const yb = Math.max(...b.e.map(q => q[1])); placa(c, a, b.c[0], yb + 9 * px, 14 * px, b.n, mine, cam.z > 10 ? U[b.t].n : ''); }
     countPill(a, x, by + 9 * px, 13 * px, mine); engMark(a, x - 23 * px, by + 9 * px, 13 * px);
   }
   function dibujar(a, x, y, k0, sel, mine, fighting, now) {
-    const k = Math.min(k0, zMax()); y += baja(a, k) * k / k0; // más cerca que el mapa pintado, las figuras ya no crecen
-    const c = ctx, d = DISP.get(a.id) || { face: 1, faceS: 1, moving: false, walk: 0 }, px = 1 / k0, e = c.getTransform().a, K = cortes(), n2 = suave(K.tropas - 0.2, K.tropas + 0.05, k), n3 = suave(K.formado - 0.25, K.formado + 0.05, k);
+    const k = Math.min(k0, zMax()), an = ancla(a, k0); x += an[0]; y += an[1]; // más cerca que el mapa pintado, las figuras ya no crecen
+    const c = ctx, d = DISP.get(a.id) || { face: 1, faceS: 1, moving: false, walk: 0 }, px = 1 / k0, e = c.getTransform().a, K = cortes(), ES = window.MUNDO && MUNDO.estampa && k0 > 1.3 ? MUNDO.estampa(a) : null, n2 = ES ? 0 : suave(K.tropas - 0.2, K.tropas + 0.05, k), n3 = ES ? 0 : suave(K.formado - 0.25, K.formado + 0.05, k);
     const TR = window.MUNDO && MUNDO.tropa ? MUNDO.tropa(a) : null; if (TR) return real(a, TR, x, y, k, sel, mine, fighting, now, d, px, e);
     const chico = viewW < 700 ? 0.82 : 1, pop = d.born ? Math.min(1, (now - d.born) * 2.5) : 1, tot = Math.ceil(count(a.u)), cara = d.faceS === undefined ? d.face : d.faceS, col = borde(a, mine);
     const p = (n3 > 0 ? (18 + 4.4 * k) * chico : 0) * px, pm = (24 + 7 * k) * px * chico, bl = n3 > 0 ? bloques(a, p, 27 * px) : [];
     // lo que ocupa en el suelo
     let x0 = -18 * px, x1 = 18 * px, y0 = 0; if (n3 > 0.5) for (const b of bl) { x0 = Math.min(x0, b.x - b.w / 2 - p * 0.3); x1 = Math.max(x1, b.x + b.w / 2 + p * 0.3); y0 = Math.min(y0, b.y - b.h); } else if (n2 > 0.5) { x0 = -pm * 1.25; x1 = pm * 1.25; }
     const cx = x + (x0 + x1) / 2, cy = y + y0 / 2, rw = (x1 - x0) / 2 + 6 * px, rh = Math.max(9 * px, -y0 / 2 + (n2 > 0.5 ? 13 : 8) * px), aro = m => { c.beginPath(); c.ellipse(cx, cy, rw * m, rh * m, 0, 0, 7); };
+    if (ES) { const al = c.globalAlpha; c.globalAlpha = al * suave(1.3, 1.8, k0); c.imageSmoothingEnabled = true; c.drawImage(ES.c, x - an[0] + ES.x0, y - an[1] + ES.y0, ES.w, ES.h); c.globalAlpha = al; }
     if (threatOf(a)) threatHalo(c, cx, cy, rw * 1.3, rh * 1.4, now);
     if (sel) { aro(1); c.fillStyle = 'rgba(241,199,91,.2)'; c.fill(); c.setLineDash([9 * px, 5 * px]); c.lineDashOffset = -now * 26 * px; c.lineWidth = 2.6 * px; c.strokeStyle = '#f1c75b'; c.stroke(); c.setLineDash([]); }
     if (fighting) { const pr = (now * 1.4) % 1; aro(1 + pr * 0.25); c.strokeStyle = `rgba(214,60,40,${0.85 * (1 - pr)})`; c.lineWidth = 3 * px; c.stroke(); }
@@ -126,7 +128,7 @@ const q = cuadro(t, a.f, H, e, d.moving ? 'c' : 'a', d.moving ? d.walk / 6.2832 
     countPill(a, pxx, py, R, mine); engMark(a, pxx - R * 1.75, py, R);
   }
   // dónde tocar para elegirlo, en píxeles desde su posición: [corrimiento vertical, radio]
-  const toque = (a, k) => { const K = cortes(), b = ((DISP.get(a.id) || {}).baj || 0) * k; return k < K.tropas ? [b - 20, 28] : k < K.formado ? [b - 26, 40] : [b - 20, 58]; };
-  return { dibujar, toque, cortes };
+  const toque = (a, k) => { const K = cortes(), d = DISP.get(a.id) || {}, b = (d.any || 0) * k, x = (d.anx || 0) * k; return k < K.tropas ? [b - 20, 28, x] : k < K.formado ? [b - 26, 40, x] : [b - 20, 58, x]; };
+  return { dibujar, estima, toque, cortes };
 })();
 try { needFrame = true; } catch (e) { } // si el juego ya está abierto, que se vea enseguida
