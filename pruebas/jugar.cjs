@@ -127,15 +127,37 @@ async function jugar(nav, nombre, url) {
       });
       exigir(r.movio && !r.zoom && !r.quedan, 'el mapa quedó trabado después del toque: ' + JSON.stringify(r));
     },
+    'pelotones, flotas y tritones': async () => {
+      await p.waitForFunction(() => window.EJER && EJER.flotaDe);
+      await p.evaluate(() => {
+        for (const [tipo, n] of Object.entries({ lan: 10, arq: 10, cab: 7, gua: 7, cpe: 7, amo: 7 })) {
+          if (figurasPeloton(tipo, 1) !== n || figurasPeloton(tipo, 101) !== n * 101) throw Error(tipo);
+        }
+        const u = { ...zero(), gal: 9, nav: 2, lev: 1, tra: 14 };
+        const flota = EJER.flotaDe({ f: 'neutral', u });
+        for (const k of ['gal', 'nav', 'lev', 'tra']) if (flota.filter(t => t === k).length !== u[k]) throw Error(k);
+        const f = '__prueba_nerath';
+        F[f] = { race: 'triton' };
+        try {
+          const ciudad = { owner: f, capital: true, b: { puerto: 5, superastillero: 1 } };
+          if (SHIPU.some(t => canRecruit(ciudad, t)) || !canRecruit(ciudad, 'lan')) throw Error('Reclutamiento tritón');
+          if (buildCost(ciudad, 'puerto') || buildCost(ciudad, 'superastillero')) throw Error('Astillero tritón');
+          if (EJER.flotaDe({ f, u }).length) throw Error('Flota tritona');
+        } finally { delete F[f]; }
+      });
+    },
     'ver la ciudad de cerca': async () => {
       await p.evaluate(() => { selArmy = -1; selProv = state.provs.find(q => q.capital && q.owner === state.player).id; renderPanel(); });
       // la ciudad vive en el mapa: alcanza con acercarse (mundo.js)
       await p.evaluate(() => { const c = P(selProv); cam.z = 11; centerOn(c.x, c.y); needFrame = true; });
-      await p.waitForFunction(() => MUNDO.visto.length && MUNDO.vive(MUNDO.visto[0].p) === 1 && document.querySelectorAll('#mcity .cvq').length > 0, null, { timeout: 45000 }).catch(() => { throw new Error('la ciudad viva no apareció en el mapa'); });
+      await p.waitForFunction(() => MUNDO.visto.some(s => !s.campo && s.pid === selProv && MUNDO.vive(s.p) === 1) && document.querySelectorAll('#mcity .cvq').length > 0, null, { timeout: 45000 }).catch(() => { throw new Error('la ciudad viva no apareció en el mapa'); });
       await foto('3c-ciudad');
-      const r = await p.evaluate(() => ({ piezas: MUNDO.visto[0].nf / 6, gente: MUNDO.visto[0].gente.length, tope: MUNDO.tope(MUNDO.visto[0].sitio.x, MUNDO.visto[0].sitio.y) }));
+      const r = await p.evaluate(() => {
+        const s = MUNDO.visto.find(s => !s.campo && s.pid === selProv);
+        return { piezas: s.nf / 6, gente: s.gente.length, tope: MUNDO.tope(s.sitio.x, s.sitio.y) };
+      });
       exigir(r.piezas > 40 && r.gente > 15 && r.tope > 40, 'la ciudad de cerca quedó vacía: ' + JSON.stringify(r));
-      await p.evaluate(() => { cam.z = 1.4; const c = MUNDO.visto[0].p; centerOn(c.x, c.y); setSelMin(false); needFrame = true; });
+      await p.evaluate(() => { cam.z = 1.4; const c = P(selProv); centerOn(c.x, c.y); setSelMin(false); needFrame = true; });
       await p.waitForFunction(() => !MUNDO.visto.length, null, { timeout: 5000 });
     },
     'reclutar': async () => {

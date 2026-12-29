@@ -2041,7 +2041,7 @@ const capTagOf = f => { const fs = state && state.factions && state.factions[f];
 function capOptions(f) {
   const mine = owned(f).slice(0, 4);
   const sc = p => ({
-    puerto: p.coast ? 3 + (p.trait === 'puerto' ? 1 : 0) : -99,
+    puerto: RACE(f) !== 'triton' && p.coast ? 3 + (p.trait === 'puerto' ? 1 : 0) : -99,
     fortaleza: (p.terrain === 'montana' ? 3 : p.terrain === 'colina' ? 2.4 : p.terrain === 'bosque' ? 1 : 0.5) + (p.trait === 'paso' ? 1 : 0),
     granero: 0.4 + (p.terrain === 'llanura' ? 2.2 : 0) + (p.trait === 'fertil' ? 2 : 0) + (DEPOSITS[p.id] === 'grano' ? 1 : 0),
     corazon: GEO.adj[p.id].filter(n => n < NL && P(n).owner === f).length + (p.capital ? 0.5 : 0),
@@ -2072,7 +2072,7 @@ function setCapital(f, id, tag) {
     if (A && B) { const t = A.u; A.u = B.u; B.u = t; }
   }
   const fs = state.factions[f], gar = state.armies.find(x => x.f === f && x.at === id);
-  if (tag === 'puerto' && !nw.coast) tag = 'cuartel';
+  if (tag === 'puerto' && (!nw.coast || RACE(f) === 'triton')) tag = 'cuartel';
   if (tag === 'puerto') { nw.b.puerto = Math.max(nw.b.puerto || 0, 2); if (gar) { gar.u.tra += 2; gar.u.gal += 1; } }
   if (tag === 'fortaleza') { nw.b.muro += 1; fs.res.piedra += 60; }
   if (tag === 'granero') { nw.pop += 4; }
@@ -2280,7 +2280,11 @@ const bLvl = (p, k) => k === 'ciudad' ? (isCity(p) ? 1 : 0) : +(p.b[k] || 0);
 const LVL_TECH = { prod: { 4: 'arado', 5: 'rotacion', 6: 'ingen' }, mercado: { 3: 'gremios', 4: 'gremios', 5: 'banca' }, muro: { 3: 'mamp', 4: 'mamp', 5: 'ingen' }, cuartel: { 4: 'picas', 5: 'picas' }, establo: { 4: 'herr', 5: 'herr' }, puerto: { 3: 'naves', 4: 'naves', 5: 'naves' }, almacen: { 3: 'aserr', 4: 'aserr', 5: 'aserr' } };
 // investigación que falta para subir k al nivel l (null si no falta ninguna)
 const lvlTech = (f, k, l) => { const t = LVL_TECH[k] && LVL_TECH[k][l]; return t && TECH[t] && !has(f, t) ? t : null; };
+function sinAstillero(p, k) {
+  return (k === 'puerto' || k === 'superastillero') && RACE(p.owner) === 'triton';
+}
 function buildCost(p, k) {
+  if (sinAstillero(p, k)) return null;
   if (p.dmg && p.dmg[k]) return p.conq ? null : repCost(p, k); // edificio dañado al tomar la ciudad: se repara (después de elegir qué hacer con ella)
   const b = BLD[k], l = bLvl(p, k), mx = b.max + (k === 'prod' && has(p.owner, 'ingen') ? 1 : 0);
   if (lvlTech(p.owner, k, l + 1)) return null;
@@ -2360,7 +2364,7 @@ function aiConq(p, f, hun) {
 const buildTime = (p, k) => p.dmg && p.dmg[k] ? repTime(p, k) : paceOf().t * BLD[k].time(bLvl(p, k)) * (has(p.owner, 'mamp') ? 0.7 : 1) * (has(p.owner, 'u_yunq') ? 0.6 : 1) * (has(p.owner, 'u_gnta') ? 0.7 : 1);
 const afford = (res, c) => Object.keys(c).every(k => res[k] >= c[k] - 1e-9);
 const pay = (res, c) => { for (const k in c) res[k] -= c[k]; };
-const canRecruit = (p, t) => U[t] && U[t].req ? U[t].req(p) : t === 'gua' ? !!p.b.supercuartel : t === 'lev' ? !!p.b.superastillero || ((p.b.puerto || 0) >= 2 && p.owner !== 'neutral' && has(p.owner, 'u_levi')) : isShip(t) ? (p.b.puerto || 0) >= (t === 'nav' ? 2 : 1) : (p.capital || (!!p.b.cuartel && isCity(p))) && (t !== 'cab' || p.capital || !!p.b.establo);
+const canRecruit = (p, t) => isShip(t) && RACE(p.owner) === 'triton' ? false : U[t] && U[t].req ? U[t].req(p) : t === 'gua' ? !!p.b.supercuartel : t === 'lev' ? !!p.b.superastillero || ((p.b.puerto || 0) >= 2 && p.owner !== 'neutral' && has(p.owner, 'u_levi')) : isShip(t) ? (p.b.puerto || 0) >= (t === 'nav' ? 2 : 1) : (p.capital || (!!p.b.cuartel && isCity(p))) && (t !== 'cab' || p.capital || !!p.b.establo);
 const queuedBuild = (p, k) => p.queue.some(q => q.kind === 'build' && q.k === k);
 function queueUnit(f, p, t, n) {
   const c = unitCost(f, t, n); if (!afford(state.factions[f].res, c) || !canRecruit(p, t) || p.owner !== f || !popOk(p, t, n) || n > troopRoom(f)) return false;
@@ -3164,8 +3168,11 @@ function tacBajas(list, ks, lost, tot) {
 }
 const tacOf = a => a.tac && state.time - a.tac.t < 0.35 && state.time >= a.tac.t - 0.01 ? a.tac : null;
 const tacR = a => TAC.R * (genSk(a, 'don') ? 1.6 : 1);
+function figurasPeloton(t, n) {
+  return Math.ceil(n) * (TAC_JIN[t] || t === 'gua' || t === 'jin' ? 7 : 10);
+}
 function tacDim(a, t) { // frente y fondo de la tropa, igual que como la dibuja mundo.js
-  const tot = LANDU.reduce((q, k) => q + (a.u[k] || 0), 0) || 1, m = TAC_JIN[t], h = Math.max(6, a.u[t] * Math.min(20, 1000 / tot) * (m ? 0.5 : 1)), ex = m ? 1.7 : TAC_TIRO[t] ? 1.35 : 1.05, ey = m ? 3.3 : TAC_TIRO[t] ? 1.7 : 1.35, c = Math.max(4, Math.ceil(Math.sqrt(h * 2.2 * ey / ex)));
+  const m = TAC_JIN[t], h = figurasPeloton(t, a.u[t]), ex = m ? 1.7 : TAC_TIRO[t] ? 1.35 : 1.05, ey = m ? 3.3 : TAC_TIRO[t] ? 1.7 : 1.35, c = Math.max(4, Math.ceil(Math.sqrt(h * 2.2 * ey / ex)));
   return [c * ex / 3.2, Math.ceil(h / c) * ey / 3.2];
 }
 // la milicia de una ciudad también forma y pelea a la vista: un ejército de mentira que vive en p.mt mientras dura la batalla (el número real sigue siendo p.gar)
@@ -3423,6 +3430,7 @@ function stepEconomy(dt) {
     p.pop = Math.min(Math.max(p.pop, popCap(p)) , p.pop + popGrowth(p) / (isSlow(p) ? ASE.slowX : 1) * dt);
     if (p.roadAt && p.roadAt <= state.time) { p.roadAt = 0; if (isHuman(p.owner)) addLog(`${_t("Caminos terminados en ")}${p.name}${_t(": ya está unida a tu red.")}`, 'good', p.owner); }
     const q = p.queue[0]; if (!q || p.owner === 'neutral') continue;
+    if (RACE(p.owner) === 'triton' && (isShip(q.t) || sinAstillero(p, q.k))) { cancelQueue(p, 0); continue; }
     if (p.roadAt > state.time) continue; // primero los caminos
     q.left -= dt * popSpeed(p) * (decOn(p.owner, q.kind === 'unit' ? 'fiesta' : 'jornales') ? 1.25 : 1);
     if (q.left <= 0) {
@@ -11709,12 +11717,13 @@ function autoBtn(p) {
 }
 function cityWork(p) {
   const me = state.player, fs = state.factions[me], ps = popSpeed(p);
-  const recAll = LANDU.concat(p.b.puerto || p.b.superastillero ? SHIPU : []);
+  const recAll = LANDU.concat(RACE(p.owner) !== 'triton' && (p.b.puerto || p.b.superastillero) ? SHIPU : []);
   const canAnyRec = recAll.some(k => canRecruit(p, k));
   if (!canAnyRec && cityTab === 'rec') cityTab = 'build';
   // obras
   const obras = []; let nOk = 0;
   for (const k of Object.keys(BLD)) {
+    if (sinAstillero(p, k)) continue;
     const c = buildCost(p, k), B = BLD[k], lv = bLvl(p, k), dm = p.dmg && p.dmg[k];
     const base = { img: bIco(k, dm || Math.max(1, c ? lv + 1 : lv)), name: BSH[k] || B.n, full: B.n, badge: lv && B.max > 1 ? lv : '', tip: `b:${p.id}:${k}` };
     if (!c && dm) { obras.push(wtile({ ...base, cls: 'dmg', time: _t('dañado') })); continue; }
@@ -14109,7 +14118,7 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
-<script src="mundo.js?v26" async></script>
-<script src="ejercitos.js?v12" async></script>
+<script src="mundo.js?v27" async></script>
+<script src="ejercitos.js?v13" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>
