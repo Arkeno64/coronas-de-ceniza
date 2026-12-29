@@ -9,7 +9,7 @@ window.MUNDO = (() => {
   const activo = () => !falla && EMUNDO && playing && !polView() && !valView() && !GLOBE.on && !(window.CIUDAD && CIUDAD.on);
   const centro = () => [cam.x + viewW / cam.z / 2, cam.y + viewH / cam.z / 2];
   const lejos = (s, x, y) => { const u = Math.abs(wdx(x - s.sitio.x)) / s.SX, v = Math.abs(y - s.sitio.y) / s.SY; if (s.campo) return Math.max(u, v); return Math.pow(u * u * u * u + v * v * v * v, 0.25); }; // 0 en el centro, 1 en el borde
-  const fuerza = s => (s.campo ? suave(CAMPO, CAMPO + 1.2, cam.z) : suave(ENTRA, LLENA, cam.z)) * Math.min(1, (T - s.nace) / 0.7);
+  const fuerza = s => (s.campo ? suave(CAMPO, CAMPO + 1.2, cam.z) : isReef(s.pid) ? suave(5, 6, cam.z) : suave(ENTRA, LLENA, cam.z)) * Math.min(1, (T - s.nace) / 0.7);
   const tapa = s => fuerza(s) > 0.999 && [[0, 0], [1, 0], [0, 1], [1, 1]].every(([i, j]) => lejos(s, cam.x + i * viewW / cam.z, cam.y + j * viewH / cam.z) < (s.campo ? 0.82 : 0.72));
   const cubierto = () => { const L = visto.filter(s => fuerza(s) > 0.999); if (!L.length) return false; for (let i = 0; i <= 6; i++) for (let j = 0; j <= 4; j++) { const x = cam.x + i / 6 * viewW / cam.z, y = cam.y + j / 4 * viewH / cam.z; if (!L.some(s => lejos(s, x, y) < (s.campo ? 0.86 : 0.72))) return false; } return true; };
   const conviene = p => (p.city || p.capital) && known(p.id) && CIUDAD.hay(p);
@@ -143,18 +143,51 @@ window.MUNDO = (() => {
     } catch (e) { console.error(e); mal(); } finally { if (s) { CIUDAD3.soltar(s); const van = CIUDAD3.podar(new Set([...visto.map(q => q.A), s.A])); if (van.length) for (const [i, q] of E) if (van.includes(q.A && q.A.raiz || q.A)) { CIUDAD3.soltar(q); E.delete(i); } } if (window.MEDIR) MEDIR.push([idF(p), Math.round(t0), Math.round(t1 - t0), Math.round(performance.now() - t1), s ? s.A.r : '-']); saca = false; aire = performance.now() + (hecha ? (s && CEL ? 35 : 0) : sigue() ? 500 : 0); needFrame = true; }
   }
   let cuadros = []; // los cuadros y ciudades del mapa entero, del mundo de turno
+  let inicio = null;
+  function entrada() {
+    if (!activo() || !lejosOn() || NET || V3D.on) return;
+    genShow();
+    const intento = inicio = { partida: state };
+    // No bloquear la partida si falla una descarga o se pierde el contexto gráfico.
+    intento.timer = setTimeout(() => { if (inicio === intento) revelar(); }, 30000);
+    fotos.revisa = 0;
+    needFrame = true;
+  }
+  function revelar() {
+    clearTimeout(inicio.timer);
+    inicio = null;
+    genHide();
+    needFrame = true;
+  }
   function fotos() {
     if (!lejosOn()) return; if (cuadros.m !== WSEED) { for (const f of FOTOS.values()) { sueltaF(f); if (f.cv) dropCv(f.cv); } FOTOS.clear(); sinVista.clear(); bytes = 0; nuevas = []; entran = []; cuadros = []; cuadros.m = WSEED; for (let j = 0; j < H / TY; j++) for (let i = 0; i < Math.round(W / TX); i++) cuadros.push(cuadro1(i, j)); }
 
-    if (nuevas.length && !menuCovers() && performance.now() - (fotos.lote || 0) > 90) { fotos.lote = performance.now(); for (const f of nuevas) { if (f.t0 < 0) { if (f.mar || moviendo) { f.a = f.a1 = 1; f.t0 = 0; sueltaF(f); } else { f.t0 = T; entran.push(f); continue; } } if (f.mar) BASE.dirty = true; else repinta(f); } nuevas = []; needFrame = true; }
+    if (nuevas.length && !menuCovers() && performance.now() - (fotos.lote || 0) > 90) { fotos.lote = performance.now(); for (const f of nuevas) { if (f.t0 < 0) { if (inicio || f.mar || moviendo) { f.a = f.a1 = 1; f.t0 = 0; sueltaF(f); } else { f.t0 = T; entran.push(f); continue; } } if (f.mar) BASE.dirty = true; else repinta(f); } nuevas = []; needFrame = true; }
     if (!moviendo) funde();
     if (!window.CIUDAD) { if (!fotos.q) { fotos.q = 1; cargaCiudad().then(() => { needFrame = true; }, () => { setTimeout(() => { fotos.q = 0; needFrame = true; }, 3000); }); } return; }
     if (cam.z > CAMPO || pide !== null) return;
     if (moviendo && performance.now() - (fotos.lectura || 0) < 120) return;
     fotos.lectura = performance.now();
-    if (fotos.revisa > performance.now() && fotos.pos === cam.x && fotos.alt === cam.y && fotos.zoom === cam.z) return;
+    if (!inicio && fotos.revisa > performance.now() && fotos.pos === cam.x && fotos.alt === cam.y && fotos.zoom === cam.z) return;
     const [x, y] = centro(), an = viewW / cam.z * 0.5, al = viewH / cam.z * 0.5, n = nivelF(), quiere = p => p.tile ? p.mar || p.L.some(o => known(o[0].id)) : isCity(p) && known(p.id) && !isReef(p.id);
-    const L = []; for (const p of cuadros) if (Math.abs(wdx(p.x - x)) < an + 90 && Math.abs(p.y - y) < al + 70 && quiere(p)) L.push(p); for (const p of state.provs) if (Math.abs(wdx(p.x - x)) < an + 60 && Math.abs(p.y - y) < al + 50 && quiere(p)) L.push(p);
+    // Una franja adicional al detenerse. No competir con la entrada ni con los gestos.
+    const margen = !inicio && !moviendo && !menuCovers() && !document.hidden &&
+      performance.now() > reposo + 600 && !navigator.connection?.saveData ? (CEL ? 0.5 : 1) : 0;
+    const L = []; for (const p of cuadros) if (Math.abs(wdx(p.x - x)) < an + 90 + margen * TX && Math.abs(p.y - y) < al + 70 + margen * TY && quiere(p)) L.push(p); for (const p of state.provs) if (Math.abs(wdx(p.x - x)) < an + 60 + margen * TX && Math.abs(p.y - y) < al + 50 + margen * TY && quiere(p)) L.push(p);
+    if (inicio) {
+      const visibles = L.filter(p => {
+        const c = caja(p);
+        return Math.abs(wdx(c.x - x)) < an + (p.tile ? TX / 2 : c.sx) &&
+          Math.abs(c.y - y) < al + (p.tile ? TY / 2 : c.sy);
+      });
+      const listas = visibles.filter(p => {
+        const f = FOTOS.get(idF(p));
+        return f && (f.no || (f.cv && f.a === 1 && f.key === claveF(p)));
+      }).length;
+      genAvance(listas / Math.max(1, visibles.length));
+      if (listas === visibles.length && !BASE.left && !BASE.dirty) revelar();
+      else { L.length = 0; L.push(...visibles); needFrame = true; }
+    }
     anticipa(L, x, y);
     if (moviendo || saca) return;
     const d = p => Math.hypot(wdx(p.x - x), p.y - y), falta = []; for (const p of L) { const f = FOTOS.get(idF(p)); if (f) f.uso = T; if (f && f.no) continue; if (!f || f.key !== claveF(p)) falta.push(p); if (f && f.blob && (!f.cv || f.n !== n) && abre < 2 && f.key) agranda(f, n); } const central = p => { if (p.mar) return false; const c = caja(p); return Math.abs(wdx(c.x - x)) <= c.sx * 0.86 && Math.abs(c.y - y) <= c.sy * 0.86; };
@@ -167,7 +200,8 @@ window.MUNDO = (() => {
     }
     fotos.revisa = 0;
     if (performance.now() < aire) { if (!fotos.w) fotos.w = setTimeout(() => { fotos.w = 0; needFrame = true; }, aire - performance.now() + 5); return; }
-    const ar = p => p.mar ? fotos.ar || '-' : artOwner(p.tile ? p.L[0][0] : p), hayAgua = ['mar0', 'mar1', 'mar2'].some(i => FOTOS.get(i)), v = p => (!p.tile && p.capital && p.owner === state.player && !FOTOS.has(p.id) ? -3e5 : 0) + (central(p) ? -2e5 : 0) + (p.mar && !hayAgua && FOTOS.size ? -1e5 : 0) + d(p) + (ar(p) && ar(p) !== fotos.ar ? 160 : 0) + ((FOTOS.get(idF(p)) || {}).cv ? 1e4 : 0), p = falta.reduce((mejor, q) => { const coste = v(q); return coste < mejor.coste ? { q, coste } : mejor; }, { coste: Infinity }).q; fotos.ar = ar(p) || fotos.ar; retrata(p); // de a un reino por vez: cambiar de arte cuesta
+    const visible = p => Math.abs(wdx(p.x - x)) < an + TX / 2 && Math.abs(p.y - y) < al + TY / 2;
+    const ar = p => p.mar ? fotos.ar || '-' : artOwner(p.tile ? p.L[0][0] : p), hayAgua = ['mar0', 'mar1', 'mar2'].some(i => FOTOS.get(i)), v = p => (visible(p) ? 0 : 5e5) + (!p.tile && p.capital && p.owner === state.player && !FOTOS.has(p.id) ? -3e5 : 0) + (central(p) ? -2e5 : 0) + (p.mar && !hayAgua && FOTOS.size ? -1e5 : 0) + d(p) + (ar(p) && ar(p) !== fotos.ar ? 160 : 0) + ((FOTOS.get(idF(p)) || {}).cv ? 1e4 : 0), p = falta.reduce((mejor, q) => { const coste = v(q); return coste < mejor.coste ? { q, coste } : mejor; }, { coste: Infinity }).q; fotos.ar = ar(p) || fotos.ar; retrata(p); // de a un reino por vez: cambiar de arte cuesta
   }
   // el color de cada reino, como un lavado que se junta en la frontera: con las fotos tapando el suelo pintado, así se sigue viendo de quién es cada tierra
   const TIN = { v: -1, cv: null };
@@ -222,7 +256,7 @@ window.MUNDO = (() => {
     gm.stroke(); gm.restore();
     for (const p of state.provs) if (isCity(p) && known(p.id) && !isReef(p.id)) { gm.fillStyle = 'rgba(176,122,88,.75)'; const s = citySite(p), R = cityR(p) * CITY_SCALE * 0.8 * u; gm.beginPath(); gm.ellipse(s.x * u, s.y * u, R, R * CY, 0, 0, 7); gm.fill(); }
     g.clearRect(0, 0, w, h); g.imageSmoothingEnabled = true; g.globalAlpha = 0.25; for (const [x, y] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.drawImage(m, x, y); g.globalAlpha = 1; g.drawImage(m, 0, 0); dropCv(m); return c; }
-  const enFoto = p => { if (!lejosOn()) return 0; if (p.city || p.capital) { const f = FOTOS.get(p.id); return f && f.no ? 0 : 1; } return 1; };
+  const enFoto = p => { if (isReef(p.id) || !lejosOn()) return 0; if (p.city || p.capital) { const f = FOTOS.get(p.id); return f && f.no ? 0 : 1; } return 1; };
   // La vista previa cubre el mundo completo. Las fotos nunca bloquean los controles.
   function telon() {
     const on = lejosOn() && !polView() && !valView();
@@ -294,12 +328,12 @@ window.MUNDO = (() => {
   }
   function cuadro() { // una vez por cuadro, antes de dibujar el mapa
     const t = performance.now() / 1000, dt = Math.min(0.05, Math.max(0, t - antes)), real = (t - antes) * 1000; antes = t; T += dt; visto = [];
-    iniciaMundo(); if (!activo()) { moviendo = false; telon(); carteles(); return; } if (window.CIUDAD3 && CIUDAD3.perdido) { CIUDAD3.perdido = false; E.clear(); biomas.mal = true; if (CIUDAD3.caidas > 1) { falla = roto = true; limpia(); needFrame = true; return; } } // si la placa se cae dos veces, en ese aparato queda el mapa pintado
+    iniciaMundo(); if (inicio && (inicio.partida !== state || !activo() || !lejosOn() || cam.z > CAMPO)) revelar(); if (!activo()) { moviendo = false; telon(); carteles(); return; } if (window.CIUDAD3 && CIUDAD3.perdido) { CIUDAD3.perdido = false; E.clear(); biomas.mal = true; if (CIUDAD3.caidas > 1) { falla = roto = true; limpia(); needFrame = true; return; } } // si la placa se cae dos veces, en ese aparato queda el mapa pintado
     if (noche !== aNoche) { noche += Math.max(-dt * 1.2, Math.min(dt * 1.2, aNoche - noche)); needFrame = true; }
     if (vuelo) vuelta(dt); gesto(); telon(); if (!moviendo) { biomas(); busca(); } fotos(); if (cam.z <= ENTRA) { carteles(); return; }
     const [mx, my] = centro(); for (const s of E.values()) if (Math.abs(wdx(s.sitio.x - mx)) < s.SX + viewW / cam.z / 2 && Math.abs(s.sitio.y - my) < s.SY + viewH / cam.z / 2) { s.uso = T; visto.push(s); if (!s.campo) sitiada(s); CIUDAD3.paso(s, dt, T); }
     visto.sort((a, b) => (b.campo ? 1 : 0) - (a.campo ? 1 : 0) || lejos(b, ...centro()) - lejos(a, ...centro()));
-    TODOS.length = 0; sendas = 0; for (const s of [...visto].reverse()) tropas(s, Math.min(0.5, real / 1000));
+    TODOS.length = 0; sendas = 0; if (cam.z >= 6) for (const s of [...visto].reverse()) tropas(s, Math.min(0.5, real / 1000));
     for (const s of visto) { const M = new Map(); for (const [f, q, x, y, S] of TODOS) { let v = q; if (S !== s) { const [a, b] = local(s, x, y); if (Math.abs(a) > s.SX * s.K || Math.abs(b) > s.SY * s.K / CY) continue; v = [q[0], q[1], q[2], a, b]; } let L = M.get(f); if (!L) M.set(f, L = []); L.push(v); } s.tropas = [...M]; }
     if (R.size > 60) for (const [i, r] of R) if (T - r.vez > 20 && !state.armies.some(a => a.id === i)) R.delete(i);
     if (visto.length && real < 400) { len = len * 0.94 + real * 0.06; if (len > 55 && esc > 0.5) { esc *= 0.8; len = 25; } } carteles();
@@ -442,7 +476,7 @@ window.MUNDO = (() => {
   function fondo() { // encima del suelo pintado: las ciudades vivas, con el borde fundido
     if (noche > 0 && FOTOS.size && lejosOn()) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = noche; ctx.fillStyle = '#4a5f96'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore(); }
     if (!visto.length) return; const lim = viewW < 700 ? 1.2e6 : 4e6, D = Math.min(moviendo ? 1 : DPR, Math.sqrt(lim * (moviendo ? 0.45 : 1) / (viewW * viewH))) * (LIGHT ? 0.5 : esc), w = Math.round(viewW * D), h = Math.round(viewH * D), [x, y] = centro();
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; const q = visto.filter(tapa).pop(), L = q ? visto.slice(visto.indexOf(q)) : visto;
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; const q = visto.filter(s => fuerza(s) === 1 && tapa(s)).pop(), L = q ? visto.slice(visto.indexOf(q)) : visto;
     if (LIGHT) { // sin placa de video: la ciudad se redibuja pocas veces por segundo, para que el resto del juego responda
       const k = [cam.x, cam.y, cam.z, w, h, L.length, noche].join(), t = performance.now(); if (guarda.k === k && t - guarda.t < 600 && L.every(s => fuerza(s) === 1)) { ctx.drawImage(guarda.c, 0, 0, cv.width, cv.height); ctx.restore(); return; }
       guarda.c = guarda.c || document.createElement('canvas'); guarda.c.width = w; guarda.c.height = h; guarda.k = k; const g = guarda.c.getContext('2d'); for (const s of L) if (CIUDAD3.dibujar(s, { x: wdx(x - s.sitio.x), y: y - s.sitio.y, z: cam.z * D, funde: 1, tropas: s.tropas }, T, noche, 0, w, h)) { g.globalAlpha = fuerza(s); g.drawImage(CIUDAD3.cv, 0, 0); } guarda.t = performance.now(); ctx.drawImage(guarda.c, 0, 0, cv.width, cv.height); ctx.restore(); return; }
@@ -454,7 +488,7 @@ window.MUNDO = (() => {
     get mano() { return mano; }, sobre, carteles, get noche() { return noche; }, noches() { aNoche = aNoche ? 0 : 1; needFrame = true; return aNoche; }, clic, agarra, lleva, suelta, marcas, manda, cual, radio,
     elegida: () => eleg, elige(id, t) { eleg = t ? { id, t } : null; needFrame = true; },
     cuadro, fondo, sin, limpia, preparaCapital, get E() { return E; }, get visto() { return visto; },
-    vive: p => { const s = visto.find(s => s.pid === p.id) || (p.city || p.capital ? null : visto.find(s => s.campo && lejos(s, p.x, p.y) < 0.86)); return Math.max(s ? fuerza(s) : 0, enFoto(p)); }, lejos(v) { LEJOS = v; ENTRA = v ? 3 : 2; LLENA = v ? 3.7 : 2.8; }, lamina, previa, moviendo: () => moviendo, conFotos: lejosOn, tapado: () => false, ocupado: () => saca, adelanta: f => { if (LEJOS && EMUNDO && f && !(navigator.connection && navigator.connection.saveData)) cargaCiudad().then(() => CIUDAD.adelanta(f)).catch(() => { }); }, get fotos() { return FOTOS; }, // cuánto reemplaza a la ciudad pintada
+    vive: p => { const s = visto.find(s => s.pid === p.id) || (p.city || p.capital ? null : visto.find(s => s.campo && lejos(s, p.x, p.y) < 0.86)); return Math.max(s ? fuerza(s) : 0, enFoto(p)); }, lejos(v) { LEJOS = v; ENTRA = v ? 3 : 2; LLENA = v ? 3.7 : 2.8; }, lamina, previa, moviendo: () => moviendo, conFotos: lejosOn, entrada, tapado: () => !!inicio, ocupado: () => saca, adelanta: f => { if (LEJOS && EMUNDO && f && !(navigator.connection && navigator.connection.saveData)) cargaCiudad().then(() => CIUDAD.adelanta(f)).catch(() => { }); }, get fotos() { return FOTOS; }, // cuánto reemplaza a la ciudad pintada
     llena: cubierto, vivo: () => visto.length > 0 || !!vuelo,
     fija: () => activo() && (LIGHT !== 'soft' || !!window.CAMPOYA), sitioDe, soldados: a => { const r = R.get(a.id); return r && r.G ? r.G.filter(g => g.a === g.a).map(g => aMapa(r, g.a, g.b, dpos(a)[0])) : null; },
     // para la batalla: puertas de la ciudad viva y si un punto del mapa es macizo (null si su escena no está cargada)

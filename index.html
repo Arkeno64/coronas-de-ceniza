@@ -9575,7 +9575,7 @@ function renderOver(k, s, lw, lod, isc, pol) {
     const yard = (p.b.puerto || p.b.superastillero) && k >= 0.45 && viva < 0.5, yardBack = yard && !AYI['aldric-astillero-frente'] && harborPos(p).y < p.y - 2;
     if (yardBack) shipyardMini(ctx, p, k);
     if (p.capital && p.owner === state.player && k >= 0.45 && viva < 0.5) capAura(ctx, p, k, mini);
-    if (isReef(p.id) && k < 3 && !pol) { if (p.city || p.capital) nerathBajoElAgua(ctx, site || p, k); }
+    if (isReef(p.id) && !pol) { if ((p.city || p.capital) && viva < 1) { ctx.save(); ctx.globalAlpha *= 1 - viva; nerathBajoElAgua(ctx, site || p, k); ctx.restore(); } }
     else if (mini) { if (viva < 1) { ctx.globalAlpha = 1 - viva; cityMini(ctx, p, site.x, site.y); ctx.globalAlpha = 1; } }
     else if (p.capital) capIcon(ctx, p, p.x, p.y - 2, Math.pow(k, 0.4) / k * 1.15);
     else if (p.city) town(ctx, p.x, p.y - 2, Math.pow(k, 0.4) / k * 1.45, p.owner === 'neutral' ? '#d8c7a0' : '#efe3c6', p.id);
@@ -9584,7 +9584,7 @@ function renderOver(k, s, lw, lod, isc, pol) {
     if (!p.capital && !(showAll || (showCity && p.city))) continue;
     // vista previa: 4 niveles de texto (mares en el decorado; capital en cinta; ciudades y provincias con recursos; menores más chicas y apagadas)
     const tier = !NEWART ? 0 : p.capital ? 1 : (p.city || DEPOSITS[p.id] || p.owner === state.player) ? 2 : 3;
-    const fz = tier === 1 ? fsz * 1.3 : tier === 3 ? fsz * 0.85 : p.capital ? fsz * 1.18 : p.city ? fsz * 1.06 : fsz, ly = isReef(p.id) && k < 3 && !pol && (p.city || p.capital) ? (site || p).y - 46 * Math.pow(k, -0.45) : mini ? site.y - cityR(p) * CITY_SCALE * (p.capital ? 0.8 : 0.7) - 8 * Math.pow(kt, 0.4) / k : p.y - (p.capital ? 22 : p.city ? 17 : 14) * Math.pow(k, 0.4) / k * 1.0;
+    const fz = tier === 1 ? fsz * 1.3 : tier === 3 ? fsz * 0.85 : p.capital ? fsz * 1.18 : p.city ? fsz * 1.06 : fsz, ly = isReef(p.id) && viva < 1 && !pol && (p.city || p.capital) ? (site || p).y - 46 * Math.pow(k, -0.45) : mini ? site.y - cityR(p) * CITY_SCALE * (p.capital ? 0.8 : 0.7) - 8 * Math.pow(kt, 0.4) / k : p.y - (p.capital ? 22 : p.city ? 17 : 14) * Math.pow(k, 0.4) / k * 1.0;
     ctx.font = `${fz}px "IM Fell English SC", Georgia, serif`;
     if (tier === 1) capRibbon(ctx, p, lx, ly, fz);
     else if (tier === 2 && ILU) label(ctx, p.name, lx, ly, fz * 1.06, '$px "IM Fell English SC", Georgia, serif', 0.3, 'rgba(28,17,8,0.92)', '#f4e7c6');
@@ -9651,7 +9651,7 @@ function renderOver(k, s, lw, lod, isc, pol) {
       ctx.fillStyle = 'rgba(42,29,16,0.85)'; ctx.fillRect(bx, by, w, bh); ctx.fillStyle = '#7fb4d8'; ctx.fillRect(bx, by, w * Math.max(0, Math.min(1, fr)), bh);
     }
     if (EJER_ON && window.EJER) EJER.dibujar(a, x, y, k, sel, mine, fighting, now);
-    else if (form) drawFormation(a, x, y, k, sel, mine, fighting, now); else drawChip(a, x, y, k, sel, mine, fighting, now);
+    else drawChip(a, x, y, k, sel, mine, fighting, now);
   }
   drawFx(k, 1);
   drawOrders(k); drawTutMark(k, now); drawFindMark(k, now);
@@ -10496,7 +10496,7 @@ function zoomAt(sx, sy, f) { if (GLOBE.on) { if (f > 1) { GLOBE.inAcc += Math.lo
   if (WRAP && f < 1 && cam.z <= zMin * 1.0001) { GLOBE.outAcc *= f; if (GLOBE.outAcc < 0.75) globeOn(); return; } GLOBE.outAcc = 1;
   const wx = cam.x + sx / cam.z, wy = cam.y + sy / cam.z; cam.z = Math.max(zMin, Math.min(window.MUNDO ? MUNDO.tope(wx, wy) : zMax(), cam.z * f)); cam.x = wx - sx / cam.z; cam.y = wy - sy / cam.z; clampCam(); }
 // Zoom de inicio (Emiliano 2026-12-09): cercano/medio y centrado en tu capital, al empezar o cargar una partida
-function camHome() { const me = state && state.player, o = me ? owned(me) : [], c = o.find(p => p.capital) || o[0]; cam.z = Math.max(zMin, viewW < 700 ? 1.6 : 1.4); if (c) centerOn(c.x, c.y); else centerOn(W / 2, H / 2); }
+function camHome(inicial = false) { const me = state && state.player, o = me ? owned(me) : [], c = o.find(p => p.capital) || o[0]; cam.z = Math.max(zMin, inicial === true && c && window.MUNDO && MUNDO.conFotos() ? 2.95 : viewW < 700 ? 1.6 : 1.4); if (c) centerOn(c.x, c.y); else centerOn(W / 2, H / 2); }
 function centerOn(x, y) { if (GLOBE.on) { GLOBE.on = false; cam.z = Math.max(cam.z, zMin); } cam.x = x - (PADS.l + (viewW - PADS.l - PADS.r) / 2) / cam.z; cam.y = y - (PADS.t + (viewH - PADS.t - PADS.b) / 2) / cam.z; clampCam(); }
 
 // ---------- Vista de globo (Emiliano 2026-12-12) ----------
@@ -11506,7 +11506,7 @@ function setSpeed(s) { if (spTurns()) { toast(_t('Partida por turnos: el reloj a
 // vista de cerca de la ciudad: ciudad.js se baja recién la primera vez que se abre
 let CVLOAD = null;
 const EMUNDO = !/[?&]sinfusion/.test(location.search);
-function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v37'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
+function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v38'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
 function openCity(id) { cargaCiudad().then(() => { const p = P(id); if (window.MUNDO && p && MUNDO.puede(p) && isCity(p)) { MUNDO.vuela(p); } else CIUDAD.open(id); }, () => {}); } // con la ciudad viva en el mapa, la cámara baja hasta ella
 const cityBtn = () => ''; // «Ver ciudad» ya no existe: la ciudad se ve en el mapa, acercándose (Emiliano 2026-12-28)
 function renderPanel() { if (!state) return; renderSel(); renderDrawer(); tutPulse(); }
@@ -12429,7 +12429,7 @@ function genShow() {
   next(); clearInterval(genTick); genTick = setInterval(next, 10000); genEl.classList.remove('out'); genAt = performance.now();
 }
 function genAvance(q) { if (!genEl) return; const i = genEl.querySelector('i'); i.classList.add('av'); i.style.setProperty('--q', Math.round(q * 100) + '%'); }
-function genHide() { if (!genEl || window.MUNDO && MUNDO.tapado()) return; const el = genEl, wait = Math.max(0, 900 - (performance.now() - genAt)); setTimeout(() => { clearInterval(genTick); el.classList.add('out'); setTimeout(() => { if (el.classList.contains('out')) { el.remove(); if (genEl === el) genEl = null; } }, 700); }, wait); }
+function genHide() { if (!genEl || window.MUNDO && MUNDO.tapado()) return; const el = genEl, wait = Math.max(0, 900 - (performance.now() - genAt)); setTimeout(() => { if (el !== genEl || window.MUNDO && MUNDO.tapado()) return; clearInterval(genTick); el.classList.add('out'); setTimeout(() => { if (el.classList.contains('out')) { el.remove(); if (genEl === el) genEl = null; } }, 700); }, wait); }
 // El mundo se va haciendo de a poco mientras se elige en el menú (2026-12-26): al empezar solo se espera lo que falte.
 // WJ: el mundo hecho o en marcha. kind 'new' = sirve para cualquier partida nueva; used = ya se jugó en él; then = quiénes lo esperan
 let WJ = null;
@@ -12574,7 +12574,7 @@ function showStart() {
     <nav class="mmsys">${MM_SYS.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mini" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}<span class="mmadm" hidden><button class="mmbtn mini" id="admBtn" title="${_t('Herramientas de administración')}"><svg><use href="#i-lock"/></svg><b>Admin</b></button><span class="mmadmlist" hidden>${items.filter(it => MM_ADMIN.includes(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</span></span>${langPicker('mmlang')}</nav>
     <p class="mmesc">${_t('¿Se ve muy chico? Tu navegador está en modo «Sitio de escritorio». Desactívalo en su menú para jugar más cómodo.')}</p>
     <p class="mmfoot">${_t('Flechas para moverte · Enter para elegir')}</p></div>
-  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? ' · PREPROD M29' : ''}</small>`;
+  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? ' · PREPROD M30' : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
   // ciudad viva de fondo (Emiliano 2026-12-28): un pueblo distinto en cada visita. Si no se puede cargar, vuelve el fondo del caballero
   const vivo = ov.querySelector('#mmVivo'); if (vivo) window.CIUDAD_VIVA.poner(vivo, { alFallar: () => { window.CIUDAD_VIVA = null; if (vivo.isConnected && document.getElementById('mainMenu')) showStart(); } });
@@ -12628,7 +12628,7 @@ function showStart() {
   on('mpQuitBtn', () => confirmAbandon(state, true));
   on('contBtn', () => {
     const cb = ov.querySelector('#contBtn'); if (cb && cb.dataset.cloud && window.ONLINE) { window.ONLINE.loadCloud(cb.dataset.cloud); return; }
-    const go = () => { state = saved; playing = true; selArmy = -1; tintDirty = true; lastLogLen = -1; ov.hidden = true; camHome(); renderAll(); liveCatchUp(); };
+    const go = () => { state = saved; playing = true; selArmy = -1; tintDirty = true; lastLogLen = -1; ov.hidden = true; camHome(true); renderAll(); liveCatchUp(); if (window.MUNDO) MUNDO.entrada(); };
     if (!worldIs(saved.seed)) rebuildWorld(saved.seed, go); else go();
   });
   // cada partida nueva arranca en un mapa nuevo (si este mapa ya se usó, se genera otro)
@@ -13283,7 +13283,7 @@ function showCapPick(pick, onChoose) {
     setCapital(pick, id, tag); addLog(`${_t("Tu corte se instala en ")}${P(id).name} (${CAP_TAGS[tag].n}).`, 'me');
     playing = true; const cap = owned(pick).find(p => p.capital);
     selProv = cap.id; selArmy = -1; tab = ''; tintDirty = true; lastLogLen = -1; updateFog(true);
-    camHome();
+    camHome(true);
     if (window.MUNDO) MUNDO.preparaCapital();
     tutAsk(beginGame);
     renderAll();
@@ -13294,7 +13294,7 @@ function beginGame() {
   const ov = document.getElementById('overlay');
   markPlayed(); ov.classList.remove('ovmenu'); state.speed = spTurns() ? 0 : startSpeed(); ov.hidden = true;
   if (state.tut) { tutCheck(); tutGo(true); }
-  renderAll(); SND.say('inicio');
+  renderAll(); if (window.MUNDO) MUNDO.entrada(); SND.say('inicio');
   if (spTurns()) toast(_t('El tiempo pasa cuando pulsas «Terminar turno».'));
   if (!state.tut && state.speed === 4) toast(_t('El reloj corre a ×4 para empezar con acción. Espacio pausa; ▶ va más lento.')); if (state.opt && state.opt.esc) { addLog(`${_t("Escaramuza: dura ")}${ESC_DAY}${_t(" días. Al final gana el reino con más prestigio; cada capital enemiga que tengas suma +")}${ESC_CAP}.`, 'me'); renderLog(); }
 }
@@ -14162,7 +14162,7 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
-<script src="mundo.js?v29" async></script>
-<script src="ejercitos.js?v14" async></script>
+<script src="mundo.js?v30" async></script>
+<script src="ejercitos.js?v15" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>
