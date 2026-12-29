@@ -10446,7 +10446,7 @@ function zoomAt(sx, sy, f) { if (GLOBE.on) { if (f > 1) { GLOBE.inAcc += Math.lo
   if (WRAP && f < 1 && cam.z <= zMin * 1.0001) { GLOBE.outAcc *= f; if (GLOBE.outAcc < 0.75) globeOn(); return; } GLOBE.outAcc = 1;
   const wx = cam.x + sx / cam.z, wy = cam.y + sy / cam.z; cam.z = Math.max(zMin, Math.min(window.MUNDO ? MUNDO.tope(wx, wy) : zMax(), cam.z * f)); cam.x = wx - sx / cam.z; cam.y = wy - sy / cam.z; clampCam(); }
 // Zoom de inicio (Emiliano 2026-12-09): cercano/medio y centrado en tu capital, al empezar o cargar una partida
-function camHome() { const me = state && state.player, o = me ? owned(me) : [], c = o.find(p => p.capital) || o[0]; cam.z = Math.max(zMin, viewW < 700 ? 1 : 1.4); if (c) centerOn(c.x, c.y); else centerOn(W / 2, H / 2); }
+function camHome() { const me = state && state.player, o = me ? owned(me) : [], c = o.find(p => p.capital) || o[0]; cam.z = Math.max(zMin, viewW < 700 ? 1.6 : 1.4); if (c) centerOn(c.x, c.y); else centerOn(W / 2, H / 2); }
 function centerOn(x, y) { if (GLOBE.on) { GLOBE.on = false; cam.z = Math.max(cam.z, zMin); } cam.x = x - (PADS.l + (viewW - PADS.l - PADS.r) / 2) / cam.z; cam.y = y - (PADS.t + (viewH - PADS.t - PADS.b) / 2) / cam.z; clampCam(); }
 
 // ---------- Vista de globo (Emiliano 2026-12-12) ----------
@@ -11456,7 +11456,7 @@ function setSpeed(s) { if (spTurns()) { toast(_t('Partida por turnos: el reloj a
 // vista de cerca de la ciudad: ciudad.js se baja recién la primera vez que se abre
 let CVLOAD = null;
 const EMUNDO = !/[?&]sinfusion/.test(location.search);
-function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v35'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
+function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v36'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
 function openCity(id) { cargaCiudad().then(() => { const p = P(id); if (window.MUNDO && p && MUNDO.puede(p) && isCity(p)) { MUNDO.vuela(p); } else CIUDAD.open(id); }, () => {}); } // con la ciudad viva en el mapa, la cámara baja hasta ella
 const cityBtn = () => ''; // «Ver ciudad» ya no existe: la ciudad se ve en el mapa, acercándose (Emiliano 2026-12-28)
 function renderPanel() { if (!state) return; renderSel(); renderDrawer(); tutPulse(); }
@@ -14109,7 +14109,7 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
-<script src="mundo.js?v24" async></script>
+<script src="mundo.js?v25" async></script>
 <script src="ejercitos.js?v12" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>
