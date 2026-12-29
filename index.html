@@ -1791,6 +1791,7 @@ function campOut(id) {
   return !CZ.v[id];
 }
 const campShort = () => CAMPW && !!state && !!state.camp && !state.camp.open; // se está jugando la campaña corta
+const campDoor = () => CAMPW && !!state && !!state.camp && !!state.camp.door && !!window.CAMP; // capítulo final de la campaña: sus misiones se juegan en el mapa grande
 const campShut = id => CAMPW && ((id < NL && !!CWILD[id]) || campOut(id)); // ¿nadie puede entrar?
 function seaAt(x, y) { x = wmod(x); const px = Math.floor(x * RS), py = Math.floor(y * RS); if (px < 0 || py < 0 || px >= GW || py >= GH) return -1; const k = GEO.sids[py * GW + px]; return k < 0 ? -1 : NL + k; }
 // nuevo mundo para una partida: borra todo lo generado y lo vuelve a crear con otra semilla
@@ -1815,9 +1816,11 @@ const teamOf = f => { const m = mpMode(); if (m === 'coop') return isHuman(f) ? 
 const locked = (a, b) => a !== b && mpMode() !== 'single' && mpMode() !== 'pvp' && teamOf(a) === teamOf(b);
 const relKey = (a, b) => a < b ? a + '|' + b : b + '|' + a;
 const REL_MAR = { st: 'mar', op: 0 };
-function rel(a, b) { if (a === b) return { st: 'propio' }; if (a === 'mar' || b === 'mar') return REL_MAR; if (a === 'neutral' || b === 'neutral') return { st: 'guerra', neutral: true }; return state.rel[relKey(a, b)]; }
+// capítulo final de la campaña: mientras la Hueste cruza el Cerrojo, también las tierras sin dueño dejan pasar a todos menos a Umbral
+const REL_TRUCE = { st: 'alianza', neutral: true }, truce = (a, b) => !!state && !!state.camp && !!state.camp.door && a !== 'umbral' && b !== 'umbral';
+function rel(a, b) { if (a === b) return { st: 'propio' }; if (a === 'mar' || b === 'mar') return REL_MAR; if (a === 'neutral' || b === 'neutral') return truce(a, b) ? REL_TRUCE : { st: 'guerra', neutral: true }; return state.rel[relKey(a, b)]; }
 const hostile = (a, b) => a !== b && rel(a, b).st === 'guerra';
-function canAttack(f, q) { return q.owner !== f && (q.owner === 'neutral' || rel(f, q.owner).st === 'guerra'); }
+function canAttack(f, q) { return q.owner !== f && rel(f, q.owner).st === 'guerra'; }
 function passable(f, q) { return q.owner === f || canAttack(f, q) || rel(f, q.owner).st === 'alianza'; }
 // murallas (Emiliano 2026-12-08): aliados pasan, neutrales no, enemigos tienen que derribarlas; resistencia según nivel
 const WALL_HP = 120, WALL_STOP = 0.82;
@@ -2691,7 +2694,7 @@ function stepRing(p, l, dt) {
   if (!f || by[f] < garLim(p) - 0.01) { if (p.hg) p.hg = null; return; }
   if (!p.hg || p.hg.f !== f) { p.hg = { f, t0: state.time, st: 0 }; addLog(`${fname(f)}${_t(" asedia ")}${p.name}${_t(": nadie entra ni sale.")}`, '', { [f]: 'me', [p.owner]: 'bad' }); }
   if (f !== 'umbral') { const r = state.factions[f].res; r.grano = Math.max(0, r.grano - SIEGE_FOOD * by[f] * dt); }
-  if (campShort() && state.camp.tale && p.owner === state.player) return; // en las campañas cortas la columna rompe la muralla; tu ciudad no muere de hambre
+  if ((campDoor() || campShort() && state.camp.tale) && p.owner === state.player) return; // en las campañas cortas la columna rompe la muralla; tu ciudad no muere de hambre
   const had = foodOf(p); p.food = Math.max(0, had - dt);
   if (p.food > 0) return;
   if (!p.hg.st) addLog(`${_t("Se acabaron los víveres en ")}${p.name}${_t(": la ciudad empieza a morir de hambre.")}`, '', { [f]: 'me', [p.owner]: 'bad' });
@@ -2763,14 +2766,14 @@ function seaSpeed(a) {
   return (RACE(a.f) === 'triton' && landN(a.u) >= 0.5 ? Math.min(v === EMB_SPD ? TRITON_SPD : v, TRITON_SPD) : landN(a.u) > capOf(a.u) + 0.01 ? Math.min(v, EMB_SPD) : v) * (has(a.f, 'naves') ? 1.2 : 1) * (has(a.f, 'u_mare') ? 1.4 : 1);
 }
 // ¿puede este ejército hacerse a la mar? con transportes suficientes, o con la investigación Embarque
-function canSail(f, u) { const L = landN(u), S = shipN(u); if (S >= 0.5 && L <= capOf(u) + 0.01) return true; return L >= 0.5 && (has(f, 'embarque') || RACE(f) === 'triton'); }
+function canSail(f, u) { const L = landN(u), S = shipN(u); if (S >= 0.5 && L <= capOf(u) + 0.01) return true; return L >= 0.5 && (has(f, 'embarque') || RACE(f) === 'triton' || (campDoor() && f === state.player)); } // en el capítulo final los reinos de la tregua prestan sus barcos
 // el Gran Cerrojo (campana/cerrojo.js): mientras la puerta resiste, Umbral no la cruza ni le da la vuelta por mar
 const lockShut = f => f === 'umbral' && CAMPW && !!state.camp && state.camp.open && !!state.camp.lock && state.camp.lock.hp > 0 && !isHuman(f);
 const lockStop = (f, q) => lockShut(f) && q.id === campId('cerrojo');
 function canEnter(f, u, q) {
   if (lockShut(f) && (q.sea || q.id === campId('cerrojo'))) return false;
   if (campShort() && !state.camp.tale && q.owner === 'neutral' && !isHuman(f) && f !== 'neutral') return false; // en la corta, lo que no tiene dueño queda para el jugador
-  if (CAMPW && (campShut(q.id) || (campShort() && state.camp.ban && f !== q.owner && state.camp.ban.includes(q.id)))) return false;
+  if (CAMPW && (campShut(q.id) || ((campShort() || campDoor() && f !== 'umbral') && state.camp.ban && f !== q.owner && state.camp.ban.includes(q.id)))) return false;
   if (q.sea) return canSail(f, u);
   if (!passable(f, q)) return false;
   if (f === 'neutral' && walledUp(q)) return false; // los neutrales no cruzan murallas
@@ -3218,7 +3221,7 @@ function stepEconomy(dt) {
   }
 }
 function umbralSpawn() {
-  if (state.camp && state.camp.tale) return; // en las campañas cortas las columnas las pone la historia
+  if (state.camp && (state.camp.tale || state.camp.door)) return; // en las campañas cortas las columnas las pone la historia
   if (!state.factions.umbral.alive) return;
   if (umbAsleep()) return umbBands();
   if (day() < 2 || tutHold()) return;
@@ -3993,7 +3996,7 @@ function stepEvents() {
   if (state.opt && state.opt.esc) return;
   const E = state.ev || (state.ev = {}), N = state.evN || (state.evN = {}), g = Math.max(0.5, Math.min(1.5, paceOf().t));
   for (const f of FIDS) {
-    const open = f === state.player && state.camp && state.camp.open && window.CAMP; // la parte abierta de la campaña tiene sus propios sucesos (campana/sucesos.js)
+    const open = f === state.player && state.camp && state.camp.open && !state.camp.door && window.CAMP; // la parte abierta de la campaña tiene sus propios sucesos (campana/sucesos.js)
     if ((f === 'umbral' && !open) || !state.factions[f] || !state.factions[f].alive) { delete E[f]; continue; }
     const ev = E[f];
     if (ev) { const p = P(ev.p); if (!p || p.owner !== f || !EVENTS[ev.k]) { delete E[f]; continue; } if (state.time >= ev.until && !evGo(f, 2)) delete E[f]; continue; }
@@ -4694,6 +4697,7 @@ function showAch() {
 function checkEnd() {
   if (mpMode() !== 'single') return checkEndMP();
   if (campShort()) return window.CAMP ? CAMP.checkEnd() : null;
+  if (campDoor()) { const o = CAMP.checkEnd(); if (o) return o; }
   const pl = state.player;
   for (const f of FIDS) {
     const fs = state.factions[f];
@@ -9178,7 +9182,7 @@ function renderOver(k, s, lw, lod, isc, pol) {
   if (!pol) { drawAmbientSea(k, performance.now() / 1000, vx0, vy0, vx1, vy1); drawShoals(k, performance.now() / 1000, vx0, vy0, vx1, vy1); decor(k); }
   drawSharedWalls(k, vx0, vy0, vx1, vy1);
   if (!pol) drawSparks(k, performance.now() / 1000, vx0, vy0, vx1, vy1);
-  if (state.camp && !state.camp.open && window.CAMP) CAMP.draw(ctx);
+  if (state.camp && (!state.camp.open || state.camp.door) && window.CAMP) CAMP.draw(ctx);
   drawFog(ctx, W, H);
   drawObjHl(k, vx0, vy0, vx1, vy1);
   const ARM = visArmies();
@@ -12883,7 +12887,7 @@ function goOnAfterWin() {
   addLog(`${_t("Victoria por ")}${PATH_N[w] || w}${_t(". La partida sigue.")}`, 'me');
 }
 function showEnd() {
-  if (campShort() && window.CAMP) { CAMP.showEnd(); itchEnd(); return; }
+  if (window.CAMP && (campShort() || (campDoor() && state.over && state.over.camp))) { CAMP.showEnd(); itchEnd(); return; }
   document.getElementById('overlay').scrollTop = 0;
   if (!NET) try { closeBattles(true); } catch (e) { }
   const ov = document.getElementById('overlay'), o = state.over;
@@ -13660,7 +13664,7 @@ window.MP = MP;
 
 </script>
 
-<script>for (const f of ['campana', 'precios', 'sigilo', 'trolls', 'hadas', 'piezas', 'varn', 'thalyr', 'eldwen', 'khardun', 'durnhal', 'myrr', 'saltmar', 'umbral', 'gnomo', 'centauro', 'triton', 'gigante', 'larga', 'sucesos', 'cerrojo']) document.write('<script src="campana/' + f + '.js?' + VALD_VER + '"><\/script>')</script>
+<script>for (const f of ['campana', 'precios', 'sigilo', 'trolls', 'hadas', 'piezas', 'varn', 'thalyr', 'eldwen', 'khardun', 'durnhal', 'myrr', 'saltmar', 'umbral', 'gnomo', 'centauro', 'triton', 'gigante', 'larga', 'marcha', 'sucesos', 'cerrojo']) document.write('<script src="campana/' + f + '.js?' + VALD_VER + '"><\/script>')</script>
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
