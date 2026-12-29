@@ -129,7 +129,7 @@ if(noche>.01){float r=0.;for(int i=0;i<8;i++){float a=float(i)*.785;r+=texture(X
 vec2 vi=(u-.5)*vec2(1.,.9);k+=vec3(.040,.034,.030)*exp(-dot(k,vec3(9.)));k*=1.06;if(borde.z<=0.)k*=1.-.24*smoothstep(.36,.9,length(vi)*1.25);float al=1.;if(borde.z>0.){vec2 qb=vec2(w.x/borde.z,(w.y-borde.y)/borde.w);if(borde.x>.5){qb=abs(qb)+(fbm(w*.05)-.5)*.1;al=smoothstep(.98,.85,qb.x)*smoothstep(.98,.80,qb.y);}else{qb*=qb;al=smoothstep(1.,.78,sqrt(sqrt(dot(qb,qb)))+(fbm(w*.03)-.5)*.22);}}// El agua cubre también techos y murallas. La luz se mueve en coordenadas del mundo.
 if(arrecife>.5){
   float fondo=1.-smoothstep(0.,32.,z);
-  float agua=mix(.68,1.,fondo)*(1.-smoothstep(.01,.35,x.g));
+  float agua=mix(.89,1.,fondo);
   vec2 uv=w*vec2(.115,.165);
   float a=ns(uv+vec2(t*.11,-t*.08)), b=ns(uv.yx*1.37+vec2(-t*.07,t*.09));
   float red=1.-smoothstep(.0,.075,abs(a-b));

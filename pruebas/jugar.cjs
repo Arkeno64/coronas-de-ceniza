@@ -88,6 +88,9 @@ async function jugar(nav, nombre, url) {
       await p.waitForSelector('.capopt', { timeout: 90000 }); await mundoListo();
       await revisar('la elección de capital'); await foto('2-capital');
       await tocar('.capopt'); await tocar('#capBtn'); await tocar('#tutNo');
+      await mundoListo();
+      await p.waitForSelector('#genload', { state: 'detached' });
+      if (await p.evaluate(() => window.MUNDO && MUNDO.conFotos() && (MUNDO.tapado() || cam.z < 2.9))) throw new Error('la vista inicial de la capital no está lista');
       await tocar('[data-om="ok"]'); // ventana del objetivo secreto
       await p.waitForFunction(() => playing && document.getElementById('overlay').hidden);
       await tocar('#speed button[data-s="0"]');
