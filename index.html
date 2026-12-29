@@ -2317,12 +2317,14 @@ function queueUnit(f, p, t, n) {
 function queueBuild(f, p, k) {
   if (queuedBuild(p, k) || p.owner !== f) return false;
   const c = buildCost(p, k); if (!c || !afford(state.factions[f].res, c)) return false;
-  pay(state.factions[f].res, c); const tt = buildTime(p, k), q = { kind: 'build', k, left: tt, total: tt }; if (p.dmg && p.dmg[k]) q.rep = p.dmg[k]; p.queue.push(q); return true;
+  pay(state.factions[f].res, c); const tt = buildTime(p, k), q = { kind: 'build', k, left: tt, total: tt, c }; if (p.dmg && p.dmg[k]) q.rep = p.dmg[k]; p.queue.push(q); return true;
 }
+const DEV_OBRA = 0.5, DEV_TROPA = 0.8; // al cancelar vuelve una parte de lo pagado (Emiliano 2026-12-28: «que los recursos vuelvan en un porcentaje menor»)
 function cancelQueue(p, i) {
   const q = p.queue[i]; if (!q) return;
-  const c = q.kind === 'unit' ? unitCost(p.owner, q.t, q.n) : null;
-  if (c) for (const k in c) state.factions[p.owner].res[k] += c[k] * 0.8;
+  const obra = q.kind !== 'unit', c = obra ? q.c || buildCost(p, q.k) : unitCost(p.owner, q.t, q.n), v = obra ? DEV_OBRA : DEV_TROPA; // las obras guardan lo que costaron; las de partidas viejas se calculan
+  if (c) for (const k in c) state.factions[p.owner].res[k] += c[k] * v;
+  if (obra && c && p.owner === state.player) toast(`${_t('Obra cancelada. Volvió la mitad: ')}${Object.keys(c).filter(k => c[k] > 0).map(k => `${Math.round(c[k] * v)} ${RES_N[k].toLowerCase()}`).join(', ')}.`);
   if (q.kind === 'unit') p.pop = Math.min(popCap(p), (p.pop ?? popInit(p)) + popNeed(q.t, q.n));
   p.queue.splice(i, 1);
 }
@@ -11181,7 +11183,7 @@ function setSpeed(s) { if (spTurns()) { toast(_t('Partida por turnos: el reloj a
 // vista de cerca de la ciudad: ciudad.js se baja recién la primera vez que se abre
 let CVLOAD = null;
 const EMUNDO = !/[?&]sinfusion/.test(location.search);
-function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v19'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
+function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v20'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
 function openCity(id) { cargaCiudad().then(() => { const p = P(id); if (window.MUNDO && p && MUNDO.puede(p) && isCity(p)) { MUNDO.vuela(p); } else CIUDAD.open(id); }, () => {}); } // con la ciudad viva en el mapa, la cámara baja hasta ella
 const cityBtn = () => ''; // «Ver ciudad» ya no existe: la ciudad se ve en el mapa, acercándose (Emiliano 2026-12-28)
 function renderPanel() { if (!state) return; renderSel(); renderDrawer(); tutPulse(); }
@@ -11468,7 +11470,7 @@ function cityWork(p) {
   }
   // cola
   const queue = p.queue.length ? `<div class="cwq">${p.queue.map((q, i) => { const nm = q.kind === 'unit' ? `${U[q.t].n} ×${q.n}` : q.rep ? `${BLD[q.k].n}${_t(": reparar → ")}${q.rep}` : `${BLD[q.k].n}${BLD[q.k].max > 1 ? ' ' + (bLvl(p, q.k) + 1) : ''}`; const pc = i === 0 ? Math.round((1 - q.left / q.total) * 100) : 0;
-    return `<div class="cwqi${i ? ' wait' : ''}"><span class="cwqic">${q.kind === 'unit' ? ico(q.t) : bIco(q.k, bLvl(p, q.k) + 1)}</span><span class="cwqt"><b>${nm}</b><small>${i === 0 ? fmtH(q.left) : _t('en espera')}</small><i style="width:${pc}%"></i></span><button class="cwx" data-act="unq" data-i="${i}${_t("\" title=\"Cancelar y recuperar los recursos\">✕</button></div>")}`; }).join('')}</div>` : `${_t("<div class=\"cwq empty\">Cola vacía: elige una obra o una tropa.</div>")}`;
+    return `<div class="cwqi${i ? ' wait' : ''}"><span class="cwqic">${q.kind === 'unit' ? ico(q.t) : bIco(q.k, bLvl(p, q.k) + 1)}</span><span class="cwqt"><b>${nm}</b><small>${i === 0 ? fmtH(q.left) : _t('en espera')}</small><i style="width:${pc}%"></i></span><button class="cwx" data-act="unq" data-i="${i}" title="${q.kind === 'unit' ? _t('Cancelar: vuelve el 80 % de los recursos') : _t('Cancelar: vuelve la mitad de los recursos')}">✕</button></div>`; }).join('')}</div>` : `${_t("<div class=\"cwq empty\">Cola vacía: elige una obra o una tropa.</div>")}`;
   const qty = `<div class="cwqty">${[1, 5, 10, 'max'].map(n => `<button class="${recQty === n ? 'on' : ''}" data-act="rqty" data-n="${n}">${n === 'max' ? _t('Máx') : n}</button>`).join('')}</div>`;
   // en el celular se alterna con pestañas; en la compu se ven las dos filas
   const tabs = `<div class="cwtabs"><button class="cwtab${cityTab === 'build' ? ' on' : ''}" data-act="ctab" data-t="build">${ico('hammer')}${_t('Construir')} <small>${nOk}</small></button><button class="cwtab${cityTab === 'rec' ? ' on' : ''}" data-act="ctab" data-t="rec" ${canAnyRec ? '' : _t('disabled title="Esta provincia no tiene cuartel ni astillero"')}>${ico('lan')}${_t('Reclutar')}</button>${cityTab === 'rec' ? qty : ''}</div>`;
