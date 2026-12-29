@@ -2879,7 +2879,7 @@ const legLen = a => a.lib ? Math.hypot(wdx(a.lib[2] - a.lib[0]), a.lib[3] - a.li
 // los tramos de una marcha libre: en línea recta hasta el punto elegido; por cada provincia intermedia se pasa por donde la cruza esa recta. [i] es el tramo que termina en la parada i (0: el actual)
 function libres(a) {
   const o = [a.at === null ? a.lib || null : null]; if (!a.fuera) return o; const L = a.path, fin = L.length ? P(L[L.length - 1]) : null; if (!fin) return o; const X = fin.x + a.fuera[1], Y = fin.y + a.fuera[2]; let c = a.at !== null ? puestoDe(a) : a.lib ? [a.lib[2], a.lib[3]] : campo0(P(a.to));
-  L.forEach((id, i) => { const q = P(id); let d = [X, Y]; if (i < L.length - 1) { const vx = wdx(X - c[0]), vy = Y - c[1], l2 = vx * vx + vy * vy || 1, t = clamp((wdx(q.x - c[0]) * vx + (q.y - c[1]) * vy) / l2, 0, 1), nx = c[0] + vx * t, ny = c[1] + vy * t; d = campo0(q); for (const m of [1, 0.8, 0.6, 0.4, 0.2]) { const x = q.x + wdx(nx - q.x) * m, y = q.y + (ny - q.y) * m; if (pisable(q, x, y)) { d = [x, y]; break; } } } o.push(P(a.at ?? a.to).sea && !i || q.sea ? null : [c[0], c[1], d[0], d[1]].map(v => Math.round(v * 10) / 10)); c = d; }); return o;
+  L.forEach((id, i) => { const q = P(id); let d = [X, Y]; if (i < L.length - 1) { const vx = wdx(X - c[0]), vy = Y - c[1], l2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, (wdx(q.x - c[0]) * vx + (q.y - c[1]) * vy) / l2)), nx = c[0] + vx * t, ny = c[1] + vy * t; d = campo0(q); for (const m of [1, 0.8, 0.6, 0.4, 0.2]) { const x = q.x + wdx(nx - q.x) * m, y = q.y + (ny - q.y) * m; if (pisable(q, x, y)) { d = [x, y]; break; } } } o.push(P(a.at ?? a.to).sea && !i || q.sea ? null : [c[0], c[1], d[0], d[1]].map(v => Math.round(v * 10) / 10)); c = d; }); return o;
 }
 const campo0 = p => typeof campDe === 'function' && NEWART && !p.sea ? campDe(p) : [p.x, p.y + 15], puestoDe = a => a.esp && a.esp[0] === a.at ? [P(a.at).x + a.esp[1], P(a.at).y + a.esp[2]] : campo0(P(a.at));
 const pisable = (p, x, y) => { if (provAt(x, y) !== p.id || wetAt(x, y) || mtnAt(x, y)) return false; const h = hoyoDe(p); return !h || !enHoyo(h, x, y); }; // ¿se puede acampar ahí? Ni en el agua, ni en el cerro, ni dentro de la ciudad
@@ -2989,7 +2989,7 @@ function armyPos(a) {
     if (inGar(a)) return [p.x + 17 + gs.indexOf(a) * 11, p.y - 5]; // guarnecidos: un escudo sobre la ciudad
     const here = gs.length ? armiesHere(a.at).filter(b => !inGar(b)) : armiesHere(a.at), i = here.indexOf(a), n = here.length;
     if (a.esp && a.esp[0] === a.at) return [p.x + a.esp[1], p.y + a.esp[2]]; // acampó donde el jugador lo mandó, fuera del camino
-    if (n === 1) return [p.x, p.y + 15];
+    if (n < 2 || i < 0) return [p.x, p.y + 15]; // recién llegado: la lista de este cuadro todavía no lo tiene
     const ang = -Math.PI / 2 + (i / n) * Math.PI * 2, r = 13 + n * 1.5;
     return [p.x + Math.cos(ang) * r, p.y + 15 + Math.sin(ang) * r * 0.75];
   }
@@ -10312,6 +10312,7 @@ function updateDisp(dt) {
     let d = DISP.get(a.id); if (d) { d.tx = a.at !== null ? tx : null; d.ty = ty; }
     const n = count(a.u);
     if (!d) { DISP.set(a.id, { x: tx, y: ty, face: 1, faceS: 1, moving: false, walk: 0, hx: 1, hy: 0, n, born: dispInit ? now : 0, dust: 0 }); continue; }
+    if (!Number.isFinite(d.x + d.y)) { d.x = tx; d.y = ty; }
     if (WRAP) { const sh = d.x - (tx - wdx(tx - d.x)); if (sh) d.x -= sh; } // del otro lado de la costura: se mueve la copia más cercana
     const moving = a.at === null, kf = moving ? 1 : Math.min(1, dt * 4);
     const dx = (tx - d.x) * kf, dy = (ty - d.y) * kf;
@@ -14052,6 +14053,6 @@ window.MP = MP;
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
 <script src="mundo.js?v15" async></script>
-<script src="ejercitos.js?v9" async></script>
+<script src="ejercitos.js?v10" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>
