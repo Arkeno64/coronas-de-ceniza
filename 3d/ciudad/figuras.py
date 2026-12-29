@@ -4,7 +4,7 @@
 #      python figuras.py <reino> <carpeta>     (<reino>-pasean.png, -hablan.png, -quietos.png  ->  img/ciudad3/fig-<reino>.*)
 import sys, os, json, math, numpy as np; from PIL import Image; Image.MAX_IMAGE_PIXELS = None
 A_ = os.path.dirname(os.path.abspath(__file__)); O = A_ + '/../../img/ciudad3/'; NA, NP, AMP = 8, 6, 22
-TALLA = dict(troll=2.16, gigante=2.75, centauro=2.15, khardun=1.42, durnhal=1.42, gnomo=1.12, hada=1.5, umbral=1.88, eldwen=1.86, thalyr=1.86, triton=1.82); GRUESO = dict(troll=.56, gigante=.68, centauro=.95, gnomo=.36)      # alto de los grandes de cada pueblo y lugar que ocupan
+TALLA = dict(troll=2.16, gigante=2.75, centauro=2.15, khardun=1.32, durnhal=1.32, gnomo=1.06, hada=1.5, umbral=1.88, eldwen=1.86, thalyr=1.86, triton=1.82); GRUESO = dict(troll=.56, gigante=.68, centauro=.95, gnomo=.36)      # alto de los grandes de cada pueblo y lugar que ocupan
 BI = dict(oveja=(.44, .30, .95), vaca=(.83, .30, 1.5), caballo=(.96, .34, 1.9)); CA = dict(mula=.96, burro=.81, carguero=.96, tiro=.96, buey=.83)
 PASEAN = dict(aldeana=.62, criada=.62, labriego=1, changarin=.85, viajero=1, mercader=.85, viejo=.6, chico=1.05, guardia=.9, pescador=1); QUIETOS = {'q.pesca': 4, 'q.sentado': 4, 'q.siembra': 8}      # amplitud del paso y cuadros, como en vecinos.py
 def tiras(f, cel, pie, filas, ppm):      # filas: [(nombre, [(sufijo, cuadros)])]; cada una en ocho rumbos, dos por renglón
@@ -22,14 +22,14 @@ if __name__ == '__main__':
         sal = O + 'bichos'; T = tiras(D + '/corral.png', (168, 136), (.5, .27), [(k, [('', NA), ('.p', NP)]) for k in BI], 44) + tiras(D + '/carga.png', (168, 140), (.5, .29), [(k, [('', NA)]) for k in CA], 44) + tiras(D + '/carros.png', (320, 250), (.5, .46), [(k, [('', 6)]) for k in ('barriles', 'verduras', 'toldo')], 44)
         paso = {k: 4 * l * math.sin(a) for k, (l, a, _) in BI.items()}; paso.update({k: 4 * l * math.sin(.30 if k == 'buey' else .34) for k, l in CA.items()}); paso.update({k: 6 * .62 * math.pi / 6 for k in ('barriles', 'verduras', 'toldo')})
     elif re.startswith('tropa-'):
-        r = re[6:]; sal = O + re; T = []; te = TALLA.get(r, 1.76) / 1.76; PI, MO = [('lancero', 1), ('arquero', 1), ('guardia', 1)], [('caballero', 1)]
+        r = re[6:]; pt = dict(gigante=46, troll=60, centauro=60).get(r, 72); pc = 38 if r == 'gigante' else pt; sal = O + re; T = []; te = TALLA.get(r, 1.76) / 1.76; PI, MO = [('lancero', 1), ('arquero', 1), ('guardia', 1)], [('caballero', 1)]
         for q, su, n in (('marcha', '', 10), ('quieto', '.q', 1)):
-            for f, L, c, pie in (('', PI, (168, 212), (.5, .22)), ('-monta', MO, (240, 284), (.5, .27))): T += tiras(f'{D}/{r}-{q}{f}.png', c, pie, [(k + su, [('', n)]) for k, _ in L], 72)
-        for f, L, c in (('', PI, (300, 264)), ('-monta', MO, (320, 300))):      # .a = ataque (impulso y golpe), .x = caído
-            if os.path.exists(f'{D}/{r}-pelea{f}.png'): T += tiras(f'{D}/{r}-pelea{f}.png', c, (.5, .36), [(k, [('.a', 2), ('.x', 1)]) for k, _ in L], 72)
-        paso = {k: 4 * te * .86 * math.sin(math.radians(AMP * .95)) for k, _ in PI}; paso['caballero'] = 4 * .96 * math.sin(.34)
+            for f, L, c, pie in (('', PI, (176, 244), (.5, .22)), ('-monta', MO, (272, 336), (.5, .27))): T += tiras(f'{D}/{r}-{q}{f}.png', c, pie, [(k + su, [('', n)]) for k, _ in L], pc if f else pt)
+        for f, L, c in (('', PI, (320, 316)), ('-monta', MO, (360, 356))):      # .a = ataque (impulso y golpe), .x = caído
+            if os.path.exists(f'{D}/{r}-pelea{f}.png'): T += tiras(f'{D}/{r}-pelea{f}.png', c, (.5, .36), [(k, [('.a', 2), ('.x', 1)]) for k, _ in L], pc if f else pt)
+        paso = {k: 4 * te * .86 * math.sin(math.radians(AMP * .95)) for k, _ in PI}; paso['caballero'] = 4 * dict(gigante=1.86 * math.sin(.22), troll=.96 * math.sin(.34), hada=.93 * math.sin(.36), gnomo=.53 * math.sin(.34), centauro=.77 * math.sin(.34)).get(r, .96 * math.sin(.34))
     else:
-        sal = O + 'fig-' + re; C = ((176, 200) if re in ('troll', 'gigante', 'centauro') else (112, 132), (.5, .24)); te = TALLA.get(re, 1.76) / 1.76; T = tiras(f'{D}/{re}-pasean.png', *C, [(k, [('', 10)]) for k in PASEAN], 54) + tiras(f'{D}/{re}-hablan.png', *C, [(k + '.h', [('', 8)]) for k in PASEAN], 54) + [(*q[:6], q[6][:QUIETOS[q[0]]], q[7]) for q in tiras(f'{D}/{re}-quietos.png', *C, [(k, [('', 8)]) for k in QUIETOS], 54)]; paso = {k: (4 * .96 * math.sin(.34) if re == 'centauro' else 4 * te * .86 * math.sin(math.radians(AMP * a))) * (.68 if k == 'chico' else 1) for k, a in PASEAN.items()}
+        sal = O + 'fig-' + re; C = ((240, 264) if re in ('troll', 'gigante', 'centauro') else (168, 184), (.5, .24)); te = TALLA.get(re, 1.76) / 1.76; T = tiras(f'{D}/{re}-pasean.png', *C, [(k, [('', 10)]) for k in PASEAN], 54) + tiras(f'{D}/{re}-hablan.png', *C, [(k + '.h', [('', 8)]) for k in PASEAN], 54) + [(*q[:6], q[6][:QUIETOS[q[0]]], q[7]) for q in tiras(f'{D}/{re}-quietos.png', *C, [(k, [('', 8)]) for k in QUIETOS], 54)]; paso = {k: (4 * .77 * math.sin(.34) if re == 'centauro' else 4 * te * .86 * math.sin(math.radians(AMP * a))) * (.68 if k == 'chico' else 1) for k, a in PASEAN.items()}
     P = sorted([(q[3], q[2], i, j) for i, q in enumerate(T) for j in range(len(q[6]))], reverse=True); W = 3072; x = y = h = 0; pos = {}
     for b, a, i, j in P:
         if x + a > W: x = 0; y += h + 2; h = 0
