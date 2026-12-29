@@ -10456,6 +10456,7 @@ document.getElementById('zfit').addEventListener('click', () => { if (WRAP) { if
 
 function armyAtScreen(sx, sy) {
   const k = cam.z, form = k >= 1.6, est = EJER_ON && window.EJER, R0 = form ? 16 * Math.pow(k, 0.35) : 11 * Math.pow(k, 0.3) + 5;
+  const real = window.MUNDO && MUNDO.toca && MUNDO.toca(sx, sy); if (real) return real;
   let best = null, bd = 1e9;
   for (const a of visArmies()) {
     const [x, y] = dpos(a), px = camRel(x) * k, tq = est && !inGar(a) && !afloat(a) ? EJER.toque(a, k) : null, R = tq ? tq[1] : R0, py = (y - cam.y) * k + (tq ? tq[0] : -R * (form ? 0.45 : 0.5)), d = Math.hypot(px - sx, py - sy);
@@ -11151,7 +11152,7 @@ function setSpeed(s) { if (spTurns()) { toast(_t('Partida por turnos: el reloj a
 // vista de cerca de la ciudad: ciudad.js se baja recién la primera vez que se abre
 let CVLOAD = null;
 const EMUNDO = !/[?&]sinfusion/.test(location.search);
-function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v12'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
+function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v13'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
 function openCity(id) { cargaCiudad().then(() => { const p = P(id); if (window.MUNDO && p && MUNDO.puede(p) && isCity(p)) { MUNDO.vuela(p); } else CIUDAD.open(id); }, () => {}); } // con la ciudad viva en el mapa, la cámara baja hasta ella
 document.addEventListener('click', e => { const q = e.target.closest && e.target.closest('[data-cview]'); if (q) openCity(+q.dataset.cview); });
 const cityBtn = p => isCity(p) ? `<button class="gbtn small vciu" data-cview="${p.id}" title="${_t('Ver la ciudad de cerca')}">${ico('castle')}<span>${_t('Ver ciudad')}</span></button>` : ''; // en pantallas chicas, donde no entra el cuadro
@@ -13731,7 +13732,7 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
-<script src="mundo.js?v1" async></script>
-<script src="ejercitos.js?v2" async></script>
+<script src="mundo.js?v2" async></script>
+<script src="ejercitos.js?v3" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>

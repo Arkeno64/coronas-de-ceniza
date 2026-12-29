@@ -4,11 +4,17 @@
 import sys, os; sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
 import vecinos as W; from vecinos import *
 import bichos as B
-PPMT = 72; CELT = (156, 184); PIET = (.5, .25); CELC = (236, 260); PIEC = (.5, .28)      # celda del que va a pie y del montado
+PPMT = 72; CELT = (168, 212); PIET = (.5, .22); CELC = (240, 284); PIEC = (.5, .27)      # celda del que va a pie y del montado
 acero = lambda: mt('acero', '#b4b8c0', rug=.32, metal=.85, bump=.08); bronce = lambda: mt('bronce', '#c09a50', rug=.35, metal=.85); asta = lambda: mt('asta', '#6b4c30', bump=.6)
 class Soldado(Traje):
+    def vestir(t):      # la ropa de siempre, más botas cerradas, guantes y cuello de malla
+        super().vestir(); k = t.k; bo = mt('bota', t.d.get('bota', '#3a2718'), rug=.75); t.capa(lambda f: all(t.L[i] == 'hand' for i in f), bo, .007)
+        for s, q in (('l', 1), ('r', -1)):
+            A = np.array([tuple(p) for p, l in zip(t.P, t.L) if l == 'foot' and p.x * q > 0]); a, b = A.min(0), A.max(0); c = (a + b) / 2; h = (b - a) / 2; t.bola((c[0], c[1] - h[1] * .12, a[2] + .045 * k), (h[0] * 1.02 + .012, h[1] * .98 + .012, .062 * k), bo, 16, 10)
+        if t.d.get('gorro') != 'capucha': n = t.J['neck']; t.M.torno([(.150 * k, n.z - .055 * k), (.112 * k, n.z - .005 * k), (.092 * k, n.z + .06 * k)], mt('malla', '#7d8088', rug=.45, metal=.7, bump=1.2, esc=160), 20, (0, n.y + .005 * k), tapa=False)
+    def l_capa(t): t.manto(tela(t.d['capa']), t.d.get('lcapa', .95), -.02, math.pi + .02, .085, orla=tela(t.d['orla']))
     def l_pica(t):      # lanza larga de infantería, apoyada al hombro al marchar
-        k = t.k; h = t.J['r-hand'] + V3((0, -.05 * k, 0)); a, b = V3((h.x - .02, h.y - .04 * k, .03)), V3((h.x + .02, h.y + .10 * k, 2.55 * k)); t.M.palo(a, b, .019 * k, .016 * k, asta(), 9); u = (b - a).normalized(); t.M.palo(b - u * .05, b + u * .06, .028 * k, .030 * k, acero(), 8); t.M.palo(b + u * .05, b + u * .34 * k, .046 * k, .002, acero(), 4)
+        k = t.k; h = t.J['r-hand'] + V3((0, -.05 * k, 0)); a, b = V3((h.x - .02, h.y - .04 * k, .03)), V3((h.x + .02, h.y + .10 * k, 2.28 * k)); t.M.palo(a, b, .019 * k, .016 * k, asta(), 9); u = (b - a).normalized(); t.M.palo(b - u * .05, b + u * .06, .028 * k, .030 * k, acero(), 8); t.M.palo(b + u * .05, b + u * .34 * k, .046 * k, .002, acero(), 4)
         c = b - u * .10 * k; m = tela(t.d['a']); n = 7; P = [c + V3((0, .02 + .50 * k * i / n, -.02 * i / n + .02 * math.sin(t.w * 2 + i))) + V3((.03 * math.sin(i * 1.3 + t.w * 2), 0, 0)) - u * (q * .24 * k * (1 - .75 * i / n)) for q in (0, 1) for i in range(n + 1)]
         t.M.pol(P, [(i, i + 1, n + 2 + i, n + 1 + i) for i in range(n)], m, True)      # banderín
     def l_adarga(t):      # escudo de lágrima con los colores del reino, la banda y el umbo
@@ -27,7 +33,6 @@ class Soldado(Traje):
     def l_carcaj(t):
         k = t.k; y = max(p.y for p, l in zip(t.P, t.L) if l == 'torso' and p.z > t.wz + .2 * k); a = V3((.10 * k, y + .08 * k, t.wz + .02 * k)); b = V3((-.15 * k, y + .10 * k, t.J['neck'].z - .02 * k)); u = (b - a).normalized(); cu = mt('cuero', '#5e3a22', bump=.5); t.M.palo(a, b, .052 * k, .068 * k, cu, 14); t.M.palo(b - u * .05 * k, b, .073 * k, .073 * k, bronce(), 14)
         for i in range(11): q = i * 2.4; o = V3((math.cos(q), math.sin(q) * .7, 0)) * .045 * k * math.sqrt(i / 11); e = b + u * (.18 + .02 * (i % 3)) * k + o; t.M.palo(b + o, e, .006 * k, .006 * k, asta(), 4); [t.M.viga(e - u * .09 * k, e, .035 * k, mt('pluma', '#e8e0cc' if i % 3 else t.d['a'], rug=.8), .004) for _ in (0,)]
-        t.M.viga((-.17 * k, y - .30 * k, t.J['neck'].z - .10 * k), (.15 * k, y - .30 * k, t.wz + .04 * k), .035 * k, cu, .014)
     def l_alabarda(t):
         k = t.k; h = t.J['r-hand'] + V3((0, -.05 * k, 0)); a, b = V3((h.x, h.y, .02)), V3((h.x, h.y + .04 * k, 2.05 * k)); t.M.palo(a, b, .021 * k, .018 * k, asta(), 9); t.M.palo(b, b + Z_ * .36 * k, .030 * k, .002, acero(), 4)
         ho = [(0, .10), (-.10, .14), (-.25, .24), (-.29, .06), (-.27, -.10), (-.20, -.17), (-.10, -.08), (0, -.08)]; P = [b + V3((q, y, z - .04)) * 1 for q in (-.010 * k, .010 * k) for y, z in [(y * k, z * k) for y, z in ho]]; n = len(ho)
@@ -39,7 +44,7 @@ class Soldado(Traje):
             h, e, m = t.J[s + '-shoulder'], t.J[s + '-elbow'], t.J[s + '-hand']; u = (e - h).normalized()
             for i in range(3): t.bola(h + V3((.02 * k * q, 0, .012 * k)) + u * .062 * k * i, ((.092 - .009 * i) * k, (.100 - .010 * i) * k, (.066 - .006 * i) * k), ac, 16, 9)
             v = (m - e).normalized(); t.M.palo(e + v * .02 * k, m - v * .02 * k, .056 * k, .046 * k, ac, 14); t.bola(e, (.056 * k,) * 3, ac, 12, 8)
-        t.capa(lambda f: all(t.L[i] == 'shin' for i in f), ac, .034)
+        t.capa(lambda f: all(t.L[i] == 'shin' for i in f), ac, .052)
     def l_penacho(t):      # pluma del yelmo
         k = t.k; m = mt('pena', t.d.get('pena', '#a8322a'), rug=.9, bump=.8); c = V3((0, t.cab.y, t.top + .05 * k))
         for i in range(9): u = i / 8; t.bola(c + V3((.012 * math.sin(t.w * 2 + u * 3), .02 + .26 * u * k, (.05 + .10 * math.sin(math.pi * min(1, u * 1.1 + .12)) - .16 * u * u) * k)), (.036 * k * (1 - .45 * u), .048 * k, .05 * k * (1 - .4 * u)), m, 9, 7, arr=.25)
@@ -55,19 +60,20 @@ def montado(c, d, f):      # jinete con la pierna abierta sobre la silla, lanza 
             m = 12; P = []
             for j in range(F + 1):
                 u = j / F
-                for i in range(m + 1): v = i / m; y = y0 + (y1 - y0) * v; r = .30 + .05 * math.sin(math.pi * v); ang = min(1, u * 2.2) * math.pi / 2; x = (r + .035) * math.sin(ang) + .03 * math.sin(v * 14 + a2 * 2) * u + .05 * max(0, u - .4); z = 1.13 + (.35 + .05 * (sg > 0)) * math.cos(ang) - max(0, u - .45) * 1.05 - .05 * abs(math.sin(v * 9)) * (u > .95); P.append((q * x, y + .04 * math.sin(a2 + q) * u, z))
+                for i in range(m + 1): v = i / m; y = y0 + (y1 - y0) * v; r = (.33 if sg > 0 else .37) + .04 * math.sin(math.pi * v); ang = min(1, u * 2.2) * math.pi / 2; x = (r + .035) * math.sin(ang) + .03 * math.sin(v * 14 + a2 * 2) * u + .05 * max(0, u - .4); z = 1.13 + (.41 if sg > 0 else .44) * math.cos(ang) - max(0, u - .45) * 1.05 - .05 * abs(math.sin(v * 9)) * (u > .95); P.append((q * x, y + .04 * math.sin(a2 + q) * u, z))
             w = m + 1; C = [(j * w + i, (j + 1) * w + i, (j + 1) * w + i + 1, j * w + i + 1) for j in range(F) for i in range(m)]; H.pol(P, C, G, True); H.pol([V3(p) + V3((q * .008, 0, 0)) for p in P[(F - 1) * w:]], [(i, w + i, w + i + 1, i + 1) for i in range(m)], O, True)
     cu = mt('cuero', '#4a2f1c'); s.tubo([(0, -.24, 1.52, .13, .05), (0, -.10, 1.47, .20, .06), (0, .12, 1.47, .21, .06), (0, .27, 1.55, .17, .06)], cu, 12, 14)      # silla
     [s.tubo([(q * .11, -.95, 1.86), (q * .13, -.62, 1.62), (q * .09, -.30, 1.68)] and [(q * .11, -.95, 1.80, .012, .012), (q * .15, -.62, 1.58, .012, .012), (q * .06, -.26, 1.66, .012, .012)], cu, 10, 5) for q in (-1, 1)]
     P = dict(rthigh=(-.62, -.62, -.62), lthigh=(.62, -.62, -.62), rshin=(-.06, .16, -1), lshin=(.06, .16, -1)); t = Soldado({**d, 'piernas_p': P}, None); T = t.M; sube = 1.55 - (t.hp - .10 * t.k) + bam; nn = len(H.v); H.v += [(v[0], v[1] + .02, v[2] + sube) for v in T.v]; mm = [H.m(x) for x in T.ms]
     H.f += [[nn + i for i in q] for q in T.f]; H.mi += [mm[i] for i in T.mi]; H.sm += T.sm; return H
 LARGA = dict(rup=(-.24, -.30, -1), rfore=(-.05, -1, .12), lup=(.30, -.10, -1), lfore=(.05, -.8, -.45)); TIRO = dict(lup=(.22, -.42, -1), lfore=(.06, -1, -.15)); JINETE = dict(rup=(-.35, -.25, -1), rfore=(-.10, -1, .25), lup=(.22, -.35, -1), lfore=(-.25, -1, -.05))
+PENA = dict(saltmar=('#c79a4a', '#8a2f3a'), eldwen=('#d8c890', '#3c5a3a'), thalyr=('#dfe4ea', '#3d4f86'), khardun=('#a8322a', '#5c3026'), durnhal=('#d8a23c', '#4a3c34'), umbral=('#5a1f22', '#1f1b1e'), varn=('#e0d8c8', '#4a4644'), myrr=('#d8b25a', '#b0713c'))      # penacho y capa de la guardia
 def tropa(re):
-    c = {q: v for q, v in GENTE[re].items()}; g = c['guardia']; az = g['a']; o = g['orla']; base_ = dict(a=az, b=g['b'], orla=o, piel=g['piel'], pelo=g['pelo'], bolsa=0, cana=.4, mus=.7, paso=.95, pena='#a8322a')
+    c = {q: v for q, v in GENTE[re].items()}; g = c['guardia']; az = g['a']; o = g['orla']; base_ = dict(peinado='calvo', a=az, b=g['b'], orla=o, piel=g['piel'], pelo=g['pelo'], bolsa=0, cana=.4, mus=.7, paso=.95, pena=PENA.get(re, ('#a8322a',))[0], **{q: g[q] for q in ('alto', 'ancho', 'orejas', 'barba', 'cabeza', 'nariz', 'colmillos') if q in g}); capa = PENA.get(re, (0, '#7a2a2c'))[-1]
     return dict(
         lancero={**base_, 'saya': .42, 'gorro': 'casco', 'camisa': '#7d7a74', 'chaleco': az, 'abierto': 0, 'lleva': ['pica', 'adarga'], 'brazos': LARGA},
         arquero={**base_, 'a': '#5c6338', 'camisa': '#cbbb98', 'chaleco': '#6b4029', 'abierto': 0, 'orla': o, 'saya': .34, 'gorro': 'capucha', 'gc': az, 'lleva': ['arco', 'carcaj'], 'brazos': TIRO, 'mus': .5},
-        guardia={**base_, 'saya': .46, 'gorro': 'casco', 'capa': '#7a2a2c', 'lcapa': 1.0, 'lleva': ['capa', 'coraza', 'alabarda', 'penacho'], 'brazos': {**LARGA, 'lup': (.2, -.05, -1), 'lfore': (.02, -.4, -1)}, 'mus': .85, 'ancho': 1.05},
+        guardia={**base_, 'saya': .46, 'gorro': 'casco', 'capa': capa, 'lcapa': 1.0, 'lleva': ['capa', 'coraza', 'alabarda', 'penacho'], 'brazos': {**LARGA, 'lup': (.2, -.05, -1), 'lfore': (.02, -.4, -1)}, 'mus': .85, 'ancho': 1.05 * g.get('ancho', 1)},
         caballero={**base_, 'monta': 1, 'pelaje': 'corcel', 'saya': .22, 'gorro': 'yelmo', 'capa': az, 'lcapa': .62, 'lleva': ['capa', 'coraza', 'pica', 'adarga', 'penacho'], 'brazos': JINETE, 'mus': .8})
 B.BASE['corcel'] = 'caballo'; B.PELO['corcel'] = ('#4a2c1c', '#17100b'); A0 = B.carga
 B.carga = lambda s, k: None if k == 'corcel' else A0(s, k)

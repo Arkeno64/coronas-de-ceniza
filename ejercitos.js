@@ -83,9 +83,19 @@ window.EJER = (() => {
       if (d && d.bk === id) q = d.bq; else { const [x, y] = dpos(a); for (const f of [1, 0.75, 0.5, 0.25]) if (![4, 0, -5].some(j => wetAt(x, y + m * f + j)) && !wetAt(x + 7, y + m * f) && !wetAt(x - 7, y + m * f)) { q = m * f; break; } if (d) { d.bk = id; d.bq = q; } } } // nunca en el agua
     if (!d) return q; d.baj = d.baj === undefined ? q : d.baj + (q - d.baj) * 0.12; if (Math.abs(q - d.baj) * k > 0.5) needFrame = true; return d.baj;
   }
+  // de cerca, sus soldados se ven a escala real en el terreno (mundo.js): acá van solo el estandarte, las placas y la marca de elegido
+  function real(a, R, x, y, k, sel, mine, fighting, now, d, px, e) {
+    const c = ctx, col = borde(a, mine), al0 = c.globalAlpha, K = cortes(), lejos = 1 - suave(4.5, 8, cam.z); let [cx, cy] = R.c; x += (cx - x) * R.f; y += (cy - y) * R.f;
+    if (sel || fighting) { c.globalAlpha = al0 * R.f; c.lineWidth = 2.4 * px; c.strokeStyle = fighting ? '#d63c28' : '#f1c75b'; for (const b of R.bl) { c.beginPath(); b.e.forEach((q, i) => i ? c.lineTo(...q) : c.moveTo(...q)); c.closePath(); c.fillStyle = fighting ? 'rgba(214,60,40,.10)' : 'rgba(241,199,91,.14)'; c.fill(); c.setLineDash([9 * px, 5 * px]); c.lineDashOffset = -now * 26 * px; c.stroke(); } c.setLineDash([]); c.globalAlpha = al0; }
+    if (threatOf(a)) threatHalo(c, x, y, 34 * px, 18 * px, now);
+    const h = (46 + 22 * lejos) * px, by = Math.min(y, ...R.bl.map(b => b.c[1])); estandarte(c, a, x, by, h, e, now, col); c.globalAlpha = al0;
+    if (cam.z > 6) for (const b of R.bl) { const yb = Math.max(...b.e.map(q => q[1])); placa(c, a, b.c[0], yb + 9 * px, 14 * px, b.n, mine, cam.z > 10 ? U[b.t].n : ''); }
+    countPill(a, x, by + 9 * px, 13 * px, mine); engMark(a, x - 23 * px, by + 9 * px, 13 * px);
+  }
   function dibujar(a, x, y, k0, sel, mine, fighting, now) {
     const k = Math.min(k0, zMax()); y += baja(a, k) * k / k0; // más cerca que el mapa pintado, las figuras ya no crecen
     const c = ctx, d = DISP.get(a.id) || { face: 1, faceS: 1, moving: false, walk: 0 }, px = 1 / k0, e = c.getTransform().a, K = cortes(), n2 = suave(K.tropas - 0.2, K.tropas + 0.05, k), n3 = suave(K.formado - 0.25, K.formado + 0.05, k);
+    const TR = window.MUNDO && MUNDO.tropa ? MUNDO.tropa(a) : null; if (TR) return real(a, TR, x, y, k, sel, mine, fighting, now, d, px, e);
     const chico = viewW < 700 ? 0.82 : 1, pop = d.born ? Math.min(1, (now - d.born) * 2.5) : 1, tot = Math.ceil(count(a.u)), cara = d.faceS === undefined ? d.face : d.faceS, col = borde(a, mine);
     const p = (n3 > 0 ? (18 + 4.4 * k) * chico : 0) * px, pm = (24 + 7 * k) * px * chico, bl = n3 > 0 ? bloques(a, p, 27 * px) : [];
     // lo que ocupa en el suelo

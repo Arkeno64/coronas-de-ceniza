@@ -1,5 +1,6 @@
 # Junta las láminas de bichos.py y vecinos.py en una hoja para ciudad3.js (webp + json con dónde está cada cuadro).
 # uso: python figuras.py bichos <carpeta>      (corral.png, carga.png, carros.png  ->  img/ciudad3/bichos.*)
+#      python figuras.py tropa-<reino> <carpeta>     (tropas.py: <reino>-marcha.png, -quieto.png y sus -monta.png  ->  img/ciudad3/tropa-<reino>.*)
 #      python figuras.py <reino> <carpeta>     (<reino>-pasean.png, -hablan.png, -quietos.png  ->  img/ciudad3/fig-<reino>.*)
 import sys, os, json, math, numpy as np; from PIL import Image; Image.MAX_IMAGE_PIXELS = None
 A_ = os.path.dirname(os.path.abspath(__file__)); O = A_ + '/../../img/ciudad3/'; NA, NP, AMP = 8, 6, 22
@@ -20,6 +21,11 @@ if __name__ == '__main__':
     if re == 'bichos':
         sal = O + 'bichos'; T = tiras(D + '/corral.png', (168, 136), (.5, .27), [(k, [('', NA), ('.p', NP)]) for k in BI], 44) + tiras(D + '/carga.png', (168, 140), (.5, .29), [(k, [('', NA)]) for k in CA], 44) + tiras(D + '/carros.png', (320, 250), (.5, .46), [(k, [('', 6)]) for k in ('barriles', 'verduras', 'toldo')], 44)
         paso = {k: 4 * l * math.sin(a) for k, (l, a, _) in BI.items()}; paso.update({k: 4 * l * math.sin(.30 if k == 'buey' else .34) for k, l in CA.items()}); paso.update({k: 6 * .62 * math.pi / 6 for k in ('barriles', 'verduras', 'toldo')})
+    elif re.startswith('tropa-'):
+        r = re[6:]; sal = O + re; T = []; te = TALLA.get(r, 1.76) / 1.76; PI, MO = [('lancero', 1), ('arquero', 1), ('guardia', 1)], [('caballero', 1)]
+        for q, su, n in (('marcha', '', 10), ('quieto', '.q', 1)):
+            for f, L, c, pie in (('', PI, (168, 212), (.5, .22)), ('-monta', MO, (240, 284), (.5, .27))): T += tiras(f'{D}/{r}-{q}{f}.png', c, pie, [(k + su, [('', n)]) for k, _ in L], 72)
+        paso = {k: 4 * te * .86 * math.sin(math.radians(AMP * .95)) for k, _ in PI}; paso['caballero'] = 4 * .96 * math.sin(.34)
     else:
         sal = O + 'fig-' + re; C = ((176, 200) if re in ('troll', 'gigante', 'centauro') else (112, 132), (.5, .24)); te = TALLA.get(re, 1.76) / 1.76; T = tiras(f'{D}/{re}-pasean.png', *C, [(k, [('', 10)]) for k in PASEAN], 54) + tiras(f'{D}/{re}-hablan.png', *C, [(k + '.h', [('', 8)]) for k in PASEAN], 54) + [(*q[:6], q[6][:QUIETOS[q[0]]], q[7]) for q in tiras(f'{D}/{re}-quietos.png', *C, [(k, [('', 8)]) for k in QUIETOS], 54)]; paso = {k: (4 * .96 * math.sin(.34) if re == 'centauro' else 4 * te * .86 * math.sin(math.radians(AMP * a))) * (.68 if k == 'chico' else 1) for k, a in PASEAN.items()}
     P = sorted([(q[3], q[2], i, j) for i, q in enumerate(T) for j in range(len(q[6]))], reverse=True); W = 3072; x = y = h = 0; pos = {}
@@ -30,4 +36,5 @@ if __name__ == '__main__':
     for i, (k, d, a, b, ax, ay, C, ppm) in enumerate(T):
         J.setdefault(k, dict(ppm=ppm, v=[None] * 8, **({'paso': round(paso[k], 3)} if k in paso else {}), **({'alto': BI[k][2]} if k in BI else {})))['v'][d] = dict(w=int(a), h=int(b), ax=round(float(ax), 1), ay=round(float(ay), 1), f=[list(pos[i, j]) for j in range(len(C))])
         for j, c in enumerate(C): u, v = pos[i, j]; S[v:v + b, u:u + a] = c
-    S[S[..., 3] < 6] = 0; Image.fromarray(S).save(sal + '.webp', quality=82, method=5, alpha_quality=85); json.dump(dict(w=W, h=H, **({} if re == 'bichos' else dict(talla=round(TALLA.get(re, 1.76), 2), grueso=GRUESO.get(re, .42))), p=J), open(sal + '.json', 'w'), separators=(',', ':')); print(W, H, os.path.getsize(sal + '.webp') // 1024, 'KB')
+    if re.startswith('tropa'): x = S[..., :3] / 255.; S[..., :3] = (255 * np.clip(x ** .86 * 1.14, 0, 1)).astype('u1')      # el acero y las telas, claros para que se lean de lejos
+    S[S[..., 3] < 6] = 0; Image.fromarray(S).save(sal + '.webp', quality=82, method=5, alpha_quality=85); json.dump(dict(w=W, h=H, **({} if re == 'bichos' or re.startswith('tropa') else dict(talla=round(TALLA.get(re, 1.76), 2), grueso=GRUESO.get(re, .42))), p=J), open(sal + '.json', 'w'), separators=(',', ':')); print(W, H, os.path.getsize(sal + '.webp') // 1024, 'KB')
