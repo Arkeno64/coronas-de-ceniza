@@ -9393,7 +9393,7 @@ function baseLayer(k, s, lw, lod, isc, pol) {
     todo.push({ i, x, y, p: (vis ? 0 : 1e12) + (B.cell[i] ? 1e9 + B.at[i] : 0) * 10 + Math.hypot(X + CELL / 2 - cw / 2, Y + CELL / 2 - ch / 2) / 1e4 });
   }
   if (todo.length) {
-    todo.sort((a, b) => a.p - b.p); const nf = needFrame, ms = now - lastInput < 250 ? 8 : 14; let part = false;
+    todo.sort((a, b) => a.p - b.p); const nf = needFrame, ms = window.MUNDO && MUNDO.moviendo() ? 3 : now - lastInput < 250 ? 6 : 12; let part = false;
     for (const c of todo) {
       needFrame = false; paintCell(c.x, c.y, k, s, lw, lod, isc, pol);
       if (!B.cell[c.i]) { const X = c.x * CELL - l, Y = c.y * CELL - t; if (X < cw && X + CELL > 0 && Y < ch && Y + CELL > 0) holes--; }
@@ -9408,7 +9408,7 @@ function baseLayer(k, s, lw, lod, isc, pol) {
 // una celda del fondo: se pinta en un lienzo chico y se copia. Cerca de una boca de río lleva un borde de más, porque el río toma el color del agua de enfrente
 function paintCell(cx, cy, k, s, lw, lod, isc, pol) {
   const B = BASE, x = B.x0 + cx * CELL / s, y = B.y0 + cy * CELL / s, D = CELL / s, R = 75;
-  const boca = ILU && RIVPOLY && wrapOffs(x - R, x + D + R).some(o => RIVPOLY.some(r => r.mouths.some(m => m.x + o > x - R && m.x + o < x + D + R && m.y > y - R && m.y < y + D + R)));
+  const boca = !(window.MUNDO && MUNDO.conFotos() && !pol) && ILU && RIVPOLY && wrapOffs(x - R, x + D + R).some(o => RIVPOLY.some(r => r.mouths.some(m => m.x + o > x - R && m.x + o < x + D + R && m.y > y - R && m.y < y + D + R)));
   const pad = boca ? Math.ceil(52 * s) : 0, n = CELL + 2 * pad, id = boca ? 1 : 0; let c = CELLCV[id]; if (!c || c.width !== n) { dropCv(c); c = CELLCV[id] = newCv(n, n); }
   const x0 = x - pad / s, y0 = y - pad / s; ctx = c.getContext('2d');
   try {
@@ -9425,7 +9425,14 @@ function drawBase(s) {
   const l = (cam.x - B.x0) * s, t = (cam.y - B.y0) * s, q = B.s ? s / B.s : 1;
   if (!B.seen || l < 0 || t < 0 || l + cv.width > B.cv.width * q || t + cv.height > B.cv.height * q) {
     ctx.fillStyle = ILU ? '#3e6d70' : '#a3b8ad'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.imageSmoothingEnabled = true;
-    for (const o of wrapOffs(cam.x, cam.x + cv.width / s)) ctx.drawImage(tintCv, (o - cam.x) * s, -cam.y * s, W * s, H * s);
+    if (window.MUNDO && MUNDO.conFotos() && !polView() && !valView()) {
+      ctx.save();
+      for (const o of wrapOffs(cam.x, cam.x + cv.width / s)) {
+        ctx.setTransform(s, 0, 0, s, (o - cam.x) * s, -cam.y * s);
+        MUNDO.previa(ctx, cam.x - o, cam.y, cv.width / s, cv.height / s);
+      }
+      ctx.restore();
+    } else for (const o of wrapOffs(cam.x, cam.x + cv.width / s)) ctx.drawImage(tintCv, (o - cam.x) * s, -cam.y * s, W * s, H * s);
     if (B.old) put(B.old);
   }
   if (B.s) put(B);
@@ -9436,6 +9443,14 @@ function wrapOffs(a, b) { if (!WRAP) return [0]; const o = []; for (let x = Math
 function paintBase(x0, y0, s, k, W2, H2, lw, lod, isc, pol) {
   {
     ctx.setTransform(s, 0, 0, s, -x0 * s, -y0 * s);
+    // La capa fotográfica y la vista previa ya cubren tierra y mar.
+    if (!pol && window.MUNDO && MUNDO.conFotos()) {
+      const x1 = x0 + W2 / s, y1 = y0 + H2 / s;
+      MUNDO.lamina(ctx, x0, y0, x1, y1);
+      ctx.lineCap = ctx.lineJoin = 'round';
+      if (NEWART && BORD.length) drawBorders(k, x0 - 30, y0 - 30, x1 + 30, y1 + 30);
+      return;
+    }
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; if (ILU && COAST && SEACV && SEACV.ver === tintVer) { const cx1 = x0 + W2 / s, cy1 = y0 + H2 / s, cp = new Path2D(); for (const r of COAST.rpaths) if (r.x1 >= x0 && r.x0 <= cx1 && r.y1 >= y0 && r.y0 <= cy1) cp.addPath(r.p); COAST.vis = cp; if (s < 1.1) ctx.drawImage(tintCv, 0, 0, W, H); else { ctx.drawImage(SEACV, 0, 0, W, H); ctx.save(); ctx.clip(cp); ctx.drawImage(tintCv, 0, 0, W, H); ctx.restore(); } ctx.strokeStyle = 'rgba(52,40,26,0.55)'; ctx.lineWidth = 1.1 / s; ctx.stroke(COAST.vis); } else ctx.drawImage(tintCv, 0, 0, W, H);
     const vx0 = x0 - 30, vy0 = y0 - 30, vx1 = x0 + W2 / s + 30, vy1 = y0 + H2 / s + 30;
     if (NEWART && groundReady() && (ILU || k >= 1.3) && !pol) { ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = ILU ? 0.9 : Math.min(1, (k - 1.2) / 0.9) * 0.85; groundLayer(k, vx0, vy0, vx1, vy1); ctx.restore(); }
@@ -9588,13 +9603,11 @@ function renderOver(k, s, lw, lod, isc, pol) {
       armyShield(a, r, mine); ctx.restore(); countPill(a, x, y + r * 1.75, r * 1.15, mine); continue;
     }
     const fighting = !!a.meet || (a.at !== null && armiesHere(a.at).some(b => hostile(a.f, b.f)));
-    const wade = swims(a, x, y), nadan = RACE(a.f) === 'triton' && landN(a.u) >= 0.5 && EJER_ON && window.EJER && window.MUNDO && MUNDO.tropa && !!MUNDO.tropa(a); // de cerca nadan los soldados de verdad (mundo.js)
-    if (nadan) { if (shipN(a.u) >= 0.5) { const d = DISP.get(a.id) || {}, nx = d.anx || 0, ny = d.any || 0, q = Math.hypot(nx, ny), ss = Math.min(5, Math.max(9, 16 * Math.pow(k, 0.35) / k)); const X = x + nx + (q > 1 ? nx / q : 0) * 15, Y = y + ny + (q > 1 ? ny / q * 12 : -9); if (!EJER.flota(ctx, a, X, Y, k, sel, mine, fighting, now, [d.hx || 1, d.hy || 0])) fleet(ctx, a, x + nx + (q > 1 ? nx / q : 0) * 15, y + ny + (q > 1 ? ny / q * 12 : -9), ss, d.face || 1, now, mine); } } // sus barcos de guerra, chicos y del lado de mar abierto, sin tapar la ciudad
-    else if (wade || (RACE(a.f) === 'triton' && landN(a.u) >= 0.5 && afloat(a))) { // los tritones nadan con sus propias tropas, sin barcos; si llevan barcos de guerra, van detrás
-      if (form && shipN(a.u) >= 0.5) { const ss = Math.max(9, 16 * Math.pow(k, 0.35) / k), h = DISP.get(a.id) || {}; if (!FLOTA || !EJER.flota(ctx, a, x, y - 9, k, sel, mine, fighting, now, [h.hx || 1, h.hy || 0])) fleet(ctx, a, x, y - ss * 2.1, ss * 1.7, (DISP.get(a.id) || {}).face || 1, now, mine); }
-      SWIM = wade; if (form) drawFormation(a, x, y, k, sel, mine, fighting, now); else drawChip(a, x, y, k, sel, mine, fighting, now); SWIM = false; continue;
+    if (RACE(a.f) === 'triton' && landN(a.u) >= 0.5 && (afloat(a) || swims(a, x, y))) {
+      if (window.EJER) EJER.dibujar(a, x, y, k, sel, mine, fighting, now);
+      continue;
     }
-    if (!nadan && afloat(a) || (landN(a.u) < 0.5 && shipN(a.u) >= 0.5)) {
+    if (afloat(a) || (landN(a.u) < 0.5 && shipN(a.u) >= 0.5)) {
       const d = DISP.get(a.id) || {}, ss = Math.max(9, 16 * Math.pow(k, 0.35) / k);
       if (FLOTA && EJER.flota(ctx, a, x, y, k, sel, mine, fighting, now)) continue;
       if (sel) { ctx.beginPath(); ctx.ellipse(x, y, ss * 1.4, ss * 0.6, 0, 0, 7); ctx.strokeStyle = '#f1c75b'; ctx.lineWidth = ss * 0.08; ctx.stroke(); }
@@ -10745,7 +10758,7 @@ function armyAtScreen(sx, sy) {
   const real = window.MUNDO && MUNDO.toca && MUNDO.toca(sx, sy); if (real) return real;
   let best = null, bd = 1e9;
   for (const a of visArmies()) {
-    const [x, y] = dpos(a), tq = est && !inGar(a) ? (afloat(a) || (landN(a.u) < 0.5 && shipN(a.u) >= 0.5) ? EJER.tocaFlota(a, k) : EJER.toque(a, k)) : null, px = camRel(x) * k + (tq ? tq[2] : 0), R = tq ? tq[1] : R0, py = (y - cam.y) * k + (tq ? tq[0] : -R * (form ? 0.45 : 0.5)), d = Math.hypot(px - sx, py - sy);
+    const [x, y] = dpos(a), tq = est && !inGar(a) ? (RACE(a.f) !== 'triton' && (afloat(a) || (landN(a.u) < 0.5 && shipN(a.u) >= 0.5)) ? EJER.tocaFlota(a, k) : EJER.toque(a, k)) : null, px = camRel(x) * k + (tq ? tq[2] : 0), R = tq ? tq[1] : R0, py = (y - cam.y) * k + (tq ? tq[0] : -R * (form ? 0.45 : 0.5)), d = Math.hypot(px - sx, py - sy);
     const bias = a.f === state.player ? -4 : 0;
     if (d < R && d + bias < bd) { bd = d + bias; best = a; }
   }
@@ -11464,7 +11477,7 @@ function setSpeed(s) { if (spTurns()) { toast(_t('Partida por turnos: el reloj a
 // vista de cerca de la ciudad: ciudad.js se baja recién la primera vez que se abre
 let CVLOAD = null;
 const EMUNDO = !/[?&]sinfusion/.test(location.search);
-function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v36'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
+function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v37'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
 function openCity(id) { cargaCiudad().then(() => { const p = P(id); if (window.MUNDO && p && MUNDO.puede(p) && isCity(p)) { MUNDO.vuela(p); } else CIUDAD.open(id); }, () => {}); } // con la ciudad viva en el mapa, la cámara baja hasta ella
 const cityBtn = () => ''; // «Ver ciudad» ya no existe: la ciudad se ve en el mapa, acercándose (Emiliano 2026-12-28)
 function renderPanel() { if (!state) return; renderSel(); renderDrawer(); tutPulse(); }
@@ -13315,7 +13328,7 @@ const sinMapa = () => !playing || !!document.querySelector('#overlay:not([hidden
 function frameGap(now) {
   if (menuCovers()) return 250;
   if (window.MUNDO && MUNDO.tapado()) return 60; // con la pantalla de carga puesta, todo el tiempo es para armar el mapa
-  if (window.MUNDO && MUNDO.vivo()) { const q = now - lastInput; return TOUCH_DEV ? (q < 1200 || MUNDO.vuela.on ? 33 : q < 25000 ? 55 : 85) : q < 1500 || MUNDO.vuela.on ? 16 : 33; } // con el mapa vivo se dibuja mucho: al moverlo, fluido; quieto, lo justo para que la gente camine (el iPhone se calentaba)
+  if (window.MUNDO && MUNDO.vivo()) { const q = now - lastInput; return MUNDO.moviendo() ? 16 : TOUCH_DEV ? (q < 1200 || MUNDO.vuela.on ? 33 : q < 25000 ? 55 : 85) : q < 1500 || MUNDO.vuela.on ? 16 : 33; } // con el mapa vivo se dibuja mucho: al moverlo, fluido; quieto, lo justo para que la gente camine (el iPhone se calentaba)
   if (now - lastInput < 1500 || needFrame) return 16;
   const ov = document.getElementById('overlay');
   if (playing && !state.over && state.speed > 0) return TOUCH_DEV ? 50 : 33; // en celulares 20 cuadros por segundo con el tiempo corriendo (los ejércitos se mueven lento y el teléfono se calienta mucho menos)
@@ -14118,7 +14131,7 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
-<script src="mundo.js?v27" async></script>
-<script src="ejercitos.js?v13" async></script>
+<script src="mundo.js?v28" async></script>
+<script src="ejercitos.js?v14" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>
