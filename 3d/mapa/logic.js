@@ -1744,11 +1744,19 @@ function depart(a) {
   }
   a.lastFrom = a.at; a.from = a.at; a.to = a.path.shift(); a.at = null; a.prog = 0;
 }
+// al dividir en alta mar cada parte se lleva barcos y solo la gente que cabe en ellos; si no alcanza para dos flotas no se divide (antes la parte sin barcos se ahogaba)
+function splitSea(a, u) {
+  const ok = () => canSail(a.f, a.u) && canSail(a.f, u), pasa = (x, y, k) => { x[k] -= 1; y[k] += 1; }; if (ok()) return true;
+  if (shipN(u) < 0.5) { const k = SHIPU.filter(k => a.u[k] >= 1).sort((x, y) => U[x].cap - U[y].cap)[0]; if (!k || shipN(a.u) < 1.5) return false; pasa(a.u, u, k); }
+  for (let i = 0; i < 400 && landN(u) > capOf(u) + 0.01; i++) { const k = LANDU.find(k => u[k] >= 1); if (!k) return false; pasa(u, a.u, k); }
+  for (let i = 0; i < 400 && landN(a.u) > capOf(a.u) + 0.01; i++) { const k = LANDU.find(k => a.u[k] >= 1); if (!k || landN(u) + 1 > capOf(u) + 0.01) return false; pasa(a.u, u, k); }
+  return ok();
+}
 function splitArmy(a, fr) {
   if (!armyRoom(a.f)) return null;
   const u = {}; for (const k of UT) { u[k] = Math.floor(a.u[k] * fr); a.u[k] -= u[k]; }
-  if (count(u) < 1) { for (const k of UT) a.u[k] += u[k]; return null; }
-  const b = newArmy(a.f, a.at, u); b.xp = a.xp || 0; return b;
+  if (count(u) < 1 || (P(a.at) && P(a.at).sea && !splitSea(a, u))) { for (const k of UT) a.u[k] += u[k]; return null; }
+  const b = newArmy(a.f, a.at, u); b.xp = a.xp || 0; a.cut = (a.cut || 0) + 1; return b; // cut: mundo.js no toma por caídos a los que se separan
 }
 // ejércitos por provincia, recalculado una vez por cuadro (antes se filtraba la lista entera por cada ejército)
 let APOS = null;
@@ -2072,7 +2080,7 @@ function stepEconomy(dt) {
         const lim = armySize(p.owner);
         let a = state.armies.find(x => x.at === p.id && x.f === p.owner && !x.path.length && count(x.u) + q.n <= lim && (x.gar == null || garUsed(p) + q.n <= garLim(p)));
         if (!a && armyRoom(p.owner)) a = newArmy(p.owner, p.id, zero());
-        if (!a) { q.left = 0; if (!q.wait) { q.wait = true; if (isHuman(p.owner)) addLog(`${_t("Reclutas esperando en ")}${p.name}${_t(": llegaste al límite de ")}${armyCap(p.owner)}${_t(" ejércitos y los de la provincia están completos. Saca un ejército de allí o funda otra ciudad.")}`, 'bad', p.owner); } continue; }
+        if (!a) { q.left = 0; if (!q.wait) { q.wait = true; if (isHuman(p.owner)) addLog(`${_t("Reclutas esperando en ")}${p.name}${_t(": llegaste al límite de ")}${armyCap(p.owner)}${state.armies.some(x => x.at === p.id && x.f === p.owner && !x.path.length && x.gar == null) ? _t(" ejércitos y los de la provincia están completos. Saca un ejército de allí o funda otra ciudad.") : _t(" ejércitos y allí no hay ninguno que los reciba. Lleva un ejército a esa provincia, une dos ejércitos o funda otra ciudad.")}`, 'bad', p.owner); } continue; }
         p.queue.shift();
         a.u[q.t] += q.n;
         if (isHuman(p.owner)) addLog(`${q.n} ${U[q.t].n.toLowerCase()} ${isShip(q.t) ? _t('botados') : _t('listos')}${_t(" en ")}${p.name}.`, 'good', p.owner);
