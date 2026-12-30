@@ -4741,6 +4741,7 @@ const quickSeed = () => seedWithLayout(Math.random(), 'pangea') >>> 0; // un sol
 // si el mundo que se está adelantando ya es de un solo continente, sirve
 const quickPick = () => WJ && WJ.kind === 'new' && !WJ.used && layoutOf(WJ.seed) === 'pangea' && !isHugeSeed(WJ.seed) && !isReefSeed(WJ.seed) ? WJ.seed : quickSeed();
 function quickStart() {
+  window.MUNDO?.adelanta('aldric', true);
   if (NET && window.MP) window.MP.leave();
   try { localStorage.setItem('vm_esc_n', String(+(localStorage.getItem('vm_esc_n') || 0) + 1)); } catch (e) { }
   lastEsc = null;
@@ -4748,7 +4749,7 @@ function quickStart() {
   const go = () => {
     newGame(f, opt, []); state.gid = newGid(); VIS = null; visKey = '';
     const os = capOptions(f), o = os.find(x => x.tag === 'corazon') || os[0]; setCapital(f, o.p.id, o.tag);
-    playing = true; state.tut = { i: 0, did: {} }; selProv = -1; selArmy = -1; tab = ''; tintDirty = true; lastLogLen = -1; updateFog(true); camHome(); beginGame();
+    playing = true; state.tut = { i: 0, did: {} }; selProv = -1; selArmy = -1; tab = ''; tintDirty = true; lastLogLen = -1; updateFog(true); camHome(true); beginGame();
   };
   rebuildWorld(quickPick(), go);
 }
@@ -11005,7 +11006,22 @@ function tutGo(quiet) {
   else if (st.k === 'obj') { T.did.obj = 1; if (!isEsc() && state.obj && state.obj[me]) objOpenModal(); else tab = 'ranking'; tutCheck(); }
   else if (st.k === 'conq' && T.target >= 0) { // el ejército elegido y la aldea, los dos a la vista
     const t = P(T.target), a = tutConq() ? null : tutArmy(t); selProv = -1; selArmy = a ? a.id : -1;
-    if (a) { const o = P(a.at), dx = WRAP ? wdx(t.x - o.x) : t.x - o.x; centerOn(o.x + dx / 2, (o.y + t.y) / 2); } else centerOn(t.x, t.y);
+    if (a) {
+      const o = P(a.at), dx = WRAP ? wdx(t.x - o.x) : t.x - o.x;
+      if (quiet && window.MUNDO?.conFotos()) {
+        renderPanel(); calcPads(); GLOBE.box = null;
+        const box = { ...gBox() };
+        if (isPhone()) {
+          box.t = Math.max(box.t, Math.min(245, viewH * 0.30));
+          box.b = Math.min(box.b, viewH - 110);
+        }
+        const w = box.r-box.l, h = box.b-box.t;
+        cam.z = Math.max(zMin, Math.min(2.95, Math.max(100,w-100)/Math.max(1,Math.abs(dx)), Math.max(100,h-140)/Math.max(1,Math.abs(t.y-o.y))));
+        cam.x = o.x + dx/2 - (box.l+box.r)/2/cam.z;
+        cam.y = (o.y+t.y)/2 - (box.t+box.b)/2/cam.z;
+        clampCam();
+      } else centerOn(o.x + dx / 2, (o.y + t.y) / 2);
+    } else centerOn(t.x, t.y);
   }
   if (!quiet) SND.play('click'); renderPanel();
 }

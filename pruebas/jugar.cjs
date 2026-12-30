@@ -80,7 +80,8 @@ async function jugar(nav, nombre, url) {
       await p.goto(url + '/', { timeout: 60000 });
       await p.waitForSelector('#startBtn', { timeout: 60000 });
       exigir(await p.evaluate(() => !!window.ONLINE), 'no arrancó la parte online (cuentas, nube, ranking)');
-      await revisar('el menú'); await foto('1-menu');
+      await revisar('el menú');
+      if (!process.env.RAPIDA) await foto('1-menu');
     },
     'empezar una partida': async () => {
       await tocar('#startBtn'); await tocar('.ngmode[data-m="camp"]');
@@ -385,6 +386,9 @@ async function jugar(nav, nombre, url) {
           save();
           if (load().pruebaQA !== 'actual') throw Error('No se guardó la segunda copia');
         });
+        // La réplica de localStorage entre procesos no es síncrona.
+        // Exigir que el primer proceso haya recibido el nuevo guardado.
+        await p.waitForFunction(() => load()?.pruebaQA === 'actual', null, {timeout:5000});
         await p.evaluate(() => {
           for (const velocidad of [0, 4]) {
             state.speed = velocidad;
@@ -407,6 +411,30 @@ async function jugar(nav, nombre, url) {
       if (process.env.MEDIR && paso === 'tocar el mapa') {
         await require('./rendimiento.cjs')(p, nombre);
         if (errores.length) throw Error('Errores durante el recorrido');
+        break;
+      }
+      if (process.env.RAPIDA && paso === 'empezar una partida') {
+        await p.evaluate(()=>{
+          window.MEDIR=[];
+          document.querySelector('#playBtn').addEventListener('click',()=>window.clickQA=performance.now(),{capture:true});
+        });
+        await tocar('#playBtn');
+        await p.waitForFunction(()=>playing && state.tut && !document.querySelector('#genload') && document.querySelector('#overlay').hidden,null,{timeout:70000});
+        const datos=await p.evaluate(async()=>{
+          await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));
+          const t=P(state.tut.target), a=state.armies.find(a=>a.id===selArmy);
+          return {ms:Math.round(performance.now()-clickQA),zoom:cam.z,piezas:MEDIR.length,trabajo:MEDIR.reduce((n,x)=>n+x[2]+x[3],0),titulo:state.tut.i,objetivo:t&&[camRel(t.x)*cam.z,(t.y-cam.y)*cam.z],origen:a&&[camRel(P(a.at).x)*cam.z,(P(a.at).y-cam.y)*cam.z]};
+        });
+        console.log(nombre,JSON.stringify(datos));
+        await foto('jugar-ya');
+        exigir(await p.evaluate(()=> {
+          const r=cv.getBoundingClientRect(), t=P(state.tut.target);
+          return document.elementFromPoint(r.left + camRel(t.x)*cam.z,r.top+(t.y-cam.y)*cam.z)===cv;
+        }), 'la primera aldea está tapada');
+        const antes=Date.now();
+        await tocar('#speed button[data-s="0"]');
+        await p.waitForFunction(()=>state.speed===0);
+        console.log(nombre,'pausa comprobada',Date.now()-antes);
         break;
       }
       t0 = Date.now(); await pasos[paso]();
