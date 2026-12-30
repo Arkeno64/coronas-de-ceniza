@@ -113,16 +113,24 @@ async function jugar(nav, nombre, url) {
     },
     'tocar una flota ajena': async () => {
       // una flota enemiga en el mar; después del toque, arrastrar con un dedo tiene que mover el mapa
-      const q = await p.evaluate(() => {
+      await p.evaluate(() => {
         const me = state.player, f = FIDS.find(x => x !== me && state.factions[x] && state.factions[x].alive), z = SEAZ[0], b = state.armies.find(a => a.f === f);
         window.__flota = JSON.parse(JSON.stringify(b)); Object.assign(window.__flota, { id: 987654, at: z.id, from: z.id, to: z.id, path: [], ord: [] }); window.__flota.u.gal = 3;
         state.armies.push(window.__flota); window.__ver = seeArmy; seeArmy = a => a.id === 987654 || window.__ver(a);
         selProv = -1; selArmy = -1; centerOn(z.x, z.y); renderPanel(); APOS = null;
+      });
+      // La posición de simulación puede diferir del estandarte una vez dibujado.
+      await p.waitForFunction(() => DISP.has(window.__flota.id));
+      const q = await p.evaluate(() => {
+        const z = P(window.__flota.at);
         const [x, y] = dpos(window.__flota); return { x: camRel(x) * cam.z, y: (y - cam.y) * cam.z - 8, id: z.id };
       });
       const caja = await p.locator('#map').boundingBox(), x = caja.x + q.x, y = caja.y + q.y;
       if (nombre === 'celular') await p.touchscreen.tap(x, y); else await p.mouse.click(x, y);
-      await p.waitForFunction(i => selProv === i && document.querySelector('#sel .here'), q.id, { timeout: 5000 }).catch(() => { throw new Error('tocar una flota ajena no mostró el mar'); });
+      await p.waitForFunction(i => selProv === i && document.querySelector('#sel .here'), q.id, { timeout: 5000 }).catch(async () => {
+        const info = await p.evaluate(q => ({ selProv, selArmy, objetivo: q, detectada: armyAtScreen(q.x,q.y)?.id, posicion: dpos(__flota), zoom: cam.z }), q);
+        throw new Error('tocar una flota ajena no mostró el mar ' + JSON.stringify(info));
+      });
       await foto('3b-flota');
       const r = await p.evaluate(() => {
         // el primer dedo quedó anotado sin soltarse: el toque siguiente igual tiene que arrastrar, no hacer zoom
