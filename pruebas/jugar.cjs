@@ -80,7 +80,8 @@ async function jugar(nav, nombre, url) {
       await p.goto(url + '/', { timeout: 60000 });
       await p.waitForSelector('#startBtn', { timeout: 60000 });
       exigir(await p.evaluate(() => !!window.ONLINE), 'no arrancó la parte online (cuentas, nube, ranking)');
-      await revisar('el menú'); await foto('1-menu');
+      await revisar('el menú');
+      if (!process.env.RAPIDA) await foto('1-menu');
     },
     'empezar una partida': async () => {
       await tocar('#startBtn'); await tocar('.ngmode[data-m="camp"]');
@@ -198,11 +199,30 @@ async function jugar(nav, nombre, url) {
       await p.evaluate(() => { cam.z = 1.4; const c = P(selProv); centerOn(c.x, c.y); setSelMin(false); needFrame = true; });
       await p.waitForFunction(() => !MUNDO.visto.length, null, { timeout: 5000 });
     },
+    'reglas de escaramuza y canje inválido': async () => {
+      const anterior = await p.evaluate(() => { const v = state.opt.esc; state.opt.esc = true; return v; });
+      await tocar('#rankBadge');
+      exigir(await p.evaluate(() => drawerBody.textContent.includes(escRegla()) && helpHtml().includes(escRegla()) && TUT.find(t=>t.k==='obj').h()===escRegla()), 'reglas contradictorias');
+      await foto('ranking-esc');
+      await tocar('#drawerClose');
+      await p.evaluate(v => { state.opt.esc = v; }, anterior);
+      const plegar = await p.locator('#selMin').isVisible() && await p.evaluate(()=>!document.body.classList.contains('selmin'));
+      if (plegar) await tocar('#selMin');
+      await tocar('#rail [data-tab="mercado"]');
+      await tocar('[data-act="mpick"][data-w="from"][data-k="grano"]');
+      exigir(await p.evaluate(() => mFrom===mTo && document.querySelector('#mGo').disabled && document.querySelector('#mGo').textContent===_t('Elige recursos diferentes')), 'canje inválido');
+      await tocar('[data-act="mpick"][data-w="to"][data-k="madera"]');
+      exigir(await p.locator('#mGo').isEnabled(), 'canje válido bloqueado');
+      await tocar('#drawerClose');
+      if (plegar && await p.evaluate(()=>document.body.classList.contains('selmin'))) await tocar('#selMin');
+    },
     'reclutar': async () => {
       const cap = await p.evaluate(() => { const c = owned(state.player).find(q => q.capital); selProv = c.id; selArmy = -1; centerOn(c.x, c.y); renderPanel(); return c.id; });
       const antes = await reino();
       if (await p.locator('#sel [data-act="ctab"][data-t="rec"]').isVisible()) await tocar('#sel [data-act="ctab"][data-t="rec"]');
+      const prevista = await p.locator('#sel [data-act="rec"][data-t="lan"] .tm').first().textContent();
       await tocar('#sel [data-act="rec"][data-t="lan"]');
+      exigir(await p.locator('#sel .cwqt small').first().textContent()===prevista, 'la cola cambió la estimación en pausa');
       exigir(await p.evaluate(i => P(i).queue.some(q => q.kind === 'unit' && q.t === 'lan'), cap), 'el lancero no entró en la cola');
       await foto('4-reclutar'); await terminarCola(cap);
       const n = r => JSON.parse(r.tropas).lan || 0, luego = await reino();
@@ -366,6 +386,9 @@ async function jugar(nav, nombre, url) {
           save();
           if (load().pruebaQA !== 'actual') throw Error('No se guardó la segunda copia');
         });
+        // La réplica de localStorage entre procesos no es síncrona.
+        // Exigir que el primer proceso haya recibido el nuevo guardado.
+        await p.waitForFunction(() => load()?.pruebaQA === 'actual', null, {timeout:5000});
         await p.evaluate(() => {
           for (const velocidad of [0, 4]) {
             state.speed = velocidad;
@@ -388,6 +411,30 @@ async function jugar(nav, nombre, url) {
       if (process.env.MEDIR && paso === 'tocar el mapa') {
         await require('./rendimiento.cjs')(p, nombre);
         if (errores.length) throw Error('Errores durante el recorrido');
+        break;
+      }
+      if (process.env.RAPIDA && paso === 'empezar una partida') {
+        await p.evaluate(()=>{
+          window.MEDIR=[];
+          document.querySelector('#playBtn').addEventListener('click',()=>window.clickQA=performance.now(),{capture:true});
+        });
+        await tocar('#playBtn');
+        await p.waitForFunction(()=>playing && state.tut && !document.querySelector('#genload') && document.querySelector('#overlay').hidden,null,{timeout:70000});
+        const datos=await p.evaluate(async()=>{
+          await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));
+          const t=P(state.tut.target), a=state.armies.find(a=>a.id===selArmy);
+          return {ms:Math.round(performance.now()-clickQA),zoom:cam.z,piezas:MEDIR.length,trabajo:MEDIR.reduce((n,x)=>n+x[2]+x[3],0),titulo:state.tut.i,objetivo:t&&[camRel(t.x)*cam.z,(t.y-cam.y)*cam.z],origen:a&&[camRel(P(a.at).x)*cam.z,(P(a.at).y-cam.y)*cam.z]};
+        });
+        console.log(nombre,JSON.stringify(datos));
+        await foto('jugar-ya');
+        exigir(await p.evaluate(()=> {
+          const r=cv.getBoundingClientRect(), t=P(state.tut.target);
+          return document.elementFromPoint(r.left + camRel(t.x)*cam.z,r.top+(t.y-cam.y)*cam.z)===cv;
+        }), 'la primera aldea está tapada');
+        const antes=Date.now();
+        await tocar('#speed button[data-s="0"]');
+        await p.waitForFunction(()=>state.speed===0);
+        console.log(nombre,'pausa comprobada',Date.now()-antes);
         break;
       }
       t0 = Date.now(); await pasos[paso]();
