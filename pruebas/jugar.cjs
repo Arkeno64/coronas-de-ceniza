@@ -523,6 +523,15 @@ async function jugar(nav, nombre, url) {
         });
         await tocar('#btlq [data-q="yo"]');
         exigir(await p.evaluate(()=>{renderPanel();return qa.at===null && qa.frente===qa.to && retreatTarget(qa)===qa.from && !!document.querySelector('.guiaMando');}), 'falló el mando en tránsito');
+        exigir(await p.evaluate(()=>{
+          const b=[6,4,-Math.PI+.1,0,0], previo=acc;
+          pasoTactico.set(b,[0,0,Math.PI-.1,state.time]);
+          try {
+            acc=STEP/2;
+            const pose=poseTactica(b);
+            pasoTactico.get(b)[3]-=STEP; return poseTactica(b)===b && pose[0]===3 && pose[1]===2 && Math.abs(pose[2]-Math.PI)<1e-6 && b[0]===6;
+          } finally { acc=previo; }
+        }), 'la interpolación alteró el grupo o giró en sentido largo');
         await tocar('#btl [data-t="lan"]');
         await tocar('#btl [data-b="agu"]');
         await p.waitForTimeout(500);
