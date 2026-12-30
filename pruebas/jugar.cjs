@@ -363,6 +363,11 @@ async function jugar(nav, nombre, url) {
         for (const f of [me, rival]) for (let i=0; i<4; i++) newArmy(f,c.id,{lan:12,arq:8,cab:4,gua:6});
         const total = () => state.armies.reduce((n,a)=>n+count(a.u),0);
         const antes = total();
+        const q={id:'ala',b:[-1,0,0,0]}, e={b:[0,0,0,0,1,'otro']};
+        if (flanqueo(q,e)!==2 || e.b[3]!==2 || q.b[3]) throw Error('El flanco penalizó al atacante');
+        const ambos=[state.armies[0],state.armies[4]].map(a=>({...a,u:{...zero(),lan:6}}));
+        const t=tacStep(c,[ambos[0]],[ambos[1]],me,.05);
+        if (t.some(v=>v!==0)) throw Error('Daño antes del contacto');
         for (let i=0; i<40; i++) {
           state.time += .05;
           stepCombat(.05);

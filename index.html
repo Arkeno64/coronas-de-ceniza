@@ -3167,7 +3167,7 @@ const campPow = (f, p) => state.camp && window.CAMP ? CAMP.pow(f, p) : 1; // ven
 // a.tac = { t: última hora, o: [x, y] centro del campo en el mapa, b: { tropa: [x, y, ángulo, costado (0, 1 o 2), trabada, enemigo, valor 0-1, impulso 0-1, huye hasta, cuántos eran] }, q: { tropa: [[x, y]…] órdenes }, m: { tropa: 'agu' aguanta | 'car' carga }, w: hora de la arenga }.
 // Emiliano 2026-12-28: «Necesita más jugabilidad». Valor: baja con las muertes, más de costado y por detrás; en 0,2 la tropa huye un rato y después vuelve. Impulso: se junta corriendo hacia el enemigo y se gasta en el choque; frenar la carga es aguantar con lanzas. Arenga: una por batalla, si el ejército tiene general.
 // x, y se miden en el suelo desde el centro; en el mapa, y se achata por TACY. No depende del zoom ni de qué se esté dibujando.
-const TACY = 0.62, TAC = { lado: 0.25, atras: 0.5, lejos: 0.4, pie: 40, jin: 85, R: 62, sep: 21 }, TAC_TIRO = { arq: 26, bal: 26, amo: 22, cle: 30 }, TAC_JIN = { cab: 1, cpe: 1, amo: 1 }, TAC_LAN = { lan: 1, gua: 1 }, VAL = { huye: 0.2, muerte: 1, lado: 0.1, atras: 0.22, dura: 0.7, vuelve: 0.55, grito: 0.4, gritoH: 1 };
+const TACY = 0.62, TAC = { lado: 0.25, atras: 0.5, lejos: 0, pie: 28, jin: 60, R: 62, sep: 21 }, TAC_TIRO = { arq: 26, bal: 26, amo: 22, cle: 30 }, TAC_JIN = { cab: 1, cpe: 1, amo: 1 }, TAC_LAN = { lan: 1, gua: 1 }, VAL = { huye: 0.2, muerte: 1, lado: 0.1, atras: 0.22, dura: 0.7, vuelve: 0.55, grito: 0.4, gritoH: 1 };
 const TGOLPE = { t: -1, m: new Map() }; // a quién le pegaron en este paso, y cuánto (no se guarda en la partida)
 const tacVal = b => b[6] == null ? 1 : b[6], tacHuye = b => (b[8] || 0) > state.time;
 // las bajas caen sobre la tropa que está recibiendo los golpes, no parejas en todo el ejército
@@ -3203,6 +3203,42 @@ function tacPon(a, o, dir, i) { // la formación de arranque: a pie adelante, ti
   const fila = (l, y) => { const w = l.map(k => tacDim(a, k)[0] + 2), tot = w.reduce((q, v) => q + v, 0); let x = -tot / 2; l.forEach((k, j) => { T.b[k] = [x + w[j] / 2, y, g, 0, 0]; x += w[j]; }); return tot / 2; };
   const h = Math.max(fila(pie, y0), fila(tir, y0 - dir * (pie.length ? 9 : 0))); jin.forEach((k, j) => { T.b[k] = [(j % 2 ? -1 : 1) * (h + 5 + tacDim(a, k)[0] / 2 + (j >> 1) * 8), y0, g, 0, 0]; });
   return T;
+}
+// La alarma visual no modifica órdenes, tiempos de marcha ni estado de la batalla.
+const defensaVista = new WeakMap();
+let alarmaTiempo, alarmaEstado, alarmaLista;
+const alarmas = new Map();
+function preparacion(a) {
+  if (a.at == null || a.mil || a.path?.length || inGar(a) || !landN(a.u)) return null;
+  const p = P(a.at);
+  if (!p || p.sea || a.f !== p.owner) return null;
+  if (alarmaTiempo !== state.time || alarmaEstado !== state || alarmaLista !== state.armies) {
+    alarmaTiempo = state.time; alarmaEstado = state; alarmaLista = state.armies; alarmas.clear();
+    for (const b of state.armies) {
+      if (b.at != null || b.to == null || b.atWall != null || !landN(b.u) || !seeArmy(b)) continue;
+      const destino = P(b.to);
+      if (!destino || destino.sea || !hostile(b.f,destino.owner) || wallBlocks(b.f,destino,b.from) || lockStop(b.f,destino)) continue;
+      if (provAt(...armyPos(b)) === b.to) alarmas.set(b.to, true);
+    }
+  }
+  if (!alarmas.has(a.at)) return null;
+  const grupo = armiesAt(a.at).filter(b => b.f === a.f && landN(b.u));
+  const i = grupo.indexOf(a);
+  if (i < 0) return null;
+  const key = [a.at,i,...LANDU.map(k=>Math.ceil(a.u[k]||0))].join();
+  let r = defensaVista.get(a);
+  if (!r || r.key !== key) {
+    r = {key, v:tacPon({...a}, tacCampo(p,a), 1, i)};
+    defensaVista.set(a,r);
+  }
+  return r.v;
+}
+function flanqueo(q,e) {
+  if (!e || !e.b[4] || e.b[5] === q.id) return 0;
+  const z = Math.cos(Math.atan2(q.b[1]-e.b[1],q.b[0]-e.b[0])-e.b[2]);
+  const lado = z < -0.5 ? 2 : z < 0.5 ? 1 : 0;
+  e.b[3] = Math.max(e.b[3] || 0,lado);
+  return lado;
 }
 function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde cada bando
   const E = [A, B].map(l => l.filter(a => LANDU.some(k => a.u[k] >= 0.5))); // la guarnición también forma;  un resto de 0,3 lanceros y 0,3 arqueros ya no forma
@@ -3242,9 +3278,9 @@ function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde
   } });
   const parte = (s, k) => { let n = 0, m = 0; for (const q of G[s]) { n += q.n; if (q.k === k) m += q.n; } return n ? m / n : 0; }; // power() ya cuenta la ventaja promedio entre tropas: acá vale la del enemigo que tiene enfrente
   TGOLPE.t = state.time; TGOLPE.m.clear();
-  return G.map((L, s) => { let n = 0, m = 0; for (const q of L) { const w = q.n * (statOf(q.k, 'atk', q.a.f) || 1); let c = TAC.lejos; if (q.b[4]) { c = 1; const e = G[1 - s].find(x => x.id === q.b[5]); if (e && e.b[4] && e.b[5] !== q.id) { const z = Math.cos(Math.atan2(q.b[1] - e.b[1], q.b[0] - e.b[0]) - e.b[2]); q.b[3] = z < -0.5 ? 2 : z < 0.5 ? 1 : 0; c += q.b[3] === 2 ? TAC.atras : q.b[3] ? TAC.lado : 0; }
-    if (e) { const fr = !q.b[3], fir = e.T.m[e.k] === 'agu' && fr, im = q.b[7] || 0; if (tacHuye(e.b)) c *= 1.3; if (im) c *= 1 + im * (TAC_JIN[q.k] ? 2 : 0.4) * (fir ? TAC_LAN[e.k] ? -0.3 : 0.4 : 1); if (fir) c *= 0.6; } // carga contra una línea que aguanta: con lanzas, el que pierde es el que carga
-    if (e) c *= (1 + (e.k === U[q.k].strong ? 0.5 : e.k === U[q.k].weak ? -0.3 : 0)) / (1 + 0.5 * parte(1 - s, U[q.k].strong) - 0.3 * parte(1 - s, U[q.k].weak)); } if (tacHuye(q.b)) c = 0.08; else { if (q.T.w && state.time - q.T.w < VAL.gritoH) c *= 1.25; if (q.T.au === 1 && q.a.gl) c *= 1 + CONF.fuerza * (q.a.gc || 0) / 100; const e = G[1 - s].find(x => x.id === q.b[5]); if (e) TGOLPE.m.set(e.id, (TGOLPE.m.get(e.id) || 0) + w * c); } for (const i of [0, 1, 2, 6, 7, 9]) q.b[i] = Math.round((q.b[i] || 0) * 100) / 100; n += w; m += w * c; } return n ? m / n : 1; });
+  return G.map((L, s) => { let n = 0, m = 0; for (const q of L) { const w = q.n * (statOf(q.k, 'atk', q.a.f) || 1); let c = TAC.lejos; if (q.b[4]) { c = 1; const e = G[1 - s].find(x => x.id === q.b[5]); const lado = flanqueo(q,e); c += lado === 2 ? TAC.atras : lado ? TAC.lado : 0;
+    if (e) { const fr = !lado, fir = e.T.m[e.k] === 'agu' && fr, im = q.b[7] || 0; if (tacHuye(e.b)) c *= 1.3; if (im) c *= 1 + im * (TAC_JIN[q.k] ? 2 : 0.4) * (fir ? TAC_LAN[e.k] ? -0.3 : 0.4 : 1); if (fir) c *= 0.6; } // carga contra una línea que aguanta: con lanzas, el que pierde es el que carga
+    if (e) c *= (1 + (e.k === U[q.k].strong ? 0.5 : e.k === U[q.k].weak ? -0.3 : 0)) / (1 + 0.5 * parte(1 - s, U[q.k].strong) - 0.3 * parte(1 - s, U[q.k].weak)); } if (tacHuye(q.b)) c = 0; else { if (q.T.w && state.time - q.T.w < VAL.gritoH) c *= 1.25; if (q.T.au === 1 && q.a.gl) c *= 1 + CONF.fuerza * (q.a.gc || 0) / 100; const e = G[1 - s].find(x => x.id === q.b[5]); if (e) TGOLPE.m.set(e.id, (TGOLPE.m.get(e.id) || 0) + w * c); } for (const i of [0, 1, 2, 6, 7, 9]) q.b[i] = Math.round((q.b[i] || 0) * 100) / 100; n += w; m += w * c; } return n ? m / n : 1; });
 }
 // el general grita una vez por batalla: los que huyen vuelven, todos recuperan valor y pegan 25 % más durante una hora
 function tacArenga(a) { const T = tacOf(a); if (!T || !a.gl || T.w) return false; T.w = state.time || 0.001; for (const k in T.b) { const b = T.b[k]; b[8] = 0; b[6] = Math.min(1, Math.max(VAL.vuelve, tacVal(b)) + VAL.grito); } return true; }
@@ -3290,7 +3326,7 @@ function stepCombat(dt) {
       let dB = sA * mA * eA * K * tA, dA = sB * mB * eB * K * tB;
       if (!sea && (fa === p.owner || fb === p.owner) && garOf(p) > 0.05 && garArm(p).length) {
         const mp = garOf(p) * GAR_ATK * defMult(p) * K, split = (u, d) => { const fr = garOf(p) / (garOf(p) + count(u)); p.gar = Math.max(0, garOf(p) - d * fr / GAR_DEF); return d * (1 - fr); };
-        if (fa === p.owner) { dB += mp; dA = split(uA, dA); } else { dA += mp; dB = split(uB, dB); }
+        if (fa === p.owner) { dB += mp * Math.min(1,tA); dA = split(uA, dA); } else { dA += mp * Math.min(1,tB); dB = split(uB, dB); }
       }
       const kB = applyDamage(B, dB, sea), kA = applyDamage(A, dA, sea); giveXp(A, kB); giveXp(B, kA); tally(fa, 'dead', kA || 0); tally(fa, 'kill', kB || 0); tally(fb, 'dead', kB || 0); tally(fb, 'kill', kA || 0); if (state.obj) { objKill(fa, fb, kB); objKill(fb, fa, kA); }
       fought = true;
@@ -12741,7 +12777,7 @@ function showStart() {
     <nav class="mmsys">${MM_SYS.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mini" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}<span class="mmadm" hidden><button class="mmbtn mini" id="admBtn" title="${_t('Herramientas de administración')}"><svg><use href="#i-lock"/></svg><b>Admin</b></button><span class="mmadmlist" hidden>${items.filter(it => MM_ADMIN.includes(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</span></span>${langPicker('mmlang')}</nav>
     <p class="mmesc">${_t('¿Se ve muy chico? Tu navegador está en modo «Sitio de escritorio». Desactívalo en su menú para jugar más cómodo.')}</p>
     <p class="mmfoot">${_t('Flechas para moverte · Enter para elegir')}</p></div>
-  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? ' · PREPROD M39' : ''}</small>`;
+  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? ' · PREPROD M40' : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
   // ciudad viva de fondo (Emiliano 2026-12-28): un pueblo distinto en cada visita. Si no se puede cargar, vuelve el fondo del caballero
   const vivo = ov.querySelector('#mmVivo'); if (vivo) window.CIUDAD_VIVA.poner(vivo, { alFallar: () => { window.CIUDAD_VIVA = null; if (vivo.isConnected && document.getElementById('mainMenu')) showStart(); } });
@@ -14335,7 +14371,7 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
-<script src="mundo.js?v36" async></script>
+<script src="mundo.js?v37" async></script>
 <script src="ejercitos.js?v15" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>
