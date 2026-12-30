@@ -113,10 +113,25 @@ async function jugar(nav, nombre, url) {
     },
     'alternar mapas sin mezclar vistas': async () => {
       const original = await p.evaluate(() => VIEW.style);
-      for (const estilo of ['valor', 'politico', original]) {
+      const posicion = await p.evaluate(() => ({ ...cam }));
+      for (const estilo of ['valor', original, 'politico', original]) {
         await p.evaluate(estilo => { VIEW.style = estilo; BASE.dirty = true; needFrame = true; }, estilo);
         await p.waitForFunction(estilo => BASE.estilo === estilo && BASE.seen && !BASE.transicion, estilo);
+        if (estilo === 'valor' && await p.evaluate(() => WRAP)) {
+          await p.evaluate(() => globeOn());
+          await p.waitForFunction(() => GLOBE.on);
+          await foto('globo-valor');
+          await p.evaluate(() => {
+            const capital = owned(state.player).find(q => q.capital);
+            globeOff(capital.x, capital.y);
+          });
+          await p.waitForFunction(() => !GLOBE.on && cam.z === zMin && BASE.seen);
+        }
         await foto('vista-' + estilo);
+        if (estilo === original) {
+          await p.evaluate(pos => { Object.assign(cam, pos); needFrame = true; }, posicion);
+          await p.waitForFunction(() => BASE.seen && !BASE.transicion);
+        }
       }
     },
     'tocar una flota ajena': async () => {

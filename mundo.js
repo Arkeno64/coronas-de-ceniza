@@ -220,7 +220,7 @@ window.MUNDO = (() => {
   function fotos() {
     if (!lejosOn()) return; if (cuadros.m !== WSEED) { for (const f of FOTOS.values()) { sueltaF(f); if (f.cv) dropCv(f.cv); } FOTOS.clear(); sinVista.clear(); bytes = 0; nuevas = []; entran = []; cuadros = []; cuadros.m = WSEED; for (let j = 0; j < H / TY; j++) for (let i = 0; i < Math.round(W / TX); i++) cuadros.push(cuadro1(i, j)); }
 
-    if (nuevas.length && !menuCovers() && performance.now() - (fotos.lote || 0) > 90) { fotos.lote = performance.now(); for (const f of nuevas) { if (f.t0 < 0) { if (inicio || f.mar) { f.a = f.a1 = 1; f.t0 = 0; sueltaF(f); } else { f.t0 = null; entran.push(f); continue; } } if (f.mar) BASE.dirty = true; else repinta(f); } nuevas = []; needFrame = true; }
+    if (nuevas.length && !menuCovers() && performance.now() - (fotos.lote || 0) > 90) { fotos.lote = performance.now(); for (const f of nuevas) { if (f.t0 < 0) { if (inicio || f.mar) { f.a = f.a1 = 1; f.t0 = 0; sueltaF(f); } else { f.t0 = null; entran.push(f); continue; } } if (f.mar) { BASE.dirty = true; BASE.nuevoMar = true; } else repinta(f); } nuevas = []; needFrame = true; }
     // Las nuevas fotos quedan transparentes hasta completar la vista.
     if (!moviendo && entran.length) {
       const [cx, cy] = centro(), dx = viewW / (2 * cam.z), dy = viewH / (2 * cam.z);
@@ -295,13 +295,23 @@ window.MUNDO = (() => {
     if (!lejosOn() || cuadros.m !== WSEED) return; const L = [[], [], []], agua = ['mar0', 'mar1', 'mar2'].map(i => FOTOS.get(i)).find(f => f && f.cv); for (const p of cuadros) {
       if (p.y + TY / 2 + SOBRA < y0 || p.y - TY / 2 - SOBRA > y1 || Math.abs(wdx(p.x - (x0+x1)/2)) > (x1-x0+TX)/2 + SOBRA) continue;
       let f = FOTOS.get(idF(p)); if (p.mar && !(f && f.cv)) f = agua; // el mar es siempre el mismo: con una foto ya se cubre todo
-      if (f && f.cv) { L[p.mar ? 0 : 1].push([p, f]); } } for (const p of state.provs) { const f = FOTOS.get(p.id); if (f && f.cv && isCity(p) && !isReef(p.id)) L[2].push([f, f]); }
+      if (p.mar || !f?.cv || f.a < 1) {
+        const mar = p.mar ? f : agua;
+        if (mar?.cv) L[0].push([p, mar]);
+      }
+      if (!p.mar && f?.cv) L[1].push([p, f]);
+    }
+    for (const p of state.provs) { const f = FOTOS.get(p.id); if (f && f.cv && isCity(p) && !isReef(p.id)) L[2].push([f, f]); }
     c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = moviendo ? 'low' : 'high';
     // Una sola base continua, también debajo de los bordes transparentes.
     c.fillStyle = '#2c6672';
     c.fillRect(x0, y0, x1-x0, y1-y0);
-    previa(c, x0, y0, x1-x0, y1-y0);
-    for (const G of L) for (const [q, f] of G) for (const o of WRAP ? [-W, 0, W] : [0]) { const x = q.x + o - f.sx, y = q.y - f.sy; if (x < x1 && x + f.sx * 2 > x0 && y < y1 && y + f.sy * 2 > y0) { if (f.ant) c.drawImage(f.ant, x, y, f.sx * 2, f.sy * 2); c.globalAlpha = f.a; c.drawImage(f.cv, x, y, f.sx * 2, f.sy * 2); c.globalAlpha = 1; } }
+    // El mar cubre también las costas aún sin foto. El relieve y las ciudades
+    // quedan encima, sin recortar el agua por los límites de cada zona.
+    for (const G of L) {
+      if (G === L[1]) previa(c, x0, y0, x1-x0, y1-y0);
+      for (const [q, f] of G) for (const o of WRAP ? [-W, 0, W] : [0]) { const x = q.x + o - f.sx, y = q.y - f.sy; if (x < x1 && x + f.sx * 2 > x0 && y < y1 && y + f.sy * 2 > y0) { if (f.ant) c.drawImage(f.ant, x, y, f.sx * 2, f.sy * 2); c.globalAlpha = f.a; c.drawImage(f.cv, x, y, f.sx * 2, f.sy * 2); c.globalAlpha = 1; } }
+    }
     // Mantener la lectura del bioma tras enfocar y retirarla al acercarse a los edificios.
     const peso = 1 - suave(0.65, 2.6, cam.z);
     if (peso > 0) { c.globalAlpha = peso * .36; previa(c, x0, y0, x1-x0, y1-y0); }
