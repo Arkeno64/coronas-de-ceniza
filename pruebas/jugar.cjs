@@ -402,6 +402,31 @@ async function jugar(nav, nombre, url) {
       exigir(await p.evaluate(()=>tab==='cronica' && chronView==='news' && drawerBody.innerText.includes(_t('Bajas propias'))),'falta el parte en la crónica');
       await tocar('#drawerClose');
     },
+    'interceptar a ×12, dirigir y retirarse': async () => {
+        const info=await p.evaluate(()=>{
+          state.speed=0; state.btl={}; const me=state.player, c=owned(me).find(o=>!isCity(o)), rival=Object.keys(state.factions).find(f=>![me,'neutral','umbral'].includes(f));
+          rel(me,rival).st='guerra';state.armies=[];
+          const a=newArmy(me,c.id,{lan:6,arq:2}), b=newArmy(rival,c.id,{lan:6,cab:2});
+          genRise(a); b.at=null;b.from=GEO.adj[c.id].find(n=>n<NL&&!P(n).sea);b.to=c.id;b.prog=0;
+          state.speed=12;acc=0;
+          for(let i=0;i<400 && state.speed && b.at==null;i++) simTick(.25,false);
+          window.duelo={a,b};
+          return {vel:state.speed,ingreso:b.prog,at:b.at,frente:a.frente,id:c.id,na:count(a.u),nb:count(b.u),campo:a.tac?.o,centro:[c.x,c.y],pregunta:!!document.querySelector('#btlq:not([hidden])')};
+        });
+        if (!info.pregunta || info.vel || info.at!=null || info.frente!==info.id || info.na!==8 || info.nb!==8) throw Error('no frenó antes de causar daño');
+        await tocar('#btlq [data-q="yo"]');
+        exigir(await p.evaluate(()=>state.speed===1 && !!document.querySelector('.guiaMando')), 'no se abrió la guía a velocidad normal');
+        await tocar('#btl [data-t="lan"]');
+        await tocar('#btl [data-b="agu"]');
+        exigir(await p.evaluate(()=>document.querySelector('.guiaMando').innerText.includes('%')), 'no se muestra la moral');
+        await tocar('#btl [data-b="omitir"]');
+        const fin=await p.evaluate(()=>{
+          const {a,b}=duelo;const orden=a.tac.m.lan;
+          const salida=retreat(b);for(let i=0;i<6;i++){state.time+=STEP;stepCombat(STEP)}btlTick();
+          return {orden,salida,vel:state.speed,libre:a.frente==null};
+        });
+        exigir(fin.orden==='agu' && fin.salida && fin.vel===12 && fin.libre,'falló el cierre del encuentro');
+    },
     'una pestaña vieja no sobrescribe al despertar': async () => {
       await p.evaluate(() => { state.speed = 0; state.pruebaQA = 'anterior'; save(); });
       const segunda = await ctx.newPage();
@@ -430,6 +455,7 @@ async function jugar(nav, nombre, url) {
         });
       } finally { await segunda.close(); }
     },
+
   };
 
   const lineas = [];
