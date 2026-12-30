@@ -3,6 +3,7 @@
 // _t busca el texto en I18N_DICT y devuelve la traducción del idioma elegido; si no la encuentra, deja el español.
 // Para traducir un texto nuevo: envolverlo en _t(...) y agregar aquí una línea "español": ["English", "Português"].
 window.I18N_DICT = {
+"Gana quien tenga más prestigio al final del día": ["Most prestige wins at the end of day", "Vence quem tiver mais prestígio ao fim do dia"], "por capital enemiga": ["per enemy capital", "por capital inimiga"], "Ventaja sobre el segundo": ["Lead over second place", "Vantagem sobre o segundo"], "Distancia al líder": ["Gap to leader", "Distância até o líder"], "Suman territorio, población, edificios, investigaciones y tropas.": ["Territory, population, buildings, research and troops count.", "Território, população, edifícios, pesquisas e tropas contam."], "Elige recursos diferentes": ["Choose different resources", "Escolha recursos diferentes"], "Estudios en curso": ["Active studies", "Pesquisas em andamento"],
 "Mapa de lejos": ["Map from afar", "Mapa de longe"],
 "Usar el mapa ilustrado al alejarte": ["Use the illustrated map when zoomed out", "Usar o mapa ilustrado ao se afastar"],
 "Sin marcar, se ve la misma tierra viva en todos los niveles de zoom.": ["Unchecked, the same living land shows at every zoom level.", "Desmarcado, a mesma terra viva aparece em todos os níveis de zoom."],
