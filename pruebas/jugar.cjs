@@ -103,14 +103,23 @@ async function jugar(nav, nombre, url) {
     },
     'tocar el mapa': async () => {
       const q = await p.evaluate(() => {
-        // una provincia vecina sin ejércitos encima, para que el toque elija la provincia
-        const me = state.player, c = owned(me).find(q => q.capital), o = owned(me).filter(q => q !== c && !state.armies.some(a => a.at === q.id))[0] || owned(me).find(q => q !== c);
+        // una provincia neutral cercana sin tropas propias que intercepten el toque
+        const me = state.player, c = owned(me).find(q => q.capital), o = state.provs.filter(q=>q.owner==='neutral' && !q.sea && known(q.id) && provAt(q.x,q.y)===q.id && !state.armies.some(a=>a.at===q.id && a.f===me)).sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y))[0];
         centerOn(o.x, o.y); selProv = -1; selArmy = -1; renderPanel();
         return { id: o.id, x: camRel(o.x) * cam.z, y: (o.y - cam.y) * cam.z };
       });
       const caja = await p.locator('#map').boundingBox();
       if (nombre === 'celular') await p.touchscreen.tap(caja.x + q.x, caja.y + q.y); else await p.mouse.click(caja.x + q.x, caja.y + q.y);
       await p.waitForFunction(() => selProv >= 0 || selArmy >= 0, null, { timeout: 5000 }).catch(() => { throw new Error('el toque en el mapa no seleccionó nada'); });
+      const antes=await p.evaluate(()=>JSON.stringify([cam,state.speed,selProv]));
+      await tocar('.cerrarProv');
+      exigir(await p.evaluate(()=>{renderPanel();renderPanel();return selProv===-1 && !selEl.offsetParent;}),'la provincia se volvió a abrir');
+      if (nombre === 'celular') await p.touchscreen.tap(caja.x+q.x,caja.y+q.y); else await p.mouse.click(caja.x+q.x,caja.y+q.y);
+      exigir(await p.evaluate(()=>JSON.stringify([cam,state.speed,selProv]))===antes,'cambió la cámara, velocidad o provincia');
+      await tocar('[data-act="pnav"][data-d="1"]');
+      exigir(await p.evaluate(id=>selProv>=0 && selProv!==id,q.id),'no se pudo navegar a otra provincia');
+      await p.keyboard.press('Escape');
+      exigir(await p.evaluate(()=>selProv===-1 && !selEl.offsetParent),'Escape no cerró la provincia');
     },
     'alternar mapas sin mezclar vistas': async () => {
       const original = await p.evaluate(() => VIEW.style);
