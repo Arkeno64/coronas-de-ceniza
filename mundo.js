@@ -90,8 +90,8 @@ window.MUNDO = (() => {
     if (bytes > TOPEF) for (const o of [...FOTOS.values()].filter(o => o.cv && o !== f && !o.mar && o.uso < T - 1).sort((a, b) => a.uso - b.uso)) { bytes -= o.cv.width * o.cv.height * 4; dropCv(o.cv); o.cv = null; if (bytes < TOPEF * 0.85) break; }
   }
   // cada foto entra con un fundido, y las que llegan juntas entran juntas: el mapa se enfoca de a poco en lugar de armarse por cuadros
-  const FUNDE = 0.35, sueltaF = f => { if (f.ant) { bytes -= f.ant.width * f.ant.height * 4; dropCv(f.ant); f.ant = null; } }, repinta = f => tintRects.push([f.x - f.sx, f.y - f.sy, f.x + f.sx, f.y + f.sy]); let entran = [], pasoF = 0;
-  function funde() { if (!entran.length || BASE.left || T - pasoF < (CEL ? 0.09 : 0.05)) { if (entran.length) needFrame = true; return; } pasoF = T; entran = entran.filter(f => { if (FOTOS.get(f.id) !== f || !f.cv) return false; f.a = suave(0, FUNDE, T - f.t0); if (f.a >= 1) { f.a1 = 1; sueltaF(f); } repinta(f); return f.a < 1; }); needFrame = true; }
+  const FUNDE = 0.52, sueltaF = f => { if (f.ant) { bytes -= f.ant.width * f.ant.height * 4; dropCv(f.ant); f.ant = null; } }, repinta = f => tintRects.push([f.x - f.sx, f.y - f.sy, f.x + f.sx, f.y + f.sy]); let entran = [], pasoF = 0;
+  function funde() { if (!entran.length || BASE.left || T - pasoF < (CEL ? 0.09 : 0.05)) { if (entran.length) needFrame = true; return; } pasoF = T; entran = entran.filter(f => { if (FOTOS.get(f.id) !== f || !f.cv) return false; if (f.t0 === null) return true; f.a = suave(0, FUNDE, T - f.t0); if (f.a >= 1) { f.a1 = 1; sueltaF(f); } repinta(f); return f.a < 1; }); needFrame = true; }
   const idF = p => p.mar ? 'mar' + Math.abs(Math.round(p.x * 7 + p.y * 3)) % 3 : p.id, dibuja = b => window.createImageBitmap ? createImageBitmap(b) : new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(b); });
   async function agranda(f, n) {
     if (f.abriendo) return;
@@ -220,8 +220,19 @@ window.MUNDO = (() => {
   function fotos() {
     if (!lejosOn()) return; if (cuadros.m !== WSEED) { for (const f of FOTOS.values()) { sueltaF(f); if (f.cv) dropCv(f.cv); } FOTOS.clear(); sinVista.clear(); bytes = 0; nuevas = []; entran = []; cuadros = []; cuadros.m = WSEED; for (let j = 0; j < H / TY; j++) for (let i = 0; i < Math.round(W / TX); i++) cuadros.push(cuadro1(i, j)); }
 
-    if (nuevas.length && !menuCovers() && performance.now() - (fotos.lote || 0) > 90) { fotos.lote = performance.now(); for (const f of nuevas) { if (f.t0 < 0) { if (inicio || f.mar || moviendo) { f.a = f.a1 = 1; f.t0 = 0; sueltaF(f); } else { f.t0 = T; entran.push(f); continue; } } if (f.mar) BASE.dirty = true; else repinta(f); } nuevas = []; needFrame = true; }
-    if (!moviendo) funde();
+    if (nuevas.length && !menuCovers() && performance.now() - (fotos.lote || 0) > 90) { fotos.lote = performance.now(); for (const f of nuevas) { if (f.t0 < 0) { if (inicio || f.mar) { f.a = f.a1 = 1; f.t0 = 0; sueltaF(f); } else { f.t0 = null; entran.push(f); continue; } } if (f.mar) BASE.dirty = true; else repinta(f); } nuevas = []; needFrame = true; }
+    // Las nuevas fotos quedan transparentes hasta completar la vista.
+    if (!moviendo && entran.length) {
+      const [cx, cy] = centro(), dx = viewW / (2 * cam.z), dy = viewH / (2 * cam.z);
+      const visible = p => Math.abs(wdx(p.x - cx)) < dx + TX/2 && Math.abs(p.y - cy) < dy + TY/2;
+      const espera = cuadros.some(p => {
+        if (p.mar || !visible(p)) return false;
+        const f = FOTOS.get(idF(p));
+        return (!f?.cv || f.t0 < 0) && !f?.no && p.L.some(o => known(o[0].id));
+      });
+      for (const f of entran) if (f.t0 === null && (!espera || !f.tile || !visible(f))) f.t0 = T;
+      if (entran.some(f => f.t0 !== null || !f.cv || FOTOS.get(f.id) !== f)) funde();
+    }
     if (!window.CIUDAD) { if (!fotos.q) { fotos.q = 1; cargaCiudad().then(() => { needFrame = true; }, () => { setTimeout(() => { fotos.q = 0; needFrame = true; }, 3000); }); } return; }
     if (cam.z > CAMPO || pide !== null) return;
     if (moviendo && performance.now() - (fotos.lectura || 0) < 120) return;
@@ -276,14 +287,15 @@ window.MUNDO = (() => {
   }
   const F0 = f => F[f] && F[f].rgb;
   function lamina(c, x0, y0, x1, y1) { // la llama paintBase para cada celda del fondo, en unidades del mapa
-    if (!lejosOn() || cuadros.m !== WSEED) return; const L = [[], [], []], N = [], agua = ['mar0', 'mar1', 'mar2'].map(i => FOTOS.get(i)).find(f => f && f.cv); for (const p of cuadros) {
+    if (!lejosOn() || cuadros.m !== WSEED) return; const L = [[], [], []], agua = ['mar0', 'mar1', 'mar2'].map(i => FOTOS.get(i)).find(f => f && f.cv); for (const p of cuadros) {
       if (p.y + TY / 2 + SOBRA < y0 || p.y - TY / 2 - SOBRA > y1 || Math.abs(wdx(p.x - (x0+x1)/2)) > (x1-x0+TX)/2 + SOBRA) continue;
       let f = FOTOS.get(idF(p)); if (p.mar && !(f && f.cv)) f = agua; // el mar es siempre el mismo: con una foto ya se cubre todo
-      if (f && f.cv) { L[p.mar ? 0 : 1].push([p, f]); if (f.a < 1 && !f.ant) N.push(p); } else N.push(p); } for (const p of state.provs) { const f = FOTOS.get(p.id); if (f && f.cv && isCity(p) && !isReef(p.id)) L[2].push([f, f]); }
-    c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = moviendo ? 'low' : 'high'; const toca = (x, y, a, b) => x < x1 && x + a > x0 && y < y1 && y + b > y0, OF = WRAP ? [-W, 0, W] : [0];
-    c.fillStyle = '#2c6672'; for (const q of N) for (const o of OF) if (toca(q.x + o - TX / 2, q.y - TY / 2, TX, TY)) c.fillRect(q.x + o - TX / 2 - 0.5, q.y - TY / 2 - 0.5, TX + 1, TY + 1); // primero el mar, también bajo los cuadros de costa que faltan; encima, la tierra desenfocada
-    if (agua) { for (const q of N) if (!q.mar) L[0].push([q, agua]); } for (const [q, f] of L[0]) for (const o of OF) if (toca(q.x + o - f.sx, q.y - f.sy, f.sx * 2, f.sy * 2)) { c.globalAlpha = f.a; c.drawImage(f.cv, q.x + o - f.sx, q.y - f.sy, f.sx * 2, f.sy * 2); c.globalAlpha = 1; } L[0] = [];
-    for (const q of N) for (const o of OF) { const x = q.x + o - TX / 2, y = q.y - TY / 2; if (x < x1 && x + TX > x0 && y < y1 && y + TY > y0) { const b = bruma(), kx = b.width / W, ky = b.height / H, X = q.x - TX / 2; c.drawImage(b, X * kx, y * ky, TX * kx, TY * ky, x - 0.5, y - 0.5, TX + 1, TY + 1); } }
+      if (f && f.cv) { L[p.mar ? 0 : 1].push([p, f]); } } for (const p of state.provs) { const f = FOTOS.get(p.id); if (f && f.cv && isCity(p) && !isReef(p.id)) L[2].push([f, f]); }
+    c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = moviendo ? 'low' : 'high';
+    // Una sola base continua, también debajo de los bordes transparentes.
+    c.fillStyle = '#2c6672';
+    c.fillRect(x0, y0, x1-x0, y1-y0);
+    previa(c, x0, y0, x1-x0, y1-y0);
     for (const G of L) for (const [q, f] of G) for (const o of WRAP ? [-W, 0, W] : [0]) { const x = q.x + o - f.sx, y = q.y - f.sy; if (x < x1 && x + f.sx * 2 > x0 && y < y1 && y + f.sy * 2 > y0) { if (f.ant) c.drawImage(f.ant, x, y, f.sx * 2, f.sy * 2); c.globalAlpha = f.a; c.drawImage(f.cv, x, y, f.sx * 2, f.sy * 2); c.globalAlpha = 1; } }
     // Mantener la lectura del bioma tras enfocar y retirarla al acercarse a los edificios.
     const peso = 1 - suave(0.65, 2.6, cam.z);
