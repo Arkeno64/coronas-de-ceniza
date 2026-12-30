@@ -35,7 +35,7 @@
 (function(){if(/iPhone|iPad|iPod/.test(navigator.userAgent)){var m=document.querySelector('meta[name=viewport]');m.content+=',maximum-scale=1'} /* iOS: no amplía solo al tocar un campo de texto; el gesto de pellizcar sigue andando */
 var v=window.visualViewport;if(!v)return;var r=document.documentElement;
 function f(){var z=v.scale>1.005&&v.scale<1.6,p=function(k,n){r.style.setProperty(k,(z?Math.max(0,Math.round(n)):0)+'px')};p('--vvl',v.offsetLeft);p('--vvr',r.clientWidth-v.offsetLeft-v.width);p('--vvb',r.clientHeight-v.offsetTop-v.height)}
-v.addEventListener('resize',f);v.addEventListener('scroll',f);f()})();</script><script>var VALD_VER="v279";</script><script>/* preprod (pre.valdmora.com): sin métricas, ranking ni compras reales */var VALD_PRE=location.hostname==="pre.valdmora.com";/* app de Android (Capacitor, packaging/mobile): sin compras, login por el navegador del sistema, enlaces a valdmora.com */var VALD_APP=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());if(VALD_APP){document.documentElement.classList.add('vapp');document.write('<style>.vapp a[href="/pricing"],.vapp .ysep:has(+ a[href="/pricing"]){display:none!important}</style>');}if(VALD_APP)document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(!h||h[0]==='#'||/^(javascript|mailto|tel):/i.test(h))return;var u=/^https?:/i.test(h)?h:h[0]==='/'?'https://valdmora.com'+h:null;if(!u||/^https?:\/\/localhost/i.test(u))return;e.preventDefault();Capacitor.Plugins.Browser.open({url:u});},true);</script><script>document.write('<script src="i18n.js?v39-' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=2"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
+v.addEventListener('resize',f);v.addEventListener('scroll',f);f()})();</script><script>var VALD_VER="v279";</script><script>/* preprod (pre.valdmora.com): sin métricas, ranking ni compras reales */var VALD_PRE=location.hostname==="pre.valdmora.com";/* app de Android (Capacitor, packaging/mobile): sin compras, login por el navegador del sistema, enlaces a valdmora.com */var VALD_APP=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());if(VALD_APP){document.documentElement.classList.add('vapp');document.write('<style>.vapp a[href="/pricing"],.vapp .ysep:has(+ a[href="/pricing"]){display:none!important}</style>');}if(VALD_APP)document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(!h||h[0]==='#'||/^(javascript|mailto|tel):/i.test(h))return;var u=/^https?:/i.test(h)?h:h[0]==='/'?'https://valdmora.com'+h:null;if(!u||/^https?:\/\/localhost/i.test(u))return;e.preventDefault();Capacitor.Plugins.Browser.open({url:u});},true);</script><script>document.write('<script src="i18n.js?v40-' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=2"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
 window.PWA = (() => {
   let prompt = null;
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -1918,9 +1918,36 @@ const CONF = { fuerza: 0.15, gana: 8, pierde: 3, exp: 0.5, expMax: 0.5, base: 0.
 const genX = a => a.gx ?? a.gw ?? 0, genLv = a => a.gl ? CONF.base + (1 - CONF.base) * (a.gc || 0) / 100 : 0;
 const genPts = a => a.gl ? Math.max(0, Math.min(GEN_MAX, Math.floor(genX(a) / GEN_STEP)) - (a.gsk || []).length) : 0;
 const genMul = (list, def) => { let n = 0, m = 0; for (const a of list) { const c = count(a.u); n += c; if (a.gl) m += c * (GEN_BASE + (genSk(a, def ? 'mur' : 'van') ? 0.1 : 0)); } return n ? 1 + m / n : 1; };
+// Identidad por reino y nombre, independiente del ejército, del idioma y del azar de la partida.
+function origenGeneral(f,n) {
+  const c=state.chars?.[f], G=c && (c.origenes ||= {});
+  if (G && Object.hasOwn(G,n)) return G[n];
+  let h=0;
+  for(const x of f+'/'+n) h=(31*h+x.codePointAt(0))>>>0;
+  const id=h%4;
+  if (G) G[n]=id;
+  return id;
+}
+function vidaGeneral(f,n) {
+  const historias=[
+    ['desciende de quien mandó la guardia de su pueblo en tiempos del Gran Cerrojo, hace dos siglos. Conserva una lista de los que no volvieron y quiere que nadie más quede atrás.',
+     'descends from a village guard commander of the Great Lock era, two centuries ago. A list of those who never returned inspires a vow to leave nobody behind.',
+     'descende de quem comandou a guarda da aldeia na época do Grande Ferrolho, há dois séculos. Guarda uma lista de quem não voltou e jurou não deixar ninguém para trás.'],
+    ['creció en un taller de escudos. Las historias del Gran Cerrojo le enseñaron a buscar la grieta en toda defensa, incluso la propia.',
+     'grew up in a shield workshop. Tales of the Great Lock taught this commander to look for cracks in every defense, even at home.',
+     'cresceu numa oficina de escudos. As histórias do Grande Ferrolho ensinaram a procurar falhas em toda defesa, até na própria.'],
+    ['aprendió a leer las rutas en los libros de cuentas de su familia de comerciantes. Sueña con volver a abrir los caminos que figuran en los mapas anteriores al Gran Cerrojo.',
+     'learned the trade routes from family ledgers. The dream is to reopen the routes marked on maps from before the Great Lock.',
+     'aprendeu as rotas nos livros de contas da família de comerciantes. Sonha em reabrir os caminhos que aparecem nos mapas anteriores ao Grande Ferrolho.'],
+    ['empezó haciendo guardia mientras el resto dormía. De las viejas canciones del Gran Cerrojo recuerda sobre todo los nombres de los vigías y quiere que se recuerde también a su tropa.',
+     'started on night watch. The old songs of the Great Lock name the sentries, and this commander wants the same remembrance for the troops of today.',
+     'começou na guarda da noite. Das velhas canções do Grande Ferrolho lembra sobretudo os nomes das sentinelas e quer que sua tropa também seja lembrada.']
+  ];
+  return F[f].name+' · '+n+' '+historias[origenGeneral(f,n)][({en:1,pt:2})[window.LANG]||0];
+}
 function genRise(a) { // ¿ya junta dos tipos de tropa de tierra?
   if (a.gl || a.f === 'neutral') return; let n = 0; for (const k of LANDU) if (a.u[k] >= 0.5) n++; if (n < 2) return;
-  genOf(a); const c = state.chars && state.chars[a.f], g = c && c.gens && c.gens[a.gen]; a.gl = 1; a.gw = g ? g.w : 0; a.av = genFace(a);
+  genOf(a); origenGeneral(a.f,a.gen); const c = state.chars && state.chars[a.f], g = c && c.gens && c.gens[a.gen]; a.gl = 1; a.gw = g ? g.w : 0; a.av = genFace(a);
   if (a.f === state.player && playing && state.time !== genRise.t) { genRise.t = state.time; toast(`${a.gen}${_t(' es el general de ')}${armyName(a)}`, 'good'); } // de a uno, para no tapar la pantalla
 }
 // retratos: img/gen/<reino>.webp, lámina de 3×3 (0-4 hombres, 5-8 mujeres); no se repite mientras quede uno libre en el reino
@@ -3167,7 +3194,7 @@ const campPow = (f, p) => state.camp && window.CAMP ? CAMP.pow(f, p) : 1; // ven
 // a.tac = { t: última hora, o: [x, y] centro del campo en el mapa, b: { tropa: [x, y, ángulo, costado (0, 1 o 2), trabada, enemigo, valor 0-1, impulso 0-1, huye hasta, cuántos eran] }, q: { tropa: [[x, y]…] órdenes }, m: { tropa: 'agu' aguanta | 'car' carga }, w: hora de la arenga }.
 // Emiliano 2026-12-28: «Necesita más jugabilidad». Valor: baja con las muertes, más de costado y por detrás; en 0,2 la tropa huye un rato y después vuelve. Impulso: se junta corriendo hacia el enemigo y se gasta en el choque; frenar la carga es aguantar con lanzas. Arenga: una por batalla, si el ejército tiene general.
 // x, y se miden en el suelo desde el centro; en el mapa, y se achata por TACY. No depende del zoom ni de qué se esté dibujando.
-const TACY = 0.62, TAC = { lado: 0.25, atras: 0.5, lejos: 0.4, pie: 40, jin: 85, R: 62, sep: 21 }, TAC_TIRO = { arq: 26, bal: 26, amo: 22, cle: 30 }, TAC_JIN = { cab: 1, cpe: 1, amo: 1 }, TAC_LAN = { lan: 1, gua: 1 }, VAL = { huye: 0.2, muerte: 1, lado: 0.1, atras: 0.22, dura: 0.7, vuelve: 0.55, grito: 0.4, gritoH: 1 };
+const TACY = 0.62, TAC = { lado: 0.25, atras: 0.5, lejos: 0, pie: 28, jin: 60, R: 62, sep: 21 }, TAC_TIRO = { arq: 26, bal: 26, amo: 22, cle: 30 }, TAC_JIN = { cab: 1, cpe: 1, amo: 1 }, TAC_LAN = { lan: 1, gua: 1 }, VAL = { huye: 0.2, muerte: 1, lado: 0.1, atras: 0.22, dura: 0.7, vuelve: 0.55, grito: 0.4, gritoH: 1 };
 const TGOLPE = { t: -1, m: new Map() }; // a quién le pegaron en este paso, y cuánto (no se guarda en la partida)
 const tacVal = b => b[6] == null ? 1 : b[6], tacHuye = b => (b[8] || 0) > state.time;
 // las bajas caen sobre la tropa que está recibiendo los golpes, no parejas en todo el ejército
@@ -3203,6 +3230,42 @@ function tacPon(a, o, dir, i) { // la formación de arranque: a pie adelante, ti
   const fila = (l, y) => { const w = l.map(k => tacDim(a, k)[0] + 2), tot = w.reduce((q, v) => q + v, 0); let x = -tot / 2; l.forEach((k, j) => { T.b[k] = [x + w[j] / 2, y, g, 0, 0]; x += w[j]; }); return tot / 2; };
   const h = Math.max(fila(pie, y0), fila(tir, y0 - dir * (pie.length ? 9 : 0))); jin.forEach((k, j) => { T.b[k] = [(j % 2 ? -1 : 1) * (h + 5 + tacDim(a, k)[0] / 2 + (j >> 1) * 8), y0, g, 0, 0]; });
   return T;
+}
+// La alarma visual no modifica órdenes, tiempos de marcha ni estado de la batalla.
+const defensaVista = new WeakMap();
+let alarmaTiempo, alarmaEstado, alarmaLista;
+const alarmas = new Map();
+function preparacion(a) {
+  if (a.at == null || a.mil || a.path?.length || inGar(a) || !landN(a.u)) return null;
+  const p = P(a.at);
+  if (!p || p.sea || a.f !== p.owner) return null;
+  if (alarmaTiempo !== state.time || alarmaEstado !== state || alarmaLista !== state.armies) {
+    alarmaTiempo = state.time; alarmaEstado = state; alarmaLista = state.armies; alarmas.clear();
+    for (const b of state.armies) {
+      if (b.at != null || b.to == null || b.atWall != null || !landN(b.u) || !seeArmy(b)) continue;
+      const destino = P(b.to);
+      if (!destino || destino.sea || !hostile(b.f,destino.owner) || wallBlocks(b.f,destino,b.from) || lockStop(b.f,destino)) continue;
+      if (provAt(...armyPos(b)) === b.to) alarmas.set(b.to, true);
+    }
+  }
+  if (!alarmas.has(a.at)) return null;
+  const grupo = armiesAt(a.at).filter(b => b.f === a.f && landN(b.u));
+  const i = grupo.indexOf(a);
+  if (i < 0) return null;
+  const key = [a.at,i,...LANDU.map(k=>Math.ceil(a.u[k]||0))].join();
+  let r = defensaVista.get(a);
+  if (!r || r.key !== key) {
+    r = {key, v:tacPon({...a}, tacCampo(p,a), 1, i)};
+    defensaVista.set(a,r);
+  }
+  return r.v;
+}
+function flanqueo(q,e) {
+  if (!e || !e.b[4] || e.b[5] === q.id) return 0;
+  const z = Math.cos(Math.atan2(q.b[1]-e.b[1],q.b[0]-e.b[0])-e.b[2]);
+  const lado = z < -0.5 ? 2 : z < 0.5 ? 1 : 0;
+  e.b[3] = Math.max(e.b[3] || 0,lado);
+  return lado;
 }
 function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde cada bando
   const E = [A, B].map(l => l.filter(a => LANDU.some(k => a.u[k] >= 0.5))); // la guarnición también forma;  un resto de 0,3 lanceros y 0,3 arqueros ya no forma
@@ -3242,9 +3305,9 @@ function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde
   } });
   const parte = (s, k) => { let n = 0, m = 0; for (const q of G[s]) { n += q.n; if (q.k === k) m += q.n; } return n ? m / n : 0; }; // power() ya cuenta la ventaja promedio entre tropas: acá vale la del enemigo que tiene enfrente
   TGOLPE.t = state.time; TGOLPE.m.clear();
-  return G.map((L, s) => { let n = 0, m = 0; for (const q of L) { const w = q.n * (statOf(q.k, 'atk', q.a.f) || 1); let c = TAC.lejos; if (q.b[4]) { c = 1; const e = G[1 - s].find(x => x.id === q.b[5]); if (e && e.b[4] && e.b[5] !== q.id) { const z = Math.cos(Math.atan2(q.b[1] - e.b[1], q.b[0] - e.b[0]) - e.b[2]); q.b[3] = z < -0.5 ? 2 : z < 0.5 ? 1 : 0; c += q.b[3] === 2 ? TAC.atras : q.b[3] ? TAC.lado : 0; }
-    if (e) { const fr = !q.b[3], fir = e.T.m[e.k] === 'agu' && fr, im = q.b[7] || 0; if (tacHuye(e.b)) c *= 1.3; if (im) c *= 1 + im * (TAC_JIN[q.k] ? 2 : 0.4) * (fir ? TAC_LAN[e.k] ? -0.3 : 0.4 : 1); if (fir) c *= 0.6; } // carga contra una línea que aguanta: con lanzas, el que pierde es el que carga
-    if (e) c *= (1 + (e.k === U[q.k].strong ? 0.5 : e.k === U[q.k].weak ? -0.3 : 0)) / (1 + 0.5 * parte(1 - s, U[q.k].strong) - 0.3 * parte(1 - s, U[q.k].weak)); } if (tacHuye(q.b)) c = 0.08; else { if (q.T.w && state.time - q.T.w < VAL.gritoH) c *= 1.25; if (q.T.au === 1 && q.a.gl) c *= 1 + CONF.fuerza * (q.a.gc || 0) / 100; const e = G[1 - s].find(x => x.id === q.b[5]); if (e) TGOLPE.m.set(e.id, (TGOLPE.m.get(e.id) || 0) + w * c); } for (const i of [0, 1, 2, 6, 7, 9]) q.b[i] = Math.round((q.b[i] || 0) * 100) / 100; n += w; m += w * c; } return n ? m / n : 1; });
+  return G.map((L, s) => { let n = 0, m = 0; for (const q of L) { const w = q.n * (statOf(q.k, 'atk', q.a.f) || 1); let c = TAC.lejos; if (q.b[4]) { c = 1; const e = G[1 - s].find(x => x.id === q.b[5]); const lado = flanqueo(q,e); c += lado === 2 ? TAC.atras : lado ? TAC.lado : 0;
+    if (e) { const fr = !lado, fir = e.T.m[e.k] === 'agu' && fr, im = q.b[7] || 0; if (tacHuye(e.b)) c *= 1.3; if (im) c *= 1 + im * (TAC_JIN[q.k] ? 2 : 0.4) * (fir ? TAC_LAN[e.k] ? -0.3 : 0.4 : 1); if (fir) c *= 0.6; } // carga contra una línea que aguanta: con lanzas, el que pierde es el que carga
+    if (e) c *= (1 + (e.k === U[q.k].strong ? 0.5 : e.k === U[q.k].weak ? -0.3 : 0)) / (1 + 0.5 * parte(1 - s, U[q.k].strong) - 0.3 * parte(1 - s, U[q.k].weak)); } if (tacHuye(q.b)) c = 0; else { if (q.T.w && state.time - q.T.w < VAL.gritoH) c *= 1.25; if (q.T.au === 1 && q.a.gl) c *= 1 + CONF.fuerza * (q.a.gc || 0) / 100; const e = G[1 - s].find(x => x.id === q.b[5]); if (e) TGOLPE.m.set(e.id, (TGOLPE.m.get(e.id) || 0) + w * c); } for (const i of [0, 1, 2, 6, 7, 9]) q.b[i] = Math.round((q.b[i] || 0) * 100) / 100; n += w; m += w * c; } return n ? m / n : 1; });
 }
 // el general grita una vez por batalla: los que huyen vuelven, todos recuperan valor y pegan 25 % más durante una hora
 function tacArenga(a) { const T = tacOf(a); if (!T || !a.gl || T.w) return false; T.w = state.time || 0.001; for (const k in T.b) { const b = T.b[k]; b[8] = 0; b[6] = Math.min(1, Math.max(VAL.vuelve, tacVal(b)) + VAL.grito); } return true; }
@@ -3290,7 +3353,7 @@ function stepCombat(dt) {
       let dB = sA * mA * eA * K * tA, dA = sB * mB * eB * K * tB;
       if (!sea && (fa === p.owner || fb === p.owner) && garOf(p) > 0.05 && garArm(p).length) {
         const mp = garOf(p) * GAR_ATK * defMult(p) * K, split = (u, d) => { const fr = garOf(p) / (garOf(p) + count(u)); p.gar = Math.max(0, garOf(p) - d * fr / GAR_DEF); return d * (1 - fr); };
-        if (fa === p.owner) { dB += mp; dA = split(uA, dA); } else { dA += mp; dB = split(uB, dB); }
+        if (fa === p.owner) { dB += mp * Math.min(1,tA); dA = split(uA, dA); } else { dA += mp * Math.min(1,tB); dB = split(uB, dB); }
       }
       const kB = applyDamage(B, dB, sea), kA = applyDamage(A, dA, sea); giveXp(A, kB); giveXp(B, kA); tally(fa, 'dead', kA || 0); tally(fa, 'kill', kB || 0); tally(fb, 'dead', kB || 0); tally(fb, 'kill', kA || 0); if (state.obj) { objKill(fa, fb, kB); objKill(fb, fa, kA); }
       fought = true;
@@ -10783,6 +10846,11 @@ function showArmyDetail0(id) {
   el.innerHTML = `${_t("<div class=\"frame pdcard armysheet\" role=\"dialog\" aria-label=\"Ficha de ")}${esc(armyName(a))}">
     <button class="pdx" data-x aria-label="Cerrar">✕</button>
     <div class="pd-h">${genPic(a, 'big') || `<span class="shield big" style="background:${rgb(a.f)}">${embSvg(a.f)}</span>`}<div><h2>${esc(armyName(a))}</h2><p>${esc(F[a.f].name)}${a.gl ? `${_t(" · al mando de <b>")}${esc(a.gen)}</b> · ${a.gw || 0}${_t(" victorias")}${(a.gsk || []).map(k => ` · ${GSK[k].n}`).join('')}` : ''}${_t("</p></div></div>\n    <div class=\"pd-grid\">\n      <section><h3>Tropas</h3><table class=\"adt\"><tr><th></th><th>Cant.</th><th>Ataque</th><th>Defensa</th><th>Veloc.</th></tr>")}${ks.map(k => `<tr><td>${ico(k)} ${U[k].n}</td><td><b>${Math.ceil(a.u[k] - 0.001)}</b></td><td>${statOf(k, 'atk', a.f)}</td><td>${statOf(k, 'def', a.f)}</td><td>${U[k].spd != null ? '×' + U[k].spd : '—'}</td></tr>`).join('')}${_t("</table>\n        <p class=\"hint\">Tu reino: ")}${Math.round(troopsOf(a.f))}${_t(" de ")}${lim}${_t(" tropas")}${has(a.f, 'mando') ? '' : _t(' (100 con Estado mayor)')}${_t(" y ")}${armiesOf(a.f)}${_t(" de ")}${armyCap(a.f)}${_t(" ejércitos.</p></section>\n      <section><h3>Fuerza</h3><table>")}${row(`${ico('atk')}${_t(" Ataque")}${sea ? _t(' en el mar') : ''}`, `<b>${Math.round(power(a.u, null, 'atk', a.f, sea) * vm)}</b>`)}${row(`${ico('def')}${_t(" Defensa")}`, `<b>${Math.round(power(a.u, null, 'def', a.f, sea) * vm)}</b>`)}${row(_t('Moral'), `<b style="color:${mor >= 80 ? '#8fc36a' : mor >= 55 ? '#e8c06a' : '#e0715a'}">${mor}${_t(" %</b> · baja lejos de tu territorio")}`)}${row(_t('Experiencia'), `${_t("nivel <b>")}${vetLvl(a)}</b> · ${Math.floor(a.xp || 0)}${_t(" bajas causadas")}${vetNext(a) ? `${_t(" · próximo nivel a las ")}${vetNext(a)}` : ''}`)}${row(_t('Máquinas de asedio'), `${a.eng || 0}${_t(" de ")}${ENG_MAX}`)}${row(_t('Mantenimiento'), `${upk.toFixed(1)}${_t(" de grano por día")}`)}${_t("</table></section>\n      <section><h3>Situación</h3><table>")}${row(_t('Dónde está'), esc(loc))}${row(_t('Destino'), dest ? esc(dest) + (a.at === null || (a.path || []).length ? `${_t(" · llega en ")}${fmtH(etaOf(a))}` : '') : _t('quieto'))}${a.ord && a.ord.length ? row(_t('Luego'), a.ord.map(i => esc(P(i).name)).join(' → ')) : ''}${a.meet ? row(_t('Estado'), _t('<b class="warn">peleando en el camino</b>')) : ''}${a.atWall != null && a.at === null ? row(_t('Estado'), `${_t("<b class=\"warn\">derribando la muralla de ")}${esc(P(a.atWall).name)}</b> · ${Math.round(wallHp(P(a.atWall)))}/${Math.round(wallMax(P(a.atWall)))}`) : ''}${_t("</table>\n        <h3>Batallas de su general</h3>")}${bats.length ? `<ul class="sg-b">${bats.map(b => `<li class="${b.win === a.f ? 'win' : 'loss'}">${esc(b.name)} · ${dayS(b.t)} · ${b.win === a.f ? _t('victoria') : _t('derrota')}${b.story ? `<p class="sg-st">${esc(b.story)}</p>` : ''}</li>`).join('')}</ul>` : _t('<p class="hint">Todavía no peleó una batalla grande.</p>')}${_t("</section>\n    </div>\n    <div class=\"btns\"><button class=\"gbtn\" data-x>Cerrar</button>")}${a.f === me ? _t('<button class="gbtn gold" id="adGo">Centrar en el mapa</button>') : ''}</div></div>`;
+  if (a.gl && a.gen) {
+    const bio=document.createElement('p');
+    bio.className='hint'; bio.textContent=vidaGeneral(a.f,a.gen);
+    el.querySelector('.pd-h').after(bio);
+  }
   el.hidden = false;
   const g = el.querySelector('#adGo'); if (g) g.addEventListener('click', () => { el.hidden = true; selArmy = a.id; const [x, y] = dpos(a); centerOn(x, y); renderPanel(); });
 }
@@ -10989,7 +11057,7 @@ function avisoIncursion() {
   if (el.textContent !== txt) el.textContent = txt;
 }
 function riesgo(a,p) {
-  if (!p || p.sea || p.owner===a.f || !known(p.id) || !canAttack(a.f,p)) return '';
+  if (!p || p.sea || p.owner===a.f || !known(p.id) || !canSee(p.id) || !canAttack(a.f,p)) return '';
   const enemigos = armiesAt(p.id).filter(b=>b.f===p.owner && seeArmy(b));
   const u = sumU(enemigos), base = power(a.u,null,'atk',a.f);
   const ataque = power(a.u,u,'atk',a.f) * (0.4 + 0.6*(a.mor ?? 1));
@@ -11042,8 +11110,8 @@ const tutCap = () => owned(state.player).find(p => p.capital) || owned(state.pla
 // orden (Emiliano 2026-12-20, que los jugadores vuelvan): primero la conquista con el ejército que ya tienes, para que haya acción en los primeros minutos
 const TUT = [
   { k: 'conq', t: () => state.tut.target >= 0 ? `${_t("Conquista ")}${P(state.tut.target).name}` : _t('Conquista una aldea'), s: () => { const n = state.tut.target >= 0 ? P(state.tut.target).name : ''; return { va: `${_t('En camino a ')}${n}…`, pelea: `${_t('Conquistando ')}${n}…` }[tutConq()] || `${_t('Toca ')}${n}${_t(' en el mapa')}`; },
-    h: () => { const c = tutConq(); return c === 'pelea' ? _t('Tu ejército ya está en la aldea. Cuando venza a la guarnición y termine el asedio, será tuya.') : c === 'va' ? (spTurns() ? _t('Tu ejército va en camino. Pulsa «Terminar turno» para que pase el tiempo.') : _t('Tu ejército va en camino. El reloj corre más rápido hasta que la conquistes.')) : _t('Toca la aldea que brilla en el mapa: tu ejército marchará hacia ella.'); }, rw: { oro: 100, madera: 60, piedra: 40 } },
-  { k: 'rec', t: () => _t('Recluta tus primeras tropas'), h: () => _t('En el panel de tu capital elige una tropa en la fila Tropas (en el celular, pestaña Reclutar). Las tropas tardan unas horas en salir.'), rw: { oro: 60, madera: 40 } },
+    h: () => { const c = tutConq(); return c === 'pelea' ? _t('Tu ejército ya está en la aldea. Cuando venza a la guarnición y termine el asedio, será tuya.') : c === 'va' ? (spTurns() ? _t('Tu ejército va en camino. Pulsa «Terminar turno» para que pase el tiempo.') : _t('Tu ejército va en camino. El reloj corre más rápido hasta que la conquistes.')) : (isEsc() ? _t('Toca la aldea iluminada para ganar territorio. Al final del día 10 gana quien tenga más prestigio.') : _t('Toca la aldea que brilla en el mapa: tu ejército marchará hacia ella.')); }, rw: { oro: 100, madera: 60, piedra: 40 } },
+  { k: 'rec', t: () => _t('Recluta tus primeras tropas'), h: () => _t('En tu capital, abre Tropas o Reclutar. Si esperas caballería, elige lanceros. Revisa el tiempo antes de confirmar.'), rw: { oro: 60, madera: 40 } },
   { k: 'split', t: () => _t('Divide tu ejército'), h: () => _t('Selecciona el ejército de tu capital y pulsa Dividir: una mitad defiende y la otra puede salir a conquistar.'), rw: { grano: 40, hierro: 40 } },
   { k: 'build', t: () => (tutCap() || {}).b?.mercado ? _t('Mejora tu mercado') : _t('Construye un mercado'), h: () => _t('En tu capital elige Mercado en la fila Obras: +3 de oro cada 6 h por nivel. Los mercados solo van en ciudades.'), rw: { oro: 150, madera: 100 } },
   { k: 'tech', t: () => _t('Empieza una investigación'), h: () => { const a = techAdvice(state.player); return `${_t("Abre Investigación (la probeta, a la derecha).")}${a ? `${_t(" El erudito recomienda <b>")}${esc(TECH[a.k].n)}</b>: ${esc(a.why)}.` : ''}`; }, rw: { grano: 60, hierro: 60 } },
@@ -12317,7 +12385,7 @@ function sagaCast(f, c) {
   let h = row(cap1(T), `${esc(R.name)}${R.apodo ? ` «${esc(R.apodo)}»` : ''}${_t(" · desde el ")}${dayS(R.since)}`);
   if (c.heir) h += row(c.heir.w ? _t('Heredera') : _t('Heredero'), `${esc(c.heir.name)}, ${esc(c.heir.rel)}${c.heir.spouse ? `${_t(" · casad")}${_sx(c.heir.w)}${_t(" con ")}${esc(c.heir.spouse.name)}` : ''}`);
   if (gl.length) h += row(_t('Generales'), gl.map(n => `${esc(n)}${c.gens[n].epi ? ` «${esc(c.gens[n].epi)}»` : ''} <i>${c.gens[n].w}–${c.gens[n].l}</i>`).join(' · '));
-  if (dead.length) h += row(_t('Caídos'), dead.map(n => `† ${esc(n)}`).join(' · '));
+  if (dead.length) h += row(_t('Caídos'), dead.map(n => `<details><summary>† ${esc(n)}</summary>${esc(vidaGeneral(f,n))}</details>`).join(' · '));
   if (war.length) h += row(_t('En guerra con'), war.map(o => esc(fRuler(o))).join(' · '));
   if (rv.length) h += row(_t('Rivales'), rv.map(n => `${c.riv[n].fell ? '† ' : ''}${esc(n)} (${esc(foeS(c.riv[n].f))}${_t(") <i>nos venció ")}${c.riv[n].w} ${c.riv[n].w === 1 ? _t('vez') : _t('veces')}</i>`).join(' · '));
   const gg = Object.keys(c.grudge || {}).filter(o => c.grudge[o].length && state.factions[o] && state.factions[o].alive);
@@ -12741,7 +12809,7 @@ function showStart() {
     <nav class="mmsys">${MM_SYS.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mini" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}<span class="mmadm" hidden><button class="mmbtn mini" id="admBtn" title="${_t('Herramientas de administración')}"><svg><use href="#i-lock"/></svg><b>Admin</b></button><span class="mmadmlist" hidden>${items.filter(it => MM_ADMIN.includes(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</span></span>${langPicker('mmlang')}</nav>
     <p class="mmesc">${_t('¿Se ve muy chico? Tu navegador está en modo «Sitio de escritorio». Desactívalo en su menú para jugar más cómodo.')}</p>
     <p class="mmfoot">${_t('Flechas para moverte · Enter para elegir')}</p></div>
-  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? ' · PREPROD M39' : ''}</small>`;
+  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? ' · PREPROD M40' : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
   // ciudad viva de fondo (Emiliano 2026-12-28): un pueblo distinto en cada visita. Si no se puede cargar, vuelve el fondo del caballero
   const vivo = ov.querySelector('#mmVivo'); if (vivo) window.CIUDAD_VIVA.poner(vivo, { alFallar: () => { window.CIUDAD_VIVA = null; if (vivo.isConnected && document.getElementById('mainMenu')) showStart(); } });
@@ -13247,7 +13315,7 @@ const SHOP = [
   { id: 'avatar:ciervo', kind: 'avatar', n: _t('Ciervo'), cost: 60 },
   { id: 'avatar:kraken', kind: 'avatar', n: _t('Kraken'), cost: 60 },
   { id: 'avatar:golem', kind: 'avatar', n: _t('Gólem de ceniza'), cost: 60 },
-  { id: 'ejercito:gala', kind: 'ejercito', n: _t('Ejército de gala'), d: _t('Tus lanceros, arqueros y caballería en el mapa'), cost: 120 },
+  { id: 'ejercito:gala', kind: 'ejercito', n: _t('Estandarte real'), d: _t('Asta dorada y remate real para tus estandartes.'), cost: 120 },
   { id: 'estandarte:leon', kind: 'estandarte', n: _t('Estandarte del león'), d: _t('En tu capital, con el color de tu reino'), cost: 80 },
   { id: 'estandarte:torre', kind: 'estandarte', n: _t('Estandarte de la torre'), d: _t('En tu capital, con el color de tu reino'), cost: 80 },
   { id: 'estandarte:espadas', kind: 'estandarte', n: _t('Estandarte de guerra'), d: _t('En tu capital, con el color de tu reino'), cost: 80 },
@@ -13262,7 +13330,7 @@ const SHOP = [
   { id: 'marco:hielo', kind: 'marco', n: _t('Marco de hielo'), cost: 150 },
   { id: 'marco:raices', kind: 'marco', n: _t('Marco de raíces'), cost: 150 },
   { id: 'marco:coral', kind: 'marco', n: _t('Marco de coral'), cost: 150 },
-  ...GALAS.map(f => ({ id: 'gala:' + f, kind: 'gala', n: `${_t('Gala')}: ${(F_BASE[f] || PUEBLOS[f]).name}`, d: _t('Lanceros, arqueros, caballería y los 5 barcos, cuando juegas con esta facción'), cost: 200 })),
+  ...GALAS.map(f => ({ id: 'gala:' + f, kind: 'gala', n: `${_t('Estandarte de gala')}: ${(F_BASE[f] || PUEBLOS[f]).name}`, d: _t('Lanceros, arqueros, caballería y los 5 barcos, cuando juegas con esta facción'), cost: 200 })),
   { id: 'titulo:murallas', kind: 'titulo', n: _t('Rompemurallas'), cost: 40 },
   { id: 'titulo:hierro', kind: 'titulo', n: _t('Mano de Hierro'), cost: 40 },
   { id: 'titulo:pacto', kind: 'titulo', n: _t('Voz del Pacto'), cost: 40 },
@@ -14335,7 +14403,7 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
-<script src="mundo.js?v36" async></script>
-<script src="ejercitos.js?v15" async></script>
+<script src="mundo.js?v37" async></script>
+<script src="ejercitos.js?v16" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>
