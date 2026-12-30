@@ -219,9 +219,14 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
   // ---------- plano de la ciudad ----------
   function distancia(m, w, h, d) { // distancia de cada celda a la más cercana con m = 1 (Felzenszwalb)
     let hay = 0; for (let i = 0; i < m.length; i++) hay += m[i]; if (!hay || hay === m.length) return new Float32Array(w * h).fill(hay ? 0 : 400); // todo vacío o todo lleno: no hay nada que medir
-    const f = new Float32Array(w * h), N = Math.max(w, h), v = new Int32Array(N), z = new Float32Array(N + 1), g = new Float32Array(N), INF = 1e9; for (let i = 0; i < f.length; i++) f[i] = m[i] ? 0 : INF;
+    const f = new Float32Array(w * h), N = Math.max(w, h), v = new Int32Array(N), z = new Float32Array(N + 1), g = new Float32Array(N), INF = 1e9;
+    // La máscara es binaria. Dos barridos dan la distancia vertical exacta
+    // sin calcular intersecciones de parábolas en cada columna.
+    for (let i = 0; i < f.length; i++) f[i] = m[i] ? 0 : i < w ? INF : f[i-w] + 1;
+    for (let i = f.length - w - 1; i >= 0; i--) f[i] = Math.min(f[i], f[i+w] + 1);
+    for (let i = 0; i < f.length; i++) f[i] = Math.min(INF, f[i] * f[i]);
     const paso = (o, s, n) => { let k = 0; for (let q = 0; q < n; q++) g[q] = f[o + q * s]; v[0] = 0; z[0] = -INF; z[1] = INF; for (let q = 1; q < n; q++) { let s1; do { const r = v[k]; s1 = (g[q] + q * q - g[r] - r * r) / (2 * q - 2 * r); } while (s1 <= z[k] && --k > -1); k++; v[k] = q; z[k] = s1; z[k + 1] = INF; } k = 0; for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; const r = v[k]; f[o + q * s] = (q - r) * (q - r) + g[r]; } };
-    for (let x = 0; x < w; x++) paso(x, w, h); for (let y = 0; y < h; y++) paso(y * w, 1, w); for (let i = 0; i < f.length; i++) f[i] = Math.min(400, Math.sqrt(f[i]) * d); return f;
+    for (let y = 0; y < h; y++) paso(y * w, 1, w); for (let i = 0; i < f.length; i++) f[i] = Math.min(400, Math.sqrt(f[i]) * d); return f;
   }
   // El mismo algoritmo corre en un único trabajador y en el respaldo sin Worker.
   function campoDistancia(m, w, h, d, firmado) {
@@ -746,5 +751,5 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
     const K = s.K, a = x * K, yy = -y * K; let best = null, bb = 1e9; for (const it of s.items) for (let z = it.z; z >= 0; z -= 0.7) { const [u, v] = aM(a, (yy - z * CE) / SE); if (Math.abs(u - it.x) <= it.hx && Math.abs(v - it.y) <= it.hy) { const b = (it.y - it.x) * H2; if (b < bb) { bb = b; best = it; } break; } } return best;
   }
   function soltar(s) { if (!s || !gl) return; for (const t of [s.M1, s.M2, s.M3, s.Sm]) gl.deleteTexture(t); if (s.ib) gl.deleteBuffer(s.ib); for (const v of [s.vf, s.vm, s.vc, s.vq, s.vr]) if (v) { gl.deleteBuffer(v.b); gl.deleteVertexArray(v.v); } const i = QS.findIndex(q => q.s === s); if (i >= 0) { QS[i].s = null; QS[i].k = ''; QS[i].T = -9; } }
-  const api = { get listo() { return !!gl; }, REINOS, adelanta, hojaTropa, CON_TROPA, rumbo, bioma, podar, caidas: 0, armar, hereda, dibujar, paso, tocar, soltar, motor, get cv() { return cv; }, get zona() { return zona; }, prueba: 0, SE, CE, perdido: false }; return api;
+  const api = { get listo() { return !!gl; }, REINOS, adelanta, prepararArte: arte, hojaTropa, CON_TROPA, rumbo, bioma, podar, caidas: 0, armar, hereda, dibujar, paso, tocar, soltar, motor, get cv() { return cv; }, get zona() { return zona; }, prueba: 0, SE, CE, perdido: false }; return api;
 })();

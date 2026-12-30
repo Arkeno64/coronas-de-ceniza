@@ -1,7 +1,7 @@
 // Cámara reproducible. Mide intervalos del juego, no la frecuencia nominal del monitor.
 module.exports = async function medir(p, pantalla) {
   const inicio = await p.evaluate(() => ({ espera: Math.round(performance.now()-genAt), zoom: cam.z, fotos: MUNDO.conFotos(), dpr:DPR,light:LIGHT, piezas:MEDIR.length, trabajo:MEDIR.reduce((a,b)=>a+b[2]+b[3],0) }));
-  console.log(pantalla, JSON.stringify(inicio));
+  console.log(pantalla, JSON.stringify(inicio), JSON.stringify(await p.evaluate(()=>({capitalMs:MEDIR.filter(q=>q[0]===owned(state.player).find(p=>p.capital)?.id).reduce((t,q)=>t+q[2]+q[3],0), terrenoMs:MEDIR.filter(q=>typeof q[0]==="string").reduce((t,q)=>t+q[2]+q[3],0)}))));
   for (const modo of ['pan','pan2','zoom','lejos','ciudad','detalle','regreso']) {
     if (modo==='pan2') await p.evaluate(()=>{state.speed=1});
     if (modo==='detalle') await p.waitForFunction(()=>MUNDO.visto.some(s=>!s.campo && s.p.capital && MUNDO.vive(s.p)===1),null,{timeout:45000});
