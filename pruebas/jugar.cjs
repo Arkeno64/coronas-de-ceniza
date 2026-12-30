@@ -111,6 +111,14 @@ async function jugar(nav, nombre, url) {
       if (nombre === 'celular') await p.touchscreen.tap(caja.x + q.x, caja.y + q.y); else await p.mouse.click(caja.x + q.x, caja.y + q.y);
       await p.waitForFunction(() => selProv >= 0 || selArmy >= 0, null, { timeout: 5000 }).catch(() => { throw new Error('el toque en el mapa no seleccionó nada'); });
     },
+    'alternar mapas sin mezclar vistas': async () => {
+      const original = await p.evaluate(() => VIEW.style);
+      for (const estilo of ['valor', 'politico', original]) {
+        await p.evaluate(estilo => { VIEW.style = estilo; BASE.dirty = true; needFrame = true; }, estilo);
+        await p.waitForFunction(estilo => BASE.estilo === estilo && BASE.seen && !BASE.transicion, estilo);
+        await foto('vista-' + estilo);
+      }
+    },
     'tocar una flota ajena': async () => {
       // una flota enemiga en el mar; después del toque, arrastrar con un dedo tiene que mover el mapa
       await p.evaluate(() => {
