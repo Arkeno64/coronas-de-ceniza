@@ -519,8 +519,16 @@ window.MUNDO = (() => {
     for (const [f, L] of sal) for (const q of L) TODOS.push([f, q, s.sitio.x + q[3] / K, s.sitio.y - q[4] * CY / K, s]); if (sal.size) needFrame = true;
   }
   const aMapa = (r, a, b, x) => [x + wdx(r.sx + a / r.K - x), r.sy - b * CY / r.K];
+  // Misma proyección vertical que pintarTropa. Solo presentación y selección:
+  // las órdenes, rutas y distancias de combate permanecen en el suelo.
+  const cosElevacion = Math.cos(38.3 * Math.PI / 180);
+  function enPantalla(s, r, a, b, x) {
+    const p = aMapa(r, a, b, x);
+    if (s.RE) p[1] -= s.alto(a, b) * cosElevacion / r.K;
+    return p;
+  }
   // lo que ejercitos.js necesita para poner el estandarte y las placas: cuánto se ve en real, dónde está su centro y cada tropa
-  function tropa(a) { const r = R.get(a.id); if (!r || r.vez !== T || !r.vis) return null; const s = visto.find(q => q.pid === r.s); if (!s) return null; const f = fuerza(s); if (f <= 0) return null; const [x] = dpos(a); return { f, marcha: r.marcha, c: aMapa(r, r.ca, r.cb, x), bl: r.marcha ? [] : r.bl.map(b => { const e = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const u = i * (b.w / 2 + 1.6), v = j * (b.l / 2 + 1.6); return aMapa(r, b.a + b.fb * u + b.fa * v, b.b - b.fa * u + b.fb * v, x); }); return { t: b.t, n: b.n, fl: b.fl || 0, est: b.est || '', e, c: aMapa(r, b.a, b.b, x) }; }) }; }
+  function tropa(a) { const r = R.get(a.id); if (!r || r.vez !== T || !r.vis) return null; const s = visto.find(q => q.pid === r.s); if (!s) return null; const f = fuerza(s); if (f <= 0) return null; const [x] = dpos(a); return { f, marcha: r.marcha, c: enPantalla(s, r, r.ca, r.cb, x), bl: r.marcha ? [] : r.bl.map(b => { const e = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const u = i * (b.w / 2 + 1.6), v = j * (b.l / 2 + 1.6); return enPantalla(s, r, b.a + b.fb * u + b.fa * v, b.b - b.fa * u + b.fb * v, x); }); return { t: b.t, n: b.n, fl: b.fl || 0, est: b.est || '', e, c: enPantalla(s, r, b.a, b.b, x) }; }) }; }
   function toca(sx, sy) { // qué ejército hay bajo el dedo, tocando cualquiera de sus tropas
     if (!visto.length) return null; const m = innerWidth < 700 ? 14 : 8; for (const a of visArmies()) { const q = tropa(a); if (!q || q.f < 0.6) continue; for (const b of q.bl) { const X = b.e.map(e => camRel(e[0]) * cam.z), Y = b.e.map(e => (e[1] - cam.y) * cam.z); if (sx > Math.min(...X) - m && sx < Math.max(...X) + m && sy > Math.min(...Y) - m - 6 && sy < Math.max(...Y) + m) return a; } } return null;
   }
@@ -549,12 +557,12 @@ window.MUNDO = (() => {
   function lleva(sx, sy) { if (!mano) return; if (!mano.va && Math.hypot(sx - mano.sx, sy - mano.sy) < 7) return; mano.va = true; const q = lugar(mano.a, mano.t, ...toWorld(sx, sy), 12); if (q) { mano.q = q; mano.p = toWorld(sx, sy); } needFrame = true; }
   function suelta(vale) { const m = mano; mano = null; needFrame = true; if (!m || !m.va) return false; if (vale && m.p && mio(m.a)) { manda(m.a, m.t, ...m.p); if (selArmy === m.a.id) eleg = { id: m.a.id, t: m.t }; } return true; }
   function marcas(c, a, px, now) { // el radio de movimiento, la tropa elegida y dónde va a quedar la que se arrastra
-    const m = mano && mano.va && mano.a.id === a.id ? mano : null, el = eleg && eleg.id === a.id && selArmy === a.id ? eleg : null; if (!m && !el) return; const V = tacOf(a), r = R.get(a.id), [x, y] = V ? campoT(V) : dpos(a), Rd = V ? tacR(a) : radio(a); if (!r) return;
-    const pol = b => { c.beginPath(); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([i, j], n) => { const u = i * (b.w / 2 + 1.6), v = j * (b.l / 2 + 1.6), q = aMapa(r, b.a + b.fb * u + b.fa * v, b.b - b.fa * u + b.fb * v, x); n ? c.lineTo(...q) : c.moveTo(...q); }); c.closePath(); };
+    const m = mano && mano.va && mano.a.id === a.id ? mano : null, el = eleg && eleg.id === a.id && selArmy === a.id ? eleg : null; if (!m && !el) return; const V = tacOf(a), r = R.get(a.id), [x, y] = V ? campoT(V) : dpos(a), Rd = V ? tacR(a) : radio(a); if (!r) return; const s = visto.find(q => q.pid === r.s); if (!s) return;
+    const pol = b => { c.beginPath(); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([i, j], n) => { const u = i * (b.w / 2 + 1.6), v = j * (b.l / 2 + 1.6), q = enPantalla(s, r, b.a + b.fb * u + b.fa * v, b.b - b.fa * u + b.fb * v, x); n ? c.lineTo(...q) : c.moveTo(...q); }); c.closePath(); };
     c.save(); c.beginPath(); c.ellipse(x, y, Rd, Rd * CY, 0, 0, Math.PI * 2); c.lineWidth = 5 * px; c.strokeStyle = 'rgba(20,14,8,.45)'; c.stroke(); c.lineWidth = 2.4 * px; c.strokeStyle = '#f6e3a8'; c.setLineDash([12 * px, 8 * px]); c.lineDashOffset = -now * 14 * px; c.stroke(); c.setLineDash([]);
     const v = r.bl.find(b => b.t === (m || el).t); if (v) { pol(v); c.fillStyle = 'rgba(255,236,170,.30)'; c.fill(); c.lineWidth = 3.4 * px; c.strokeStyle = '#fff3cf'; c.stroke(); }
-    if (m && m.q) { pol(m.q.b); c.fillStyle = m.q.ok ? 'rgba(110,200,90,.38)' : 'rgba(214,60,40,.38)'; c.fill(); c.lineWidth = 3 * px; c.strokeStyle = m.q.ok ? '#c9f5a8' : '#ff9a86'; c.stroke(); if (v) { c.beginPath(); c.moveTo(...aMapa(r, v.a, v.b, x)); c.lineTo(...aMapa(r, m.q.b.a, m.q.b.b, x)); c.setLineDash([7 * px, 6 * px]); c.stroke(); } }
-    if (V && v && V.q[v.t]) { const q = V.q[v.t]; let p = null; if (typeof q[0] === 'string') { for (const e of tacTodos()) { const W = tacOf(e); if (W) for (const k in W.b) if (e.id + k === q[0]) p = enMapaT(W, W.b[k]); } } else p = enMapaT(V, q[q.length - 1]); if (p) { c.beginPath(); c.moveTo(...aMapa(r, v.a, v.b, x)); c.lineTo(x + wdx(p[0] - x), p[1]); c.setLineDash([7 * px, 6 * px]); c.lineWidth = 3 * px; c.strokeStyle = '#ffd98a'; c.stroke(); } } // adónde va
+    if (m && m.q) { pol(m.q.b); c.fillStyle = m.q.ok ? 'rgba(110,200,90,.38)' : 'rgba(214,60,40,.38)'; c.fill(); c.lineWidth = 3 * px; c.strokeStyle = m.q.ok ? '#c9f5a8' : '#ff9a86'; c.stroke(); if (v) { c.beginPath(); c.moveTo(...enPantalla(s, r, v.a, v.b, x)); c.lineTo(...enPantalla(s, r, m.q.b.a, m.q.b.b, x)); c.setLineDash([7 * px, 6 * px]); c.stroke(); } }
+    if (V && v && V.q[v.t]) { const q = V.q[v.t]; let p = null; if (typeof q[0] === 'string') { for (const e of tacTodos()) { const W = tacOf(e); if (W) for (const k in W.b) if (e.id + k === q[0]) p = enMapaT(W, W.b[k]); } } else p = enMapaT(V, q[q.length - 1]); if (p) { c.beginPath(); c.moveTo(...enPantalla(s, r, v.a, v.b, x)); c.lineTo(...enPantalla(s, r, ...local(s, ...p), x)); c.setLineDash([7 * px, 6 * px]); c.lineWidth = 3 * px; c.strokeStyle = '#ffd98a'; c.stroke(); } } // adónde va
     c.restore();
   }
   let noche = 0, aNoche = 0; // 0 de día, 1 de noche
