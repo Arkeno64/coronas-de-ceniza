@@ -25,6 +25,10 @@ function servidor() {
     if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
     fs.readFile(f, (e, b) => {
       if (e) { r.writeHead(404); return r.end(); }
+      if(process.env.DETALLE && f.endsWith('/mundo.js'))b=b.toString().replace('get E() { return E; }',`get E() { return E; }, mem:()=>bytes, faltan:()=>{
+        const [x,y]=centro(),n=nivelF();
+        return cuadros.filter(p=>!p.mar && Math.abs(wdx(p.x-x))<viewW/2/cam.z+TX/2 && Math.abs(p.y-y)<viewH/2/cam.z+TY/2 && p.L.some(o=>known(o[0].id))).filter(p=>{ const f=FOTOS.get(idF(p));return !f?.no&&(!f?.cv||f.a<1||f.n<n) }).length;
+      }`);
       r.writeHead(200, { 'content-type': TIPOS[path.extname(f)] || 'application/octet-stream' }); r.end(b);
     });
   });
@@ -89,10 +93,11 @@ async function jugar(nav, nombre, url) {
       await p.selectOption('#mapType', 'pangea'); await revisar('las opciones de partida');
       // azar fijo desde acá: siempre el mismo mundo, para que un fallo se pueda repetir
       await p.evaluate(() => { let s = 20261222; Math.random = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; });
+      if (process.env.DETALLE) await p.evaluate(seed=>{freshSeed=()=>seed;},Number(process.env.DETALLE));
       await tocar('#goBtn');
       await p.waitForSelector('.capopt', { timeout: 90000 }); await mundoListo();
       await revisar('la elección de capital'); await foto('2-capital');
-      await tocar('.capopt'); await tocar('#capBtn'); await tocar('#tutNo');
+      await tocar('.capopt'); await tocar('#capBtn'); if(process.env.DETALLE) await p.evaluate(()=>window.qqStart=performance.now());await tocar('#tutNo');
       await mundoListo();
       await p.waitForSelector('#genload', { state: 'detached' });
       if (await p.evaluate(() => window.MUNDO && MUNDO.conFotos() && (MUNDO.tapado() || cam.z < 2.9))) throw new Error('la vista inicial de la capital no está lista');
@@ -534,6 +539,32 @@ async function jugar(nav, nombre, url) {
   let ok = true;
   try {
     for (paso in pasos) {
+      if (process.env.DETALLE && paso==='tocar el mapa'){
+        const inicio=await p.evaluate(()=>[NL,state.seed,Math.round(performance.now()-window.qqStart)]);
+        console.log(nombre,inicio);
+        const out=await p.evaluate(async()=>{
+          const cap=capOfF(state.player), otro=state.provs.filter(p=>p.owner==='neutral'&&!p.sea&&known(p.id)&&provAt(p.x,p.y)===p.id).sort((a,b)=>pdist(b,cap)-pdist(a,cap))[0];
+          const res=[];selProv=selArmy=-1;renderPanel();
+          for(const [p,z,vel] of [[otro,2.9,12],[cap,2.9,1],[otro,2.9,12],[otro,1.5,1],[otro,2.9,12]]){
+            state.speed=vel;cam.z=z;centerOn(p.x,p.y);needFrame=true;let t=performance.now(),lastT=lastFrame,frames=[],ok=null,clickMs=null,ready=null;
+            click(camRel(p.x)*cam.z,(p.y-cam.y)*cam.z,false);
+            while(performance.now()-t<8500){
+              await new Promise(requestAnimationFrame);if(lastFrame===lastT)continue;
+              const now=performance.now()-t; frames.push(lastFrame-lastT);lastT=lastFrame;
+              if(clickMs==null && selProv===p.id && document.querySelector('#sel .here'))clickMs=Math.round(now);
+              const faltan=MUNDO.faltan();
+              if(!faltan && BASE.seen && !BASE.left){ok??=now;if(now-ok>=150){ready=Math.round(ok);break}}else ok=null;
+            }
+            const elapsed=performance.now()-t;
+            res.push([z,vel,clickMs,ready,MUNDO.faltan(),Math.round(frames.length*1000/elapsed),Math.round(frames.sort((a,b)=>a-b)[Math.floor(.95*frames.length)]),Math.round(MUNDO.mem()/1e6)]);
+            selProv=-1;renderPanel();
+          }
+          return res;
+        });
+        console.log(nombre,JSON.stringify(out));
+        exigir(out.every(r=>r[3]!=null && r[4]===0),'no se completó el terreno visible');
+        if(errores.length)throw Error(errores.join(' '));break;
+      }
       if(process.env.BRECHA && paso==='tocar el mapa'){
         await p.evaluate(()=>{
           state.speed=0; const c=capOfF(state.player); window.pidQA=c.id; selProv=-1;selArmy=-1;renderPanel();calcPads();

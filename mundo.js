@@ -97,8 +97,24 @@ window.MUNDO = (() => {
     if (bytes > TOPEF) for (const o of [...FOTOS.values()].filter(o => o.cv && o !== f && !o.mar && o.uso < T - 1).sort((a, b) => a.uso - b.uso)) { bytes -= o.cv.width * o.cv.height * 4; dropCv(o.cv); o.cv = null; if (bytes < TOPEF * 0.85) break; }
   }
   // cada foto entra con un fundido, y las que llegan juntas entran juntas: el mapa se enfoca de a poco en lugar de armarse por cuadros
-  const FUNDE = 0.52, sueltaF = f => { if (f.ant) { bytes -= f.ant.width * f.ant.height * 4; dropCv(f.ant); f.ant = null; } }, repinta = f => tintRects.push([f.x - f.sx, f.y - f.sy, f.x + f.sx, f.y + f.sy]); let entran = [], pasoF = 0;
-  function funde() { if (!entran.length || BASE.left || T - pasoF < (CEL ? 0.09 : 0.05)) { if (entran.length) needFrame = true; return; } pasoF = T; entran = entran.filter(f => { if (FOTOS.get(f.id) !== f || !f.cv) return false; if (f.t0 === null) return true; f.a = suave(0, FUNDE, T - f.t0); if (f.a >= 1) { f.a1 = 1; sueltaF(f); } repinta(f); return f.a < 1; }); needFrame = true; }
+  const sueltaF = f => { if (f.ant) { bytes -= f.ant.width * f.ant.height * 4; dropCv(f.ant); f.ant = null; } }, repinta = f => tintRects.push([f.x - f.sx, f.y - f.sy, f.x + f.sx, f.y + f.sy]); let entran = [];
+  // Componer el lote una vez, fuera de pantalla. La mezcla se hace al
+  // presentar los dos fondos completos, sin rasterizar cada paso del fundido.
+  function presentar(visible, espera) {
+    let cambia = false;
+    entran = entran.filter(f => {
+      if (!f.cv || FOTOS.get(f.id)!==f) return false;
+      const enVista = visible(f);
+      if (enVista && f.tile && espera) return true;
+      f.a = f.a1 = 1;
+      f.t0 = 0;
+      sueltaF(f);
+      if (enVista) cambia = true;
+      repinta(f);
+      return false;
+    });
+    if (cambia) { BASE.loteMapa = true; needFrame = true; }
+  }
   const idF = p => p.mar ? 'mar' + Math.abs(Math.round(p.x * 7 + p.y * 3)) % 3 : p.id, dibuja = b => window.createImageBitmap ? createImageBitmap(b) : new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(b); });
   async function agranda(f, n) {
     if (f.abriendo) return;
@@ -115,6 +131,7 @@ window.MUNDO = (() => {
     while (moviendo && sigue() && performance.now() < reposo + 100) await new Promise(ok => setTimeout(ok, 50));
   }
   // Consultar las últimas vistas por separado: una ciudad nueva no bloquea las ya guardadas.
+  let enProceso = null;
   const leyendo = new Set(), sinVista = new Set();
   const ultima = (p, id) => [WSEED, id, !p.tile && isReef(p.id) ? 'sumergida1' : 'ultima'].join('|');
   function anticipa(L, x, y) {
@@ -125,7 +142,7 @@ window.MUNDO = (() => {
     candidatos.sort((a,b) => rango(a)-rango(b));
     for (const p of candidatos.slice(0, moviendo ? 1 : 2)) {
       const id = idF(p), k = ultima(p, id);
-      if (leyendo.has(k)) continue;
+      if (leyendo.has(k) || id === enProceso) continue;
       leyendo.add(k);
       db.lee(k).then(async blob => {
         if (WSEED !== m || !lejosOn() || FOTOS.has(id)) return;
@@ -189,8 +206,13 @@ window.MUNDO = (() => {
     if (o.convertToBlob) o.convertToBlob({type:'image/jpeg', quality:.88}).then(fin, () => fin(null));
     else o.toBlob(fin, 'image/jpeg', .88);
   }
+  function enRadio(c) {
+    const [x,y]=centro();
+    return Math.abs(wdx(c.x-x)) <= viewW/(2*cam.z)+3*TX+c.sx &&
+      Math.abs(c.y-y) <= viewH/(2*cam.z)+3*TY+c.sy;
+  }
   async function retrata(p) {
-    const t0 = performance.now(); let t1 = t0; saca = true; const m = WSEED, id = idF(p), key = claveF(p), c = caja(p), sigue = () => m === WSEED && !!state && lejosOn() && cam.z < CAMPO; sigue.foto = 1; const dk = [m, id, key, PPU, 'v2'].join('|'), ult = ultima(p, id), pone = async (blob, im) => { const v = FOTOS.get(id), f = { id, key, tile: !!p.tile, mar: p.mar, ...c, blob, cv: null, n: 0, uso: T }; if (v) { sueltaF(v); if (v.cv) f.ant = v.cv; } FOTOS.set(id, f); if (im) revela(f, im, nivelF()); else await agranda(f, nivelF()); return f; };
+    const t0 = performance.now(); let t1 = t0; saca = true; enProceso = idF(p); const m = WSEED, id = idF(p), key = claveF(p), c = caja(p), sigue = () => m === WSEED && !!state && lejosOn() && cam.z <= CAMPO && (!!inicio || p.mar || enRadio(c)); sigue.foto = 1; const dk = [m, id, key, PPU, 'v2'].join('|'), ult = ultima(p, id), pone = async (blob, im) => { const v = FOTOS.get(id), f = { id, key, tile: !!p.tile, mar: p.mar, ...c, blob, cv: null, n: 0, uso: T }; if (v) { sueltaF(v); if (v.cv) f.ant = v.cv; } FOTOS.set(id, f); if (im) revela(f, im, nivelF()); else await agranda(f, nivelF()); return f; };
     let s = null, hecha = false; try {
       const g = await db.lee(dk); if (g) { if (sigue()) await pone(g); hecha = true; db.guarda(ult, g); }
       else { const v = FOTOS.get(id); if (!sinVista.has(id) && !(v && v.cv) && !(v && v.vista)) { const o = await db.lee(ult); if (o) { if (sigue()) { const f = await pone(o); f.key = ''; f.vista = 1; } hecha = true; return; } } // la última foto de este lugar, aunque algo haya cambiado: se ve enseguida y se rehace después, sin que se note
@@ -200,7 +222,7 @@ window.MUNDO = (() => {
         if (o.width !== CIUDAD3.cv.width) o.width = CIUDAD3.cv.width;
         if (o.height !== CIUDAD3.cv.height) o.height = CIUDAD3.cv.height;
          const copia = o.getContext('2d'); copia.globalCompositeOperation = 'copy'; copia.drawImage(CIUDAD3.cv, 0, 0); const f = await pone(null, o); hecha = true; guardaFoto(o, b => { f.blob = b; if (!b && !f.cv) f.key = ""; if (!retrata.libre) retrata.libre = o; else dropCv(o); if (b) { db.guarda(dk, b); db.guarda(ult, b); } }); }
-    } catch (e) { console.error(e); mal(); } finally { if (s) { CIUDAD3.soltar(s); const van = CIUDAD3.podar(new Set([...visto.map(q => q.A), s.A])); if (van.length) for (const [i, q] of E) if (van.includes(q.A && q.A.raiz || q.A)) { CIUDAD3.soltar(q); E.delete(i); } } if (window.MEDIR) MEDIR.push([idF(p), Math.round(t0), Math.round(t1 - t0), Math.round(performance.now() - t1), s ? s.A.r : '-']); saca = false; aire = performance.now() + (hecha ? (s && CEL && !inicio ? 35 : 0) : sigue() ? 500 : 0); needFrame = true;
+    } catch (e) { console.error(e); mal(); } finally { if (s) { CIUDAD3.soltar(s); const van = CIUDAD3.podar(new Set([...visto.map(q => q.A), s.A])); if (van.length) for (const [i, q] of E) if (van.includes(q.A && q.A.raiz || q.A)) { CIUDAD3.soltar(q); E.delete(i); } } if (window.MEDIR) MEDIR.push([idF(p), Math.round(t0), Math.round(t1 - t0), Math.round(performance.now() - t1), s ? s.A.r : '-']); saca = false; enProceso = null; aire = performance.now() + (hecha ? (s && CEL && !inicio ? 12 : 0) : sigue() ? 500 : 0); needFrame = true;
       // Durante la carga no esperar al siguiente repintado del fondo para preparar otra pieza.
       if (inicio && hecha && sigue() && !document.hidden) {
         const actual = inicio;
@@ -227,7 +249,7 @@ window.MUNDO = (() => {
   function fotos() {
     if (!lejosOn()) return; if (cuadros.m !== WSEED) { for (const f of FOTOS.values()) { sueltaF(f); if (f.cv) dropCv(f.cv); } FOTOS.clear(); sinVista.clear(); bytes = 0; nuevas = []; entran = []; cuadros = []; cuadros.m = WSEED; for (let j = 0; j < H / TY; j++) for (let i = 0; i < Math.round(W / TX); i++) cuadros.push(cuadro1(i, j)); }
 
-    if (nuevas.length && !menuCovers() && performance.now() - (fotos.lote || 0) > 90) { fotos.lote = performance.now(); for (const f of nuevas) { if (f.t0 < 0) { if (inicio || f.mar) { f.a = f.a1 = 1; f.t0 = 0; sueltaF(f); } else { f.t0 = null; entran.push(f); continue; } } if (f.mar) { BASE.dirty = true; BASE.nuevoMar = true; } else repinta(f); } nuevas = []; needFrame = true; }
+    if (nuevas.length && !menuCovers() && performance.now() - (fotos.lote || 0) > 90) { fotos.lote = performance.now(); for (const f of nuevas) { if (f.t0 < 0) { if (inicio || f.mar) { f.a = f.a1 = 1; f.t0 = 0; sueltaF(f); } else { f.t0 = null; if (!entran.includes(f)) entran.push(f); continue; } } if (f.mar) { BASE.dirty = true; BASE.nuevoMar = true; } else repinta(f); } nuevas = []; needFrame = true; }
     // Las nuevas fotos quedan transparentes hasta completar la vista.
     if (!moviendo && entran.length) {
       const [cx, cy] = centro(), dx = viewW / (2 * cam.z), dy = viewH / (2 * cam.z);
@@ -237,8 +259,7 @@ window.MUNDO = (() => {
         const f = FOTOS.get(idF(p));
         return (!f?.cv || f.t0 < 0) && !f?.no && p.L.some(o => known(o[0].id));
       });
-      for (const f of entran) if (f.t0 === null && (!espera || !f.tile || !visible(f))) f.t0 = T;
-      if (entran.some(f => f.t0 !== null || !f.cv || FOTOS.get(f.id) !== f)) funde();
+      presentar(visible, espera);
     }
     if (!window.CIUDAD) { if (!fotos.q) { fotos.q = 1; cargaCiudad().then(() => { needFrame = true; }, () => { setTimeout(() => { fotos.q = 0; needFrame = true; }, 3000); }); } return; }
     if (cam.z > CAMPO || pide !== null) return;
@@ -248,7 +269,8 @@ window.MUNDO = (() => {
     const [x, y] = centro(), an = viewW / cam.z * 0.5, al = viewH / cam.z * 0.5, n = nivelF(), quiere = p => p.tile ? p.mar || p.L.some(o => known(o[0].id)) : isCity(p) && known(p.id) && !isReef(p.id);
     // Una franja adicional al detenerse. No competir con la entrada ni con los gestos.
     const margen = !inicio && !moviendo && !menuCovers() && !document.hidden &&
-      performance.now() > reposo + 600 && !navigator.connection?.saveData ? (CEL ? 0.5 : 1) : 0;
+      performance.now() > reposo + 450 && !navigator.connection?.saveData && bytes < TOPEF * .82 ?
+      Math.min(CEL ? 1 : 2, 1 + Math.floor((performance.now()-reposo-450)/1600)) : 0;
     const L = []; for (const p of cuadros) if (Math.abs(wdx(p.x - x)) < an + 90 + margen * TX && Math.abs(p.y - y) < al + 70 + margen * TY && quiere(p)) L.push(p); for (const p of state.provs) if (Math.abs(wdx(p.x - x)) < an + 60 + margen * TX && Math.abs(p.y - y) < al + 50 + margen * TY && quiere(p)) L.push(p);
     if (inicio) {
       // Preparar la hoja propia antes de que el jugador se acerque por primera vez.
@@ -274,12 +296,21 @@ window.MUNDO = (() => {
       if (listas === visibles.length && !BASE.left && !BASE.dirty) revelar();
       else { L.length = 0; L.push(...visibles); needFrame = true; }
     }
-    anticipa(L, x, y);
-    if (moviendo || saca) return;
+    if (moviendo || saca) anticipa(L, x, y);
+    if (moviendo || saca || BASE.enfoque > 0 && performance.now()-BASE.enfoque < 145) return;
     // Una vista de mayor resolución sirve al alejarse. Solo se descarta
     // por presión de memoria; acercarse otra vez no requiere decodificarla.
     const d = p => Math.hypot(wdx(p.x - x), p.y - y), falta = [];
-    L.sort((a,b)=>d(a)-d(b)); for (const p of L) { const f = FOTOS.get(idF(p)); if (f && f.cv && (f.n <= n || bytes < TOPEF * .9) && Math.abs(wdx(f.x-x)) <= an+f.sx && Math.abs(f.y-y) <= al+f.sy) f.uso = T; if (f && f.no) continue; if (!f || f.key !== claveF(p) || (!f.cv && !f.blob && !f.abriendo)) falta.push(p); if (f && f.blob && (!f.cv || f.n < n) && abre < 2 && f.key) agranda(f, n); } const central = p => { if (p.mar) return false; const c = caja(p); return Math.abs(wdx(c.x - x)) <= c.sx * 0.86 && Math.abs(c.y - y) <= c.sy * 0.86; };
+    L.sort((a,b)=>d(a)-d(b));
+    for (const p of L) {
+      const f = FOTOS.get(idF(p)); if (f && f.cv && (f.n <= n || bytes < TOPEF * .9) && Math.abs(wdx(f.x-x)) <= an+f.sx && Math.abs(f.y-y) <= al+f.sy) f.uso = T; if (f && f.no) continue;
+      const cerca = Math.abs(wdx(p.x-x)) < an+TX/2 && Math.abs(p.y-y)<al+TY/2;
+      if (!cerca && !inicio && bytes>TOPEF*.85 && !p.mar) continue;
+      const firma=claveF(p);
+      if (!f || f.key !== firma || (!f.cv && !f.blob && !f.abriendo)) falta.push(p);
+      if (f && f.blob && (!f.cv || f.n < n) && abre < 2 && f.key && f.key === firma) agranda(f, n);
+    }
+    const central = p => { if (p.mar) return false; const c = caja(p); return Math.abs(wdx(c.x - x)) <= c.sx * 0.86 && Math.abs(c.y - y) <= c.sy * 0.86; };
     if (falla) return;
     if (fotos.pre !== WSEED && falta.length) { fotos.pre = WSEED; const c = new Map(); for (const p of falta) if (!p.mar) { const q = artOwner(p.tile ? p.L[0][0] : p); c.set(q, (c.get(q) || 0) + 1); } [...c].sort((a, b) => b[1] - a[1]).slice(0, 3).forEach(q => CIUDAD.adelanta(q[0])); }
     if (!falta.length) {
@@ -290,7 +321,8 @@ window.MUNDO = (() => {
     fotos.revisa = 0;
     if (performance.now() < aire) { if (!fotos.w) fotos.w = setTimeout(() => { fotos.w = 0; needFrame = true; }, aire - performance.now() + 5); return; }
     const visible = p => Math.abs(wdx(p.x - x)) < an + TX / 2 && Math.abs(p.y - y) < al + TY / 2;
-    const ar = p => p.mar ? fotos.ar || '-' : artOwner(p.tile ? p.L[0][0] : p), hayAgua = ['mar0', 'mar1', 'mar2'].some(i => FOTOS.get(i)), v = p => (visible(p) ? 0 : 5e5) + (!p.tile && p.capital && p.owner === state.player && !FOTOS.has(p.id) ? -3e5 : 0) + (central(p) ? -2e5 : 0) + (p.mar && !hayAgua && FOTOS.size ? -1e5 : 0) + d(p) + (ar(p) && ar(p) !== fotos.ar ? 160 : 0) + ((FOTOS.get(idF(p)) || {}).cv ? 1e4 : 0), p = falta.reduce((mejor, q) => { const coste = v(q); return coste < mejor.coste ? { q, coste } : mejor; }, { coste: Infinity }).q; fotos.ar = ar(p) || fotos.ar; retrata(p); // de a un reino por vez: cambiar de arte cuesta
+    const ar = p => p.mar ? fotos.ar || '-' : artOwner(p.tile ? p.L[0][0] : p), hayAgua = ['mar0', 'mar1', 'mar2'].some(i => FOTOS.get(i)), v = p => (visible(p) ? 0 : 5e5) + (!p.tile && p.capital && p.owner === state.player && !FOTOS.has(p.id) ? -3e5 : 0) + (central(p) ? -2e5 : 0) + (p.mar && !hayAgua && FOTOS.size ? -1e5 : 0) + d(p) + (ar(p) && ar(p) !== fotos.ar ? 160 : 0) + ((FOTOS.get(idF(p)) || {}).cv ? 1e4 : 0), p = falta.reduce((mejor, q) => { const coste = v(q); return coste < mejor.coste ? { q, coste } : mejor; }, { coste: Infinity }).q; if (leyendo.has(ultima(p,idF(p)))) { needFrame=true; return; }
+    fotos.ar = ar(p) || fotos.ar; retrata(p); anticipa(L,x,y); // de a un reino por vez: cambiar de arte cuesta
   }
   // el color de cada reino, como un lavado que se junta en la frontera: con las fotos tapando el suelo pintado, así se sigue viendo de quién es cada tierra
   const TIN = { v: -1, cv: null };
@@ -302,7 +334,13 @@ window.MUNDO = (() => {
   }
   const F0 = f => F[f] && F[f].rgb;
   function lamina(c, x0, y0, x1, y1) { // la llama paintBase para cada celda del fondo, en unidades del mapa
-    if (!lejosOn() || cuadros.m !== WSEED) return; const L = [[], [], []], agua = ['mar0', 'mar1', 'mar2'].map(i => FOTOS.get(i)).find(f => f && f.cv); for (const p of cuadros) {
+    if (!lejosOn() || cuadros.m !== WSEED) return; const L = [[], [], []], agua = ['mar0', 'mar1', 'mar2'].map(i => FOTOS.get(i)).find(f => f && f.cv);
+    // Filas contiguas en orden de mapa. El eje horizontal puede cruzar la costura.
+    const columnas = Math.round(W/TX);
+    const ini = Math.max(0, Math.ceil((y0-SOBRA)/TY)-1)*columnas;
+    const fin = Math.min(cuadros.length,(Math.floor((y1+SOBRA)/TY)+1)*columnas);
+    for (let i=ini; i<fin; i++) {
+      const p=cuadros[i];
       if (p.y + TY / 2 + SOBRA < y0 || p.y - TY / 2 - SOBRA > y1 || Math.abs(wdx(p.x - (x0+x1)/2)) > (x1-x0+TX)/2 + SOBRA) continue;
       let f = FOTOS.get(idF(p)); if (p.mar && !(f && f.cv)) f = agua; // el mar es siempre el mismo: con una foto ya se cubre todo
       if (p.mar || !f?.cv || f.a < 1) {

@@ -42,3 +42,14 @@ Para comprobar que se pueden leer las imágenes de terreno después de jugar, us
 `CHROME=1 CACHE_MAPA=1 node pruebas/jugar.cjs`. Se inspeccionan hasta seis imágenes antes de recargar.
 La última prueba reúne ocho ejércitos en una capital local y comprueba pérdidas, formación y cantidades válidas
 después de 40 pasos de combate. No prueba el equilibrio de las facciones ni las partidas en línea.
+
+### Nitidez del mapa
+
+Para repetir el recorrido en Chrome con mundos de 230 y 684 provincias, ejecutar desde la raíz del proyecto.
+
+```sh
+CHROME=1 DETALLE=1072362209 node pruebas/jugar.cjs
+CHROME=1 DETALLE=3220149897 node pruebas/jugar.cjs
+```
+
+La primera línea de cada dispositivo registra provincias, semilla y milisegundos desde omitir el tutorial hasta terminar la entrada. Luego se recorre una provincia neutral lejana, la capital, la misma provincia y dos escalas. Cada fila contiene zoom, velocidad, ms hasta la selección, ms hasta completar el terreno conocido visible con 150 ms de estabilidad, piezas pendientes, fotogramas del juego por segundo, p95 del intervalo en ms y MB de imágenes del mapa. Los contadores se inyectan solo en el servidor de prueba. El recorrido centra la cámara y llama al controlador del mapa, por lo que excluye la latencia del sistema de entrada. La medición cubre el fondo regional y excluye la composición final de la GPU y los modelos de ciudad. Usar el mismo equipo y comparar varias rondas.
