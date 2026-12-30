@@ -4816,6 +4816,7 @@ function liveHours(st) {
   return Math.min(LIVE_MAX, Math.round(away * LIVE_RATE * 10) / 10);
 }
 function liveCatchUp(done) {
+  if (!NET && otraPestana(state)) return;
   const hrs = liveHours(state); if (!hrs) { done && done(); return; }
   const me = state.player, ov = document.getElementById('overlay');
   const troops = () => state.armies.filter(a => a.f === me).reduce((s, a) => s + count(a.u), 0);
@@ -5677,6 +5678,7 @@ const ONLINE = (() => {
   function joinArm(d, how) {
     if (!playing || NET || !state || state.over) return true;
     save();
+    if (desfasadas.has(state)) return false;
     try {
       if (!(localStorage.getItem(SAVE) || '').includes(`"savedAt":${state.savedAt}`)) return false;
       localStorage.setItem(JOINK, JSON.stringify({ gid: state.gid, d, how, t: Date.now() })); return true;
@@ -5927,11 +5929,11 @@ const ONLINE = (() => {
     return cur && cur.device && cur.device !== DEV && tms(cur.updated_at) > (st.cloudAt || 0) + 1000 ? cur : null;
   }
   async function saveCloud(st, force) {
-    if (!cloudable(st) || !playing || st.over || conflictGid === st.gid || isDropped(st.gid)) return;
+    if (!cloudable(st) || !playing || st.over || otraPestana(st) || conflictGid === st.gid || isDropped(st.gid)) return;
     if (cloudBusy) { if (force) cloudAgain = st; return; } // se repite al terminar el guardado en curso
     const now = Date.now(); if (!force && now - lastCloud < 30000) return; lastCloud = now; cloudBusy = true;
     try {
-      const cur = await remoteNewer(st); if (cur) { if (cur.gone) { markDropped(st.gid); return; } askConflict(st, cur); return; }
+      const cur = await remoteNewer(st); if (otraPestana(st)) return; if (cur) { if (cur.gone) { markDropped(st.gid); return; } askConflict(st, cur); return; }
       const at = new Date().toISOString();
       const row = { user_id: user.id, gid: st.gid, faction: st.player, game_time: Math.round(st.time), updated_at: at, device: DEV, device_name: devName(), sp: (st.opt && st.opt.sp) || 'real' };
       const { error } = await sb.from('saves').upsert({ ...row, data: st });
@@ -12422,8 +12424,46 @@ document.getElementById('speed').addEventListener('click', ev => { const b = ev.
 document.getElementById('menuBtn').addEventListener('click', () => showStart());
 
 const newGid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7); // id de partida para la nube
-function save() { if (NET || (state && state.abandoned)) return; if (state && !state.gid) state.gid = newGid(); if (state) state.savedAt = Date.now(); try { localStorage.setItem(SAVE, JSON.stringify(state)); } catch (e) { } if (window.ONLINE) window.ONLINE.onSave(state); }
-function load() { try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && !s.opt) s.opt = { fog: false, hidden: false }; if (s && !s.seen) s.seen = {}; if (s && !s.gid) s.gid = 'main'; if (s && s.armies) for (const a of s.armies) fixU(a.u);
+// La hora del reino puede avanzar en una pestaña vieja. Solo el último
+// guardado leído o escrito por esta instancia habilita el siguiente.
+const basesLocales = new WeakMap(), desfasadas = new WeakSet();
+function revisionLocal(s) { return s ? JSON.stringify([s.gid || 'main', s.revisionLocal || '', s.savedAt || 0]) : ''; }
+function otraPestana(st) {
+  if (!st || !basesLocales.has(st)) return false;
+  if (desfasadas.has(st)) { if (state === st && !NET) st.speed = 0; return true; }
+  try {
+    if (revisionLocal(JSON.parse(localStorage.getItem(SAVE))) === basesLocales.get(st)) return false;
+  } catch { return false; }
+  desfasadas.add(st);
+  if (playing && !NET && state === st) {
+    st.speed = 0;
+    const aviso = document.createElement('dialog');
+    aviso.className = 'card';
+    aviso.style.cssText = 'max-width:min(420px,90vw);margin:auto;color:#f5e6c8;background:#291f16';
+    const en = document.documentElement.lang.startsWith('en');
+    const texto = document.createElement('p');
+    texto.textContent = en ? 'The local save changed in another tab. This copy is paused and cannot overwrite it. Reloading discards unsaved changes here.' : 'El guardado local cambió en otra pestaña. Esta copia quedó pausada y no puede sobrescribirlo. Al recargar se perderán los cambios sin guardar de esta pestaña.';
+    const boton = document.createElement('button');
+    boton.className = 'btn'; boton.textContent = en ? 'Reload menu' : 'Recargar menú';
+    boton.onclick = () => location.reload();
+    aviso.append(texto, boton);
+    aviso.oncancel = e => e.preventDefault();
+    document.body.append(aviso); aviso.showModal();
+  }
+  return true;
+}
+function save() {
+  if (NET || !state || state.abandoned || otraPestana(state)) return;
+  if (!state.gid) state.gid = newGid();
+  state.savedAt = Date.now();
+  state.revisionLocal = newGid();
+  try {
+    localStorage.setItem(SAVE, JSON.stringify(state));
+    basesLocales.set(state, revisionLocal(state));
+  } catch (e) { }
+  if (window.ONLINE) window.ONLINE.onSave(state);
+}
+function load() { try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && typeof s === "object") basesLocales.set(s, revisionLocal(s)); if (s && !s.opt) s.opt = { fog: false, hidden: false }; if (s && !s.seen) s.seen = {}; if (s && !s.gid) s.gid = 'main'; if (s && s.armies) for (const a of s.armies) fixU(a.u);
     if (s && s.factions) for (const f in s.factions) if (s.factions[f].res && s.factions[f].res.piedra == null) s.factions[f].res.piedra = 80; return s && s.v === 5 && s.provs && s.seed ? s : null; } catch (e) { return null; } }
 // genera otro mundo (costas, lagos, terreno y rasgos nuevos) y rehace el arte del mapa
 // pantalla de carga al generar un mundo (Emiliano 2026-12-07): igual a la de inicio, con frases al azar cada 10 s
@@ -12582,7 +12622,7 @@ function showStart() {
     <nav class="mmsys">${MM_SYS.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mini" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}<span class="mmadm" hidden><button class="mmbtn mini" id="admBtn" title="${_t('Herramientas de administración')}"><svg><use href="#i-lock"/></svg><b>Admin</b></button><span class="mmadmlist" hidden>${items.filter(it => MM_ADMIN.includes(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</span></span>${langPicker('mmlang')}</nav>
     <p class="mmesc">${_t('¿Se ve muy chico? Tu navegador está en modo «Sitio de escritorio». Desactívalo en su menú para jugar más cómodo.')}</p>
     <p class="mmfoot">${_t('Flechas para moverte · Enter para elegir')}</p></div>
-  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? ' · PREPROD M36' : ''}</small>`;
+  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? ' · PREPROD M37' : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
   // ciudad viva de fondo (Emiliano 2026-12-28): un pueblo distinto en cada visita. Si no se puede cargar, vuelve el fondo del caballero
   const vivo = ov.querySelector('#mmVivo'); if (vivo) window.CIUDAD_VIVA.poner(vivo, { alFallar: () => { window.CIUDAD_VIVA = null; if (vivo.isConnected && document.getElementById('mainMenu')) showStart(); } });
@@ -12636,7 +12676,7 @@ function showStart() {
   on('mpQuitBtn', () => confirmAbandon(state, true));
   on('contBtn', () => {
     const cb = ov.querySelector('#contBtn'); if (cb && cb.dataset.cloud && window.ONLINE) { window.ONLINE.loadCloud(cb.dataset.cloud); return; }
-    const go = () => { state = saved; playing = true; selArmy = -1; tintDirty = true; lastLogLen = -1; ov.hidden = true; camHome(true); renderAll(); liveCatchUp(); if (window.MUNDO) MUNDO.entrada(); };
+    const go = () => { state = saved; playing = true; selArmy = -1; tintDirty = true; lastLogLen = -1; ov.hidden = true; camHome(true); renderAll(); if (otraPestana(state)) return; if (!liveHours(state) && !state.over) save(); liveCatchUp(); if (window.MUNDO) MUNDO.entrada(); };
     if (!worldIs(saved.seed)) rebuildWorld(saved.seed, go); else go();
   });
   // cada partida nueva arranca en un mapa nuevo (si este mapa ya se usó, se genera otro)
@@ -13472,6 +13512,7 @@ let bgLast = 0, bgRan = false, bgSave = 0;
 function bgRun() {
   const now = performance.now(), sec = bgLast ? Math.min(1800, (now - bgLast) / 1000) : 0; bgLast = now;
   if (!(sec > 0) || !playing || typeof state === 'undefined' || !state || state.over) return;
+  if (!NET && (state.speed <= 0 || otraPestana(state))) { last = now; return; }
   try {
     if (NET && NET.tick) NET.tick(sec); // la red una sola vez con todo el tiempo (una foto del mundo, no 240 seguidas)
     let left = sec;

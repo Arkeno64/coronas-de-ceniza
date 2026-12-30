@@ -354,6 +354,31 @@ async function jugar(nav, nombre, url) {
       await p.waitForTimeout(1200);
       await revisar('la batalla'); await foto('12-batalla');
     },
+    'una pestaña vieja no sobrescribe al despertar': async () => {
+      await p.evaluate(() => { state.speed = 0; state.pruebaQA = 'anterior'; save(); });
+      const segunda = await ctx.newPage();
+      try {
+        await segunda.goto(url + '/');
+        await segunda.waitForFunction(() => typeof load === 'function');
+        await segunda.evaluate(() => {
+          state = load();
+          state.pruebaQA = 'actual';
+          save();
+          if (load().pruebaQA !== 'actual') throw Error('No se guardó la segunda copia');
+        });
+        await p.evaluate(() => {
+          for (const velocidad of [0, 4]) {
+            state.speed = velocidad;
+            bgLast = performance.now() - 22000;
+            bgRun();
+            const actual = load();
+            if (actual.gid !== state.gid || actual.pruebaQA !== 'actual') throw Error('Se perdió el avance');
+          }
+          save();
+          if (load().pruebaQA !== 'actual' || state.speed || !document.querySelector('dialog[open]')) throw Error('Falta proteger la copia anterior');
+        });
+      } finally { await segunda.close(); }
+    },
   };
 
   const lineas = [];
