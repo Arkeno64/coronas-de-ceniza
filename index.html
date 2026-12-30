@@ -1918,9 +1918,36 @@ const CONF = { fuerza: 0.15, gana: 8, pierde: 3, exp: 0.5, expMax: 0.5, base: 0.
 const genX = a => a.gx ?? a.gw ?? 0, genLv = a => a.gl ? CONF.base + (1 - CONF.base) * (a.gc || 0) / 100 : 0;
 const genPts = a => a.gl ? Math.max(0, Math.min(GEN_MAX, Math.floor(genX(a) / GEN_STEP)) - (a.gsk || []).length) : 0;
 const genMul = (list, def) => { let n = 0, m = 0; for (const a of list) { const c = count(a.u); n += c; if (a.gl) m += c * (GEN_BASE + (genSk(a, def ? 'mur' : 'van') ? 0.1 : 0)); } return n ? 1 + m / n : 1; };
+// Identidad por reino y nombre, independiente del ejército, del idioma y del azar de la partida.
+function origenGeneral(f,n) {
+  const c=state.chars?.[f], G=c && (c.origenes ||= {});
+  if (G && Object.hasOwn(G,n)) return G[n];
+  let h=0;
+  for(const x of f+'/'+n) h=(31*h+x.codePointAt(0))>>>0;
+  const id=h%4;
+  if (G) G[n]=id;
+  return id;
+}
+function vidaGeneral(f,n) {
+  const historias=[
+    ['desciende de quien mandó la guardia de su pueblo en tiempos del Gran Cerrojo, hace dos siglos. Conserva una lista de los que no volvieron y quiere que nadie más quede atrás.',
+     'descends from a village guard commander of the Great Lock era, two centuries ago. A list of those who never returned inspires a vow to leave nobody behind.',
+     'descende de quem comandou a guarda da aldeia na época do Grande Ferrolho, há dois séculos. Guarda uma lista de quem não voltou e jurou não deixar ninguém para trás.'],
+    ['creció en un taller de escudos. Las historias del Gran Cerrojo le enseñaron a buscar la grieta en toda defensa, incluso la propia.',
+     'grew up in a shield workshop. Tales of the Great Lock taught this commander to look for cracks in every defense, even at home.',
+     'cresceu numa oficina de escudos. As histórias do Grande Ferrolho ensinaram a procurar falhas em toda defesa, até na própria.'],
+    ['aprendió a leer las rutas en los libros de cuentas de su familia de comerciantes. Sueña con volver a abrir los caminos que figuran en los mapas anteriores al Gran Cerrojo.',
+     'learned the trade routes from family ledgers. The dream is to reopen the routes marked on maps from before the Great Lock.',
+     'aprendeu as rotas nos livros de contas da família de comerciantes. Sonha em reabrir os caminhos que aparecem nos mapas anteriores ao Grande Ferrolho.'],
+    ['empezó haciendo guardia mientras el resto dormía. De las viejas canciones del Gran Cerrojo recuerda sobre todo los nombres de los vigías y quiere que se recuerde también a su tropa.',
+     'started on night watch. The old songs of the Great Lock name the sentries, and this commander wants the same remembrance for the troops of today.',
+     'começou na guarda da noite. Das velhas canções do Grande Ferrolho lembra sobretudo os nomes das sentinelas e quer que sua tropa também seja lembrada.']
+  ];
+  return F[f].name+' · '+n+' '+historias[origenGeneral(f,n)][({en:1,pt:2})[window.LANG]||0];
+}
 function genRise(a) { // ¿ya junta dos tipos de tropa de tierra?
   if (a.gl || a.f === 'neutral') return; let n = 0; for (const k of LANDU) if (a.u[k] >= 0.5) n++; if (n < 2) return;
-  genOf(a); const c = state.chars && state.chars[a.f], g = c && c.gens && c.gens[a.gen]; a.gl = 1; a.gw = g ? g.w : 0; a.av = genFace(a);
+  genOf(a); origenGeneral(a.f,a.gen); const c = state.chars && state.chars[a.f], g = c && c.gens && c.gens[a.gen]; a.gl = 1; a.gw = g ? g.w : 0; a.av = genFace(a);
   if (a.f === state.player && playing && state.time !== genRise.t) { genRise.t = state.time; toast(`${a.gen}${_t(' es el general de ')}${armyName(a)}`, 'good'); } // de a uno, para no tapar la pantalla
 }
 // retratos: img/gen/<reino>.webp, lámina de 3×3 (0-4 hombres, 5-8 mujeres); no se repite mientras quede uno libre en el reino
@@ -10819,6 +10846,11 @@ function showArmyDetail0(id) {
   el.innerHTML = `${_t("<div class=\"frame pdcard armysheet\" role=\"dialog\" aria-label=\"Ficha de ")}${esc(armyName(a))}">
     <button class="pdx" data-x aria-label="Cerrar">✕</button>
     <div class="pd-h">${genPic(a, 'big') || `<span class="shield big" style="background:${rgb(a.f)}">${embSvg(a.f)}</span>`}<div><h2>${esc(armyName(a))}</h2><p>${esc(F[a.f].name)}${a.gl ? `${_t(" · al mando de <b>")}${esc(a.gen)}</b> · ${a.gw || 0}${_t(" victorias")}${(a.gsk || []).map(k => ` · ${GSK[k].n}`).join('')}` : ''}${_t("</p></div></div>\n    <div class=\"pd-grid\">\n      <section><h3>Tropas</h3><table class=\"adt\"><tr><th></th><th>Cant.</th><th>Ataque</th><th>Defensa</th><th>Veloc.</th></tr>")}${ks.map(k => `<tr><td>${ico(k)} ${U[k].n}</td><td><b>${Math.ceil(a.u[k] - 0.001)}</b></td><td>${statOf(k, 'atk', a.f)}</td><td>${statOf(k, 'def', a.f)}</td><td>${U[k].spd != null ? '×' + U[k].spd : '—'}</td></tr>`).join('')}${_t("</table>\n        <p class=\"hint\">Tu reino: ")}${Math.round(troopsOf(a.f))}${_t(" de ")}${lim}${_t(" tropas")}${has(a.f, 'mando') ? '' : _t(' (100 con Estado mayor)')}${_t(" y ")}${armiesOf(a.f)}${_t(" de ")}${armyCap(a.f)}${_t(" ejércitos.</p></section>\n      <section><h3>Fuerza</h3><table>")}${row(`${ico('atk')}${_t(" Ataque")}${sea ? _t(' en el mar') : ''}`, `<b>${Math.round(power(a.u, null, 'atk', a.f, sea) * vm)}</b>`)}${row(`${ico('def')}${_t(" Defensa")}`, `<b>${Math.round(power(a.u, null, 'def', a.f, sea) * vm)}</b>`)}${row(_t('Moral'), `<b style="color:${mor >= 80 ? '#8fc36a' : mor >= 55 ? '#e8c06a' : '#e0715a'}">${mor}${_t(" %</b> · baja lejos de tu territorio")}`)}${row(_t('Experiencia'), `${_t("nivel <b>")}${vetLvl(a)}</b> · ${Math.floor(a.xp || 0)}${_t(" bajas causadas")}${vetNext(a) ? `${_t(" · próximo nivel a las ")}${vetNext(a)}` : ''}`)}${row(_t('Máquinas de asedio'), `${a.eng || 0}${_t(" de ")}${ENG_MAX}`)}${row(_t('Mantenimiento'), `${upk.toFixed(1)}${_t(" de grano por día")}`)}${_t("</table></section>\n      <section><h3>Situación</h3><table>")}${row(_t('Dónde está'), esc(loc))}${row(_t('Destino'), dest ? esc(dest) + (a.at === null || (a.path || []).length ? `${_t(" · llega en ")}${fmtH(etaOf(a))}` : '') : _t('quieto'))}${a.ord && a.ord.length ? row(_t('Luego'), a.ord.map(i => esc(P(i).name)).join(' → ')) : ''}${a.meet ? row(_t('Estado'), _t('<b class="warn">peleando en el camino</b>')) : ''}${a.atWall != null && a.at === null ? row(_t('Estado'), `${_t("<b class=\"warn\">derribando la muralla de ")}${esc(P(a.atWall).name)}</b> · ${Math.round(wallHp(P(a.atWall)))}/${Math.round(wallMax(P(a.atWall)))}`) : ''}${_t("</table>\n        <h3>Batallas de su general</h3>")}${bats.length ? `<ul class="sg-b">${bats.map(b => `<li class="${b.win === a.f ? 'win' : 'loss'}">${esc(b.name)} · ${dayS(b.t)} · ${b.win === a.f ? _t('victoria') : _t('derrota')}${b.story ? `<p class="sg-st">${esc(b.story)}</p>` : ''}</li>`).join('')}</ul>` : _t('<p class="hint">Todavía no peleó una batalla grande.</p>')}${_t("</section>\n    </div>\n    <div class=\"btns\"><button class=\"gbtn\" data-x>Cerrar</button>")}${a.f === me ? _t('<button class="gbtn gold" id="adGo">Centrar en el mapa</button>') : ''}</div></div>`;
+  if (a.gl && a.gen) {
+    const bio=document.createElement('p');
+    bio.className='hint'; bio.textContent=vidaGeneral(a.f,a.gen);
+    el.querySelector('.pd-h').after(bio);
+  }
   el.hidden = false;
   const g = el.querySelector('#adGo'); if (g) g.addEventListener('click', () => { el.hidden = true; selArmy = a.id; const [x, y] = dpos(a); centerOn(x, y); renderPanel(); });
 }
@@ -12353,7 +12385,7 @@ function sagaCast(f, c) {
   let h = row(cap1(T), `${esc(R.name)}${R.apodo ? ` «${esc(R.apodo)}»` : ''}${_t(" · desde el ")}${dayS(R.since)}`);
   if (c.heir) h += row(c.heir.w ? _t('Heredera') : _t('Heredero'), `${esc(c.heir.name)}, ${esc(c.heir.rel)}${c.heir.spouse ? `${_t(" · casad")}${_sx(c.heir.w)}${_t(" con ")}${esc(c.heir.spouse.name)}` : ''}`);
   if (gl.length) h += row(_t('Generales'), gl.map(n => `${esc(n)}${c.gens[n].epi ? ` «${esc(c.gens[n].epi)}»` : ''} <i>${c.gens[n].w}–${c.gens[n].l}</i>`).join(' · '));
-  if (dead.length) h += row(_t('Caídos'), dead.map(n => `† ${esc(n)}`).join(' · '));
+  if (dead.length) h += row(_t('Caídos'), dead.map(n => `<details><summary>† ${esc(n)}</summary>${esc(vidaGeneral(f,n))}</details>`).join(' · '));
   if (war.length) h += row(_t('En guerra con'), war.map(o => esc(fRuler(o))).join(' · '));
   if (rv.length) h += row(_t('Rivales'), rv.map(n => `${c.riv[n].fell ? '† ' : ''}${esc(n)} (${esc(foeS(c.riv[n].f))}${_t(") <i>nos venció ")}${c.riv[n].w} ${c.riv[n].w === 1 ? _t('vez') : _t('veces')}</i>`).join(' · '));
   const gg = Object.keys(c.grudge || {}).filter(o => c.grudge[o].length && state.factions[o] && state.factions[o].alive);
