@@ -35,7 +35,7 @@
 (function(){if(/iPhone|iPad|iPod/.test(navigator.userAgent)){var m=document.querySelector('meta[name=viewport]');m.content+=',maximum-scale=1'} /* iOS: no amplía solo al tocar un campo de texto; el gesto de pellizcar sigue andando */
 var v=window.visualViewport;if(!v)return;var r=document.documentElement;
 function f(){var z=v.scale>1.005&&v.scale<1.6,p=function(k,n){r.style.setProperty(k,(z?Math.max(0,Math.round(n)):0)+'px')};p('--vvl',v.offsetLeft);p('--vvr',r.clientWidth-v.offsetLeft-v.width);p('--vvb',r.clientHeight-v.offsetTop-v.height)}
-v.addEventListener('resize',f);v.addEventListener('scroll',f);f()})();</script><script>var VALD_VER="v279";</script><script>/* preprod (pre.valdmora.com): sin métricas, ranking ni compras reales */var VALD_PRE=location.hostname==="pre.valdmora.com";/* app de Android (Capacitor, packaging/mobile): sin compras, login por el navegador del sistema, enlaces a valdmora.com */var VALD_APP=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());if(VALD_APP){document.documentElement.classList.add('vapp');document.write('<style>.vapp a[href="/pricing"],.vapp .ysep:has(+ a[href="/pricing"]){display:none!important}</style>');}if(VALD_APP)document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(!h||h[0]==='#'||/^(javascript|mailto|tel):/i.test(h))return;var u=/^https?:/i.test(h)?h:h[0]==='/'?'https://valdmora.com'+h:null;if(!u||/^https?:\/\/localhost/i.test(u))return;e.preventDefault();Capacitor.Plugins.Browser.open({url:u});},true);</script><script>document.write('<script src="i18n.js?v38-' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=2"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
+v.addEventListener('resize',f);v.addEventListener('scroll',f);f()})();</script><script>var VALD_VER="v279";</script><script>/* preprod (pre.valdmora.com): sin métricas, ranking ni compras reales */var VALD_PRE=location.hostname==="pre.valdmora.com";/* app de Android (Capacitor, packaging/mobile): sin compras, login por el navegador del sistema, enlaces a valdmora.com */var VALD_APP=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());if(VALD_APP){document.documentElement.classList.add('vapp');document.write('<style>.vapp a[href="/pricing"],.vapp .ysep:has(+ a[href="/pricing"]){display:none!important}</style>');}if(VALD_APP)document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(!h||h[0]==='#'||/^(javascript|mailto|tel):/i.test(h))return;var u=/^https?:/i.test(h)?h:h[0]==='/'?'https://valdmora.com'+h:null;if(!u||/^https?:\/\/localhost/i.test(u))return;e.preventDefault();Capacitor.Plugins.Browser.open({url:u});},true);</script><script>document.write('<script src="i18n.js?v39-' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=2"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
 window.PWA = (() => {
   let prompt = null;
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -2558,8 +2558,11 @@ function startResearch(f, k) {
   pay(fs.res, techCost(f, k)); const t = techTime(f, k); fs[!fs.study ? 'study' : !fs.study2 ? 'study2' : 'study3'] = { k, left: t, total: t }; return true;
 }
 // Consejo del erudito: qué investigar ahora según la situación del reino
+function aTiempo(f, k) {
+  return !isEsc() || state.time + techTime(f,k) / (hasWonder(f,'biblio') ? 1.35 : 1) < ESC_DAY*24;
+}
 function techAdvice(f) {
-  const fs = state.factions[f], mine = owned(f), inc = income(f), opts = Object.keys(TECH).filter(k => techState(f, k) === 'libre' && !busyCat(fs, k));
+  const fs = state.factions[f], mine = owned(f), inc = income(f), opts = Object.keys(TECH).filter(k => techState(f, k) === 'libre' && !busyCat(fs, k) && (f !== state.player || NET || (aTiempo(f,k) && afford(fs.res, techCost(f,k)))));
   if (!opts.length) return null;
   const atWar = FIDS.some(g => g !== f && state.factions[g].alive && hostile(f, g) && borders(f, g));
   const threat = mine.reduce((m, p) => Math.max(m, threatOn(p, f)), 0);
@@ -2844,7 +2847,9 @@ function sumU(list) { const t = zero(); for (const a of list) for (const k of UT
 // el daño cae sobre los barcos en el mar y sobre las tropas en tierra
 // unidades de apoyo con 'heal' reducen las bajas del ejército (hasta el tope de su tipo)
 function healOf(a) { let red = 0; const n = count(a.u) || 1; for (const k of UT) if (U[k].heal && a.u[k] > 0.01) red = Math.max(red, Math.min(U[k].heal, U[k].heal * a.u[k] * 8 / n)); return 1 - red; }
+const bajasRecientes = new WeakMap();
 function applyDamage(list, lost, sea = false) {
+  for (const a of list) bajasRecientes.set(a, count(a.u));
   const s = sumU(list), grp = sea ? SHIPU : LANDU;
   let ks = grp.filter(k => s[k] > 0.01); if (!ks.length) ks = UT;
   const tot = ks.reduce((t, k) => t + s[k], 0); if (tot <= 0) return;
@@ -3363,7 +3368,7 @@ function neutralRaids() {
       .sort((a, b) => defenseAt(a, 'neutral') - defenseAt(b, 'neutral'))[0];
     if (!tg) continue;
     const raid = splitArmy(g, 0.6); if (!raid) continue; raid.home = p.id;
-    if (orderMove(raid, tg.id)) { n++; if (isHuman(tg.owner)) addLog(`${_t("¡Incursión! ")}${p.trait === 'bandidos' ? _t('Bandidos') : _t('Hombres libres')}${_t(" de ")}${p.name}${_t(" atacan ")}${tg.name}.`, 'bad', tg.owner); }
+    if (orderMove(raid, tg.id)) { n++; if (isHuman(tg.owner)) { addLog(`${_t("¡Incursión! ")}${p.trait === 'bandidos' ? _t('Bandidos') : _t('Hombres libres')}${_t(" de ")}${p.name}${_t(" atacan ")}${tg.name}.`, 'bad', tg.owner); state.log[state.log.length-1].incursion = true; } }
     else { for (const k of UT) g.u[k] += raid.u[k]; raid.u = zero(); }
   }
 }
@@ -3573,6 +3578,12 @@ function battleTick(key, p, fa, fb, dead, size, x, y, road, armies) {
   const B = state.btl || (state.btl = {}); let b = B[key];
   if (!b) b = B[key] = { p: p.id, t0: state.time, f: {}, dead: 0, max: 0, x, y, road, gens: {} };
   b.t1 = state.time; b.dead += dead; b.max = Math.max(b.max, size); b.x = x; b.y = y;
+  b.perdidas ||= {};
+  for (const a of armies) {
+    const antes = bajasRecientes.get(a);
+    if (antes != null) b.perdidas[a.f] = (b.perdidas[a.f] || 0) + Math.max(0, antes-count(a.u));
+    bajasRecientes.delete(a);
+  }
   for (const f of new Set(armies.map(a => a.f))) if (b.f[f]) b.f[f].n = 0;
   for (const a of armies) { const g = b.f[a.f] || (b.f[a.f] = { n: 0, start: 0 }); const c = count(a.u); g.n += c; // suma todos los ejércitos del bando, también los refuerzos
     const ar = g.ar || (g.ar = {}); if (!(a.id in ar)) { ar[a.id] = 1; g.start += c; }
@@ -3589,6 +3600,7 @@ function closeBattles(all) { // all: al terminar la partida se cierra también l
     const win = fs.slice().sort((x, y) => left(y) - left(x))[0], H = humanList(), lose = fs.filter(f => f !== win).sort((x, y) => H.includes(y) - H.includes(x) || b.f[y].start - b.f[x].start); // la crónica habla primero del jugador
     if (lose.length && b.dead >= 1) { tally(win, 'bw', 1); for (const f of lose) if (win === 'neutral' || f === 'neutral' || hostile(f, win)) tally(f, 'bl', 1); }
     if (lose.length && b.dead >= GEN_DEAD) for (const id in b.aid || {}) { const a = state.armies.find(x => x.id === +id), solo = !!(b.solo && b.solo[id]); if (!a) continue; if (b.aid[id] === win) genWin(a, solo); else if (solo && a.gl) a.gc = Math.min(100, (a.gc || 0) + CONF.pierde); }
+    if (lose.length && !all && !NET && fs.includes(state.player)) informeCombate(b,p,state.player,win);
     const fell = battleFell(b); const big = b.dead >= BIG_BATTLE; if (!big) smallFell(b, fell);
     if (!big && !(b.dead >= 5 && lose.length && fs.some(f => H.includes(f)))) continue;
     const nm = battleName(p, b.road);
@@ -10842,7 +10854,7 @@ function hover(sx, sy) {
       if (!q.sea && !passable(state.player, q)) text = `${q.name}${_t(" · en paz con ")}${F[q.owner].name}${_t(": hay que declarar la guerra")}`;
       else if (!previewPath) text = `${q.name}${_t(" · no hay camino")}${noPathWhy(mineSel, dest)}`;
       else { text = `${_t("Enviar a ")}${q.name}${_t(" · llega en ")}${fmtH(etaOf({ ...mineSel, path: previewPath, fuera: campoMode && dest < NL ? [dest, 0, 20] : undefined }))}`;
-        if (!q.sea && q.owner !== state.player) { const di = defInfo(q, state.player), ap = power(mineSel.u, null, 'atk', state.player, false) * (0.4 + 0.6 * (mineSel.mor ?? 1)); text += `${_t(" · defensa ")}${di.lvl} ×${di.mult.toFixed(2)}${di.walls ? `${_t(" · murallas ")}${di.walls}` : ''}${di.superm ? _t(' + supermuralla') : ''}${_t(" · guarnición ")}${Math.round(di.gar)}${_t(" contra tu ataque ")}${Math.round(ap)}${di.gar > ap * 1.2 ? ' ⚠' : ''}`; } }
+        if (!q.sea && q.owner !== state.player) { const di = defInfo(q, state.player); text += `${_t(" · defensa ")}${di.lvl} ×${di.mult.toFixed(2)}${di.walls ? `${_t(" · murallas ")}${di.walls}` : ''}${di.superm ? _t(' + supermuralla') : ''}${riesgo(mineSel,q)}`; } }
       plainTip(); tip.hidden = false; tip.textContent = text;
       tip.style.left = Math.min(sx + 14, viewW - tip.offsetWidth - 6) + 'px'; tip.style.top = Math.min(sy + 14, viewH - 30) + 'px';
       cv.style.cursor = 'crosshair'; return;
@@ -10921,7 +10933,7 @@ function sendTo(army, dest, chain = false, libre = null) {
   if (libre && army.at === dest) { const ok = cmd({ k: 'move', a: army.id, dest, libre: libre.map(v => Math.round(v * 10) / 10) }); toast(ok ? _t('El ejército cambia de lugar.') : _t('Ahí no se puede acampar: es agua, montaña o la ciudad.'), ok ? 'me' : 'bad'); if (ok) SND.play('march'); previewDest = -2; renderPanel(); return; }
   if (!cmd({ k: 'move', a: army.id, dest, ...(libre ? { libre: libre.map(v => Math.round(v * 10) / 10) } : {}) })) toast(`${_t("No hay camino hacia ")}${q.name}${noPathWhy(army, dest) || _t(': hay provincias en paz o defendidas en medio')}.`, 'bad');
   else if (army.at !== null && !army.path.length) toast(`${_t("El ejército ya está en ")}${q.name}.`);
-  else { tip.hidden = true; toast(`${_t("En marcha hacia ")}${q.name}${_t(" · llega en ")}${fmtH(etaOf(army))}`, 'me'); SND.play(q.sea || q.owner === state.player ? 'march' : 'attack'); selArmy = -1; selGroup = []; previewPath = null; }
+  else { tip.hidden = true; toast(`${_t("En marcha hacia ")}${q.name}${_t(" · llega en ")}${fmtH(etaOf(army))}${riesgo(army,q)}${!state.speed && !spTurns() ? ' · '+_t('En pausa') : ''}`, 'me'); SND.play(q.sea || q.owner === state.player ? 'march' : 'attack'); selArmy = -1; selGroup = []; previewPath = null; }
   previewDest = -2; renderPanel();
 }
 // clic derecho con un ejército tuyo elegido: marchar hacia ahí (2D y 3D)
@@ -10940,12 +10952,82 @@ cv.addEventListener('contextmenu', e => {
   if (dest >= 0) { if (selGroup.length) sendGroup(dest, e.shiftKey || chainMode); else sendTo(mineSel, dest, e.shiftKey || chainMode); }
 });
 let previewDest = -2, previewPath = null, previewXY = null;
-function toast(text, cls = '', snd = true, ms = 6000) {
-  const box = document.getElementById('feed'); const el = document.createElement('div');
+// Una sola alerta sobre el mapa. La crónica conserva el historial.
+const revisadas = new WeakSet();
+function incursiones() {
+  if (!playing || !state || state.over) return [];
+  const zonas = new Map();
+  for (const a of state.armies) {
+    if (a.f !== 'neutral' || a.home == null || !count(a.u)) continue;
+    const id = a.path?.length ? a.path[a.path.length-1] : a.at ?? a.to;
+    if (id == null || id === a.home || P(id)?.owner !== state.player) continue;
+    const lista = zonas.get(id) || []; lista.push(a); zonas.set(id, lista);
+  }
+  return [...zonas];
+}
+function avisoIncursion() {
+  const grupos = incursiones().filter(([,L])=>L.some(a=>!revisadas.has(a)));
+  let el = document.getElementById('ataqueActivo');
+  if (!grupos.length) { el?.remove(); return; }
+  const [id,L] = grupos[0], p = P(id);
+  if (!el) {
+    el = toast('', 'bad', false, 0, () => {
+      const g = incursiones().find(([pid])=>pid === el.prov);
+      if (!g) { el.remove(); return; }
+      g[1].forEach(a=>revisadas.add(a));
+      tab = ''; selArmy = -1; selGroup = []; selProv = g[0];
+      const prov = P(selProv);
+      cam.z = Math.min(2.95, Math.max(zMin, cam.z)); centerOn(prov.x, prov.y);
+      if (isPhone()) setSelMin(false);
+      el.remove(); renderPanel(); avisoIncursion(); needFrame = true;
+    });
+    el.id = 'ataqueActivo'; SND.play('bad');
+  }
+  el.prov = id;
+  const horas = Math.min(...L.map(a=>a.at===id ? 0 : etaOf(a)));
+  const txt = _t('¡Incursión! ') + p.name + (grupos.length>1 ? ' +' + (grupos.length-1) : '') + (horas>0 && isFinite(horas) ? ' · ' + fmtH(horas) : '') + ' · ' + _t('Ir a provincia');
+  if (el.textContent !== txt) el.textContent = txt;
+}
+function riesgo(a,p) {
+  if (!p || p.sea || p.owner===a.f || !known(p.id) || !canAttack(a.f,p)) return '';
+  const enemigos = armiesAt(p.id).filter(b=>b.f===p.owner && seeArmy(b));
+  const u = sumU(enemigos), base = power(a.u,null,'atk',a.f);
+  const ataque = power(a.u,u,'atk',a.f) * (0.4 + 0.6*(a.mor ?? 1));
+  const defensa = defInfo(p,a.f).gar;
+  return ' · ' + Math.round(ataque) + ' vs ' + Math.round(defensa) +
+    (power(a.u,u,'atk',a.f)<base*.95 ? ' · ' + _t('Composición desfavorable') :
+    defensa>ataque*1.2 ? ' · ' + _t('Riesgo alto') : '');
+}
+function informeCombate(b, p, f, win) {
+  const propio = b.f[f], rival = Object.keys(b.f).filter(x=>x!==f).sort((a,c)=>b.f[c].start-b.f[a].start)[0];
+  if (!propio || !rival) return;
+  const enemigo = b.f[rival], bien = win===f;
+  const titulo = (bien ? _t('Victoria') : _t('Derrota')) + ' · ' + p.name;
+  const bajas = b.perdidas?.[f];
+  const cifras = bajas == null ? '' : ' · ' + _t('Bajas propias') + ' ≈ ' + fN(bajas);
+  const debil = U[propio.u]?.weak === enemigo.u && U[enemigo.u];
+  const consejo = debil ? U[enemigo.u].n + ' → ' + U[propio.u].n + '. ' + _t('Cambia la composición antes de atacar.') :
+    propio.start < enemigo.start ? _t('Menos tropas en combate. Reúne refuerzos.') :
+    bien ? _t('Revisa tus tropas antes de avanzar.') : _t('Reagrupa tus tropas y revisa la defensa.');
+  addLog(titulo + cifras + '. ' + consejo, bien ? 'good' : 'bad', f);
+  state.log[state.log.length-1].parte = titulo + cifras;
+}
+function abrirParte(n) {
+  chronView='news'; tab='cronica'; renderDrawer();
+  const fila=drawerBody.querySelector('[data-noticia="'+n+'"]');
+  fila?.scrollIntoView({block:'nearest'});
+}
+function toast(text, cls = '', snd = true, ms = 6000, accion = null) {
+  const box = document.getElementById('feed'); const el = document.createElement(accion ? 'button' : 'div');
+  if (accion) {
+    el.type = 'button'; el.style.pointerEvents = 'auto'; el.style.textAlign = 'left';
+    el.onclick = ev => { ev.stopPropagation(); el.remove(); accion(); };
+  }
   el.className = 'toast ' + cls; el.textContent = text; box.appendChild(el);
   if (snd && cls === 'bad') SND.play('error');
-  while (box.children.length > 3) box.firstChild.remove();
-  setTimeout(() => el.remove(), ms);
+  while (box.children.length > 3) box.querySelector(':scope > :not(#ataqueActivo)').remove();
+  if (ms) setTimeout(() => el.remove(), ms);
+  return el;
 }
 window.addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input,textarea')) return;
@@ -11078,7 +11160,7 @@ function goalPick(old) {
     if (old && old.k === k && k !== 'tomar') continue;
     if (k === 'tomar') { const p = tutTarget(me, skip); if (p >= 0 && GEO.adj[p].some(n => n < NL && P(n).owner === me)) g = { k, p }; }
     else if (k === 'ciudad') { const p = goalCity(skip); if (p >= 0) g = { k: 'tomar', p, city: 1, cap: P(p).owner !== 'neutral' ? 1 : 0 }; }
-    else if (k === 'tech') { const fs = state.factions[me]; if (canStudy(fs) && Object.keys(TECH).some(t => techState(me, t) === 'libre' && !busyCat(fs, t) && afford(fs.res, techCost(me, t)))) g = { k }; } // solo si ya puede pagar alguna
+    else if (k === 'tech') { const fs = state.factions[me]; if (canStudy(fs) && Object.keys(TECH).some(t => techState(me, t) === 'libre' && !busyCat(fs, t) && aTiempo(me,t) && afford(fs.res, techCost(me, t)))) g = { k }; } // solo si ya puede pagar alguna
     else if (k === 'rank') { const r = ranking(), i = r.findIndex(x => x.f === me); if (i > 0 && r[i - 1].pts - r[i].pts <= 60 && r[i - 1].pts > r[i].pts) g = { k, vs: r[i - 1].f }; }
     else g = { k };
     if (g) break;
@@ -11096,6 +11178,7 @@ function goalCheck() {
   if (!isEsc() && state.time >= GOAL_DAY * 24) { const G = state.goal; if (!G) return null; if (!G.off) { G.off = 'dia'; toast(_t('Se terminaron las metas guiadas: desde ahora el camino lo eliges tú.'), 'me'); } return null; }
   if (!state.goal) { state.goal = { n: 0, r: 0 }; goalPick(); }
   let G = goalNow(); if (!G) return null;
+  if (G.k === 'tech' && !techAdvice(state.player)) { goalPick(G); return goalNow(); }
   const D = GOALS[G.k];
   if (D.ok && D.ok(G)) goalWin(); else if (D.bad && D.bad(G)) goalPick(G);
   return goalNow();
@@ -11107,6 +11190,7 @@ function goalWhere() {
   return `${isEsc() ? `${_t('Día ')}${d}${_t(' de ')}${ESC_DAY}. ` : ''}${i ? `${_t('Vas ')}${i + 1}.º, ${_t('a ')}${gap}${_t(' de prestigio de ')}${nm}.` : `${_t('Vas primero, con ')}${gap}${_t(' de prestigio sobre ')}${nm}.`}`;
 }
 function goalRender(el) {
+  if (incursiones().length) { el.hidden = true; return; }
   const G = goalCheck(); el.hidden = !G; if (!G) { el.classList.remove('bar'); return; }
   const D = GOALS[G.k], bar = isPhone() && !G.open && !G.ask, rw = D.rw(G); el.classList.toggle('bar', bar);
   const html = bar ? `<b class="tutn">${_t('Meta')}</b><button class="tuts" data-tut="open">${esc(D.s ? D.s(G) : D.t(G))}</button><button class="btn" data-tut="go">${_t('Mostrar')}</button>` : `<div class="tuth"><b>${_t('Próxima meta')}</b><span class="tutdots goaln">${G.n ? `✓ ${G.n}` : ''}</span><button class="tutmin" data-tut="min" title="${G.min ? _t('Desplegar') : _t('Plegar')}">${G.min ? '▸' : '▾'}</button><button class="tutx" data-tut="ask" title="${_t('Ocultar las metas')}">✕</button></div>
@@ -11508,8 +11592,11 @@ function renderBar() {
   const np = myProposals().length; const badge = document.getElementById('rbadge'); badge.hidden = !np; badge.textContent = np;
 }
 function renderLog() {
+  avisoIncursion();
   const LN = state.logN || state.log.length; if (LN === lastLogLen) return;
-  if (lastLogLen >= 0 && playing) for (const l of state.log.filter(l => (l.n || 0) > lastLogLen).slice(-3)) { const c = logCls(l); if (c === 'good' || c === 'bad') { toast(l.text, c, false); SND.play(/termina|lista|listos|botados/.test(l.text) && c === 'good' ? 'turn' : c); } }
+  if (lastLogLen >= 0 && playing) for (const l of state.log.filter(l => (l.n || 0) > lastLogLen).slice(-3)) { const c = logCls(l); if (c === 'good' || c === 'bad') { if (l.incursion) continue;
+    if (l.parte) toast(l.parte + ' · ' + _t('Crónica') + ' ›', c, false, 12000, () => abrirParte(l.n));
+    else toast(l.text, c, false); SND.play(/termina|lista|listos|botados/.test(l.text) && c === 'good' ? 'turn' : c); } }
   lastLogLen = LN;
   if (tab === 'cronica') renderDrawer();
 }
@@ -11535,7 +11622,7 @@ function spBar() {
   b.classList.toggle('tutpulse', !busy && !state.over && (state.turnNo || 1) <= 2 && tutConq() !== ''); // los dos primeros turnos el botón titila (con tutorial, después de dar la orden)
   b.title = busy ? _t('El turno se está resolviendo') : `${_t("Pasan ")}${state.opt.turnH || 6}${_t(" horas (1 turno) y el reloj se vuelve a pausar (Enter)")}`;
 }
-function setSpeed(s) { if (spTurns()) { toast(_t('Partida por turnos: el reloj avanza al pulsar «Terminar turno».'), 'bad'); return; } if (NET && NET.speedOk && !NET.speedOk()) { toast(NET.role === 'turns' ? _t('En las partidas por turnos el reloj avanza al cerrar cada turno.') : _t('Solo el anfitrión controla la velocidad.'), 'bad'); return; } if (NET && state.capWait && state.capWait.length) { toast(_t('Esperando a que todos elijan su capital.'), 'bad'); return; } if (s) state.lastSpeed = s; state.speed = s; renderBar(); }
+function setSpeed(s) { if (spTurns()) { toast(_t('Partida por turnos: el reloj avanza al pulsar «Terminar turno».'), 'bad'); return; } if (NET && NET.speedOk && !NET.speedOk()) { toast(NET.role === 'turns' ? _t('En las partidas por turnos el reloj avanza al cerrar cada turno.') : _t('Solo el anfitrión controla la velocidad.'), 'bad'); return; } if (NET && state.capWait && state.capWait.length) { toast(_t('Esperando a que todos elijan su capital.'), 'bad'); return; } BTL.retorno=null; if (s) state.lastSpeed = s; state.speed = s; renderBar(); }
 // vista de cerca de la ciudad: ciudad.js se baja recién la primera vez que se abre
 let CVLOAD = null;
 const EMUNDO = !/[?&]sinfusion/.test(location.search);
@@ -12248,7 +12335,7 @@ function sagaHtml() {
 }
 function genHelp() { return `<h4>${_t('Generales')}</h4><p>${_t('Un ejército con dos o más tipos de tropa tiene general: suma un 5 % de fuerza. Cada 6 batallas ganadas aprende una habilidad, hasta tres. Al unir ejércitos queda al mando el que tiene más victorias. Si el ejército es destruido, el general muere.')}</p>`; }
 function chronicleHtml() { return `<div class="chtabs"><button class="${chronView === 'saga' ? 'on' : ''}${_t("\" data-act=\"chron\" data-v=\"saga\">Saga del reino</button><button class=\"")}${chronView === 'news' ? 'on' : ''}${_t("\" data-act=\"chron\" data-v=\"news\">Noticias</button></div>")}` + (chronView === 'saga' ? sagaHtml() : newsHtml()); }
-function newsHtml() { return `<ol class="chron">${state.log.filter(l => logCls(l) !== null).slice(-120).map(l => `<li class="${logCls(l)}"><time>${clockStr(l.t).replace(_t('Día '), 'D')}</time>${esc(l.text)}</li>`).join('')}</ol>`; }
+function newsHtml() { return `<ol class="chron">${state.log.filter(l => logCls(l) !== null).slice(-120).map(l => `<li data-noticia="${l.n}" class="${logCls(l)}"><time>${clockStr(l.t).replace(_t('Día '), 'D')}</time>${esc(l.text)}</li>`).join('')}</ol>`; }
 // nivel de experiencia del ejército: barra hasta el siguiente nivel
 function vetHtml(a) {
   const lv = vetLvl(a), x = a.xp || 0, nx = vetNext(a), prev = VET_T[lv - 1];
@@ -12654,7 +12741,7 @@ function showStart() {
     <nav class="mmsys">${MM_SYS.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mini" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}<span class="mmadm" hidden><button class="mmbtn mini" id="admBtn" title="${_t('Herramientas de administración')}"><svg><use href="#i-lock"/></svg><b>Admin</b></button><span class="mmadmlist" hidden>${items.filter(it => MM_ADMIN.includes(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</span></span>${langPicker('mmlang')}</nav>
     <p class="mmesc">${_t('¿Se ve muy chico? Tu navegador está en modo «Sitio de escritorio». Desactívalo en su menú para jugar más cómodo.')}</p>
     <p class="mmfoot">${_t('Flechas para moverte · Enter para elegir')}</p></div>
-  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? ' · PREPROD M38' : ''}</small>`;
+  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? ' · PREPROD M39' : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
   // ciudad viva de fondo (Emiliano 2026-12-28): un pueblo distinto en cada visita. Si no se puede cargar, vuelve el fondo del caballero
   const vivo = ov.querySelector('#mmVivo'); if (vivo) window.CIUDAD_VIVA.poner(vivo, { alFallar: () => { window.CIUDAD_VIVA = null; if (vivo.isConnected && document.getElementById('mainMenu')) showStart(); } });
@@ -13470,9 +13557,14 @@ function frameBody(now) {
 }
 // ---------- Panel de batalla: fuerzas, cada tropa con su valor, y las órdenes ----------
 const BTL = { no: 0, key: '', vis: new Map(), el: document.getElementById('btl') };
-function btlVer(a) { const T = tacOf(a); if (!T) return; BTL.no = 0; selArmy = a.id; selProv = -1; selGroup = []; if (state.speed > 1 && !NET) state.speed = 1; btlTick(); cam.z = viewW < 700 ? 7.5 : 14; calcPads(); centerOn(...T.o); cam.z = viewW < 700 ? 7.5 : 14; renderPanel(); needFrame = true; }
+function btlVer(a) { const T = tacOf(a); if (!T) return; BTL.no = 0; selArmy = a.id; selProv = -1; selGroup = []; if (state.speed > 1 && !NET && !spTurns()) { BTL.retorno = {partida:state, id:a.id, velocidad:state.speed}; state.speed = 1; } btlTick(); cam.z = viewW < 700 ? 7.5 : 14; calcPads(); centerOn(...T.o); cam.z = viewW < 700 ? 7.5 : 14; renderPanel(); needFrame = true; }
 const btlLado = (a, mio) => { const T = a.tac; return tacTodos().filter(b => { const V = tacOf(b); return V && V.o[0] === T.o[0] && V.o[1] === T.o[1] && (mio ? !hostile(b.f, a.f) : hostile(b.f, a.f)); }); };
 function btlTick() {
+  const ret = BTL.retorno;
+  if (ret && (ret.partida !== state || !playing || NET || !state.armies.some(a=>a.id===ret.id && tacOf(a)))) {
+    if (ret.partida===state && playing && !NET && !state.over && state.speed===1) state.speed=ret.velocidad;
+    BTL.retorno=null;
+  }
   const el = BTL.el, me = state && playing ? state.player : null;
   if (me) for (const a of state.armies) if (a.f === me && tacOf(a)) { const v = BTL.vis.get(a.id); BTL.vis.set(a.id, a.tac.t); if ((v == null || a.tac.t - v > 2 || a.tac.t < v - 1) && btlLado(a).length) { if (a.asl && a.tac.au === 0) btlVer(a); else btlPregunta(a); } }
   if (me) btlBrecha(me);

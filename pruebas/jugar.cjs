@@ -374,6 +374,29 @@ async function jugar(nav, nombre, url) {
       await p.waitForTimeout(1200);
       await revisar('la batalla'); await foto('12-batalla');
     },
+    'ir a una incursión y abrir un parte': async () => {
+      if (await p.locator('[data-q="si"]').isVisible()) await tocar('[data-q="si"]');
+      const objetivo = await p.evaluate(() => {
+        const p = owned(state.player).find(o=>o.capital);
+        const a = newArmy('neutral',p.id,{lan:4});
+        a.home=state.provs.find(o=>o.owner==='neutral').id;
+        window.raidQA=a;
+        selProv=-1; selArmy=-1; renderPanel(); renderLog();
+        for(let i=0;i<4;i++)toast('QA');
+        return p.id;
+      });
+      await tocar('#ataqueActivo');
+      exigir(await p.evaluate(id=>selProv===id && !document.getElementById('ataqueActivo'),objetivo), 'la alerta no abrió su provincia');
+      await p.evaluate(() => {
+        state.armies=state.armies.filter(a=>a!==window.raidQA);
+        const me=state.player,p=P(selProv);
+        state.btl={qa:{p:p.id,t0:state.time-3,t1:state.time-2,gens:{},dead:2,max:6,perdidas:{[me]:2},f:{[me]:{start:2,n:0,u:'cab'},neutral:{start:4,n:4,u:'lan'}}}};
+        closeBattles(false); renderLog();
+      });
+      await tocar('#feed button.toast');
+      exigir(await p.evaluate(()=>tab==='cronica' && chronView==='news' && drawerBody.innerText.includes(_t('Bajas propias'))),'falta el parte en la crónica');
+      await tocar('#drawerClose');
+    },
     'una pestaña vieja no sobrescribe al despertar': async () => {
       await p.evaluate(() => { state.speed = 0; state.pruebaQA = 'anterior'; save(); });
       const segunda = await ctx.newPage();
