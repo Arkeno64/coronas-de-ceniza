@@ -297,7 +297,7 @@ window.MUNDO = (() => {
       else { L.length = 0; L.push(...visibles); needFrame = true; }
     }
     if (moviendo || saca) anticipa(L, x, y);
-    if (moviendo || saca || BASE.enfoque > 0 && performance.now()-BASE.enfoque < 145) return;
+    if (moviendo || saca || CEL && BASE.enfoque > 0 && performance.now()-BASE.enfoque < 145) return;
     // Una vista de mayor resolución sirve al alejarse. Solo se descarta
     // por presión de memoria; acercarse otra vez no requiere decodificarla.
     const d = p => Math.hypot(wdx(p.x - x), p.y - y), falta = [];
