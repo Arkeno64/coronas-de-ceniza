@@ -634,7 +634,7 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,
 .vetbadge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 4px;clip-path:polygon(50% 0,95% 22%,95% 68%,50% 100%,5% 68%,5% 22%);background:#b9b2a2;color:#2a1d10;font:800 12px 'Alegreya Sans',sans-serif;vertical-align:middle}.vetbadge.l4,.vetbadge.l5,.vetbadge.l6{background:#e3b13f}.vetbadge.l7,.vetbadge.l8,.vetbadge.l9{background:#c0392b;color:#fff3d6}
 .genrow{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;font-size:12.5px;margin-top:3px}.gav{display:inline-block;flex:none;width:34px;height:34px;border-radius:50%;background-size:300% 300%;border:1px solid var(--gold-dim)}.gav.big{width:76px;height:76px;border-radius:6px}.portrait .gfull{position:absolute;inset:2px;overflow:hidden;border-radius:5px}.gfull .gav{position:absolute;height:100%;width:auto;aspect-ratio:1;left:50%;transform:translateX(-50%);border:0;border-radius:0}.portrait .gfull~.plabel{position:absolute;left:0;right:0;bottom:6px;max-width:none;font-size:18px;text-shadow:0 0 5px #000,0 1px 3px #000}@media (min-width:700px){#sel .genrow .gav{display:none}}
 body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text}body:has(#sel[hidden]) #selMin{display:none!important}
-#btl{flex:1;min-width:0;max-width:1100px;margin:0 auto;padding:8px 12px;display:flex;flex-direction:column;gap:7px}#btl[hidden]{display:none}body.enbtl #sel,body.enbtl #selMin{display:none!important}
+.guiaMando{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--parch);line-height:1.15}.guiaMando button{margin-left:auto;min-height:32px;flex:none}#btl{flex:1;min-width:0;max-width:1100px;margin:0 auto;padding:8px 12px;display:flex;flex-direction:column;gap:7px}#btl[hidden]{display:none}body.enbtl #sel,body.enbtl #selMin{display:none!important}
 .btop{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700}.btop b{min-width:26px;text-align:center}.bfz{flex:1;height:12px;border-radius:6px;overflow:hidden;background:var(--cb);border:1px solid #000}.bfz i{display:block;height:100%;background:var(--ca);transition:width .4s}.btop button{flex:none;width:36px;height:36px;border:1px solid var(--gold-dim);border-radius:6px;background:#1d1610;color:var(--gold);font-size:16px;cursor:pointer}
 .btps,.bord{display:flex;gap:6px;overflow-x:auto}.btps button,.bord button{flex:1 1 0;min-width:62px;border:1px solid var(--gold-dim);border-radius:6px;background:linear-gradient(#33271b,#20170f);color:#f4e8cf;font:600 13px Inter,'Alegreya Sans',sans-serif;padding:5px 4px;min-height:48px;cursor:pointer}.btps button.on{border-color:#ffe08a;box-shadow:0 0 0 1px #ffe08a inset;background:#4a3820}.btps .ic{width:17px;height:17px;vertical-align:-3px;margin-right:3px}.btps small{display:block;font-weight:500;font-size:12px;color:#d9c7a0;white-space:nowrap}.btps small.mal{color:#ff9a86}.btps small.bien{color:#b9e39a}.bval{display:block;height:5px;margin:3px 4px;border-radius:3px;background:rgba(0,0,0,.5);overflow:hidden}.bval i{display:block;height:100%}
 .bord button{min-height:44px;color:var(--gold)}.bord button.oro{background:linear-gradient(#e9c877,#b98a35);color:#2a1d10}.bord button:disabled{opacity:.4;cursor:default}.btop .ancho{width:auto;padding:0 10px;font-size:13px;font-weight:600}.btop .ancho:disabled{opacity:.75;color:#b9e39a}#btlq{position:fixed;inset:0;z-index:190;background:rgba(12,8,4,.62);display:flex;align-items:center;justify-content:center;padding:14px}#btlq[hidden]{display:none}#btlq .pdcard{width:min(460px,100%);display:flex;flex-direction:column;gap:12px}#btlq .hint{margin:0;font-size:14px}.bqs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bqs button{min-height:64px;padding:8px;white-space:normal;line-height:1.25}.bqs b{display:block;font-size:15px}.bqs small{display:block;font-size:12.5px;font-weight:500;margin-top:3px}#btlq .linkbtn{min-height:36px;font-size:14px}.bavi{display:flex;align-items:center;gap:10px}.bavi button{flex:none;min-height:40px;padding:0 14px;pointer-events:auto}#feed .toast.bavi{pointer-events:auto}
@@ -2954,6 +2954,7 @@ function findPath(f, start, dest, u = LAND1, free = false, campo = false) {
   return null;
 }
 function orderMove(a, dest, libre) { // libre: [x, y] del mapa, si el jugador eligió ir por fuera del camino hasta ese punto
+  if (a.frente != null) return false; // salir del encuentro requiere Retirada
   let start; if (libre && (P(dest).sea || landN(a.u) < 0.5)) libre = null; const punto = libre && (() => { const p = P(dest); if (pisable(p, ...libre)) return [dest, Math.round(wdx(libre[0] - p.x) * 10) / 10, Math.round((libre[1] - p.y) * 10) / 10]; return null; })();
   if (libre && a.at === dest) { if (!punto || trapped(a)) return false; ungar(a); a.path = []; a.esp = punto; delete a.pos; return true; } // dentro de la misma provincia, cambia de lugar
   if (trapped(a)) return false; // cercados: solo pueden salir a pelear
@@ -2971,7 +2972,7 @@ function orderMove(a, dest, libre) { // libre: [x, y] del mapa, si el jugador el
 // Órdenes encadenadas: al llegar (y tomar la provincia si era enemiga) sigue con la siguiente
 function stepOrders() {
   for (const a of state.armies) {
-    if (!a.ord || !a.ord.length || a.at === null || a.path.length) continue;
+    if (a.frente != null || !a.ord || !a.ord.length || a.at === null || a.path.length) continue;
     const p = P(a.at);
     if (armiesAt(a.at).some(b => hostile(a.f, b.f))) continue;        // aún hay batalla
     if (!p.sea && p.owner !== a.f && canAttack(a.f, p)) continue;     // aún la está asediando
@@ -3242,7 +3243,7 @@ function preparacion(a) {
   if (alarmaTiempo !== state.time || alarmaEstado !== state || alarmaLista !== state.armies) {
     alarmaTiempo = state.time; alarmaEstado = state; alarmaLista = state.armies; alarmas.clear();
     for (const b of state.armies) {
-      if (b.at != null || b.to == null || b.atWall != null || !landN(b.u) || !seeArmy(b)) continue;
+      if (b.at != null || b.to == null || b.atWall != null || b.meet || b.noMeet>state.time || P(b.from).sea || !landN(b.u) || !seeArmy(b)) continue;
       const destino = P(b.to);
       if (!destino || destino.sea || !hostile(b.f,destino.owner) || wallBlocks(b.f,destino,b.from) || lockStop(b.f,destino)) continue;
       if (provAt(...armyPos(b)) === b.to) alarmas.set(b.to, true);
@@ -6819,6 +6820,7 @@ let NET = null;
 function cmd(c) {
   if (NET && NET.blocked && NET.blocked(c)) { toast(NET.blocked(c), 'bad'); return false; }
   const r = runCmd(state.player, c);
+  if (r && (c.k==='tac'||c.k==='tacm')) pasoMando(c);
   if (r && state.tut && !state.tut.done) tutCmd(c);
   else if (r) goalCmd(c);
   if (NET && NET.onCmd) NET.onCmd(c, r);
@@ -13667,10 +13669,67 @@ function frameBody(now) {
 }
 // ---------- Panel de batalla: fuerzas, cada tropa con su valor, y las órdenes ----------
 const BTL = { no: 0, key: '', vis: new Map(), el: document.getElementById('btl') };
-function btlVer(a) { const T = tacOf(a); if (!T) return; BTL.no = 0; selArmy = a.id; selProv = -1; selGroup = []; if (state.speed > 1 && !NET && !spTurns()) { BTL.retorno = {partida:state, id:a.id, velocidad:state.speed}; state.speed = 1; } btlTick(); cam.z = viewW < 700 ? 7.5 : 14; calcPads(); centerOn(...T.o); cam.z = viewW < 700 ? 7.5 : 14; renderPanel(); needFrame = true; }
+// Guía personal de mando. Nunca se sincroniza con el rival ni avanza las misiones.
+function claveMando() { return 'valdmora.mando.1.'+(window.ONLINE?.user?.id || 'guest'); }
+function guardarMando(g) {
+  BTL.guia=g;
+  try { localStorage.setItem(claveMando(),JSON.stringify(g)); } catch {}
+  if (!NET && !window.ONLINE?.user) state.guiaMando=g;
+}
+function iniciarMando(a) {
+  let g;
+  try { g=JSON.parse(localStorage.getItem(claveMando())); } catch {}
+  if (!g && !NET && !window.ONLINE?.user) g=state.guiaMando;
+  if (g) return;
+  guardarMando({gid:state.gid||state.seed,id:a.id,paso:0,origen:a.tac.o});
+}
+function guiaActual() {
+  if (BTL.guiaEstado!==state || BTL.guiaUsuario!==claveMando()) {
+    BTL.guiaEstado=state; BTL.guiaUsuario=claveMando(); BTL.guia=null;
+    try { BTL.guia=JSON.parse(localStorage.getItem(claveMando())); } catch {}
+    if (!BTL.guia && !NET && !window.ONLINE?.user) BTL.guia=state.guiaMando;
+  }
+  const g=BTL.guia;
+  return g && !g.fin && g.gid===(state.gid||state.seed) ? g : null;
+}
+function pasoMando(c) {
+  const g=guiaActual(); if (!g || c.a!==g.id) return;
+  if(c.k==='tac') guardarMando({...g,paso:2,t:c.t});
+  if(c.k==='tacm') {
+    const a=state.armies.find(b=>b.id===g.id), T=a && tacOf(a), t=c.t||g.t;
+    if (!T || (c.m==='car' && t && !T.m[t]) || (c.m==='atr' && t && !T.q[t])) return;
+    guardarMando({...g,paso:3,t});
+  }
+}
+function consejoMando(a,T,t) {
+  const g=guiaActual(), el=BTL.el;
+  let fila=el.querySelector('.guiaMando');
+  if(!g || g.id!==a.id || T.au===1) { fila?.remove(); return; }
+  const texto=(es,en,pt)=>window.LANG==='en'?en:window.LANG==='pt'?pt:es;
+  if (!fila) {
+    fila=document.createElement('div'); fila.className='guiaMando';
+    fila.innerHTML='<span></span><button type="button" class="linkbtn" data-b="omitir"></button>';
+    fila.lastChild.textContent=texto('Omitir','Skip','Pular');
+    el.appendChild(fila); setTimeout(calcPads,0);
+  }
+  const k=t||g.t, b=T.b[k], moral=b?Math.round(tacVal(b)*100)+'%':'';
+  let msg;
+  if(g.paso===3 && b) msg=texto('Moral '+moral+'. Si cae, el grupo puede huir. Revisa las bajas en la crónica.','Morale '+moral+'. Low morale can cause flight. Check losses in the chronicle.','Moral '+moral+'. Se cair, o grupo pode fugir. Veja as baixas na crônica.');
+  else if(!t) msg=texto('Protegé tu línea. Elegí un grupo para darle órdenes.','Protect your line. Select a group to command it.','Proteja sua linha. Selecione um grupo para comandar.');
+  else if(tacHuye(b)) msg=texto('El grupo huye. Elegí otro grupo.','This group is fleeing. Pick another.','O grupo está fugindo. Escolha outro.');
+  else if(g.paso<2) msg=texto('Tocá terreno libre para mover el grupo o un rival para atacarlo.','Tap open ground to move or an enemy to attack.','Toque no terreno para mover ou no inimigo para atacar.');
+  else if(TAC_JIN[t]) msg=texto('Cargar da impulso. Evitá las lanzas de frente.','Charge builds momentum. Avoid spears head-on.','A carga ganha impulso. Evite lanças de frente.');
+  else msg=texto('Aguantar protege el frente y detiene el avance. Usalo al llegar a posición.','Hold protects the front and stops movement. Use it when in position.','Aguardar protege a frente e interrompe o avanço. Use ao chegar à posição.');
+  if(fila.firstChild.textContent!==msg) fila.firstChild.textContent=msg;
+}
+function btlVer(a) { const T = tacOf(a); if (!T) return; iniciarMando(a); BTL.no = 0; selArmy = a.id; selProv = -1; selGroup = []; if (state.speed > 1 && !NET && !spTurns()) { BTL.retorno = {partida:state, id:a.id, velocidad:state.speed}; state.speed = 1; } btlTick(); cam.z = viewW < 700 ? 7.5 : 14; calcPads(); centerOn(...T.o); cam.z = viewW < 700 ? 7.5 : 14; renderPanel(); needFrame = true; }
 const btlLado = (a, mio) => { const T = a.tac; return tacTodos().filter(b => { const V = tacOf(b); return V && V.o[0] === T.o[0] && V.o[1] === T.o[1] && (mio ? !hostile(b.f, a.f) : hostile(b.f, a.f)); }); };
 function btlTick() {
   if (BTL.partida!==state) { BTL.partida=state; BTL.vis.clear(); BTL.no=0; BTL.key=''; }
+  if(state && playing) {
+    const guia=guiaActual();
+    if(guia && !state.armies.some(a=>a.id===guia.id && tacOf(a) && a.tac.o[0]===guia.origen[0] && a.tac.o[1]===guia.origen[1])) guardarMando({fin:true});
+  }
   const ret = BTL.retorno;
   if (ret && (ret.partida !== state || !playing || NET || !state.armies.some(a=>a.id===ret.id && tacOf(a)))) {
     if (ret.partida===state && playing && !NET && !state.over && state.speed===1) state.speed=ret.velocidad;
@@ -13689,6 +13748,7 @@ function btlTick() {
   const na = btlLado(a, true).reduce((q, b) => q + landN(b.u), 0), nb = btlLado(a).reduce((q, b) => q + landN(b.u), 0), pon = (e, v) => { if (e.textContent !== v) e.textContent = v; };
   pon(el.querySelector('[data-n=a]'), '' + Math.ceil(na)); pon(el.querySelector('[data-n=b]'), '' + Math.ceil(nb)); el.querySelector('.bfz i').style.width = (100 * na / (na + nb || 1)).toFixed(0) + '%';
   for (const k of ks) { const e = el.querySelector(`[data-t=${k}]`), b = T.b[k], v = tacVal(b), q = T.q[k], m = T.m && T.m[k], [tx, c] = tacHuye(b) ? [_t('¡Huyen!'), 'mal'] : b[7] > 0.35 ? [_t('¡Carga!'), 'bien'] : b[3] === 2 ? [_t('Por detrás'), 'mal'] : b[3] ? [_t('De costado'), 'mal'] : m === 'agu' ? [_t('Aguantan'), ''] : b[4] ? [_t('Pelean'), ''] : m === 'car' ? [_t('Cargando'), ''] : q ? [_t('En marcha'), ''] : [_t('Avanzan'), '']; e.classList.toggle('on', t === k); e.title = U[k].n; pon(e.querySelector('span'), '' + Math.ceil(a.u[k])); const s = e.querySelector('small'); pon(s, tx); s.className = c; const i = e.querySelector('i'); i.style.width = Math.round(v * 100) + '%'; i.style.background = v > 0.6 ? '#8fc36a' : v > 0.35 ? '#e8c06a' : '#e0715a'; }
+  consejoMando(a,T,t);
   const g = el.querySelector('[data-b=are]'); if (g) g.disabled = !!T.w; const cf = el.querySelector('[data-b=conf]'); if (cf) { cf.disabled = T.au === 1; pon(cf, T.au === 1 ? _t('Manda el general') : _t('Confiar')); }
 }
 // al empezar cada batalla: dirigir o confiar en el general. En solitario el juego espera; en línea sigue
@@ -13720,12 +13780,12 @@ function btlBrecha(me) {
 }
 function btlAvisa(a) { // empezó una pelea del jugador: puede ir a dirigirla o dejar que sigan solos
   if (document.getElementById('overlay').hidden === false) return; const box = document.getElementById('feed'), e = document.createElement('div'); e.className = 'toast bavi'; e.innerHTML = `<span>${esc(armyName(a))}${_t(' entró en batalla')}</span><button class="gbtn gold">${_t('Dirigir')}</button>`;
-  e.querySelector('button').addEventListener('click', () => { e.remove(); const b = state.armies.find(x => x.id === a.id); if (b && tacOf(b)) btlVer(b); }); box.appendChild(e); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => e.remove(), 12000);
+  e.querySelector('button').addEventListener('click', () => { e.remove(); const b = state.armies.find(x => x.id === a.id); if (b && tacOf(b) && cmd({k:'tacc',a:b.id,v:0})) btlVer(b); }); box.appendChild(e); while (box.children.length > 3) box.querySelector(':scope > :not(#ataqueActivo)').remove(); setTimeout(() => e.remove(), 12000);
 }
 BTL.el.addEventListener('click', ev => {
   const e = ev.target.closest('button'), a = state.armies.find(x => x.id === selArmy); if (!e || !a) return; const eg = window.MUNDO && MUNDO.elegida && MUNDO.elegida(), t = eg && eg.id === a.id ? eg.t : undefined; SND.play('click');
   if (e.dataset.t) { MUNDO.elige(a.id, t === e.dataset.t ? null : e.dataset.t); btlTick(); return; }
-  const m = e.dataset.b; if (m === 'x') { BTL.no = a.id; zoomAt(viewW / 2, viewH / 2, 3.2 / cam.z); btlTick(); renderPanel(); return; }
+  const m = e.dataset.b; if (m==='omitir') { guardarMando({fin:true}); e.parentElement.remove(); calcPads(); return; } if (m === 'x') { BTL.no = a.id; zoomAt(viewW / 2, viewH / 2, 3.2 / cam.z); btlTick(); renderPanel(); return; }
   if (m === 'conf') { cmd({ k: 'tacc', a: a.id, v: 1 }); btlTick(); return; }
   if (m === 'ret') { const ok = cmd({ k: 'retreat', a: a.id }); toast(ok ? `${armyName(a)}${_t(" se retira")}` : _t('No hay por dónde retirarse'), ok ? 'me' : 'bad'); btlTick(); return; }
   if (cmd({ k: 'tacm', a: a.id, m, t: m === 'are' ? undefined : t })) { if (m === 'are') toast(`${a.gen}: ${_t('¡Por el reino! ¡A ellos!')}`, 'good'); SND.play(m === 'atr' ? 'march' : 'attack'); } btlTick(); needFrame = true;
