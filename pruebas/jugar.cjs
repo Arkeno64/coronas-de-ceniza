@@ -102,6 +102,21 @@ async function jugar(nav, nombre, url) {
       await revisar('el juego'); await foto('3-juego');
     },
     'tocar el mapa': async () => {
+      const foco = await p.evaluate(() => {
+        const copia={...cam}, x=Math.round(viewW*.52), y=Math.round(viewH*.48);
+        try {
+          cam.z=Math.max(2,zMin); centerOn(W/2,H/2);
+          const orig=toWorld(x,y), inicial=cam.z;
+          cv.dispatchEvent(new WheelEvent('wheel',{clientX:x,clientY:y,deltaY:-180,bubbles:true,cancelable:true}));
+          avanzarZoom(.016);
+          const primero=cam.z;
+          for(let i=0;i<45;i++) avanzarZoom(.016);
+          const final=toWorld(x,y);
+          return primero>inicial && primero<cam.z && !impulsoZoom &&
+            Math.hypot(wdx(orig[0]-final[0]),orig[1]-final[1])<.001;
+        } finally { impulsoZoom=null; Object.assign(cam,copia); }
+      });
+      exigir(foco,'el zoom saltó o desplazó el punto bajo el cursor');
       const q = await p.evaluate(() => {
         // una provincia neutral cercana sin tropas propias que intercepten el toque
         const me = state.player, c = owned(me).find(q => q.capital), o = state.provs.filter(q=>q.owner==='neutral' && !q.sea && known(q.id) && provAt(q.x,q.y)===q.id && !state.armies.some(a=>a.at===q.id && a.f===me)).sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y))[0];
