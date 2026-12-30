@@ -259,6 +259,11 @@ window.MUNDO = (() => {
         return f && (f.no || (f.cv && f.a === 1 && f.key === claveF(p)));
       }).length;
       genAvance(listas / Math.max(1, visibles.length));
+      // Pintar el fondo completo una sola vez detrás de la cortina.
+      if (listas === visibles.length && !inicio.pintar) {
+        inicio.pintar = true;
+        BASE.dirty = true;
+      }
       if (listas === visibles.length && !BASE.left && !BASE.dirty) revelar();
       else { L.length = 0; L.push(...visibles); needFrame = true; }
     }
@@ -563,7 +568,7 @@ window.MUNDO = (() => {
     get mano() { return mano; }, sobre, carteles, get noche() { return noche; }, noches() { aNoche = aNoche ? 0 : 1; needFrame = true; return aNoche; }, clic, agarra, lleva, suelta, marcas, manda, cual, radio,
     elegida: () => eleg, elige(id, t) { eleg = t ? { id, t } : null; needFrame = true; },
     cuadro, fondo, sin, limpia, preparaCapital, get E() { return E; }, get visto() { return visto; },
-    vive: p => { const s = visto.find(s => s.pid === p.id) || (p.city || p.capital ? null : visto.find(s => s.campo && lejos(s, p.x, p.y) < 0.86)); return Math.max(s ? fuerza(s) : 0, enFoto(p)); }, lejos(v) { LEJOS = v; ENTRA = v ? 3 : 2; LLENA = v ? 3.7 : 2.8; }, lamina, previa, moviendo: () => moviendo, conFotos: lejosOn, entrada, tapado: () => !!inicio, ocupado: () => saca, adelanta: f => { if (LEJOS && EMUNDO && f && !(navigator.connection && navigator.connection.saveData)) cargaCiudad().then(() => CIUDAD.adelanta(f)).catch(() => { }); }, get fotos() { return FOTOS; }, // cuánto reemplaza a la ciudad pintada
+    vive: p => { const s = visto.find(s => s.pid === p.id) || (p.city || p.capital ? null : visto.find(s => s.campo && lejos(s, p.x, p.y) < 0.86)); return Math.max(s ? fuerza(s) : 0, enFoto(p)); }, lejos(v) { LEJOS = v; ENTRA = v ? 3 : 2; LLENA = v ? 3.7 : 2.8; }, lamina, previa, moviendo: () => moviendo, conFotos: lejosOn, entrada, tapado: () => !!inicio, preparando: () => inicio && !inicio.pintar && lejosOn(), ocupado: () => saca, adelanta: (f, preparar = false) => { if (LEJOS && EMUNDO && f && !(navigator.connection && navigator.connection.saveData)) cargaCiudad().then(() => CIUDAD.adelanta(f, preparar)).catch(() => { }); }, get fotos() { return FOTOS; }, // cuánto reemplaza a la ciudad pintada
     llena: cubierto, vivo: () => visto.length > 0 || !!vuelo,
     fija: () => activo() && (LIGHT !== 'soft' || !!window.CAMPOYA), sitioDe, soldados: a => { const r = R.get(a.id); return r && r.G ? r.G.filter(g => g.a === g.a).map(g => aMapa(r, g.a, g.b, dpos(a)[0])) : null; },
     // para la batalla: puertas de la ciudad viva y si un punto del mapa es macizo (null si su escena no está cargada)
