@@ -34,8 +34,12 @@ function servidor() {
 function exigir(cond, msg) { if (!cond) throw new Error(msg); }
 
 async function jugar(nav, nombre, url) {
-  const errores = [], ctx = await nav.newContext({ ...PANTALLAS[nombre], serviceWorkers: 'block' });
+  const errores = [], ctx = await nav.newContext({ ...PANTALLAS[nombre], ...(process.env.RETINA ? {deviceScaleFactor:2} : {}), serviceWorkers: 'block' });
   const p = await ctx.newPage();
+  if (process.env.SIN_COMPRESOR) await p.addInitScript(() => {
+    Object.defineProperty(OffscreenCanvas.prototype,'convertToBlob',{value:undefined});
+  });
+  if (process.env.MEDIR) await p.addInitScript(() => { window.MEDIR=[]; });
   p.setDefaultTimeout(20000);
   p.on('pageerror', e => errores.push('error de JavaScript: ' + (e.stack || e.message).split('\n').slice(0, 3).join(' | ')));
   p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errores.push('consola: ' + m.text().slice(0, 300)); });
@@ -262,6 +266,30 @@ async function jugar(nav, nombre, url) {
       await p.evaluate(i => { selArmy = -1; selProv = i; renderPanel(); }, q); await foto('10-vacia');
     },
     'guardar y volver a cargar': async () => {
+      if (process.env.CACHE_MAPA) {
+        const muestra = await p.evaluate(async () => {
+          const fotos = await new Promise((resolve, reject) => {
+            const q = indexedDB.open('valdmora-fotos');
+            q.onerror = () => reject(q.error);
+            q.onsuccess = () => {
+              const db=q.result, r=db.transaction('f').objectStore('f').getAll(null, 6);
+              r.onsuccess=()=>resolve(r.result);
+              r.onerror=()=>reject(r.error);
+              db.close();
+            };
+          });
+          const c=document.createElement('canvas'); c.width=c.height=32;
+          const g=c.getContext('2d',{willReadFrequently:true});
+          for(const blob of fotos){
+            const im=await createImageBitmap(blob);
+            g.drawImage(im,0,0,32,32); im.close();
+            if (!g.getImageData(0,0,32,32).data.some((v,i)=>i%4!==3 && v>12)) throw Error('Foto vacía en caché');
+          }
+          return fotos.length;
+        });
+        exigir(muestra>0, 'La caché del mapa está vacía');
+        console.log(nombre, 'fotos verificadas', muestra);
+      }
       const antes = await reino();
       await tocar('#menuBtn'); await p.waitForSelector('#contBtn');
       await p.reload({ timeout: 60000 });
@@ -274,12 +302,38 @@ async function jugar(nav, nombre, url) {
       exigir(luego.hora >= antes.hora && luego.hora < antes.hora + 24, `el reloj pasó de ${antes.hora} h a ${luego.hora} h al volver a cargar`);
       await revisar('la partida cargada'); await foto('11-cargada');
     },
+    'batalla con ocho ejércitos tras recargar': async () => {
+      // Partida local aislada. Se crea al final para no afectar las demás pruebas.
+      await p.evaluate(() => {
+        const me = state.player, c = owned(me).find(q => q.capital);
+        const rival = Object.keys(state.factions).find(f => ![me,'umbral','neutral'].includes(f));
+        rel(me, rival).st = 'guerra';
+        state.armies = [];
+        for (const f of [me, rival]) for (let i=0; i<4; i++) newArmy(f,c.id,{lan:12,arq:8,cab:4,gua:6});
+        const total = () => state.armies.reduce((n,a)=>n+count(a.u),0);
+        const antes = total();
+        for (let i=0; i<40; i++) {
+          state.time += .05;
+          stepCombat(.05);
+          if (state.armies.some(a=>Object.values(a.u).some(n=>!Number.isFinite(n)||n<0))) throw Error('Cantidad inválida tras combatir');
+        }
+        if (!(total()<antes && total()>0 && state.armies.some(a=>a.tac)) || tacVa.e) throw Error('No se resolvió el combate');
+        cam.z=8; centerOn(c.x,c.y); needFrame=true;
+      });
+      await p.waitForTimeout(1200);
+      await revisar('la batalla'); await foto('12-batalla');
+    },
   };
 
   const lineas = [];
   let ok = true;
   try {
     for (paso in pasos) {
+      if (process.env.MEDIR && paso === 'tocar el mapa') {
+        await require('./rendimiento.cjs')(p, nombre);
+        if (errores.length) throw Error('Errores durante el recorrido');
+        break;
+      }
       t0 = Date.now(); await pasos[paso]();
       if (errores.length) throw new Error('hubo errores');
       lineas.push(`  ✓ ${paso} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
@@ -301,7 +355,7 @@ async function jugar(nav, nombre, url) {
   if (mal.length) { console.error(`No conozco "${mal.join(', ')}". Opciones: ${Object.keys(PANTALLAS).join(', ')}`); process.exit(2); }
   if (!fs.existsSync(SUPABASE)) { console.error('Falta instalar: cd pruebas && npm ci'); process.exit(2); }
   fs.rmSync(CAPTURAS, { recursive: true, force: true }); fs.mkdirSync(CAPTURAS, { recursive: true });
-  const s = await servidor(), nav = await chromium.launch(), url = `http://127.0.0.1:${s.address().port}`;
+  const s = await servidor(), nav = await chromium.launch(process.env.CHROME ? {channel:'chrome'} : {}), url = `http://127.0.0.1:${s.address().port}`;
   const r = await Promise.all(cuales.map(c => jugar(nav, c, url)));
   await nav.close(); s.close();
   process.exit(r.every(Boolean) ? 0 : 1);
