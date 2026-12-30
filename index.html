@@ -3305,6 +3305,15 @@ function flanqueo(q,e) {
   e.b[3] = Math.max(e.b[3] || 0,lado);
   return lado;
 }
+// El paso anterior es solo visual. No se serializa ni interviene en daño o rutas.
+const pasoTactico = new WeakMap();
+function poseTactica(b) {
+  const p = pasoTactico.get(b);
+  if (!p || p[3] !== state.time || NET || b[4]) return b;
+  const t = Math.max(0, Math.min(1, acc / STEP)), giro = b[2] - p[2];
+  return [p[0]+(b[0]-p[0])*t, p[1]+(b[1]-p[1])*t,
+    p[2]+Math.atan2(Math.sin(giro), Math.cos(giro))*t];
+}
 function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde cada bando
   const E = [A, B].map(l => l.filter(a => LANDU.some(k => a.u[k] >= 0.5))); // la guarnición también forma;  un resto de 0,3 lanceros y 0,3 arqueros ya no forma
   if (!E[0].length || !E[1].length || !E.flat().some(a => isHuman(a.f) || a.frente!=null)) return [E[1].length ? 1 : 8, E[0].length ? 1 : 8]; // a los restos sueltos se los termina enseguida
@@ -3324,6 +3333,7 @@ function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde
       if (T.nw && TAC_LAN[q.k] && jin && !L.some(e => TAC_JIN[e.k]) && Math.random() < lv * 0.8) T.m[q.k] = 'agu'; else if (T.m[q.k] === 'agu' && (!jin || Math.random() < dt * 0.5)) delete T.m[q.k];
       if (TAC_JIN[q.k] && b[4] && !(b[7] > 0.05) && !T.q[q.k] && Math.random() < dt * 0.35 * lv) { const e = G[1 - s].find(x => x.id === b[5]); if (e) { const x = b[0] - e.b[0], y = b[1] - e.b[1], l = Math.hypot(x, y) || 1; T.q[q.k] = [[b[0] + x / l * 20, b[1] + y / l * 20]]; b[4] = 0; } } // sale y vuelve a cargar
       if (q.a.gl && !T.w && L.some(e => e.a === q.a && (tacHuye(e.b) || tacVal(e.b) < 0.3)) && Math.random() < lv * dt * 5) tacArenga(q.a); } });
+  if (!NET) for (const lado of G) for (const { b } of lado) pasoTactico.set(b, [b[0], b[1], b[2], state.time]);
   for (let sub = 0, z = Math.random() < 0.5 ? 1 : 0; sub < 2; sub++) [0, 1].map(i => i ^ z ^ sub).forEach(s => { const L = G[s], O = G[1 - s]; for (const q of L) {
     const b = q.b, modo = q.T.m[q.k], h = dt / 2 * (TAC_JIN[q.k] ? TAC.jin : TAC.pie) * (RACE(q.a.f) === 'gigante' ? 0.8 : 1) * (modo === 'car' ? 1.5 : 1);
     if (tacHuye(b)) { let x = 0, y = 0; for (const e of O) { const u = b[0] - e.b[0], w = b[1] - e.b[1], g = Math.max(4, Math.hypot(u, w)); x += u / g / g; y += w / g / g; } const m = Math.hypot(x, y) || 1, r = Math.hypot(b[0], b[1]) < TAC.R * 0.9 ? h * 1.15 : 0; b[0] += x / m * r; b[1] += y / m * r; b[2] = Math.atan2(y, x); b[4] = 0; b[3] = 0; continue; } // huye
@@ -12944,7 +12954,7 @@ function showStart() {
     <nav class="mmsys">${MM_SYS.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mini" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}<span class="mmadm" hidden><button class="mmbtn mini" id="admBtn" title="${_t('Herramientas de administración')}"><svg><use href="#i-lock"/></svg><b>Admin</b></button><span class="mmadmlist" hidden>${items.filter(it => MM_ADMIN.includes(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</span></span>${langPicker('mmlang')}</nav>
     <p class="mmesc">${_t('¿Se ve muy chico? Tu navegador está en modo «Sitio de escritorio». Desactívalo en su menú para jugar más cómodo.')}</p>
     <p class="mmfoot">${_t('Flechas para moverte · Enter para elegir')}</p></div>
-  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? ' · PREPROD M46' : ''}</small>`;
+  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? ' · PREPROD M47' : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
   // ciudad viva de fondo (Emiliano 2026-12-28): un pueblo distinto en cada visita. Si no se puede cargar, vuelve el fondo del caballero
   const vivo = ov.querySelector('#mmVivo'); if (vivo) window.CIUDAD_VIVA.poner(vivo, { alFallar: () => { window.CIUDAD_VIVA = null; if (vivo.isConnected && document.getElementById('mainMenu')) showStart(); } });
@@ -13733,7 +13743,7 @@ const sinMapa = () => !playing || !!document.querySelector('#overlay:not([hidden
 function frameGap(now) {
   if (menuCovers()) return 250;
   if (window.MUNDO && MUNDO.tapado()) return 60; // con la pantalla de carga puesta, todo el tiempo es para armar el mapa
-  if (window.MUNDO && MUNDO.vivo()) { const q = now - lastInput; return MUNDO.moviendo() ? 16 : TOUCH_DEV ? (q < 1200 || MUNDO.vuela.on ? 33 : q < 25000 ? 55 : 85) : q < 1500 || MUNDO.vuela.on ? 16 : 33; } // con el mapa vivo se dibuja mucho: al moverlo, fluido; quieto, lo justo para que la gente camine (el iPhone se calentaba)
+  if (window.MUNDO && MUNDO.vivo()) { const q = now - lastInput; return MUNDO.moviendo() ? 16 : TOUCH_DEV ? (q < 1200 || MUNDO.vuela.on || (!BTL.el.hidden && state.speed > 0) ? 33 : q < 25000 ? 55 : 85) : q < 1500 || MUNDO.vuela.on ? 16 : 33; } // con el mapa vivo se dibuja mucho: al moverlo, fluido; quieto, lo justo para que la gente camine (el iPhone se calentaba)
   if (now - lastInput < 1500 || needFrame) return 16;
   const ov = document.getElementById('overlay');
   if (playing && !state.over && state.speed > 0) return TOUCH_DEV ? 50 : 33; // en celulares 20 cuadros por segundo con el tiempo corriendo (los ejércitos se mueven lento y el teléfono se calienta mucho menos)
@@ -14612,7 +14622,7 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
-<script src="mundo.js?v39" async></script>
+<script src="mundo.js?v40" async></script>
 <script src="ejercitos.js?v16" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>
