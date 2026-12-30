@@ -398,6 +398,14 @@ async function jugar(nav, nombre, url) {
         const a=newArmy(me,c.id,{lan:6});
         const dest=vecinos[0],otro=vecinos[1];
         if (otro==null || !orderMove(a,dest) || a.at!=null) throw Error('No se inició la marcha de prueba');
+        const llano={...P(dest),sea:false,terrain:'llanura',trait:null};
+        const monte={...llano,terrain:'montana'};
+        const base=velocidadTramo(a,c,llano,true), lenta=velocidadTramo(a,c,monte,true);
+        if (!(lenta>0 && lenta<base)) throw Error('El terreno no afecta la marcha');
+        const simulada={...a,at:c.id,path:[dest],campo:0,lib:null,prog:0,fuera:destinoCampo(P(dest),...campo0(P(dest)))};
+        const eta=etaOf(simulada);
+        depart(simulada);
+        if (!(eta>0) || Math.abs(etaOf(simulada)-eta)>.001) throw Error('La marcha a campo cambió su ETA al salir');
         const foto=b=>JSON.stringify([b.from,b.to,b.prog,b.path,b.ord,armyPos(b),etaOf(b)]);
         for (const avance of [.28,.72]) {
           a.prog=avance; a.ord=[otro];
