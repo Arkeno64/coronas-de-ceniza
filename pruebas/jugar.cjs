@@ -534,6 +534,27 @@ async function jugar(nav, nombre, url) {
   let ok = true;
   try {
     for (paso in pasos) {
+      if(process.env.BRECHA && paso==='tocar el mapa'){
+        await p.evaluate(()=>{
+          state.speed=0; const c=capOfF(state.player); window.pidQA=c.id; selProv=-1;selArmy=-1;renderPanel();calcPads();
+          c.b.muro=4; c.breach=true; cam.z=12;centerOn(c.x,c.y);needFrame=true;
+        });
+        await p.waitForFunction(()=>MUNDO.visto.some(s=>s.pid===pidQA&&s.brechas?.length),null,{timeout:20000});
+        const n=await p.evaluate(()=>{
+          const s=MUNDO.visto.find(s=>s.pid===pidQA);window.escenaQA=s;
+          const q=s.poblar.E.find(e=>!e.fuera && e.hx && e.hy);
+          if(!q)throw Error('Falta edificio');
+          s.fue=[{e:q,a:q.a,b:q.b,z:Math.min(13,q.q.z[1]*(q.esc||1)),r:3,k:1,f:.4}];s.tiros=[];s.polvo=[];s.tf=30;
+          const [x,y]=s.brechas[0];
+          centerOn(s.sitio.x+x/s.K,s.sitio.y-y*CY/s.K);
+          needFrame=true;return s.brechas.length;
+        });
+        await p.waitForTimeout(1200);await foto('brecha');
+        await p.evaluate(()=>{P(pidQA).breach=false;needFrame=true});
+        await p.waitForFunction(()=>MUNDO.visto.some(s=>s.pid===pidQA&&s!==escenaQA&&!s.brechas?.length),null,{timeout:20000});
+        await p.waitForTimeout(950);await foto('reparada');console.log(nombre,n,'brechas y reparación');
+        await revisar('brecha');if(errores.length) throw Error(errores.join(' '));break;
+      }
       if (process.env.NEUTRAL && paso === 'tocar el mapa') {
 
         await p.evaluate(()=>{
