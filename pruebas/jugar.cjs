@@ -362,6 +362,32 @@ async function jugar(nav, nombre, url) {
       exigir(luego.hora >= antes.hora && luego.hora < antes.hora + 24, `el reloj pasó de ${antes.hora} h a ${luego.hora} h al volver a cargar`);
       await revisar('la partida cargada'); await foto('11-cargada');
     },
+    'repetir marcha conserva tramo, cola y ETA': async () => {
+      await p.evaluate(()=>{
+        const me=state.player,c=owned(me).find(o=>o.capital);
+        const vecinos=GEO.adj[c.id].filter(n=>n<NL && canEnter(me,LAND1,P(n)));
+        const a=newArmy(me,c.id,{lan:6});
+        const dest=vecinos[0],otro=vecinos[1];
+        if (otro==null || !orderMove(a,dest) || a.at!=null) throw Error('No se inició la marcha de prueba');
+        const foto=b=>JSON.stringify([b.from,b.to,b.prog,b.path,b.ord,armyPos(b),etaOf(b)]);
+        for (const avance of [.28,.72]) {
+          a.prog=avance; a.ord=[otro];
+          const antes=foto(a);
+          sendTo(a,dest); cmd({k:'move',a:a.id,dest});
+          if (foto(a)!==antes) throw Error('La orden repetida alteró la marcha');
+          const b=JSON.parse(JSON.stringify(a));
+          b.path=[c.id,otro]; b.ord=[];
+          const linea=foto(b);
+          if (!orderMove(b,otro) || foto(b)!==linea) throw Error('Se reinició una ruta con varios tramos');
+        }
+        a.prog=.28; a.ord=[];
+        const [x,y]=armyPos(a);
+        if (!orderMove(a,otro)) throw Error('Falló la nueva orden');
+        const [u,v]=armyPos(a);
+        if (lastStopNoOrd(a)!==otro || Math.hypot(wdx(x-u),y-v)>.01) throw Error('Salto al cambiar de rumbo');
+        state.armies=state.armies.filter(b=>b!==a);
+      });
+    },
     'batalla con ocho ejércitos tras recargar': async () => {
       // Partida local aislada. Se crea al final para no afectar las demás pruebas.
       await p.evaluate(() => {
