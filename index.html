@@ -2935,8 +2935,23 @@ function libres(a) {
 const campo0 = p => typeof campDe === 'function' && NEWART && !p.sea ? campDe(p) : [p.x, p.y + 15], puestoDe = a => a.esp && a.esp[0] === a.at ? [P(a.at).x + a.esp[1], P(a.at).y + a.esp[2]] : campo0(P(a.at));
 const pisable = (p, x, y) => { if (provAt(x, y) !== p.id || wetAt(x, y) || mtnAt(x, y)) return false; const h = hoyoDe(p); return !h || !enHoyo(h, x, y); }; // ¿se puede acampar ahí? Ni en el agua, ni en el cerro, ni dentro de la ciudad
 const invierte = a => { [a.from, a.to] = [a.to, a.from]; a.prog = 1 - a.prog; if (a.lib) a.lib = [a.lib[2], a.lib[3], a.lib[0], a.lib[1]]; };
-function findPath(f, start, dest, u = LAND1, free = false, campo = false) {
+// Misma velocidad para la marcha y el tiempo previsto. Conservar el orden
+// de los multiplicadores de la simulación, también en partidas guardadas.
+function velocidadTramo(a,A,B,campo) {
+  if (A.sea || B.sea) return MARCH * seaSpeed(a);
+  return MARCH * armySpeed(a) * terSpd(a,B) * swampSpd(a.f,B)
+    * (has(a.f,'caminos') ? 1.25 : 1) * (decOn(a.f,'raciones') ? 1.2 : 1)
+    * (campo ? fueraK(a) : onRoad(A.id,B.id) ? ROAD_SPD : 1)
+    * (has(a.f,'u_send') ? (B.terrain==='bosque' ? 1.5 : 1.25) : 1);
+}
+function destinoCampo(p, x, y) {
+  if (!pisable(p,x,y)) [x,y]=campo0(p);
+  return [p.id,Math.round(wdx(x-p.x)*10)/10,Math.round((y-p.y)*10)/10];
+}
+function findPath(f, start, dest, u = LAND1, free = false, campo = false, ejercito = null) {
   if (start === dest) return [];
+  const calcular = campo && ejercito && !NET && !state.camp;
+  const velocidades = calcular ? new Map() : null;
   // camino más rápido (Dijkstra por tiempo de marcha): prefiere caminos y terreno llano
   const prev = new Map([[start, -1]]), cost = new Map([[start, 0]]), done = new Set(), h = [[0, start]];
   const push = e => { h.push(e); let i = h.length - 1; while (i) { const j = (i - 1) >> 1; if (h[j][0] <= h[i][0]) break; [h[i], h[j]] = [h[j], h[i]]; i = j; } };
@@ -2950,7 +2965,13 @@ function findPath(f, start, dest, u = LAND1, free = false, campo = false) {
       if (done.has(n)) continue;
       const pr = P(n); if (!canEnter(f, u, pr) || !embarkOK(f, u, A, pr)) continue;
       const sp = A.sea || pr.sea ? 1.1 : campo ? 1 : TER[pr.terrain].spd * swampSpd(f, pr) * (onRoad(id, n) ? ROAD_SPD : 1);
-      const c = c0 + pdist(A, pr) / sp + 1e-3;
+      let factor = sp;
+      if (calcular) {
+        const clave = A.sea || pr.sea ? -1 : n;
+        if (!velocidades.has(clave)) velocidades.set(clave, velocidadTramo(ejercito,A,pr,true)/MARCH);
+        factor = velocidades.get(clave);
+      }
+      const c = c0 + pdist(A, pr) / factor + 1e-3;
       if (c < (cost.get(n) ?? 1e18)) { cost.set(n, c); prev.set(n, id); push([c, n]); }
     }
   }
@@ -2968,7 +2989,7 @@ function cambiarRumbo(a,dest,libre,punto) {
   if (a.at!==null || a.meet || a.atWall!=null || P(a.from).sea || P(a.to).sea || P(dest).sea || !landN(a.u)) return null;
   const [x,y]=armyPos(a), origen=provAt(x,y);
   if (origen<0 || (origen!==a.from && origen!==a.to) || (origen===a.to && canAttack(a.f,P(origen)))) return null;
-  const ruta=findPath(a.f,origen,dest,a.u,false,!!libre);
+  const ruta=findPath(a.f,origen,dest,a.u,false,!!libre,a);
   if (!ruta) return false;
   const prox=ruta[0]??dest;
   if (P(prox).sea || (prox===a.to && !libre && !a.campo)) return null;
@@ -2998,9 +3019,9 @@ function orderMove(a, dest, libre) { // libre: [x, y] del mapa, si el jugador el
     start = a.to;
   }
   if (start === dest && a.at !== null) { a.path = []; return true; }
-  const path = findPath(a.f, start, dest, a.u, false, !!libre);
+  const path = findPath(a.f, start, dest, a.u, false, !!libre, a);
   if (!path) return false;
-  if (libre && path.length) { const c = campo0(P(dest)); a.fuera = punto || [dest, Math.round((c[0] - P(dest).x) * 10) / 10, Math.round((c[1] - P(dest).y) * 10) / 10]; } else delete a.fuera;
+  if (libre && path.length) { a.fuera = punto || destinoCampo(P(dest), ...libre); } else delete a.fuera;
   a.path = path; if (path.length) { ungar(a); delete a.sally; delete a.sallyG; }
   if (a.at !== null && path.length && readyToGo(a, 0)) depart(a);
   return true;
@@ -3177,7 +3198,7 @@ function stepMove(dt) {
       continue;
     }
     const A = P(a.from), B = P(a.to), L = legLen(a);
-    const v = A.sea || B.sea ? MARCH * seaSpeed(a) : MARCH * armySpeed(a) * terSpd(a, B) * swampSpd(a.f, B) * (has(a.f, 'caminos') ? 1.25 : 1) * (decOn(a.f, 'raciones') ? 1.2 : 1) * (a.campo ? fueraK(a) : onRoad(a.from, a.to) ? ROAD_SPD : 1) * (has(a.f, 'u_send') ? (B.terrain === 'bosque' ? 1.5 : 1.25) : 1);
+    const v = velocidadTramo(a,A,B,a.campo);
     a.prog += v * dt / L;
     if (!B.sea && lockStop(a.f, B)) { a.prog = Math.min(a.prog, WALL_STOP); continue; } // frenado ante el Gran Cerrojo
     if (!B.sea && wallBlocks(a.f, B, a.from)) { if (a.prog >= WALL_STOP) { a.prog = WALL_STOP; a.atWall = B.id; } continue; } // frenado ante la muralla
@@ -11067,13 +11088,13 @@ function hover(sx, sy) {
     const [x, y] = toWorld(sx, sy), dest = a ? (a.at !== null ? a.at : a.to) : campoMode && provAt(x, y) >= 0 ? provAt(x, y) : placeAt(x, y); previewXY = [x, y]; if (campoMode) needFrame = true;
     if (dest !== previewDest) {
       previewDest = dest; previewPath = null;
-      if (dest >= 0 && (P(dest).sea || passable(state.player, P(dest)))) { const st = mineSel.at !== null ? mineSel.at : mineSel.to; previewPath = st === dest ? [] : findPath(state.player, st, dest, mineSel.u, false, campoMode); }
+      if (dest >= 0 && (P(dest).sea || passable(state.player, P(dest)))) { const st = mineSel.at !== null ? mineSel.at : mineSel.to; previewPath = st === dest ? [] : findPath(state.player, st, dest, mineSel.u, false, campoMode, mineSel); }
     }
     if (dest >= 0) {
       const q = P(dest);
       if (!q.sea && !passable(state.player, q)) text = `${q.name}${_t(" · en paz con ")}${F[q.owner].name}${_t(": hay que declarar la guerra")}`;
       else if (!previewPath) text = `${q.name}${_t(" · no hay camino")}${noPathWhy(mineSel, dest)}`;
-      else { text = `${_t("Enviar a ")}${q.name}${_t(" · llega en ")}${fmtH(etaOf({ ...mineSel, path: previewPath, fuera: campoMode && dest < NL ? [dest, 0, 20] : undefined }))}`;
+      else { text = `${_t("Enviar a ")}${q.name}${_t(" · llega en ")}${fmtH(etaOf({ ...mineSel, path: previewPath, fuera: campoMode && !a && dest < NL ? destinoCampo(q,x,y) : undefined }))}`;
         if (!q.sea && q.owner !== state.player) { const di = defInfo(q, state.player); text += `${_t(" · defensa ")}${di.lvl} ×${di.mult.toFixed(2)}${di.walls ? `${_t(" · murallas ")}${di.walls}` : ''}${di.superm ? _t(' + supermuralla') : ''}${riesgo(mineSel,q)}`; } }
       plainTip(); tip.hidden = false; tip.textContent = text;
       tip.style.left = Math.min(sx + 14, viewW - tip.offsetWidth - 6) + 'px'; tip.style.top = Math.min(sy + 14, viewH - 30) + 'px';
@@ -11778,7 +11799,7 @@ const unitsTxt = u => UT.filter(k => u[k] >= 0.5).map(k => Math.ceil(u[k]) + ' '
 function etaOf(a) {
   if (a.at !== null && !a.path.length) return 0;
   const prep = a.emb ? a.emb.left : 0;
-  const leg = (A, B) => A.sea || B.sea ? MARCH * seaSpeed(a) : MARCH * armySpeed(a) * terSpd(a, B) * swampSpd(a.f, B) * (has(a.f, 'caminos') ? 1.25 : 1) * (decOn(a.f, 'raciones') ? 1.2 : 1) * (has(a.f, 'u_send') ? (B.terrain === 'bosque' ? 1.5 : 1.25) : 1) * (campo && !A.sea && !B.sea ? fueraK(a) : onRoad(A.id, B.id) ? ROAD_SPD : 1);
+  const leg = (A,B) => velocidadTramo(a,A,B,campo);
   let pts = [], h = 0, campo = !!a.campo; const L = a.fuera ? libres(a) : [], largo = (A, B, l) => l ? Math.hypot(wdx(l[2] - l[0]), l[3] - l[1]) : pdist(A, B);
   if (a.at === null) { const A = P(a.from), B = P(a.to); h += legLen(a) * (1 - a.prog) / leg(A, B); pts = [a.to, ...a.path]; } else pts = [a.at, ...a.path]; campo = !!a.fuera;
   for (let i = 0; i < pts.length - 1; i++) { const A = P(pts[i]), B = P(pts[i + 1]); h += largo(A, B, L[i + 1]) / leg(A, B); }
@@ -12998,7 +13019,7 @@ function showStart() {
     <nav class="mmsys">${MM_SYS.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mini" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}<span class="mmadm" hidden><button class="mmbtn mini" id="admBtn" title="${_t('Herramientas de administración')}"><svg><use href="#i-lock"/></svg><b>Admin</b></button><span class="mmadmlist" hidden>${items.filter(it => MM_ADMIN.includes(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</span></span>${langPicker('mmlang')}</nav>
     <p class="mmesc">${_t('¿Se ve muy chico? Tu navegador está en modo «Sitio de escritorio». Desactívalo en su menú para jugar más cómodo.')}</p>
     <p class="mmfoot">${_t('Flechas para moverte · Enter para elegir')}</p></div>
-  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? ' · PREPROD M48' : ''}</small>`;
+  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? ' · PREPROD M49' : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
   // ciudad viva de fondo (Emiliano 2026-12-28): un pueblo distinto en cada visita. Si no se puede cargar, vuelve el fondo del caballero
   const vivo = ov.querySelector('#mmVivo'); if (vivo) window.CIUDAD_VIVA.poner(vivo, { alFallar: () => { window.CIUDAD_VIVA = null; if (vivo.isConnected && document.getElementById('mainMenu')) showStart(); } });
