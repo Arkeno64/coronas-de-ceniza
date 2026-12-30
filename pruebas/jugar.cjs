@@ -85,7 +85,7 @@ async function jugar(nav, nombre, url) {
     },
     'empezar una partida': async () => {
       await tocar('#startBtn'); await tocar('.ngmode[data-m="camp"]');
-      await tocar('.fac[data-f="aldric"]'); await revisar('la elección de facción'); await tocar('#nextBtn');
+      await tocar(process.env.NEUTRAL ? '.fac[data-f="saltmar"]' : '.fac[data-f="aldric"]'); await revisar('la elección de facción'); await tocar('#nextBtn');
       await p.selectOption('#mapType', 'pangea'); await revisar('las opciones de partida');
       // azar fijo desde acá: siempre el mismo mundo, para que un fallo se pueda repetir
       await p.evaluate(() => { let s = 20261222; Math.random = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; });
@@ -511,6 +511,28 @@ async function jugar(nav, nombre, url) {
   let ok = true;
   try {
     for (paso in pasos) {
+      if (process.env.NEUTRAL && paso === 'tocar el mapa') {
+
+        await p.evaluate(()=>{
+          const me=state.player,c=state.provs.find(o=>o.owner==='neutral'&&!isCity(o)&&!o.sea&&GEO.adj[o.id].some(i=>P(i).owner===me));
+          state.armies=[];
+          const a=newArmy(me,c.id,{lan:6,arq:4,cab:2}), b=newArmy('neutral',c.id,{lan:3});
+          genRise(a); a.at=null;a.from=GEO.adj[c.id].find(i=>P(i).owner===me);a.to=c.id;a.prog=.25;state.speed=12;acc=0;
+          for(let i=0;i<400 && state.speed && a.at==null;i++) simTick(.25,false);
+          window.qa=a;
+        });
+        await tocar('#btlq [data-q="yo"]');
+        exigir(await p.evaluate(()=>{renderPanel();return qa.at===null && qa.frente===qa.to && retreatTarget(qa)===qa.from && !!document.querySelector('.guiaMando');}), 'falló el mando en tránsito');
+        await tocar('#btl [data-t="lan"]');
+        await tocar('#btl [data-b="agu"]');
+        await p.waitForTimeout(500);
+        exigir(await p.evaluate(()=>qa.tac.m.lan==='agu' && !document.querySelector('#feed').innerText.includes('filter')), 'falló Aguantar');
+        await tocar('#btl [data-b="ret"]');
+        exigir(await p.evaluate(()=>qa.frente==null && qa.to!==null && qa.noMeet>state.time),'falló la retirada');
+        await revisar('retirada ante neutrales');
+        if(errores.length)throw Error(errores.join(' '));
+        break;
+      }
       if (process.env.MEDIR && paso === 'tocar el mapa') {
         await require('./rendimiento.cjs')(p, nombre);
         if (errores.length) throw Error('Errores durante el recorrido');
