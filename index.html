@@ -10693,12 +10693,40 @@ function clampCam() {
 }
 // zoom máximo: hasta donde los dibujos (astilleros, edificios) siguen nítidos en esta pantalla (Emiliano 2026-12-09: que no se pixelen)
 const zMax = () => Math.max(zMin, Math.min(Math.max(4.5, zMin * 10), 10 / DPR));
-function zoomAt(sx, sy, f) { if (GLOBE.on) { if (f > 1) { GLOBE.inAcc += Math.log(f); if (GLOBE.inAcc > 0.25) { const q = globePick(sx, sy); globeOff(q && q[0], q && q[1]); } } return; }
+// Rueda y trackpad comparten el reloj de dibujo. El gesto táctil sigue los dedos directamente.
+let impulsoZoom = null;
+function pedirZoom(x, y, delta) {
+  if (!Number.isFinite(delta) || !delta) return;
+  if (GLOBE.on || (delta < 0 && cam.z <= zMin * 1.0001)) {
+    impulsoZoom = null;
+    zoomAt(x, y, Math.exp(delta));
+    needFrame = true;
+    return;
+  }
+  const previo = impulsoZoom?.resto || 0;
+  const suma = delta * previo < 0 ? delta : previo + delta;
+  const max = window.MUNDO ? MUNDO.tope(cam.x+x/cam.z,cam.y+y/cam.z) : zMax();
+  const resto = Math.max(Math.log(zMin/cam.z), Math.min(Math.log(max/cam.z), suma));
+  impulsoZoom = { x, y, resto, partida:state };
+  needFrame = true;
+}
+function avanzarZoom(dt) {
+  const q = impulsoZoom;
+  if (!q) return;
+  if (q.partida !== state || GLOBE.on || menuCovers()) { impulsoZoom = null; return; }
+  const paso = Math.abs(q.resto) < .002 ? q.resto : q.resto * -Math.expm1(-Math.min(dt,.05)/.055);
+  zoomAt(q.x, q.y, Math.exp(paso));
+  q.resto -= paso;
+  if (!q.resto) impulsoZoom = null;
+  needFrame = true;
+}
+for (const ev of ['pointerdown','keydown','blur','resize']) window.addEventListener(ev,()=>{ impulsoZoom=null; },true);
+function zoomAt(sx, sy, f) { if (GLOBE.on) { if (f > 1) { GLOBE.inAcc += Math.log(f); if (GLOBE.inAcc > 0.25) { salirGloboEn(sx, sy); } } return; }
   if (WRAP && f < 1 && cam.z <= zMin * 1.0001) { GLOBE.outAcc *= f; if (GLOBE.outAcc < 0.75) globeOn(); return; } GLOBE.outAcc = 1;
   const wx = cam.x + sx / cam.z, wy = cam.y + sy / cam.z; cam.z = Math.max(zMin, Math.min(window.MUNDO ? MUNDO.tope(wx, wy) : zMax(), cam.z * f)); cam.x = wx - sx / cam.z; cam.y = wy - sy / cam.z; clampCam(); }
 // Zoom de inicio (Emiliano 2026-12-09): cercano/medio y centrado en tu capital, al empezar o cargar una partida
 function camHome(inicial = false) { const me = state && state.player, o = me ? owned(me) : [], c = o.find(p => p.capital) || o[0]; cam.z = Math.max(zMin, inicial === true && c && window.MUNDO && MUNDO.conFotos() ? 2.95 : viewW < 700 ? 1.6 : 1.4); if (c) centerOn(c.x, c.y); else centerOn(W / 2, H / 2); }
-function centerOn(x, y) { if (GLOBE.on) { GLOBE.on = false; cam.z = Math.max(cam.z, zMin); } cam.x = x - (PADS.l + (viewW - PADS.l - PADS.r) / 2) / cam.z; cam.y = y - (PADS.t + (viewH - PADS.t - PADS.b) / 2) / cam.z; clampCam(); }
+function centerOn(x, y) { impulsoZoom = null; if (GLOBE.on) { GLOBE.on = false; cam.z = Math.max(cam.z, zMin); } cam.x = x - (PADS.l + (viewW - PADS.l - PADS.r) / 2) / cam.z; cam.y = y - (PADS.t + (viewH - PADS.t - PADS.b) / 2) / cam.z; clampCam(); }
 
 // ---------- Vista de globo (Emiliano 2026-12-12) ----------
 // En el tipo de mundo Globo, al alejar el zoom más allá del mapa entero se ve el planeta: el mapa plano se toma como una proyección de Mercator
@@ -10720,6 +10748,7 @@ function gBox() {
 }
 const gGeom = () => { const B = gBox(), aw = B.r - B.l, ah = B.b - B.t, e = Math.min(1, (performance.now() - GLOBE.born) / 320), g = 1 + 0.35 * (1 - e) * (1 - e); return { cx: B.l + aw / 2, cy: B.t + ah / 2, R: Math.max(60, Math.min(aw, ah) * 0.46) * g }; };
 function globeOn() {
+  impulsoZoom = null;
   if (!WRAP || GLOBE.on) return;
   const cx = cam.x + viewW / (2 * cam.z), cy = cam.y + viewH / (2 * cam.z);
   Object.assign(GLOBE, { on: true, lon: wmod(cx) / W * 2 * Math.PI, lat: Math.max(-0.9, Math.min(0.9, gLat(Math.max(0, Math.min(H, cy))))), vlon: 0, vlat: 0, drag: null, sig: '', born: performance.now(), outAcc: 1, inAcc: 0 });
@@ -10730,6 +10759,16 @@ function globePick(sx, sy) {
   const { cx, cy, R } = gGeom(), nx = (sx - cx) / R, ny = -(sy - cy) / R, r2 = nx * nx + ny * ny; if (r2 >= 1) return null;
   const z = Math.sqrt(1 - r2), c = Math.cos(GLOBE.lat), s = Math.sin(GLOBE.lat), lat = Math.asin(Math.max(-1, Math.min(1, ny * c + z * s))), lon = GLOBE.lon + Math.atan2(nx, -ny * s + z * c);
   return [wmod(lon / (2 * Math.PI) * W), Math.max(0, Math.min(H, gY(lat)))];
+}
+function salirGloboEn(sx, sy) {
+  const punto = globePick(sx, sy);
+  globeOff(punto?.[0], punto?.[1]);
+  if (punto) {
+    cam.x = punto[0] - sx / cam.z;
+    cam.y = punto[1] - sy / cam.z;
+    clampCam();
+  }
+  needFrame = true;
 }
 function globeOff(x, y) {
   if (!GLOBE.on) return;
@@ -10846,16 +10885,17 @@ const pointers = new Map(); let drag = null, pinch = null;
 cv.addEventListener('pointerdown', e => {
   if (e.isPrimary) { pointers.clear(); pinch = null; } // primer dedo: si quedó anotado un toque viejo que nunca se soltó, se olvida (si no, el mapa solo hace zoom)
   cv.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
-  if (GLOBE.on) { if (pointers.size === 1) GLOBE.drag = { sx: e.offsetX, sy: e.offsetY, lon: GLOBE.lon, lat: GLOBE.lat, moved: false, t: performance.now(), px: e.offsetX, py: e.offsetY }; else if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: cam.z }; GLOBE.drag = null; } GLOBE.vlon = GLOBE.vlat = 0; return; }
+  if (GLOBE.on) { if (pointers.size === 1) GLOBE.drag = { sx: e.offsetX, sy: e.offsetY, lon: GLOBE.lon, lat: GLOBE.lat, moved: false, t: performance.now(), px: e.offsetX, py: e.offsetY }; else if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = { d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), z: cam.z, x:(a.x+b.x)/2, y:(a.y+b.y)/2 }; GLOBE.drag = null; } GLOBE.vlon = GLOBE.vlat = 0; return; }
   if (pointers.size === 1 && e.shiftKey && playing && !state.over) { lasso = { pts: [toWorld(e.offsetX, e.offsetY)], sx: e.offsetX, sy: e.offsetY, moved: false }; drag = null; return; }
   if (window.MUNDO && MUNDO.agarra) { if (pointers.size === 1 && playing) MUNDO.agarra(e.offsetX, e.offsetY, e.pointerType === 'touch'); else MUNDO.suelta(false); }
   if (pointers.size === 1) drag = { sx: e.offsetX, sy: e.offsetY, cx: cam.x, cy: cam.y, moved: false };
-  else if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: cam.z }; drag = null; }
+  else if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = { d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), z: cam.z, x:(a.x+b.x)/2, y:(a.y+b.y)/2 }; drag = null; }
 });
 cv.addEventListener('pointermove', e => {
   if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
   if (GLOBE.on) {
-    if (pinch && pointers.size === 2) { const [a, b] = [...pointers.values()]; if (Math.hypot(a.x - b.x, a.y - b.y) > pinch.d * 1.3) { const q = globePick((a.x + b.x) / 2, (a.y + b.y) / 2); pinch = null; globeOff(q && q[0], q && q[1]); } return; }
+    if (pinch && pointers.size === 2) { const [a, b] = [...pointers.values()]; if (Math.hypot(a.x - b.x, a.y - b.y) > pinch.d * 1.3) { const x=(a.x+b.x)/2, y=(a.y+b.y)/2; salirGloboEn(x,y);
+      pinch = {x,y,z:cam.z,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}; } return; }
     const g = GLOBE.drag; if (!g) return; const dx = e.offsetX - g.sx, dy = e.offsetY - g.sy; if (Math.abs(dx) + Math.abs(dy) > 6) g.moved = true;
     if (g.moved) { const R = gGeom().R, now = performance.now(), dts = Math.max(0.008, (now - g.t) / 1000); GLOBE.vlon = -(e.offsetX - g.px) / R / dts; GLOBE.vlat = (e.offsetY - g.py) / R / dts; g.t = now; g.px = e.offsetX; g.py = e.offsetY;
       GLOBE.lon = g.lon - dx / R; GLOBE.lat = Math.max(-1.2, Math.min(1.2, g.lat + dy / R)); cv.style.cursor = 'grabbing'; }
@@ -10863,7 +10903,10 @@ cv.addEventListener('pointermove', e => {
   }
   if (pinch && pointers.size === 2) {
     const [a, b] = [...pointers.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
-    zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, (pinch.z * d / pinch.d) / cam.z); return;
+    const x=(a.x+b.x)/2, y=(a.y+b.y)/2;
+    cam.x += (pinch.x-x)/cam.z; cam.y += (pinch.y-y)/cam.z;
+    pinch.x=x; pinch.y=y;
+    zoomAt(x,y,(pinch.z*Math.max(1,d)/pinch.d)/cam.z); return;
   }
   if (lasso) {
     if (Math.abs(e.offsetX - lasso.sx) + Math.abs(e.offsetY - lasso.sy) > 8) lasso.moved = true;
@@ -10901,7 +10944,8 @@ const endPtr = e => {
 };
 cv.addEventListener('pointerup', endPtr);
 cv.addEventListener('pointercancel', e => { pointers.delete(e.pointerId); pinch = null; drag = null; lasso = null; if (window.MUNDO && MUNDO.suelta) MUNDO.suelta(false); });
-cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0016)); }, { passive: false });
+cv.addEventListener('wheel', e => { e.preventDefault(); const px = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? viewH : 1);
+  pedirZoom(e.offsetX, e.offsetY, Math.max(-1.5, Math.min(1.5, -px * .0016))); }, { passive: false });
 cv.addEventListener('mouseleave', e => { if (e.relatedTarget && tip.contains(e.relatedTarget)) return; tip.hidden = true; tipProv = -1; hoverProv = -1; });
 tip.addEventListener('mouseleave', e => { if (e.relatedTarget === cv) return; tip.hidden = true; tipProv = -1; });
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-det]'); if (!b) return; e.stopPropagation(); SND.play('click'); tip.hidden = true; tipProv = -1; showProvDetail(+b.dataset.det); }, true);
@@ -10981,8 +11025,8 @@ function showProvDetail(id) {
   el.hidden = false;
   el.querySelector('#pdGo').addEventListener('click', () => { el.hidden = true; selProv = id; selArmy = -1; centerOn(p.x, p.y); tintDirty = true; renderPanel(); });
 }
-document.getElementById('zin').addEventListener('click', () => { if (GLOBE.on) globeOff(); else zoomAt(viewW / 2, viewH / 2, 1.5); });
-document.getElementById('zout').addEventListener('click', () => { if (WRAP && cam.z <= zMin * 1.0001) globeOn(); else zoomAt(viewW / 2, viewH / 2, 1 / 1.5); });
+document.getElementById('zin').addEventListener('click', () => { if (GLOBE.on) globeOff(); else pedirZoom(viewW / 2, viewH / 2, Math.log(1.5)); });
+document.getElementById('zout').addEventListener('click', () => { if (WRAP && cam.z <= zMin * 1.0001) globeOn(); else pedirZoom(viewW / 2, viewH / 2, -Math.log(1.5)); });
 { const sm = document.getElementById('selMin'); if (sm) sm.addEventListener('click', () => { const on = document.body.classList.toggle('selmin'); sm.textContent = on ? _t('▴ Desplegar') : _t('▾ Plegar'); SND.play('click'); }); }
 document.getElementById('zfit').addEventListener('click', () => { if (WRAP) { if (GLOBE.on) globeOff(); else globeOn(); return; } cam.z = zMin; centerOn(W / 2, H / 2); });
 { const zn = document.getElementById('znoche'); if (zn) zn.addEventListener('click', () => { if (!window.MUNDO) return; SND.play('click'); const n = MUNDO.noches(), t = n ? _t('Ver de día') : _t('Ver de noche'); zn.textContent = n ? '☀' : '☾'; zn.title = t; zn.setAttribute('aria-label', t); }); }
@@ -12954,7 +12998,7 @@ function showStart() {
     <nav class="mmsys">${MM_SYS.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mini" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}<span class="mmadm" hidden><button class="mmbtn mini" id="admBtn" title="${_t('Herramientas de administración')}"><svg><use href="#i-lock"/></svg><b>Admin</b></button><span class="mmadmlist" hidden>${items.filter(it => MM_ADMIN.includes(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</span></span>${langPicker('mmlang')}</nav>
     <p class="mmesc">${_t('¿Se ve muy chico? Tu navegador está en modo «Sitio de escritorio». Desactívalo en su menú para jugar más cómodo.')}</p>
     <p class="mmfoot">${_t('Flechas para moverte · Enter para elegir')}</p></div>
-  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? ' · PREPROD M47' : ''}</small>`;
+  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? ' · PREPROD M48' : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
   // ciudad viva de fondo (Emiliano 2026-12-28): un pueblo distinto en cada visita. Si no se puede cargar, vuelve el fondo del caballero
   const vivo = ov.querySelector('#mmVivo'); if (vivo) window.CIUDAD_VIVA.poner(vivo, { alFallar: () => { window.CIUDAD_VIVA = null; if (vivo.isConnected && document.getElementById('mainMenu')) showStart(); } });
@@ -13742,6 +13786,7 @@ const menuCovers = () => { const ov = document.getElementById('overlay'); return
 const sinMapa = () => !playing || !!document.querySelector('#overlay:not([hidden]) .tutask'); // la pregunta del tutorial también, para que responda enseguida
 function frameGap(now) {
   if (menuCovers()) return 250;
+  if (impulsoZoom) return 16;
   if (window.MUNDO && MUNDO.tapado()) return 60; // con la pantalla de carga puesta, todo el tiempo es para armar el mapa
   if (window.MUNDO && MUNDO.vivo()) { const q = now - lastInput; return MUNDO.moviendo() ? 16 : TOUCH_DEV ? (q < 1200 || MUNDO.vuela.on || (!BTL.el.hidden && state.speed > 0) ? 33 : q < 25000 ? 55 : 85) : q < 1500 || MUNDO.vuela.on ? 16 : 33; } // con el mapa vivo se dibuja mucho: al moverlo, fluido; quieto, lo justo para que la gente camine (el iPhone se calentaba)
   if (now - lastInput < 1500 || needFrame) return 16;
@@ -13760,6 +13805,7 @@ function frame(now) {
 function frameBody(now) {
   APOS = null;
   const dt = Math.min(0.25, (now - last) / 1000); last = now;
+  avanzarZoom(dt);
   if (NET || !window.MUNDO || !MUNDO.tapado()) simTick(dt, true);
   if (playing && state.over && !endShown) { endShown = true; showEnd(); SND.say(state.over.win ? 'victoria' : 'derrota'); }
   if (!state.over) endShown = false;
@@ -13769,7 +13815,7 @@ function frameBody(now) {
   if (V3D.on && (V3D.seed !== state.seed || NET || !playing)) v3dSet(playing && !NET && !CAMPW); const covered = menuCovers() || !!(window.CIUDAD && CIUDAD.on); if (!covered && !V3D.on) { APOS = null; render(); }
   BTL.dt = (BTL.dt || 0) + dt; if (BTL.dt > 0.25) { BTL.dt = 0; btlTick(); }
   uiAcc += dt; if (uiAcc > 0.5) { uiAcc = 0; if (playing) { renderBar(); if (!panelPress && performance.now() - selScrollT > 1500) renderSel(); if (tab === 'reinos' || tab === 'ejercitos' || tab === 'investigacion' || tab === 'ranking' || tab === 'provincias') { if (!panelPress) renderDrawer(); } renderLog(); } }
-  miniAcc += dt; if (miniAcc > 0.2 && !covered) { miniAcc = 0; renderMini(); }
+  miniAcc += dt; if (miniAcc > 0.2 && !covered && (!impulsoZoom || miniAcc > .65)) { miniAcc = 0; renderMini(); }
   saveAcc += dt; if (saveAcc > 5 && playing) { saveAcc = 0; save(); }
 }
 // ---------- Panel de batalla: fuerzas, cada tropa con su valor, y las órdenes ----------
@@ -14622,7 +14668,7 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
-<script src="mundo.js?v40" async></script>
+<script src="mundo.js?v41" async></script>
 <script src="ejercitos.js?v16" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>

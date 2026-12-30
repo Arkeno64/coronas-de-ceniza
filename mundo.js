@@ -76,7 +76,14 @@ window.MUNDO = (() => {
   const CEL = innerWidth < 700 || matchMedia('(pointer: coarse)').matches, PPU = CEL ? 5 : 6, NIV = [1.25, 2.5, PPU], FOTOS = new Map(), TOPEF = CEL ? 5e7 : 1.6e8, MASC = new Map(); let bytes = 0, roto = false, saca = false, aire = 0, nuevas = [], abre = 0;
   const lejosOn = () => LEJOS && VIEW.style === 'clasico' && !roto && EMUNDO && playing && !GLOBE.on && !(window.CIUDAD && CIUDAD.on) && (LIGHT !== 'soft' || !!window.CAMPOYA);
   const nivelF = () => { const z = cam.z * Math.min(DPR, 2) * 0.75; return NIV.find(n => n >= z) || PPU; };
-  const db = (() => { let d = null; const abre = () => d = d || new Promise(ok => { try { const q = indexedDB.open('valdmora-fotos', 1); q.onupgradeneeded = () => q.result.createObjectStore('f'); q.onerror = () => ok(null); q.onsuccess = () => { const b = q.result; try { const st = b.transaction('f', 'readwrite').objectStore('f'), n = st.count(); n.onsuccess = () => { if (n.result > 2600) st.clear(); }; } catch (e) { } ok(b); }; } catch (e) { ok(null); } });
+  const db = (() => { let d = null; const abre = () => d = d || new Promise(ok => { try { const q = indexedDB.open('valdmora-fotos', 1); q.onupgradeneeded = () => q.result.createObjectStore('f'); q.onerror = () => ok(null); q.onsuccess = () => { const b = q.result; try { const st = b.transaction('f', 'readwrite').objectStore('f'), n = st.count(); n.onsuccess = () => { if (n.result <= 2600) return;
+          // Recortar mundos anteriores primero, sin borrar la partida activa de golpe.
+          const keys = st.getAllKeys();
+          keys.onsuccess = () => {
+            const actual = String(WSEED) + '|';
+            const lista = keys.result.sort((a,b)=>Number(String(a).startsWith(actual))-Number(String(b).startsWith(actual)));
+            for (const k of lista.slice(0,lista.length-2400)) st.delete(k);
+          }; }; } catch (e) { } ok(b); }; } catch (e) { ok(null); } });
     return { lee: async k => { const b = await abre(); return b ? new Promise(ok => { try { const q = b.transaction('f').objectStore('f').get(k); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); } catch (e) { ok(null); } }) : null; }, guarda: async (k, v) => { const b = await abre(); try { b && b.transaction('f', 'readwrite').objectStore('f').put(v, k); } catch (e) { } } }; })();
   const caja = p => { if (p.tile) return { x: p.x, y: p.y, sx: TX / 2 + SOBRA, sy: TY / 2 + SOBRA }; const s = citySite(p), R = cityR(p) * CITY_SCALE; return { x: s.x, y: s.y, sx: R * 2.1, sy: R * 1.42 }; };
   const claveF = p => { if (!p.tile) return (isReef(p.id) ? 'sumergida1/' : '') + claveCiudad(p); if (p.mar) return 'mar3'; const k = claveCampo(p), c = clima(p).join(); if (p.rv !== ROADS.sig) { p.rv = ROADS.sig; p.rn = buildRoads().filter(r => r.x1 > p.x - TX / 2 && r.x0 < p.x + TX / 2 && r.y1 > p.y - TY / 2 && r.y0 < p.y + TY / 2).length; } return k + '/' + c + '/' + p.rn; };
@@ -100,7 +107,7 @@ window.MUNDO = (() => {
     try {
       const b = f.blob; im = await dibuja(b);
       if (f.cv) await esperaCamara(() => FOTOS.get(f.id) === f);
-      if (FOTOS.get(f.id) === f && f.blob === b) revela(f, im, n);
+      if (FOTOS.get(f.id) === f && f.blob === b && (!f.cv || f.n < n)) revela(f, im, n);
     } catch { f.blob = null; f.key = ''; }
     finally { if (im && im.close) im.close(); f.abriendo = false; abre--; needFrame = true; }
   }
@@ -269,7 +276,10 @@ window.MUNDO = (() => {
     }
     anticipa(L, x, y);
     if (moviendo || saca) return;
-    const d = p => Math.hypot(wdx(p.x - x), p.y - y), falta = []; for (const p of L) { const f = FOTOS.get(idF(p)); if (f) f.uso = T; if (f && f.no) continue; if (!f || f.key !== claveF(p) || (!f.cv && !f.blob && !f.abriendo)) falta.push(p); if (f && f.blob && (!f.cv || f.n !== n) && abre < 2 && f.key) agranda(f, n); } const central = p => { if (p.mar) return false; const c = caja(p); return Math.abs(wdx(c.x - x)) <= c.sx * 0.86 && Math.abs(c.y - y) <= c.sy * 0.86; };
+    // Una vista de mayor resolución sirve al alejarse. Solo se descarta
+    // por presión de memoria; acercarse otra vez no requiere decodificarla.
+    const d = p => Math.hypot(wdx(p.x - x), p.y - y), falta = [];
+    L.sort((a,b)=>d(a)-d(b)); for (const p of L) { const f = FOTOS.get(idF(p)); if (f && f.cv && (f.n <= n || bytes < TOPEF * .9) && Math.abs(wdx(f.x-x)) <= an+f.sx && Math.abs(f.y-y) <= al+f.sy) f.uso = T; if (f && f.no) continue; if (!f || f.key !== claveF(p) || (!f.cv && !f.blob && !f.abriendo)) falta.push(p); if (f && f.blob && (!f.cv || f.n < n) && abre < 2 && f.key) agranda(f, n); } const central = p => { if (p.mar) return false; const c = caja(p); return Math.abs(wdx(c.x - x)) <= c.sx * 0.86 && Math.abs(c.y - y) <= c.sy * 0.86; };
     if (falla) return;
     if (fotos.pre !== WSEED && falta.length) { fotos.pre = WSEED; const c = new Map(); for (const p of falta) if (!p.mar) { const q = artOwner(p.tile ? p.L[0][0] : p); c.set(q, (c.get(q) || 0) + 1); } [...c].sort((a, b) => b[1] - a[1]).slice(0, 3).forEach(q => CIUDAD.adelanta(q[0])); }
     if (!falta.length) {
