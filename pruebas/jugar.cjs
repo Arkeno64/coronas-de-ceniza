@@ -208,10 +208,24 @@ async function jugar(nav, nombre, url) {
       await p.evaluate(() => { cam.z = 1.4; const c = P(selProv); centerOn(c.x, c.y); setSelMin(false); needFrame = true; });
       await p.waitForFunction(() => !MUNDO.visto.length, null, { timeout: 5000 });
     },
+    'ayudas y lote parcial sin realizar compras': async ()=>{
+      await p.evaluate(()=>{
+        if(!consejoObra() || !consejoRecluta() || TUT.length!==6) throw Error('Ayudas incompletas');
+        const O=window.ONLINE, original=O.has;
+        try {
+          const pack=SHOP.find(x=>x.kind==='lote' && x.items.length>1);
+          O.has=()=>false;const total=loteCost(pack);
+          O.has=id=>id===pack.items[0];
+          if(loteCost(pack)>total || shopOwn(pack))throw Error('Lote parcial');
+          O.has=()=>true;
+          if(!shopOwn(pack)||loteCost(pack)!==0)throw Error('Lote completo');
+        } finally { O.has=original; }
+      });
+    },
     'reglas de escaramuza y canje inválido': async () => {
       const anterior = await p.evaluate(() => { const v = state.opt.esc; state.opt.esc = true; return v; });
       await tocar('#rankBadge');
-      exigir(await p.evaluate(() => drawerBody.textContent.includes(escRegla()) && helpHtml().includes(escRegla()) && TUT.find(t=>t.k==='obj').h()===escRegla()), 'reglas contradictorias');
+      exigir(await p.evaluate(() => drawerBody.textContent.includes(escRegla()) && helpHtml().includes(escRegla()) && TUT.find(t=>t.k==='obj').h()===escRegla()+margenInicial() && margenInicial().includes(String(prestige(state.player)))), 'reglas contradictorias');
       await foto('ranking-esc');
       await tocar('#drawerClose');
       await p.evaluate(v => { state.opt.esc = v; }, anterior);
