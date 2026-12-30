@@ -198,65 +198,18 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
     A.k = {}; for (const q of Object.keys(J.p)) { const [k, v, o] = q.split('.'), a = A.k[k] = A.k[k] || []; (a[v] = a[v] || [])[o] = J.p[q]; J.p[q].n = q; } return ARTE[r] = A;
   }
   const hoja = (b, c, o, f) => trozo(b, c).then(async im => { const x = f ? f(im) : subeHoja(im, o); im.src = NADA; await espera(); return x; });
-  // Una sola lámina para Nerath. Ocho fases por dirección, sin descargas adicionales.
-  function faunaMarina() {
-    const im2 = document.createElement('canvas'), g = im2.getContext('2d');
-    im2.width = 1024; im2.height = 512;
-    const J2 = { w: im2.width, h: im2.height, p: {} };
-    function forma(d, color, ancho = 2) {
-      const p = new Path2D(d);
-      g.fillStyle = color; g.fill(p);
-      if (ancho) { g.lineWidth = ancho; g.strokeStyle = '#103746'; g.stroke(p); }
-    }
-    function ojo(x, y) {
-      g.fillStyle = '#102437'; g.beginPath(); g.arc(x,y,3,0,TAU); g.fill();
-      g.fillStyle = '#fff'; g.fillRect(x,y-2,1.6,1.6);
-    }
-    for (const [j, k] of ['nadador','sirena','hipocampo','pez'].entries()) {
-      const q = J2.p[k] = { ppm: [39,41,30,66][j], paso: 1.8, v: [] };
-      for (let d = 0; d < 8; d++) {
-        const v = { w: 124, h: 124, ax: 62, ay: 62, f: [] };
-        q.v.push(v);
-        for (let i = 0; i < 8; i++) {
-          const x = 128*i, y = 128*j, a = TAU*i/8, t = Math.sin(a);
-          v.f.push([x+2,y+2]);
-          if (d) continue;
-          g.save(); g.translate(x+64,y+64);
-          const oro = '#ffd47b', coral = '#ef805b', jade = '#4adac6';
-          if (k === 'hipocampo') {
-            forma('M-6 -39L-23 -42L-17 -29L-29 -27L-19 -16L-31 -9L-18 -5L-24 10L-6 8Z',coral);
-            forma('M1 -47Q17 -48 22 -34L41 -29L39 -20L16 -22Q6 -14 14 -6Q28 12 6 25C-18 38 -5 53 5 43Q10 38 2 36Q16 32 13 44C6 60 -25 54 -15 31Q-8 21 -15 8C-26 -11 -17 -39 1 -47Z',oro);
-            forma('M8 -14Q-12 -3 1 22Q24 10 8 -14','#fff2be',0);
-            forma('M-12 -4L-38 '+(-13+t*10)+'L-30 13L-10 8Z',jade);
-            ojo(9,-34);
-          } else if (k === 'pez') {
-            forma('M-22 0L-52 '+(-22+8*t)+'L-45 0L-52 '+(22+8*t)+'Z',oro);
-            forma('M-25 -9L-9 -30L16 -12Z',coral);
-            forma('M-34 0Q0 -39 44 0Q6 37 -34 0Z',oro);
-            forma('M-15 -12Q-20 0 -12 12L-3 16Q-11 0 -4 -17Z M7 -17Q1 0 10 16L17 14Q10 0 16 -15Z','#248395',0);
-            ojo(28,-3);
-          } else {
-            const fin = j ? '#ed8c77' : jade;
-            g.save(); g.translate(-30,8*t); g.rotate(.45*t);
-            forma('M3 0Q-8 -19 -25 -16L-15 0L-25 17Q-9 17 3 0Z',fin); g.restore();
-            forma('M8 -10Q-8 -14 -34 '+(8*t)+'Q-8 15 8 9Z','#199495');
-            forma('M-25 '+(8*t)+'L0 2L-5 8Z',fin,0);
-            forma('M-1 -10Q8 -18 22 -11L25 8Q14 13 -1 9Z','#72cfce');
-            forma('M1 -12L8 -14L8 10L1 10Z',oro);
-            forma('M17 0Q22 10 31 9L'+(47+5*t)+' 5L44 12Q19 24 10 7Z','#93e5db');
-            forma('M20 -9Q20 -28 36 -23Q50 -13 35 -4L27 -1Z','#a3e0d9');
-            forma('M38 -22Q31 -35 13 -27L-5 -22L16 -17L10 -12L25 -7L28 -20Z',j ? '#a83b47' : '#224a64');
-            ojo(36,-14);
-          }
-          g.restore();
-        }
-      }
-    }
-    return { J2, im2 };
-  }
   function conGente(A) { return A.GV ? Promise.resolve(A) : A.pg = A.pg || (async () => { // la gente del reino y los animales
+    // Nerath comparte una lámina para habitantes y fauna. No necesita animales terrestres.
+    if (A.r === 'triton') {
+      const [J, b] = await Promise.all([baja('nado-triton.json', 'json'), baja('nado-triton.webp', 'blob')]);
+      A.G = A.V = await hoja(b, null, { pre: 1, mip: 1, medio: 1 });
+      A.GB = A.GV = J;
+      A.F = J.p;
+      if (ARTE[A.r] !== A) gl.deleteTexture(A.V);
+      return A;
+    }
     const r = A.r, [B0, GV, gb, gv] = await Promise.all([baja('bichos.json', 'json'), baja('fig-' + r + '.json', 'json'), COMUNES.bichos && !VIDA[r] ? null : baja('bichos.webp', 'blob'), baja('fig-' + r + '.webp', 'blob')]); let GB = B0; A.V = await hoja(gv, null, { pre: 1, mip: 1, medio: 1 });
-    let vida = r === "triton" ? faunaMarina() : null; if (!vida && VIDA[r]) try { const [J2, im2] = await Promise.all([baja(`vida-${r}.json`, 'json'), baja(`vida-${r}.webp`, 'blob').then(b => trozo(b))]); vida = { J2, im2 }; } catch (e) { console.warn('sin vida suelta', e); } // si falta, la ciudad se ve igual, sin ellas
+    let vida = null; if (VIDA[r]) try { const [J2, im2] = await Promise.all([baja(`vida-${r}.json`, 'json'), baja(`vida-${r}.webp`, 'blob').then(b => trozo(b))]); vida = { J2, im2 }; } catch (e) { console.warn('sin vida suelta', e); } // si falta, la ciudad se ve igual, sin ellas
     if (vida) A.G = await hoja(gb, null, null, im => { const { J2, im2 } = vida, c = document.createElement('canvas'), k = CHICO ? 0.5 : 1, y = im.height + 2; GB.w = Math.max(im.width, im2.width); GB.h = y + im2.height; c.width = GB.w * k; c.height = GB.h * k; const g = c.getContext('2d'); g.scale(k, k); g.drawImage(im, 0, 0); g.drawImage(im2, 0, y); im2.src = NADA;
       for (const q of Object.values(J2.p)) for (const v of q.v) if (v) for (const f of v.f) f[1] += y; Object.assign(GB.p, J2.p); const t = textura(c, { pre: 1, mip: 1 }); c.width = c.height = 1; A.solo = 1; return t; });
     else { const q = COMUNES.bichos || (COMUNES.bichos = { J: B0, t: await hoja(gb, null, { pre: 1, mip: 1, medio: 1 }) }); GB = q.J; A.G = q.t; }
@@ -648,13 +601,13 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
     if (s.bancos) {
       const marino = (k, a, b, z, dx, dy, fase) => {
         if (!ve(a, b * SE, 9)) return;
-        const q = A.F[k], g = q.v[0], f = g.f[Math.floor(fase) % 8];
-        const ancho = 62 / q.ppm, lado = dx < 0 ? -1 : 1;
-        const giro = k === 'hipocampo' ? .08 * Math.sin(fase*.8) : Math.atan2(dy*.72, Math.abs(dx)+.08);
-        const co = Math.cos(giro), si = Math.sin(giro);
-        const p = (u,v) => [a+lado*ancho*(u*co-v*si), b, z+ancho*(u*si+v*co)/CE];
-        const x = f[0]/A.GB.w, y = f[1]/A.GB.h, X = x+124/A.GB.w, Y = y+124/A.GB.h;
-        cosa([p(-1,1),p(1,1),p(1,-1),p(-1,-1)], [[x,y],[X,y],[X,Y],[x,Y]],0,.28,0,0);
+        const q = A.F[k], g = q.v[rumbo(dx, dy)], f = g.f[Math.floor(fase) % g.f.length];
+        const escala = (k === 'pez' ? .68 : k === 'hipocampo' ? 1.22 : 1) / q.ppm;
+        const l = a - g.ax * escala, r = l + g.w * escala;
+        const arriba = z + g.ay * escala / CE, abajo = arriba - g.h * escala / CE;
+        const x = f[0]/A.GV.w, y = f[1]/A.GV.h, X = x+g.w/A.GV.w, Y = y+g.h/A.GV.h;
+        cosa([[l,b,arriba],[r,b,arriba],[r,b,abajo],[l,b,abajo]],
+          [[x,y],[X,y],[X,Y],[x,Y]], 0, .08, 1, 0);
       };
       for (const e of s.gente) if (e.n <= hay) {
         const fase = T * (e.k === 'hipocampo' ? 5 : 8) + e.n * 16;
