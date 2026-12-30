@@ -198,9 +198,65 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
     A.k = {}; for (const q of Object.keys(J.p)) { const [k, v, o] = q.split('.'), a = A.k[k] = A.k[k] || []; (a[v] = a[v] || [])[o] = J.p[q]; J.p[q].n = q; } return ARTE[r] = A;
   }
   const hoja = (b, c, o, f) => trozo(b, c).then(async im => { const x = f ? f(im) : subeHoja(im, o); im.src = NADA; await espera(); return x; });
+  // Una sola lámina para Nerath. Ocho fases por dirección, sin descargas adicionales.
+  function faunaMarina() {
+    const im2 = document.createElement('canvas'), g = im2.getContext('2d');
+    im2.width = 1024; im2.height = 512;
+    const J2 = { w: im2.width, h: im2.height, p: {} };
+    function forma(d, color, ancho = 2) {
+      const p = new Path2D(d);
+      g.fillStyle = color; g.fill(p);
+      if (ancho) { g.lineWidth = ancho; g.strokeStyle = '#103746'; g.stroke(p); }
+    }
+    function ojo(x, y) {
+      g.fillStyle = '#102437'; g.beginPath(); g.arc(x,y,3,0,TAU); g.fill();
+      g.fillStyle = '#fff'; g.fillRect(x,y-2,1.6,1.6);
+    }
+    for (const [j, k] of ['nadador','sirena','hipocampo','pez'].entries()) {
+      const q = J2.p[k] = { ppm: [39,41,30,66][j], paso: 1.8, v: [] };
+      for (let d = 0; d < 8; d++) {
+        const v = { w: 124, h: 124, ax: 62, ay: 62, f: [] };
+        q.v.push(v);
+        for (let i = 0; i < 8; i++) {
+          const x = 128*i, y = 128*j, a = TAU*i/8, t = Math.sin(a);
+          v.f.push([x+2,y+2]);
+          if (d) continue;
+          g.save(); g.translate(x+64,y+64);
+          const oro = '#ffd47b', coral = '#ef805b', jade = '#4adac6';
+          if (k === 'hipocampo') {
+            forma('M-6 -39L-23 -42L-17 -29L-29 -27L-19 -16L-31 -9L-18 -5L-24 10L-6 8Z',coral);
+            forma('M1 -47Q17 -48 22 -34L41 -29L39 -20L16 -22Q6 -14 14 -6Q28 12 6 25C-18 38 -5 53 5 43Q10 38 2 36Q16 32 13 44C6 60 -25 54 -15 31Q-8 21 -15 8C-26 -11 -17 -39 1 -47Z',oro);
+            forma('M8 -14Q-12 -3 1 22Q24 10 8 -14','#fff2be',0);
+            forma('M-12 -4L-38 '+(-13+t*10)+'L-30 13L-10 8Z',jade);
+            ojo(9,-34);
+          } else if (k === 'pez') {
+            forma('M-22 0L-52 '+(-22+8*t)+'L-45 0L-52 '+(22+8*t)+'Z',oro);
+            forma('M-25 -9L-9 -30L16 -12Z',coral);
+            forma('M-34 0Q0 -39 44 0Q6 37 -34 0Z',oro);
+            forma('M-15 -12Q-20 0 -12 12L-3 16Q-11 0 -4 -17Z M7 -17Q1 0 10 16L17 14Q10 0 16 -15Z','#248395',0);
+            ojo(28,-3);
+          } else {
+            const fin = j ? '#ed8c77' : jade;
+            g.save(); g.translate(-30,8*t); g.rotate(.45*t);
+            forma('M3 0Q-8 -19 -25 -16L-15 0L-25 17Q-9 17 3 0Z',fin); g.restore();
+            forma('M8 -10Q-8 -14 -34 '+(8*t)+'Q-8 15 8 9Z','#199495');
+            forma('M-25 '+(8*t)+'L0 2L-5 8Z',fin,0);
+            forma('M-1 -10Q8 -18 22 -11L25 8Q14 13 -1 9Z','#72cfce');
+            forma('M1 -12L8 -14L8 10L1 10Z',oro);
+            forma('M17 0Q22 10 31 9L'+(47+5*t)+' 5L44 12Q19 24 10 7Z','#93e5db');
+            forma('M20 -9Q20 -28 36 -23Q50 -13 35 -4L27 -1Z','#a3e0d9');
+            forma('M38 -22Q31 -35 13 -27L-5 -22L16 -17L10 -12L25 -7L28 -20Z',j ? '#a83b47' : '#224a64');
+            ojo(36,-14);
+          }
+          g.restore();
+        }
+      }
+    }
+    return { J2, im2 };
+  }
   function conGente(A) { return A.GV ? Promise.resolve(A) : A.pg = A.pg || (async () => { // la gente del reino y los animales
     const r = A.r, [B0, GV, gb, gv] = await Promise.all([baja('bichos.json', 'json'), baja('fig-' + r + '.json', 'json'), COMUNES.bichos && !VIDA[r] ? null : baja('bichos.webp', 'blob'), baja('fig-' + r + '.webp', 'blob')]); let GB = B0; A.V = await hoja(gv, null, { pre: 1, mip: 1, medio: 1 });
-    let vida = null; if (VIDA[r]) try { const [J2, im2] = await Promise.all([baja(`vida-${r}.json`, 'json'), baja(`vida-${r}.webp`, 'blob').then(b => trozo(b))]); vida = { J2, im2 }; } catch (e) { console.warn('sin vida suelta', e); } // si falta, la ciudad se ve igual, sin ellas
+    let vida = r === "triton" ? faunaMarina() : null; if (!vida && VIDA[r]) try { const [J2, im2] = await Promise.all([baja(`vida-${r}.json`, 'json'), baja(`vida-${r}.webp`, 'blob').then(b => trozo(b))]); vida = { J2, im2 }; } catch (e) { console.warn('sin vida suelta', e); } // si falta, la ciudad se ve igual, sin ellas
     if (vida) A.G = await hoja(gb, null, null, im => { const { J2, im2 } = vida, c = document.createElement('canvas'), k = CHICO ? 0.5 : 1, y = im.height + 2; GB.w = Math.max(im.width, im2.width); GB.h = y + im2.height; c.width = GB.w * k; c.height = GB.h * k; const g = c.getContext('2d'); g.scale(k, k); g.drawImage(im, 0, 0); g.drawImage(im2, 0, y); im2.src = NADA;
       for (const q of Object.values(J2.p)) for (const v of q.v) if (v) for (const f of v.f) f[1] += y; Object.assign(GB.p, J2.p); const t = textura(c, { pre: 1, mip: 1 }); c.width = c.height = 1; A.solo = 1; return t; });
     else { const q = COMUNES.bichos || (COMUNES.bichos = { J: B0, t: await hoja(gb, null, { pre: 1, mip: 1, medio: 1 }) }); GB = q.J; A.G = q.t; }
@@ -409,7 +465,7 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
         const orilla = i > 0 && est[i - 1] === 2 || i + 1 < L.length && est[i + 1] === 2 || i === 0 || i === L.length - 1; if (orilla || (i % 14 === 7 && u > 3)) { torre(i); u = 0; } u++; } }
     // --- corrales y campos
     const ocup = E.map(e => [e.x - e.hx, e.x + e.hx, e.y - e.hy, e.y + e.hy]), dp = await medirDistancia(mascara(() => { for (const o of ocup) poli([[o[0], o[2]], [o[1], o[2]], [o[1], o[3]], [o[0], o[3]]].map(q => aP(...q))); FR.forEach(m => linea(m.L, 3)); }), w, h, d); await espera(); if (!C.seguir()) return null;
-    const corr = [], afuera = (a, b, m) => lee(dm, a, b) > m + 3 && lee(dw, a, b) > m && lee(dk, a, b) > m && lee(dp, a, b) > m; for (let i = 0; i < (CA ? CA.corrales : 2 + Math.min(3, B.establo || 0)); i++) for (let t = 0; t < 200; t++) { let a = U(-ga * 0.8, ga * 0.8), b = U(gb0 * 0.75, gb1 * 0.65); if (!afuera(a, b, 11) || corr.some(c => Math.hypot(c.a - a, c.b - b) < 30)) continue; const k = i && i <= (B.establo || 0) && A.r !== 'centauro' ? 'caballo' : i % 2 ? 'vaca' : 'oveja'; if (!lejos(a, b, 15)) { let q = 1; for (let m = 0; m < 80; m++) { const t2 = m * 2.4, x = a + m * 0.7 * Math.cos(t2), y = b + m * 0.7 * Math.sin(t2); if (lejos(x, y, 15) && afuera(x, y, 11) && !corr.some(c => Math.hypot(c.a - x, c.b - y) < 26)) { a = x; b = y; q = 0; break; } } if (q) break; } corr.push({ a, b, k }); pon(A.k.corral[0][0], a, b); for (let j = 0; j < (k === 'oveja' ? 10 : 5); j++) { let x = a, y = b; for (let n = 0; n < 40; n++) { const q = 6 * Math.sqrt(rnd()), o = rnd() * TAU; x = a + q * Math.cos(o); y = b + q * Math.sin(o) * 0.9; if (!estorba(x - a, y - b) && !s.pasto.some(e => Math.hypot(e.a - x, e.b - y) < (k === 'oveja' ? 1.5 : 2.6))) break; } s.pasto.push({ k, a: x, b: y, ca: a, cb: b, d: Math.floor(rnd() * 8), t: U(0, 9), f: rnd() * 8 }); } break; }
+    const corr = [], afuera = (a, b, m) => lee(dm, a, b) > m + 3 && lee(dw, a, b) > m && lee(dk, a, b) > m && lee(dp, a, b) > m; for (let i = 0; A.r !== 'triton' && i < (CA ? CA.corrales : 2 + Math.min(3, B.establo || 0)); i++) for (let t = 0; t < 200; t++) { let a = U(-ga * 0.8, ga * 0.8), b = U(gb0 * 0.75, gb1 * 0.65); if (!afuera(a, b, 11) || corr.some(c => Math.hypot(c.a - a, c.b - b) < 30)) continue; const k = i && i <= (B.establo || 0) && A.r !== 'centauro' ? 'caballo' : i % 2 ? 'vaca' : 'oveja'; if (!lejos(a, b, 15)) { let q = 1; for (let m = 0; m < 80; m++) { const t2 = m * 2.4, x = a + m * 0.7 * Math.cos(t2), y = b + m * 0.7 * Math.sin(t2); if (lejos(x, y, 15) && afuera(x, y, 11) && !corr.some(c => Math.hypot(c.a - x, c.b - y) < 26)) { a = x; b = y; q = 0; break; } } if (q) break; } corr.push({ a, b, k }); pon(A.k.corral[0][0], a, b); for (let j = 0; j < (k === 'oveja' ? 10 : 5); j++) { let x = a, y = b; for (let n = 0; n < 40; n++) { const q = 6 * Math.sqrt(rnd()), o = rnd() * TAU; x = a + q * Math.cos(o); y = b + q * Math.sin(o) * 0.9; if (!estorba(x - a, y - b) && !s.pasto.some(e => Math.hypot(e.a - x, e.b - y) < (k === 'oveja' ? 1.5 : 2.6))) break; } s.pasto.push({ k, a: x, b: y, ca: a, cb: b, d: Math.floor(rnd() * 8), t: U(0, 9), f: rnd() * 8 }); } break; }
     const ce = [], idm = new Uint8Array(N), info = []; for (let t = 0; t < 1600 && ce.length < (CA ? CA.campos : 16 + (B.prod || 0) * 4) * Math.pow(K / K0, 2.4); t++) { const a = U(-ga, ga), b = U(gb0 * 0.98, gb1 * 0.98); if (lee(dm, a, b) < 16 || (CA && !CA.siembra(a / K, -b / K)) || ce.some(q => Math.hypot(q[0] - a, q[1] - b) < 46)) continue; ce.push([a, b]); }
     const CUL = { trigo: [7, 8], cebada: [9, 9], rastrojo: [10, 10], arado: [11, 12], huerta: [13, 13], vid: [14, 14], olivo: [20, 20] }; const dcf = new Float32Array(N).fill(9);
     for (const [a0, b0] of ce) { const n = 3 + Math.floor(rnd() * 3), r0 = U(28, 42), f = rnd() * 9, sem = Array.from({ length: n }, () => { const t = rnd() * TAU, q = r0 * 0.75 * Math.sqrt(rnd()); return [a0 + q * Math.cos(t), b0 + q * Math.sin(t)]; }), cu = Array.from({ length: n }, () => { const k = elige(['trigo', 'trigo', 'trigo', 'cebada', 'cebada', 'arado', 'huerta', 'vid', 'rastrojo', 'olivo']); return elige(CUL[k]); }), base = info.length; info.push(...cu); if (info.length > 250) break;
@@ -460,6 +516,20 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
     const peso = L => { let t = rnd() * L.reduce((q, c) => q + c.L, 0); for (const c of L) if ((t -= c.L) < 0) return c; return L[0]; };
     const n = s.CA ? 0 : clamp(Math.round(tot / 9 * (1 + 0.6 * s.gen)), 26, 230); for (let i = 0; i < n; i++) { const c = peso(dentro), k = elige(PASEO), e = camina(c, k); if (rnd() < 0.22) camina(c, elige(PASEO), { i: e.i, d: e.d, lat: e.lat + 1, v: e.v }); }
     if (afuera.length) for (let i = 0; i < 5 * afuera.length; i++) camina(peso(afuera), elige(['viajero', 'labriego', 'mercader', 'aldeana', 'changarin', 'guardia']));
+    if (G.hipocampo) {
+      s.aves = [];
+      for (const e of s.gente) {
+        e.k = rnd() < .5 ? 'nadador' : 'sirena';
+        e.v *= 1.32;
+      }
+      if (red.length) for (let i = 0; i < Math.max(3, n / 15); i++)
+        camina(peso(red), 'hipocampo', { v: U(1.1, 1.6) });
+      s.bancos = Array.from({ length: s.CA ? 2 : 8 }, () => ({
+        a: U(-.65,.65)*o.Rm, b: U(-.5,.5)*o.Rm, z: U(3,7),
+        fase: U(0,TAU), r: U(6,14), w: U(.11,.23)
+      }));
+      return;
+    }
     const bestias = ['mula', 'burro', 'carguero'], carros = ['barriles', 'verduras', 'toldo']; let nc = 0; const carga = c => { const k = nc++ % 2 ? 'tiro' : 'buey'; camina(c, k, { lat: 0.4, v: 0.8, carro: carros[nc % 3] }); }, reata = c => { const e = camina(c, elige(bestias), { lat: 0.9, v: 0.85 }); camina(c, elige(['mercader', 'changarin', 'viajero', 'labriego']), { i: e.i, d: e.d, lat: 1.9, v: 0.85, guia: e }); };
     const lar = dentro.filter(c => c.L > 40); for (let i = 0; i < Math.max(2, n / 24); i++) if (lar.length) carga(peso(lar)); if (!s.CA) for (let i = 0; i < Math.max(2, n / 18); i++) reata(peso(dentro)); for (const c of afuera) { carga(c); if (c.L > 90) carga(c); reata(c); }
     const ronda = (a, b, r, k, v = 0.6) => { const t = rnd() * TAU, P = [[a - r * Math.cos(t), b - r * Math.sin(t)], [a + r * Math.cos(t), b + r * Math.sin(t)]]; camina(lin(P), k, { solo: 1, lat: 0, v }); };
@@ -547,7 +617,7 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
   }
   function paso(s, dt, T) { // un cuadro de vida
     asedio(s, dt); const prisa = s.sit && s.alarma < 1 ? 2.1 : 1; if (prisa > 1) for (const e of s.gente) if (e.para > 0.05) e.para = 0.05; // tocan a rebato: todos corren a esconderse
-    trato(s, dt); const G = s.A.F, H = s.gente, mov = e => !(e.para > 0) && !(e.guia && e.guia.para > 0);
+    if (!s.bancos) trato(s, dt); const G = s.A.F, H = s.gente, mov = e => !(e.para > 0) && !(e.guia && e.guia.para > 0);
     for (const e of H) {
       if (e.para > 0) { e.para -= dt; continue; } const Z = e.cita; if (Z) { const x = Z.a - e.a, y = Z.b - e.b, l = Math.hypot(x, y); Z.t -= dt; if (l < 0.12 || Z.t < 0) { e.cita = null; Z.g.viene--; if (l < 0.6 && s.charlas.includes(Z.g)) { Z.g.m.push(e); Z.g.nac = 1; e.g = Z.g; e.para = 9 + Math.random() * 16; saluda(e); for (const q of Z.g.m) if (q !== e && !(q.w > 0) && Math.random() < 0.7) saluda(q); e.fh = 0; e.ht = 0; } else e.cd = 10; continue; } const m = Math.min(l, e.v * dt); e.a += x / l * m; e.b += y / l * m; const w = 1 - Math.exp(-dt * 6); e.da += (x / l - e.da) * w; e.db += (y / l - e.db) * w; e.dir = rumbo(e.da, e.db, e.dir); const g = G[e.k]; e.f = (e.f + m / g.paso * g.v[0].f.length) % g.v[0].f.length; continue; } const vel = e.v * e.fr * prisa; if (e.guia) { e.d = e.guia.d; e.c = e.guia.c; e.i = clamp(e.guia.i + e.d * 0.6, 0, e.c.L); if (PERROS[e.k]) { e.lat = e.guia.lat; e.dl = e.guia.dl + 0.6 + (s.A.GV.grueso || 0.42) * 0.85; } if (e.guia.para > 0) continue; } else e.i += e.d * vel * dt;
       if (e.gira && (e.i <= 0 || e.i >= e.c.L)) e.i = e.i <= 0 ? e.c.L - 0.01 : 0.01; if (e.i <= 0 || e.i >= e.c.L) { const q = e.c.P[e.i <= 0 ? 0 : e.c.P.length - 1], o = []; e.i = clamp(e.i, 0, e.c.L); if (!e.solo && !e.guia) { for (const c of s.red) if (c !== e.c && (!e.carro || c.L > 30)) for (let j = 0; j < c.P.length; j += 2) if (Math.hypot(c.P[j][0] - q[0], c.P[j][1] - q[1]) < 5) { o.push([c, c.l[j]]); break; } if (o.length) { const z = o[Math.floor(Math.random() * o.length)]; e.c = z[0]; e.i = z[1]; e.d = e.i < 8 ? 1 : e.i > e.c.L - 8 ? -1 : Math.random() < 0.5 ? 1 : -1; } else e.d = -e.d; } else if (e.solo) { e.d = -e.d; e.para = 1 + Math.random() * 4; } }
@@ -556,7 +626,7 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
       if (e.carro) { const w = 1 - Math.exp(-dt * 1.6), h = Math.hypot(e.da, e.db) || 1; if (e.ox == null) { e.ox = e.da / h; e.oy = e.db / h; e.r = 0; } e.ox += (e.da / h - e.ox) * w; e.oy += (e.db / h - e.oy) * w; const c = G[e.carro]; e.dc = rumbo(e.ox, e.oy, e.dc); e.r = (e.r + D / c.paso * 6) % 6; } }
     esquivar(s, dt, mov);
     for (const e of H) if (e.guia && PERROS[e.k]) for (const q of H) { if (q === e) continue; const x = e.a - q.a, y = e.b - q.b; if (Math.abs(x) > 0.8 || Math.abs(y) > 0.8) continue; const l = Math.hypot(x, y) || 0.01, m = Math.min(0.75 - l, dt * 2.5); if (m > 0) { e.a += x / l * m; e.b += y / l * m; } } // el perro le deja lugar a la gente
-    { const o = s.poblar, PU = s.puente; for (const e of H) { const q = o.dw(e.a, e.b); if (q > 0.9 || (PU && Math.abs(e.a - PU[0]) < 11 && Math.abs(e.b - PU[1]) < 5)) continue; const x = o.dw(e.a + 1, e.b) - o.dw(e.a - 1, e.b), y = o.dw(e.a, e.b + 1) - o.dw(e.a, e.b - 1), l = Math.hypot(x, y) || 1; e.a += x / l * (0.9 - q); e.b += y / l * (0.9 - q); e.dl *= 0.9; } } // el borde del agua frena a todos
+    if (!s.bancos) { const o = s.poblar, PU = s.puente; for (const e of H) { const q = o.dw(e.a, e.b); if (q > 0.9 || (PU && Math.abs(e.a - PU[0]) < 11 && Math.abs(e.b - PU[1]) < 5)) continue; const x = o.dw(e.a + 1, e.b) - o.dw(e.a - 1, e.b), y = o.dw(e.a, e.b + 1) - o.dw(e.a, e.b - 1), l = Math.hypot(x, y) || 1; e.a += x / l * (0.9 - q); e.b += y / l * (0.9 - q); e.dl *= 0.9; } } // el borde del agua frena a todos
     for (const e of s.movil) if (e.f != null) { e.z0 = e.z0 == null ? e.z : e.z0; e.z = e.z0 + Math.sin(T * 0.9 + e.f) * 0.05; }
     const V8 = s.A.F; s.susto = (s.susto || 0) - dt; const mira = s.susto < 0; if (mira) s.susto = 0.18;
     for (const e of s.pasto) if (e.lib) e.vi !== false && suelto(s, e, dt, mira); else if (e.echado) e.f = (e.f + dt * 1.2) % 4; else { // pastan, y cada tanto caminan un poco dentro del corral
@@ -575,6 +645,28 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
     if (!s.A.GV) return;
     const A = s.A, te = (A.GV.talla || 1.76) / 1.76, L = [], hay = s.hay = Math.min(1 - noche * 0.62, 1 - (s.alarma || 0) * 1.02), PU = s.puente, fuegos = s.puestos.filter(e => e.k === 'fogon' && ve(e.a, e.b * SE, 8)), tinte = s.fauna && s.fauna.luz || 0;
     const fig = (k, fr, d, a, b, al) => { const q = A.F[k], g = q.v[d || 0]; let h = 0; if (PU && Math.abs(a - PU[0]) < 9 && Math.abs(b - PU[1]) < 5) { h = 2.1 * (1 - ((a - PU[0]) / 9) ** 2) + 0.1; b = PU[1] + clamp(b - PU[1], -1.3, 1.3); } L.push([g, g.f[fr % g.f.length], a, b, al, h, q.ppm, A.GV.p[k] ? 1 : 0, k === 'fogon' ? 1 : tinte === 1 && /^(espectro|sabueso)/.test(k) ? 0.95 : fuegos.reduce((m, f) => Math.max(m, (tinte ? 0.12 : 0.8) * clamp(1.25 - Math.hypot(f.a - a, f.b - b) / 4, 0, 1)), 0), k === 'fogon' ? (tinte ? 2 : 1) : tinte === 1 && /^(espectro|sabueso)/.test(k) ? 2 : 0]); };
+    if (s.bancos) {
+      const marino = (k, a, b, z, dx, dy, fase) => {
+        if (!ve(a, b * SE, 9)) return;
+        const q = A.F[k], g = q.v[0], f = g.f[Math.floor(fase) % 8];
+        const ancho = 62 / q.ppm, lado = dx < 0 ? -1 : 1;
+        const giro = k === 'hipocampo' ? .08 * Math.sin(fase*.8) : Math.atan2(dy*.72, Math.abs(dx)+.08);
+        const co = Math.cos(giro), si = Math.sin(giro);
+        const p = (u,v) => [a+lado*ancho*(u*co-v*si), b, z+ancho*(u*si+v*co)/CE];
+        const x = f[0]/A.GB.w, y = f[1]/A.GB.h, X = x+124/A.GB.w, Y = y+124/A.GB.h;
+        cosa([p(-1,1),p(1,1),p(1,-1),p(-1,-1)], [[x,y],[X,y],[X,Y],[x,Y]],0,.28,0,0);
+      };
+      for (const e of s.gente) if (e.n <= hay) {
+        const fase = T * (e.k === 'hipocampo' ? 5 : 8) + e.n * 16;
+        marino(e.k,e.a,e.b,2.5+e.n*1.6+.36*Math.sin(fase*.35),e.da,e.db,fase);
+      }
+      for (const banco of s.bancos) for (let i=0; i<6; i++) {
+        const t = T*banco.w+banco.fase-i*.12, r = banco.r+(i%3-1)*1.2;
+        marino('pez',banco.a+r*Math.cos(t),banco.b+.65*r*Math.sin(t),
+          banco.z+.55*Math.sin(t*3+i),-Math.sin(t),.65*Math.cos(t),T*12+i);
+      }
+      return;
+    }
     for (const e of s.gente) { if (e.n > hay && !e.carro || s.alarma > e.n) continue; if (e.carro && noche > 0.5 && e.n > 0.5) continue; if (!ve(e.a, e.b * SE, 7)) continue; if (e.carro && e.ox != null) { const h = Math.hypot(e.ox, e.oy) || 1; fig(e.carro, e.r | 0, e.dc, e.a - e.ox / h * TIRO, e.b - e.oy / h * TIRO, 1.9); } if (e.para > 0 && A.F[e.k + '.h']) fig(e.k + '.h', e.fh | 0, e.dir, e.a, e.b, (e.k === 'chico' ? 1.25 : 1.75) * te); else if (CUERPO[e.k] && e.guia && e.guia.para > 0 && A.F[e.k + '.p']) fig(e.k + '.p', T * 4 | 0, e.dir, e.a, e.b, 0.7); else fig(e.k, e.f | 0, e.dir, e.a, e.b, CUERPO[e.k] ? A.F[e.k].alto || 1.7 : (e.k === 'chico' ? 1.25 : 1.75) * te); }
     for (const e of s.quietos) { if (e.n > hay || !ve(e.a, e.b * SE, 4)) continue; fig(e.k, e.fh != null ? e.fh : e.k === 'q.siembra' ? Math.max(0, (T * 6 + e.f * 5) % 11 - 3 | 0) : e.k === 'q.pesca' ? [0, 1, 2, 3][(T * 1.4 + e.f) % 14 | 0] || 0 : 0, e.d, e.a, e.b, (e.k === 'q.sentado' ? 1.3 : e.k === 'chico.h' ? 1.25 : 1.7) * te); }
     for (const e of s.puestos) if (e.k && ve(e.a, e.b * SE, 5)) fig(e.k, e.k === 'fogon' ? (T * 12 + e.f) | 0 : (T * 1.5 + e.f) | 0, e.d, e.a, e.b, e.k === 'fogon' ? 0.3 : (A.F[e.k].alto || 2) * (e.k === 'pozo' ? 0.67 : 0.96));
