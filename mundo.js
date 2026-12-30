@@ -333,7 +333,7 @@ window.MUNDO = (() => {
     if (vuelo) vuelta(dt); gesto(); telon(); if (!moviendo) { biomas(); busca(); } fotos(); if (cam.z <= ENTRA) { carteles(); return; }
     const [mx, my] = centro(); for (const s of E.values()) if (Math.abs(wdx(s.sitio.x - mx)) < s.SX + viewW / cam.z / 2 && Math.abs(s.sitio.y - my) < s.SY + viewH / cam.z / 2) { s.uso = T; visto.push(s); if (!s.campo) sitiada(s); CIUDAD3.paso(s, dt, T); }
     visto.sort((a, b) => (b.campo ? 1 : 0) - (a.campo ? 1 : 0) || lejos(b, ...centro()) - lejos(a, ...centro()));
-    TODOS.length = 0; sendas = 0; if (cam.z >= 6) for (const s of [...visto].reverse()) tropas(s, Math.min(0.5, real / 1000));
+    TODOS.length = 0; sendas = 0; for (const s of [...visto].reverse()) tropas(s, Math.min(0.5, real / 1000));
     for (const s of visto) { const M = new Map(); for (const [f, q, x, y, S] of TODOS) { let v = q; if (S !== s) { const [a, b] = local(s, x, y); if (Math.abs(a) > s.SX * s.K || Math.abs(b) > s.SY * s.K / CY) continue; v = [q[0], q[1], q[2], a, b]; } let L = M.get(f); if (!L) M.set(f, L = []); L.push(v); } s.tropas = [...M]; }
     if (R.size > 60) for (const [i, r] of R) if (T - r.vez > 20 && !state.armies.some(a => a.id === i)) R.delete(i);
     if (visto.length && real < 400) { len = len * 0.94 + real * 0.06; if (len > 55 && esc > 0.5) { esc *= 0.8; len = 25; } } carteles();
