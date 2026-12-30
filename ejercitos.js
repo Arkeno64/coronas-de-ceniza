@@ -32,7 +32,18 @@ window.EJER = (() => {
     const f = a.f === 'neutral' ? 'neutral' : AF(a.f), w = h * 0.36, L = w / PROP, yt = y - h * 0.94, i = Math.floor(now * 7 + a.id * 5) % 12, p = pano(f, w * e, (i + 12) % 12), r = w / p.w;
     const asta = (col, gr) => { c.strokeStyle = col; c.lineCap = 'round'; c.lineWidth = gr; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - h); c.stroke(); };
     c.save(); c.transform(1, 0, -0.75, -0.24, 0.75 * y, 1.24 * y); c.globalAlpha *= 0.24; asta('#10131c', h * 0.035); c.fillStyle = '#10131c'; c.fillRect(x - w / 2, yt, w, L * 0.9); c.restore(); // sombra sobre el suelo
-    asta('rgba(20,13,7,.9)', h * 0.046); asta('#6b4826', h * 0.026);
+    asta('rgba(20,13,7,.9)', h * 0.046); const real=galaOn(a.f), gala=facGala(a.f);
+    asta(real ? '#ffdd81' : '#6b4826', h * 0.026);
+    if (real) borde='#ffdd81';
+    if (gala) {
+      c.save(); c.strokeStyle='#ffe8a6'; c.lineWidth=h*.022;
+      for (const lado of [-1,1]) {
+        const u=x+lado*w*.6;
+        c.beginPath(); c.moveTo(u,yt); c.quadraticCurveTo(u+lado*w*.26,yt+w*.4,u,yt+w*.85); c.stroke();
+        c.fillStyle=borde; c.beginPath(); c.arc(u,yt+w*.85,w*.105,0,2*Math.PI); c.fill(); c.stroke();
+      }
+      c.restore();
+    }
     c.drawImage(p, x - w / 2 - p.mg * r, yt, p.width * r, p.height * r);
     c.lineWidth = h * 0.044; c.strokeStyle = 'rgba(20,13,7,.9)'; c.beginPath(); c.moveTo(x - w * 0.6, yt); c.lineTo(x + w * 0.6, yt); c.stroke(); c.lineWidth = h * 0.024; c.strokeStyle = borde; c.stroke();
     c.beginPath(); c.moveTo(x, y - h * 1.12); c.lineTo(x + h * 0.03, y - h * 1.04); c.lineTo(x, y - h * 0.97); c.lineTo(x - h * 0.03, y - h * 1.04); c.closePath(); c.fillStyle = borde; c.fill(); c.lineWidth = h * 0.012; c.strokeStyle = 'rgba(20,13,7,.9)'; c.stroke();
@@ -60,7 +71,7 @@ window.EJER = (() => {
   // de cerca, sus soldados se ven a escala real en el terreno (mundo.js): acá van solo el estandarte, las placas y la marca de elegido
   function real(a, R, x, y, k, sel, mine, fighting, now, d, px, e) {
     const c = ctx, col = borde(a, mine), al0 = c.globalAlpha, K = cortes(), lejos = 1 - suave(4.5, 8, cam.z); if (R.marcha) [x, y] = R.c;
-    if (sel || fighting) { c.globalAlpha = al0 * R.f; c.lineWidth = 2.4 * px; c.strokeStyle = fighting ? '#d63c28' : '#f1c75b'; for (const b of R.bl) { c.beginPath(); b.e.forEach((q, i) => i ? c.lineTo(...q) : c.moveTo(...q)); c.closePath(); c.fillStyle = fighting ? 'rgba(214,60,40,.10)' : 'rgba(241,199,91,.14)'; c.fill(); c.setLineDash([9 * px, 5 * px]); c.lineDashOffset = -now * 26 * px; c.stroke(); } c.setLineDash([]); c.globalAlpha = al0; }
+    if (sel || fighting) { c.globalAlpha = al0 * R.f; c.lineWidth = 2.4 * px; c.strokeStyle = mine ? (sel ? '#fff3af' : '#69dce8') : fighting ? '#d63c28' : '#f1c75b'; for (const b of R.bl) { c.beginPath(); b.e.forEach((q, i) => i ? c.lineTo(...q) : c.moveTo(...q)); c.closePath(); c.fillStyle = mine ? 'rgba(65,189,215,.10)' : fighting ? 'rgba(214,60,40,.10)' : 'rgba(241,199,91,.14)'; c.fill(); c.setLineDash(mine ? [] : [9 * px, 5 * px]); c.lineDashOffset = -now * 26 * px; c.stroke(); } c.setLineDash([]); c.globalAlpha = al0; }
     if (mine) MUNDO.marcas(c, a, px, now);
     if (threatOf(a)) threatHalo(c, x, y, 34 * px, 18 * px, now);
     const h = (tacOf(a) && cam.z > 7 ? 34 : 46 + 22 * lejos) * px, by = y; estandarte(c, a, x, by, h, e, now, col); c.globalAlpha = al0;
@@ -74,7 +85,7 @@ window.EJER = (() => {
     c.save();
     if (sel || fighting) {
       c.beginPath(); c.ellipse(x, y, 22 * px, 11 * px, 0, 0, 7);
-      c.strokeStyle = fighting ? '#d63c28' : '#f1c75b'; c.lineWidth = 2.4 * px; c.stroke();
+      c.strokeStyle = mine ? (sel ? '#fff3af' : '#69dce8') : fighting ? '#d63c28' : '#f1c75b'; c.lineWidth = 2.4 * px; c.stroke();
     }
     if (threatOf(a)) threatHalo(c, x, y, 34 * px, 18 * px, now);
     estandarte(c, a, x, y, h, c.getTransform().a, now, borde(a, mine));
@@ -142,7 +153,7 @@ window.EJER = (() => {
       const e = F.q[i] || (F.q[i] = [X * t, Y * t]), s = Math.min(1, dt * 0.75);
       e[0] += (X * t - e[0]) * s; e[1] += (Y * t - e[1]) * s; P.push([q, e[0], e[1], i]); const R = LARGO[q] * gr * m / KN * 0.45; x0 = Math.min(x0, e[0] - R); x1 = Math.max(x1, e[0] + R); y0 = Math.min(y0, e[1] - R); y1 = Math.max(y1, e[1] + R * 0.6); });
     F.c = [(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2];
-    if (!aparte && (sel || fighting)) { c.save(); c.beginPath(); c.ellipse(x + F.c[0], y + F.c[1], F.c[2] * 1.14 + 7 * px, F.c[3] * 1.18 + 6 * px, 0, 0, 7); c.lineWidth = 2.4 * px; if (sel) { c.fillStyle = 'rgba(241,199,91,.10)'; c.fill(); c.setLineDash([9 * px, 6 * px]); c.lineDashOffset = -now * 22 * px; } c.strokeStyle = fighting ? '#d63c28' : '#f1c75b'; c.stroke(); c.restore(); }
+    if (!aparte && (sel || fighting)) { c.save(); c.beginPath(); c.ellipse(x + F.c[0], y + F.c[1], F.c[2] * 1.14 + 7 * px, F.c[3] * 1.18 + 6 * px, 0, 0, 7); c.lineWidth = 2.4 * px; if (sel) { c.fillStyle = 'rgba(241,199,91,.10)'; c.fill(); c.setLineDash([9 * px, 6 * px]); c.lineDashOffset = -now * 22 * px; } c.strokeStyle = mine ? (sel ? '#fff3af' : '#69dce8') : fighting ? '#d63c28' : '#f1c75b'; c.stroke(); c.restore(); }
     for (const [q, X, Y, i] of P.sort((p, q) => p[2] - q[2])) barco(c, r, q, x + X, y + Y, ca, -sb * CYN, m, k0, now, i, va); if (va || k0 > 2) needFrame = true; if (aparte) return true;
     const h = (a.f === 'neutral' ? 0.68 : 1) * (k0 < 4.5 ? Math.min(56, 34 + 9 * k0) : Math.max(44, 56 - (k0 - 4.5) * 2)) * px, f = P[0] || [0, 0, 0], by = y + F.c[1] - F.c[3] * 0.1; if (threatOf(a)) threatHalo(c, x, y, 34 * px, 18 * px, now); // estandarte y placa miden siempre lo mismo en la pantalla
     estandarte(c, a, x + F.c[0], by, h, c.getTransform().a, now, borde(a, mine)); countPill(a, x + F.c[0], by + 9 * px, 13 * px, mine); engMark(a, x + F.c[0] - 23 * px, by + 9 * px, 13 * px); return true;

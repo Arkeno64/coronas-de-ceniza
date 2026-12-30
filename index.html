@@ -35,7 +35,7 @@
 (function(){if(/iPhone|iPad|iPod/.test(navigator.userAgent)){var m=document.querySelector('meta[name=viewport]');m.content+=',maximum-scale=1'} /* iOS: no amplía solo al tocar un campo de texto; el gesto de pellizcar sigue andando */
 var v=window.visualViewport;if(!v)return;var r=document.documentElement;
 function f(){var z=v.scale>1.005&&v.scale<1.6,p=function(k,n){r.style.setProperty(k,(z?Math.max(0,Math.round(n)):0)+'px')};p('--vvl',v.offsetLeft);p('--vvr',r.clientWidth-v.offsetLeft-v.width);p('--vvb',r.clientHeight-v.offsetTop-v.height)}
-v.addEventListener('resize',f);v.addEventListener('scroll',f);f()})();</script><script>var VALD_VER="v279";</script><script>/* preprod (pre.valdmora.com): sin métricas, ranking ni compras reales */var VALD_PRE=location.hostname==="pre.valdmora.com";/* app de Android (Capacitor, packaging/mobile): sin compras, login por el navegador del sistema, enlaces a valdmora.com */var VALD_APP=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());if(VALD_APP){document.documentElement.classList.add('vapp');document.write('<style>.vapp a[href="/pricing"],.vapp .ysep:has(+ a[href="/pricing"]){display:none!important}</style>');}if(VALD_APP)document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(!h||h[0]==='#'||/^(javascript|mailto|tel):/i.test(h))return;var u=/^https?:/i.test(h)?h:h[0]==='/'?'https://valdmora.com'+h:null;if(!u||/^https?:\/\/localhost/i.test(u))return;e.preventDefault();Capacitor.Plugins.Browser.open({url:u});},true);</script><script>document.write('<script src="i18n.js?v39-' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=2"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
+v.addEventListener('resize',f);v.addEventListener('scroll',f);f()})();</script><script>var VALD_VER="v279";</script><script>/* preprod (pre.valdmora.com): sin métricas, ranking ni compras reales */var VALD_PRE=location.hostname==="pre.valdmora.com";/* app de Android (Capacitor, packaging/mobile): sin compras, login por el navegador del sistema, enlaces a valdmora.com */var VALD_APP=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());if(VALD_APP){document.documentElement.classList.add('vapp');document.write('<style>.vapp a[href="/pricing"],.vapp .ysep:has(+ a[href="/pricing"]){display:none!important}</style>');}if(VALD_APP)document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(!h||h[0]==='#'||/^(javascript|mailto|tel):/i.test(h))return;var u=/^https?:/i.test(h)?h:h[0]==='/'?'https://valdmora.com'+h:null;if(!u||/^https?:\/\/localhost/i.test(u))return;e.preventDefault();Capacitor.Plugins.Browser.open({url:u});},true);</script><script>document.write('<script src="i18n.js?v40-' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=2"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
 window.PWA = (() => {
   let prompt = null;
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -11057,7 +11057,7 @@ function avisoIncursion() {
   if (el.textContent !== txt) el.textContent = txt;
 }
 function riesgo(a,p) {
-  if (!p || p.sea || p.owner===a.f || !known(p.id) || !canAttack(a.f,p)) return '';
+  if (!p || p.sea || p.owner===a.f || !known(p.id) || !canSee(p.id) || !canAttack(a.f,p)) return '';
   const enemigos = armiesAt(p.id).filter(b=>b.f===p.owner && seeArmy(b));
   const u = sumU(enemigos), base = power(a.u,null,'atk',a.f);
   const ataque = power(a.u,u,'atk',a.f) * (0.4 + 0.6*(a.mor ?? 1));
@@ -11110,8 +11110,8 @@ const tutCap = () => owned(state.player).find(p => p.capital) || owned(state.pla
 // orden (Emiliano 2026-12-20, que los jugadores vuelvan): primero la conquista con el ejército que ya tienes, para que haya acción en los primeros minutos
 const TUT = [
   { k: 'conq', t: () => state.tut.target >= 0 ? `${_t("Conquista ")}${P(state.tut.target).name}` : _t('Conquista una aldea'), s: () => { const n = state.tut.target >= 0 ? P(state.tut.target).name : ''; return { va: `${_t('En camino a ')}${n}…`, pelea: `${_t('Conquistando ')}${n}…` }[tutConq()] || `${_t('Toca ')}${n}${_t(' en el mapa')}`; },
-    h: () => { const c = tutConq(); return c === 'pelea' ? _t('Tu ejército ya está en la aldea. Cuando venza a la guarnición y termine el asedio, será tuya.') : c === 'va' ? (spTurns() ? _t('Tu ejército va en camino. Pulsa «Terminar turno» para que pase el tiempo.') : _t('Tu ejército va en camino. El reloj corre más rápido hasta que la conquistes.')) : _t('Toca la aldea que brilla en el mapa: tu ejército marchará hacia ella.'); }, rw: { oro: 100, madera: 60, piedra: 40 } },
-  { k: 'rec', t: () => _t('Recluta tus primeras tropas'), h: () => _t('En el panel de tu capital elige una tropa en la fila Tropas (en el celular, pestaña Reclutar). Las tropas tardan unas horas en salir.'), rw: { oro: 60, madera: 40 } },
+    h: () => { const c = tutConq(); return c === 'pelea' ? _t('Tu ejército ya está en la aldea. Cuando venza a la guarnición y termine el asedio, será tuya.') : c === 'va' ? (spTurns() ? _t('Tu ejército va en camino. Pulsa «Terminar turno» para que pase el tiempo.') : _t('Tu ejército va en camino. El reloj corre más rápido hasta que la conquistes.')) : (isEsc() ? _t('Toca la aldea iluminada para ganar territorio. Al final del día 10 gana quien tenga más prestigio.') : _t('Toca la aldea que brilla en el mapa: tu ejército marchará hacia ella.')); }, rw: { oro: 100, madera: 60, piedra: 40 } },
+  { k: 'rec', t: () => _t('Recluta tus primeras tropas'), h: () => _t('En tu capital, abre Tropas o Reclutar. Si esperas caballería, elige lanceros. Revisa el tiempo antes de confirmar.'), rw: { oro: 60, madera: 40 } },
   { k: 'split', t: () => _t('Divide tu ejército'), h: () => _t('Selecciona el ejército de tu capital y pulsa Dividir: una mitad defiende y la otra puede salir a conquistar.'), rw: { grano: 40, hierro: 40 } },
   { k: 'build', t: () => (tutCap() || {}).b?.mercado ? _t('Mejora tu mercado') : _t('Construye un mercado'), h: () => _t('En tu capital elige Mercado en la fila Obras: +3 de oro cada 6 h por nivel. Los mercados solo van en ciudades.'), rw: { oro: 150, madera: 100 } },
   { k: 'tech', t: () => _t('Empieza una investigación'), h: () => { const a = techAdvice(state.player); return `${_t("Abre Investigación (la probeta, a la derecha).")}${a ? `${_t(" El erudito recomienda <b>")}${esc(TECH[a.k].n)}</b>: ${esc(a.why)}.` : ''}`; }, rw: { grano: 60, hierro: 60 } },
@@ -13315,7 +13315,7 @@ const SHOP = [
   { id: 'avatar:ciervo', kind: 'avatar', n: _t('Ciervo'), cost: 60 },
   { id: 'avatar:kraken', kind: 'avatar', n: _t('Kraken'), cost: 60 },
   { id: 'avatar:golem', kind: 'avatar', n: _t('Gólem de ceniza'), cost: 60 },
-  { id: 'ejercito:gala', kind: 'ejercito', n: _t('Ejército de gala'), d: _t('Tus lanceros, arqueros y caballería en el mapa'), cost: 120 },
+  { id: 'ejercito:gala', kind: 'ejercito', n: _t('Estandarte real'), d: _t('Asta dorada y remate real para tus estandartes.'), cost: 120 },
   { id: 'estandarte:leon', kind: 'estandarte', n: _t('Estandarte del león'), d: _t('En tu capital, con el color de tu reino'), cost: 80 },
   { id: 'estandarte:torre', kind: 'estandarte', n: _t('Estandarte de la torre'), d: _t('En tu capital, con el color de tu reino'), cost: 80 },
   { id: 'estandarte:espadas', kind: 'estandarte', n: _t('Estandarte de guerra'), d: _t('En tu capital, con el color de tu reino'), cost: 80 },
@@ -13330,7 +13330,7 @@ const SHOP = [
   { id: 'marco:hielo', kind: 'marco', n: _t('Marco de hielo'), cost: 150 },
   { id: 'marco:raices', kind: 'marco', n: _t('Marco de raíces'), cost: 150 },
   { id: 'marco:coral', kind: 'marco', n: _t('Marco de coral'), cost: 150 },
-  ...GALAS.map(f => ({ id: 'gala:' + f, kind: 'gala', n: `${_t('Gala')}: ${(F_BASE[f] || PUEBLOS[f]).name}`, d: _t('Lanceros, arqueros, caballería y los 5 barcos, cuando juegas con esta facción'), cost: 200 })),
+  ...GALAS.map(f => ({ id: 'gala:' + f, kind: 'gala', n: `${_t('Estandarte de gala')}: ${(F_BASE[f] || PUEBLOS[f]).name}`, d: _t('Lanceros, arqueros, caballería y los 5 barcos, cuando juegas con esta facción'), cost: 200 })),
   { id: 'titulo:murallas', kind: 'titulo', n: _t('Rompemurallas'), cost: 40 },
   { id: 'titulo:hierro', kind: 'titulo', n: _t('Mano de Hierro'), cost: 40 },
   { id: 'titulo:pacto', kind: 'titulo', n: _t('Voz del Pacto'), cost: 40 },
@@ -14404,6 +14404,6 @@ window.MP = MP;
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
 <script src="mundo.js?v37" async></script>
-<script src="ejercitos.js?v15" async></script>
+<script src="ejercitos.js?v16" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>
