@@ -547,11 +547,12 @@ async function jugar(nav, nombre, url) {
           const {x,y,width,height}=mini.getBoundingClientRect();return {x,y,width,height};
         });
         for(const [i,x] of [.17,.68,.17].entries()){
-          await p.mouse.click(r.x+x*r.width,r.y+.46*r.height);
+          if(r.width) await p.mouse.click(r.x+x*r.width,r.y+.46*r.height);
+          else await p.evaluate(x=>{centerOn(x*W,.46*H);needFrame=true},x); // sin minimapa en pantallas angostas
           const t=Date.now();
           for(const ms of [100,500,1500,3000]){
             await p.waitForTimeout(Math.max(0,ms-Date.now()+t));
-            console.log(i,Date.now()-t,await p.evaluate(()=>[BASE.seen,BASE.left,BASE.reuso,cam.x,BASE.ver]));
+            console.log(i,Date.now()-t,await p.evaluate(()=>[BASE.seen,BASE.left,BASE.reuso,cam.x,BASE.ver,BASE.nx,BASE.ny]));
             await foto('mapa'+i+'-'+ms);
           }
           await p.waitForFunction(()=>BASE.seen);

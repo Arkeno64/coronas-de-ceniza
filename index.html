@@ -9600,7 +9600,7 @@ const vistas2D = [];
 function vaciarVistas2D() { for(const v of vistas2D) dropCv(v.cv); vistas2D.length=0; }
 function volver2D(B,s,key,now) {
   const w=B.cv.width,h=B.cv.height;
-  const limite=Math.min(3,Math.floor((LOWMEM?12:48)*1048576/(4*w*h)));
+  const limite=Math.min(3,Math.floor((LOWMEM?20:48)*1048576/(4*w*h)));
   if(!limite || !B.s) return;
   const ajuste=v=>WRAP?W*Math.round((cam.x-v.x0)/W):0;
   const dx=v=>(cam.x-v.x0-ajuste(v))*v.s, dy=v=>(cam.y-v.y0)*v.s;
