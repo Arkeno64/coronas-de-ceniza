@@ -76,7 +76,7 @@ window.MUNDO = (() => {
   const CEL = innerWidth < 700 || matchMedia('(pointer: coarse)').matches, PPU = CEL ? 5 : 6, NIV = [1.25, 2.5, PPU], FOTOS = new Map(), TOPEF = CEL ? 5e7 : 1.6e8, MASC = new Map(); let bytes = 0, roto = false, saca = false, aire = 0, nuevas = [], abre = 0;
   const lejosOn = () => LEJOS && VIEW.style === 'clasico' && !roto && EMUNDO && playing && !GLOBE.on && !(window.CIUDAD && CIUDAD.on) && (LIGHT !== 'soft' || !!window.CAMPOYA);
   const nivelF = () => { const z = cam.z * Math.min(DPR, 2) * 0.75; return NIV.find(n => n >= z) || PPU; };
-  const db = (() => { let d = null; const abre = () => d = d || new Promise(ok => { try { const q = indexedDB.open('valdmora-fotos', 1); q.onupgradeneeded = () => q.result.createObjectStore('f'); q.onerror = () => ok(null); q.onsuccess = () => { const b = q.result; try { const st = b.transaction('f', 'readwrite').objectStore('f'), n = st.count(); n.onsuccess = () => { if (n.result <= 2600) return;
+  const db = (() => { let d = null; const abre = () => d = d || new Promise(ok => { try { const q = indexedDB.open(window.M57?'valdmora-fotos-m57':'valdmora-fotos', 1); q.onupgradeneeded = () => q.result.createObjectStore('f'); q.onerror = () => ok(null); q.onsuccess = () => { const b = q.result; try { const st = b.transaction('f', 'readwrite').objectStore('f'), n = st.count(); n.onsuccess = () => { if (n.result <= 2600) return;
           // Recortar mundos anteriores primero, sin borrar la partida activa de golpe.
           const keys = st.getAllKeys();
           keys.onsuccess = () => {

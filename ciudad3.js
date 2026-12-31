@@ -2,6 +2,7 @@
 // por separado, con su altura) y las compone en WebGL2 con sombras entre ellas, agua, campos irregulares y gente que camina.
 // Lo usa ciudad.js para los reinos que ya tienen piezas (REINOS). Medidas en metros: a = derecha, b = hacia el fondo, z = arriba; en pantalla y = b*SE + z*CE.
 window.CIUDAD3 = (() => {
+  let temporal57;
   const V = 'v26', REINOS = { saltmar: { dar: 1, verde: ['cipres', 'olivo', 'olivo', 'frondoso', 'frondoso'] }, aldric: {}, eldwen: { verde: ['frondoso', 'frondoso', 'pino'] }, khardun: { verde: ['pino'], nieve: 0.5, pinar: 1 }, umbral: { ceniza: 1 }, varn: {}, thalyr: { verde: ['pino', 'frondoso', 'frondoso'] }, durnhal: { verde: ['pino', 'pino', 'frondoso'], pinar: 1 }, myrr: { verde: ['cipres', 'olivo', 'olivo', 'frondoso'] }, troll: { pinar: 1, verde: ['pino', 'frondoso'] }, gnomo: {}, hada: { verde: ['frondoso'] }, centauro: { verde: ['frondoso', 'frondoso', 'olivo'] }, gigante: { verde: ['pino'], nieve: 0.8, pinar: 1 }, triton: { verde: ['frondoso', 'olivo'] } }, // dar: el palacio tiene dársena, canal y faro
     DIR = 'img/ciudad3/', K0 = 2.8, SE = Math.sin(38.3 * Math.PI / 180), CE = Math.cos(38.3 * Math.PI / 180), SOL = [-1, 0.28, 0.74], LX = SOL[0] / SOL[2], LY = SOL[1] / SOL[2], HN = Math.hypot(1, 0.28), HX = -1 / HN, HY = 0.28 / HN, H2 = Math.SQRT1_2, TAU = Math.PI * 2, AGUA = -1.5;
   const TS = 512 / 22, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
@@ -307,8 +308,25 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
     for (let j = 1; j < h - 1; j++) { for (let i = 1; i < w - 1; i++) { const k = j * w + i, e = E0[k]; if (e < 0.4) continue; const sx = (E0[k + 1] - E0[k - 1]) / (2 * D), sy = (E0[k + w] - E0[k - w]) / (2 * D), X = i * D - ga + ox, Y = j * D + y0 + oy; let hh = 0, dx = 0, dy = 0, am = 0.5, fr = 1 / 26; const fz = ss(2, 26, e);
         for (let o = 0; o < 3; o++) { const px = X * fr, py = Y * fr, ux = (sy * 1.5 + dy * 0.7), uy = -(sx * 1.5 + dx * 0.7), ix = Math.floor(px), iy = Math.floor(py), fx = px - ix, fy = py - iy; let c = 0, ex = 0, ey = 0, W = 0; for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { const hz = ((ix + u & 63) + (iy + v & 63) * 64 + o * 4096) * 2, qx = fx - u - TAZ[hz], qy = fy - v - TAZ[hz + 1], p = Math.exp(-2 * (qx * qx + qy * qy)), g = (qx * ux + qy * uy) * TAU, sn = -Math.sin(g) * p; c += Math.cos(g) * p; ex += sn * ux; ey += sn * uy; W += p; } hh += c / W * am; dx += ex / W * am; dy += ey / W * am; am *= 0.52; fr *= 2; }
         H[k] = Math.min(58, Math.max(0, e + hh * (1.2 + e * 0.24) * fz)); } if (j % 80 === 0) { await espera(); if (!C.seguir()) return null; } }
-    const V = new Float32Array(N * 6); let n = 0; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = j * w + i, iz = H[i ? k - 1 : k], de = H[i < w - 1 ? k + 1 : k], ab = H[j ? k - w : k], ar = H[j < h - 1 ? k + w : k]; V[n++] = i * D - ga; V[n++] = j * D + y0; V[n++] = H[k]; V[n++] = (iz - de) / (2 * D); V[n++] = (ab - ar) / (2 * D); V[n++] = (iz + de + ab + ar - 4 * H[k]) / (D * D); }
     const I = []; for (let j = h - 2; j >= 0; j--) for (let i = 0; i < w - 1; i++) { const k = j * w + i; if (H[k] > 0.02 || H[k + 1] > 0.02 || H[k + w] > 0.02 || H[k + w + 1] > 0.02) I.push(k, k + 1, k + w, k + 1, k + w + 1, k + w); }
+    let V;
+    if(window.M57 && C.seguir.foto){
+    // Conservar orden de triángulos y los mismos vecinos de la altura original.
+    const indice=new Int32Array(N);
+    let usados=0;
+    for(const k of I)if(!indice[k])indice[k]=++usados;
+    V=new Float32Array(usados*6);
+    for(let r=0;r<I.length;r++){
+      const k=I[r],i=k%w,j=Math.floor(k/w);
+      I[r]=Math.abs(indice[k])-1;
+      if(indice[k]<0)continue;
+      let n=I[r]*6;
+      indice[k]=-indice[k];
+      const iz = H[i ? k - 1 : k], de = H[i < w - 1 ? k + 1 : k], ab = H[j ? k - w : k], ar = H[j < h - 1 ? k + w : k]; V[n++] = i * D - ga; V[n++] = j * D + y0; V[n++] = H[k]; V[n++] = (iz - de) / (2 * D); V[n++] = (ab - ar) / (2 * D); V[n++] = (iz + de + ab + ar - 4 * H[k]) / (D * D);
+    }
+    } else {
+    V = new Float32Array(N * 6); let n = 0; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = j * w + i, iz = H[i ? k - 1 : k], de = H[i < w - 1 ? k + 1 : k], ab = H[j ? k - w : k], ar = H[j < h - 1 ? k + w : k]; V[n++] = i * D - ga; V[n++] = j * D + y0; V[n++] = H[k]; V[n++] = (iz - de) / (2 * D); V[n++] = (ab - ar) / (2 * D); V[n++] = (iz + de + ab + ar - 4 * H[k]) / (D * D); }
+    }
     return { V, I: new Uint32Array(I), o: [ox % 8192, oy % 8192], alto: (a, b) => { const x = clamp((a + ga) / D, 0, w - 1.001), y = clamp((b - y0) / D, 0, h - 1.001), i = x | 0, j = y | 0, u = x - i, v = y - j, k = j * w + i; return (H[k] * (1 - u) + H[k + 1] * u) * (1 - v) + (H[k + w] * (1 - u) + H[k + w + 1] * u) * v; } };
   }
   // cuánta gente vive (0 = pueblo chico, 1 = gran capital): con eso la ciudad ocupa más terreno y tiene más casas, más altas
@@ -441,14 +459,22 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
         pon(A.k[nm][Math.round(th / TAU * 32) % 32][0], a, b, { k: ks, mu: 1 });
         const orilla = i > 0 && est[i - 1] === 2 || i + 1 < L.length && est[i + 1] === 2 || i === 0 || i === L.length - 1; if (orilla || (i % 14 === 7 && u > 3)) { torre(i); u = 0; } u++; } }
     // --- corrales y campos
-    const ocup = E.map(e => [e.x - e.hx, e.x + e.hx, e.y - e.hy, e.y + e.hy]), dp = await medirDistancia(mascara(() => { for (const o of ocup) poli([[o[0], o[2]], [o[1], o[2]], [o[1], o[3]], [o[0], o[3]]].map(q => aP(...q))); FR.forEach(m => linea(m.L, 3)); }), w, h, d); await espera(); if (!C.seguir()) return null;
+    // En fotos de campo, evitar leer del lienzo máscaras que sabemos vacías.
+    // distancia() devuelve exactamente 400 en cada celda para una máscara vacía.
+    const fotoCampo = window.M57 && foto && !!CA;
+    const ocup = E.map(e => [e.x - e.hx, e.x + e.hx, e.y - e.hy, e.y + e.hy]);
+    const dp = fotoCampo && !ocup.length && !FR.length ? new Float32Array(N).fill(400) : await medirDistancia(mascara(() => { for (const o of ocup) poli([[o[0], o[2]], [o[1], o[2]], [o[1], o[3]], [o[0], o[3]]].map(q => aP(...q))); FR.forEach(m => linea(m.L, 3)); }), w, h, d); await espera(); if (!C.seguir()) return null;
     const corr = [], afuera = (a, b, m) => lee(dm, a, b) > m + 3 && lee(dw, a, b) > m && lee(dk, a, b) > m && lee(dp, a, b) > m; for (let i = 0; A.r !== 'triton' && i < (CA ? CA.corrales : 2 + Math.min(3, B.establo || 0)); i++) for (let t = 0; t < 200; t++) { let a = U(-ga * 0.8, ga * 0.8), b = U(gb0 * 0.75, gb1 * 0.65); if (!afuera(a, b, 11) || corr.some(c => Math.hypot(c.a - a, c.b - b) < 30)) continue; const k = i && i <= (B.establo || 0) && A.r !== 'centauro' ? 'caballo' : i % 2 ? 'vaca' : 'oveja'; if (!lejos(a, b, 15)) { let q = 1; for (let m = 0; m < 80; m++) { const t2 = m * 2.4, x = a + m * 0.7 * Math.cos(t2), y = b + m * 0.7 * Math.sin(t2); if (lejos(x, y, 15) && afuera(x, y, 11) && !corr.some(c => Math.hypot(c.a - x, c.b - y) < 26)) { a = x; b = y; q = 0; break; } } if (q) break; } corr.push({ a, b, k }); pon(A.k.corral[0][0], a, b); for (let j = 0; j < (k === 'oveja' ? 10 : 5); j++) { let x = a, y = b; for (let n = 0; n < 40; n++) { const q = 6 * Math.sqrt(rnd()), o = rnd() * TAU; x = a + q * Math.cos(o); y = b + q * Math.sin(o) * 0.9; if (!estorba(x - a, y - b) && !s.pasto.some(e => Math.hypot(e.a - x, e.b - y) < (k === 'oveja' ? 1.5 : 2.6))) break; } s.pasto.push({ k, a: x, b: y, ca: a, cb: b, d: Math.floor(rnd() * 8), t: U(0, 9), f: rnd() * 8 }); } break; }
     const ce = [], idm = new Uint8Array(N), info = []; for (let t = 0; t < 1600 && ce.length < (CA ? CA.campos : 16 + (B.prod || 0) * 4) * Math.pow(K / K0, 2.4); t++) { const a = U(-ga, ga), b = U(gb0 * 0.98, gb1 * 0.98); if (lee(dm, a, b) < 16 || (CA && !CA.siembra(a / K, -b / K)) || ce.some(q => Math.hypot(q[0] - a, q[1] - b) < 46)) continue; ce.push([a, b]); }
     const CUL = { trigo: [7, 8], cebada: [9, 9], rastrojo: [10, 10], arado: [11, 12], huerta: [13, 13], vid: [14, 14], olivo: [20, 20] }; const dcf = new Float32Array(N).fill(9);
     for (const [a0, b0] of ce) { const n = 3 + Math.floor(rnd() * 3), r0 = U(28, 42), f = rnd() * 9, sem = Array.from({ length: n }, () => { const t = rnd() * TAU, q = r0 * 0.75 * Math.sqrt(rnd()); return [a0 + q * Math.cos(t), b0 + q * Math.sin(t)]; }), cu = Array.from({ length: n }, () => { const k = elige(['trigo', 'trigo', 'trigo', 'cebada', 'cebada', 'arado', 'huerta', 'vid', 'rastrojo', 'olivo']); return elige(CUL[k]); }), base = info.length; info.push(...cu); if (info.length > 250) break;
       for (let j = Math.max(0, Math.floor(Y(b0 - r0 * 1.6))); j < Math.min(h, Y(b0 + r0 * 1.6)); j++) for (let i = Math.max(0, Math.floor(X(a0 - r0 * 1.6))); i < Math.min(w, X(a0 + r0 * 1.6)); i++) { const k = j * w + i; if (idm[k]) continue; let a = (i + 0.5) * d - ga, b = (j + 0.5) * d + gb0; const a1 = a + 5 * Math.sin(b * 0.07 + 1) + 3.2 * Math.sin(a * 0.11 + b * 0.05), b1 = b + 5 * Math.sin(a * 0.08) + 3 * Math.sin(b * 0.13 + 2), th = Math.atan2(b1 - b0, a1 - a0), rr = r0 * (1 + 0.2 * Math.sin(2 * th + f) + 0.13 * Math.sin(3 * th + f * 2) + 0.07 * Math.sin(5 * th)), q = Math.hypot(a1 - a0, b1 - b0); if (q > rr) continue; let m1 = 1e9, m3 = 1e9, z = 0; for (let e = 0; e < n; e++) { const v = Math.hypot(a1 - sem[e][0], b1 - sem[e][1]); if (v < m1) { m3 = m1; m1 = v; z = e; } else if (v < m3) m3 = v; } if (dm[k] < 9 || dw[k] < 8 || dk[k] < 5 || dp[k] < 4 || (CA && ds[k] < 5) || (dF && dF[k] < 6.5) || (dMu && dMu[k] < 6.5) || corr.some(c => Math.hypot(c.a - a, c.b - b) < 10.5)) continue; idm[k] = base + z + 1; dcf[k] = Math.min((m3 - m1) / 2, rr - q); } await espera(); if (!C.seguir()) return null; }
-    const lin = await medirDistancia(idm.map((v, k) => v && v === idm[k + 1] && v === idm[k + w] ? 0 : 1), w, h, d); // también cuenta el borde con el campo vecino
-    for (let i = 0; i < N; i++) dcf[i] = idm[i] ? Math.min(dcf[i], lin[i]) : 0;
+    // Sin centros de cultivo idm queda en cero y la salida anterior era todo cero.
+    if (fotoCampo && !ce.length) dcf.fill(0);
+    else {
+      const lin = await medirDistancia(idm.map((v, k) => v && v === idm[k + 1] && v === idm[k + w] ? 0 : 1), w, h, d); // también cuenta el borde con el campo vecino
+      for (let i = 0; i < N; i++) dcf[i] = idm[i] ? Math.min(dcf[i], lin[i]) : 0;
+    }
     const cultivo = (a, b) => { const v = idm[clamp(Math.floor(Y(b)), 0, h - 1) * w + clamp(Math.floor(X(a)), 0, w - 1)]; return v ? info[v - 1] : 0; };
     // --- verde
     const ladera = (a, b) => { const z = alt(a, b); return z < 24 && Math.hypot(alt(a + 2, b) - alt(a - 2, b), alt(a, b + 2) - alt(a, b - 2)) < 3.2; }; const V1 = A.k, ar = []; const planta = (a, b, L, sep, k = 1, m = 1.4) => { if (Math.abs(a) > ga || b < gb0 || b > gb1 || lee(dw, a, b) < m + 0.8 || lee(dp, a, b) < 1.6 || lee(dk, a, b) < 5 || lee(dc, a, b) < 2.8 || Math.abs(lee(dm, a, b)) < 6 || cultivo(a, b) || (lee(ds, a, b) < 3 && !(RE && ladera(a, b))) || corr.some(c => Math.hypot(c.a - a, c.b - b) < 11) || ar.some(q => (q[0] - a) ** 2 + (q[1] - b) ** 2 < sep * sep)) return false; ar.push([a, b]); const Z = PV && PV.bioma ? PV.bioma(a / K, -b / K) : null; if (Z) { const q = rnd(), seco = V1.olivo || V1.frondoso; if (Z[2] > 0.5) { if (q < 0.45 * Math.min(1, Z[2] * 1.2)) return true; L = q < 0.9 ? seco : V1.pino; } else if (Z[0] > 0.4 || Z[3] < 0.25) L = q < 0.9 ? V1.pino : V1.frondoso; else if (Z[2] > 0.25) L = q < 0.45 ? seco : L; else if (Z[3] > 0.8 && REINOS[C.arte].pinar) L = q < 0.6 ? V1.frondoso : V1.pino; } pon(elige(L)[0], a, b, { z: alt(a, b), k: k * U(0.8, 1.15), sesgo: 2.2, tono: U(0.9, 1.08), verde: 8 }); return true; };
@@ -469,12 +495,31 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
       } }
     await espera(); if (!C.seguir()) return null;
     // --- lo que lee el suelo
-    const dz = await medirDistancia(mascara(() => { for (const o of E) if (/^(plaza|mercado|templo|academia)$/.test(o.k) || (o.m && o.m.k === 'centro')) poli([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => aP(o.x + i * o.hx, o.y + j * o.hy))); }), w, h, d); // los patios de piedra se rodean de adoquines
+    // En campo dm vale 400. Sólo se consulta dz dentro de la ciudad (dm < 0).
+    const dz = fotoCampo ? null : await medirDistancia(mascara(() => { for (const o of E) if (/^(plaza|mercado|templo|academia)$/.test(o.k) || (o.m && o.m.k === 'centro')) poli([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => aP(o.x + i * o.hx, o.y + j * o.hy))); }), w, h, d); // los patios de piedra se rodean de adoquines
+    if(fotoCampo){
+    const t1=new Uint8Array(N*4),t2=new Uint8Array(N*2),t3=new Uint8Array(N);
+    for(let i=0;i<N;i++){
+      const j=i*4;
+      t1[j]=clamp(dw[i]/16+0.5,0,1)*255;
+      t1[j+2]=Math.max(1-ss(1.6,4.2,dc[i]),1-ss(2.2,5,dk[i]),0.62*(1-ss(0,3,dp[i])),0)*255;
+      t1[j+3]=(1-ss(1.4,3.2,dc[i]))*255;
+      t2[i*2]=clamp(dcf[i]/8,0,1)*255;
+      if(dp[i]<7)t2[i*2+1]=(dp[i]<0.1?1:Math.exp(-dp[i]/1.1))*255;
+      if(idm[i])t3[i]=info[idm[i]-1];
+    }
+    if(ce.length) for (let v = 0; v < 2; v++) for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) { const k = j * w + i; if (!t3[k]) { const q = t3[k - 1] || t3[k + 1] || t3[k - w] || t3[k + w]; if (q) t3[k] = q; } }
+      // Los dos canales omitidos son cero en campo. Reutilizar sólo durante la subida.
+      const tmp=temporal57?.length===N*4?temporal57:(temporal57=new Uint8Array(N*4));
+      for(let i=0;i<N;i++){tmp[4*i+1]=t2[2*i];tmp[4*i+3]=t2[2*i+1]}
+      s.M1=textura({w,h,d:t1});s.M2=textura({w,h,d:tmp});s.M3=textura({w,h,d:t3},{uno:1,cerca:1});
+    }else{
     const t1 = new Uint8Array(N * 4), t2 = new Uint8Array(N * 4), t3 = new Uint8Array(N); for (let i = 0; i < N; i++) { const mu = Math.abs(dm[i]), patio = 0.62 * (1 - ss(0, 3, dp[i])), z = Math.max(1 - ss(1.6, 4.2, dc[i]), 1 - ss(2.2, 5, dk[i]), patio, 0.42 * (1 - ss(-6, 3, dm[i])), B.muro && !CA ? 1 - ss(2, 6, mu) : 0, cap || CA ? 0 : 0.8 * (1 - ss(2, 9, ds[i])), corr.length ? 0 : 0);
       t1[i * 4] = clamp(dw[i] / 16 + 0.5, 0, 1) * 255; t1[i * 4 + 1] = clamp(1 - dm[i] / 10, 0, 1) * 255; // muelle de piedra junto a la ciudad; afuera baja de a poco hasta la playa
       t1[i * 4 + 2] = z * 255; t1[i * 4 + 3] = Math.max(1 - ss(1.4, 3.2, dc[i]), dm[i] < 0 ? 1 - ss(1.4, 3.6, dz[i]) : 0) * 255; t2[i * 4 + 1] = clamp(dcf[i] / 8, 0, 1) * 255; t2[i * 4 + 2] = CA ? 0 : clamp((dar ? Math.min(6.5 - dw[i], -dm[i], 8 - ds[i]) : (cap ? 6 : 1) - ds[i]) / 8 + 0.5, 0, 1) * 255; t2[i * 4 + 3] = (dp[i] < 0.1 ? 1 : Math.exp(-dp[i] / 1.1)) * (B.muro && !CA && mu < 2.5 ? 1 : 1) * 255; t3[i] = idm[i] ? info[idm[i] - 1] : 0; }
     for (let v = 0; v < 2; v++) for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) { const k = j * w + i; if (!t3[k]) { const q = t3[k - 1] || t3[k + 1] || t3[k - w] || t3[k + w]; if (q) t3[k] = q; } }
     s.M1 = textura({ w, h, d: t1 }); s.M2 = textura({ w, h, d: t2 }); s.M3 = textura({ w, h, d: t3 }, { uno: 1, cerca: 1 });
+    }
     s.poblar = { calles, cam, arboles: ar, cultivo, dcf: (a, b) => lee(dcf, a, b), firme: (a, b) => lee(dw, a, b) > 1.2 && lee(dp, a, b) > 0.9 && (CA ? alt(a, b) < 5 : lee(ds, a, b) > 0.8), libre: (a, b) => lee(dw, a, b) > 1.2 && lee(dp, a, b) > 0.5 && (CA ? alt(a, b) < 5 : lee(ds, a, b) > 0.8) && !cultivo(a, b), E, puertas, PAL, kp, cap, dw: (a, b) => lee(dw, a, b), dm: (a, b) => lee(dm, a, b), dc: (a, b) => lee(dc, a, b), dk: (a, b) => lee(dk, a, b), rnd, Rm, ga, gb0, gb1, PV };
     // ¿hay algo macizo ahí? Edificios, cerros y murallas; en las puertas y en las brechas se pasa
     const PU = s.puertas || [], BR = [...(s.brechas || []), ...FR.filter(m => m.roto).flatMap(m => m.L.map(q => [q[0], q[1], 4]))], CM = B.muro && !CA;
