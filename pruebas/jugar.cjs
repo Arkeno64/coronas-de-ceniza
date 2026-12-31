@@ -40,6 +40,7 @@ function exigir(cond, msg) { if (!cond) throw new Error(msg); }
 async function jugar(nav, nombre, url) {
   const errores = [], ctx = await nav.newContext({ ...PANTALLAS[nombre], ...(process.env.RETINA ? {deviceScaleFactor:2} : {}), serviceWorkers: 'block' });
   const p = await ctx.newPage();
+  if(process.env.ILU2D) await p.addInitScript(()=>localStorage.setItem('valdmora-lejos','0'));
   if (process.env.SIN_COMPRESOR) await p.addInitScript(() => {
     Object.defineProperty(OffscreenCanvas.prototype,'convertToBlob',{value:undefined});
   });
@@ -539,6 +540,26 @@ async function jugar(nav, nombre, url) {
   let ok = true;
   try {
     for (paso in pasos) {
+      if(process.env.ILU2D && paso==='tocar el mapa'){
+        const r=await p.evaluate(()=>{
+          if(MUNDO.conFotos())throw Error('Mapa 3D activo');
+          state.opt.hidden=state.opt.fog=false;selArmy=selProv=-1;renderPanel();BASE.dirty=true;cam.z=2.9;state.speed=12;needFrame=true;
+          const {x,y,width,height}=mini.getBoundingClientRect();return {x,y,width,height};
+        });
+        for(const [i,x] of [.17,.68,.17].entries()){
+          if(r.width) await p.mouse.click(r.x+x*r.width,r.y+.46*r.height);
+          else await p.evaluate(x=>{centerOn(x*W,.46*H);needFrame=true},x); // sin minimapa en pantallas angostas
+          const t=Date.now();
+          for(const ms of [100,500,1500,3000]){
+            await p.waitForTimeout(Math.max(0,ms-Date.now()+t));
+            console.log(i,Date.now()-t,await p.evaluate(()=>[BASE.seen,BASE.left,BASE.reuso,cam.x,BASE.ver,BASE.nx,BASE.ny]));
+            await foto('mapa'+i+'-'+ms);
+          }
+          await p.waitForFunction(()=>BASE.seen);
+          if(i===2) exigir(await p.evaluate(()=>BASE.reuso>0),"el regreso no reutilizó el fondo ilustrado");
+        }
+        if(errores.length)throw Error(errores.join(' '));break;
+      }
       if (process.env.DETALLE && paso==='tocar el mapa'){
         const inicio=await p.evaluate(()=>[NL,state.seed,Math.round(performance.now()-window.qqStart)]);
         console.log(nombre,inicio);
