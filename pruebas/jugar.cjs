@@ -634,9 +634,16 @@ async function jugar(nav, nombre, url) {
         await tocar('#btl [data-b="agu"]');
         await p.waitForTimeout(500);
         exigir(await p.evaluate(()=>qa.tac.m.lan==='agu' && !document.querySelector('#feed').innerText.includes('filter')), 'falló Aguantar');
+        await p.evaluate(()=>{state.speed=0;window.preQA=count(qa.u)});
         await tocar('#btl [data-b="ret"]');
         exigir(await p.evaluate(()=>qa.frente==null && qa.to!==null && qa.noMeet>state.time),'falló la retirada');
         await revisar('retirada ante neutrales');
+        await p.evaluate(()=>{
+          state.time+=2;closeBattles(false);
+          const parte=state.log.at(-1).parte;
+          if(!parte?.startsWith(textoInicio('Retirada','Retreat','Retirada')) ||
+            !parte.endsWith(fN(preQA-count(qa.u)))) throw Error('Parte incorrecto: '+parte);
+        });
         if(errores.length)throw Error(errores.join(' '));
         break;
       }

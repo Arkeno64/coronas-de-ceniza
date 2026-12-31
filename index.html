@@ -3148,13 +3148,23 @@ function retreatTarget(a) {
   const sc = n => (P(n).owner === a.f ? 0 : passable(a.f, P(n)) && !canAttack(a.f, P(n)) ? 1 : 3) + (n === a.lastFrom ? -0.5 : 0);
   opts.sort((x, y) => sc(x) - sc(y)); return opts.length && sc(opts[0]) < 3 ? opts[0] : (opts[0] ?? -1);
 }
+const retiradasParte = new WeakMap();
 function retreat(a) {
   if (!inCombat(a)) return false;
   const hot = a.frente != null || !!a.meet || armiesAt(a.at ?? -1).some(b => hostile(a.f, b.f));
+  const parte = hot && !NET && a.f===state.player && state.btl?.[a.meet
+    ? 'm'+Math.min(a.id,a.meet)+'-'+Math.max(a.id,a.meet) : 'p'+(a.frente ?? a.at)];
+  const previas = parte ? count(a.u) : 0;
   if (a.meet || (a.frente != null && a.at === null)) { const b = a.meet && state.armies.find(x => x.id === a.meet); if (b) b.meet = null; a.meet = null; invierte(a); delete a.fuera; a.path = []; }
   else { const t = retreatTarget(a); if (t < 0) return false; a.path = [t]; a.emb = null; depart(a); }
   delete a.frente; delete a.tac; a.ord = []; a.noMeet = state.time + 3;
   if (hot) { if (!has(a.f, 'u_trfu')) tally(a.f, 'dead', count(a.u) * (RACE(a.f) === 'centauro' ? 0.05 : 0.1)); if (!has(a.f, 'u_trfu')) for (const k of UT) a.u[k] *= RACE(a.f) === 'centauro' ? 0.95 : 0.9; a.mor = Math.max(0.3, (a.mor ?? 1) - 0.2); }
+  // El último battleTick ocurrió antes de aplicar las pérdidas de la retirada.
+  if (parte?.f?.[a.f]?.ar?.[a.id]) {
+    parte.perdidas ||= {};
+    parte.perdidas[a.f]=(parte.perdidas[a.f]||0)+Math.max(0,previas-count(a.u));
+    retiradasParte.set(parte,a.f);
+  }
   return true;
 }
 // red de caminos (Emiliano 2026-12-08): cada ciudad se une con las 2 más cercanas por tierra (hasta 5 provincias); por camino se marcha un 50 % más rápido
@@ -11294,11 +11304,14 @@ function informeCombate(b, p, f, win) {
   const propio = b.f[f], rival = Object.keys(b.f).filter(x=>x!==f).sort((a,c)=>b.f[c].start-b.f[a].start)[0];
   if (!propio || !rival) return;
   const enemigo = b.f[rival], bien = win===f;
-  const titulo = (bien ? _t('Victoria') : _t('Derrota')) + ' · ' + p.name;
+  const retiro = retiradasParte.get(b)===f;
+  const titulo = (retiro && Object.keys(propio.ar||{}).length===1
+    ? textoInicio('Retirada','Retreat','Retirada')
+    : (bien ? _t('Victoria') : _t('Derrota'))) + ' · ' + p.name;
   const bajas = b.perdidas?.[f];
   const cifras = bajas == null ? '' : ' · ' + _t('Bajas propias') + ' ≈ ' + fN(bajas);
   const debil = U[propio.u]?.weak === enemigo.u && U[enemigo.u];
-  const consejo = debil ? U[enemigo.u].n + ' → ' + U[propio.u].n + '. ' + _t('Cambia la composición antes de atacar.') :
+  const consejo = retiro ? textoInicio('El parte incluye las bajas al retirarte.','Losses include the retreat.','As baixas incluem a retirada.') : debil ? U[enemigo.u].n + ' → ' + U[propio.u].n + '. ' + _t('Cambia la composición antes de atacar.') :
     propio.start < enemigo.start ? _t('Menos tropas en combate. Reúne refuerzos.') :
     bien ? _t('Revisa tus tropas antes de avanzar.') : _t('Reagrupa tus tropas y revisa la defensa.');
   addLog(titulo + cifras + '. ' + consejo, bien ? 'good' : 'bad', f);
@@ -13069,7 +13082,7 @@ function showStart() {
     <nav class="mmsys">${MM_SYS.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mini" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}<span class="mmadm" hidden><button class="mmbtn mini" id="admBtn" title="${_t('Herramientas de administración')}"><svg><use href="#i-lock"/></svg><b>Admin</b></button><span class="mmadmlist" hidden>${items.filter(it => MM_ADMIN.includes(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</span></span>${langPicker('mmlang')}</nav>
     <p class="mmesc">${_t('¿Se ve muy chico? Tu navegador está en modo «Sitio de escritorio». Desactívalo en su menú para jugar más cómodo.')}</p>
     <p class="mmfoot">${_t('Flechas para moverte · Enter para elegir')}</p></div>
-  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? ' · PREPROD M53' : ''}</small>`;
+  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? ' · PREPROD B1' : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
   // ciudad viva de fondo (Emiliano 2026-12-28): un pueblo distinto en cada visita. Si no se puede cargar, vuelve el fondo del caballero
   const vivo = ov.querySelector('#mmVivo'); if (vivo) window.CIUDAD_VIVA.poner(vivo, { alFallar: () => { window.CIUDAD_VIVA = null; if (vivo.isConnected && document.getElementById('mainMenu')) showStart(); } });
