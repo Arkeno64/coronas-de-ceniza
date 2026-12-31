@@ -3345,6 +3345,42 @@ function poseTactica(b) {
   return [p[0]+(b[0]-p[0])*t, p[1]+(b[1]-p[1])*t,
     p[2]+Math.atan2(Math.sin(giro), Math.cos(giro))*t];
 }
+// El mismo perímetro que la ciudad, sin depender de cámara, texturas ni escena 3D.
+function tacMuros(p,o) {
+  if (!p || !isCity(p) || !p.b.muro) return null;
+  const r=contornoCiudad(p,cityR(p)*CITY_SCALE,mulberry32(p.id*977+13+WSEED),cityRace(p),p.owner==='neutral',p.b.supermuro);
+  const K=2.8*(1+.34*Math.min(1,Math.max(0,((p.pop||0)-5)/23))), lados=[];
+  function anillo(pts,gates) {
+    const puertas=gates.filter(([x,y],i)=>!gates.slice(0,i).some(([u,v])=>Math.hypot(x-u,y-v)*K<26));
+    // ciudad3.cinta orienta el contorno tras invertir el eje vertical.
+    const Q=pts.reduce((z,[x,y],i)=>{const [u,v]=pts[(i+1)%pts.length];return z+x*v-y*u},0)<0?pts:[...pts].reverse();
+    Q.forEach(([x,y],i)=>{
+      const [u,v]=Q[(i+1)%Q.length];
+      lados.push({x,y,dx:u-x,dy:v-y,puertas,roto:p.breach && i%3===1});
+    });
+  }
+  anillo(r.outline,r.gatePts);
+  if(p.b.supermuro){
+    const {out2,sg}=segundoCinto(r.openPort,r.shape,r.site,r.gatePts);
+    anillo(out2,[...sg].map(i=>out2[i].map((x,j)=>(x+out2[(i+1)%out2.length][j])/2)));
+  }
+  const ox=wdx(o[0]-r.site.x),oy=(o[1]-r.site.y)/CY;
+  // Primer cruce del segmento, también si el paso salta por encima de todo el muro.
+  return (a,b,f)=>{
+    const x=ox+a[0],y=oy+a[1],dx=b[0]-a[0],dy=b[1]-a[1];
+    let fin=1;
+    for(const l of lados){
+      const det=dx*l.dy-dy*l.dx;
+      if(!det)continue;
+      const u=l.x-x,v=l.y-y,t=(u*l.dy-v*l.dx)/det,h=(u*dy-v*dx)/det;
+      if(t<0||t>fin||h<0||h>1)continue;
+      if(l.roto && Math.abs(h-.5)<.22)continue;
+      if(!wallBlocks(f,p) && l.puertas.some(([gx,gy])=>Math.hypot(x+t*dx-gx,y+t*dy-gy)*K<6.2))continue;
+      fin=Math.max(0,t-.04/Math.hypot(dx,dy));
+    }
+    return fin;
+  };
+}
 function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde cada bando
   const E = [A, B].map(l => l.filter(a => LANDU.some(k => a.u[k] >= 0.5))); // la guarnición también forma;  un resto de 0,3 lanceros y 0,3 arqueros ya no forma
   if (!E[0].length || !E[1].length || !E.flat().some(a => isHuman(a.f) || a.frente!=null)) return [E[1].length ? 1 : 8, E[0].length ? 1 : 8]; // a los restos sueltos se los termina enseguida
@@ -3359,6 +3395,7 @@ function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde
     if (b[8] && !tacHuye(b)) { b[8] = 0; b[6] = Math.max(b[6], VAL.vuelve); } // se rehace
     if (!b[8] && b[6] < VAL.huye) { b[8] = state.time + VAL.dura; b[4] = b[3] = b[7] = 0; b[5] = undefined; delete q.T.q[q.k]; delete q.T.m[q.k]; }
   }
+  const cruce=tacMuros(p,o);
   G.forEach((L, s) => { const jin = G[1 - s].some(e => TAC_JIN[e.k]); // la IA y el general en quien confía el jugador también usan las órdenes
     for (const q of L) { const lv = tacLv(q.a); if (!lv || tacHuye(q.b)) continue; const T = q.T, b = q.b;
       if (T.nw && TAC_LAN[q.k] && jin && !L.some(e => TAC_JIN[e.k]) && Math.random() < lv * 0.8) T.m[q.k] = 'agu'; else if (T.m[q.k] === 'agu' && (!jin || Math.random() < dt * 0.5)) delete T.m[q.k];
@@ -3366,6 +3403,8 @@ function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde
       if (q.a.gl && !T.w && L.some(e => e.a === q.a && (tacHuye(e.b) || tacVal(e.b) < 0.3)) && Math.random() < lv * dt * 5) tacArenga(q.a); } });
   if (!NET) for (const lado of G) for (const { b } of lado) pasoTactico.set(b, [b[0], b[1], b[2], state.time]);
   for (let sub = 0, z = Math.random() < 0.5 ? 1 : 0; sub < 2; sub++) [0, 1].map(i => i ^ z ^ sub).forEach(s => { const L = G[s], O = G[1 - s]; for (const q of L) {
+    const inicio=cruce && q.b.slice(0,2);
+    try {
     const b = q.b, modo = q.T.m[q.k], h = dt / 2 * (TAC_JIN[q.k] ? TAC.jin : TAC.pie) * (RACE(q.a.f) === 'gigante' ? 0.8 : 1) * (modo === 'car' ? 1.5 : 1);
     if (tacHuye(b)) { let x = 0, y = 0; for (const e of O) { const u = b[0] - e.b[0], w = b[1] - e.b[1], g = Math.max(4, Math.hypot(u, w)); x += u / g / g; y += w / g / g; } const m = Math.hypot(x, y) || 1, r = Math.hypot(b[0], b[1]) < TAC.R * 0.9 ? h * 1.15 : 0; b[0] += x / m * r; b[1] += y / m * r; b[2] = Math.atan2(y, x); b[4] = 0; b[3] = 0; continue; } // huye
     let Q = q.T.q[q.k], foe = O.find(e => e.id === b[5]) || null;
@@ -3381,12 +3420,18 @@ function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde
     const l = lejos(foe), r = alc(foe), x = (foe.b[0] - b[0]) / (l || 1), y = (foe.b[1] - b[1]) / (l || 1); b[2] = Math.atan2(y, x);
     if (l > r && modo !== 'agu') { const m = Math.min(h, l - r); b[0] += x * m; b[1] += y * m; if (TAC_JIN[q.k] || modo === 'car') b[7] = Math.min(1, (b[7] || 0) + m / 18); } else if (l - r < 0.8) { b[7] = (b[7] || 0) * Math.exp(-dt / 2 / 0.35); if (b[7] < 0.05) { b[7] = 0; if (modo === 'car') delete q.T.m[q.k]; } } b[4] = l - r < 0.8 ? 1 : 0; b[3] = 0;
     for (const e of L) if (e !== q && !TAC_TIRO[q.k]) { const u = b[0] - e.b[0], w = b[1] - e.b[1], g = Math.hypot(u, w), R = tacHuye(e.b) ? 0 : Math.min(14, (q.d[0] + e.d[0]) * 0.47); if (g < R) { const z = Math.min(1.5, (R - g) / 2), gg = g || 1; b[0] += (g ? u / gg : 1) * z; b[1] += w / gg * z * 0.4; } } // no se encima con los suyos
+    } finally { // Incluye órdenes manuales, huida y separación entre filas.
+      if(cruce){
+        const t=cruce(inicio,q.b,q.a.f);
+        if(t<1) for(let i=0;i<2;i++) q.b[i]=inicio[i]+t*(q.b[i]-inicio[i]);
+      }
+    }
   } });
   // Validar al terminar los dos movimientos. El blanco pudo alejarse en su último paso.
   G.forEach((L,s)=>{for (const q of L) {
     if (!q.b[4]) continue;
     const e=G[1-s].find(t=>t.id===q.b[5]);
-    if (!e || tacHuye(q.b) || Math.hypot(e.b[0]-q.b[0],e.b[1]-q.b[1]) > (TAC_TIRO[q.k] || (q.d[1]+e.d[1])/2+.6)+.8) q.b[4]=0;
+    if (!e || tacHuye(q.b) || (cruce && !TAC_TIRO[q.k] && cruce(q.b,e.b,q.a.f)<1) || Math.hypot(e.b[0]-q.b[0],e.b[1]-q.b[1]) > (TAC_TIRO[q.k] || (q.d[1]+e.d[1])/2+.6)+.8) q.b[4]=0;
   }});
   const parte = (s, k) => { let n = 0, m = 0; for (const q of G[s]) { n += q.n; if (q.k === k) m += q.n; } return n ? m / n : 0; }; // power() ya cuenta la ventaja promedio entre tropas: acá vale la del enemigo que tiene enfrente
   TGOLPE.t = state.time; TGOLPE.m.clear();
@@ -8995,6 +9040,33 @@ function czCoast(pts, lim, m) {
   const ang = q => (Math.atan2(q[1], q[0]) + 6.283185) % 6.283185, keep = pts.filter(q => { const i = Math.round(ang(q) / 6.283185 * CSN); return Math.hypot(q[0], q[1]) <= L(i) && !cut[i % CSN] && add.every(o => Math.hypot(o[0] - q[0], o[1] - q[1]) > 2.5); });
   const all = keep.concat(add).sort((a, b) => ang(a) - ang(b)); return all.length >= 4 ? all : czSimplify(r.map((_, i) => at(i)), 0.7);
 }
+function contornoCiudad(p,R,rng,race,neutral,sup) {
+  const site = citySite(p), dry = (x, y, m) => { for (let i = 0; i < 8; i++) if (wetAt(site.x + x + Math.cos(i * 0.785) * m, site.y + (y + Math.sin(i * 0.785) * m) * CY)) return false; return true; };
+  const hb = p.coast && !isReef(p.id) ? harborPos(p) : null, hd = hb ? Math.hypot(hb.x - site.x, (hb.y - site.y) / CY) : 1e9, seaA = hd < R * 1.7 ? hb.ga : null;
+  const raw = RACE(origen(p)) || (neutral ? '' : RACE(p.owner)), kind = neutral && rng() < 0.4 ? 'irr' : CITY_SHAPE[raw] || CITY_SHAPE[race] || 'burgo';
+  const shape = czFit(czShape(kind, R * 0.92, rng, seaA), R * 0.92, R * 1.1);
+  let outline = czCoast(shape, site.lim, sup ? 8.5 : 2.4);
+  // puerto: si el mar está cerca, una dársena abierta hacia el agua
+  let port = null;
+  if (seaA != null) { const r = R * (race === 'myrr' ? 0.4 : 0.32), pr = site.lim ? Math.max(czPolyRad(outline, seaA) * 0.8, Math.min(R * 1.2, site.art) * (p.capital ? 0.45 : 0.25) + r * 0.9) : czPolyRad(outline, seaA) * 0.8 || R * 0.74; port = { x: Math.cos(seaA) * pr, y: Math.sin(seaA) * pr, r, a: seaA, d: hd, pr, h: hb, mx: hb.x - site.x + Math.cos(seaA) * 6, my: (hb.y - site.y) / CY + Math.sin(seaA) * 6 }; }
+  const inPort = (x, y, m) => port && (Math.hypot(x - port.x, (y - port.y) * 1.1) < port.r + (m || 0) || czSegDist(x, y, port.x, port.y, port.mx, port.my) < port.r * 0.72 + (m || 0)); // la dársena y su boca hasta el mar
+  const openPort = pts => { if (!port) return pts; const o = []; pts.forEach((A, i) => { const B = pts[(i + 1) % pts.length], K = Math.ceil(Math.hypot(B[0] - A[0], B[1] - A[1]) / 0.5); o.push(A); let w = inPort(A[0], A[1], 0.2); // el muro se corta justo en los bordes de la boca
+    for (let k = 1; k < K; k++) { const q = [A[0] + (B[0] - A[0]) * k / K, A[1] + (B[1] - A[1]) * k / K], v = inPort(q[0], q[1], 0.2); if (v !== w) { o.push(q); w = v; } } }); return o; };
+  outline = openPort(outline); const n = outline.length;
+  // puertas: 2 a 4, la de abajo siempre se ve
+  const nG = 2 + Math.floor(rng() * 3), gates = new Set();
+  const mid = i => { const A = outline[i], B = outline[(i + 1) % n]; return [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2, Math.hypot(B[0] - A[0], B[1] - A[1])]; };
+  let cand = outline.map((_, i) => i).filter(i => { const [x, y, l] = mid(i), h = Math.hypot(x, y) || 1; return l > 2.5 && !inPort(x, y, 0.4) && !(site.lim && !dry(x + x / h * 6, y + y / h * 6, 2)); }); // ninguna puerta da al agua
+  if (!cand.length) cand = outline.map((_, i) => i);
+  gates.add(cand.reduce((a, b) => mid(b)[1] > mid(a)[1] ? b : a)); while (gates.size < Math.min(nG, cand.length)) gates.add(cand[Math.floor(rng() * cand.length)]);
+  const gatePts = [...gates].map(i => { const A = outline[i], B = outline[(i + 1) % n]; return [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]; });
+  return {site,dry,shape,outline,port,inPort,openPort,n,gates,gatePts};
+}
+function segundoCinto(openPort,shape,site,gatePts) {
+    const out2 = openPort(czCoast(shape.map(([x, y]) => [x * 1.3, y * 1.3]), site.lim, 2.4)), sg = new Set(); // supermuralla: más alta y más gruesa (Emiliano 2026-12-08)
+    for (const [gx, gy] of gatePts) { let bi = 0, bd = 1e9; out2.forEach((A, i) => { const B = out2[(i + 1) % out2.length], x = (A[0] + B[0]) / 2, y = (A[1] + B[1]) / 2, d = Math.abs(Math.atan2(x * gy - y * gx, x * gx + y * gy)); if (d < bd && Math.hypot(B[0] - A[0], B[1] - A[1]) > 2.5) { bd = d; bi = i; } }); sg.add(bi); } // sus puertas, frente a las de adentro
+  return {out2,sg};
+}
 // V: vista de cerca (ciudad.js). Pide la misma ciudad a V.px píxeles por unidad y recibe las piezas sueltas, sin tocar la caché del mapa
 function citySprite(p, V) {
   const pb = bVer(p), lv = cityLevel(p), key = p.id + '|' + Math.round(lv * 2) + '|' + p.b.muro + '|' + p.owner + '|' + (p.b.supermuro ? 1 : 0) + '|' + (p.capital ? 1 : 0) + '|' + (p.breach ? 1 : 0) + '|' + (pb.almacen ? 1 : 0);
@@ -9017,28 +9089,10 @@ function citySprite(p, V) {
   // contorno de la muralla: estilo del pueblo; las ciudades libres son irregulares
   const mwS = W_ > 0 && mwLeft === 0 && typeof MWIMG !== 'undefined' ? czStyle(p, race, mulberry32(p.id * 31 + 7)) : null, mwL = sup ? 's' : String(Math.min(5, Math.max(1, W_)));
   const MT = 6.6, MRY = 0.265; // ancho en el mapa de una pieza de la lámina
-  const site = citySite(p), dry = (x, y, m) => { for (let i = 0; i < 8; i++) if (wetAt(site.x + x + Math.cos(i * 0.785) * m, site.y + (y + Math.sin(i * 0.785) * m) * CY)) return false; return true; };
-  const hb = p.coast && !isReef(p.id) ? harborPos(p) : null, hd = hb ? Math.hypot(hb.x - site.x, (hb.y - site.y) / CY) : 1e9, seaA = hd < R * 1.7 ? hb.ga : null;
-  const raw = RACE(origen(p)) || (neutral ? '' : RACE(p.owner)), kind = neutral && rng() < 0.4 ? 'irr' : CITY_SHAPE[raw] || CITY_SHAPE[race] || 'burgo';
-  const shape = czFit(czShape(kind, R * 0.92, rng, seaA), R * 0.92, R * 1.1);
-  let outline = czCoast(shape, site.lim, sup ? 8.5 : 2.4);
+  const {site,dry,shape,outline,port,inPort,openPort,n,gates,gatePts}=contornoCiudad(p,R,rng,race,neutral,sup);
   if (mwS) { top += MT * 0.9; bot += MT * 0.4; Mx += MT * 0.5; }
   c = document.createElement('canvas'); c.width = Math.ceil(Mx * 2 * PX); c.height = Math.ceil((top + bot) * PX);
   let g = c.getContext('2d'); g.setTransform(PX, 0, 0, PX, Mx * PX, top * PX);
-  // puerto: si el mar está cerca, una dársena abierta hacia el agua
-  let port = null;
-  if (seaA != null) { const r = R * (race === 'myrr' ? 0.4 : 0.32), pr = site.lim ? Math.max(czPolyRad(outline, seaA) * 0.8, Math.min(R * 1.2, site.art) * (p.capital ? 0.45 : 0.25) + r * 0.9) : czPolyRad(outline, seaA) * 0.8 || R * 0.74; port = { x: Math.cos(seaA) * pr, y: Math.sin(seaA) * pr, r, a: seaA, d: hd, pr, h: hb, mx: hb.x - site.x + Math.cos(seaA) * 6, my: (hb.y - site.y) / CY + Math.sin(seaA) * 6 }; }
-  const inPort = (x, y, m) => port && (Math.hypot(x - port.x, (y - port.y) * 1.1) < port.r + (m || 0) || czSegDist(x, y, port.x, port.y, port.mx, port.my) < port.r * 0.72 + (m || 0)); // la dársena y su boca hasta el mar
-  const openPort = pts => { if (!port) return pts; const o = []; pts.forEach((A, i) => { const B = pts[(i + 1) % pts.length], K = Math.ceil(Math.hypot(B[0] - A[0], B[1] - A[1]) / 0.5); o.push(A); let w = inPort(A[0], A[1], 0.2); // el muro se corta justo en los bordes de la boca
-    for (let k = 1; k < K; k++) { const q = [A[0] + (B[0] - A[0]) * k / K, A[1] + (B[1] - A[1]) * k / K], v = inPort(q[0], q[1], 0.2); if (v !== w) { o.push(q); w = v; } } }); return o; };
-  outline = openPort(outline); const n = outline.length;
-  // puertas: 2 a 4, la de abajo siempre se ve
-  const nG = 2 + Math.floor(rng() * 3), gates = new Set();
-  const mid = i => { const A = outline[i], B = outline[(i + 1) % n]; return [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2, Math.hypot(B[0] - A[0], B[1] - A[1])]; };
-  let cand = outline.map((_, i) => i).filter(i => { const [x, y, l] = mid(i), h = Math.hypot(x, y) || 1; return l > 2.5 && !inPort(x, y, 0.4) && !(site.lim && !dry(x + x / h * 6, y + y / h * 6, 2)); }); // ninguna puerta da al agua
-  if (!cand.length) cand = outline.map((_, i) => i);
-  gates.add(cand.reduce((a, b) => mid(b)[1] > mid(a)[1] ? b : a)); while (gates.size < Math.min(nG, cand.length)) gates.add(cand[Math.floor(rng() * cand.length)]);
-  const gatePts = [...gates].map(i => { const A = outline[i], B = outline[(i + 1) % n]; return [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]; });
   const onStreet = (x, y) => gatePts.some(([gx, gy]) => czSegDist(x, y, 0, 0, gx * 1.2, gy * 1.2) < 0.75);
   const bs0 = czLeft === 0 && typeof CZIMG !== 'undefined';
   // suelo de la ciudad
@@ -9215,8 +9269,7 @@ function citySprite(p, V) {
 
   else if (W_ > 0) ring(outline, 1.3 + W_ * 0.32, 0.8 + W_ * 0.1, race === 'thalyr' && W_ < 3, W_, false, gates);
   let far = null; if (sup) { // supermuralla: segundo cinturón más alto con torres cuadradas y foso
-    const out2 = openPort(czCoast(shape.map(([x, y]) => [x * 1.3, y * 1.3]), site.lim, 2.4)), sg = new Set(); // supermuralla: más alta y más gruesa (Emiliano 2026-12-08)
-    for (const [gx, gy] of gatePts) { let bi = 0, bd = 1e9; out2.forEach((A, i) => { const B = out2[(i + 1) % out2.length], x = (A[0] + B[0]) / 2, y = (A[1] + B[1]) / 2, d = Math.abs(Math.atan2(x * gy - y * gx, x * gx + y * gy)); if (d < bd && Math.hypot(B[0] - A[0], B[1] - A[1]) > 2.5) { bd = d; bi = i; } }); sg.add(bi); } // sus puertas, frente a las de adentro
+    const {out2,sg}=segundoCinto(openPort,shape,site,gatePts);
     far = { pts: out2, gates: [...sg].map(i => { const A = out2[i], B = out2[(i + 1) % out2.length]; return [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]; }) };
     g.save(); if (landClip) g.clip(landClip); g.lineJoin = 'round'; g.strokeStyle = 'rgba(70,104,118,0.85)'; g.lineWidth = 2.6; g.beginPath(); out2.forEach(([x, y], i) => { const k = 1.07, B = out2[(i + 1) % out2.length]; if (inPort((x + B[0]) / 2, (y + B[1]) / 2, 0.4)) return; g.moveTo(x * k, y * k * CY); g.lineTo(B[0] * k, B[1] * k * CY); }); g.stroke(); g.strokeStyle = 'rgba(140,180,190,0.6)'; g.lineWidth = 0.5; g.stroke(); g.restore();
     if (mwS) ringF(out2, 's', sg, true); else ring(out2, 3.7, 2.3, false, 5, true, sg);
@@ -13082,7 +13135,7 @@ function showStart() {
     <nav class="mmsys">${MM_SYS.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mini" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}<span class="mmadm" hidden><button class="mmbtn mini" id="admBtn" title="${_t('Herramientas de administración')}"><svg><use href="#i-lock"/></svg><b>Admin</b></button><span class="mmadmlist" hidden>${items.filter(it => MM_ADMIN.includes(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</span></span>${langPicker('mmlang')}</nav>
     <p class="mmesc">${_t('¿Se ve muy chico? Tu navegador está en modo «Sitio de escritorio». Desactívalo en su menú para jugar más cómodo.')}</p>
     <p class="mmfoot">${_t('Flechas para moverte · Enter para elegir')}</p></div>
-  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? (window.M57?' · PREPROD B1 + M57':' · PREPROD B1') : ''}</small>`;
+  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? (window.M57?' · PREPROD B2 + M57':' · PREPROD B2') : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
   // ciudad viva de fondo (Emiliano 2026-12-28): un pueblo distinto en cada visita. Si no se puede cargar, vuelve el fondo del caballero
   const vivo = ov.querySelector('#mmVivo'); if (vivo) window.CIUDAD_VIVA.poner(vivo, { alFallar: () => { window.CIUDAD_VIVA = null; if (vivo.isConnected && document.getElementById('mainMenu')) showStart(); } });
