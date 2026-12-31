@@ -657,8 +657,14 @@ async function jugar(nav, nombre, url) {
           window.MEDIR=[];
           document.querySelector('#playBtn').addEventListener('click',()=>window.clickQA=performance.now(),{capture:true});
         });
+        if(process.env.MURO) await p.evaluate(()=>{ Math.random=mulberry32(20261222); });
         await tocar('#playBtn');
         await p.waitForFunction(()=>playing && state.tut && !document.querySelector('#genload') && document.querySelector('#overlay').hidden,null,{timeout:70000});
+        if(process.env.MURO){
+          console.log(await p.evaluate(require('./muro-b2.cjs')));
+          if(errores.length) throw Error(errores[0]);
+          break;
+        }
         const datos=await p.evaluate(async()=>{
           await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));
           const t=P(state.tut.target), a=state.armies.find(a=>a.id===selArmy);
