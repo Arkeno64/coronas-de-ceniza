@@ -3390,15 +3390,17 @@ function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde
   const G = E.map((l, s) => l.flatMap((a, i) => { const nuevo = !tacOf(a) || a.tac.o[0] !== o[0], T = nuevo ? tacPon(a, o, s === norte ? 1 : -1, i) : a.tac; if (nuevo && p && a.frente===p.id) formarEntrada(a,T); T.t = state.time; T.nw = nuevo ? 1 : 0;
     for (const k in T.b) if (!(a.u[k] >= 0.5)) { delete T.b[k]; delete T.q[k]; if (T.m) delete T.m[k]; } if (!T.m) T.m = {};
     return LANDU.filter(k => a.u[k] >= 0.5).map(k => ({ a, k, T, b: T.b[k] || (T.b[k] = [0, (s === norte ? -1 : 1) * TAC.sep, 0, 0, 0]), d: tacDim(a, k), n: a.u[k], id: a.id + k })); }));
-  G.forEach((L, s) => { for (const q of L) if (q.T.nw && TAC_JIN[q.k] && Math.random() < 0.7 * tacLv(q.a)) { if (G[1 - s].some(e => TAC_JIN[e.k])) { q.T.m[q.k] = 'car'; continue; } const x = Math.sign(q.b[0]) || 1, y = Math.sign(q.b[1]) || 1; q.T.q[q.k] = [[x * 40, -y * 4], [x * 22, -y * (TAC.sep + 14)]]; } }); // la IA a veces rodea con la caballería
-  for (const s of [0, 1]) for (const q of G[s]) { // el valor de cada tropa
+  // Sólo el primer encuentro dirigido. No detener el reloj del resto del mundo.
+  const prepara=!NET && E.some(l=>l.some(a=>a.f===state.player && a.tac.prepara && a.tac.au===0));
+  if(!prepara) G.forEach((L, s) => { for (const q of L) if (q.T.nw && TAC_JIN[q.k] && Math.random() < 0.7 * tacLv(q.a)) { if (G[1 - s].some(e => TAC_JIN[e.k])) { q.T.m[q.k] = 'car'; continue; } const x = Math.sign(q.b[0]) || 1, y = Math.sign(q.b[1]) || 1; q.T.q[q.k] = [[x * 40, -y * 4], [x * 22, -y * (TAC.sep + 14)]]; } }); // la IA a veces rodea con la caballería
+  if(!prepara) for (const s of [0, 1]) for (const q of G[s]) { // el valor de cada tropa
     const b = q.b, m = q.T.m[q.k]; if (b[6] == null) b[6] = 1; const antes = b[9] || q.n, p = Math.max(0, (antes - q.n) / antes); b[9] = q.n;
     b[6] -= p * VAL.muerte * (b[3] === 2 ? 1.7 : b[3] ? 1.3 : 1) * (m === 'agu' ? 0.75 : 1) + (b[3] === 2 ? VAL.atras : b[3] ? VAL.lado : 0) * dt - (b[4] ? 0 : 0.05 * dt); b[6] = Math.max(0, Math.min(1, b[6]));
     if (b[8] && !tacHuye(b)) { b[8] = 0; b[6] = Math.max(b[6], VAL.vuelve); } // se rehace
     if (!b[8] && b[6] < VAL.huye) { b[8] = state.time + VAL.dura; b[4] = b[3] = b[7] = 0; b[5] = undefined; delete q.T.q[q.k]; delete q.T.m[q.k]; }
   }
   const cruce=tacMuros(p,o);
-  G.forEach((L, s) => { const jin = G[1 - s].some(e => TAC_JIN[e.k]); // la IA y el general en quien confía el jugador también usan las órdenes
+  if(!prepara) G.forEach((L, s) => { const jin = G[1 - s].some(e => TAC_JIN[e.k]); // la IA y el general en quien confía el jugador también usan las órdenes
     for (const q of L) { const lv = tacLv(q.a); if (!lv || tacHuye(q.b)) continue; const T = q.T, b = q.b;
       if (T.nw && TAC_LAN[q.k] && jin && !L.some(e => TAC_JIN[e.k]) && Math.random() < lv * 0.8) T.m[q.k] = 'agu'; else if (T.m[q.k] === 'agu' && (!jin || Math.random() < dt * 0.5)) delete T.m[q.k];
       if (TAC_JIN[q.k] && b[4] && !(b[7] > 0.05) && !T.q[q.k] && Math.random() < dt * 0.35 * lv) { const e = G[1 - s].find(x => x.id === b[5]); if (e) { const x = b[0] - e.b[0], y = b[1] - e.b[1], l = Math.hypot(x, y) || 1; T.q[q.k] = [[b[0] + x / l * 20, b[1] + y / l * 20]]; b[4] = 0; } } // sale y vuelve a cargar
@@ -3408,6 +3410,18 @@ function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde
     const inicio=cruce && q.b.slice(0,2);
     try {
     const b = q.b, modo = q.T.m[q.k], h = dt / 2 * (TAC_JIN[q.k] ? TAC.jin : TAC.pie) * (RACE(q.a.f) === 'gigante' ? 0.8 : 1) * (modo === 'car' ? 1.5 : 1);
+    if(prepara){
+      const destino=q.T.q[q.k]?.[0];
+      if(q.a.f!==state.player || !Array.isArray(destino)) continue;
+      const dx=destino[0]-b[0],dy=destino[1]-b[1],l=Math.hypot(dx,dy);
+      if(l<.01){delete q.T.q[q.k];continue;}
+      const f=Math.min(1,h/l), x=b[0]+dx*f,y=b[1]+dy*f;
+      if(O.some(e=>Math.hypot(e.b[0]-x,e.b[1]-y)<(e.d[1]+q.d[1])/2+1) ||
+         wetAt(o[0]+x,o[1]+y*TACY)){delete q.T.q[q.k];continue;}
+      b[0]=x;b[1]=y;b[2]=Math.atan2(dy,dx);
+      if(f===1)delete q.T.q[q.k];
+      continue;
+    }
     if (tacHuye(b)) { let x = 0, y = 0; for (const e of O) { const u = b[0] - e.b[0], w = b[1] - e.b[1], g = Math.max(4, Math.hypot(u, w)); x += u / g / g; y += w / g / g; } const m = Math.hypot(x, y) || 1, r = Math.hypot(b[0], b[1]) < TAC.R * 0.9 ? h * 1.15 : 0; b[0] += x / m * r; b[1] += y / m * r; b[2] = Math.atan2(y, x); b[4] = 0; b[3] = 0; continue; } // huye
     let Q = q.T.q[q.k], foe = O.find(e => e.id === b[5]) || null;
     const lejos = e => Math.hypot(e.b[0] - b[0], e.b[1] - b[1]), alc = e => TAC_TIRO[q.k] || (q.d[1] + e.d[1]) / 2 + 0.6;
@@ -3429,6 +3443,7 @@ function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde
       }
     }
   } });
+  if(prepara)return [0,0];
   // Validar al terminar los dos movimientos. El blanco pudo alejarse en su último paso.
   G.forEach((L,s)=>{for (const q of L) {
     if (!q.b[4]) continue;
@@ -3446,7 +3461,7 @@ function tacArenga(a) { const T = tacOf(a); if (!T || !a.gl || T.w) return false
 // quién manda: 1 confía en el general, 0 dirige el jugador (T.au). Cuánto sabe usar las órdenes el que manda: la IA según la dificultad, el general según la confianza que le tienen
 const tacLv = a => isHuman(a.f) ? a.tac && a.tac.au === 1 ? genLv(a) : 0 : difOf() === DIFS.facil ? 0 : difOf() === DIFS.dificil ? 1 : 0.5;
 function tacManda(a, v, siempre) { const T = tacOf(a); if (siempre != null) { if (siempre && a.gl) a.ga = 1; else delete a.ga; } if (!T) return siempre != null;
-  for (const b of state.armies) { const V = b.f === a.f && tacOf(b); if (!V || V.o[0] !== T.o[0] || V.o[1] !== T.o[1]) continue; V.au = v ? 1 : 0; if (!v) continue; const lv = genLv(b), jin = tacTodos().some(e => { const W = hostile(e.f, a.f) && tacOf(e); return W && W.o[0] === T.o[0] && W.o[1] === T.o[1] && Object.keys(W.b).some(k => TAC_JIN[k]); });
+  for (const b of state.armies) { const V = b.f === a.f && tacOf(b); if (!V || V.o[0] !== T.o[0] || V.o[1] !== T.o[1]) continue; V.au = v ? 1 : 0; if(v)delete V.prepara; if (!v) continue; const lv = genLv(b), jin = tacTodos().some(e => { const W = hostile(e.f, a.f) && tacOf(e); return W && W.o[0] === T.o[0] && W.o[1] === T.o[1] && Object.keys(W.b).some(k => TAC_JIN[k]); });
     for (const k in V.b) if (TAC_JIN[k] && !V.b[k][4] && !V.q[k] && Math.random() < 0.7 * lv) { if (jin) { V.m[k] = 'car'; continue; } const x = Math.sign(V.b[k][0]) || 1, y = Math.sign(V.b[k][1]) || 1; V.q[k] = [[x * 40, -y * 4], [x * 22, -y * (TAC.sep + 14)]]; } } return true; }
 // órdenes de los botones: 'car' cargar, 'agu' aguantar, 'atr' retroceder, 'lib' pelear por su cuenta. Sin tropa, para todo el ejército
 function tacModo(a, m, t) { const T = tacOf(a); if (!T) return false; if (!T.m) T.m = {}; let n = 0;
@@ -13174,7 +13189,7 @@ function showStart() {
     <nav class="mmsys">${MM_SYS.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mini" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}<span class="mmadm" hidden><button class="mmbtn mini" id="admBtn" title="${_t('Herramientas de administración')}"><svg><use href="#i-lock"/></svg><b>Admin</b></button><span class="mmadmlist" hidden>${items.filter(it => MM_ADMIN.includes(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</span></span>${langPicker('mmlang')}</nav>
     <p class="mmesc">${_t('¿Se ve muy chico? Tu navegador está en modo «Sitio de escritorio». Desactívalo en su menú para jugar más cómodo.')}</p>
     <p class="mmfoot">${_t('Flechas para moverte · Enter para elegir')}</p></div>
-  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? (window.M57?' · PREPROD B6 + M57':' · PREPROD B6') : ''}</small>`;
+  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? (window.M57?' · PREPROD B7 + M57':' · PREPROD B7') : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
   // ciudad viva de fondo (Emiliano 2026-12-28): un pueblo distinto en cada visita. Si no se puede cargar, vuelve el fondo del caballero
   const vivo = ov.querySelector('#mmVivo'); if (vivo) window.CIUDAD_VIVA.poner(vivo, { alFallar: () => { window.CIUDAD_VIVA = null; if (vivo.isConnected && document.getElementById('mainMenu')) showStart(); } });
@@ -14068,13 +14083,22 @@ function btlTick() {
   const a = me && state.armies.find(x => x.id === selArmy && x.f === me), T = a && !selGroup.length && a.id !== BTL.no && tacOf(a), ve = !!(T && Object.keys(T.b).length && btlLado(a).length);
   if (BTL.no) { const q = state && state.armies.find(x => x.id === BTL.no); if (!q || !tacOf(q)) BTL.no = 0; }
   if (ve !== document.body.classList.contains('enbtl')) { document.body.classList.toggle('enbtl', ve); el.hidden = !ve; BTL.key = ''; if (!ve) { if (window.MUNDO && MUNDO.elige) MUNDO.elige(0, null); } setTimeout(calcPads, 0); } if (!ve) return;
-  const ks = LANDU.filter(k => T.b[k] && a.u[k] >= 0.5), eg = window.MUNDO && MUNDO.elegida && MUNDO.elegida(), t = eg && eg.id === a.id && ks.includes(eg.t) ? eg.t : null, key = [a.id, ks, a.gl].join();
+  const ks = LANDU.filter(k => T.b[k] && a.u[k] >= 0.5), eg = window.MUNDO && MUNDO.elegida && MUNDO.elegida(), t = eg && eg.id === a.id && ks.includes(eg.t) ? eg.t : null, key = [a.id, ks, a.gl,T.prepara].join();
   if (key !== BTL.key) { BTL.key = key; const E = btlLado(a)[0];
     el.style.setProperty('--ca', rgb(me)); el.style.setProperty('--cb', rgb(E.f));
     el.innerHTML = `<div class="btop"><b data-n="a"></b><span class="bfz"><i></i></span><b data-n="b"></b>${a.gl ? `<button data-b="conf" class="ancho"></button>` : ''}<button data-b="x" aria-label="${_t('Volver al panel del ejército')}">✕</button></div><div class="btps">${ks.map(k => `<button data-t="${k}">${ico(k)}<span></span><em class="bval"><i></i></em><small></small></button>`).join('')}</div><div class="bord"><button data-b="car" title="${_t('Corre y golpea fuerte en el choque. La caballería rinde más; contra lanceros que aguantan, menos.')}">${_t('Cargar')}</button><button data-b="agu" title="${_t('No se mueve y recibe menos golpes de frente. Los lanceros frenan la carga.')}">${_t('Aguantar')}</button><button data-b="atr" title="${_t('Se aparta del enemigo. Sirve para volver a cargar.')}">${_t('Atrás')}</button>${a.gl ? `<button data-b="are" class="oro" title="${_t('Una vez por batalla: los que huyen vuelven y todos pegan 25 % más durante una hora.')}">${_t('Arenga')}</button>` : ''}<button data-b="ret">${_t('Retirada')}</button></div>`; setTimeout(calcPads, 0); }
   const na = btlLado(a, true).reduce((q, b) => q + landN(b.u), 0), nb = btlLado(a).reduce((q, b) => q + landN(b.u), 0), pon = (e, v) => { if (e.textContent !== v) e.textContent = v; };
   pon(el.querySelector('[data-n=a]'), '' + Math.ceil(na)); pon(el.querySelector('[data-n=b]'), '' + Math.ceil(nb)); el.querySelector('.bfz i').style.width = (100 * na / (na + nb || 1)).toFixed(0) + '%';
-  for (const k of ks) { const e = el.querySelector(`[data-t=${k}]`), b = T.b[k], v = tacVal(b), q = T.q[k], m = T.m && T.m[k], [tx, c] = tacHuye(b) ? [_t('¡Huyen!'), 'mal'] : b[7] > 0.35 ? [_t('¡Carga!'), 'bien'] : b[3] === 2 ? [_t('Por detrás'), 'mal'] : b[3] ? [_t('De costado'), 'mal'] : m === 'agu' ? [_t('Aguantan'), ''] : b[4] ? [_t('Pelean'), ''] : m === 'car' ? [_t('Cargando'), ''] : q ? [_t('En marcha'), ''] : [_t('Avanzan'), '']; e.classList.toggle('on', t === k); e.title = U[k].n; pon(e.querySelector('span'), '' + Math.ceil(a.u[k])); const s = e.querySelector('small'); pon(s, tx); s.className = c; const i = e.querySelector('i'); i.style.width = Math.round(v * 100) + '%'; i.style.background = v > 0.6 ? '#8fc36a' : v > 0.35 ? '#e8c06a' : '#e0715a'; }
+  for (const k of ks) { const e = el.querySelector(`[data-t=${k}]`), b = T.b[k], v = tacVal(b), q = T.q[k], m = T.m && T.m[k], [tx, c] = tacHuye(b) ? [_t('¡Huyen!'), 'mal'] : b[7] > 0.35 ? [_t('¡Carga!'), 'bien'] : b[3] === 2 ? [_t('Por detrás'), 'mal'] : b[3] ? [_t('De costado'), 'mal'] : m === 'agu' ? [_t('Aguantan'), ''] : b[4] ? [_t('Pelean'), ''] : m === 'car' ? [_t('Cargando'), ''] : q ? [_t('En marcha'), ''] : T.prepara ? [_t('Aguardan'), ''] : [_t('Avanzan'), '']; e.classList.toggle('on', t === k); e.title = U[k].n; pon(e.querySelector('span'), '' + Math.ceil(a.u[k])); const s = e.querySelector('small'); pon(s, tx); s.className = c; const i = e.querySelector('i'); i.style.width = Math.round(v * 100) + '%'; i.style.background = v > 0.6 ? '#8fc36a' : v > 0.35 ? '#e8c06a' : '#e0715a'; }
+  if(T.prepara){
+    const boton=el.querySelector('[data-b=car]');
+    if(boton){
+      boton.dataset.b='comenzar';boton.classList.add('oro');boton.style.flexGrow=3;
+      boton.textContent=({en:'Prepare troops · Start',pt:'Prepare suas tropas · Começar'})[window.LANG]||'Prepará tus tropas · Comenzar';
+      boton.title=boton.textContent;
+      el.querySelector('[data-b=atr]').disabled=true;
+    }
+  }
   consejoMando(a,T,t);
   const g = el.querySelector('[data-b=are]'); if (g) g.disabled = !!T.w; const cf = el.querySelector('[data-b=conf]'); if (cf) { cf.disabled = false; pon(cf, T.au === 1 ? _t('Dirigir yo') : _t('Confiar')); }
 }
@@ -14092,7 +14116,13 @@ function btlPregunta(a) {
     el.querySelector('[data-q="gen"]').textContent=({en:'Automatic combat',pt:'Combate automático'})[window.LANG] || 'Combate automático';
   }
 }
-function btlEl() { let el = document.getElementById('btlq'); if (!el) { el = document.createElement('div'); el.id = 'btlq'; el.addEventListener('click', ev => { const b = ev.target.closest('[data-q]'); if (!b) return; el.hidden = true; const x = state.armies.find(q => q.id === el.a); if (!NET && el.v > 0) state.speed = el.v; SND.play('click'); const q = b.dataset.q; if (el.br != null) { if (x) { cmd({ k: 'tasl', a: x.id, p: el.br, v: q === 'yo' ? 0 : 1, ...(q === 'si' ? { s: 1 } : {}) }); renderPanel(); } return; } if (!x || !tacOf(x)) return; cmd({ k: 'tacc', a: x.id, v: q === 'yo' ? 0 : 1, ...(q === 'si' ? { s: 1 } : {}) }); if (q === 'yo') btlVer(x); else { BTL.no = x.id; if(selArmy===x.id) selArmy=-1; } renderPanel(); }); document.body.appendChild(el); } return el; }
+function btlEl() { let el = document.getElementById('btlq'); if (!el) { el = document.createElement('div'); el.id = 'btlq'; el.addEventListener('click', ev => { const b = ev.target.closest('[data-q]'); if (!b) return; el.hidden = true; const x = state.armies.find(q => q.id === el.a); if (!NET && el.v > 0) state.speed = el.v; SND.play('click'); const q = b.dataset.q; if (el.br != null) { if (x) { cmd({ k: 'tasl', a: x.id, p: el.br, v: q === 'yo' ? 0 : 1, ...(q === 'si' ? { s: 1 } : {}) }); renderPanel(); } return; } if (!x || !tacOf(x)) return; cmd({ k: 'tacc', a: x.id, v: q === 'yo' ? 0 : 1, ...(q === 'si' ? { s: 1 } : {}) }); if (q === 'yo') {
+    if(!NET && !spTurns() && x.tac.nw && x.tac.au===0 && btlLado(x).every(e=>e.tac.nw)){
+      x.tac.prepara=1;
+      for(const aliado of btlLado(x,true)) if(aliado.f===x.f) aliado.tac.q={};
+    }
+    btlVer(x);
+  } else { BTL.no = x.id; if(selArmy===x.id) selArmy=-1; } renderPanel(); }); document.body.appendChild(el); } return el; }
 function btlModal(el, a, pb, na, nb, fb) { // pb: la ciudad con la brecha recién abierta
   el.br = pb ? pb.id : null; el.a = a.id; el.v = state.speed; if (!NET) state.speed = 0; const c = Math.round(a.gc || 0), dic = c < 25 ? _t('Todavía le falta práctica: usa pocas órdenes.') : c < 60 ? _t('Ya sabe cuándo cargar y cuándo aguantar.') : _t('Pelea como un veterano: rodea, carga y arenga a tiempo.');
   el.innerHTML = `<div class="frame pdcard" role="dialog" aria-label="${_t('¿Quién dirige la batalla?')}"><div class="pd-h">${genPic(a, 'big')}<div><h2>${pb ? `${_t('Se abrió la brecha en ')}${esc(pb.name)}` : `${esc(armyName(a))}${_t(' entró en batalla')}`}</h2><p>${esc(a.gen)} · ${a.gw || 0}${_t(' victorias')} · ${_t('Confianza')} ${c} %</p></div></div><div class="btop" style="--ca:${rgb(a.f)};--cb:${rgb(fb)}"><b>${Math.ceil(na)}</b><span class="bfz"><i style="width:${(100 * na / (na + nb || 1)).toFixed(0)}%"></i></span><b>${Math.ceil(nb)}</b></div><p class="hint">${dic}</p><div class="bqs"><button class="gbtn gold" data-q="yo"><b>${pb ? _t('Dirigir el asalto') : _t('Dirigir yo')}</b><small>${_t('Das las órdenes a cada tropa')}</small></button><button class="gbtn" data-q="gen"><b>${_t('Confiar en el general')}</b><small>${_t('Pelea solo, gana confianza y más experiencia')}</small></button></div><button class="linkbtn" data-q="si">${_t('Confiar siempre en este general')}</button></div>`; el.hidden = false; SND.play('attack');
@@ -14112,7 +14142,9 @@ function btlAvisa(a) { // empezó una pelea del jugador: puede ir a dirigirla o 
 BTL.el.addEventListener('click', ev => {
   const e = ev.target.closest('button'), a = state.armies.find(x => x.id === selArmy); if (!e || !a) return; const eg = window.MUNDO && MUNDO.elegida && MUNDO.elegida(), t = eg && eg.id === a.id ? eg.t : undefined; SND.play('click');
   if (e.dataset.t) { MUNDO.elige(a.id, t === e.dataset.t ? null : e.dataset.t); btlTick(); return; }
-  const m = e.dataset.b; if (m==='omitir') { guardarMando({fin:true}); e.parentElement.remove(); calcPads(); return; } if (m === 'x') { BTL.no = a.id; zoomAt(viewW / 2, viewH / 2, 3.2 / cam.z); btlTick(); renderPanel(); return; }
+  const m = e.dataset.b;
+  if(m==='comenzar' && tacOf(a)?.prepara){delete a.tac.prepara;btlTick();needFrame=true;return;}
+  if (m==='omitir') { guardarMando({fin:true}); e.parentElement.remove(); calcPads(); return; } if (m === 'x') { BTL.no = a.id; zoomAt(viewW / 2, viewH / 2, 3.2 / cam.z); btlTick(); renderPanel(); return; }
   if (m === 'conf') { const manual=tacOf(a)?.au===1; if(cmd({ k:'tacc', a:a.id, v:manual?0:1 }) && manual) btlVer(a); else btlTick(); return; }
   if (m === 'ret') { const ok = cmd({ k: 'retreat', a: a.id }); toast(ok ? `${armyName(a)}${_t(" se retira")}` : _t('No hay por dónde retirarse'), ok ? 'me' : 'bad'); btlTick(); return; }
   if (cmd({ k: 'tacm', a: a.id, m, t: m === 'are' ? undefined : t })) { if (m === 'are') toast(`${a.gen}: ${_t('¡Por el reino! ¡A ellos!')}`, 'good'); SND.play(m === 'atr' ? 'march' : 'attack'); } btlTick(); needFrame = true;
