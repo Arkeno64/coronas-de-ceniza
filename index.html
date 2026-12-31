@@ -9595,6 +9595,31 @@ function baseTiles(TS, nx, ny) {
   return Math.max((nx + 1) * (ny + 1), Math.ceil(w + 1) * Math.ceil(h + 1));
 }
 const newCv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+// Fondos ilustrados recientes. Las tropas, órdenes y la niebla siguen dibujándose en vivo.
+const vistas2D = [];
+function vaciarVistas2D() { for(const v of vistas2D) dropCv(v.cv); vistas2D.length=0; }
+function volver2D(B,s,key,now) {
+  const w=B.cv.width,h=B.cv.height;
+  const limite=Math.min(3,Math.floor((LOWMEM?12:48)*1048576/(4*w*h)));
+  if(!limite || !B.s) return;
+  const ajuste=v=>WRAP?W*Math.round((cam.x-v.x0)/W):0;
+  const dx=v=>(cam.x-v.x0-ajuste(v))*v.s, dy=v=>(cam.y-v.y0)*v.s;
+  if(B.s===s && Math.abs(dx(B))<w && Math.abs(dy(B))<h) return;
+  const i=vistas2D.findIndex(v=>v.s===s && v.key===key && v.sel===selProv &&
+    dx(v)>=0 && dy(v)>=0 && dx(v)+cv.width<=w && dy(v)+cv.height<=h);
+  const hit=i<0?null:vistas2D.splice(i,1)[0];
+  if(B.seen && !B.left && B.key===key && B.sel===selProv){
+    const c=vistas2D.length>=limite?vistas2D.shift().cv:newCv(w,h);
+    c.getContext('2d').drawImage(B.cv,0,0);
+    vistas2D.push({cv:c,x0:B.x0,y0:B.y0,s:B.s,key,sel:B.sel,t:B.t});
+  }
+  if(hit){
+    B.g.setTransform(1,0,0,1,0,0); B.g.drawImage(hit.cv,0,0); dropCv(hit.cv);
+    B.x0=hit.x0+ajuste(hit); B.y0=hit.y0; B.s=s; B.t=hit.t;
+    B.cell.fill(B.ver); B.at.fill(now); B.seen=true; B.left=0;
+    B.transicion=false; B.enfoque=0; B.reuso=(B.reuso||0)+1;
+  }
+}
 function baseLayer(k, s, lw, lod, isc, pol) {
   if (FARBAKE && !artLate && artReady()) { const f = FARBAKE; FARBAKE = null; f(); }
   const B = BASE, now = performance.now(), cw = cv.width, ch = cv.height, M = Math.round(Math.min(cw, ch) * 0.3); // margen alrededor de la vista
@@ -9603,13 +9628,17 @@ function baseLayer(k, s, lw, lod, isc, pol) {
   if (WRAP && B.cv) B.x0 += W * Math.round((cam.x - B.x0) / W); // la vista dio la vuelta: el fondo ya pintado sirve igual
   if (B.lastS !== s) { B.lastS = s; B.sAt = now; }
   if (!B.cv || B.nx !== nx || B.ny !== ny || B.seed !== WSEED) { // primera vez, ventana de otro tamaño u otro mundo
-    dropCv(B.cv); if (B.old) dropCv(B.old.cv); B.old = null; B.cv = newCv(nx * CELL, ny * CELL); B.g = B.cv.getContext('2d'); B.nx = nx; B.ny = ny; B.seed = WSEED; B.s = 0;
+    vaciarVistas2D(); dropCv(B.cv); if (B.old) dropCv(B.old.cv); B.old = null; B.cv = newCv(nx * CELL, ny * CELL); B.g = B.cv.getContext('2d'); B.nx = nx; B.ny = ny; B.seed = WSEED; B.s = 0;
   }
+  const ilustrado=!window.MUNDO?.conFotos() && !pol && !valView();
+  if(!ilustrado || B.dirty || tintRects.length || B.key!==key || B.sel!==selProv) vaciarVistas2D();
+  else volver2D(B,s,key,now);
   const enfocar = B.loteMapa && B.seen && B.s === s && B.estilo === VIEW.style && !pol && !valView() && !window.MUNDO?.moviendo();
   B.loteMapa=false;
   const cambiaVista = enfocar || B.estilo !== VIEW.style || (B.nuevoMar && !pol && B.seen && !window.MUNDO?.tapado());
   B.nuevoMar = false;
   if (B.s !== s || cambiaVista) {
+    B.salto2D=ilustrado;
     B.enfoque = enfocar ? -1 : 0;
     B.estilo = VIEW.style;
     // con el zoom en movimiento se estira lo pintado; se repinta al soltar, o si ya quedó demasiado estirado
@@ -9623,6 +9652,7 @@ function baseLayer(k, s, lw, lod, isc, pol) {
     const e = M * 0.35, l = (cam.x - B.x0) * s, t = (cam.y - B.y0) * s;
     const dx = l < e || l + cw > nx * CELL - e ? Math.floor((l - M) / CELL) : 0, dy = t < e || t + ch > ny * CELL - e ? Math.floor((t - M) / CELL) : 0;
     if (dx || dy) {
+      if(ilustrado && (Math.abs(dx)>=nx || Math.abs(dy)>=ny)) B.salto2D=true;
       B.g.setTransform(1, 0, 0, 1, 0, 0); B.g.globalCompositeOperation = 'copy'; B.g.drawImage(B.cv, -dx * CELL, -dy * CELL); B.g.globalCompositeOperation = 'source-over';
       const c = new Uint32Array(nx * ny), at = new Float64Array(nx * ny);
       for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const X = x + dx, Y = y + dy; if (X >= 0 && X < nx && Y >= 0 && Y < ny) { c[y * nx + x] = B.cell[Y * nx + X]; at[y * nx + x] = B.at[Y * nx + X]; } }
@@ -9651,7 +9681,7 @@ function baseLayer(k, s, lw, lod, isc, pol) {
     needFrame = nf; B.left = part ? 1 : 0; for (const c of todo) if (B.cell[c.i] !== B.ver) B.left++;
     if (B.left) needFrame = true;
   } else B.left = 0;
-  B.seen = holes === 0;
+  B.seen = holes === 0; if(B.seen) B.salto2D=false;
   if (B.seen && B.enfoque===-1) B.enfoque=now;
   if (B.seen) B.transicion = false; if (B.seen && LOWMEM && B.old) { dropCv(B.old.cv); B.old = null; }
 }
@@ -9683,6 +9713,13 @@ function drawBase(s) {
       }
       ctx.restore();
     } else for (const o of wrapOffs(cam.x, cam.x + cv.width / s)) ctx.drawImage(tintCv, (o - cam.x) * s, -cam.y * s, W * s, H * s);
+    if (B.salto2D && !B.seen && !window.MUNDO?.conFotos() && !polView() && !valView()) {
+      // No revelar celdas aisladas ni recortes de una vista anterior.
+      const o=B.old;
+      if(o && !B.transicion && cam.x>=o.x0 && cam.y>=o.y0 &&
+        (cam.x-o.x0+cv.width/s)*o.s<=o.cv.width && (cam.y-o.y0+cv.height/s)*o.s<=o.cv.height) put(o);
+      return;
+    }
     if (B.old) {
       put(B.old);
       // Mantener el último zoom completo hasta cubrir la pantalla nueva.
@@ -12962,7 +12999,7 @@ function gpuBack() {
   LBL_LAST.clear(); LBL_M = null; MARKS.clear(); TT.clear(); TT_KEY = ''; for (const k in SQ_IMG) delete SQ_IMG[k];
   for (const m of Object.values(TROPANIM)) if (m.im) { m.im.close(); m.im = null; m.req = false; }
   for (const M of GROUND.L || []) capCache(M, 0); GROUND.key = null; GROUND.S = null; DECOCV = {}; FIELDCV.length = 0; REEFCV = []; RIVTEX = RIVCV = RIVM = null; CVEIL.k = ''; SPARK_IM = mkSparks();
-  fogCv = miniFogCv = null; visKey = ''; CELLCV.length = 0; dropCv(BASE.cv); BASE.cv = null; TINT = null; dropCv(GLOBE.cv); GLOBE.cv = GLOBE.tcv = GLOBE.sky = null;
+  fogCv = miniFogCv = null; visKey = ''; CELLCV.length = 0; vaciarVistas2D(); dropCv(BASE.cv); BASE.cv = null; TINT = null; dropCv(GLOBE.cv); GLOBE.cv = GLOBE.tcv = GLOBE.sky = null;
   if (typeof CAMPGEO !== 'undefined') CAMPGEO.reset(); rebuildWorld.ok = 0; WJ = null; needFrame = true;
   if (state && playing) rebuildWorld(state.seed, () => { updateFog(true); renderAll(); });
 }
@@ -13032,7 +13069,7 @@ function showStart() {
     <nav class="mmsys">${MM_SYS.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mini" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}<span class="mmadm" hidden><button class="mmbtn mini" id="admBtn" title="${_t('Herramientas de administración')}"><svg><use href="#i-lock"/></svg><b>Admin</b></button><span class="mmadmlist" hidden>${items.filter(it => MM_ADMIN.includes(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</span></span>${langPicker('mmlang')}</nav>
     <p class="mmesc">${_t('¿Se ve muy chico? Tu navegador está en modo «Sitio de escritorio». Desactívalo en su menú para jugar más cómodo.')}</p>
     <p class="mmfoot">${_t('Flechas para moverte · Enter para elegir')}</p></div>
-  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? ' · PREPROD M51' : ''}</small>`;
+  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? ' · PREPROD M52' : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
   // ciudad viva de fondo (Emiliano 2026-12-28): un pueblo distinto en cada visita. Si no se puede cargar, vuelve el fondo del caballero
   const vivo = ov.querySelector('#mmVivo'); if (vivo) window.CIUDAD_VIVA.poner(vivo, { alFallar: () => { window.CIUDAD_VIVA = null; if (vivo.isConnected && document.getElementById('mainMenu')) showStart(); } });
