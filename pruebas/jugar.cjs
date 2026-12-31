@@ -480,7 +480,7 @@ async function jugar(nav, nombre, url) {
       exigir(await p.evaluate(()=>tab==='cronica' && chronView==='news' && drawerBody.innerText.includes(_t('Bajas propias'))),'falta el parte en la crónica');
       await tocar('#drawerClose');
     },
-    'interceptar a ×12, dirigir y retirarse': async () => {
+    'interceptar a ×12, dirigir y retirarse': async (auto=false) => {
         const info=await p.evaluate(()=>{
           state.speed=0; state.btl={}; const me=state.player, c=owned(me).find(o=>!isCity(o)), rival=Object.keys(state.factions).find(f=>![me,'neutral','umbral'].includes(f));
           rel(me,rival).st='guerra';state.armies=[];
@@ -492,8 +492,35 @@ async function jugar(nav, nombre, url) {
           return {vel:state.speed,ingreso:b.prog,at:b.at,frente:a.frente,id:c.id,na:count(a.u),nb:count(b.u),campo:a.tac?.o,centro:[c.x,c.y],pregunta:!!document.querySelector('#btlq:not([hidden])')};
         });
         if (!info.pregunta || info.vel || info.at!=null || info.frente!==info.id || info.na!==8 || info.nb!==8) throw Error('no frenó antes de causar daño');
+        if(auto){
+          await tocar('#btlq [data-q="gen"]');
+          await p.evaluate(()=>{
+            const {a,b}=duelo;
+            const antes=JSON.stringify(b.tac.b);state.time+=STEP;stepCombat(STEP);
+            if(a.tac.au!==1||a.tac.prepara||JSON.stringify(b.tac.b)===antes)throw Error('General detenido');
+            const pos=JSON.stringify(a.tac.b);
+            cmd({k:'tacc',a:a.id,v:0});btlVer(a);
+            if(a.tac.prepara||JSON.stringify(a.tac.b)!==pos)throw Error('Reinicio al tomar mando');
+          });
+          return;
+        }
         await tocar('#btlq [data-q="yo"]');
         exigir(await p.evaluate(()=>state.speed===1 && !!document.querySelector('.guiaMando')), 'no se abrió la guía a velocidad normal');
+        await p.evaluate(()=>{
+          const {a,b}=duelo, tick=()=>{state.time+=STEP;stepCombat(STEP)}, foto=()=>JSON.stringify([a.tac.b,b.tac.b,a.u,b.u]);
+          const inicio=foto();for(let i=0;i<3;i++)tick();
+          if(!a.tac.prepara||inicio!==foto())throw Error('Avance o daño antes de comenzar');
+          const [x,y]=a.tac.b.lan;
+          if(!cmd({k:'tac',a:a.id,t:'lan',x:x+8,y}))throw Error('Orden rechazada');
+          tick();const dx=a.tac.b.lan[0]-x;
+          if(!(dx>0&&dx<8))throw Error('Paso de despliegue '+dx);
+          duelo.pos=JSON.stringify(b.tac.b);
+        });
+        await tocar('#btl [data-b="comenzar"]');
+        await p.evaluate(()=>{
+          const {a,b,pos}=duelo;state.time+=STEP;stepCombat(STEP);
+          if(a.tac.prepara||JSON.stringify(b.tac.b)===pos)throw Error('No se reanudó el combate');
+        });
         await tocar('#btl [data-t="lan"]');
         await tocar('#btl [data-b="agu"]');
         exigir(await p.evaluate(()=>document.querySelector('.guiaMando').innerText.includes('%')), 'no se muestra la moral');
@@ -660,6 +687,14 @@ async function jugar(nav, nombre, url) {
         if(process.env.MURO||process.env.VICTORIA) await p.evaluate(()=>{ Math.random=mulberry32(20261222); });
         await tocar('#playBtn');
         await p.waitForFunction(()=>playing && state.tut && !document.querySelector('#genload') && document.querySelector('#overlay').hidden,null,{timeout:70000});
+        if(process.env.B7){
+          await pasos['interceptar a ×12, dirigir y retirarse']();
+          await pasos['interceptar a ×12, dirigir y retirarse'](true);
+          await p.evaluate(require('./muro-b2.cjs'));
+          await p.evaluate(require('./victoria-b5.cjs'));
+          if(errores.length)throw Error(errores[0]);
+          break;
+        }
         if(process.env.MURO||process.env.VICTORIA){
           console.log(await p.evaluate(require(process.env.VICTORIA?'./victoria-b5.cjs':'./muro-b2.cjs')));
           if(errores.length) throw Error(errores[0]);
