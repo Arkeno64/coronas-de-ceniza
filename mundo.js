@@ -35,11 +35,13 @@ window.MUNDO = (() => {
   const bEn = (x, y) => { if (!BD) return null; const i = (Math.min(BD.h - 1, Math.max(0, y / BP | 0)) * BD.w + (wmod(x) / BP | 0) % BD.w) * 4; return [BD.d[i] / 255, BD.d[i + 1] / 255, BD.d[i + 2] / 255, BD.d[i + 3] / 255]; };
   const clima = q => { let s = 0, c = 0, n = 0; for (const [p, k] of q.L) { s += (p.snow || (p.terrain === 'nieve' ? 1 : 0)) * k; c += Math.max(p.ash || 0, p.terrain === 'ceniza' ? 1 : 0) * k; n += k; } return [Math.round(s / n * 4) / 4, Math.round(c / n * 4) / 4]; };
   // murallas de frontera que pasan por un recuadro del mapa, y una firma para rehacer la escena cuando se levantan, crecen o caen
-  let mT = -1, mL = [], mF = ''; const MUR = () => { if (mT !== T) { mT = T; mL = sharedWallPts(); mF = SHARED_KEY + state.provs.map(p => p.b.muro ? (p.b.supermuro ? 6 : p.b.muro) : p.city ? '.' : '').join(''); } return mL; }; // una sola vez por cuadro
+  let mT = -1, mL = [], mF = ''; const MUR = () => { if (mT !== T) { mT = T; mL = sharedWallPts(); mF = SHARED_KEY + state.provs.map(p => p.b.muro ? (p.b.supermuro ? 6 : p.b.muro)+':'+desgasteVisual(p) : p.city ? '.' : '').join(''); } return mL; }; // una sola vez por cuadro
   const murosEn = (x, y, sx, sy) => MUR().flatMap(o => wrapOffs(x - sx, x + sx).filter(d => o.x1 + d > x - sx && o.x0 + d < x + sx && o.y1 > y - sy && o.y0 < y + sy).map(d => [o, d]));
+  // En el borde compartido sigue en pie el lado mejor conservado.
+  const desgasteM = o => o.broken ? 0 : Math.min(3,...[P(o.e.a),P(o.e.b)].filter(p=>p.owner!=='neutral' && p.b.muro && !p.breach).map(desgasteVisual));
   const nivelM = o => Math.max(...[P(o.e.a), P(o.e.b)].map(q => q.owner === 'neutral' ? 0 : q.b.supermuro ? 6 : q.b.muro || 0));
-  function firmaM(q, x, y, sx, sy) { const L = murosEn(x, y, sx, sy).map(([o]) => o.e.a + '-' + o.e.b + ':' + nivelM(o) + (o.broken ? 'x' : '')); return L.length ? '|' + L.join() : ''; }
-  const muros = (x, y, sx, sy) => murosEn(x, y, sx + 8, sy + 10).map(([o, d]) => ({ pts: o.e.pts.map(q => [q[0] + d - x, (q[1] - y) / CY]), nivel: nivelM(o), roto: o.broken, pasos: (q => q ? [[wdx(q[0] - x), (q[1] - y) / CY]] : [])(pasoMuro(o.e.a, o.e.b)) }));
+  function firmaM(q, x, y, sx, sy) { const L = murosEn(x, y, sx, sy).map(([o]) => o.e.a + '-' + o.e.b + ':' + nivelM(o) + (o.broken ? 'x' : desgasteM(o) ? 'd'+desgasteM(o) : '')); return L.length ? '|' + L.join() : ''; }
+  const muros = (x, y, sx, sy) => murosEn(x, y, sx + 8, sy + 10).map(([o, d]) => ({ pts: o.e.pts.map(q => [q[0] + d - x, (q[1] - y) / CY]), nivel: nivelM(o), desgaste: desgasteM(o), roto: o.broken, pasos: (q => q ? [[wdx(q[0] - x), (q[1] - y) / CY]] : [])(pasoMuro(o.e.a, o.e.b)) }));
   // las chacras se juntan alrededor de las ciudades y en las tierras de labranza (fértiles o con grano); en el resto queda alguna suelta
   function chacras(x, y, o) {
     let m = o.trait === 'fertil' || DEPOSITS[o.id] === 'grano' ? 0.85 : 0.05; for (const q of state.provs) if ((q.city || q.capital) && Math.abs(q.y - y) < 150 && Math.abs(wdx(q.x - x)) < 120) { const c = citySite(q), R = cityR(q) * CITY_SCALE, l = Math.hypot(wdx(c.x - x), (c.y - y) / CY); m = Math.max(m, 1 - suave(R * 1.5, R * 1.5 + 34, l)); }

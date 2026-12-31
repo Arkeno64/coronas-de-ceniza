@@ -394,7 +394,7 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
     // --- edificios: los del mapa, en su orden, separados a escala real
     const G = 28 * kp, solido = CA ? (() => { const m = new Uint8Array(N); if (RE) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) m[j * w + i] = alt((i + 0.5) * d - ga, (j + 0.5) * d + gb0) > 1.2 ? 1 : 0; return m; })() : mascara(() => { if (cap) { if (dar) poli(DARS); poli([[-G, -G], [G, -G], [G, G], [-G, G]].map(q => { const e = aP(...q); return [PAL[0] + e[0], PAL[1] + e[1]]; })); } else poli([[-15, -14], [15, -14], [15, 14], [-15, 14]].map(q => aP(...q))); }), ds = await signo(solido), dx = ds.map((v, i) => Math.min(v, dw[i]));
     // murallas de frontera del mapa: tramos de 3,3 m contados desde el principio de la frontera, para que dos cuadros vecinos coincidan
-    const FR = []; if (PV && PV.muros) for (const m of PV.muros) { const P = curva(m.pts.map(m2), 2.2), L = []; let r = 0; for (let i = 1; i < P.length; i++) { const [x0, y0] = P[i - 1], [x1, y1] = P[i], l = Math.hypot(x1 - x0, y1 - y0); if (!l) continue; while (r < l) { L.push([x0 + (x1 - x0) * r / l, y0 + (y1 - y0) * r / l, 0]); r += 3.3; } r -= l; } if (L.length < 3) continue; for (let i = 0; i < L.length; i++) { const a = L[Math.max(0, i - 2)], b = L[Math.min(L.length - 1, i + 2)]; L[i][2] = Math.atan2(b[1] - a[1], b[0] - a[0]); } FR.push({ L, nivel: m.nivel, roto: m.roto, pasos: (m.pasos || []).map(m2) }); }
+    const FR = []; if (PV && PV.muros) for (const m of PV.muros) { const P = curva(m.pts.map(m2), 2.2), L = []; let r = 0; for (let i = 1; i < P.length; i++) { const [x0, y0] = P[i - 1], [x1, y1] = P[i], l = Math.hypot(x1 - x0, y1 - y0); if (!l) continue; while (r < l) { L.push([x0 + (x1 - x0) * r / l, y0 + (y1 - y0) * r / l, 0]); r += 3.3; } r -= l; } if (L.length < 3) continue; for (let i = 0; i < L.length; i++) { const a = L[Math.max(0, i - 2)], b = L[Math.min(L.length - 1, i + 2)]; L[i][2] = Math.atan2(b[1] - a[1], b[0] - a[0]); } FR.push({ L, desgaste:m.desgaste||0, nivel: m.nivel, roto: m.roto, pasos: (m.pasos || []).map(m2) }); }
     const dMu = FR.length ? await medirDistancia(mascara(() => FR.forEach(m => linea(m.L, 2))), w, h, d) : null;
     const pieza = (k, alt) => A.k[k] || A.k[alt || 'casa'], E = [];
     const nuevo = (k, a, b, m) => { const vs = pieza(k), v = Math.floor(rnd() * vs.length), o = vs[v].length > 1 && rnd() < 0.42 ? 1 : 0, q = vs[v][o]; return { k, q, a, b, m, pie: q.pie, fuera: lee(dm, a, b) > 0 }; };
@@ -445,6 +445,9 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
           {k,z:alt(x,y),tono:.72+.12*h,sinExtra:true});
       }
     };
+    // Bajar solo las almenas, manteniendo el ancho completo del paño.
+    const desgasteU=CA?0:desgasteVisual(p);
+    const gastado=(nivel,i)=>nivel>0 && (i*7+3)%11<nivel*2;
     const cinta = (M, nivel, PU, ks) => { const n = M.length, ar = M.reduce((q, v, i) => { const u = M[(i + 1) % n]; return q + v[0] * u[1] - u[0] * v[1]; }, 0), Q = ar > 0 ? M : [...M].reverse(), bajo = nivel < 3, nm = bajo ? 'murob' : 'muro', usadas = new Set(), tor = [], pu = PU.map(q => ({ q, h: 6.2, k: 'puerta' })); if (salida && ks === 1) pu.push({ q: salida, h: 8, k: 'puertaagua' });
       // donde el muro llega al agua se corta en tierra firme y remata en una torre, nunca en un tramo suelto
       const tapa = Q.map(() => []), fin = []; if (hayAgua) { const P = []; Q.forEach((a, i) => { const b = Q[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.round(L / 0.6)), pt = r.port && dentro((a[0] + b[0]) / 2 / K, -(a[1] + b[1]) / 2 / K, 0.4); for (let j = 0; j < m; j++) { const t = L * (j + 0.5) / m, x = mix(a[0], b[0], (j + 0.5) / m), y = mix(a[1], b[1], (j + 0.5) / m), ab = pu.some(o => Math.hypot(o.q[0] - x, o.q[1] - y) < o.h + 1), q = lee(dw, x, y); P.push({ i, t, e: L / m, x, y, q, ab, pt, no: !ab && (pt || q < 0.4) }); } });
@@ -467,14 +470,15 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
             continue;
           }
           const fractura = roto ? clamp(1-bordeBrecha/7,0,1) : 0;
-          const pieza = fractura > .45 ? 'murob' : nm;
+          const desgasteLocal=gastado(desgasteU,i*17+j);
+          const pieza = desgasteLocal || fractura > .45 ? 'murob' : nm;
           pon(A.k[pieza][Math.round(th / TAU * 32) % 32][0], px, py,
-            { k:ks*(1-.27*fractura), mu:1, tono:1-.24*fractura });
-          if(fractura>.2) cascotes(px,py,Math.atan2(u[1],u[0]),true);
+            { k:ks*(1-.27*fractura), mu:1, tono:desgasteLocal ? .66:1-.24*fractura });
+          if(desgasteLocal || fractura>.2) cascotes(px,py,Math.atan2(u[1],u[0]),true);
            } } x = Math.max(x, e); }
         const T = (q, v) => { if (!tor.some(o => Math.hypot(o[0] - q[0], o[1] - q[1]) < 15.5 * ks) && !pu.some(o => Math.hypot(o.q[0] - q[0], o.q[1] - q[1]) < (o.k === 'puerta' ? 9 : 11))) { tor.push(q); pon(A.k.torrem[bajo ? 2 : v][0], q[0], q[1], { k: ks }); } }; if (lee(dw, a[0], a[1]) > 0.4 && !tapa[i].some(q => q[0] < 0.1) && !tapa[(i + n - 1) % n].some(q => q[1] > Math.hypot(a[0] - Q[(i + n - 1) % n][0], a[1] - Q[(i + n - 1) % n][1]) - 0.1)) T(a, i % 4 === 0 ? 1 : 0); if (!roto && L > 34 && !cor.length) T([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], 0); } };
     if (B.muro && !CA) cinta(muro, B.muro, puertas, 1); if (r.far) cinta(r.far.pts.map(m2), 5, r.far.gates.map(m2), 1.25);
-    for (const { L, nivel, roto, pasos } of FR) { // en el camino va una puerta; contra el agua, los cerros o la muralla de la ciudad, el muro remata en una torre
+    for (const { L, desgaste, nivel, roto, pasos } of FR) { // en el camino va una puerta; contra el agua, los cerros o la muralla de la ciudad, el muro remata en una torre
       const bajo = nivel < 3, nm = bajo ? 'murob' : 'muro', ks = nivel > 5 ? 1.25 : 1, est = L.map(([a, b]) => Math.abs(a) > ga - 3 || b < gb0 + 3 || b > gb1 - 3 ? 3 : lee(dw, a, b) < 2.5 || lee(ds, a, b) < 0.5 || lee(dm, a, b) < 9 ? 2 : lee(dk, a, b) < 6.4 || pasos.some(q => Math.hypot(q[0] - a, q[1] - b) < 6.4) ? 1 : 0), gira = t => { const v = aM(Math.cos(t), Math.sin(t)); return (Math.atan2(v[1], v[0]) + 2 * TAU) % TAU; };
       const caido=i=>roto && Math.sin(i*.7)+Math.sin(i*1.9)>-.3;
       const torre = i => pon(A.k.torrem[bajo ? 2 : i % 4 ? 1 : 0][0], L[i][0], L[i][1], { k: ks, z:alt(L[i][0],L[i][1]) }); let u = 0;
@@ -488,8 +492,10 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
           if(i%2) for(let j=0;j<4;j++) rnd();
           continue;
         }
-        pon(A.k[borde?'murob':nm][Math.round(th / TAU * 32) % 32][0],a,b,
-          {k:ks*(borde ? .76+.12*Math.sin(i):1),mu:1,z:alt(a,b),tono:borde ? .75:1});
+        const tocado=gastado(desgaste,i);
+        if(tocado)cascotes(a,b,t,false);
+        pon(A.k[borde||tocado?'murob':nm][Math.round(th / TAU * 32) % 32][0],a,b,
+          {k:ks*(borde ? .76+.12*Math.sin(i):1),mu:1,z:alt(a,b),tono:tocado ? .66 : borde ? .75:1});
         if(borde){cascotes(a,b,t,true);continue;}
         const orilla = i > 0 && est[i - 1] === 2 || i + 1 < L.length && est[i + 1] === 2 || i === 0 || i === L.length - 1; if (orilla || (i % 14 === 7 && u > 3)) { torre(i); u = 0; } u++; } }
     // --- corrales y campos
