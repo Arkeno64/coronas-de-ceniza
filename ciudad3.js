@@ -109,7 +109,12 @@ else if(m<1.5){c=cr.z>.5?texture(V,u):texture(G,u);float k=c.a*.55*(1.-sombra(w.
 else if(m<2.5){float q=u.x,r=u.y,g=smoothstep(0.,.3,q);float s1=(cos(q*7.5-r*1.2-t*4.6+cr.y)*.72+cos(q*14.+r*2.3-t*7.1+cr.y*2.)*.34)*g;c=texture(B,u,-.5);if(c.a<.05)discard;c.rgb*=.98+.40*s1;}
 else if(m>8.5){float a=step(abs(u.y-.5),.5)*cr.w;o=vec4(vec3(.17,.12,.08)*a,a);x=vec4(0);gl_FragDepth=fondo(w.y,w.z)-.002;return;}
 else if(m>7.5){vec2 q=(u-.5)*2.;float r=length(q);if(r>1.)discard;float l=.55+.45*dot(vec3(q.x,-q.y,sqrt(1.-r*r)),vec3(-.5,.55,.67));c=vec4(vec3(.42,.39,.35)*l*(.8+.4*ns(u*7.)),1.);o=c;x=vec4((w.z+2.)/62.,0.,0.,1.);gl_FragDepth=fondo(w.y,w.z)-.002;return;}
-else if(m>6.5){float h=1.-u.y,p=abs(u.x-.5)*2.,n=fbm(vec2(u.x*2.6+cr.y*17.,u.y*2.2+t*1.9+cr.z*5.)),q=1.-abs(2.*u.x-1.+(n-.5)*h*.85)*(1.+h*h*1.3)-h*h*1.08+(n-.5)*.98;q*=smoothstep(0.,.025,h);float a=smoothstep(.02,.34,q)*cr.w;if(a<.01)discard;vec3 k=mix(vec3(.75,.16,.03),vec3(1.,.50,.09),smoothstep(.1,.45,q));k=mix(k,vec3(1.,.88,.48),smoothstep(.45,.85,q));o=vec4(k*a,a*.86);x=vec4((w.z+2.)/62.*a,0.,a,a);gl_FragDepth=fondo(w.y,w.z)-.003;return;}
+else if(m>6.5){float h=1.-u.y,p=abs(u.x-.5)*2.,n=fbm(vec2(u.x*2.6+cr.y*17.,u.y*2.2+t*1.9+cr.z*5.)),q=1.-abs(2.*u.x-1.+(n-.5)*h*.85)*(1.+h*h*1.3)-h*h*1.08+(n-.5)*.98;if(m>7.2){
+  float eje=2.*u.x-1.+(n-.5)*(.32+h)+.18*sin(h*7.+t*4.+cr.y*9.)*h;
+  float base=h-.13-.065*sin(cr.y*15.);
+  q=.64-eje*eje*1.42-base*base*1.22+(n-.5)*1.48;
+  q*=smoothstep(0.,.21,h)*(1.-smoothstep(.68,1.,h))*(1.-smoothstep(.62,1.,p));
+}else q*=smoothstep(0.,.025,h);float a=smoothstep(.02,.34,q)*cr.w;if(a<.01)discard;vec3 k=mix(vec3(.75,.16,.03),vec3(1.,.50,.09),smoothstep(.1,.45,q));k=mix(k,vec3(1.,.88,.48),smoothstep(.45,.85,q));o=vec4(k*a,a*.86);x=vec4((w.z+2.)/62.*a,0.,a,a);gl_FragDepth=fondo(w.y,w.z)-.003;return;}
 else if(m<3.5){float r=length(u-.5)*2.;float a=(1.-smoothstep(.1,1.,r+(.5-fbm(u*2.6+cr.yz*30.+vec2(0.,-t*.12)))*.9))*cr.w;if(a<.01)discard;o=vec4((cr.z>3.?vec3(.62,.54,.43):cr.z>1.5?vec3(.115,.105,.10):vec3(.86,.84,.82))*a,a);x=vec4(0);gl_FragDepth=fondo(w.y,w.z)-.004;return;}
 else if(m>4.5){float a=max(0.,1.-length(u-.5)*2.);a*=a*cr.w;if(a<.01)discard;o=vec4(vec3(.62,.27,.07)*a,0.);x=vec4(0.,0.,a*.9,0.);if(cr.y>.5){vec3 k=cr.y<1.5?vec3(.10,.62,.26):cr.y<2.5?vec3(.14,.42,.78):cr.y<3.5?vec3(.52,.22,.62):vec3(.10,.56,.56);o.rgb=k*a*.8;x.b=a*.22;}gl_FragDepth=fondo(w.y,.05)-.00003;return;}
 else{float a=cr.w;o=vec4(mix(vec3(.93,.92,.88),vec3(.34,.33,.34),smoothstep(.72,.95,u.x))*a,a);x=vec4(0);gl_FragDepth=0.;return;}
@@ -389,7 +394,7 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
     // --- edificios: los del mapa, en su orden, separados a escala real
     const G = 28 * kp, solido = CA ? (() => { const m = new Uint8Array(N); if (RE) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) m[j * w + i] = alt((i + 0.5) * d - ga, (j + 0.5) * d + gb0) > 1.2 ? 1 : 0; return m; })() : mascara(() => { if (cap) { if (dar) poli(DARS); poli([[-G, -G], [G, -G], [G, G], [-G, G]].map(q => { const e = aP(...q); return [PAL[0] + e[0], PAL[1] + e[1]]; })); } else poli([[-15, -14], [15, -14], [15, 14], [-15, 14]].map(q => aP(...q))); }), ds = await signo(solido), dx = ds.map((v, i) => Math.min(v, dw[i]));
     // murallas de frontera del mapa: tramos de 3,3 m contados desde el principio de la frontera, para que dos cuadros vecinos coincidan
-    const FR = []; if (PV && PV.muros) for (const m of PV.muros) { const P = curva(m.pts.map(m2), 2.2), L = []; let r = 0; for (let i = 1; i < P.length; i++) { const [x0, y0] = P[i - 1], [x1, y1] = P[i], l = Math.hypot(x1 - x0, y1 - y0); if (!l) continue; while (r < l) { L.push([x0 + (x1 - x0) * r / l, y0 + (y1 - y0) * r / l, 0]); r += 3.3; } r -= l; } if (L.length < 3) continue; for (let i = 0; i < L.length; i++) { const a = L[Math.max(0, i - 2)], b = L[Math.min(L.length - 1, i + 2)]; L[i][2] = Math.atan2(b[1] - a[1], b[0] - a[0]); } FR.push({ L, nivel: m.nivel, roto: m.roto, pasos: (m.pasos || []).map(m2) }); }
+    const FR = []; if (PV && PV.muros) for (const m of PV.muros) { const P = curva(m.pts.map(m2), 2.2), L = []; let r = 0; for (let i = 1; i < P.length; i++) { const [x0, y0] = P[i - 1], [x1, y1] = P[i], l = Math.hypot(x1 - x0, y1 - y0); if (!l) continue; while (r < l) { L.push([x0 + (x1 - x0) * r / l, y0 + (y1 - y0) * r / l, 0]); r += 3.3; } r -= l; } if (L.length < 3) continue; for (let i = 0; i < L.length; i++) { const a = L[Math.max(0, i - 2)], b = L[Math.min(L.length - 1, i + 2)]; L[i][2] = Math.atan2(b[1] - a[1], b[0] - a[0]); } FR.push({ L, desgaste:m.desgaste||0, nivel: m.nivel, roto: m.roto, pasos: (m.pasos || []).map(m2) }); }
     const dMu = FR.length ? await medirDistancia(mascara(() => FR.forEach(m => linea(m.L, 2))), w, h, d) : null;
     const pieza = (k, alt) => A.k[k] || A.k[alt || 'casa'], E = [];
     const nuevo = (k, a, b, m) => { const vs = pieza(k), v = Math.floor(rnd() * vs.length), o = vs[v].length > 1 && rnd() < 0.42 ? 1 : 0, q = vs[v][o]; return { k, q, a, b, m, pie: q.pie, fuera: lee(dm, a, b) > 0 }; };
@@ -428,6 +433,21 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
     if (canal && salida) { const L = canal.filter(q => q[1] < salida[1] - 12 && q[1] > gb0 + 6); if (L.length > 6) { s.canal = L.map(q => [q[0] - anc(q[1]) * 0.34, q[1]]); [[0.45, 7, 1], [0.8, 2, 1]].forEach(([t, n, l]) => { const q = L[Math.floor(L.length * t)]; pon(A.k.bote[n][0], q[0] + l * anc(q[1]) * 0.6, q[1], { z: -0.15, movil: 1 }).f = rnd() * 9; }); s.vela = pon(A.k.bote[8][0], ...L[0], { z: -0.15, movil: 1 }); s.vela.t = 0.35; } }
     else if (mar) { let n = 0; for (let t = 0; t < 900 && n < (foto ? 0 : CA ? 2 : 7); t++) { const a = U(-ga * 0.9, ga * 0.9), b = U(gb0 * 0.85, gb1 * 0.7), q = lee(dw, a, b); if (q > -5 || lee(dm, a, b) < -Rm * 0.6 || s.movil.some(e => Math.hypot(e.a - a, e.b - b) < 17)) continue; n++; pon(A.k.bote[[0, 1, 4, 6, 8, 7, 3][n - 1]][0], a, b, { z: lee(dm, a, b) < 5 ? AGUA : -0.15, movil: 1 }).f = rnd() * 9; } }
     // --- murallas
+    // Ruina estática. Variación local, sin consumir el azar de edificios o cultivos.
+    const cascotes = (a,b,t,borde) => {
+      const dx=Math.cos(t),dy=Math.sin(t);
+      for(let j=0;j<(borde?7:4);j++){
+        const h=Math.sin(a*4.7+b*1.9+j*7.3), v=(j%2?1:-1)*(.55+.65*j), u=h*1.65;
+        const x=a+dx*u-dy*v,y=b+dy*u+dx*v;
+        if(lee(dw,x,y)<.6)continue;
+        const k=(borde?2.45:1.55)*(1-.09*j+.18*h);
+        pon(A.k.roca[(j+Math.floor(3+3*h))%A.k.roca.length][0],x,y,
+          {k,z:alt(x,y),tono:.72+.12*h,sinExtra:true});
+      }
+    };
+    // Bajar solo las almenas, manteniendo el ancho completo del paño.
+    const desgasteU=CA?0:desgasteVisual(p);
+    const gastado=(nivel,i)=>nivel>0 && (i*7+3)%11<nivel*2;
     const cinta = (M, nivel, PU, ks) => { const n = M.length, ar = M.reduce((q, v, i) => { const u = M[(i + 1) % n]; return q + v[0] * u[1] - u[0] * v[1]; }, 0), Q = ar > 0 ? M : [...M].reverse(), bajo = nivel < 3, nm = bajo ? 'murob' : 'muro', usadas = new Set(), tor = [], pu = PU.map(q => ({ q, h: 6.2, k: 'puerta' })); if (salida && ks === 1) pu.push({ q: salida, h: 8, k: 'puertaagua' });
       // donde el muro llega al agua se corta en tierra firme y remata en una torre, nunca en un tramo suelto
       const tapa = Q.map(() => []), fin = []; if (hayAgua) { const P = []; Q.forEach((a, i) => { const b = Q[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.round(L / 0.6)), pt = r.port && dentro((a[0] + b[0]) / 2 / K, -(a[1] + b[1]) / 2 / K, 0.4); for (let j = 0; j < m; j++) { const t = L * (j + 0.5) / m, x = mix(a[0], b[0], (j + 0.5) / m), y = mix(a[1], b[1], (j + 0.5) / m), ab = pu.some(o => Math.hypot(o.q[0] - x, o.q[1] - y) < o.h + 1), q = lee(dw, x, y); P.push({ i, t, e: L / m, x, y, q, ab, pt, no: !ab && (pt || q < 0.4) }); } });
@@ -440,6 +460,7 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
         cor.sort((x, y) => x[0] - y[0]); let x = 0; const roto = p.breach && i % 3 === 1; if (roto) (s.brechas = s.brechas || []).push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, L * 0.22]); for (const [c, e] of [...cor, [L, L]]) { if (c - x > 0.6) { const m = Math.max(1, Math.ceil((c - x) / 3.3)); for (let j = 0; j < m; j++) { const t = x + (c - x) * (j + 0.5) / m; const bordeBrecha = Math.abs(t - L * .5) - L * .24;
           const px = a[0] + u[0]*t, py = a[1] + u[1]*t;
           if (roto && bordeBrecha < 0) {
+            cascotes(px,py,Math.atan2(u[1],u[0]),bordeBrecha>-4);
             // Cascotes bajos en el paso, más altos contra los extremos.
             for (let z=0; z<3; z++) {
               const lado = U(-2.2,2.2), avance = U(-1.3,1.3);
@@ -449,21 +470,34 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
             continue;
           }
           const fractura = roto ? clamp(1-bordeBrecha/7,0,1) : 0;
-          const pieza = fractura > .45 ? 'murob' : nm;
+          const desgasteLocal=gastado(desgasteU,i*17+j);
+          const pieza = desgasteLocal || fractura > .45 ? 'murob' : nm;
           pon(A.k[pieza][Math.round(th / TAU * 32) % 32][0], px, py,
-            { k:ks*(1-.27*fractura), mu:1, tono:1-.24*fractura });
-          if (fractura>0) pon(A.k.roca[0][0],px+u[1]*1.3,py-u[0]*1.3,{ k:1.4*fractura, tono:.8 });
+            { k:ks*(1-.27*fractura), mu:1, tono:desgasteLocal ? .66:1-.24*fractura });
+          if(desgasteLocal || fractura>.2) cascotes(px,py,Math.atan2(u[1],u[0]),true);
            } } x = Math.max(x, e); }
         const T = (q, v) => { if (!tor.some(o => Math.hypot(o[0] - q[0], o[1] - q[1]) < 15.5 * ks) && !pu.some(o => Math.hypot(o.q[0] - q[0], o.q[1] - q[1]) < (o.k === 'puerta' ? 9 : 11))) { tor.push(q); pon(A.k.torrem[bajo ? 2 : v][0], q[0], q[1], { k: ks }); } }; if (lee(dw, a[0], a[1]) > 0.4 && !tapa[i].some(q => q[0] < 0.1) && !tapa[(i + n - 1) % n].some(q => q[1] > Math.hypot(a[0] - Q[(i + n - 1) % n][0], a[1] - Q[(i + n - 1) % n][1]) - 0.1)) T(a, i % 4 === 0 ? 1 : 0); if (!roto && L > 34 && !cor.length) T([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], 0); } };
     if (B.muro && !CA) cinta(muro, B.muro, puertas, 1); if (r.far) cinta(r.far.pts.map(m2), 5, r.far.gates.map(m2), 1.25);
-    for (const { L, nivel, roto, pasos } of FR) { // en el camino va una puerta; contra el agua, los cerros o la muralla de la ciudad, el muro remata en una torre
-      const bajo = nivel < 3, nm = bajo ? 'murob' : 'muro', ks = nivel > 5 ? 1.25 : 1, est = L.map(([a, b]) => Math.abs(a) > ga - 3 || b < gb0 + 3 || b > gb1 - 3 ? 3 : lee(dw, a, b) < 2.5 || lee(ds, a, b) < 0.5 || lee(dm, a, b) < 9 ? 2 : lee(dk, a, b) < 6.4 || pasos.some(q => Math.hypot(q[0] - a, q[1] - b) < 6.4) ? 1 : 0), gira = t => { const v = aM(Math.cos(t), Math.sin(t)); return (Math.atan2(v[1], v[0]) + 2 * TAU) % TAU; };
-      const torre = i => pon(A.k.torrem[bajo ? 2 : i % 4 ? 1 : 0][0], L[i][0], L[i][1], { k: ks }); let u = 0;
+    for (const { L, desgaste, nivel, roto, pasos } of FR) { // en el camino va una puerta; contra el agua, los cerros o la muralla de la ciudad, el muro remata en una torre
+      // En campo ds marca relieve, no edificios. Dibujar muro sobre la ladera sin crear puertas nuevas.
+      const bajo = nivel < 3, nm = bajo ? 'murob' : 'muro', ks = nivel > 5 ? 1.25 : 1, est = L.map(([a, b]) => Math.abs(a) > ga - 3 || b < gb0 + 3 || b > gb1 - 3 ? 3 : lee(dw, a, b) < 2.5 || lee(dm, a, b) < 9 ? 2 : lee(ds, a, b) < 0.5 ? (CA ? 0 : 2) : lee(dk, a, b) < 6.4 || pasos.some(q => Math.hypot(q[0] - a, q[1] - b) < 6.4) ? 1 : 0), gira = t => { const v = aM(Math.cos(t), Math.sin(t)); return (Math.atan2(v[1], v[0]) + 2 * TAU) % TAU; };
+      const caido=i=>roto && Math.sin(i*.7)+Math.sin(i*1.9)>-.3;
+      const torre = i => pon(A.k.torrem[bajo ? 2 : i % 4 ? 1 : 0][0], L[i][0], L[i][1], { k: ks, z:alt(L[i][0],L[i][1]) }); let u = 0;
       for (let i = 0; i < L.length; i++) { const [a, b, t] = L[i], th = gira(t);
-        if (est[i] === 1) { let j = i; while (j + 1 < L.length && est[j + 1] === 1) j++; const c = (i + j) >> 1, [x, y, z] = L[c]; if (roto || j - i > 12) { i = j; continue; } const vs = A.k.puerta, n = Math.round(gira(z) / TAU * 16) % 16; let q = vs[n] && vs[n][0]; if (!q) { let m = 99; vs.forEach((v, e) => { const f = Math.min(Math.abs(e - n), 16 - Math.abs(e - n)); if (f < m) { m = f; q = v[0]; } }); } pon(q, x, y); s.puertas = [...(s.puertas || []), { a: x, b: y, u: [Math.cos(z), Math.sin(z)], k: 'puerta' }]; for (let e = i; e <= j; e++) if (Math.hypot(L[e][0] - x, L[e][1] - y) > 6.4) pon(A.k[nm][Math.round(gira(L[e][2]) / TAU * 32) % 32][0], L[e][0], L[e][1], { k: ks, mu: 1 }); i = j; u = 0; continue; }
+        if (est[i] === 1) { let j = i; while (j + 1 < L.length && est[j + 1] === 1) j++; const c = (i + j) >> 1, [x, y, z] = L[c]; if (roto || j - i > 12) { if(roto) for(let g=i;g<=j;g++) cascotes(...L[g],g===i||g===j); i = j; continue; } const vs = A.k.puerta, n = Math.round(gira(z) / TAU * 16) % 16; let q = vs[n] && vs[n][0]; if (!q) { let m = 99; vs.forEach((v, e) => { const f = Math.min(Math.abs(e - n), 16 - Math.abs(e - n)); if (f < m) { m = f; q = v[0]; } }); } pon(q, x, y); s.puertas = [...(s.puertas || []), { a: x, b: y, u: [Math.cos(z), Math.sin(z)], k: 'puerta' }]; for (let e = i; e <= j; e++) if (Math.hypot(L[e][0] - x, L[e][1] - y) > 6.4) pon(A.k[nm][Math.round(gira(L[e][2]) / TAU * 32) % 32][0], L[e][0], L[e][1], { k: ks, mu: 1 }); i = j; u = 0; continue; }
         if (est[i]) { u = 0; continue; }
-        if (roto && Math.sin(i * 0.7) + Math.sin(i * 1.9) > -0.3) { if (i % 2) pon(elige(A.k.roca)[0], a + U(-2.5, 2.5), b + U(-2.5, 2.5), { k: U(1.2, 2.6) }); continue; }
-        pon(A.k[nm][Math.round(th / TAU * 32) % 32][0], a, b, { k: ks, mu: 1 });
+        const borde=roto && (caido(i-1)||caido(i+1)||est[i-1]===1||est[i+1]===1);
+        if(caido(i)){
+          cascotes(a,b,t,!caido(i-1)||!caido(i+1));
+          // Mantener la secuencia de azar de M50 para la vegetación posterior.
+          if(i%2) for(let j=0;j<4;j++) rnd();
+          continue;
+        }
+        const tocado=gastado(desgaste,i);
+        if(tocado)cascotes(a,b,t,false);
+        pon(A.k[borde||tocado?'murob':nm][Math.round(th / TAU * 32) % 32][0],a,b,
+          {k:ks*(borde ? .76+.12*Math.sin(i):1),mu:1,z:alt(a,b),tono:tocado ? .66 : borde ? .75:1});
+        if(borde){cascotes(a,b,t,true);continue;}
         const orilla = i > 0 && est[i - 1] === 2 || i + 1 < L.length && est[i + 1] === 2 || i === 0 || i === L.length - 1; if (orilla || (i % 14 === 7 && u > 3)) { torre(i); u = 0; } u++; } }
     // --- corrales y campos
     // En fotos de campo, evitar leer del lienzo máscaras que sabemos vacías.
@@ -744,8 +778,8 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
     const humo = (a, b, z, e, f, k, n) => { for (let i = 0; i < n; i++) { const q = (T * 0.085 + f + i / n) % 1, r = (1.1 + q * 4.2) * e; cua(a + q * 10 * e + Math.sin(T * 0.5 + f * 9 + q * 3) * 0.6, b, z + q * 17 * e, r, 3, f, 2 + i / n * 0.9, Math.sin(Math.min(1, q * 5) * Math.PI / 2) * (1 - q * q) * k); } };
     for (const f of s.rotos) if (ve(f.a, f.b * SE + f.z * CE, 14)) humo(f.a, f.b - f.r * 0.3, f.z, 0.42, f.f, 0.34, 5);
     if (!s.fue) return;
-    for (const f of s.fue) { if (!ve(f.a, f.b * SE + f.z * CE, 26)) continue; const b = f.b - f.r * .36, z = f.z * .32, k = f.k; luz(f.a, f.b - f.r - 2, 11 * G + Math.sin(T * 8 + f.f * 9) * 0.5, k * (0.35 + 0.6 * noche)); humo(f.a, b, z + 1.6 * G, G, f.f, 0.95 * k, 10);
-      for (let i = 0; i < 6; i++) { const u = (i % 3 - 1) * f.r * 0.62 + (i > 2 ? f.r * 0.3 : 0), v = i > 2 ? -f.r * 0.5 : 0, h = (3.2 + 2.2 * Math.sin(T * 5.3 + i * 2.1 + f.f * 7) * 0.35 + (i % 3 === 1 ? 1.6 : 0)) * G * (0.35 + 0.65 * k) * (0.7 + f.r * 0.1), w = (1.5 + (i % 2) * 0.4) * G * (0.5 + 0.5 * k), y = i > 2 ? .5 : Math.max(.5,z); cosa([[f.a + u - w, b + v, y + h], [f.a + u + w, b + v, y + h], [f.a + u + w, b + v, y - 0.5], [f.a + u - w, b + v, y - 0.5]], [[0, 0], [1, 0], [1, 1], [0, 1]], 7, f.f + i * 0.13, i * 0.17, Math.min(1, k * 1.6)); } }
+    for (const f of s.fue) { if (!ve(f.a, f.b * SE + f.z * CE, 26)) continue; const b = f.b - f.r * .74, z = s.alto(f.a,b), k = f.k; luz(f.a, f.b - f.r - 2, 11 * G + Math.sin(T * 8 + f.f * 9) * 0.5, k * (0.35 + 0.6 * noche)); humo(f.a, b, z + f.z*.48 + G, G, f.f, 0.95 * k, 10);
+      for (let i = 0; i < 6; i++) { const u = (i % 3 - 1) * f.r * 0.62 + (i > 2 ? f.r * 0.3 : 0), v = i > 2 ? -f.r * 0.5 : .35*Math.sin(i*4), h = (3.2 + Math.min(5,f.z*.45) + 2.2 * Math.sin(T * 5.3 + i * 2.1 + f.f * 7) * 0.35 + (i % 3 === 1 ? 1.6 : 0)) * G * (0.35 + 0.65 * k) * (0.7 + f.r * 0.1), w = (1.95 + (i % 2) * 0.55) * G * (0.5 + 0.5 * k), y = z + .5; cosa([[f.a + u - w, b + v, y + h], [f.a + u + w, b + v, y + h], [f.a + u + w, b + v, y - 0.5], [f.a + u - w, b + v, y - 0.5]], [[0, 0], [1, 0], [1, 1], [0, 1]], 7.3, f.f + i * 0.13, i * 0.17, Math.min(1, k * 1.6)); } }
     for (const p of s.polvo) if (ve(p.a, p.b * SE + p.z * CE, 8)) for (let i = 0; i < 4; i++) cua(p.a + Math.cos(i * 1.7 + p.f * 6) * p.t * 2.6 * p.e, p.b - 0.6, p.z + (Math.sin(i * 2.3) + 0.8) * p.t * 1.6 * p.e, (0.5 + p.t * 1.9) * p.e * G, 3, p.f, 4 + i * 0.2, (1 - p.t) * 0.75);
     for (const t of s.tiros) { const pos = q => { const l = Math.hypot(t.a1 - t.a0, t.b1 - t.b0); return [mix(t.a0, t.a1, q), mix(t.b0, t.b1, q), mix(t.z0, t.z1, q) + Math.sin(q * Math.PI) * l * (t.k === 'piedra' || t.k === 'fuego' ? 0.3 : 0.13)]; }, [a, b, z] = pos(t.t); if (!ve(a, b * SE + z * CE, 5)) continue;
       if (t.k === 'piedra' || t.k === 'fuego') { if (t.k === 'fuego') { for (let i = 1; i < 7; i++) { const q = pos(Math.max(0, t.t - i * 0.022)); cua(q[0], q[1], q[2], (0.75 - i * 0.07) * G, i > 3 ? 3 : 7, i * 0.21, i > 3 ? 2.2 : 0, 0.8 - i * 0.1); } } cua(a, b, z, 0.45 * G, 8, 0, 0, 1); if (t.k === 'fuego') cua(a, b - 0.1, z + 0.3, 0.85 * G, 7, 0.4, 0, 0.9); continue; }
