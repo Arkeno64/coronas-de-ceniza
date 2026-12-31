@@ -13,7 +13,7 @@ const RAIZ = path.resolve(process.env.JUEGO || path.join(__dirname, '..'));
 const CAPTURAS = path.join(__dirname, 'capturas');
 const SUPABASE = path.join(__dirname, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js');
 const PANTALLAS = {
-  compu: { viewport: { width: 1440, height: 900 }, locale: 'es-AR' },
+  compu: { viewport: process.env.REGIONAL ? {width:1800,height:1070} : { width: 1440, height: 900 }, locale: 'es-AR' },
   celular: { ...devices['iPhone 13'], locale: 'en-US' },
 };
 const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webmanifest': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.css': 'text/css' };
@@ -25,7 +25,7 @@ function servidor() {
     if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
     fs.readFile(f, (e, b) => {
       if (e) { r.writeHead(404); return r.end(); }
-      if(process.env.DETALLE && f.endsWith('/mundo.js'))b=b.toString().replace('get E() { return E; }',`get E() { return E; }, mem:()=>bytes, faltan:()=>{
+      if(process.env.DETALLE && f.endsWith('/mundo.js'))b=b.toString().replace('get E() { return E; }',`get E() { return E; }, densidad:p=>cuadros.filter(q=>!q.mar&&Math.abs(wdx(q.x-p.x))<720&&Math.abs(q.y-p.y)<428).length, mem:()=>bytes, faltan:()=>{
         const [x,y]=centro(),n=nivelF();
         return cuadros.filter(p=>!p.mar && Math.abs(wdx(p.x-x))<viewW/2/cam.z+TX/2 && Math.abs(p.y-y)<viewH/2/cam.z+TY/2 && p.L.some(o=>known(o[0].id))).filter(p=>{ const f=FOTOS.get(idF(p));return !f?.no&&(!f?.cv||f.a<1||f.n<n) }).length;
       }`);
@@ -563,25 +563,27 @@ async function jugar(nav, nombre, url) {
       if (process.env.DETALLE && paso==='tocar el mapa'){
         const inicio=await p.evaluate(()=>[NL,state.seed,Math.round(performance.now()-window.qqStart)]);
         console.log(nombre,inicio);
-        const out=await p.evaluate(async()=>{
-          const cap=capOfF(state.player), otro=state.provs.filter(p=>p.owner==='neutral'&&!p.sea&&known(p.id)&&provAt(p.x,p.y)===p.id).sort((a,b)=>pdist(b,cap)-pdist(a,cap))[0];
+        // REGIONAL=1 RETINA=1 DETALLE=3220149897 CHROME=1 node pruebas/jugar.cjs compu
+        const out=await p.evaluate(async regional=>{
+          if(regional){state.opt.hidden=state.opt.fog=false;BASE.dirty=true}
+          const cap=capOfF(state.player), otro=state.provs.filter(p=>p.owner==='neutral'&&!p.sea&&known(p.id)&&provAt(p.x,p.y)===p.id).sort((a,b)=>regional?MUNDO.densidad(b)-MUNDO.densidad(a):pdist(b,cap)-pdist(a,cap))[0];
           const res=[];selProv=selArmy=-1;renderPanel();
-          for(const [p,z,vel] of [[otro,2.9,12],[cap,2.9,1],[otro,2.9,12],[otro,1.5,1],[otro,2.9,12]]){
+          for(const [p,z,vel] of regional?[[otro,2.9,12],[otro,1.25,1],[otro,2.9,12],[otro,1.25,12]]:[[otro,2.9,12],[cap,2.9,1],[otro,2.9,12],[otro,1.5,1],[otro,2.9,12]]){
             state.speed=vel;cam.z=z;centerOn(p.x,p.y);needFrame=true;let t=performance.now(),lastT=lastFrame,frames=[],ok=null,clickMs=null,ready=null;
             click(camRel(p.x)*cam.z,(p.y-cam.y)*cam.z,false);
-            while(performance.now()-t<8500){
+            const muestras=[]; while(performance.now()-t<(regional?26000:8500)){
               await new Promise(requestAnimationFrame);if(lastFrame===lastT)continue;
               const now=performance.now()-t; frames.push(lastFrame-lastT);lastT=lastFrame;
               if(clickMs==null && selProv===p.id && document.querySelector('#sel .here'))clickMs=Math.round(now);
-              const faltan=MUNDO.faltan();
+              const faltan=MUNDO.faltan(); if(regional && now>=2000*muestras.length)muestras.push([Math.round(now),faltan]);
               if(!faltan && BASE.seen && !BASE.left){ok??=now;if(now-ok>=150){ready=Math.round(ok);break}}else ok=null;
             }
             const elapsed=performance.now()-t;
-            res.push([z,vel,clickMs,ready,MUNDO.faltan(),Math.round(frames.length*1000/elapsed),Math.round(frames.sort((a,b)=>a-b)[Math.floor(.95*frames.length)]),Math.round(MUNDO.mem()/1e6)]);
+            res.push([z,vel,clickMs,ready,MUNDO.faltan(),Math.round(frames.length*1000/elapsed),Math.round(frames.sort((a,b)=>a-b)[Math.floor(.95*frames.length)]),Math.round(MUNDO.mem()/1e6),...(regional?[muestras]:[])]);
             selProv=-1;renderPanel();
           }
           return res;
-        });
+        },!!process.env.REGIONAL);
         console.log(nombre,JSON.stringify(out));
         exigir(out.every(r=>r[3]!=null && r[4]===0),'no se completó el terreno visible');
         if(errores.length)throw Error(errores.join(' '));break;
