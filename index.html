@@ -3459,10 +3459,46 @@ function tacOrden(a, t, x, y) { // el jugador manda una tropa a un lugar del cam
   for (const e of tacTodos()) { const V = e !== a && hostile(e.f, a.f) && tacOf(e); if (V && V.o[0] === T.o[0] && V.o[1] === T.o[1]) for (const k in V.b) if (Math.hypot(V.b[k][0] - x, V.b[k][1] - y) < tacDim(e, k)[0] / 2 + 1) { T.q[t] = [e.id + k]; T.b[t][4] = 0; if (T.m && T.m[t] === 'agu') delete T.m[t]; return true; } }
   if (wetAt(T.o[0] + x, T.o[1] + y * TACY)) return false; T.q[t] = [[Math.round(x * 10) / 10, Math.round(y * 10) / 10]]; T.b[t][4] = 0; if (T.m) delete T.m[t]; return true;
 }
-// El atacante conserva su tramo y su progreso. Ninguna entrada anticipa un asedio.
+// El frente congela prog. Al ganar, proyectar el centro de los supervivientes
+// sobre el tramo pendiente, sin sustituir la ruta ni adelantar una puerta cerrada.
+function retomarTrasSalida(a) {
+  const p=P(a.to), T=a.tac;
+  if(!T || a.at!==null || a.meet || a.atWall!=null || !p || p.sea ||
+     wallBlocks(a.f,p,a.from) || lockStop(a.f,p) || !hostile(a.f,p.owner)) return;
+  let x=0,y=0,n=0;
+  for(const k of LANDU){
+    const b=T.b[k], u=a.u[k];
+    if(!b || !(u>=.5) || tacHuye(b))continue;
+    x+=b[0]*u; y+=b[1]*u; n+=u;
+  }
+  if(!n)return;
+  x=wmod(T.o[0]+x/n); y=T.o[1]+y*TACY/n;
+  const [sx,sy]=armyPos(a);
+  let mejor=Math.hypot(wdx(x-sx),y-sy), prog=a.prog;
+  // Una sola búsqueda al soltar el frente. Refinar el intervalo más próximo.
+  const limite=Math.min(1,prog+1.2*mejor/legLen(a));
+  let paso=(limite-prog)/24;
+  for(let j=0;j<4;j++){
+    const inicio=j?prog-paso*8:prog;
+    for(let i=1;i<=(j?16:24);i++){
+      const t=inicio+paso*i;
+      if(t<=a.prog || t>limite)continue;
+      const q=legPos(a.from,a.to,t,a.lib);
+      if(!q)continue;
+      const d=Math.hypot(wdx(q[0]-x),q[1]-y);
+      if(d<mejor && pisable(p,q[0],q[1])){mejor=d;prog=t;}
+    }
+    paso/=8;
+  }
+  a.prog=prog;
+}
 function salidas(byProv) {
   const sectores = new Map();
-  for (const a of state.armies) if (a.frente != null) delete a.frente;
+  const entrantes=[];
+  for (const a of state.armies) if (a.frente != null) {
+    if(a.at===null && a.to===a.frente) entrantes.push(a);
+    delete a.frente;
+  }
   for (const a of state.armies) {
     if (a.at !== null || a.to == null || a.meet || a.atWall != null || a.noMeet > state.time || landN(a.u)<.5) continue;
     const p=P(a.to), tropas=byProv.get(a.to);
@@ -3480,6 +3516,7 @@ function salidas(byProv) {
     for (const a of z.lista) a.frente=id;
     byProv.set(id,z.lista);
   }
+  for(const a of entrantes) if(a.frente==null && !byProv.get(a.to)?.some(b=>hostile(a.f,b.f)&&landN(b.u)>=.5)) retomarTrasSalida(a);
 }
 // El campo se centra entre la columna que entra y la posición de la defensa.
 function campoEntrada(p,lista) {
@@ -13135,7 +13172,7 @@ function showStart() {
     <nav class="mmsys">${MM_SYS.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mini" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}<span class="mmadm" hidden><button class="mmbtn mini" id="admBtn" title="${_t('Herramientas de administración')}"><svg><use href="#i-lock"/></svg><b>Admin</b></button><span class="mmadmlist" hidden>${items.filter(it => MM_ADMIN.includes(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</span></span>${langPicker('mmlang')}</nav>
     <p class="mmesc">${_t('¿Se ve muy chico? Tu navegador está en modo «Sitio de escritorio». Desactívalo en su menú para jugar más cómodo.')}</p>
     <p class="mmfoot">${_t('Flechas para moverte · Enter para elegir')}</p></div>
-  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? (window.M57?' · PREPROD B4 + M57':' · PREPROD B4') : ''}</small>`;
+  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? (window.M57?' · PREPROD B5 + M57':' · PREPROD B5') : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
   // ciudad viva de fondo (Emiliano 2026-12-28): un pueblo distinto en cada visita. Si no se puede cargar, vuelve el fondo del caballero
   const vivo = ov.querySelector('#mmVivo'); if (vivo) window.CIUDAD_VIVA.poner(vivo, { alFallar: () => { window.CIUDAD_VIVA = null; if (vivo.isConnected && document.getElementById('mainMenu')) showStart(); } });
