@@ -97,7 +97,14 @@ in vec3 p;in vec2 q;in vec4 r;uniform vec4 cam;out vec3 w;out vec2 u;out vec4 cr
   const FS_COSA = COMUN + `
 uniform sampler2D G,B,V;in vec3 w;in vec2 u;in vec4 cr;layout(location=0)out vec4 o;layout(location=1)out vec4 x;
 void main(){float m=cr.x;vec4 c;float cuerpo=1.;float s=0.;
-if(m<.5){c=cr.z>.5?texture(V,u,-.4):texture(G,u,-.4);if(c.a<.05)discard;s=sombra(w.xy,w.z,.35)*(1.-cr.y);c.rgb*=mix(vec3(1.),vec3(.60,.65,.78),s);c.rgb*=mix(vec3(1.),vec3(1.12,.88,.62),cr.y*(1.-min(cr.w,1.))*noche);if(cr.w>1.5)c.rgb=max(c.rgb-vec3(.44,.24,.07)*noche*c.a,0.);}
+if(m<.5){c=cr.z>.5?texture(V,u,-.4):texture(G,u,-.4);if(c.a<.05)discard;
+if(cr.w<-.5){
+  // Explorador verde, ballestero bronce, arquero montado turquesa, caballero oro, clérigo marfil.
+  vec3 tinte=cr.w> -1.5?vec3(.46,.91,.42):cr.w> -2.5?vec3(1.,.50,.24):cr.w> -3.5?vec3(.26,.94,1.):cr.w> -4.5?vec3(1.,.81,.28):vec3(1.,.97,.88);
+  float luz=dot(c.rgb,vec3(.30,.59,.11));
+  c.rgb=mix(c.rgb,tinte*min(c.a,luz*1.38+.06*c.a),.55);
+}
+s=sombra(w.xy,w.z,.35)*(1.-cr.y);c.rgb*=mix(vec3(1.),vec3(.60,.65,.78),s);c.rgb*=mix(vec3(1.),vec3(1.12,.88,.62),cr.y*(1.-clamp(cr.w,0.,1.))*noche);if(cr.w>1.5)c.rgb=max(c.rgb-vec3(.44,.24,.07)*noche*c.a,0.);}
 else if(m<1.5){c=cr.z>.5?texture(V,u):texture(G,u);float k=c.a*.55*(1.-sombra(w.xy,0.,.12))*(1.-noche*.6);if(k<.02)discard;o=vec4(vec3(.05,.045,.09)*k,k);x=vec4(0);gl_FragDepth=fondo(w.y,.05)-.00004;return;}
 else if(m<2.5){float q=u.x,r=u.y,g=smoothstep(0.,.3,q);float s1=(cos(q*7.5-r*1.2-t*4.6+cr.y)*.72+cos(q*14.+r*2.3-t*7.1+cr.y*2.)*.34)*g;c=texture(B,u,-.5);if(c.a<.05)discard;c.rgb*=.98+.40*s1;}
 else if(m>8.5){float a=step(abs(u.y-.5),.5)*cr.w;o=vec4(vec3(.17,.12,.08)*a,a);x=vec4(0);gl_FragDepth=fondo(w.y,w.z)-.002;return;}
@@ -751,15 +758,16 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
       if (im.decode) await im.decode().catch(() => {});
       if (!gl) return;
       TROPA[f] = { J, X: subeHoja(im, { pre: 1, mip: 1, medio: 1 }), uso: performance.now() }; im.src = NADA; needFrame = true; }).catch(() => { }); return null; }
+  const escalaRol=[1,.81,.94,.94,1.1,.93];
   function pintarTropa(s, H, L, cosa, ve, ppm) { // L: [figura, cuadro, rumbo, a, b]
     const J = H.J, W = J.w, h = J.h, PU = s.puente, gr = J.p.catapulta ? 1.12 : clamp(4.4 / (1.76 * ppm), 1, 1.7), V = []; // de muy lejos crecen apenas, para que se distingan
-    for (const [k, fr, d, a, b0, sw] of L) { if (!ve(a, b0 * SE, 6)) continue; const q = J.p[k]; if (!q) continue; const g = q.v[d]; let b = b0, z = 0; if (PU && Math.abs(a - PU[0]) < 9 && Math.abs(b - PU[1]) < 5) { z = 2.1 * (1 - ((a - PU[0]) / 9) ** 2) + 0.1; b = PU[1] + clamp(b - PU[1], -1.3, 1.3); } if (s.RE) z = s.alto(a, b); V.push([g, g.f[fr % g.f.length], a, b, z, q.ppm / gr, sw]); }
+    for (const [k, fr, d, a, b0, sw, rol=0] of L) { if (!ve(a, b0 * SE, 6)) continue; const q = J.p[k]; if (!q) continue; const g = q.v[d]; let b = b0, z = 0; if (PU && Math.abs(a - PU[0]) < 9 && Math.abs(b - PU[1]) < 5) { z = 2.1 * (1 - ((a - PU[0]) / 9) ** 2) + 0.1; b = PU[1] + clamp(b - PU[1], -1.3, 1.3); } if (s.RE) z = s.alto(a, b); V.push([g, g.f[fr % g.f.length], a, b, z, q.ppm / (gr*escalaRol[rol]), sw, rol]); }
     V.sort((x, y) => y[3] - x[3]); const uv = (g, f) => { const x0 = f[0] / W, x1 = (f[0] + g.w) / W, y0 = f[1] / h, y1 = (f[1] + g.h) / h; return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; };
     for (const [g, f, a, b, z0, R, sw] of V) { if (z0 || sw) continue; const l = -g.ax / R * 0.62, r = (g.w - g.ax) / R * 0.62, z = g.ay / R / CE * 0.92, q = (u, t) => [a + HYs * u + LSX * z * t - LSX * 0.12, b - HXs * u + LSY * z * t, 0]; cosa([q(l, 1), q(r, 1), q(r, 0), q(l, 0)], uv(g, f), 1, 0, 1); }
     const t = performance.now() / 1000;
-    for (const [g, f, a, b, z0, R, sw] of V) { if (sw) { // nadando: asoma de la cintura para arriba, sube y baja con la ola y deja espuma
-        const w = (g.w - g.ax) / R, S = Math.min(1.6, g.ay / R / CE * 0.34) + 0.08 * Math.sin(t * 2.2 + a * 1.7 + b), fila = Math.max(4, g.ay - S * CE * R), l = a - g.ax / R, r = a + w, U = uv(g, f), y1 = (f[1] + fila) / h, e = Math.min(0.9, w * 0.55) * (1 + 0.15 * Math.sin(t * 3 + a)); cosa([[a - e, b + 0.12, 0], [a + e, b + 0.12, 0], [a + e, b - 0.3, 0], [a - e, b - 0.3, 0]], [[0, 0], [1, 0], [1, 1], [0, 1]], 3, (a * 0.37) % 1, 0.4, 0.32); cosa([[l, b, g.ay / R / CE - S], [r, b, g.ay / R / CE - S], [r, b, 0], [l, b, 0]], [U[0], U[1], [U[2][0], y1], [U[3][0], y1]], 0, 0, 1, 0); continue; }
-      const l = a - g.ax / R, r = a + (g.w - g.ax) / R, z = g.ay / R / CE, d = (g.h - g.ay) / R / SE; cosa([[l, b, z0 + z], [r, b, z0 + z], [r, b - d, z0], [l, b - d, z0]], uv(g, f), 0, 0, 1, 0); }
+    for (const [g, f, a, b, z0, R, sw, rol] of V) { if (sw) { // nadando: asoma de la cintura para arriba, sube y baja con la ola y deja espuma
+        const w = (g.w - g.ax) / R, S = Math.min(1.6, g.ay / R / CE * 0.34) + 0.08 * Math.sin(t * 2.2 + a * 1.7 + b), fila = Math.max(4, g.ay - S * CE * R), l = a - g.ax / R, r = a + w, U = uv(g, f), y1 = (f[1] + fila) / h, e = Math.min(0.9, w * 0.55) * (1 + 0.15 * Math.sin(t * 3 + a)); cosa([[a - e, b + 0.12, 0], [a + e, b + 0.12, 0], [a + e, b - 0.3, 0], [a - e, b - 0.3, 0]], [[0, 0], [1, 0], [1, 1], [0, 1]], 3, (a * 0.37) % 1, 0.4, 0.32); cosa([[l, b, g.ay / R / CE - S], [r, b, g.ay / R / CE - S], [r, b, 0], [l, b, 0]], [U[0], U[1], [U[2][0], y1], [U[3][0], y1]], 0, 0, 1, -rol); continue; }
+      const l = a - g.ax / R, r = a + (g.w - g.ax) / R, z = g.ay / R / CE, d = (g.h - g.ay) / R / SE; cosa([[l, b, z0 + z], [r, b, z0 + z], [r, b - d, z0], [l, b - d, z0]], uv(g, f), 0, 0, 1, -rol); }
   }
   const LSX = -LX, LSY = -LY, LSN = Math.hypot(LX, LY), HYs = -LSY / LSN, HXs = -LSX / LSN;
 
