@@ -82,7 +82,7 @@ async function jugar(nav, nombre, url) {
   let paso = '', t0 = 0;
   const pasos = {
     'abrir el menú': async () => {
-      await p.goto(url + '/', { timeout: 60000 });
+      await p.goto(url + (process.env.B8?'/?zona=B8':'/'), { timeout: 60000 });
       await p.waitForSelector('#startBtn', { timeout: 60000 });
       exigir(await p.evaluate(() => !!window.ONLINE), 'no arrancó la parte online (cuentas, nube, ranking)');
       await revisar('el menú');
@@ -567,6 +567,10 @@ async function jugar(nav, nombre, url) {
   let ok = true;
   try {
     for (paso in pasos) {
+      if(process.env.B8 && !process.env.RAPIDA && paso==='tocar el mapa'){
+        console.log(await p.evaluate(require('./influencia-b8.cjs').probar));
+        if(errores.length)throw Error(errores.join(' '));break;
+      }
       if(process.env.ILU2D && paso==='tocar el mapa'){
         const r=await p.evaluate(()=>{
           if(MUNDO.conFotos())throw Error('Mapa 3D activo');
