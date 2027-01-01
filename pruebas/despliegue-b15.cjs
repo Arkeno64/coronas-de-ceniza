@@ -1,0 +1,33 @@
+// RAPIDA=1 VICTORIA=1 B15=1 CHROME=1 node pruebas/jugar.cjs compu
+module.exports=()=>{
+ const ok=(x,m)=>{if(!x)throw Error(m)};
+ ok(conjunto15&&zonaB8&&piloto13&&piloto14&&logActiva(state.player)&&window.M57,'compilación');
+ const me=state.player,f=Object.keys(state.factions).find(f=>![me,'neutral','umbral'].includes(f));
+ state.speed=0;state.armies=[];state.btl={};rel(me,f).st='guerra';
+ const c=state.provs.find(p=>!isCity(p)&&!p.sea&&['bosque','montana','nieve'].includes(p.terrain)&&GEO.adj[p.id].some(j=>j<NL));
+ ok(c,'terreno difícil');c.owner=f;c.b.muro=0;
+ let d=newArmy(f,c.id,{lan:6}),a=newArmy(me,GEO.adj[c.id].find(j=>j<NL),{lan:8,arq:3});
+ a.from=a.at;a.at=null;a.to=c.id;a.prog=.01;
+ while(a.prog<1&&provAt(...armyPos(a))!==c.id)a.prog+=.01;
+ ok(a.prog<1,'entrada');
+ const [x,y]=armyPos(a);stepCombat(STEP);
+ const sitio=(k)=>a.tac.b[k].slice(0,2), iguales=(u,v)=>u.every((x,i)=>Math.abs(x-v[i])<=.0051);
+ ok(a.frente===c.id&&Math.abs(wdx(a.tac.o[0]+sitio('lan')[0]-x))<.01&&Math.abs(a.tac.o[1]+sitio('lan')[1]*CY-y)<.01,'posición de marcha');
+ tacManda(a,0);despliegue15(a);
+ const inicio=sitio('lan'),arq=sitio('arq'),def=d.tac.b.lan.slice(0,2);
+ const tick=()=>{state.time+=STEP;stepCombat(STEP)};
+ for(let i=0;i<3;i++)tick();
+ ok(iguales(inicio,sitio('lan'))&&iguales(def,d.tac.b.lan.slice(0,2)),'espera');
+ const dx=inicio[0]>0?-9:9;
+ ok(tacOrden(a,'lan',inicio[0]+dx,inicio[1]),'orden de marcha');tick();
+ const dist=Math.hypot(sitio('lan')[0]-inicio[0],sitio('lan')[1]-inicio[1]);
+ ok(dist>0&&dist<9&&iguales(arq,sitio('arq')),'avance gradual '+dist);
+ const pos=sitio('lan');save();state=load();a=state.armies.find(b=>b.id===a.id);d=state.armies.find(b=>b.id===d.id);
+ ok(iguales(pos,sitio('lan'))&&a.tac.prepara,'recarga');
+ for(let i=0;i<4;i++)tick();
+ const llegada=sitio('lan');delete a.tac.prepara;tick();
+ ok(iguales(llegada,sitio('lan'))&&iguales(arq,sitio('arq')),'persecución sin orden');
+ const foto=()=>JSON.stringify([a.tac.b,a.u,d.u]);const t=foto();tacManda(a,1);tacManda(a,0);
+ ok(t===foto()&&!a.tac.prepara,'retoma');
+ return {terreno:c.terrain,dist};
+};

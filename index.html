@@ -3456,11 +3456,16 @@ function preparacion(a) {
       if (b.at != null || b.to == null || b.atWall != null || b.meet || b.noMeet>state.time || P(b.from).sea || !landN(b.u) || !seeArmy(b)) continue;
       const destino = P(b.to);
       if (!destino || destino.sea || !hostile(b.f,destino.owner) || wallBlocks(b.f,destino,b.from) || lockStop(b.f,destino)) continue;
-      if (provAt(...armyPos(b)) === b.to) alarmas.set(b.to, true);
+      if (provAt(...armyPos(b)) === b.to) alarmas.set(b.to, mando15()?b:true);
     }
   }
   if (!alarmas.has(a.at)) return null;
   const plaza=ciudad14(p);
+  const llega=alarmas.get(a.at);
+  if(mando15() && !plaza && llega?.to===a.at){
+    const T=tacPon({...a},campoEntrada(p,[llega,a]),1,0);
+    formarEntrada(a,T);return T;
+  }
   const grupo = armiesAt(a.at).filter(b => b.f === a.f && landN(b.u));
   const i = grupo.indexOf(a);
   if (i < 0) return null;
@@ -3493,8 +3498,11 @@ function poseTactica(b) {
     p[2]+Math.atan2(Math.sin(giro), Math.cos(giro))*t];
 }
 // El mismo perímetro que la ciudad, sin depender de cámara, texturas ni escena 3D.
-const piloto14=new URLSearchParams(location.search).get('asedio')==='B14';
-const ciudad14=p=>piloto14 && !NET && !state.camp && p && !p.sea && isCity(p) && p.owner!=='neutral' && p.b.muro && !p.b.supermuro;
+// Un único enlace de prueba en Pre. La ruta normal conserva B11.
+const conjunto15=!!window.VALD_PRE && new URLSearchParams(location.search).get('prueba')==='B15';
+const mando15=()=>conjunto15 && !NET && !state.camp && !spTurns();
+const piloto14=conjunto15 || new URLSearchParams(location.search).get('asedio')==='B14';
+const ciudad14=p=>piloto14 && !NET && !state.camp && p && !p.sea && isCity(p) && p.owner!=='neutral' && p.b.muro && !p.b.supermuro && (!conjunto15 || (!p.coast && !isReef(p.id)));
 function tacMuros(p,o) {
   if (!p || !isCity(p) || !p.b.muro) return null;
   const r=contornoCiudad(p,cityR(p)*CITY_SCALE,mulberry32(p.id*977+13+WSEED),cityRace(p),p.owner==='neutral',p.b.supermuro);
@@ -3589,15 +3597,33 @@ function acceso14(p,o,paso,b,f){
   }
   return best;
 }
+// Guardar el puesto no concede el bonus de Aguantar. La orden de suelo
+// termina en el punto marcado. Cargar o atacar un pelotón permite perseguir.
+function despliegue15(a){
+  const T=a.tac;
+  T.prepara=1;
+  for(const aliado of btlLado(a,true))if(aliado.f===a.f){
+    const V=aliado.tac;
+    V.q={};V.puestos15=Object.fromEntries(Object.keys(V.b).map(k=>[k,1]));
+  }
+}
 function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde cada bando
   const E = [A, B].map(l => l.filter(a => LANDU.some(k => a.u[k] >= 0.5))); // la guarnición también forma;  un resto de 0,3 lanceros y 0,3 arqueros ya no forma
   if (!E[0].length || !E[1].length || !E.flat().some(a => isHuman(a.f) || a.frente!=null)) return [E[1].length ? 1 : 8, E[0].length ? 1 : 8]; // a los restos sueltos se los termina enseguida
   const plaza=ciudad14(p) && E.some(l=>l.some(a=>a.f===p.owner));
   const v = E.flat().map(tacOf).find(Boolean), o = v ? v.o : plaza ? [citySite(p).x,citySite(p).y] : (p && A[0].frente===p.id ? campoEntrada(p,A.concat(B)) : tacCampo(p,A[0])).map(n => Math.round(n * 10) / 10), norte = p && p.owner !== fa && B.some(b => b.f === p.owner) ? 1 : 0; // el dueño forma del lado de su ciudad
   const cruce=tacMuros(p,o);
-  const G = E.map((l, s) => l.flatMap((a, i) => { const nuevo = !tacOf(a) || a.tac.o[0] !== o[0], T = nuevo ? tacPon(a, o, s === norte ? 1 : -1, i) : a.tac; if (nuevo && p && a.frente===p.id) formarEntrada(a,T); if(nuevo && plaza && (!v||v.ciudad14===p.id))puestos14(p,T,a,i,cruce); T.t = state.time; T.nw = nuevo ? 1 : 0;
+  const G = E.map((l, s) => l.flatMap((a, i) => { const nuevo = !tacOf(a) || a.tac.o[0] !== o[0], T = nuevo ? tacPon(a, o, s === norte ? 1 : -1, i) : a.tac; if (nuevo && p && (a.frente===p.id || (mando15() && a.at===null && a.to===p.id && !a.meet))) formarEntrada(a,T); if(nuevo && plaza && (!v||v.ciudad14===p.id))puestos14(p,T,a,i,cruce); T.t = state.time; T.nw = nuevo ? 1 : 0;
     for (const k in T.b) if (!(a.u[k] >= 0.5)) { delete T.b[k]; delete T.q[k]; if (T.m) delete T.m[k]; } if (!T.m) T.m = {};
     return LANDU.filter(k => a.u[k] >= 0.5).map(k => ({ a, k, T, b: T.b[k] || (T.b[k] = [0, (s === norte ? -1 : 1) * TAC.sep, 0, 0, 0]), d: tacDim(a, k), n: a.u[k], id: a.id + k })); }));
+  // El primer paso crea la formación en el lugar de llegada, antes de
+  // perseguir blancos o de que el general elija una maniobra.
+  const manual15=mando15();
+  if(manual15 && p && !v && E.some(l=>l.some(a=>a.f===state.player && !a.mil && !a.ga))){
+    const asalto=E.flat().find(a=>a.f===state.player && a.asl && a.asl[0]===p.id && a.asl[1]===0);
+    if(asalto){asalto.tac.au=0;despliegue15(asalto);}
+    return [0,0];
+  }
   // Sólo el primer encuentro dirigido. No detener el reloj del resto del mundo.
   const prepara=!NET && E.some(l=>l.some(a=>a.f===state.player && a.tac.prepara && a.tac.au===0));
   if(!prepara) G.forEach((L, s) => { for (const q of L) if (!plaza && q.T.nw && TAC_JIN[q.k] && Math.random() < 0.7 * tacLv(q.a)) { if (G[1 - s].some(e => TAC_JIN[e.k])) { q.T.m[q.k] = 'car'; continue; } const x = Math.sign(q.b[0]) || 1, y = Math.sign(q.b[1]) || 1; q.T.q[q.k] = [[x * 40, -y * 4], [x * 22, -y * (TAC.sep + 14)]]; } }); // la IA a veces rodea con la caballería
@@ -3622,7 +3648,8 @@ function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde
       if(q.a.f!==state.player || !Array.isArray(destino)) continue;
       const dx=destino[0]-b[0],dy=destino[1]-b[1],l=Math.hypot(dx,dy);
       if(l<.01){delete q.T.q[q.k];continue;}
-      const f=Math.min(1,h/l), x=b[0]+dx*f,y=b[1]+dy*f;
+      const paso=manual15?h*1.35:h;
+      const f=Math.min(1,paso/l), x=b[0]+dx*f,y=b[1]+dy*f;
       if(O.some(e=>Math.hypot(e.b[0]-x,e.b[1]-y)<(e.d[1]+q.d[1])/2+1) ||
          wetAt(o[0]+x,o[1]+y*TACY)){delete q.T.q[q.k];continue;}
       b[0]=x;b[1]=y;b[2]=Math.atan2(dy,dx);
@@ -3641,6 +3668,9 @@ function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde
     }
     if (!foe || !(b[4] && lejos(foe) <= alc(foe) + 3) && !(Q && Q.length)) { let m = 1e9; foe = null; for (const e of O) { const l = lejos(e) - (e.k === 'arq' && TAC_JIN[q.k] ? 6 : 0); if (l < m) { m = l; foe = e; } } b[5] = foe.id; }
     const l = lejos(foe), r = alc(foe), x = (foe.b[0] - b[0]) / (l || 1), y = (foe.b[1] - b[1]) / (l || 1); b[2] = Math.atan2(y, x);
+    if(manual15 && q.T.au===0 && q.T.puestos15?.[q.k] && l>r){
+      b[4]=0;b[3]=0;continue;
+    }
     if(plaza && q.T.ciudad14===p.id && l>r && modo!=='agu'){
       if(q.a.f===p.owner && !cruce.dentro(foe.b)){b[4]=0;continue;}
       if(q.a.f!==p.owner && !cruce.dentro(b) && cruce.dentro(foe.b) && cruce(b,foe.b,q.a.f)<1){
@@ -3679,11 +3709,11 @@ function tacArenga(a) { const T = tacOf(a); if (!T || !a.gl || T.w) return false
 // quién manda: 1 confía en el general, 0 dirige el jugador (T.au). Cuánto sabe usar las órdenes el que manda: la IA según la dificultad, el general según la confianza que le tienen
 const tacLv = a => isHuman(a.f) ? a.tac && a.tac.au === 1 ? genLv(a) : 0 : difOf() === DIFS.facil ? 0 : difOf() === DIFS.dificil ? 1 : 0.5;
 function tacManda(a, v, siempre) { const T = tacOf(a); if (siempre != null) { if (siempre && a.gl) a.ga = 1; else delete a.ga; } if (!T) return siempre != null;
-  for (const b of state.armies) { const V = b.f === a.f && tacOf(b); if (!V || V.o[0] !== T.o[0] || V.o[1] !== T.o[1]) continue; V.au = v ? 1 : 0; if(v)delete V.prepara; if (!v) continue; const lv = genLv(b), jin = tacTodos().some(e => { const W = hostile(e.f, a.f) && tacOf(e); return W && W.o[0] === T.o[0] && W.o[1] === T.o[1] && Object.keys(W.b).some(k => TAC_JIN[k]); });
+  for (const b of state.armies) { const V = b.f === a.f && tacOf(b); if (!V || V.o[0] !== T.o[0] || V.o[1] !== T.o[1]) continue; V.au = v ? 1 : 0; if(v){delete V.prepara;delete V.puestos15;} if (!v) continue; const lv = genLv(b), jin = tacTodos().some(e => { const W = hostile(e.f, a.f) && tacOf(e); return W && W.o[0] === T.o[0] && W.o[1] === T.o[1] && Object.keys(W.b).some(k => TAC_JIN[k]); });
     for (const k in V.b) if (!(piloto14 && V.ciudad14!=null && ciudad14(P(V.ciudad14))) && TAC_JIN[k] && !V.b[k][4] && !V.q[k] && Math.random() < 0.7 * lv) { if (jin) { V.m[k] = 'car'; continue; } const x = Math.sign(V.b[k][0]) || 1, y = Math.sign(V.b[k][1]) || 1; V.q[k] = [[x * 40, -y * 4], [x * 22, -y * (TAC.sep + 14)]]; } } return true; }
 // órdenes de los botones: 'car' cargar, 'agu' aguantar, 'atr' retroceder, 'lib' pelear por su cuenta. Sin tropa, para todo el ejército
 function tacModo(a, m, t) { const T = tacOf(a); if (!T) return false; if (!T.m) T.m = {}; let n = 0;
-  for (const k of t ? [t] : Object.keys(T.b)) { const b = T.b[k]; if (!b || tacHuye(b)) continue; n++; const tq = T.q[k]; delete T.m[k];
+  for (const k of t ? [t] : Object.keys(T.b)) { const b = T.b[k]; if (!b || tacHuye(b)) continue; n++; const tq = T.q[k]; delete T.m[k]; if(T.puestos15 && (m==='car'||m==='lib'))delete T.puestos15[k];
     if (m === 'agu') { T.m[k] = 'agu'; delete T.q[k]; } else if (m === 'car') { if (TAC_TIRO[k] && !TAC_JIN[k]) { delete T.q[k]; continue; } T.m[k] = 'car'; if (tq && typeof tq[0] !== 'string') delete T.q[k]; } else if (m === 'lib') delete T.q[k];
     else if (m === 'atr') { let e = null, d = 1e9; for (const x of tacTodos()) { const V = x !== a && hostile(x.f, a.f) && tacOf(x); if (V && V.o[0] === T.o[0] && V.o[1] === T.o[1]) for (const j in V.b) { const l = Math.hypot(V.b[j][0] - b[0], V.b[j][1] - b[1]); if (l < d) { d = l; e = V.b[j]; } } } if (!e) continue; const x = b[0] - e[0], y = b[1] - e[1], l = Math.hypot(x, y) || 1; let X = b[0] + x / l * 22, Y = b[1] + y / l * 22; const R = tacR(a), g = Math.hypot(X, Y); if (g > R) { X *= R / g; Y *= R / g; } if (wetAt(T.o[0] + X, T.o[1] + Y * TACY)) continue; T.q[k] = [[X, Y]]; T.m[k] = undefined; delete T.m[k]; b[4] = 0; } }
   return n > 0;
@@ -3691,7 +3721,7 @@ function tacModo(a, m, t) { const T = tacOf(a); if (!T) return false; if (!T.m) 
 function tacVa(p, A, B, fa, dt) { try { return tacStep(p, A, B, fa, dt); } catch (e) { if (!tacVa.e) { tacVa.e = 1; console.error(e); } return [1, 1]; } } // un fallo acá no puede frenar la partida
 function tacOrden(a, t, x, y) { // el jugador manda una tropa a un lugar del campo o contra una tropa enemiga
   const T = tacOf(a); if (!T || !T.b[t] || tacHuye(T.b[t]) || !isFinite(x) || !isFinite(y)) return false; const R = tacR(a), l = Math.hypot(x, y); if (l > R) { x *= R / l; y *= R / l; }
-  for (const e of tacTodos()) { const V = e !== a && hostile(e.f, a.f) && tacOf(e); if (V && V.o[0] === T.o[0] && V.o[1] === T.o[1]) for (const k in V.b) if (Math.hypot(V.b[k][0] - x, V.b[k][1] - y) < tacDim(e, k)[0] / 2 + 1) { T.q[t] = [e.id + k]; T.b[t][4] = 0; if (T.m && T.m[t] === 'agu') delete T.m[t]; return true; } }
+  for (const e of tacTodos()) { const V = e !== a && hostile(e.f, a.f) && tacOf(e); if (V && V.o[0] === T.o[0] && V.o[1] === T.o[1]) for (const k in V.b) if (Math.hypot(V.b[k][0] - x, V.b[k][1] - y) < tacDim(e, k)[0] / 2 + 1) { T.q[t] = [e.id + k]; if(T.puestos15)delete T.puestos15[t]; T.b[t][4] = 0; if (T.m && T.m[t] === 'agu') delete T.m[t]; return true; } }
   if(piloto14 && T.ciudad14!=null){
     const p=P(T.ciudad14);
     if(ciudad14(p)){
@@ -3699,7 +3729,7 @@ function tacOrden(a, t, x, y) { // el jugador manda una tropa a un lugar del cam
       if((p.owner===a.f && !paso.dentro([x,y]))||paso(T.b[t],[x,y],a.f)<1)return false;
     }
   }
-  if (wetAt(T.o[0] + x, T.o[1] + y * TACY)) return false; T.q[t] = [[Math.round(x * 10) / 10, Math.round(y * 10) / 10]]; T.b[t][4] = 0; if (T.m) delete T.m[t]; return true;
+  if (wetAt(T.o[0] + x, T.o[1] + y * TACY)) return false; if(T.puestos15)T.puestos15[t]=1; T.q[t] = [[Math.round(x * 10) / 10, Math.round(y * 10) / 10]]; T.b[t][4] = 0; if (T.m) delete T.m[t]; return true;
 }
 // El frente congela prog. Al ganar, proyectar el centro de los supervivientes
 // sobre el tramo pendiente, sin sustituir la ruta ni adelantar una puerta cerrada.
@@ -3781,7 +3811,7 @@ function formarEntrada(a,T) {
   }
 }
 // B8 optativo. Los desplazamientos gráficos de una formación no deciden la conquista.
-const zonaB8 = new URLSearchParams(location.search).get('zona') === 'B8';
+const zonaB8 = conjunto15 || new URLSearchParams(location.search).get('zona') === 'B8';
 function enDisputaB8(a) { return zonaB8 && !NET && !state.camp && a.at===null && a.to!=null && tacOf(a)?.zonaB8===a.to; }
 function controlaCentro(a,p) {
   const [x,y] = a.at === null ? armyPos(a) : puestoDe(a);
@@ -7139,7 +7169,7 @@ const fogOn = () => !!(state && state.opt && state.opt.fog);
 const hideOn = () => !!(state && state.opt && state.opt.hidden);
 const anyFog = () => fogOn() || hideOn();
 // B13: proyección local. No sustituye los datos autoritativos de simulación.
-const piloto13=new URLSearchParams(location.search).get('niebla')==='B13';
+const piloto13=conjunto15 || new URLSearchParams(location.search).get('niebla')==='B13';
 const activo13=()=>piloto13 && !!state && !NET && !state.camp && anyFog();
 let vista13=null, sesion13=null, jugador13=null;
 const vigente13=()=>sesion13===state && jugador13===state.player;
@@ -13618,7 +13648,7 @@ function showStart() {
     <nav class="mmsys">${MM_SYS.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mini" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}<span class="mmadm" hidden><button class="mmbtn mini" id="admBtn" title="${_t('Herramientas de administración')}"><svg><use href="#i-lock"/></svg><b>Admin</b></button><span class="mmadmlist" hidden>${items.filter(it => MM_ADMIN.includes(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</span></span>${langPicker('mmlang')}</nav>
     <p class="mmesc">${_t('¿Se ve muy chico? Tu navegador está en modo «Sitio de escritorio». Desactívalo en su menú para jugar más cómodo.')}</p>
     <p class="mmfoot">${_t('Flechas para moverte · Enter para elegir')}</p></div>
-  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? (' · PREPROD '+(pilotoLog?'B11':'B10')+(piloto13?' + B13':'')+(piloto14?' + B14':'')+(window.M57?' + M57':'')+(zonaB8?' + B8':'')) : ''}</small>`;
+  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? (' · PREPROD '+(pilotoLog?'B11':'B10')+(piloto13?' + B13':'')+(piloto14?' + B14':'')+(conjunto15?' + B15':'')+(window.M57?' + M57':'')+(zonaB8?' + B8':'')) : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
   // ciudad viva de fondo (Emiliano 2026-12-28): un pueblo distinto en cada visita. Si no se puede cargar, vuelve el fondo del caballero
   const vivo = ov.querySelector('#mmVivo'); if (vivo) window.CIUDAD_VIVA.poner(vivo, { alFallar: () => { window.CIUDAD_VIVA = null; if (vivo.isConnected && document.getElementById('mainMenu')) showStart(); } });
@@ -14536,7 +14566,7 @@ function btlTick() {
   }
   const na = btlLado(a, true).reduce((q, b) => q + landN(b.u), 0), nb = btlLado(a).reduce((q, b) => q + landN(b.u), 0), pon = (e, v) => { if (e.textContent !== v) e.textContent = v; };
   pon(el.querySelector('[data-n=a]'), '' + Math.ceil(na)); pon(el.querySelector('[data-n=b]'), '' + Math.ceil(nb)); el.querySelector('.bfz i').style.width = (100 * na / (na + nb || 1)).toFixed(0) + '%';
-  for (const k of ks) { const e = el.querySelector(`[data-t=${k}]`), b = T.b[k], v = tacVal(b), q = T.q[k], m = T.m && T.m[k], [tx, c] = tacHuye(b) ? [_t('¡Huyen!'), 'mal'] : b[7] > 0.35 ? [_t('¡Carga!'), 'bien'] : b[3] === 2 ? [_t('Por detrás'), 'mal'] : b[3] ? [_t('De costado'), 'mal'] : m === 'agu' ? [_t('Aguantan'), ''] : b[4] ? [_t('Pelean'), ''] : m === 'car' ? [_t('Cargando'), ''] : q ? [_t('En marcha'), ''] : T.prepara ? [({en:'Waiting',pt:'Aguardando'})[window.LANG]||'Aguardan', ''] : [_t('Avanzan'), '']; e.classList.toggle('on', t === k); e.setAttribute('aria-pressed',String(t===k)); e.title = U[k].n; pon(e.querySelector('span'), '' + Math.ceil(a.u[k])); const s = e.querySelector('small'); pon(s, tx); s.className = c; const i = e.querySelector('i'); i.style.width = Math.round(v * 100) + '%'; i.style.background = v > 0.6 ? '#8fc36a' : v > 0.35 ? '#e8c06a' : '#e0715a'; }
+  for (const k of ks) { const e = el.querySelector(`[data-t=${k}]`), b = T.b[k], v = tacVal(b), q = T.q[k], m = T.m && T.m[k], [tx, c] = tacHuye(b) ? [_t('¡Huyen!'), 'mal'] : b[7] > 0.35 ? [_t('¡Carga!'), 'bien'] : b[3] === 2 ? [_t('Por detrás'), 'mal'] : b[3] ? [_t('De costado'), 'mal'] : m === 'agu' ? [_t('Aguantan'), ''] : b[4] ? [_t('Pelean'), ''] : m === 'car' ? [_t('Cargando'), ''] : q ? [_t('En marcha'), ''] : (T.prepara || (mando15() && T.puestos15?.[k])) ? [({en:'Waiting',pt:'Aguardando'})[window.LANG]||'Aguardan', ''] : [_t('Avanzan'), '']; e.classList.toggle('on', t === k); e.setAttribute('aria-pressed',String(t===k)); e.title = U[k].n; pon(e.querySelector('span'), '' + Math.ceil(a.u[k])); const s = e.querySelector('small'); pon(s, tx); s.className = c; const i = e.querySelector('i'); i.style.width = Math.round(v * 100) + '%'; i.style.background = v > 0.6 ? '#8fc36a' : v > 0.35 ? '#e8c06a' : '#e0715a'; }
   consejoMando(a,T,t);
   const g = el.querySelector('[data-b=are]'); if (g) g.disabled = !!T.w; const cf = el.querySelector('[data-b=conf]'); if (cf) { cf.disabled = false; pon(cf, T.au === 1 ? _t('Dirigir yo') : ({en:'Trust the general',pt:'Confiar no general'}[window.LANG]||'Confiar en el general')); }
 }
@@ -14556,8 +14586,11 @@ function btlPregunta(a) {
 }
 function btlEl() { let el = document.getElementById('btlq'); if (!el) { el = document.createElement('div'); el.id = 'btlq'; el.addEventListener('click', ev => { const b = ev.target.closest('[data-q]'); if (!b) return; el.hidden = true; const x = state.armies.find(q => q.id === el.a); if (!NET && el.v > 0) state.speed = el.v; SND.play('click'); const q = b.dataset.q; if (el.br != null) { if (x) { cmd({ k: 'tasl', a: x.id, p: el.br, v: q === 'yo' ? 0 : 1, ...(q === 'si' ? { s: 1 } : {}) }); renderPanel(); } return; } if (!x || !tacOf(x)) return; cmd({ k: 'tacc', a: x.id, v: q === 'yo' ? 0 : 1, ...(q === 'si' ? { s: 1 } : {}) }); if (q === 'yo') {
     if(!NET && !spTurns() && x.tac.nw && x.tac.au===0 && btlLado(x).every(e=>e.tac.nw)){
-      x.tac.prepara=1;
-      for(const aliado of btlLado(x,true)) if(aliado.f===x.f) aliado.tac.q={};
+      if(mando15())despliegue15(x);
+      else{
+        x.tac.prepara=1;
+        for(const aliado of btlLado(x,true)) if(aliado.f===x.f) aliado.tac.q={};
+      }
     }
     btlVer(x);
   } else { BTL.no = x.id; if(selArmy===x.id) selArmy=-1; } renderPanel(); }); document.body.appendChild(el); } return el; }
