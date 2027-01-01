@@ -24,6 +24,9 @@ exports.probar=()=> {
  if(a.prog>=1)throw Error('no intersecta');
  p.gar=0;
  const entrada=a.prog;
+ a.path=[from];stepCombat(.05);
+ if(p.siege)throw Error('captura anticipada en tramo intermedio');
+ a.path=[];
  const antes=JSON.stringify([a.prog,armyPos(a),a.lib]);
  stepCombat(.05);
  if(p.siege?.f!==me||antes!==JSON.stringify([a.prog,armyPos(a),a.lib]))throw Error('entrada '+JSON.stringify([a.prog,p.siege,canAttack(me,p),a.path,NET,state.camp?.id,garOf(p),armyPos(a)]));
@@ -56,6 +59,34 @@ exports.probar=()=> {
  }
  // Dos columnas en la misma zona. Reiniciar la misma situación en ambos órdenes.
  const base=JSON.stringify(state), pid=p.id;
+ state=JSON.parse(base);state.armies=[];
+ const costa=state.provs.find(q=>q.coast&&!q.sea&&q.owner==='neutral'&&!q.b.muro&&GEO.adj[q.id].some(i=>!P(i).sea));
+ const origen=GEO.adj[costa.id].find(i=>!P(i).sea);
+ rel(rival,'neutral').st='guerra';
+ for(const f of [me,rival]){
+   const u=newArmy(f,origen,{lan:8});
+   Object.assign(u,{at:null,from:origen,to:costa.id,prog:.85});
+ }
+ stepMove(.05);stepCombat(.05);
+ if(costa.siege||!state.armies.every(u=>u.meet&&!u.frente))throw Error('cruce costa');
+ save();state=load();state.time+=.05;stepMove(.05);stepCombat(.05);
+ if(P(costa.id).siege||!state.armies.every(u=>u.meet&&u.prog===.85))throw Error('reanudar costa');
+ const tercero=Object.keys(state.factions).find(f=>![me,rival,'neutral','umbral'].includes(f));
+ const salidasQA=[];
+ for(const invertir of [false,true]){
+   state=JSON.parse(base);p=P(pid);state.armies=[];
+   rel(tercero,rival).st=rel(tercero,me).st='guerra';
+   newArmy(rival,pid,{lan:6});
+   for(const f of [me,tercero]){
+     const u=newArmy(f,from,{lan:8});
+     Object.assign(u,{at:null,from,to:pid,campo:1,prog:entrada,lib:[...campo0(P(from)),x,y]});
+   }
+   if(invertir)state.armies.reverse();
+   stepCombat(.05);
+   if(p.siege||p.owner!==rival)throw Error('captura disputada');
+   salidasQA.push(state.armies.filter(u=>u.frente===pid).map(u=>u.f).sort().join(','));
+ }
+ if(!salidasQA[0].includes(me)||!salidasQA[0].includes(rival)||salidasQA[0]!==salidasQA[1])throw Error('salida '+salidasQA);
  for(const enemigo of [false,true]) for(const invertir of [false,true]){
    state=JSON.parse(base);p=P(pid);p.owner='neutral';p.gar=0;p.siege=null;
    rel(rival,'neutral').st='guerra';
@@ -68,12 +99,11 @@ exports.probar=()=> {
    stepCombat(.05);
    if(enemigo){
      if(p.siege||!state.armies.every(u=>tacOf(u)))throw Error('disputa');
-     // Aislar la disputa provincial de la detección de cruces sobre un camino.
-     for(const u of state.armies) u.noMeet=state.time+1;
+
      save();const copia=load();
      if(!copia||copia.savedAt!==state.savedAt)throw Error('guardado');
      state=copia;p=P(pid);state.time+=.05;stepMove(.05);stepCombat(.05);
-     if(p.siege||p.owner!=='neutral'||!state.armies.every(u=>tacOf(u)&&u.prog===entrada))throw Error('retomar');
+     if(p.siege||p.owner!=='neutral'||!state.armies.every(u=>!u.meet&&tacOf(u)&&u.prog===entrada))throw Error('retomar');
    }else{
      const s=p.siege;
      if(!s||s.eng!==2||Math.abs(s.total-s.left-.05*s.r)>1e-6)throw Error('asedio duplicado');
@@ -86,6 +116,8 @@ exports.probar=()=> {
  const cap=owned(rival).find(q=>q.capital);
  cap.breach=true;cap.gar=8;
  const tropa=newArmy(me,cap.id,{lan:8});
+ const maquina={at:null,f:me,eng:1};
+ if(engAt(cap.id,me,[maquina])!==1)throw Error('máquina en marcha');
  stepCombat(.05);
  if(cap.siege||cap.owner!==rival||!cap.mt||!tacOf(tropa))throw Error('guarnición '+JSON.stringify([cap.name,controlaCentro(tropa,cap),garOf(cap),cap.battle]));
  state=JSON.parse(base);p=P(pid);p.owner='neutral';p.gar=0;
@@ -100,4 +132,16 @@ exports.probar=()=> {
  }
  if(obj.siege?.f!==rival)throw Error('IA centro '+JSON.stringify([ia.at,ia.to,ia.prog,obj.name]));
  return [p.name,pasos,entrada,roca,libre,rival,obj.name,ia.prog];
+};
+
+exports.perfil=()=>{
+ const copia=JSON.stringify(state), ms=[];
+ for(let i=0;i<11;i++){
+   state=JSON.parse(copia);
+   const t=performance.now();
+   for(let j=0;j<100;j++)stepCombat(.05);
+   if(i)ms.push((performance.now()-t)/100);
+ }
+ state=JSON.parse(copia);ms.sort((a,b)=>a-b);
+ return {provincias:state.provs.length,ejercitos:state.armies.length,mediana:(ms[4]+ms[5])/2,max:ms[9]};
 };

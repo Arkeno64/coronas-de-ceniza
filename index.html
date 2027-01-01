@@ -2716,10 +2716,12 @@ const fname = f => f === 'neutral' ? _t('los neutrales') : F[f].name;
 // ---------- Defensa, máquinas y logística de asedio ----------
 const ENG_MAX = 3, ENG_COST = { madera: 160, hierro: 70, oro: 40 }, ENG_TIME = 10, SIEGE_FOOD = 0.12;
 const siegeBase = (p, att) => (1 + 3 * p.b.muro) * (1 + 0.15 * wallLinks(p)) * (p.b.supermuro ? 2 : 1) * (att && att !== 'neutral' && has(att, 'ingen') ? 0.65 : 1);
-function engAt(pid, f) { let n = 0; for (const a of state.armies) if (a.at === pid && a.f === f) n += a.eng || 0; return Math.min(ENG_MAX, n); }
+function engAt(pid, f, ocupantes) {
+  if (ocupantes) return Math.min(ENG_MAX, ocupantes.reduce((n,a)=>n+(a.f===f?a.eng||0:0),0));
+  let n = 0; for (const a of state.armies) if (a.at === pid && a.f === f) n += a.eng || 0; return Math.min(ENG_MAX, n); }
 // velocidad del asedio: las máquinas abren brecha, el grano y el suministro la sostienen
 function siegeRate(p, f, ocupantes) {
-  const eng = ocupantes ? Math.min(ENG_MAX, ocupantes.reduce((n,a)=>n+(a.eng||0),0)) : engAt(p.id, f), walled = p.b.muro > 0 || !!p.b.supermuro;
+  const eng = engAt(p.id, f, ocupantes), walled = p.b.muro > 0 || !!p.b.supermuro;
   let r = (walled ? 1 + 0.6 * eng : 1 + 0.15 * eng) * (RACE(f) === 'gigante' ? (has(f, 'u_giav') ? 2 : 1.5) : 1), sup = 'ok';
   if ((ocupantes || armiesAt(p.id)).some(a => a.f === f && genSk(a, 'ing'))) r *= 1.2;
   if (f !== 'neutral' && f !== 'umbral') {
@@ -3130,7 +3132,7 @@ function armyPos(a) {
 // Choques en el camino (Emiliano 2026-12-06): dos ejércitos enemigos que se cruzan en el mismo tramo se detienen y pelean
 function findMeets() {
   const E = new Map();
-  for (const a of state.armies) { a.meet = null; if (a.at !== null || a.frente != null) continue; const k = Math.min(a.from, a.to) * 100000 + Math.max(a.from, a.to); let l = E.get(k); if (!l) E.set(k, l = []); l.push(a); }
+  for (const a of state.armies) { a.meet = null; if (a.at !== null || a.frente != null || enDisputaB8(a)) continue; const k = Math.min(a.from, a.to) * 100000 + Math.max(a.from, a.to); let l = E.get(k); if (!l) E.set(k, l = []); l.push(a); }
   for (const l of E.values()) {
     if (l.length < 2) continue;
     for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
@@ -3200,7 +3202,7 @@ function stepMove(dt) {
   findMeets();
   for (const a of state.armies) {
     if (a.meet || a.frente != null) continue; // peleando en el camino
-    if (zonaB8 && !NET && !state.camp && a.at===null && a.to!=null && tacOf(a)?.zonaB8===a.to) continue;
+    if (enDisputaB8(a)) continue;
     if (a.at !== null) {
       const p = P(a.at);
       if (a.path.length && !canAttack(a.f, p) && !armiesAt(a.at).some(b => hostile(a.f, b.f))) {
@@ -3510,14 +3512,18 @@ function retomarTrasSalida(a) {
   }
   a.prog=prog;
 }
-function salidas(byProv) {
+function salidas(byProv, zonaActiva) {
   const sectores = new Map();
   const entrantes=[];
   for (const a of state.armies) if (a.frente != null) {
     if(a.at===null && a.to===a.frente) entrantes.push(a);
     delete a.frente;
   }
-  for (const a of state.armies) {
+  // Conservar un frente abierto. A igualdad de avance desempata el ID estable.
+  const previos=zonaActiva && new Set(entrantes);
+  const columnas=zonaActiva ? state.armies.filter(a=>a.at===null).sort((a,b)=>
+    Number(previos.has(b))-Number(previos.has(a)) || b.prog-a.prog || a.id-b.id) : state.armies;
+  for (const a of columnas) {
     if (a.at !== null || a.to == null || a.meet || a.atWall != null || a.noMeet > state.time || landN(a.u)<.5) continue;
     const p=P(a.to), tropas=byProv.get(a.to);
     if (!tropas || p.sea || P(a.from).sea || !hostile(a.f,p.owner) || wallBlocks(a.f,p,a.from) || lockStop(a.f,p)) continue;
@@ -3554,6 +3560,7 @@ function formarEntrada(a,T) {
 }
 // B8 optativo. Los desplazamientos gráficos de una formación no deciden la conquista.
 const zonaB8 = new URLSearchParams(location.search).get('zona') === 'B8';
+function enDisputaB8(a) { return zonaB8 && !NET && !state.camp && a.at===null && a.to!=null && tacOf(a)?.zonaB8===a.to; }
 function controlaCentro(a,p) {
   const [x,y] = a.at === null ? armyPos(a) : puestoDe(a);
   const [cx,cy] = campo0(p), [l,t,r,b] = provBox(p.id);
@@ -3581,8 +3588,8 @@ function reunirCentro(byProv) {
 function stepCombat(dt) {
   const byProv = new Map();
   for (const a of state.armies) if (a.at !== null) { if (!byProv.has(a.at)) byProv.set(a.at, []); byProv.get(a.at).push(a); }
-  salidas(byProv);
   const zona = zonaB8 && !NET && !state.camp;
+  salidas(byProv,zona);
   if (zona) reunirCentro(byProv);
   for (const [pid, list] of byProv) {
     const p = P(pid);
@@ -3636,7 +3643,7 @@ function stepCombat(dt) {
     // primero hay que vencer a la milicia de la ciudad
     if (garOf(p) > 0.05) {
       const A = centro.filter(a => a.f === att), uA = sumU(A), K = 0.065 * dt * rnd(0.85, 1.15);
-      const sA = power(uA, null, 'atk', att, false) * vetOf(A) * genMul(A) * (0.4 + 0.6 * moraleOf(A)) * (p.b.muro ? 1 + 0.1 * engAt(pid, att) : 1);
+      const sA = power(uA, null, 'atk', att, false) * vetOf(A) * genMul(A) * (0.4 + 0.6 * moraleOf(A)) * (p.b.muro ? 1 + 0.1 * engAt(pid, att, zona ? A : null) : 1);
       const M = milicia(p), [tA, tM] = M ? tacVa(p, A, [M], att, dt) : [1, 1], kA = applyDamage(A, garOf(p) * GAR_ATK * defMult(p) * K * tM) || 0, kG = Math.min(p.gar, sA * K * tA / GAR_DEF);
       if (zona && M) for (const a of A) if (a.at===null && tacOf(a)) a.tac.zonaB8=pid;
       p.gar = Math.max(0, garOf(p) - kG); giveXp(A, kG); tally(att, 'dead', kA); tally(att, 'kill', kG); tally(p.owner, 'kill', kA); if (state.obj) objKill(att, p.owner, kG); p.siege = null;
