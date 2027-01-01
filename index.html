@@ -2225,10 +2225,70 @@ function provProd(p) {
   if (p.unr) for (const k in out) out[k] *= 1 - p.unr.v / UNR.half;
   return out;
 }
+// B11: capacidad logística local, independiente de los topes del reino.
+// Eliminar ?logistica=B10 para volver al piloto. Nunca cambia la cantidad de unidades.
+const LOG11 = Object.freeze({base:24, mando:8, liderazgo:4, umbral:4, coste:.5, costeUmbral:1.25,
+  porSalto:.25, porCamino:.25, maxSaltos:3, horas:24, guarnicion:6});
+const pilotoLog = new URLSearchParams(location.search).get('logistica')!=='B10';
+function logActiva(f) { return pilotoLog && !NET && !state.camp && f!=='neutral'; }
+function zonaLog(a) { return a.frente ?? a.atWall ?? armyPlace(a); }
+function cargaLocal(grupos,a) {
+  const id=zonaLog(a);
+  if(id==null)return;
+  let z=grupos.get(id);
+  if(!z){z={n:0,lider:0};grupos.set(id,z);}
+  z.n+=count(a.u); // también barcos y tropas embarcadas
+  z.lider=Math.max(z.lider,genLv(a));
+}
+// Se recalcula junto con las distancias normales, sin tocar moral ni asedio.
+let redLog11=new Map(), partidaLog11=null;
+function reciente11(p){
+  return p.log11?.f===p.owner && state.time<p.log11.hasta;
+}
+function abastece11(p){
+  return !reciente11(p) || (!p.siege && unrMen(p)>=LOG11.guarnicion);
+}
+function marcarConquista11(p){
+  if(logActiva(p.owner))p.log11={f:p.owner,hasta:state.time+LOG11.horas};
+}
+function costeZona(f,id,z) {
+  const L=LOG11,umb=f==='umbral';
+  z.cap=L.base+(has(f,'mando')?L.mando:0)+Math.round(z.lider*L.liderazgo)+(umb?L.umbral:0);
+  if(z.n<=z.cap)return 0;
+  const red=partidaLog11===state && redLog11.get(f);
+  const p=P(id), saltos=Math.min(L.maxSaltos,(red||OWN_HOPS[f])?.[id]??0);
+  const obras=p.owner===f && p.roadAt>state.time;
+  z.factor=1+saltos*L.porSalto+(obras?L.porCamino:0);
+  return (z.n-z.cap)*L.coste*z.factor*(umb?L.costeUmbral:1);
+}
+function factorMant(f) {
+  return (has(f,'intend') ? .65:1)*(has(f,'u_hues') ? .5:1)*(RACE(f)==='gigante'?1.6:1);
+}
+function avisoLog(a) {
+  if(a.f!==state.player || !logActiva(a.f))return '';
+  const grupos=new Map(),id=zonaLog(a);
+  for(const b of state.armies)if(b.f===a.f && zonaLog(b)===id)cargaLocal(grupos,b);
+  const z=grupos.get(id);if(!z)return '';
+  const extra=costeZona(a.f,id,z)*factorMant(a.f);
+  const p=P(id), reciente=p.owner===a.f && !abastece11(p);
+  if(extra<.001 && !reciente)return '';
+  const txt=(es,en,pt)=>window.LANG==='en'?en:window.LANG==='pt'?pt:es;
+  const horas=reciente?Math.ceil(p.log11.hasta-state.time):0;
+  const aviso=reciente?' · '+txt('Abastecimiento en '+horas+' h o con '+LOG11.guarnicion+' tropas quietas','Supply in '+horas+' h or with '+LOG11.guarnicion+' stationary troops','Suprimento em '+horas+' h ou com '+LOG11.guarnicion+' tropas paradas'):'';
+  if(extra<.001)return aviso;
+  const razon=txt('Concentración en la zona','Local concentration','Concentração na zona');
+  const detalle=txt('Ejércitos y flotas comparten suministros. Separá destinos o mejorá Estado mayor y liderazgo.','Armies and fleets share supplies. Spread out or improve General Staff and leadership.','Exércitos e frotas compartilham suprimentos. Separe destinos ou melhore Estado-maior e liderança.');
+  return ` · <b class="warn" title="${esc(detalle)}">${razon} ${Math.ceil(z.n)}/${z.cap} · +${(extra*4).toFixed(1)} ${txt('grano/día','grain/day','grão/dia')}</b>${aviso}`;
+}
 function upkeepOf(f) {
-  let g = 0;
-  for (const a of state.armies) if (a.f === f) g += a.u.lan + a.u.arq + a.u.cab * 2 + (a.u.gua || 0) * 2.5 + a.u.tra * 0.5 + a.u.gal + a.u.nav * 1.5 + (a.u.lev || 0) * 3 + (EXTRA_U.length ? xsum(a.u, T => T.upk || 1) : 0);
-  return g * (f === 'umbral' ? 0.4 : 0.5) * (has(f, 'intend') ? 0.65 : 1) * (has(f, 'u_hues') ? 0.5 : 1) * (RACE(f) === 'gigante' ? 1.6 : 1);
+  let g=0, extra=0;
+  const grupos=logActiva(f)?new Map():null;
+  for(const a of state.armies) if(a.f===f){
+    g += a.u.lan + a.u.arq + a.u.cab * 2 + (a.u.gua || 0) * 2.5 + a.u.tra * 0.5 + a.u.gal + a.u.nav * 1.5 + (a.u.lev || 0) * 3 + (EXTRA_U.length ? xsum(a.u, T => T.upk || 1) : 0);
+    if(grupos)cargaLocal(grupos,a);
+  }
+  if(grupos)for(const [id,z] of grupos)extra+=costeZona(f,id,z);
+  return (g*(f==='umbral' ? .4:.5)+extra)*factorMant(f);
 }
 // por 6 horas
 function income(f) {
@@ -3288,13 +3348,26 @@ function stepMove(dt) {
 let OWN_HOPS = {};
 function calcHops() {
   OWN_HOPS = {};
+  redLog11=new Map();partidaLog11=state;
   const N = NL + SEAZ.length;
   for (const f of FIDS) {
     if (!state.factions[f].alive) continue;
     const d = new Int16Array(N).fill(99), q = [];
     for (const p of state.provs) if (p.owner === f) { d[p.id] = 0; q.push(p.id); }
+    const propias=q.length;
     for (let h = 0; h < q.length; h++) { const a = q[h]; if (d[a] >= 8) continue; for (const b of GEO.adj[a]) if (d[b] > d[a] + 1) { d[b] = d[a] + 1; q.push(b); } }
     OWN_HOPS[f] = d;
+    if(!logActiva(f))continue;
+    const bases=q.slice(0,propias).filter(id=>abastece11(P(id)));
+    if(bases.length===propias)continue;
+    const red=new Uint8Array(N).fill(LOG11.maxSaltos);
+    for(const id of bases)red[id]=0;
+    for(let i=0;i<bases.length;i++){
+      const id=bases[i],siguiente=red[id]+1;
+      if(siguiente>=LOG11.maxSaltos)continue;
+      for(const j of GEO.adj[id])if(red[j]>siguiente){red[j]=siguiente;bases.push(j);}
+    }
+    redLog11.set(f,red);
   }
 }
 const capOfF = f => state.provs.find(p => p.capital && p.owner === f && SEEDS[p.id][4] === f) || state.provs.find(p => p.capital && p.owner === f);
@@ -3785,7 +3858,7 @@ function capture(p, f, hun = false) { // hun: cayó por hambre, vacía y sin pel
     return;
   }
   if (isCity(p) && !origen(p) && p.owner !== 'neutral') p.fo = p.owner; // la ciudad guarda los rasgos de quien la levantó
-  const old = p.owner; p.owner = f; ROADV++; if (old !== f) { tally(f, 'take', 1); tally(old, 'lost', 1); } if (old !== 'neutral' && old !== f) { const r = rel(f, old); if (r.st === 'guerra') { r.tk = state.time; r.net = (r.net || 0) + (f < old ? 1 : -1); } } p.siege = null; p.queue = []; if (hun) { p.pop = 0; p.wallDmg = 0; p.breach = false; p.slow = state.time + ASE.slowH; p.hunT = 1; } else { p.pop = Math.max(1, (p.pop ?? popInit(p)) * 0.75); if (!isCity(p)) p.b.muro = Math.max(0, p.b.muro - 1); p.wallDmg = wallMax(p); p.breach = p.b.muro > 0; } if (!isCity(p)) p.b.prod = Math.max(0, p.b.prod - 1); state.dirty = true;
+  const old = p.owner; p.owner = f; ROADV++; if (old !== f) { marcarConquista11(p); tally(f, 'take', 1); tally(old, 'lost', 1); } if (old !== 'neutral' && old !== f) { const r = rel(f, old); if (r.st === 'guerra') { r.tk = state.time; r.net = (r.net || 0) + (f < old ? 1 : -1); } } p.siege = null; p.queue = []; if (hun) { p.pop = 0; p.wallDmg = 0; p.breach = false; p.slow = state.time + ASE.slowH; p.hunT = 1; } else { p.pop = Math.max(1, (p.pop ?? popInit(p)) * 0.75); if (!isCity(p)) p.b.muro = Math.max(0, p.b.muro - 1); p.wallDmg = wallMax(p); p.breach = p.b.muro > 0; } if (!isCity(p)) p.b.prod = Math.max(0, p.b.prod - 1); state.dirty = true;
   if (isCity(p) && old !== 'neutral') { p.roadAt = state.time + 48; if (isHuman(f)) addLog(`${_t("Construyendo los caminos de ")}${p.name}${_t(": 2 días antes de cualquier otra obra.")}`, '', f); }
   if (hun) addLog(`${F[f].name}${_t(" asedió ")}${p.name}${_t(" hasta que todos murieron de hambre. La ciudad cayó sin pelea.")}`, 'me', { [f]: 'me', [old]: 'bad' });
   else addLog(`${F[f].name}${_t(" toma ")}${p.name}${old === 'neutral' ? '' : _t(' de ') + F[old].name}.`, '', { [f]: 'good', [old]: 'bad' });
@@ -3942,7 +4015,7 @@ function umbWake() {
   state.armies = state.armies.filter(a => !(a.f === 'neutral' && mine.includes(a.at)));
   const was = cap.name, k = difAI('umbral').umb;
   mine.forEach((id, i) => {
-    const p = P(id); p.owner = 'umbral'; p.siege = null; p.queue = []; p.wallDmg = 0; p.breach = false; delete p.conq; delete p.umbRaid;
+    const p = P(id); p.owner = 'umbral'; marcarConquista11(p); p.siege = null; p.queue = []; p.wallDmg = 0; p.breach = false; delete p.conq; delete p.umbRaid;
     if (i === 0) { p.capital = true; p.city = false; Object.assign(p.b, { prod: 1, muro: 2, cuartel: 1, establo: 1 }); p.name = CAP_NAMES.umbral; p.rn = 1; }
     p.pop = popInit(p); p.gar = garMax(p);
     const u = i === 0 ? { lan: 16, arq: 10, cab: 6 } : { lan: 6, arq: 3, cab: 2 };
@@ -4442,7 +4515,7 @@ function stepUnrest(h) {
 function revolt(p) {
   const old = p.owner, of = p.unr.of, back = state.factions[of] && state.factions[of].alive && hostile(of, old), to = back ? of : 'neutral';
   delete p.unr; delete p.conq; delete p.food; delete p.slow; p.gar = 0; p.hg = null; p.queue = []; p.siege = null; p.roadAt = 0; p.wallDmg = 0; p.breach = false;
-  p.owner = to; ROADV++; state.dirty = true;
+  p.owner = to; marcarConquista11(p); ROADV++; state.dirty = true;
   if (old !== to) { tally(old, 'lost', 1); if (back) tally(of, 'take', 1); }
   const n = Math.max(3, Math.round((p.pop || 0) / 3)); if (!back || armyRoom(of)) newArmy(to, p.id, { lan: n, arq: Math.round(n / 2) });
   addLog(`${_t("¡Rebelión! ")}${p.name}${_t(" se levanta contra ")}${F[old].name}${back ? `${_t(" y vuelve con ")}${F[of].name}` : _t(' y queda libre')}.`, 'me', { [old]: 'bad', [to]: 'good' });
@@ -12614,7 +12687,7 @@ function renderSel() {
     const engTxt = a.eng || a.engB ? ` · ${ico('cat')} ${a.eng || 0}${_t(" máquinas de asedio")}${a.engB ? `${_t(" (otra lista en ")}${fmtH(a.engB)})` : ''}` : '';
     const ordTxt = a.ord && a.ord.length ? `${_t(" · luego ")}${a.ord.map(i => esc(P(i).name)).join(' → ')} <button class="linkbtn" data-act="clearord">quitar</button>` : '';
     portrait = `<div class="portrait aport" data-ainfo="${a.id}${_t("\" title=\"Ver ficha del ejército\" style=\"--fc:")}${rgb(a.f)}">${a.gl && a.av != null ? `<span class="gfull">${genPic(a)}</span>` : ico(dominant(a.u), 'big')}<span class="plabel">${Math.ceil(count(a.u))}</span>${vetLvl(a) > 1 ? `<span class="vetbadge l${vetLvl(a)}">${vetLvl(a)}</span>` : ''}</div>`;
-    info = `<div class="ttl"><h2 class="aname"><span>${esc(armyName(a))}</span><button class="linkbtn renbtn" data-act="rename" title="Cambiar el nombre del ejército">✎</button></h2><p>${loc}${embTxt}${fighting ? _t(' · <b class="warn">en batalla</b>') : ''}${morTxt}${engTxt}${ordTxt}</p></div>
+    info = `<div class="ttl"><h2 class="aname"><span>${esc(armyName(a))}</span><button class="linkbtn renbtn" data-act="rename" title="Cambiar el nombre del ejército">✎</button></h2><p>${loc}${embTxt}${fighting ? _t(' · <b class="warn">en batalla</b>') : ''}${morTxt}${engTxt}${ordTxt}${avisoLog(a)}</p></div>
       <div class="stack">${UT.filter(k => !isShip(k) || a.u[k] >= 0.5).map(k => `<div class="stk ${a.u[k] < 0.5 ? 'off' : ''}" title="${U[k].n}">${ico(k)}<b>${Math.ceil(a.u[k] - 0.001)}</b></div>`).join('')}${_t("\n      <div class=\"stat\" title=\"Ataque")}${afloat(a) ? _t(' en el mar') : ''}">${ico('atk')}<b>${Math.round(power(a.u, null, 'atk', a.f, afloat(a)) * vetMult(a))}</b></div><div class="stat" title="Defensa">${ico('def')}<b>${Math.round(power(a.u, null, 'def', a.f, afloat(a)) * vetMult(a))}</b></div></div>
       ${vetHtml(a)}${genHtml(a)}
       ${shipN(a.u) >= 0.5 ? `${_t("<p class=\"hint\">Flota: lleva ")}${Math.floor(capOf(a.u))}${_t(" tropas")}${landN(a.u) > capOf(a.u) + 0.01 ? `${_t(" · <b class=\"warn\">sobran ")}${Math.ceil(landN(a.u) - capOf(a.u))}</b>${has(me, 'embarque') ? _t(' (irán embarcadas, más lento)') : ''}` : ''}.${landN(a.u) >= 0.5 && a.at !== null && !P(a.at).sea && !hasYard(me, P(a.at)) ? _t(' Embarcan en un astillero.') : ''}</p>` : ''}
@@ -13362,7 +13435,7 @@ function showStart() {
     <nav class="mmsys">${MM_SYS.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mini" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}<span class="mmadm" hidden><button class="mmbtn mini" id="admBtn" title="${_t('Herramientas de administración')}"><svg><use href="#i-lock"/></svg><b>Admin</b></button><span class="mmadmlist" hidden>${items.filter(it => MM_ADMIN.includes(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</span></span>${langPicker('mmlang')}</nav>
     <p class="mmesc">${_t('¿Se ve muy chico? Tu navegador está en modo «Sitio de escritorio». Desactívalo en su menú para jugar más cómodo.')}</p>
     <p class="mmfoot">${_t('Flechas para moverte · Enter para elegir')}</p></div>
-  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? (' · PREPROD B10'+(window.M57?' + M57':'')+(zonaB8?' + B8':'')) : ''}</small>`;
+  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? (' · PREPROD '+(pilotoLog?'B11':'B10')+(window.M57?' + M57':'')+(zonaB8?' + B8':'')) : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
   // ciudad viva de fondo (Emiliano 2026-12-28): un pueblo distinto en cada visita. Si no se puede cargar, vuelve el fondo del caballero
   const vivo = ov.querySelector('#mmVivo'); if (vivo) window.CIUDAD_VIVA.poner(vivo, { alFallar: () => { window.CIUDAD_VIVA = null; if (vivo.isConnected && document.getElementById('mainMenu')) showStart(); } });
