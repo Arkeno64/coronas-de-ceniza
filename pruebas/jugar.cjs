@@ -25,6 +25,7 @@ function servidor() {
     if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
     fs.readFile(f, (e, b) => {
       if (e) { r.writeHead(404); return r.end(); }
+      if(process.env.B15 && f.endsWith('/index.html'))b=b.toString().replace('var VALD_PRE=location.hostname==="pre.valdmora.com"','var VALD_PRE=true');
       if(process.env.PERFIL_B8==='B7' && f.endsWith('/index.html')) b=require('child_process').execFileSync('git',['show','f99b99c:index.html'],{cwd:RAIZ,maxBuffer:8000000});
       if(process.env.DETALLE && f.endsWith('/mundo.js'))b=b.toString().replace('get E() { return E; }',`get E() { return E; }, densidad:p=>cuadros.filter(q=>!q.mar&&Math.abs(wdx(q.x-p.x))<720&&Math.abs(q.y-p.y)<428).length, mem:()=>bytes, faltan:()=>{
         const [x,y]=centro(),n=nivelF();
@@ -83,7 +84,7 @@ async function jugar(nav, nombre, url) {
   let paso = '', t0 = 0;
   const pasos = {
     'abrir el menú': async () => {
-      await p.goto(url + (process.env.B14?'/?asedio=B14&zona=B8':process.env.B13?'/?niebla=B13&zona=B8':process.env.B8?'/?zona=B8':'/'), { timeout: 60000 });
+      await p.goto(url + (process.env.B15?'/?prueba=B15':process.env.B14?'/?asedio=B14&zona=B8':process.env.B13?'/?niebla=B13&zona=B8':process.env.B8?'/?zona=B8':'/'), { timeout: 60000 });
       await p.waitForSelector('#startBtn', { timeout: 60000 });
       exigir(await p.evaluate(() => !!window.ONLINE), 'no arrancó la parte online (cuentas, nube, ranking)');
       await revisar('el menú');
@@ -713,6 +714,18 @@ async function jugar(nav, nombre, url) {
         if(process.env.MURO||process.env.VICTORIA) await p.evaluate(()=>{ Math.random=mulberry32(20261222); });
         await tocar('#playBtn');
         await p.waitForFunction(()=>playing && state.tut && !document.querySelector('#genload') && document.querySelector('#overlay').hidden,null,{timeout:70000});
+        if(process.env.B15){
+          if(nombre==='compu'){
+            const inicial=await p.evaluate(()=>{state.speed=0;return JSON.stringify(state)});
+            for(const prueba of [require('./despliegue-b15.cjs'),require('./asedio-b14.cjs'),require('./niebla-b13.cjs'),require('./victoria-b5.cjs')]){
+              console.log(await p.evaluate(prueba));
+              await p.evaluate(s=>{state=JSON.parse(s);updateFog(true);calcHops();},inicial);
+            }
+          }
+          await pasos['interceptar a ×12, dirigir y retirarse']();
+          await pasos['interceptar a ×12, dirigir y retirarse'](true);
+          if(errores.length)throw Error(errores.join(' '));break;
+        }
         if(process.env.B14){
           console.log(await p.evaluate(require('./asedio-b14.cjs')));
           await p.evaluate(require('./muro-b2.cjs'));
