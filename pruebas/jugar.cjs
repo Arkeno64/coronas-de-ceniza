@@ -568,6 +568,7 @@ async function jugar(nav, nombre, url) {
   let ok = true;
   try {
     for (paso in pasos) {
+      if(process.env.B9 && paso==='tocar el mapa'){ await require('./rastros-b9.cjs')(p,CAPTURAS); if(errores.length)throw Error(errores[0]);break; }
       if(process.env.B8 && !process.env.RAPIDA && paso==='tocar el mapa'){
         if(process.env.PERFIL_B8) console.log(await p.evaluate(require('./influencia-b8.cjs').perfil));
         if(process.env.PERFIL_B8!=='B7') console.log(await p.evaluate(require('./influencia-b8.cjs').probar));
