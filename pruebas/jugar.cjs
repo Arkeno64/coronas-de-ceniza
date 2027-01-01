@@ -25,6 +25,7 @@ function servidor() {
     if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
     fs.readFile(f, (e, b) => {
       if (e) { r.writeHead(404); return r.end(); }
+      if(process.env.PERFIL_B8==='B7' && f.endsWith('/index.html')) b=require('child_process').execFileSync('git',['show','f99b99c:index.html'],{cwd:RAIZ,maxBuffer:8000000});
       if(process.env.DETALLE && f.endsWith('/mundo.js'))b=b.toString().replace('get E() { return E; }',`get E() { return E; }, densidad:p=>cuadros.filter(q=>!q.mar&&Math.abs(wdx(q.x-p.x))<720&&Math.abs(q.y-p.y)<428).length, mem:()=>bytes, faltan:()=>{
         const [x,y]=centro(),n=nivelF();
         return cuadros.filter(p=>!p.mar && Math.abs(wdx(p.x-x))<viewW/2/cam.z+TX/2 && Math.abs(p.y-y)<viewH/2/cam.z+TY/2 && p.L.some(o=>known(o[0].id))).filter(p=>{ const f=FOTOS.get(idF(p));return !f?.no&&(!f?.cv||f.a<1||f.n<n) }).length;
@@ -82,7 +83,7 @@ async function jugar(nav, nombre, url) {
   let paso = '', t0 = 0;
   const pasos = {
     'abrir el menú': async () => {
-      await p.goto(url + '/', { timeout: 60000 });
+      await p.goto(url + (process.env.B8?'/?zona=B8':'/'), { timeout: 60000 });
       await p.waitForSelector('#startBtn', { timeout: 60000 });
       exigir(await p.evaluate(() => !!window.ONLINE), 'no arrancó la parte online (cuentas, nube, ranking)');
       await revisar('el menú');
@@ -567,6 +568,11 @@ async function jugar(nav, nombre, url) {
   let ok = true;
   try {
     for (paso in pasos) {
+      if(process.env.B8 && !process.env.RAPIDA && paso==='tocar el mapa'){
+        if(process.env.PERFIL_B8) console.log(await p.evaluate(require('./influencia-b8.cjs').perfil));
+        if(process.env.PERFIL_B8!=='B7') console.log(await p.evaluate(require('./influencia-b8.cjs').probar));
+        if(errores.length)throw Error(errores.join(' '));break;
+      }
       if(process.env.ILU2D && paso==='tocar el mapa'){
         const r=await p.evaluate(()=>{
           if(MUNDO.conFotos())throw Error('Mapa 3D activo');
