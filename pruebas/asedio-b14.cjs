@@ -1,5 +1,5 @@
 // RAPIDA=1 B14=1 VICTORIA=1 CHROME=1 node pruebas/jugar.cjs compu
-module.exports=()=>{
+module.exports=(manual=false)=>{
  const ok=(x,m)=>{if(!x)throw Error(m)},me=state.player,f=Object.keys(state.factions).find(f=>![me,'neutral','umbral'].includes(f));
  const initial=JSON.stringify(state);
  ok(piloto14&&zonaB8&&logActiva(me),'flags');
@@ -20,6 +20,7 @@ module.exports=()=>{
  c.wallDmg=wallMax(c)-.01;stepWalls(STEP);ok(c.breach,'brecha');
  const puestos=preparacion(d);
  ok(puestos && JSON.stringify(v.b)===JSON.stringify(puestos.b),'cambio de puesto al caer');
+ a.ord=manual?[]:[from];
  const tick=()=>{state.time+=STEP;stepMove(STEP);stepCombat(STEP)};
  for(let j=0;j<80&&!tacOf(d);j++)tick();
  ok(tacOf(d)?.ciudad14===c.id&&tacOf(a),'encuentro');
@@ -36,6 +37,11 @@ module.exports=()=>{
  ok(st.provs[c.id].breach&&JSON.stringify(st.armies.find(x=>x.id===a.id).tac.b)===JSON.stringify(a.tac.b),'guardado');
  state=st;c=P(c.id);a=state.armies.find(x=>x.id===a.id);d=state.armies.find(x=>x.id===d.id);
  ok(tacOf(d)&&tacOf(a)&&posiciones()===tarde,'reanudar');
+ if(manual){
+   state.player=f;tacManda(a,0);
+   ok(tacOrden(a,'lan',...d.tac.b.lan.slice(0,2)),'orden de ataque');
+   c.gar=3;
+ }
  let n=0,entro=false;const start=performance.now();
  while(n++<400&&state.armies.includes(d)&&state.armies.includes(a)){
    tick();
@@ -44,7 +50,22 @@ module.exports=()=>{
  }
  const ms=(performance.now()-start)/n;
  ok(!state.armies.includes(d)&&state.armies.includes(a),'sin victoria '+JSON.stringify([a.tac?.b,d.tac?.b]));
+ let ultimo=a.tac;
+ const va=tacVa;
+ try{
+   tacVa=(...args)=>{const result=va(...args);ultimo=a.tac||ultimo;return result};
+   for(let j=0;j<150&&garOf(c)>.05;j++)tick();
+ }finally{tacVa=va}
+ ok(c.owner!==f&&garOf(c)<=.05,'milicia antes de conquista');
+ const T=a.tac||ultimo,b=T.b.lan, x=T.o[0]+b[0],y=T.o[1]+b[1]*CY;
+ const datos=()=>{const [u,v]=armyPos(a);return [a.at,a.prog,Math.round(Math.hypot(wdx(x-u),y-v)*10)/10,!!c.siege,a.frente,etaOf(a)]};
+ const traza=[datos()];for(let i=0;i<6;i++){tick();traza.push(datos())}
+ const prueba={info:[T.ciudad14,c.id,a.esp,wallBlocks(a.f,c,a.from),lockStop(a.f,c),provAt(x,y),wetAt(x,y),mtnAt(x,y),T.o,a.campo,a.meet,c.breach],traza,xy:[x,y],pisable:pisable(c,x,y),dentro:muro.dentro(b),ruta:a.ord};
+ if(traza.slice(1).some(d=>d[2]>.1)||!c.siege||c.owner===f)throw Error(JSON.stringify(prueba));
+ save();state=load();a=state.armies.find(u=>u.id===a.id);c=P(c.id);stepOrders();
+ ok(datos()[2]<=.1&&a.at===c.id&&a.ord.length===(manual?0:1)&&!a.path.length,'recarga y cola');
+ updateDisp(.1);const [vx,vy]=dpos(a),visual=Math.hypot(wdx(vx-x),vy-y);
  for(let j=0;j<400&&c.owner!==f;j++)tick();
  ok(entro&&c.owner===f&&a.eng===3,'continuidad');
- state=JSON.parse(initial);return {n,entro,dist,ms};
+ state=JSON.parse(initial);return {seed:WSEED,manual,n,entro,dist,ms,antes:traza[0][2],despues:traza.at(-1)[2],visual};
 };

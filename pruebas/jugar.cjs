@@ -25,6 +25,7 @@ function servidor() {
     if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
     fs.readFile(f, (e, b) => {
       if (e) { r.writeHead(404); return r.end(); }
+      if(process.env.B14 && f.endsWith('/index.html'))b=b.toString().replace('function freshSeed(reef) {','function freshSeed(reef) {return 1072763817;');
       if(process.env.B15 && f.endsWith('/index.html'))b=b.toString().replace('var VALD_PRE=location.hostname==="pre.valdmora.com"','var VALD_PRE=true');
       if(process.env.PERFIL_B8==='B7' && f.endsWith('/index.html')) b=require('child_process').execFileSync('git',['show','f99b99c:index.html'],{cwd:RAIZ,maxBuffer:8000000});
       if(process.env.DETALLE && f.endsWith('/mundo.js'))b=b.toString().replace('get E() { return E; }',`get E() { return E; }, densidad:p=>cuadros.filter(q=>!q.mar&&Math.abs(wdx(q.x-p.x))<720&&Math.abs(q.y-p.y)<428).length, mem:()=>bytes, faltan:()=>{
@@ -728,6 +729,7 @@ async function jugar(nav, nombre, url) {
         }
         if(process.env.B14){
           console.log(await p.evaluate(require('./asedio-b14.cjs')));
+          console.log(await p.evaluate(require('./asedio-b14.cjs'),true));
           await p.evaluate(require('./muro-b2.cjs'));
           await p.evaluate(require('./victoria-b5.cjs'));
           if(errores.length)throw Error(errores.join(' '));break;
