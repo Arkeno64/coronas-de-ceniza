@@ -634,6 +634,60 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,
 .vetbadge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 4px;clip-path:polygon(50% 0,95% 22%,95% 68%,50% 100%,5% 68%,5% 22%);background:#b9b2a2;color:#2a1d10;font:800 12px 'Alegreya Sans',sans-serif;vertical-align:middle}.vetbadge.l4,.vetbadge.l5,.vetbadge.l6{background:#e3b13f}.vetbadge.l7,.vetbadge.l8,.vetbadge.l9{background:#c0392b;color:#fff3d6}
 .genrow{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;font-size:12.5px;margin-top:3px}.gav{display:inline-block;flex:none;width:34px;height:34px;border-radius:50%;background-size:300% 300%;border:1px solid var(--gold-dim)}.gav.big{width:76px;height:76px;border-radius:6px}.portrait .gfull{position:absolute;inset:2px;overflow:hidden;border-radius:5px}.gfull .gav{position:absolute;height:100%;width:auto;aspect-ratio:1;left:50%;transform:translateX(-50%);border:0;border-radius:0}.portrait .gfull~.plabel{position:absolute;left:0;right:0;bottom:6px;max-width:none;font-size:18px;text-shadow:0 0 5px #000,0 1px 3px #000}@media (min-width:700px){#sel .genrow .gav{display:none}}
 body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text}body:has(#sel[hidden]) #selMin{display:none!important}
+#btl:not([hidden]){display:grid;grid-template-columns: minmax(215px,24%) minmax(0,1fr) minmax(270px,30%);align-items:center;gap:4px 16px;background:radial-gradient(ellipse at 22% 0,#49332377,transparent 70%),linear-gradient(110deg,#281c14,#19120e);border:1px solid #937345;box-shadow:0 4px 14px #0007;padding:6px 16px;color:#f6ebd5}
+#btl[hidden],#btl:before,#btl:after{display:none}
+#btl .bandos{display:grid;gap:5px;min-width:0}
+#btl .bando{display:flex;gap:8px;align-items:center;font:600 16px Georgia,serif}
+#btl .bando img,#btl .bando .shield{width:23px;height:26px;object-fit:contain;flex:none}
+#btl .bando span:last-of-type{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#btl .bando b{margin-left:auto;font:700 20px Georgia,serif}
+#btl .bfz{display:block;height:7px;border:0}
+#btl .medida{font-size:12px;color:#d9c7aa;text-align:center}
+#btl .btps{padding:3px;gap:7px;align-self:stretch;align-items:center}
+#btl .btps button{min-width:104px;min-height:90px;border:1px solid #796044;background:linear-gradient(#483429,#2e2219);white-space:normal;box-shadow:none}
+#btl .btps button.on{border-color:#ffd679;background:linear-gradient(#705328,#483316);color:#ffe399}
+#btl .btps .ic{width:22px;height:22px;vertical-align:middle}
+#btl .btps strong{display:block;margin:4px 0;font-size:14px}
+#btl .btps span{font-size:18px;vertical-align:middle}
+#btl .bval{height:3px;margin:6px}
+#btl .fase{min-width:0;display:grid;gap:4px}
+#btl .btop{justify-content:space-between;font:600 18px Georgia,serif}
+#btl .btop button{background:none;border:0;color:#e4d2b7}
+#btl .indica{font-size:14px;line-height:1.2;color:#ede0cd}
+#btl .bord{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;overflow:visible}
+#btl .bord button{min-width:0;min-height:38px;color:#f7ebd3;border-color:#795f3f;white-space:normal}
+#btl .bord .oro{grid-column:1/-1;color:#271706;background:linear-gradient(#f7d98c,#cf993e);font-size:15px}
+#btl .mando{background:none;border:0;color:#edd8b6;font-size:13px;min-height:30px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+#btl button:focus-visible{outline:2px solid white;outline-offset:1px}
+#btl .guiaMando{grid-column:1/-1;border-top:1px solid #785c3a77;padding-top:3px}
+@media(max-width:850px){
+ #btl:not([hidden]){width:100%;box-sizing:border-box;grid-template-columns:minmax(0,1fr);gap:4px;padding:6px 10px}
+ #btl .bandos{grid-template-columns:1fr 1fr;gap:3px 12px}
+ #btl .bando{min-width:0;font-size:13px;gap:4px}
+ #btl .bando b{font-size:16px}
+ #btl .bando img,#btl .bando .shield{height:20px;width:18px}
+ #btl .bfz{grid-column:1/-1;height:5px}
+ #btl .medida{display:none}
+ #btl .btps button{min-height:56px;min-width:92px}
+ #btl .btps strong{display:inline;font-size:12px;margin-left:4px}
+ #btl .btps span{font-size:14px}
+ #btl .btps .ic{width:16px;height:16px}
+ #btl .bval{margin:4px}
+ #btl .fase{grid-template-columns:1fr auto;gap:3px 6px;align-items:center}
+ #btl .btop{display:contents}
+ #btl .btop button{grid-column:2;grid-row:1;justify-self:end}
+ #btl .indica{grid-column:1;grid-row:1;font-size:12px;padding-left:0;margin-top:23px}
+ #btl .titulo{grid-column:1;grid-row:1;align-self:start;font-size:15px}
+ #btl .bord{grid-column:1/-1;grid-template-columns:repeat(5,1fr)}
+ #btl .fase.prep .bord{grid-column:1}
+ #btl .fase:not(.prep) .titulo{align-self:center;font-size:14px}
+ #btl .fase:not(.prep) .mando{max-width:54%;line-height:1.1}
+ #btl .fase:not(.prep) .titulo{max-width:45%}
+ #btl .mando{grid-row:1;grid-column:1;justify-self:end;margin-right:0;font-size:12px}
+ #btl .fase.prep .mando{grid-column:2;grid-row:2;max-width:115px;min-height:40px}
+ #btl .bord button{font-size:11px;min-height:40px}
+ #btl .guiaMando{font-size:12px}
+}
 .guiaMando{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--parch);line-height:1.15}.guiaMando button{margin-left:auto;min-height:32px;flex:none}#btl{flex:1;min-width:0;max-width:1100px;margin:0 auto;padding:8px 12px;display:flex;flex-direction:column;gap:7px}#btl[hidden]{display:none}body.enbtl #sel,body.enbtl #selMin{display:none!important}
 .btop{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700}.btop b{min-width:26px;text-align:center}.bfz{flex:1;height:12px;border-radius:6px;overflow:hidden;background:var(--cb);border:1px solid #000}.bfz i{display:block;height:100%;background:var(--ca);transition:width .4s}.btop button{flex:none;width:36px;height:36px;border:1px solid var(--gold-dim);border-radius:6px;background:#1d1610;color:var(--gold);font-size:16px;cursor:pointer}
 .btps,.bord{display:flex;gap:6px;overflow-x:auto}.btps button,.bord button{flex:1 1 0;min-width:62px;border:1px solid var(--gold-dim);border-radius:6px;background:linear-gradient(#33271b,#20170f);color:#f4e8cf;font:600 13px Inter,'Alegreya Sans',sans-serif;padding:5px 4px;min-height:48px;cursor:pointer}.btps button.on{border-color:#ffe08a;box-shadow:0 0 0 1px #ffe08a inset;background:#4a3820}.btps .ic{width:17px;height:17px;vertical-align:-3px;margin-right:3px}.btps small{display:block;font-weight:500;font-size:12px;color:#d9c7a0;white-space:nowrap}.btps small.mal{color:#ff9a86}.btps small.bien{color:#b9e39a}.bval{display:block;height:5px;margin:3px 4px;border-radius:3px;background:rgba(0,0,0,.5);overflow:hidden}.bval i{display:block;height:100%}
@@ -2892,6 +2946,12 @@ function applyDamage(list, lost, sea = false) {
     const tr = RACE(a.f) === 'troll', h = healOf(a) * (genSk(a, 'cir') ? 0.85 : 1) * (tr && a.at != null && has(a.f, 'u_trpi') && P(a.at).owner === a.f ? 0.85 : 1);
     for (const k of ks) { const d = Math.min(a.u[k], (D ? D.get(a.id + k) || 0 : a.u[k] * fr) * h); a.u[k] -= d; if (tr && !sea && d > 0 && !isShip(k)) { (a.reg || (a.reg = {}))[k] = (a.reg[k] || 0) + d; a.regT = state.time; } }
     if (spent(a.u)) { rest += count(a.u); for (const k of UT) a.u[k] = 0; a.reg = null; } // el último resto cae con los demás
+    // Misma baja que tacStep, antes del siguiente cuadro para no dejar órdenes fantasma.
+    if (!sea && !NET && a.tac) for (const k in a.tac.b) if (!(a.u[k]>=.5)) {
+      delete a.tac.b[k]; delete a.tac.q[k]; if(a.tac.m)delete a.tac.m[k];
+      window.MUNDO?.quitarGrupo?.(a.id,k);
+      if (a.id===selArmy) BTL.dt=1;
+    }
   }
   return tot * fr + rest; // bajas causadas
 }
@@ -10937,7 +10997,7 @@ function updateDisp(dt) {
       if (vis && form && !real) for (let i = 0; i < lost; i++) fx({ k: 'fall', x: d.x + (Math.random() - 0.5) * fs * 2, y: d.y + (Math.random() - 0.2) * fs * 0.8, r: fs, f: a.f, face: Math.random() < 0.5 ? 1 : -1, t2: dominant(a.u), t: 0, life: 2.2 });
     } else if (n > d.n) d.n = n;
     // combate: chispas y flechas
-    if (real && vis && playing && state.speed > 0) { const V = a.tac; for (const t in TAC_TIRO) { const b = V.b[t], e = b && b[4] && t !== 'cle' && state.armies.find(q => q.tac && b[5] && b[5].startsWith(q.id + '') && q.tac.b[b[5].slice((q.id + '').length)]); if (!e || Math.random() > dt * 9) continue; const w = e.tac.b[b[5].slice((e.id + '').length)], z = () => (Math.random() - 0.5) * 9; fx({ k: 'arrow', x: V.o[0] + b[0] + z(), y: V.o[1] + (b[1] + z() * 0.3) * TACY, tx: V.o[0] + w[0] + z(), ty: V.o[1] + (w[1] + z() * 0.3) * TACY, h: 5 + Math.random() * 2, r: 0.16, t: 0, life: 0.8 + Math.random() * 0.3 }); } }
+    if (real && vis && playing && state.speed > 0) { const V = a.tac; for (const t in TAC_TIRO) { const b = V.b[t], e = a.u[t]>=.5 && b && b[4] && t !== 'cle' && state.armies.find(q => q.tac && b[5] && b[5].startsWith(q.id + '') && q.tac.b[b[5].slice((q.id + '').length)]); if (!e || Math.random() > dt * 9) continue; const w = e.tac.b[b[5].slice((e.id + '').length)], z = () => (Math.random() - 0.5) * 9; fx({ k: 'arrow', x: V.o[0] + b[0] + z(), y: V.o[1] + (b[1] + z() * 0.3) * TACY, tx: V.o[0] + w[0] + z(), ty: V.o[1] + (w[1] + z() * 0.3) * TACY, h: 5 + Math.random() * 2, r: 0.16, t: 0, life: 0.8 + Math.random() * 0.3 }); } }
     else if (vis && a.at !== null && playing && state.speed > 0) {
       const foe = enemyNear(a);
       if (foe && Math.random() < dt * (form ? 10 : 4)) {
@@ -13302,7 +13362,7 @@ function showStart() {
     <nav class="mmsys">${MM_SYS.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mini" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}<span class="mmadm" hidden><button class="mmbtn mini" id="admBtn" title="${_t('Herramientas de administración')}"><svg><use href="#i-lock"/></svg><b>Admin</b></button><span class="mmadmlist" hidden>${items.filter(it => MM_ADMIN.includes(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</span></span>${langPicker('mmlang')}</nav>
     <p class="mmesc">${_t('¿Se ve muy chico? Tu navegador está en modo «Sitio de escritorio». Desactívalo en su menú para jugar más cómodo.')}</p>
     <p class="mmfoot">${_t('Flechas para moverte · Enter para elegir')}</p></div>
-  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? (' · PREPROD B9'+(window.M57?' + M57':'')+(zonaB8?' + B8':'')) : ''}</small>`;
+  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? (' · PREPROD B10'+(window.M57?' + M57':'')+(zonaB8?' + B8':'')) : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
   // ciudad viva de fondo (Emiliano 2026-12-28): un pueblo distinto en cada visita. Si no se puede cargar, vuelve el fondo del caballero
   const vivo = ov.querySelector('#mmVivo'); if (vivo) window.CIUDAD_VIVA.poner(vivo, { alFallar: () => { window.CIUDAD_VIVA = null; if (vivo.isConnected && document.getElementById('mainMenu')) showStart(); } });
@@ -14196,24 +14256,33 @@ function btlTick() {
   const a = me && state.armies.find(x => x.id === selArmy && x.f === me), T = a && !selGroup.length && a.id !== BTL.no && tacOf(a), ve = !!(T && Object.keys(T.b).length && btlLado(a).length);
   if (BTL.no) { const q = state && state.armies.find(x => x.id === BTL.no); if (!q || !tacOf(q)) BTL.no = 0; }
   if (ve !== document.body.classList.contains('enbtl')) { document.body.classList.toggle('enbtl', ve); el.hidden = !ve; BTL.key = ''; if (!ve) { if (window.MUNDO && MUNDO.elige) MUNDO.elige(0, null); } setTimeout(calcPads, 0); } if (!ve) return;
-  const ks = LANDU.filter(k => T.b[k] && a.u[k] >= 0.5), eg = window.MUNDO && MUNDO.elegida && MUNDO.elegida(), t = eg && eg.id === a.id && ks.includes(eg.t) ? eg.t : null, key = [a.id, ks, a.gl,T.prepara].join();
+  const ks = LANDU.filter(k => T.b[k] && a.u[k] >= 0.5), eg = window.MUNDO && MUNDO.elegida && MUNDO.elegida(), t = eg && eg.id === a.id && ks.includes(eg.t) ? eg.t : null, key = [a.id, ks, a.gl,T.prepara,T.au,btlLado(a)[0].f,window.LANG].join();
   if (key !== BTL.key) { BTL.key = key; const E = btlLado(a)[0];
     el.style.setProperty('--ca', rgb(me)); el.style.setProperty('--cb', rgb(E.f));
-    el.innerHTML = `<div class="btop"><b data-n="a"></b><span class="bfz"><i></i></span><b data-n="b"></b>${a.gl ? `<button data-b="conf" class="ancho"></button>` : ''}<button data-b="x" aria-label="${_t('Volver al panel del ejército')}">✕</button></div><div class="btps">${ks.map(k => `<button data-t="${k}">${ico(k)}<span></span><em class="bval"><i></i></em><small></small></button>`).join('')}</div><div class="bord"><button data-b="car" title="${_t('Corre y golpea fuerte en el choque. La caballería rinde más; contra lanceros que aguantan, menos.')}">${_t('Cargar')}</button><button data-b="agu" title="${_t('No se mueve y recibe menos golpes de frente. Los lanceros frenan la carga.')}">${_t('Aguantar')}</button><button data-b="atr" title="${_t('Se aparta del enemigo. Sirve para volver a cargar.')}">${_t('Atrás')}</button>${a.gl ? `<button data-b="are" class="oro" title="${_t('Una vez por batalla: los que huyen vuelven y todos pegan 25 % más durante una hora.')}">${_t('Arenga')}</button>` : ''}<button data-b="ret">${_t('Retirada')}</button></div>`; setTimeout(calcPads, 0); }
+    const txt=(es,en,pt)=>window.LANG==='en'?en:window.LANG==='pt'?pt:es;
+    const casa=(f,l)=>{
+      const img=typeof MENUIMG!=='undefined' && MENUIMG['sh-'+f];
+      const nombre=f==='neutral'?txt('Neutrales','Neutrals','Neutros'):fname(f);
+      return `<div class="bando">${img?`<img alt="" src="${img}">`:`<i class="shield" style="background:${rgb(f)}"></i>`}<span title="${esc(nombre)}">${esc(nombre)}</span><b data-n="${l}"></b></div>`;
+    };
+    const proporcion=txt('Proporción de tropas','Troop ratio','Proporção de tropas');
+    const preparar=txt('Despliegue','Deployment','Posicionamento');
+    const ordenes=`<button data-b="car" title="${_t('Corre y golpea fuerte en el choque. La caballería rinde más; contra lanceros que aguantan, menos.')}">${_t('Cargar')}</button><button data-b="agu" title="${_t('No se mueve y recibe menos golpes de frente. Los lanceros frenan la carga.')}">${_t('Aguantar')}</button><button data-b="atr" title="${_t('Se aparta del enemigo. Sirve para volver a cargar.')}">${_t('Atrás')}</button>${a.gl ? `<button data-b="are"  title="${_t('Una vez por batalla: los que huyen vuelven y todos pegan 25 % más durante una hora.')}">${_t('Arenga')}</button>` : ''}<button data-b="ret">${_t('Retirada')}</button>`;
+    el.innerHTML=`<div class="bandos">${casa(me,'a')}${casa(E.f,'b')}
+        <span class="bfz" role="img" title="${proporcion}" aria-label="${proporcion}"><i></i></span><span class="medida">${proporcion}</span></div>
+      <div class="btps">${ks.map(k=>`<button data-t="${k}">${ico(k)}<span></span><strong>${esc(U[k].n)}</strong><em class="bval"><i></i></em><small></small></button>`).join('')}</div>
+      <div class="fase ${T.prepara?'prep':''}">
+        <div class="btop"><span class="titulo">${T.prepara?preparar:T.au===1?txt('Al mando del general','General in command','Sob comando do general'):txt('Combate','Combat','Combate')}</span><button data-b="x" aria-label="${_t('Volver al panel del ejército')}">✕</button></div>
+        ${T.prepara?`<div class="indica">${txt('Seleccioná un pelotón y marcá su destino en el terreno','Select a squad and mark its destination on the ground','Selecione um pelotão e marque o destino no terreno')}</div>`:''}
+        <div class="bord">${T.prepara?`<button class="oro" data-b="comenzar">${txt('Comenzar batalla','Start battle','Começar batalha')}</button>`:T.au===1?'':ordenes}</div>
+        ${a.gl?'<button data-b="conf" class="mando"></button>':''}
+      </div>`; setTimeout(calcPads,0);
+  }
   const na = btlLado(a, true).reduce((q, b) => q + landN(b.u), 0), nb = btlLado(a).reduce((q, b) => q + landN(b.u), 0), pon = (e, v) => { if (e.textContent !== v) e.textContent = v; };
   pon(el.querySelector('[data-n=a]'), '' + Math.ceil(na)); pon(el.querySelector('[data-n=b]'), '' + Math.ceil(nb)); el.querySelector('.bfz i').style.width = (100 * na / (na + nb || 1)).toFixed(0) + '%';
-  for (const k of ks) { const e = el.querySelector(`[data-t=${k}]`), b = T.b[k], v = tacVal(b), q = T.q[k], m = T.m && T.m[k], [tx, c] = tacHuye(b) ? [_t('¡Huyen!'), 'mal'] : b[7] > 0.35 ? [_t('¡Carga!'), 'bien'] : b[3] === 2 ? [_t('Por detrás'), 'mal'] : b[3] ? [_t('De costado'), 'mal'] : m === 'agu' ? [_t('Aguantan'), ''] : b[4] ? [_t('Pelean'), ''] : m === 'car' ? [_t('Cargando'), ''] : q ? [_t('En marcha'), ''] : T.prepara ? [_t('Aguardan'), ''] : [_t('Avanzan'), '']; e.classList.toggle('on', t === k); e.title = U[k].n; pon(e.querySelector('span'), '' + Math.ceil(a.u[k])); const s = e.querySelector('small'); pon(s, tx); s.className = c; const i = e.querySelector('i'); i.style.width = Math.round(v * 100) + '%'; i.style.background = v > 0.6 ? '#8fc36a' : v > 0.35 ? '#e8c06a' : '#e0715a'; }
-  if(T.prepara){
-    const boton=el.querySelector('[data-b=car]');
-    if(boton){
-      boton.dataset.b='comenzar';boton.classList.add('oro');boton.style.flexGrow=3;
-      boton.textContent=({en:'Prepare troops · Start',pt:'Prepare suas tropas · Começar'})[window.LANG]||'Prepará tus tropas · Comenzar';
-      boton.title=boton.textContent;
-      el.querySelector('[data-b=atr]').disabled=true;
-    }
-  }
+  for (const k of ks) { const e = el.querySelector(`[data-t=${k}]`), b = T.b[k], v = tacVal(b), q = T.q[k], m = T.m && T.m[k], [tx, c] = tacHuye(b) ? [_t('¡Huyen!'), 'mal'] : b[7] > 0.35 ? [_t('¡Carga!'), 'bien'] : b[3] === 2 ? [_t('Por detrás'), 'mal'] : b[3] ? [_t('De costado'), 'mal'] : m === 'agu' ? [_t('Aguantan'), ''] : b[4] ? [_t('Pelean'), ''] : m === 'car' ? [_t('Cargando'), ''] : q ? [_t('En marcha'), ''] : T.prepara ? [({en:'Waiting',pt:'Aguardando'})[window.LANG]||'Aguardan', ''] : [_t('Avanzan'), '']; e.classList.toggle('on', t === k); e.setAttribute('aria-pressed',String(t===k)); e.title = U[k].n; pon(e.querySelector('span'), '' + Math.ceil(a.u[k])); const s = e.querySelector('small'); pon(s, tx); s.className = c; const i = e.querySelector('i'); i.style.width = Math.round(v * 100) + '%'; i.style.background = v > 0.6 ? '#8fc36a' : v > 0.35 ? '#e8c06a' : '#e0715a'; }
   consejoMando(a,T,t);
-  const g = el.querySelector('[data-b=are]'); if (g) g.disabled = !!T.w; const cf = el.querySelector('[data-b=conf]'); if (cf) { cf.disabled = false; pon(cf, T.au === 1 ? _t('Dirigir yo') : _t('Confiar')); }
+  const g = el.querySelector('[data-b=are]'); if (g) g.disabled = !!T.w; const cf = el.querySelector('[data-b=conf]'); if (cf) { cf.disabled = false; pon(cf, T.au === 1 ? _t('Dirigir yo') : ({en:'Trust the general',pt:'Confiar no general'}[window.LANG]||'Confiar en el general')); }
 }
 // al empezar cada batalla: dirigir o confiar en el general. En solitario el juego espera; en línea sigue
 function btlPregunta(a) {
@@ -14254,7 +14323,7 @@ function btlAvisa(a) { // empezó una pelea del jugador: puede ir a dirigirla o 
 }
 BTL.el.addEventListener('click', ev => {
   const e = ev.target.closest('button'), a = state.armies.find(x => x.id === selArmy); if (!e || !a) return; const eg = window.MUNDO && MUNDO.elegida && MUNDO.elegida(), t = eg && eg.id === a.id ? eg.t : undefined; SND.play('click');
-  if (e.dataset.t) { MUNDO.elige(a.id, t === e.dataset.t ? null : e.dataset.t); btlTick(); return; }
+  if (e.dataset.t) { if(!(a.u[e.dataset.t]>=.5))return; MUNDO.elige(a.id, t === e.dataset.t ? null : e.dataset.t); btlTick(); return; }
   const m = e.dataset.b;
   if(m==='comenzar' && tacOf(a)?.prepara){delete a.tac.prepara;btlTick();needFrame=true;return;}
   if (m==='omitir') { guardarMando({fin:true}); e.parentElement.remove(); calcPads(); return; } if (m === 'x') { BTL.no = a.id; zoomAt(viewW / 2, viewH / 2, 3.2 / cam.z); btlTick(); renderPanel(); return; }
@@ -14989,7 +15058,7 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
-<script src="mundo.js?v44-b6" async></script>
+<script src="mundo.js?v45-b10" async></script>
 <script src="ejercitos.js?v16" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>

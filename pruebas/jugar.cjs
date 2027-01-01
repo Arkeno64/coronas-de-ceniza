@@ -506,6 +506,7 @@ async function jugar(nav, nombre, url) {
           return;
         }
         await tocar('#btlq [data-q="yo"]');
+        if(process.env.B10)await p.locator('#btl').screenshot({path:path.join(CAPTURAS,nombre+'-'+process.env.B10+'.png')});
         exigir(await p.evaluate(()=>state.speed===1 && !!document.querySelector('.guiaMando')), 'no se abrió la guía a velocidad normal');
         await p.evaluate(()=>{
           const {a,b}=duelo, tick=()=>{state.time+=STEP;stepCombat(STEP)}, foto=()=>JSON.stringify([a.tac.b,b.tac.b,a.u,b.u]);
@@ -525,6 +526,16 @@ async function jugar(nav, nombre, url) {
         await tocar('#btl [data-t="lan"]');
         await tocar('#btl [data-b="agu"]');
         exigir(await p.evaluate(()=>document.querySelector('.guiaMando').innerText.includes('%')), 'no se muestra la moral');
+        if(process.env.B10){
+          await p.locator('#btl').screenshot({path:path.join(CAPTURAS,nombre+'-combate.png')});
+          await tocar('#btl [data-t="arq"]');
+          await p.evaluate(()=>{
+            const {a}=duelo,T=a.tac;
+            T.m.arq='agu';T.q.arq=[[2,3]];a.u.arq=.49;
+            applyDamage([a],.01);btlTick();
+            if(T.b.arq||T.m.arq||T.q.arq||MUNDO.elegida()||document.querySelector('#btl [data-t=arq]')||!T.b.lan)throw Error('grupo agotado activo');
+          });
+        }
         await tocar('#btl [data-b="omitir"]');
         const fin=await p.evaluate(()=>{
           const {a,b}=duelo;const orden=a.tac.m.lan;
@@ -694,6 +705,11 @@ async function jugar(nav, nombre, url) {
         if(process.env.MURO||process.env.VICTORIA) await p.evaluate(()=>{ Math.random=mulberry32(20261222); });
         await tocar('#playBtn');
         await p.waitForFunction(()=>playing && state.tut && !document.querySelector('#genload') && document.querySelector('#overlay').hidden,null,{timeout:70000});
+        if(process.env.B10){
+          await pasos['interceptar a ×12, dirigir y retirarse']();
+          await pasos['interceptar a ×12, dirigir y retirarse'](true);
+          if(errores.length)throw Error(errores.join(' '));break;
+        }
         if(process.env.B7){
           await pasos['interceptar a ×12, dirigir y retirarse']();
           await pasos['interceptar a ×12, dirigir y retirarse'](true);
