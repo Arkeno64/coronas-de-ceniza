@@ -10058,7 +10058,7 @@ function renderOver(k, s, lw, lod, isc, pol) {
   }
   // ejércitos: fichas de lejos, tropas con estandarte de cerca
   const R = 11 * Math.pow(k, 0.3) / k, now = performance.now() / 1000, form = k >= 1.6, FLOTA = EJER_ON && window.EJER && EJER.flota;
-  drawEstelas(k); drawFx(k, 0);
+  pintarPasos(k,now,ARM); drawEstelas(k); drawFx(k, 0);
   const sorted = ARM.slice().sort((a, b) => dpos(a)[1] - dpos(b)[1]);
   for (const a of sorted) {
     const [x, y] = dpos(a); if (x < vx0 || x > vx1 || y < vy0 || y > vy1) continue;
@@ -10426,6 +10426,73 @@ function estelaPaint(c, st, pts, end, R, now, alpha) {
       c.beginPath(); c.arc(x + Math.sin(now * 0.9 + i) * r * 0.6, y, r, 0, 7); c.fillStyle = `rgba(${cs[i & 1]},${o * (0.75 + 0.25 * Math.sin(now * 2 + i * 2.1))})`; c.fill();
     }
   }
+}
+// B9: una muestra por columna, en coordenadas del camino. Nunca en el guardado.
+const rastros = [];
+let nubePaso;
+function polvoPaso(){
+  if(nubePaso)return nubePaso;
+  const cv=document.createElement('canvas');cv.width=cv.height=48;
+  const c=cv.getContext('2d'),g=c.createRadialGradient(24,24,0,24,24,24);
+  g.addColorStop(0,'#e3c895');g.addColorStop(.48,'rgba(214,181,129,.52)');g.addColorStop(1,'rgba(214,181,129,0)');
+  c.fillStyle=g;c.fillRect(0,0,48,48);
+  return nubePaso=cv;
+}
+let cursorRastro = 0;
+function marcarPaso(a,d,x,y,now) {
+  const dx=wdx(x-d.pasoX), dy=y-d.pasoY, l=Math.hypot(dx,dy);
+  if (l < (LIGHT || viewW<700 ? 2.3 : 1.35)) return;
+  const u=d.pasoX, v=d.pasoY, anterior=d.pasoDesde;
+  d.pasoX=x; d.pasoY=y; d.pasoDesde=a.from;
+  if (!(l<=8) || anterior!==a.from || !seeArmy(a)) return;
+  const id=placeAt(u,v);
+  if (id<0 || !canSee(id)) return;
+  const agua=onWater(u,v) || wetAt(u,v);
+  const nieve=!agua && (snowLv(P(id))>0 || (SNF && snowAt(SNF,u*RS,v*RS)>.15));
+  const limite=LIGHT ? 24 : viewW<700 ? 48 : 96;
+  cursorRastro=(cursorRastro+1)%limite;
+  const q=rastros[cursorRastro] || (rastros[cursorRastro]={});
+  q.a=a; q.id=id; q.x=u; q.y=v; q.t=now; q.ang=Math.atan2(dy,dx);
+  q.agua=agua; q.nieve=nieve; q.polvo=!agua && !nieve && !d.tr && !LIGHT;
+  q.lado= d.ladoPaso = -(d.ladoPaso || 1);
+}
+function pintarPasos(k,now,arm) {
+  if(k<1.6 || !rastros.length) return;
+  const c=ctx;
+  c.save();
+  for(const q of rastros){
+    if(!q)continue;
+    const t=now-q.t;
+    if(t>=2.4){q.a=null;continue;}
+    if(!q.a || !canSee(q.id) || !arm.includes(q.a)) continue;
+    const x=q.x-cam.x;
+    if(x< -8 || x>viewW/k+8 || q.y<cam.y-8 || q.y>cam.y+viewH/k+8) continue;
+    c.save(); c.translate(cam.x+x,q.y); c.rotate(q.ang);
+    if(q.agua){
+      if(t<1.6){
+        const w=.65+t*2.8;
+        c.globalAlpha=.49*(1-t/1.6); c.strokeStyle='#dbf6ed'; c.lineWidth=.32;
+        c.beginPath();
+        for(const s of [-1,1]){
+          c.moveTo(.5,s*w); c.quadraticCurveTo(-.4,s*(w+.48),-1.4,s*(w+.56));
+        }
+        c.stroke();
+      }
+    }else{
+      c.globalAlpha=(q.nieve ? .55 : .39)*(1-t/2.4);
+      c.fillStyle=q.nieve?'#425b73':'#493321';
+      c.beginPath();
+      for(const fila of [-1,1]) c.ellipse(0,fila*1.15+q.lado*.28,.46,.23,q.lado*.18,0,7);
+      c.fill();
+      if(q.polvo && t<1){
+        const r=2.3+t*2.6;
+        c.globalAlpha=.28*(1-t);
+        c.drawImage(polvoPaso(),-t-r,q.lado*.58-r*.75,2*r,1.5*r);
+      }
+    }
+    c.restore();
+  }
+  c.restore();
 }
 function drawEstelas(k) {
   const now = performance.now() / 1000;
@@ -10859,13 +10926,10 @@ function updateDisp(dt) {
     d.moving = moving || (!fijo && dist > 0.05);
     if (d.moving) d.walk += Math.max(scr * 0.55, moving && state.speed > 0 && playing ? dt * 7 : 0);
     if (d.tr || estelaOf(a.f)) estelaMark(a, d, moving, dt, px, py);
-    // polvo detrás de la marcha
     const vis = d.x > vx0 && d.x < vx1 && d.y > vy0 && d.y < vy1;
-    if (moving && vis && playing && state.speed > 0) {
-      const wet = onWater(d.x, d.y); // en el agua, estela de espuma en vez de polvo
-      const est = !wet && d.tr; d.dust += est ? 0 : dt * (form ? 9 : 5);
-      while (d.dust > 1) { d.dust--; const r = (form ? fs * 0.22 : 3.2 / Math.sqrt(cam.z)); fx({ k: 'dust', sea: wet, x: d.x - d.hx * r * 2.5 + (Math.random() - 0.5) * r * 2, y: d.y + r * 1.4 + (Math.random() - 0.5) * r, vx: -d.hx * r * 1.5 + (Math.random() - 0.5) * r, vy: -r * 0.6, r, t: 0, life: 0.9 + Math.random() * 0.6 }); }
-    }
+    if (moving && vis && form && playing && state.speed>0 && !a.meet && a.frente==null && !tacOf(a))
+      marcarPaso(a,d,px,py,now);
+    else d.pasoX=undefined;
     const real = tacOf(a) && window.MUNDO && MUNDO.tropa && MUNDO.tropa(a); // de cerca pelean los soldados de verdad (mundo.js): sin caídos ni chispas pintadas
     // bajas: destello y un caído que se desvanece
     if (n < d.n - 0.999) {
@@ -13238,7 +13302,7 @@ function showStart() {
     <nav class="mmsys">${MM_SYS.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mini" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}<span class="mmadm" hidden><button class="mmbtn mini" id="admBtn" title="${_t('Herramientas de administración')}"><svg><use href="#i-lock"/></svg><b>Admin</b></button><span class="mmadmlist" hidden>${items.filter(it => MM_ADMIN.includes(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</span></span>${langPicker('mmlang')}</nav>
     <p class="mmesc">${_t('¿Se ve muy chico? Tu navegador está en modo «Sitio de escritorio». Desactívalo en su menú para jugar más cómodo.')}</p>
     <p class="mmfoot">${_t('Flechas para moverte · Enter para elegir')}</p></div>
-  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? (window.M57?' · PREPROD B7 + M57':' · PREPROD B7') : ''}</small>`;
+  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? (' · PREPROD B9'+(window.M57?' + M57':'')+(zonaB8?' + B8':'')) : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
   // ciudad viva de fondo (Emiliano 2026-12-28): un pueblo distinto en cada visita. Si no se puede cargar, vuelve el fondo del caballero
   const vivo = ov.querySelector('#mmVivo'); if (vivo) window.CIUDAD_VIVA.poner(vivo, { alFallar: () => { window.CIUDAD_VIVA = null; if (vivo.isConnected && document.getElementById('mainMenu')) showStart(); } });
