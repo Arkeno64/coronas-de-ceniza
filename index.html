@@ -2178,7 +2178,7 @@ function capPreview(f, o) {
 }
 function clockStr(t) { const d = Math.floor(t / 24) + 1, h = Math.floor(t % 24); return `${_t("Día ")}${d}, ${String(h).padStart(2, '0')}:00`; }
 // to: facción (aviso privado), lista de facciones (solo para ellas lleva color) o mapa {facción: clase}
-function addLog(text, cls = '', to) { state.logN = (state.logN || 0) + 1; const e = { t: state.time, text, cls, n: state.logN }; if (to !== undefined && to !== null) e.to = to; state.log.push(e); if (state.log.length > 300) state.log.splice(0, state.log.length - 300); }
+function addLog(text, cls = '', to, lugar13) { state.logN = (state.logN || 0) + 1; const e = { t: state.time, text, cls, n: state.logN }; if (to !== undefined && to !== null) e.to = to; if(activo13() && lugar13!=null)e.visto13=zona13(lugar13)==='visible'?state.player:false; state.log.push(e); if (state.log.length > 300) state.log.splice(0, state.log.length - 300); }
 
 // ---------- Economía ----------
 function provProd(p) {
@@ -2499,8 +2499,8 @@ function conqDo(p, f, mode, hun = !!(p.conq && p.conq.h != null)) { // por hambr
   if (mode === 'raze') { p.city = false; delete p.fo; p.roadAt = 0; delete p.unr; } else unrAdd(p, UNR.sack);
   ROADV++; state.dirty = true;
   const tot = RES.reduce((a, r) => a + loot[r], 0);
-  if (hun) addLog(`${F[f].name}${_t(" destruye ")}${p.name}${_t(": no quedaba nadie dentro.")}`, '', { [f]: 'me' });
-  else addLog(mode === 'raze' ? `${F[f].name}${_t(" arrasa ")}${p.name}${_t(": ya no es ciudad (+")}${tot}${_t(" recursos).")}` : `${F[f].name}${_t(" saquea ")}${p.name}${_t(": no quedan edificios (+")}${tot}${_t(" recursos).")}`, '', { [f]: 'good' });
+  if (hun) addLog(`${F[f].name}${_t(" destruye ")}${p.name}${_t(": no quedaba nadie dentro.")}`, '', { [f]: 'me' }, p.id);
+  else addLog(mode === 'raze' ? `${F[f].name}${_t(" arrasa ")}${p.name}${_t(": ya no es ciudad (+")}${tot}${_t(" recursos).")}` : `${F[f].name}${_t(" saquea ")}${p.name}${_t(": no quedan edificios (+")}${tot}${_t(" recursos).")}`, '', { [f]: 'good' }, p.id);
   return true;
 }
 // la IA elige al momento: Umbral arrasa casi siempre; el resto captura salvo que la ciudad tenga poco que reparar o esté en peligro
@@ -2941,12 +2941,12 @@ function stepRing(p, l, dt) {
   const by = {}; if (isCity(p) && !p.breach && !(umbAsleep() && l.every(a => a.f === 'umbral'))) for (const a of l) if (a.f !== 'neutral') by[a.f] = (by[a.f] || 0) + count(a.u);
   const f = Object.keys(by).sort((x, y) => by[y] - by[x])[0];
   if (!f || by[f] < garLim(p) - 0.01) { if (p.hg) p.hg = null; return; }
-  if (!p.hg || p.hg.f !== f) { p.hg = { f, t0: state.time, st: 0 }; addLog(`${fname(f)}${_t(" asedia ")}${p.name}${_t(": nadie entra ni sale.")}`, '', { [f]: 'me', [p.owner]: 'bad' }); }
+  if (!p.hg || p.hg.f !== f) { p.hg = { f, t0: state.time, st: 0 }; addLog(`${fname(f)}${_t(" asedia ")}${p.name}${_t(": nadie entra ni sale.")}`, '', { [f]: 'me', [p.owner]: 'bad' }, p.id); }
   if (f !== 'umbral') { const r = state.factions[f].res; r.grano = Math.max(0, r.grano - SIEGE_FOOD * by[f] * dt); }
   if ((campDoor() || campShort() && state.camp.tale) && p.owner === state.player) return; // en las campañas cortas la columna rompe la muralla; tu ciudad no muere de hambre
   const had = foodOf(p); p.food = Math.max(0, had - dt);
   if (p.food > 0) return;
-  if (!p.hg.st) addLog(`${_t("Se acabaron los víveres en ")}${p.name}${_t(": la ciudad empieza a morir de hambre.")}`, '', { [f]: 'me', [p.owner]: 'bad' });
+  if (!p.hg.st) addLog(`${_t("Se acabaron los víveres en ")}${p.name}${_t(": la ciudad empieza a morir de hambre.")}`, '', { [f]: 'me', [p.owner]: 'bad' }, p.id);
   p.hg.st += dt; const k = 1 - ASE.hunger / asT() * dt;
   if (p.gar == null) p.gar = garMax(p); p.gar *= k;
   for (const a of state.armies) if (a.at === p.id && a.f !== f) { const n0 = count(a.u); for (const t of UT) a.u[t] *= k; tally(a.f, 'dead', n0 - count(a.u)); a.mor = Math.max(0.3, (a.mor ?? 1) - 0.02 * dt); }
@@ -3756,7 +3756,7 @@ function stepCombat(dt) {
       const sitio=A[0].frente!=null && tacOf(A[0]) ? A[0].tac.o : [p.x,p.y];
       battleTick('p' + pid, p, fa, fb, (kA || 0) + (kB || 0), count(uA) + count(uB), sitio[0], sitio[1], false, A.concat(B));
       if (!p.battle || state.time - p.battle > 6) {
-        addLog(`${sea ? _t('Batalla naval') : _t('Batalla')}${_t(" en ")}${p.name}: ${fname(fa)}${_t(" contra ")}${fname(fb)}.`, 'me', [fa, fb]);
+        addLog(`${sea ? _t('Batalla naval') : _t('Batalla')}${_t(" en ")}${p.name}: ${fname(fa)}${_t(" contra ")}${fname(fb)}.`, 'me', [fa, fb], p.id);
       }
       p.battle = state.time;
     }
@@ -3781,7 +3781,7 @@ function stepCombat(dt) {
       if (zona && M) for (const a of A) if (a.at===null && tacOf(a)) a.tac.zonaB8=pid;
       p.gar = Math.max(0, garOf(p) - kG); giveXp(A, kG); tally(att, 'dead', kA); tally(att, 'kill', kG); tally(p.owner, 'kill', kA); if (state.obj) objKill(att, p.owner, kG); p.siege = null;
       battleTick('p' + pid, p, att, p.owner, kA + kG, count(uA) + garOf(p), p.x, p.y, false, A);
-      if (!p.battle || state.time - p.battle > 6) addLog(`${_t("La milicia de ")}${p.name}${_t(" resiste a ")}${fname(att)}.`, 'me', [att, p.owner]);
+      if (!p.battle || state.time - p.battle > 6) addLog(`${_t("La milicia de ")}${p.name}${_t(" resiste a ")}${fname(att)}.`, 'me', [att, p.owner], p.id);
       p.battle = state.time; continue;
     }
     if ((!p.siege || p.siege.f !== att) && p.capital && isHuman(p.owner)) { const X = state.fx2 || (state.fx2 = {}); X[p.owner] = (X[p.owner] || 0) + 1; } // hazaña de los gigantes
@@ -3850,7 +3850,7 @@ function capture(p, f, hun = false) { // hun: cayó por hambre, vacía y sin pel
     for (const k of RES) { loot[k] = Math.round(R[k] * 0.12); R[k] -= loot[k]; }
     if (p.b.prod > 0 && Math.random() < 0.5) p.b.prod--; p.pop = Math.max(1, (p.pop ?? popInit(p)) * 0.9);
     state.raids = (state.raids || 0) + 1; state.dirty = true;
-    addLog(`${_t("Los saqueadores arrasan ")}${p.name}${_t(" y se llevan ")}${loot.oro}${_t(" de oro y ")}${loot.grano}${_t(" de grano.")}`, '', { [old]: 'bad' });
+    addLog(`${_t("Los saqueadores arrasan ")}${p.name}${_t(" y se llevan ")}${loot.oro}${_t(" de oro y ")}${loot.grano}${_t(" de grano.")}`, '', { [old]: 'bad' }, p.id);
     for (const a of state.armies) if (a.f === 'neutral' && a.at === p.id) {
       const h = a.home ?? GEO.adj[p.id].find(i => i < NL && P(i).owner === 'neutral');
       if (h == null || P(h).owner !== 'neutral' || !orderMove(a, h)) a.u = zero();
@@ -3860,10 +3860,10 @@ function capture(p, f, hun = false) { // hun: cayó por hambre, vacía y sin pel
   if (isCity(p) && !origen(p) && p.owner !== 'neutral') p.fo = p.owner; // la ciudad guarda los rasgos de quien la levantó
   const old = p.owner; p.owner = f; ROADV++; if (old !== f) { marcarConquista11(p); tally(f, 'take', 1); tally(old, 'lost', 1); } if (old !== 'neutral' && old !== f) { const r = rel(f, old); if (r.st === 'guerra') { r.tk = state.time; r.net = (r.net || 0) + (f < old ? 1 : -1); } } p.siege = null; p.queue = []; if (hun) { p.pop = 0; p.wallDmg = 0; p.breach = false; p.slow = state.time + ASE.slowH; p.hunT = 1; } else { p.pop = Math.max(1, (p.pop ?? popInit(p)) * 0.75); if (!isCity(p)) p.b.muro = Math.max(0, p.b.muro - 1); p.wallDmg = wallMax(p); p.breach = p.b.muro > 0; } if (!isCity(p)) p.b.prod = Math.max(0, p.b.prod - 1); state.dirty = true;
   if (isCity(p) && old !== 'neutral') { p.roadAt = state.time + 48; if (isHuman(f)) addLog(`${_t("Construyendo los caminos de ")}${p.name}${_t(": 2 días antes de cualquier otra obra.")}`, '', f); }
-  if (hun) addLog(`${F[f].name}${_t(" asedió ")}${p.name}${_t(" hasta que todos murieron de hambre. La ciudad cayó sin pelea.")}`, 'me', { [f]: 'me', [old]: 'bad' });
-  else addLog(`${F[f].name}${_t(" toma ")}${p.name}${old === 'neutral' ? '' : _t(' de ') + F[old].name}.`, '', { [f]: 'good', [old]: 'bad' });
+  if (hun) addLog(`${F[f].name}${_t(" asedió ")}${p.name}${_t(" hasta que todos murieron de hambre. La ciudad cayó sin pelea.")}`, 'me', { [f]: 'me', [old]: 'bad' }, p.id);
+  else addLog(`${F[f].name}${_t(" toma ")}${p.name}${old === 'neutral' ? '' : _t(' de ') + F[old].name}.`, '', { [f]: 'good', [old]: 'bad' }, p.id);
   sagaEvent('take', f, old, p); delete p.hunT; objTake(f, old);
-  if (p.capital && old !== 'neutral') addLog(`${_t("¡Cae la capital ")}${p.name}${_t("! El estandarte de ")}${F[old].name}${_t(" arde.")}`, 'me', { [f]: 'good', [old]: 'bad' });
+  if (p.capital && old !== 'neutral') addLog(`${_t("¡Cae la capital ")}${p.name}${_t("! El estandarte de ")}${F[old].name}${_t(" arde.")}`, 'me', { [f]: 'good', [old]: 'bad' }, p.id);
   delete p.conq; unrTake(p, f, old, hun);
   if (isCity(p)) {
     conqDamage(p, hun);
@@ -3930,7 +3930,7 @@ function stepEconomy(dt) {
         if (q.rep) { p.b[q.k] = Math.max(p.b[q.k] || 0, q.rep); if (p.dmg) { delete p.dmg[q.k]; if (!Object.keys(p.dmg).length) delete p.dmg; } }
         else if (q.k === 'ciudad') { p.city = true; p.fo = p.owner; p.pop = Math.max(p.pop, CITY_POP); p.b.muro = Math.max(1, p.b.muro); } else if (BLD[q.k].max === 1) p.b[q.k] = 1; else p.b[q.k] = (p.b[q.k] || 0) + 1;
         if (BLD[q.k] && BLD[q.k].capSuper && isHuman(p.owner)) addLog(`¡${BLD[q.k].n}${_t(" terminado en ")}${p.name}!`, 'good', p.owner);
-        else if (BLD[q.k] && BLD[q.k].wonder) { addLog(`¡${F[p.owner].name}${_t(" termina una maravilla en ")}${p.name}: ${BLD[q.k].n}!`, 'me', { [p.owner]: 'good' }); sagaEvent('wonder', p.owner, null, `${BLD[q.k].n}${_t(" en ")}${p.name}`); }
+        else if (BLD[q.k] && BLD[q.k].wonder) { addLog(`¡${F[p.owner].name}${_t(" termina una maravilla en ")}${p.name}: ${BLD[q.k].n}!`, 'me', { [p.owner]: 'good' }, p.id); sagaEvent('wonder', p.owner, null, `${BLD[q.k].n}${_t(" en ")}${p.name}`); }
         else if (q.rep && isHuman(p.owner)) addLog(`${_t("Reparado en ")}${p.name}: ${BLD[q.k].n.toLowerCase()}${BLD[q.k].max > 1 ? _t(' nivel ') + p.b[q.k] : ''}.`, 'good', p.owner);
         else if (isHuman(p.owner)) addLog(q.k === 'ciudad' ? `${p.name}${_t(" ya es una ciudad.")}` : `${_t("Obra terminada en ")}${p.name}: ${BLD[q.k].n.toLowerCase()}${BLD[q.k].max > 1 ? _t(' nivel ') + p.b[q.k] : ''}.`, 'good', p.owner);
       }
@@ -3992,7 +3992,7 @@ function umbRaid(p) {
   if (old !== 'neutral' && state.factions[old]) {
     const R = state.factions[old].res; for (const k of RES) R[k] = Math.round(R[k] * 0.92);
     if (p.b.prod > 0 && Math.random() < 0.4) p.b.prod--;
-    addLog(`${_t("Una partida de grauls saquea ")}${p.name}${_t(": quema campos y se lleva provisiones.")}`, 'bad', { [old]: 'bad' });
+    addLog(`${_t("Una partida de grauls saquea ")}${p.name}${_t(": quema campos y se lleva provisiones.")}`, 'bad', { [old]: 'bad' }, p.id);
   }
   for (const a of state.armies) if (a.f === 'umbral' && a.at === p.id) { if (a.raid) a.u = zero(); else umbRoam(a, true); } // la columna suelta de la campaña saquea y se va
 }
@@ -4023,7 +4023,7 @@ function umbWake() {
   });
   for (const a of state.armies) if (a.f === 'umbral') { delete a.prev; delete a.since; }
   U.cap = cap.id; U.was = was; ROADV++; state.dirty = true;
-  addLog(`${_t("¡Umbral despierta! La Fortaleza de Umbral se alza en ")}${was}${_t(" y la ceniza empieza a cubrir la tierra.")}`, 'bad', { umbral: 'good' });
+  addLog(`${_t("¡Umbral despierta! La Fortaleza de Umbral se alza en ")}${was}${_t(" y la ceniza empieza a cubrir la tierra.")}`, 'bad', { umbral: 'good' }, cap.id);
 }
 
 // ---------- Batallas grandes y la saga del reino (Emiliano 2026-12-06) ----------
@@ -4079,8 +4079,9 @@ function closeBattles(all) { // all: al terminar la partida se cierra también l
     if (lose.length && b.f[win].start < 0.8 * Math.max(...lose.map(f => b.f[f].start))) rec.under = 1; // ganó con menos hombres
     try { rec.story = battleStory(b, rec, p); } catch (e) { rec.story = ''; }
     if (!big) { const sm = tallies().sm || (tallies().sm = {}); for (const f of fs) if (H.includes(f)) sm[f] = (sm[f] || []).concat(rec).sort((x, y) => y.dead - x.dead).slice(0, 3); continue; } // combates medianos del jugador: solo para el final de la partida
+    if(activo13() && zona13(p.id)==="visible")rec.visto13=state.player;
     (state.battles || (state.battles = [])).push(rec); if (state.battles.length > 80) { const i = state.battles.findIndex(b => !H.some(h => b.win === h || b.lose.includes(h))); state.battles.splice(Math.max(0, i), 1); } // primero se olvidan las ajenas
-    addLog(`${nm}: ${fname(win)}${_t(" vence a ")}${lose.map(fname).join(_t(' y '))}${_t(". Caen ")}${rec.dead}${_t(" hombres.")}`, 'me', fs);
+    addLog(`${nm}: ${fname(win)}${_t(" vence a ")}${lose.map(fname).join(_t(' y '))}${_t(". Caen ")}${rec.dead}${_t(" hombres.")}`, 'me', fs, p.id);
     if (lose.length) for (const h of humanList()) if (fs.includes(h)) sagaBattle(h, rec); // batalla de un solo bando: sin capítulo (antes tiraba error)
   }
 }
@@ -4518,7 +4519,7 @@ function revolt(p) {
   p.owner = to; marcarConquista11(p); ROADV++; state.dirty = true;
   if (old !== to) { tally(old, 'lost', 1); if (back) tally(of, 'take', 1); }
   const n = Math.max(3, Math.round((p.pop || 0) / 3)); if (!back || armyRoom(of)) newArmy(to, p.id, { lan: n, arq: Math.round(n / 2) });
-  addLog(`${_t("¡Rebelión! ")}${p.name}${_t(" se levanta contra ")}${F[old].name}${back ? `${_t(" y vuelve con ")}${F[of].name}` : _t(' y queda libre')}.`, 'me', { [old]: 'bad', [to]: 'good' });
+  addLog(`${_t("¡Rebelión! ")}${p.name}${_t(" se levanta contra ")}${F[old].name}${back ? `${_t(" y vuelve con ")}${F[of].name}` : _t(' y queda libre')}.`, 'me', { [old]: 'bad', [to]: 'good' }, p.id);
 }
 
 // ---------- Espionaje (Emiliano 2026-12-24) ----------
@@ -5471,7 +5472,7 @@ function stepWalls(dt) {
   }
   for (const p of state.provs) { if (!p.b.muro) { p.wallDmg = 0; p.breach = false; continue; }
     const h = hit.get(p.id);
-    if (h) { p.wallDmg = Math.min(wallMax(p), (p.wallDmg || 0) + h); if (p.wallDmg >= wallMax(p) && !p.breach) { p.breach = true; addLog(`${_t("Las murallas de ")}${p.name}${_t(" han caído")}`, p.owner === state.player ? 'bad' : 'me'); state.dirty = true; } continue; }
+    if (h) { p.wallDmg = Math.min(wallMax(p), (p.wallDmg || 0) + h); if (p.wallDmg >= wallMax(p) && !p.breach) { p.breach = true; addLog(`${_t("Las murallas de ")}${p.name}${_t(" han caído")}`, p.owner === state.player ? 'bad' : 'me', undefined, p.id); state.dirty = true; } continue; }
     if (!p.wallDmg || at.has(p.id)) continue;
     if (p.owner === 'neutral' || armiesAt(p.id).some(a => hostile(p.owner, a.f)) || GEO.adj[p.id].some(n => armiesAt(n).some(a => hostile(p.owner, a.f)))) continue;
     p.wallDmg = Math.max(0, p.wallDmg - wallMax(p) * 0.02 * dt); // reparación lenta en paz
@@ -7048,13 +7049,71 @@ let VIS = null, visKey = '', fogCv = null, fogCtx = null, fogAcc = 9;
 const fogOn = () => !!(state && state.opt && state.opt.fog);
 const hideOn = () => !!(state && state.opt && state.opt.hidden);
 const anyFog = () => fogOn() || hideOn();
+// B13: proyección local. No sustituye los datos autoritativos de simulación.
+const piloto13=new URLSearchParams(location.search).get('niebla')==='B13';
+const activo13=()=>piloto13 && !!state && !NET && !state.camp && anyFog();
+let vista13=null, sesion13=null, jugador13=null;
+const vigente13=()=>sesion13===state && jugador13===state.player;
+function observa13(p){
+  const dato={id:p.id,name:p.name,x:p.x,y:p.y,sea:!!p.sea};
+  if(!p.sea) Object.assign(dato,{owner:p.owner,terrain:p.terrain,city:!!p.city,capital:!!p.capital,
+    muro:p.b.muro||0,breach:!!p.breach,valor:worthStars(p)});
+  return dato;
+}
+function memoriza13(v){
+  const f=state.player;
+  const m=(state.mapa13??={})[f]??={};
+  for(let id=0;id<v.length;id++){
+    if(!v[id] && (fogOn() || !seenOf()[id])){
+      // Los guardados anteriores solo conservan la huella de exploración.
+      if(seenOf()[id] && !m[id])m[id]={id,hora:null};
+      continue;
+    }
+    m[id]={...observa13(P(id)),hora:state.time};
+  }
+  sesion13=state;jugador13=f;vista13=null;
+}
+function zona13(id){
+  if(!state||!Number.isInteger(id)||id<0||id>=NL+SEAZ.length||campOut(id))return 'unknown';
+  if(!anyFog())return 'visible';
+  if(!VIS || (activo13()&&!vigente13()))return 'unknown';
+  if(canSee(id))return 'visible';
+  return activo13() && state.mapa13?.[state.player]?.[id]?'explored':'unknown';
+}
+function dato13(id){
+  const status=zona13(id);
+  if(status==='unknown')return {id,status};
+  if(status==='explored')return {...state.mapa13[state.player][id],status};
+  return {...observa13(P(id)),hora:state.time,status};
+}
+function mapa13(){
+  if(!activo13())return state.provs;
+  if(vigente13() && vista13)return vista13;
+  return vista13=state.provs.map(p=>{
+    if(zona13(p.id)==='visible')return p;
+    const d=dato13(p.id);
+    return {...d,owner:d.owner||'neutral',b:{muro:d.muro||0},queue:[]};
+  });
+}
+function texto13(id){
+  const d=dato13(id);
+  if(d.status==='unknown')return _t('Tierra sin explorar');
+  if(d.hora===null)return textoInicio('Explorada · sin datos','Explored · no report','Explorada · sem dados');
+  return d.name+' · '+textoInicio('Última visión','Last seen','Última visão')+' '+dayS(d.hora)+(d.owner?' · '+fname(d.owner):'');
+}
+if(piloto13)window.Niebla13=Object.freeze({
+  activa:activo13,zona:zona13,provincia:dato13,
+  ejercitos:()=>state.armies.filter(a=>zona13(armyPlace(a))==='visible'&&seeArmy(a))
+    .map(a=>({id:a.id,f:a.f,provincia:armyPlace(a),cantidad:Math.ceil(count(a.u))}))
+});
 const seenOf = () => (state.seen && state.seen[state.player]) || [];
 // ¿veo lo que pasa ahora en esta provincia o zona de mar?
-const canSee = id => { if (campOut(id)) return false; if (!anyFog() || !VIS || id == null || id < 0) return true; if (fogOn()) return VIS[id] > 0; return VIS[id] > 0 || !!seenOf()[id]; };
+const canSee = id => { if (campOut(id)) return false; if(activo13()&&(!VIS||!vigente13()))return false; if (!anyFog() || !VIS || id == null || id < 0) return true; if (fogOn()) return VIS[id] > 0; return VIS[id] > 0 || !!seenOf()[id]; };
 // ¿la conozco (aunque no vea lo que pasa)?
-const known = id => { if (campOut(id)) return false; if (!hideOn() || !VIS || id == null || id < 0) return true; return VIS[id] > 0 || !!seenOf()[id]; };
+const known = id => { if(activo13())return zona13(id)==='visible'||(vigente13()&&state.mapa13?.[state.player]?.[id]?.hora!=null); if (campOut(id)) return false; if (!hideOn() || !VIS || id == null || id < 0) return true; return VIS[id] > 0 || !!seenOf()[id]; };
 const armyPlace = a => a.at !== null ? a.at : ((a.prog || 0) < 0.5 && a.from != null ? a.from : a.to);
 function seeArmy(a) {
+  if(activo13() && (!vigente13()||!VIS))return false;
   if (CAMPW && campOut(armyPlace(a))) return false;
   if (!anyFog() || !VIS) return true;
   if (a.f === state.player) return true;
@@ -7072,15 +7131,28 @@ function nearSet(f) {
 }
 const visArmies = () => anyFog() && VIS ? state.armies.filter(seeArmy) : state.armies;
 function updateFog(force) {
+  if(piloto13 && !activo13()){sesion13=null;vista13=null;}
   if (!anyFog()) { if (VIS) { VIS = null; visKey = ''; } return; }
   const v = visibleSet(state.player); if (hideOn()) markSeen(state.player, v);
   let key = ''; const s = seenOf();
   for (let i = 0; i < v.length; i++) key += v[i] ? '2' : (s[i] ? '1' : '0');
   NEAR = fogOn() && pueblosOn('hada') && RACE(state.player) !== 'hada' ? nearSet(state.player) : null;
-  VIS = v; if (key === visKey && !force && fogCv) return; visKey = key;
+  VIS = v;
+  if(activo13()){
+    if(!vigente13()||key!==visKey){
+      if(!vigente13())force=true;
+      tintDirty=true;
+      if(typeof tipProv==='number' && tipProv>=0){ tip.hidden=true;plainTip(); }
+      const det=document.getElementById('pdet');
+      if(det?.dataset.zona13 && !canSee(+det.dataset.zona13))det.hidden=true;
+    }
+    memoriza13(v);
+  }
+  if (key === visKey && !force && fogCv) return; visKey = key;
   paintFog();
 }
 function paintFog() {
+  const ocultar13=activo13(),mem13=ocultar13 && state.mapa13[state.player];
   const FW = Math.ceil(GW / 3), FH = Math.ceil(GH / 3);
   if (fogCv && fogCv.width !== FW) fogCv = null;
   if (!fogCv) { fogCv = document.createElement('canvas'); fogCv.width = FW; fogCv.height = FH; fogCtx = fogCv.getContext('2d'); }
@@ -7091,7 +7163,7 @@ function paintFog() {
     const j = (y * FW + x) * 4;
     if (id < 0) { d[j + 3] = 0; continue; }
     const vis = VIS[id] > 0, seen = vis || !!s[id];
-    if (hid && !seen) { d[j] = 38; d[j + 1] = 31; d[j + 2] = 24; d[j + 3] = 246; }
+    if ((ocultar13 && !vis && !mem13[id]) || (hid && !seen)) { d[j] = 38; d[j + 1] = 31; d[j + 2] = 24; d[j + 3] = 246; }
     else if (fog && !vis) { d[j] = 52; d[j + 1] = 46; d[j + 2] = 40; d[j + 3] = 120; }
     else d[j + 3] = 0;
   }
@@ -7184,6 +7256,10 @@ window.addEventListener('keydown', e => {
 // ---------- Multijugador: avisos y órdenes ----------
 // cada aviso de la crónica puede ser privado (to: facción), de algunos (lista) o con color por facción (mapa)
 function logCls(l) {
+  if(activo13() && l.visto13!==undefined && l.visto13!==state.player){
+    const para=l.to;
+    if(!(Array.isArray(para)?para.includes(state.player):para && Object.hasOwn(para,state.player)))return null;
+  }
   const me = state.player;
   if (l.to == null) return l.cls;
   if (typeof l.to === 'string') return l.to === me ? l.cls : null;
@@ -7711,7 +7787,8 @@ function realmWallStyle(f) {
 function realmWalls(c, edges, k) {
   const WSC = c.getTransform().a; // escala real a píxeles, para elegir la reducción de las torres
   const ILW = ILU && typeof decoCv === 'function' && decoCv('mw_w3'), WPAT = new Map(), wpat = n => { let q = WPAT.get(n); if (!q) { const cv = decoCv(n); q = { cv, pat: c.createPattern(cv, 'repeat') }; WPAT.set(n, q); } return q; };
-  const own = id => id < NL ? P(id).owner : 'neutral', items = [], tex = k >= 1.6; // de lejos sin textura: repintar el fondo al hacer zoom sale mucho más barato
+  const mapaLocal=mapa13();
+  const own = id => id < NL ? mapaLocal[id].owner : 'neutral', items = [], tex = k >= 1.6; // de lejos sin textura: repintar el fondo al hacer zoom sale mucho más barato
   for (const e of edges) {
     const fa = own(e.a), fb = own(e.b), wl = id => id < NL && own(id) !== 'neutral' && P(id).b.muro > 0, wa = wl(e.a), wb = wl(e.b);
     const pick = wa && !wb ? 0 : wb && !wa ? 1 : fa === state.player ? 0 : fb === state.player ? 1 : owned(fa).length <= owned(fb).length ? 0 : 1;
@@ -7765,7 +7842,8 @@ function realmWalls(c, edges, k) {
   return true;
 }
 function drawBorders(k, vx0, vy0, vx1, vy1) {
-  const c = ctx, own = state.provs.map(p => p.owner), inner = [], realm = [], sel = [];
+  const provincias13=mapa13();
+  const c = ctx, own = provincias13.map(p => p.owner), inner = [], realm = [], sel = [];
   const wallE = FRONT_WALLS ? sharedWallPts().filter(o => !o.broken && !(o.x1 < vx0 || o.x0 > vx1 || o.y1 < vy0 || o.y0 > vy1) && (known(o.e.a) || known(o.e.b))).map(o => o.e) : [];
   for (const e of BORD) { if (e.x1 < vx0 || e.x0 > vx1 || e.y1 < vy0 || e.y0 > vy1) continue; if (!known(e.a) && !known(e.b)) continue;
     if (e.a === selProv || e.b === selProv) sel.push(e); if (SHARED_SET.has(e)) continue; if (own[e.a] !== own[e.b]) realm.push(e); else inner.push(e); }
@@ -8089,8 +8167,9 @@ function provBox(i) {
 // Repintar el color del mapa entero traba el juego un instante, y pasaba con cada conquista de cualquier reino y con cada provincia elegida (tirones de Emiliano, 2026-12-27).
 // Ahora solo se repintan las zonas de las provincias que cambiaron.
 function paintTint() {
+  const provincias13=mapa13();
   const aq = ashQ(), mode = [VIEW.style, state.player, WSEED].join('|'), val = valView();
-  const own = state.provs.map(p => p.owner), sig = state.provs.map((p, i) => own[i] + '|' + (i === selProv ? 1 : 0) + (val ? '|' + (known(p.id) ? worthStars(p) : 0) : '')), ash = Array.from(aq, (v, i) => v * 11 + SNQ[i]);
+  const own = provincias13.map(p => p.owner), sig = provincias13.map((p, i) => own[i] + '|' + (i === selProv ? 1 : 0) + (val ? '|' + (known(p.id) ? (p.valor??worthStars(p)) : 0) : '')), ash = Array.from(aq, (v, i) => v * 11 + SNQ[i]);
   const T = TINT; TINT = { mode, sig, ash, img: tintImg, base: baseImg, ai: ashImg, si: snowImg };
   const same = T && T.mode === mode && T.img === tintImg && T.base === baseImg && T.ai === ashImg && T.si === snowImg && T.sig.length === sig.length, R = []; let area = 0;
   if (same) for (let i = 0; i < sig.length; i++) {
@@ -8108,13 +8187,14 @@ function paintTint() {
 }
 // el color de los reinos solo se repinta si cambió el dueño o las murallas de alguna provincia
 let lastTintSig = '';
-const tintSig = () => { let s = ''; for (const p of state.provs) s += FIDS.indexOf(p.owner) + (p.b.muro > 0 ? 'm' : '') + (Math.round(ashLv(p) * 10) || '') + (Math.round(snowLv(p) * 10) ? 'n' + Math.round(snowLv(p) * 10) : '') + ','; return s; };
+const tintSig = () => { let s = ''; for (const p of mapa13()) s += FIDS.indexOf(p.owner) + (p.b.muro > 0 ? 'm' : '') + (Math.round(ashLv(p) * 10) || '') + (Math.round(snowLv(p) * 10) ? 'n' + Math.round(snowLv(p) * 10) : '') + ','; return s; };
 function paintTintIn(X0, Y0, X1, Y1) {
+  const provincias13=mapa13();
   const ids = GEO.ids, b = baseImg.data, d = tintImg.data, N = SEEDS.length;
-  const owners = state.provs.map(p => p.owner);
+  const owners = provincias13.map(p => p.owner);
   const col = owners.map(o => o === 'neutral' ? null : F[o].rgb);
   const hl = new Float32Array(N); if (selProv >= 0) hl[selProv] = 0.22;
-  const walled = state.provs.map(p => p.owner !== 'neutral' && p.b.muro > 0);
+  const walled = provincias13.map(p => p.owner !== 'neutral' && p.b.muro > 0);
   // distancia al borde del reino (para el lavado de acuarela junto a las fronteras)
   if (!ownDist || ownDist.length !== GW * GH) ownDist = new Float32Array(GW * GH);
   const D = ownDist, oid = owners.map(o => FIDS.indexOf(o));
@@ -8134,7 +8214,7 @@ function paintTintIn(X0, Y0, X1, Y1) {
   if (sd) SF = snowField();
   if (ad) AF = ashField();
   const VALC = ['#d8cfba', '#ead58c', '#e8b04a', '#d9792a', '#b23a26'].map(h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
-  const vcol = val ? state.provs.map(p => p.owner === me0 || !known(p.id) ? null : VALC[worthStars(p) - 1]) : null;
+  const vcol = val ? provincias13.map(p => p.owner === me0 || !known(p.id) ? null : VALC[(p.valor??worthStars(p)) - 1]) : null;
   for (let y0 = Y0; y0 < Y1; y0++) for (let i = y0 * GW + X0, j = i * 4, e = y0 * GW + X1; i < e; i++, j += 4) {
     const id = ids[i];
     let r = b[j], g = b[j + 1], bl = b[j + 2];
@@ -10104,6 +10184,7 @@ function render() {
   const cx0 = cam.x; for (const o of wrapOffs(cam.x - 300, cam.x + viewW / k + 300)) { cam.x = cx0 - o; try { renderOver(k, s, lw, lod, isc, pol); } finally { cam.x = cx0; } }
 }
 function renderOver(k, s, lw, lod, isc, pol) {
+  const provincias13=mapa13();
   const vx0 = cam.x - 20, vy0 = cam.y - 20, vx1 = cam.x + viewW / k + 20, vy1 = cam.y + viewH / k + 20;
   ctx.imageSmoothingEnabled = true; ctx.setTransform(s, 0, 0, s, -cam.x * s, -cam.y * s);
   const SINV = f => window.MUNDO ? MUNDO.sin(f) : f();
@@ -10135,12 +10216,12 @@ function renderOver(k, s, lw, lod, isc, pol) {
   }
   // etiquetas, castillos, asedios
   const kt = Math.min(k, zMax()), muy = k > zMax() * 1.3, fsz = 12.5 * Math.pow(kt, 0.4) / k, showAll = k >= 1.0, showCity = k >= 0.5;
-  if (!muy) for (const id in DEPOSITS) { const p = P(+id); if (!known(+id)) continue; const dx = p.x + (p.city || p.capital ? 30 : 24), dy = p.y - 3; if (k < 0.55 && !p.city) continue; if (dx < vx0 || dx > vx1 || dy < vy0 || dy > vy1) continue; depositIcon(ctx, DEPOSITS[id], dx, dy, (NEWART ? 10.2 : 8.5) * Math.pow(k, 0.35) / k); }
-  if (k >= 0.75 && !muy) for (const p of state.provs) { if (!p.trait || !known(p.id)) continue; const tx = p.x - (p.city || p.capital ? 30 : 24), ty = p.y - 3; if (tx < vx0 || tx > vx1 || ty < vy0 || ty > vy1) continue; traitIcon(ctx, p.trait, tx, ty, (NEWART ? 9.6 : 8) * Math.pow(k, 0.35) / k); }
+  if (!muy) for (const id in DEPOSITS) { const p = provincias13[+id]; if (!known(+id)) continue; const dx = p.x + (p.city || p.capital ? 30 : 24), dy = p.y - 3; if (k < 0.55 && !p.city) continue; if (dx < vx0 || dx > vx1 || dy < vy0 || dy > vy1) continue; depositIcon(ctx, DEPOSITS[id], dx, dy, (NEWART ? 10.2 : 8.5) * Math.pow(k, 0.35) / k); }
+  if (k >= 0.75 && !muy) for (const p of provincias13) { if (!p.trait || !known(p.id)) continue; const tx = p.x - (p.city || p.capital ? 30 : 24), ty = p.y - 3; if (tx < vx0 || tx > vx1 || ty < vy0 || ty > vy1) continue; traitIcon(ctx, p.trait, tx, ty, (NEWART ? 9.6 : 8) * Math.pow(k, 0.35) / k); }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-  for (const p of state.provs) {
+  for (const p of provincias13) {
     if (p.x < vx0 - 60 || p.x > vx1 + 60 || p.y < vy0 - 30 || p.y > vy1 + 30) continue;
-    if (!known(p.id)) continue;
+    if (!known(p.id) || p.status==="explored") continue;
     const viva = window.MUNDO ? MUNDO.vive(p) : 0, mini = k >= 0.9 && (p.city || p.capital), cs = 0.95, site = mini ? citySite(p) : null, lx = mini ? site.x : p.x; // lx: el nombre va sobre el dibujo de la ciudad
     if (k >= 0.9 && !p.city && !p.capital && viva < 0.9) ruralBuildings(ctx, p);
     const yard = (p.b.puerto || p.b.superastillero) && k >= 0.45 && viva < 0.5, yardBack = yard && !AYI['aldric-astillero-frente'] && harborPos(p).y < p.y - 2;
@@ -10180,7 +10261,7 @@ function renderOver(k, s, lw, lod, isc, pol) {
   if (k < 1.05) {
     ctx.save(); ctx.globalAlpha = Math.min(1, (1.05 - k) * 3) * 0.62;
     for (const f of FIDS) {
-      const ps = state.provs.filter(p => p.owner === f && known(p.id)); if (ps.length < 3) continue;
+      const ps = provincias13.filter(p => p.owner === f && known(p.id)); if (ps.length < 3) continue;
       let sx = 0, sy = 0; for (const p of ps) { sx += p.x; sy += p.y; } sx /= ps.length; sy /= ps.length;
       const c = F[f].rgb, fz = Math.min(46, 14 + ps.length * 1.1) / Math.pow(k, 0.15);
       ctx.font = `${fz}px "IM Fell English SC", Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -10231,11 +10312,11 @@ function renderOver(k, s, lw, lod, isc, pol) {
     ctx.fillStyle = 'rgba(241,199,91,0.12)'; ctx.fill(); ctx.setLineDash([6 / k, 4 / k]); ctx.lineDashOffset = -now * 20 / k; ctx.lineWidth = 2 / k; ctx.strokeStyle = '#f1c75b'; ctx.stroke(); ctx.setLineDash([]);
   }
   drawClouds(k, now);
-  for (const p of state.provs) if (p.battle && state.time - p.battle < 0.3 && canSee(p.id) && !ARM.some(a => a.at === p.id && tacOf(a))) swords(ctx, p.x, p.y - 2 - R * 1.6, R * (0.9 + 0.1 * Math.sin(now * 8)));
+  for (const p of provincias13) if (p.battle && state.time - p.battle < 0.3 && canSee(p.id) && !ARM.some(a => a.at === p.id && tacOf(a))) swords(ctx, p.x, p.y - 2 - R * 1.6, R * (0.9 + 0.1 * Math.sin(now * 8)));
   for (const a of ARM) if (a.meet && a.id < a.meet) { const [x, y] = dpos(a); swords(ctx, x, y - R * 1.8, R * (0.9 + 0.1 * Math.sin(now * 8))); }
   // batallas grandes: quedan marcadas en el mapa con su nombre
   if (state.battles && k >= 0.55) for (const b of state.battles) {
-    if (b.x < vx0 || b.x > vx1 || b.y < vy0 || b.y > vy1 || !known(b.p)) continue;
+    if (b.x < vx0 || b.x > vx1 || b.y < vy0 || b.y > vy1 || !known(b.p) || (activo13() && (!canSee(b.p)||b.visto13!==state.player))) continue;
     const r = 7 * Math.pow(k, 0.3) / k, bx = b.x + 14 / Math.pow(k, 0.5), by = b.y + 4 / Math.pow(k, 0.5);
     ctx.save(); ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.arc(bx, by, r * 1.15, 0, 7); ctx.fillStyle = 'rgba(60,20,14,0.75)'; ctx.fill(); ctx.lineWidth = r * 0.16; ctx.strokeStyle = '#d9b46a'; ctx.stroke(); swords(ctx, bx, by, r * 0.8); ctx.restore();
     if (k >= 1.25) label(ctx, b.name, bx, by + r * 2, 9 * Math.pow(k, 0.4) / k, 'italic $px "IM Fell English", Georgia, serif', 0.3, 'rgba(238,226,198,0.9)', '#5a1e14');
@@ -10325,7 +10406,7 @@ function drawFindMark(k, now) {
   if (findMark.id < 0) return; if (performance.now() > findMark.until) { findMark.id = -1; return; }
   const p = P(findMark.id), r = (30 + 8 * (1 + Math.sin(now * 5)) / 2) / k;
   ctx.save(); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.lineWidth = 8 / k; ctx.strokeStyle = 'rgba(30,18,6,0.6)'; ctx.stroke(); ctx.lineWidth = 4 / k; ctx.strokeStyle = '#ffd86b'; ctx.stroke(); ctx.restore();
-  if (!known(p.id)) label(ctx, p.name, p.x, p.y - 52 / k, 20 / k, '$px "IM Fell English SC", Georgia, serif', 0.3, 'rgba(28,17,8,0.92)', '#f4e7c6');
+  if (!activo13() && !known(p.id)) label(ctx, p.name, p.x, p.y - 52 / k, 20 / k, '$px "IM Fell English SC", Georgia, serif', 0.3, 'rgba(28,17,8,0.92)', '#f4e7c6');
 }
 function drawTutMark(k, now) {
   if (tutConq() !== '') return;
@@ -11249,6 +11330,7 @@ function globeSky(w, h) {
   return G.sky = c;
 }
 function drawGlobe() {
+  const provincias13=mapa13();
   const G = GLOBE, now = performance.now(), dt = Math.min(0.1, (now - (G.t || now)) / 1000); G.t = now;
   if (!G.drag && (Math.abs(G.vlon) > 0.002 || Math.abs(G.vlat) > 0.002)) { G.lon += G.vlon * dt; G.lat = Math.max(-1.2, Math.min(1.2, G.lat + G.vlat * dt)); const f = Math.exp(-dt * 2.2); G.vlon *= f; G.vlat *= f; needFrame = true; }
   else if (!G.drag) { G.vlon = G.vlat = 0; }
@@ -11296,7 +11378,7 @@ function drawGlobe() {
   for (const a of visArmies()) { if (a.f === 'neutral') continue; const [x, y] = dpos(a), [px, py, f] = proj(wmod(x), y); if (f < 0.08) continue; c.globalAlpha = Math.min(1, f * 4); c.fillStyle = a.f === state.player ? '#f6d27a' : fcol(a.f); c.beginPath(); c.arc(px, py, (a.f === state.player ? 2.6 : 2) * D, 0, 7); c.fill(); }
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
   for (const f of FIDS) {
-    const ps = state.provs.filter(p => p.owner === f && known(p.id)); if (!ps.length) continue;
+    const ps = provincias13.filter(p => p.owner === f && known(p.id)); if (!ps.length) continue;
     let sx = 0, sy = 0; const x0 = ps[0].x; for (const p of ps) { sx += x0 + wdx(p.x - x0); sy += p.y; } sx = wmod(sx / ps.length); sy /= ps.length;
     const [px, py, fr] = proj(sx, sy); if (fr < 0.25) continue;
     const fz = Math.max(14, Math.min(26, 12 + ps.length * 0.6)) * D * (0.7 + 0.3 * fr), col = F[f].rgb;
@@ -11398,6 +11480,11 @@ function provTipLater(id, sx, sy) {
   tipWait = { id, sx, sy, t: setTimeout(() => { const w = tipWait; tipWait = null; if (w && hoverProv === w.id) provTip(w.id, w.sx, w.sy); }, 650) };
 }
 function provTip(id, sx, sy) {
+  if(activo13()&&zona13(id)!=='visible'){
+    plainTip();tip.textContent=texto13(id);tip.hidden=false;
+    tip.style.left=Math.min(sx+14,viewW-tip.offsetWidth-6)+'px';
+    tip.style.top=Math.min(sy+14,viewH-tip.offsetHeight-6)+'px';return;
+  }
   const p = P(id);
   if (cam.z > zMax() * 1.5) { plainTip(); tip.hidden = true; return; } // de cerca, el cartel de la provincia taparía la ciudad
   if (tipProv === id && !tip.hidden) return; // queda quieta mientras sigues en la misma provincia, para poder llegar a «Ver detalles»
@@ -11441,15 +11528,17 @@ function showArmyDetail0(id) {
   const g = el.querySelector('#adGo'); if (g) g.addEventListener('click', () => { el.hidden = true; selArmy = a.id; const [x, y] = dpos(a); centerOn(x, y); renderPanel(); });
 }
 function showProvDetail(id) {
+  if(activo13()&&zona13(id)!=='visible'){toast(texto13(id));return;}
   const p = P(id), me = state.player, mine = p.owner === me, see = canSee(id), pr = provProd(p), dep = DEPOSITS[id], w = worthParts(p), n = worthStars(p);
   const di = defInfo(p, mine ? null : me), mult = 1 + 0.4 * (p.b.prod || 0), base = TER[p.terrain].p || {};
   let el = document.getElementById('pdet');
   if (!el) { el = document.createElement('div'); el.id = 'pdet'; document.body.appendChild(el); el.addEventListener('click', e => { if (e.target === el || e.target.closest('[data-x]')) el.hidden = true; }); document.addEventListener('keydown', e => { if (e.key === 'Escape') el.hidden = true; }); }
+  if(activo13())el.dataset.zona13=id;
   const row = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`;
   const why = k => { const o = [k === 'piedra' ? 'base 3' : 'base 6']; if (base[k]) o.push(`${_t("terreno +")}${Math.round(base[k] * 6 * mult)}`); if (dep === k) o.push(`${DEP_N[dep].toLowerCase()} +${Math.round(DEP_V[dep] * mult * 4)}`); if (k === 'oro' && p.capital) o.push('capital +16'); else if (k === 'oro' && p.city) o.push(_t('ciudad +10')); if (k === 'grano' && p.capital) o.push('capital +8'); else if (k === 'grano' && p.city) o.push(_t('ciudad +6')); if (k === 'oro' && p.ruin) o.push(_t('ruinas +12')); if (p.b.prod && (base[k] || dep === k)) o.push(`${_t("granjas y talleres ×")}${mult.toFixed(1)}`); if (p.trait === 'fertil' && k === 'grano') o.push(_t('fértil ×1.5')); if (p.trait === 'arido' && k === 'grano') o.push(_t('árido ×0.6')); if (p.trait === 'santuario' && k === 'oro') o.push(_t('santuario +12')); if (p.trait === 'bandidos' && k === 'oro') o.push(_t('bandidos −12')); if (p.trait === 'pantano') o.push(_t('pantano ×0.75')); if (k === 'oro' && p.b.mercado) o.push(`${_t("mercado +")}${Math.round(12 * p.b.mercado * mult)}`); if (k === 'oro' && p.owner !== 'neutral' && hasWonder(p.owner, 'coloso')) o.push(_t('coloso ×1.3')); const rc = RACE(p.owner), rb = { marcas: ['grano', '×1.25'], durn: ['hierro', '×1.5'], myrr: ['oro', '×1.5'], thalyr: ['madera', '×1.25'] }[rc]; if (rb && rb[0] === k) o.push(`${_t("pueblo del dueño ")}${rb[1]}`); return o.join(' · '); };
   const blds = Object.keys(BLD).filter(k => k !== 'ciudad' && (!BLD[k].wonder && !BLD[k].capSuper || p.b[k]));
   const here = see ? armiesAt(id).filter(seeArmy) : [];
-  const nb = GEO.adj[id].map(j => P(j)).filter(q => q && !q.sea).map(q => `<button class="chipbtn" data-det="${q.id}" style="--fc:${q.owner === 'neutral' ? '#8a7d66' : rgb(q.owner)}">${esc(q.name)}</button>`).join('');
+  const nb = GEO.adj[id].filter(j=>!activo13()||canSee(j)).map(j => P(j)).filter(q => q && !q.sea).map(q => `<button class="chipbtn" data-det="${q.id}" style="--fc:${q.owner === 'neutral' ? '#8a7d66' : rgb(q.owner)}">${esc(q.name)}</button>`).join('');
   const seas = GEO.adj[id].filter(j => j >= NL).map(j => esc(P(j).name)).join(', ');
   el.innerHTML = `${_t("<div class=\"frame pdcard\" role=\"dialog\" aria-label=\"Detalle de ")}${esc(p.name)}">
     <button class="pdx" data-x aria-label="Cerrar">✕</button>
@@ -12694,6 +12783,10 @@ function renderSel() {
       ${pendingWar ? `<div class="warbox">${rel(me, pendingWar.f).st === 'alianza' ? _t('En alianza') : _t('En paz')}${_t(" con ")}${esc(F[pendingWar.f].name)}${_t(". ¿Declarar la guerra para entrar en ")}${esc(P(pendingWar.dest).name)}${_t("? <button class=\"gbtn red\" data-act=\"warmove\">Declarar y marchar</button><button class=\"gbtn\" data-act=\"nowar\">Cancelar</button></div>")}` : `${_t("<p class=\"hint\">Clic o clic derecho en el mapa para enviarlo.</p>")}`}`;
     cmds = sgCmds(a) + (landN(a.u) >= 0.5 ? cmdTile('campo', 'target', campoMode ? _t('A campo ✓') : _t('A campo'), _t('Marcha por fuera del camino, en línea recta, hasta el punto exacto que toques. Va a la mitad de velocidad.'), false, campoMode) : '') + cmdTile('ainfo', 'help', _t('Ficha'), _t('Información completa del ejército: tropas, general, fuerza, batallas')) + cmdTile('split', 'split', _t('Dividir'), `${_t("Separa la mitad de las tropas")}${armyRoom(me) ? '' : _t(' · llegaste al límite de ') + armyCap(me) + _t(' ejércitos')}`, a.at === null || !armyRoom(me)) + (() => { const mates = a.at === null ? [] : a.gar != null ? [] : state.armies.filter(x => x.f === me && x.id !== a.id && x.at === a.at && !x.path.length && x.gar == null); const room = armySize(me) - count(a.u), ok = mates.some(x => count(x.u) <= room + 0.01); return cmdTile('mergehere', 'split', mates.length ? `${_t("Unir (")}${mates.length + 1})` : _t('Unir'), !mates.length ? _t('No hay otro ejército tuyo detenido en esta provincia') : ok ? `${_t("Suma a este ejército los otros ")}${mates.length}${_t(" que están en ")}${esc(P(a.at).name)}${_t(", hasta ")}${armySize(me)}${_t(" tropas")}` : `${_t("Juntos superan el máximo de ")}${armySize(me)}${_t(" tropas")}`, !mates.length || !ok || !!a.path.length); })() + cmdTile('chain', 'chain', chainMode ? _t('Encadenar ✓') : _t('Encadenar'), _t('Suma destinos en orden: marcha, toma la provincia y sigue con la siguiente. En la compu también con Mayús + clic'), false, chainMode) + (inCombat(a) ? cmdTile('retreat', 'next', _t('Retirada'), `${_t("Sale del combate hacia ")}${a.at === null ? _t('atrás por el camino') : (() => { const t = retreatTarget(a); return t >= 0 ? esc(P(t).name) : _t('ningún lado: no hay salida libre'); })()}${_t(". Si hay enemigos, la retaguardia pierde el 10 % y baja la moral")}`, retreatTarget(a) < 0) : '') + (tacOf(a) ? cmdTile('verbat', 'atk', _t('Ver batalla'), _t('Acerca el mapa al campo de batalla. Ahí puedes mover cada tropa.')) : '') + cmdTile('stop', 'stop', _t('Detener'), _t('Cancela la marcha y las órdenes encadenadas'), !(a.path.length || a.at === null || (a.ord && a.ord.length))) + cmdTile('eng', 'cat', _t('Asedio'), `${_t("Construir una máquina de asedio (")}${Object.entries(ENG_COST).map(([k, v]) => v + ' ' + RES_N[k].toLowerCase()).join(', ')}, ${fmtH(ENG_TIME)}${_t("). Acortan los asedios a ciudades amuralladas y pegan más fuerte contra murallas, pero el ejército marcha un 20 % más lento. Hacen falta para asaltar una ciudad con muralla de nivel 2 o más.")}${engBlock(a) ? ' · ' + engBlock(a) : ''}`, !!engBlock(a)) + cmdTile('center', 'target', _t('Centrar'), _t('Centra la cámara en el ejército')) + cmdTile('nextarmy', 'next', _t('Siguiente'), _t('Selecciona otro de tus ejércitos')) + cmdTile('desel', 'close', _t('Soltar'), _t('Deja de seleccionar (Esc)'));
   } else if (selProv >= 0) {
+    if(activo13()&&zona13(selProv)!=='visible'){
+      const html=botonCerrarProv()+'<div class="sinfo"><p>'+esc(texto13(selProv))+'</p></div>';
+      if(selEl.__html!==html){selEl.__html=html;selEl.dataset.k='mem';selEl.innerHTML=html;}return;
+    }
     const p = P(selProv), mine = p.owner === me, pr = p.sea ? null : provProd(p), dep = DEPOSITS[p.id];
     if (p.sea) { // se tocó una flota ajena: el mar no tiene dueño ni edificios, solo se muestra quién navega ahí
       const html = `<div class="portrait" style="--fc:#2f5f78">${ico('gal', 'big')}</div><div class="sinfo"><div class="ttl"><h2>${esc(p.name)}</h2><p>${_t('Mar')}</p></div>${hereHtml(armiesAt(p.id).filter(seeArmy))}</div><div class="cmds"></div>`;
@@ -12938,10 +13031,11 @@ let provMap = false, findQ = '', findMark = { id: -1, until: 0 };
 const provTabs = () => `<div class="segbtn provtabs"><button class="ghost small${provMap ? '' : ' on'}" data-act="pvmap" data-on="0">${_t('Tus provincias')}</button><button class="ghost small${provMap ? ' on' : ''}" data-act="pvmap" data-on="1">${_t('Todo el mapa')}</button></div>`;
 const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 function findList() {
+  const provincias13=mapa13();
   const camp = CAMPW && state.camp && window.CAMP, goal = new Set(), clue = new Set();
   if (camp) { for (const g of window.CAMP._.goals()) if (g.go != null && !g.ok) goal.add(+g.go); for (const k of window.CAMP.clues()) clue.add(campId(k)); }
   let hid = 0; const L = [], q = plain(findQ);
-  for (const p of state.provs) {
+  for (const p of provincias13) {
     if (CAMPW && CWILD[p.id]) continue; // cumbres y hielos cerrados: nadie entra y se llaman todos igual
     const out = campOut(p.id); if (!out && !known(p.id)) { hid++; continue; }
     const own = out ? '' : p.owner === 'neutral' ? _t('Neutral') : F[p.owner].name, n = plain(p.name);
@@ -13435,7 +13529,7 @@ function showStart() {
     <nav class="mmsys">${MM_SYS.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mini" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}<span class="mmadm" hidden><button class="mmbtn mini" id="admBtn" title="${_t('Herramientas de administración')}"><svg><use href="#i-lock"/></svg><b>Admin</b></button><span class="mmadmlist" hidden>${items.filter(it => MM_ADMIN.includes(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</span></span>${langPicker('mmlang')}</nav>
     <p class="mmesc">${_t('¿Se ve muy chico? Tu navegador está en modo «Sitio de escritorio». Desactívalo en su menú para jugar más cómodo.')}</p>
     <p class="mmfoot">${_t('Flechas para moverte · Enter para elegir')}</p></div>
-  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? (' · PREPROD '+(pilotoLog?'B11':'B10')+(window.M57?' + M57':'')+(zonaB8?' + B8':'')) : ''}</small>`;
+  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? (' · PREPROD '+(pilotoLog?'B11':'B10')+(piloto13?' + B13':'')+(window.M57?' + M57':'')+(zonaB8?' + B8':'')) : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
   // ciudad viva de fondo (Emiliano 2026-12-28): un pueblo distinto en cada visita. Si no se puede cargar, vuelve el fondo del caballero
   const vivo = ov.querySelector('#mmVivo'); if (vivo) window.CIUDAD_VIVA.poner(vivo, { alFallar: () => { window.CIUDAD_VIVA = null; if (vivo.isConnected && document.getElementById('mainMenu')) showStart(); } });
@@ -14927,7 +15021,7 @@ const MP = (() => {
   // ---------- Empaquetar el estado ----------
   const R3 = (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1000) / 1000 : v;
   function packSnap(st) {
-    const o = { ...st }; delete o.seen;
+    const o = { ...st }; delete o.seen; delete o.mapa13;
     o.provs = st.provs.map(p => [p.owner, p.capital ? 1 : 0, p.city ? 1 : 0, p.b, p.queue, p.siege, p.battle, p.pop, p.auto ? 1 : 0, p.trait, p.terrain, p.ash ?? 0, p.ter0, p.dmg || 0, p.conq || 0, p.snow || 0, p.rn ? p.name : 0, p.gar ?? null, p.wallDmg || 0, p.breach ? 1 : 0, p.autoF || 0, p.auto && p.autoWhy || 0, p.roadAt || 0, p.umbRaid || 0, p.food ?? null, p.hg || 0, p.slow || 0, p.unr || 0, p.fo || 0, p.mt || 0]); // terreno y ceniza viva al final (los clientes viejos los ignoran); luego edificios dañados y elección de conquista
     o.log = st.log.slice(-40);
     return PORT.out(JSON.parse(JSON.stringify(o, R3)));
