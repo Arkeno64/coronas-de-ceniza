@@ -83,7 +83,7 @@ async function jugar(nav, nombre, url) {
   let paso = '', t0 = 0;
   const pasos = {
     'abrir el menú': async () => {
-      await p.goto(url + (process.env.B13?'/?niebla=B13&zona=B8':process.env.B8?'/?zona=B8':'/'), { timeout: 60000 });
+      await p.goto(url + (process.env.B14?'/?asedio=B14&zona=B8':process.env.B13?'/?niebla=B13&zona=B8':process.env.B8?'/?zona=B8':'/'), { timeout: 60000 });
       await p.waitForSelector('#startBtn', { timeout: 60000 });
       exigir(await p.evaluate(() => !!window.ONLINE), 'no arrancó la parte online (cuentas, nube, ranking)');
       await revisar('el menú');
@@ -713,6 +713,12 @@ async function jugar(nav, nombre, url) {
         if(process.env.MURO||process.env.VICTORIA) await p.evaluate(()=>{ Math.random=mulberry32(20261222); });
         await tocar('#playBtn');
         await p.waitForFunction(()=>playing && state.tut && !document.querySelector('#genload') && document.querySelector('#overlay').hidden,null,{timeout:70000});
+        if(process.env.B14){
+          console.log(await p.evaluate(require('./asedio-b14.cjs')));
+          await p.evaluate(require('./muro-b2.cjs'));
+          await p.evaluate(require('./victoria-b5.cjs'));
+          if(errores.length)throw Error(errores.join(' '));break;
+        }
         if(process.env.B10){
           await pasos['interceptar a ×12, dirigir y retirarse']();
           await pasos['interceptar a ×12, dirigir y retirarse'](true);
