@@ -25,7 +25,8 @@ function servidor() {
     if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
     fs.readFile(f, (e, b) => {
       if (e) { r.writeHead(404); return r.end(); }
-      if(process.env.B14 && f.endsWith('/index.html'))b=b.toString().replace('function freshSeed(reef) {','function freshSeed(reef) {return 1072763817;');
+      if(process.env.CIUDAD16 && f.endsWith('/ciudad3.js'))b=b.toString().replace('for (const e of E) { const [a, b] = aP(e.x - e.cx', 's.qa16=E.map(e=>[e.k,e.x,e.y,e.hx,e.hy]);for (const e of E) { const [a, b] = aP(e.x - e.cx');
+      if(process.env.B14 && f.endsWith('/index.html'))b=b.toString().replace('const quickSeed = () => seedWithLayout', 'const quickSeed = () => 1072763817 || seedWithLayout');
       if(process.env.B15 && f.endsWith('/index.html'))b=b.toString().replace('var VALD_PRE=location.hostname==="pre.valdmora.com"','var VALD_PRE=true');
       if(process.env.PERFIL_B8==='B7' && f.endsWith('/index.html')) b=require('child_process').execFileSync('git',['show','f99b99c:index.html'],{cwd:RAIZ,maxBuffer:8000000});
       if(process.env.DETALLE && f.endsWith('/mundo.js'))b=b.toString().replace('get E() { return E; }',`get E() { return E; }, densidad:p=>cuadros.filter(q=>!q.mar&&Math.abs(wdx(q.x-p.x))<720&&Math.abs(q.y-p.y)<428).length, mem:()=>bytes, faltan:()=>{
@@ -726,6 +727,13 @@ async function jugar(nav, nombre, url) {
           await pasos['interceptar a ×12, dirigir y retirarse']();
           await pasos['interceptar a ×12, dirigir y retirarse'](true);
           if(errores.length)throw Error(errores.join(' '));break;
+        }
+        if(process.env.CIUDAD16){
+          await p.waitForFunction(()=>!czLeft && citySprite(capOfF(state.player),{px:6,cap:1,hi:()=>null})!=null);
+          const {imgs,...info}=await p.evaluate(require('./ciudad16.cjs'));
+          console.log(info);
+          imgs.forEach((url,i)=>fs.writeFileSync('/tmp/plano'+i+'.png',Buffer.from(url.split(',')[1],'base64')));
+          break;
         }
         if(process.env.B14){
           console.log(await p.evaluate(require('./asedio-b14.cjs')));
