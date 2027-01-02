@@ -718,6 +718,23 @@ async function jugar(nav, nombre, url) {
         await p.waitForFunction(()=>playing && state.tut && !document.querySelector('#genload') && document.querySelector('#overlay').hidden,null,{timeout:70000});
         if(process.env.FOCAL15){
           const base=await p.evaluate(()=>{state.speed=0;return JSON.stringify(state)});
+          if(process.env.DESVIO){
+            for(const m of ['auto','manual','huida']){
+              const r=await p.evaluate(require('./costa-ruta-qa.cjs'),m);console.log(m,r.caso?.name,r.fin,r.max,r.lateral,r.ms);
+              await p.evaluate(s=>{state=JSON.parse(s);updateFog(true);calcHops()},base);
+            }
+            for(const doble of [true,false]){
+              const r=await p.evaluate(d=>{const c=capOfF(state.player);c.b.muro=3;c.b.supermuro=d?1:0;c.coast=true;
+                const sitio=citySite(c),o=[sitio.x,sitio.y],paso=tacMuros(c,o);
+                const f=Object.keys(state.factions).find(k=>![state.player,'neutral','umbral'].includes(k));
+                rel(state.player,f).st='guerra';
+                let cruces=0;for(let j=0;j<32;j++)if(paso([160*Math.cos(j),160*Math.sin(j)],[0,0],f)===1)cruces++;
+                return cruces;
+              },doble);console.log('costa, doble',doble,'cruces',r);if(r)throw Error('muro');
+              await p.evaluate(s=>{state=JSON.parse(s);updateFog(true);calcHops()},base);
+            }
+            break;
+          }
           for(const file of ['costa-qa','costa-ruta-qa','despliegue-b15','muro-b2','victoria-b5']){
             const r=await p.evaluate(require('./'+file+'.cjs'));
             console.log(file,r);
