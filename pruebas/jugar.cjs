@@ -522,10 +522,23 @@ async function jugar(nav, nombre, url) {
           const {a,b}=duelo, tick=()=>{state.time+=STEP;stepCombat(STEP)}, foto=()=>JSON.stringify([a.tac.b,b.tac.b,a.u,b.u]);
           const inicio=foto();for(let i=0;i<3;i++)tick();
           if(!a.tac.prepara||inicio!==foto())throw Error('Avance o daño antes de comenzar');
-          const [x,y]=a.tac.b.lan;
-          if(!cmd({k:'tac',a:a.id,t:'lan',x:x+8,y}))throw Error('Orden rechazada');
-          tick();const dx=a.tac.b.lan[0]-x;
-          if(!(dx>0&&dx<8))throw Error('Paso de despliegue '+dx);
+          const [x,y]=a.tac.b.lan,T=a.tac,R=radio154(a,T),plaza=P(a.frente??a.at),cruce=limite28(plaza,T.o,tacMuros(plaza,T.o));
+          // El mapa es procedural: x+8 puede caer sobre un rival (selección de ataque),
+          // fuera del radio (se recorta) o detrás de una barrera. Ensayar un destino
+          // libre con segmento directo y comprobar avance gradual hacia ESE destino.
+          const opciones=[[8,0],[0,8],[-8,0],[0,-8],[6,6],[-6,6],[-6,-6],[6,-6]];
+          const candidatos=opciones.map(([dx,dy])=>[x+dx,y+dy]);
+          // Una formación legacy puede iniciar fuera del radio de órdenes. En ese
+          // caso el destino legítimo es hacia dentro, no x+8 recortado por tacOrden.
+          const ang=Math.atan2(y,x);
+          for(const r of [R-2,R*.8,R*.6])for(const d of [0,.2,-.2,.4,-.4,.7,-.7])candidatos.push([Math.cos(ang+d)*r,Math.sin(ang+d)*r]);
+          const destino=candidatos.find(([u,v])=>Math.hypot(u-x,v-y)>3&&Math.hypot(u,v)<R-.2&&seco15(T.o,[x,y],[u,v])&&(!cruce||cruce([x,y],[u,v],a.f)>=1)&&!tacTodos().some(e=>e!==a&&hostile(e.f,a.f)&&tacOf(e)&&e.tac.o[0]===T.o[0]&&e.tac.o[1]===T.o[1]&&Object.keys(e.tac.b).some(k=>Math.hypot(e.tac.b[k][0]-u,e.tac.b[k][1]-v)<tacDim(e,k)[0]/2+1.2)));
+          if(!destino)throw Error('Fixture sin destino de despliegue directo libre '+JSON.stringify({id:plaza?.id,x,y,R}));
+          if(!cmd({k:'tac',a:a.id,t:'lan',x:destino[0],y:destino[1]}))throw Error('Orden rechazada en destino libre');
+          const orden=T.q.lan?.[0];if(!Array.isArray(orden))throw Error('No es una orden de movimiento '+JSON.stringify(orden));
+          const distancia0=Math.hypot(orden[0]-x,orden[1]-y);
+          tick();const [nx,ny]=a.tac.b.lan,distancia1=Math.hypot(orden[0]-nx,orden[1]-ny),avance=Math.hypot(nx-x,ny-y);
+          if(!(distancia1<distancia0&&avance>0&&avance<distancia0))throw Error('Paso de despliegue '+JSON.stringify({x,y,orden,nx,ny,distancia0,distancia1,avance}));
           duelo.pos=JSON.stringify(b.tac.b);
         });
         await tocar('#btl [data-b="comenzar"]');
