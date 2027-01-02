@@ -34,7 +34,7 @@ for (const [i, l] of lineas.entries()) {
 ok(!/n < \(foto \?/.test(src), 'ningún bucle de azar con tope distinto para la foto');
 
 // Caché: sólo las fotos con costa cambian de versión; el mar abierto y el interior siguen en v2.
-ok(/const dk = \[m, id, key, PPU, costaG1\(p\) \? 'v2g1' : 'v2'\]\.join\('\|'\)/.test(mun), 'clave de foto versionada sólo para costa');
+ok(/const dk = \(G2 \? \[m, 'g2', q0, id, key, PPU, costaG1\(p\) \? 'v2g1' : 'v2'\] : \[m, id, key, PPU, costaG1\(p\) \? 'v2g1' : 'v2'\]\)\.join\('\|'\)/.test(mun), 'clave versionada sólo para costa; G2 conserva identidad');
 ok(/const costaG1 = p => \{ if \(p\.mar\) return false;/.test(mun), 'mar abierto conserva su foto');
 ok(/indexedDB\.open\(window\.M57\?'valdmora-fotos-m57':'valdmora-fotos', 1\)/.test(mun), 'misma base M57 (no se borra la caché)');
 

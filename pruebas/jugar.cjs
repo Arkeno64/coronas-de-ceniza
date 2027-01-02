@@ -33,7 +33,7 @@ function servidor() {
       if((process.env.G3E||process.env.SAROST||process.env.B29||process.env.B28||process.env.B24||process.env.B23||process.env.B22||process.env.B12||process.env.B18||process.env.B19) && f.endsWith('/index.html'))b=b.toString().replace('const quickSeed = () => seedWithLayout','const quickSeed = () => 1072035217 || seedWithLayout');
       if((process.env.B15||process.env.B24) && f.endsWith('/index.html'))b=b.toString().replace('var VALD_PRE=location.hostname==="pre.valdmora.com"','var VALD_PRE=true');
       if(process.env.PERFIL_B8==='B7' && f.endsWith('/index.html')) b=require('child_process').execFileSync('git',['show','f99b99c:index.html'],{cwd:RAIZ,maxBuffer:8000000});
-      if(process.env.DETALLE && f.endsWith('/mundo.js'))b=b.toString().replace('get E() { return E; }',`get E() { return E; }, densidad:p=>cuadros.filter(q=>!q.mar&&Math.abs(wdx(q.x-p.x))<720&&Math.abs(q.y-p.y)<428).length, mem:()=>bytes, faltan:()=>{
+      if((process.env.DETALLE||process.env.G1REGIONAL) && f.endsWith('/mundo.js'))b=b.toString().replace('get E() { return E; }',`get E() { return E; }, densidad:p=>cuadros.filter(q=>!q.mar&&Math.abs(wdx(q.x-p.x))<720&&Math.abs(q.y-p.y)<428).length, mem:()=>bytes, faltan:()=>{
         const [x,y]=centro(),n=nivelF();
         return cuadros.filter(p=>!p.mar && Math.abs(wdx(p.x-x))<viewW/2/cam.z+TX/2 && Math.abs(p.y-y)<viewH/2/cam.z+TY/2 && p.L.some(o=>known(o[0].id))).filter(p=>{ const f=FOTOS.get(idF(p));return !f?.no&&(!f?.cv||f.a<1||f.n<n) }).length;
       }`);
@@ -920,8 +920,14 @@ async function jugar(nav, nombre, url) {
             const at=await p.evaluate(i=>{state.speed=0;state.opt.hidden=state.opt.fog=false;selProv=-1;selArmy=-1;selGroup=[];renderPanel();calcPads();const q=P(i), c=citySite(q);return [c.x,c.y];},i);
             for(const z of [1.3,3,6,10]){
               await p.evaluate(([at,z])=>{cam.z=z;centerOn(...at);needFrame=true;},[at,z]);
-              await p.waitForTimeout(6000);
+              const t=Date.now();await p.waitForTimeout(6000);
               await p.screenshot({path:path.join(CAPTURAS,'g1-mismo-lugar-'+z+'.png')});
+              if(process.env.G1REGIONAL&&z<4){
+                const muestras=[];let n;
+                do {n=await p.evaluate(()=>({faltan:MUNDO.faltan(),fotos:[...MUNDO.fotos.values()].filter(f=>f.cv).length,ocupado:MUNDO.ocupado(),bytes:MUNDO.mem()}));muestras.push({ms:Date.now()-t,...n});if(!n.faltan)break;await p.waitForTimeout(750);}while(Date.now()-t<35000);
+                console.log('G1 región fría',z,JSON.stringify(muestras));
+                await p.screenshot({path:path.join(CAPTURAS,'g1-regional-final-'+z+'.png')});
+              }
             }
           }
           break;
