@@ -3059,10 +3059,21 @@ function stepSally() {
   }
 }
 // el cerco: con suficientes soldados afuera nadie entra ni sale, corren los víveres, y cuando se acaban la ciudad se muere de hambre
-function stepRing(p, l, dt) {
+function fuerzaCerco(p, l) {
   const by = {}; if (isCity(p) && !p.breach && !(umbAsleep() && l.every(a => a.f === 'umbral'))) for (const a of l) if (a.f !== 'neutral') by[a.f] = (by[a.f] || 0) + count(a.u);
   const f = Object.keys(by).sort((x, y) => by[y] - by[x])[0];
-  if (!f || by[f] < garLim(p) - 0.01) { if (p.hg) p.hg = null; return; }
+  return {f:f && by[f]>=garLim(p)-0.01 ? f : null,by};
+}
+// Misma lista y desempate que stepWalls, incluso en asedios compartidos.
+function opciones23(p,a){
+  const l=state.armies.filter(b=>b.at===null && b.to===p.id && b.atWall===p.id && wallBlocks(b.f,p,b.from));
+  const propio=l.filter(b=>b.f===a.f);
+  const valido=propio.includes(a)&&!a.meet&&isCity(p)&&hostile(a.f,p.owner);
+  return {asalto:valido&&canAssault(p,propio),cerco:valido&&fuerzaCerco(p,l).f===a.f};
+}
+function stepRing(p,l,dt){
+  const {f,by}=fuerzaCerco(p,l);
+  if (!f) { if (p.hg) p.hg = null; return; }
   if (!p.hg || p.hg.f !== f) { p.hg = { f, t0: state.time, st: 0 }; addLog(`${fname(f)}${_t(" asedia ")}${p.name}${_t(": nadie entra ni sale.")}`, '', { [f]: 'me', [p.owner]: 'bad' }, p.id); }
   if (f !== 'umbral') { const r = state.factions[f].res; r.grano = Math.max(0, r.grano - SIEGE_FOOD * by[f] * dt); }
   if ((campDoor() || campShort() && state.camp.tale) && p.owner === state.player) return; // en las campañas cortas la columna rompe la muralla; tu ciudad no muere de hambre
@@ -5514,7 +5525,8 @@ function aiSiege(f) {
   }
   for (const a of state.armies.filter(a => a.f === f && a.at === null && a.atWall != null && a.atWall === a.to && !a.meet)) {
     const p = P(a.to); if (!isCity(p)) continue;
-    const mine = wallMen(p).filter(b => b.f === f), ring = menSum(mine) >= garLim(p), as = canAssault(p, mine);
+    const op=memoria18()?opciones23(p,a):null;
+    const mine = wallMen(p).filter(b => b.f === f), ring = op ? op.cerco : menSum(mine) >= garLim(p), as = op ? op.asalto : canAssault(p, mine);
     const D = garArm(p).reduce((t, b) => t + power(b.u, null, 'def', b.f) * vetMult(b), 0) * defMult(p) + garPow(p);
     if (as && (!ring || engSum(mine) > 0 && wp(mine) > D * 1.1)) a.mode = 'asaltar';
     else if (ring) a.mode = 'cercar';
@@ -6058,7 +6070,10 @@ function runCmd(f, c) {
     case 'gar': { const a = A(c.a); return !!a && garnish(a); }
     case 'ungar': { const a = A(c.a); if (!a || a.gar == null || trapped(a)) return false; ungar(a); return true; }
     case 'sally': { const a = A(c.a); return !!a && sally(a); }
-    case 'smode': { const a = A(c.a); if (!a || a.atWall == null || !['asaltar', 'cercar'].includes(c.m)) return false; const p = P(a.atWall), l = wallMen(p).filter(b => b.f === f); if (c.m === 'asaltar' && !canAssault(p, l)) return false; for (const b of l) b.mode = c.m; return true; }
+    case 'smode': { const a = A(c.a); if (!a || a.atWall == null || !['asaltar', 'cercar'].includes(c.m)) return false; const p = P(a.atWall), l = wallMen(p).filter(b => b.f === f); if(memoria18()){
+      const op=opciones23(p,a);
+      if(!(c.m==='asaltar'?op.asalto:op.cerco))return false;
+    }else if (c.m === 'asaltar' && !canAssault(p, l)) return false; for (const b of l) b.mode = c.m; return true; }
     case 'lift': { const a = A(c.a); return !!a && a.at === null && a.atWall === a.to && !a.meet && turnBack(a); }
     case 'retreat': { const a = A(c.a); return !!a && retreat(a); }
     case 'stop': { const a = A(c.a); if (!a) return false; a.path = []; a.ord = []; delete a.fuera; return true; }
@@ -12904,10 +12919,14 @@ function sgCmds(a) {
   if (a.at === null) {
     if (a.atWall !== a.to || a.meet) return '';
     const p = P(a.to), S = sgInfo(p); if (!S) return '';
-    const mine = wallMen(p).filter(b => b.f === a.f), can = canAssault(p, mine), asl = isAssault(a, p, mine), need = Math.max(0, Math.ceil(garLim(p) - menSum(mine) - 0.01));
+    const op=memoria18()?opciones23(p,a):null;
+    const mine = wallMen(p).filter(b => b.f === a.f), can = op ? op.asalto : canAssault(p, mine), asl = isAssault(a, p, mine), need = Math.max(0, Math.ceil(garLim(p) - menSum(mine) - 0.01));
     const wH = wallHours(p, menSum(mine), engSum(mine), vetOf(mine)) * (1 + ASE.garWall * garOcc(p)) / wallSpd(mine) * wallHp(p) / wallMax(p);
-    return (isCity(p) ? cmdTile('sgas', 'cat', _t('Asaltar'), can ? `${_t('Derriba la muralla en ')}${fmtH(wH)}` : _t('Desde murallas de nivel 2 hace falta una máquina de asedio'), !can, can && asl)
-      + cmdTile('sgce', 'muro', _t('Asediar'), need ? `${_t('Faltan ')}${need}${_t(' soldados: para asediar hacen falta ')}${garLim(p)}` : `${_t('Nadie entra ni sale. Cae por hambre en ')}${fmtH(foodOf(p) + Math.max(0, starveT() - (p.hg ? p.hg.st : 0)))}`, !!need, !asl && !need) : '')
+    const disputa=op && !need && !op.cerco;
+    const aviso=disputa?textoInicio('No controlás el cerco. Reforzá el bloqueo o levantá el sitio.','You do not control the blockade. Reinforce or withdraw.','Você não controla o cerco. Reforce ou retire suas tropas.'):'';
+    const riesgo=op?textoInicio(' · Bajo fuego de la muralla',' · Under fire from the walls',' · Sob fogo das muralhas'):'';
+    return (isCity(p) ? cmdTile('sgas', 'cat', _t('Asaltar'), can ? `${_t('Derriba la muralla en ')}${fmtH(wH)}${riesgo}` : _t('Desde murallas de nivel 2 hace falta una máquina de asedio'), !can, can && asl)
+      + cmdTile('sgce', 'muro', _t('Asediar'), disputa ? aviso : need ? `${_t('Faltan ')}${need}${_t(' soldados: para asediar hacen falta ')}${garLim(p)}` : `${_t('Nadie entra ni sale. Cae por hambre en ')}${fmtH(foodOf(p) + Math.max(0, starveT() - (p.hg && (!op || p.hg.f===a.f) ? p.hg.st : 0)))}`, !!need||!!disputa, !asl && !need && !disputa) : '')
       + cmdTile('sgno', 'next', _t('Levantar sitio'), `${_t('Vuelve a ')}${esc(P(a.from).name)}`);
   }
   const p = P(a.at); if (p.sea || p.owner !== a.f || !isCity(p) || a.path.length) return '';
