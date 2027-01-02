@@ -7,7 +7,8 @@
 // - metros de ciudad3: a = derecha, b = hacia el fondo; m2(q) = [x*K, -y*K]
 // - locales de citySprite: x respecto de citySite, y = (mundoY - citySite.y) / CY  →  x = a/K, y = -b/K
 // - ejes de los edificios (pie = [x0, x1, y0, y1]): aP(x, y) = [(x+y)·H2, (y-x)·H2], escalados por k (kp en el palacio, 1 en la villa)
-// Cubre SOLO palacio y villa. Casas, templos, mercados, murallas, granjas, astilleros y árboles NO están aquí (ver pruebas/huellas-g3.md).
+// centro() cubre palacio y villa sin escena ni JSON. El resto de los edificios (casas, templo, mercado, granjas, astilleros…) sale del plano
+// que arma CIUDAD3.plano con el mismo armado del render (bloquea / cruzaPlano / coste / callesCruzadas). Murallas y árboles: ver pruebas/huellas-g3.md.
 (function (raiz, hace) { const M = hace(); if (typeof module === 'object' && module.exports) module.exports = M; else raiz.HUELLAS = M; })(typeof self !== 'undefined' ? self : this, () => {
   const H2 = Math.SQRT1_2, K0 = 2.8, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const aP = (x, y) => [(x + y) * H2, (y - x) * H2];
@@ -94,5 +95,19 @@
     return true;
   }
 
-  return { PIE, DAR, escala, centro, dentro, cruza, aP, reinoDe };
+  // ---------- G3 · plano completo (CIUDAD3.plano / CIUDAD.plano): todos los edificios colocados por armar, no sólo el central ----------
+  // P = plano (ver pruebas/huellas-g3.md). Cada huella trae L (4 esquinas locales) y sirve tal cual para dentro/cruza.
+  const solidos = P => (P.centro ? [P.centro] : []).concat(P.edificios || []);
+  // índice de la primera huella que contiene (x, y) locales, o -1 (0 = edificio central si lo hay)
+  function bloquea(P, x, y, margen = 0) { const S = solidos(P); for (let i = 0; i < S.length; i++) if (dentro(S[i], x, y, margen)) return i; return -1; }
+  // índice de la primera huella que toca el segmento, o -1
+  function cruzaPlano(P, x0, y0, x1, y1, margen = 0) { const S = solidos(P); for (let i = 0; i < S.length; i++) if (cruza(S[i], x0, y0, x1, y1, margen)) return i; return -1; }
+  // coste a pie del tramo en metros: el largo si no toca ninguna huella, Infinity si la cruza
+  const coste = (P, x0, y0, x1, y1, margen = 0) => cruzaPlano(P, x0, y0, x1, y1, margen) >= 0 ? Infinity : Math.hypot(x1 - x0, y1 - y0) * P.K;
+  // tramos de calles/caminos (metros del plano) que pisan una huella: [{ tipo, i, j, solido }]
+  function callesCruzadas(P, margen = 0) {
+    const o = []; for (const tipo of ['calles', 'caminos']) (P[tipo] || []).forEach((L, i) => { for (let j = 1; j < L.length; j++) { const s = cruzaPlano(P, L[j - 1][0] / P.K, -L[j - 1][1] / P.K, L[j][0] / P.K, -L[j][1] / P.K, margen); if (s >= 0) o.push({ tipo, i, j, solido: s }); } }); return o;
+  }
+
+  return { PIE, DAR, escala, centro, dentro, cruza, aP, reinoDe, solidos, bloquea, cruzaPlano, coste, callesCruzadas };
 });
