@@ -7428,10 +7428,19 @@ const piloto13=conjunto15 || new URLSearchParams(location.search).get('niebla')=
 const activo13=()=>piloto13 && !!state && !NET && !state.camp && anyFog();
 let vista13=null, sesion13=null, jugador13=null;
 const vigente13=()=>sesion13===state && jugador13===state.player;
+// B21: sólo hitos observados. La ocupación no demuestra procedencia cultural.
+const hitos21=new Set(['santuario','paso','puerto']);
+function cartografia21(id){
+  if(!state || NET || state.camp)return null;
+  const d=dato13(id);
+  if(d.hora==null || !hitos21.has(d.hito21))return null;
+  return {id,estado:d.status,hora:d.hora,tipo:d.hito21,etiqueta:TRAITS[d.hito21].n};
+}
 function observa13(p){
   const dato={id:p.id,name:p.name,x:p.x,y:p.y,sea:!!p.sea};
   if(!p.sea) Object.assign(dato,{owner:p.owner,terrain:p.terrain,city:!!p.city,capital:!!p.capital,
     muro:p.b.muro||0,breach:!!p.breach,valor:worthStars(p)});
+  if(conjunto15 && !NET && !state.camp && !p.sea && hitos21.has(p.trait))dato.hito21=p.trait;
   return dato;
 }
 function memoriza13(v){
@@ -7477,7 +7486,7 @@ function texto13(id){
 }
 if(piloto13)window.Niebla13=Object.freeze({
   activa:activo13,zona:zona13,provincia:dato13,
-  ...(conjunto15?{cicatrices:cicatrices19}:{}),
+  ...(conjunto15?{cicatrices:cicatrices19,cartografia:cartografia21}:{}),
   ejercitos:()=>state.armies.filter(a=>zona13(armyPlace(a))==='visible'&&seeArmy(a))
     .map(a=>({id:a.id,f:a.f,provincia:armyPlace(a),cantidad:Math.ceil(count(a.u))}))
 });
