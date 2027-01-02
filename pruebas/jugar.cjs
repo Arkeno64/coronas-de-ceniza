@@ -756,6 +756,10 @@ async function jugar(nav, nombre, url) {
         if(process.env.SAROST){console.log(await p.evaluate(require('./sarost.cjs')));break}
         if(process.env.B16){
           const base=await p.evaluate(()=>{state.speed=0;return JSON.stringify(state)});
+          if(process.env.B26){
+            console.log(await p.evaluate(require('./consolidacion-b26.cjs')));
+            await p.evaluate(s=>{state=JSON.parse(s);calcHops();updateFog(true)},base);
+          }
           console.log(await require('./logistica-b16.cjs')(p));
           await p.evaluate(s=>{state=JSON.parse(s);calcHops();updateFog(true)},base);
           console.log(await p.evaluate(require('./logistica-b11.cjs')));
