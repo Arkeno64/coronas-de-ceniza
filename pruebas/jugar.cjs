@@ -88,7 +88,7 @@ async function jugar(nav, nombre, url) {
   let paso = '', t0 = 0;
   const pasos = {
     'abrir el menú': async () => {
-      await p.goto(url + (process.env.B24?(process.env.B24==='normal'?'/':'/?prueba='+process.env.B24):process.env.B15?'/?prueba=B15'+(process.env.G3E?'&solidos=G3':''):process.env.B16?'/?logistica=B16&zona=B8':process.env.B14?'/?asedio=B14&zona=B8':process.env.B13?'/?niebla=B13&zona=B8':process.env.B8?'/?zona=B8':'/'), { timeout: 60000 });
+      await p.goto(url + (process.env.B24?(process.env.B24==='normal'?'/':'/?prueba='+process.env.B24):process.env.B15?'/?prueba=B15'+(process.env.G3E?'&solidos=G3':''):process.env.B16?'/?logistica=B16&zona=B8':process.env.B14?'/?asedio=B14&zona=B8':process.env.B13?'/?niebla=B13&zona=B8'+(process.env.G2?'&nieblaVisual=G2':''):process.env.B8?'/?zona=B8':'/'), { timeout: 60000 });
       await p.waitForSelector('#startBtn', { timeout: 60000 });
       exigir(await p.evaluate(() => !!window.ONLINE), 'no arrancó la parte online (cuentas, nube, ranking)');
       await revisar('el menú');
@@ -589,6 +589,10 @@ async function jugar(nav, nombre, url) {
   let ok = true;
   try {
     for (paso in pasos) {
+      if(process.env.B13 && process.env.G2 && paso==='tocar el mapa'){
+        console.log(JSON.stringify(await require('./niebla-g2.cjs')(p,CAPTURAS)));
+        if(errores.length)throw Error(errores.join(' '));break;
+      }
       if(process.env.B13 && paso==='tocar el mapa'){
         console.log(await p.evaluate(require('./niebla-b13.cjs')));
         if(errores.length)throw Error(errores.join(' '));break;
