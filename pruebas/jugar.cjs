@@ -763,6 +763,17 @@ async function jugar(nav, nombre, url) {
         }
         if(process.env.FOCAL15){
           const base=await p.evaluate(()=>{state.speed=0;return JSON.stringify(state)});
+          if(process.env.B25){
+            for(const prueba of ['aguantar-b25','despliegue-b15','muro-b2','victoria-b5','costa-ruta-qa']){
+              const r=await p.evaluate(require('./'+prueba+'.cjs'));
+              if(r?.noCaso||r?.entradaAgua)throw Error(prueba);
+              console.log(prueba,prueba==='aguantar-b25'?r:'ok');
+              await p.evaluate(s=>{state=JSON.parse(s);updateFog(true);calcHops()},base);
+            }
+            await pasos['interceptar a ×12, dirigir y retirarse']();
+            await pasos['interceptar a ×12, dirigir y retirarse'](true);
+            if(errores.length)throw Error(errores.join(' '));break;
+          }
           if(process.env.DESVIO){
             for(const m of ['auto','manual','huida']){
               const r=await p.evaluate(require('./costa-ruta-qa.cjs'),m);console.log(m,r.caso?.name,r.fin,r.max,r.lateral,r.ms);

@@ -1,0 +1,30 @@
+module.exports=()=>{
+ const ok=(v,m)=>{if(!v)throw Error(m)},me=state.player,f=FIDS.find(k=>k!==me&&state.factions[k]?.alive);
+ state.armies=[];state.speed=0;rel(me,f).st='guerra';
+ const p=state.provs.find(q=>!isCity(q)&&!q.coast&&!q.b.muro&&q.terrain==='llanura'&&seco15([q.x,q.y],[0,0],[32,0]));
+ ok(p,'llanura');
+ const o=[p.x,p.y],a=newArmy(me,p.id,{lan:8,cab:4}),e=newArmy(f,p.id,{lan:8});
+ tacPon(a,o,1,0);tacPon(e,o,-1,0);
+ a.tac.au=0;e.tac.au=1;
+ const {lan,cab}=a.tac.b;
+ lan.splice(0,2,0,0);cab.splice(0,2,1,0);e.tac.b.lan.splice(0,2,32,0);
+ lan[7]=.8;
+ ok(tacModo(a,'agu','lan')&&tacModo(a,'car','cab'),'órdenes');
+ const tick=()=>{state.time+=STEP;tacStep(p,[a],[e],me,STEP)};
+ tick();
+ const dx=lan[0],avance=cab[0]-1;
+ ok(!dx&&!lan[1]&&!lan[7]&&avance>0&&cab[7]>0,'línea '+JSON.stringify({dx,impulso:lan[7],avance}));
+ ok(tacModo(a,'agu','cab'),'frenar');
+ tick();ok(!cab[7]&&cab[0]===avance+1,'impulso');
+ save();state=load();
+ const u=state.armies.find(x=>x.id===a.id);
+ ok(u.tac.m.lan==='agu'&&u.tac.m.cab==='agu'&&!u.tac.b.cab[7],'recarga');
+ const pos=JSON.stringify(u.tac.b);tacManda(u,1);tacManda(u,0);
+ ok(JSON.stringify(u.tac.b)===pos&&!u.tac.prepara,'mando');
+ const rival=state.armies.find(x=>x.id===e.id);
+ u.u.cab=0;state.time+=STEP;tacStep(P(p.id),[u],[rival],me,STEP);
+ ok(!u.tac.b.cab&&!u.tac.m.cab&&u.tac.b.lan,'pelotón eliminado');
+ u.tac.b.lan[6]=0;state.time+=STEP;tacStep(P(p.id),[u],[rival],me,STEP);
+ ok(tacHuye(u.tac.b.lan)&&!u.tac.m.lan,'huida prevalece sobre aguantar');
+ return {dx,avance};
+}
