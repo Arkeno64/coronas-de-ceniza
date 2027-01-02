@@ -3129,8 +3129,8 @@ function cambiarRumbo(a,dest,libre,punto) {
   return true;
 }
 function orderMove(a, dest, libre) { // libre: [x, y] del mapa, si el jugador eligió ir por fuera del camino hasta ese punto
+  if (enFrente(a)) return false; // salir del encuentro requiere Retirada
   if (mismaMarcha(a,dest,libre)) return true;
-  if (a.frente != null) return false; // salir del encuentro requiere Retirada
   let start; if (libre && (P(dest).sea || landN(a.u) < 0.5)) libre = null; const punto = libre && (() => { const p = P(dest); if (pisable(p, ...libre)) return [dest, Math.round(wdx(libre[0] - p.x) * 10) / 10, Math.round((libre[1] - p.y) * 10) / 10]; return null; })();
   if (libre && a.at === dest) { if (!punto || trapped(a)) return false; ungar(a); a.path = []; a.esp = punto; delete a.pos; return true; } // dentro de la misma provincia, cambia de lugar
   if (trapped(a)) return false; // cercados: solo pueden salir a pelear
@@ -3640,7 +3640,8 @@ function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde
       if (q.a.gl && !T.w && L.some(e => e.a === q.a && (tacHuye(e.b) || tacVal(e.b) < 0.3)) && Math.random() < lv * dt * 5) tacArenga(q.a); } });
   if (!NET) for (const lado of G) for (const { b } of lado) pasoTactico.set(b, [b[0], b[1], b[2], state.time]);
   for (let sub = 0, z = Math.random() < 0.5 ? 1 : 0; sub < 2; sub++) [0, 1].map(i => i ^ z ^ sub).forEach(s => { const L = G[s], O = G[1 - s]; for (const q of L) {
-    const inicio=cruce && q.b.slice(0,2);
+    const seco=manual15 && !p?.sea && RACE(q.a.f)!=="triton";
+    const inicio=(cruce||seco) && q.b.slice(0,2);
     try {
     const b = q.b, modo = q.T.m[q.k], h = dt / 2 * (TAC_JIN[q.k] ? TAC.jin : TAC.pie) * (RACE(q.a.f) === 'gigante' ? 0.8 : 1) * (modo === 'car' ? 1.5 : 1);
     if(prepara){
@@ -3651,7 +3652,7 @@ function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde
       const paso=manual15?h*1.35:h;
       const f=Math.min(1,paso/l), x=b[0]+dx*f,y=b[1]+dy*f;
       if(O.some(e=>Math.hypot(e.b[0]-x,e.b[1]-y)<(e.d[1]+q.d[1])/2+1) ||
-         wetAt(o[0]+x,o[1]+y*TACY)){delete q.T.q[q.k];continue;}
+         (wetAt(o[0]+x,o[1]+y*TACY) && !(manual15 && RACE(q.a.f)==="triton"))){delete q.T.q[q.k];continue;}
       b[0]=x;b[1]=y;b[2]=Math.atan2(dy,dx);
       if(f===1)delete q.T.q[q.k];
       continue;
@@ -3689,6 +3690,14 @@ function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde
         const t=guarda && cruce.dentro(inicio) && !cruce.dentro(q.b)?0:cruce(inicio,q.b,q.a.f);
         if(t<1) for(let i=0;i<2;i++) q.b[i]=inicio[i]+t*(q.b[i]-inicio[i]);
       }
+      if(seco && (q.b[0]!==inicio[0] || q.b[1]!==inicio[1])){
+        const dx=q.b[0]-inicio[0], dy=q.b[1]-inicio[1];
+        const pasos=Math.ceil(Math.hypot(dx,dy*TACY)*2);
+        for(let j=1;j<=pasos;j++)if(wetAt(o[0]+inicio[0]+dx*j/pasos,o[1]+(inicio[1]+dy*j/pasos)*TACY)){
+          q.b[0]=inicio[0]+dx*(j-1)/pasos;q.b[1]=inicio[1]+dy*(j-1)/pasos;
+          q.b[4]=0;break;
+        }
+      }
     }
   } });
   if(prepara)return [0,0];
@@ -3720,7 +3729,7 @@ function tacModo(a, m, t) { const T = tacOf(a); if (!T) return false; if (!T.m) 
 }
 function tacVa(p, A, B, fa, dt) { try { return tacStep(p, A, B, fa, dt); } catch (e) { if (!tacVa.e) { tacVa.e = 1; console.error(e); } return [1, 1]; } } // un fallo acá no puede frenar la partida
 function tacOrden(a, t, x, y) { // el jugador manda una tropa a un lugar del campo o contra una tropa enemiga
-  const T = tacOf(a); if (!T || !T.b[t] || tacHuye(T.b[t]) || !isFinite(x) || !isFinite(y)) return false; const R = tacR(a), l = Math.hypot(x, y); if (l > R) { x *= R / l; y *= R / l; }
+  const T = tacOf(a); if (!T || !T.b[t] || tacHuye(T.b[t]) || !isFinite(x) || !isFinite(y)) return false; const R = mando15() && T.prepara ? (T.radio15??=Math.max(tacR(a),...Object.values(T.b).map(b=>Math.hypot(b[0],b[1])+8))) : tacR(a), l = Math.hypot(x, y); if (l > R) { x *= R / l; y *= R / l; }
   for (const e of tacTodos()) { const V = e !== a && hostile(e.f, a.f) && tacOf(e); if (V && V.o[0] === T.o[0] && V.o[1] === T.o[1]) for (const k in V.b) if (Math.hypot(V.b[k][0] - x, V.b[k][1] - y) < tacDim(e, k)[0] / 2 + 1) { T.q[t] = [e.id + k]; if(T.puestos15)delete T.puestos15[t]; T.b[t][4] = 0; if (T.m && T.m[t] === 'agu') delete T.m[t]; return true; } }
   if(piloto14 && T.ciudad14!=null){
     const p=P(T.ciudad14);
@@ -3729,7 +3738,7 @@ function tacOrden(a, t, x, y) { // el jugador manda una tropa a un lugar del cam
       if((p.owner===a.f && !paso.dentro([x,y]))||paso(T.b[t],[x,y],a.f)<1)return false;
     }
   }
-  if (wetAt(T.o[0] + x, T.o[1] + y * TACY)) return false; if(T.puestos15)T.puestos15[t]=1; T.q[t] = [[Math.round(x * 10) / 10, Math.round(y * 10) / 10]]; T.b[t][4] = 0; if (T.m) delete T.m[t]; return true;
+  if (wetAt(T.o[0] + x, T.o[1] + y * TACY) && !(mando15() && RACE(a.f)==='triton')) return false; if(T.puestos15)T.puestos15[t]=1; T.q[t] = [[Math.round(x * 10) / 10, Math.round(y * 10) / 10]]; T.b[t][4] = 0; if (T.m) delete T.m[t]; return true;
 }
 // El frente congela prog. Al ganar, proyectar el centro de los supervivientes
 // sobre el tramo pendiente, sin sustituir la ruta ni adelantar una puerta cerrada.
@@ -11722,9 +11731,14 @@ function armyAtScreen(sx, sy) {
 }
 const placeAt = (x, y) => { const id = provAt(x, y); return id >= 0 ? id : seaAt(x, y); };
 // por qué no hay camino: una provincia hostil defendida en medio, o el mar
+const enFrente=a=>a.frente!=null;
+const avisoFrente=()=>_t('En combate')+' · '+_t('Retirada');
+const ocultoRuta=p=>activo13() && zona13(p.id)!=='visible';
 function noPathWhy(a, dest) {
+  if(enFrente(a))return avisoFrente();
+  if(ocultoRuta(P(dest)))return '';
   const st = a.at !== null ? a.at : a.to, alt = findPath(a.f, st, dest, a.u, true);
-  if (alt) { const b = alt.slice(0, -1).map(P).find(q => canAttack(a.f, q) && armiesAt(q.id).some(x => x.f === q.owner || x.f === 'neutral')); if (b) return `${_t(": antes hay que tomar ")}${b.name}${_t(", que tiene tropas")}`; return ''; }
+  if (alt) { if(alt.some(id=>ocultoRuta(P(id))))return ""; const b = alt.slice(0, -1).map(P).find(q => canAttack(a.f, q) && armiesAt(q.id).some(x => x.f === q.owner || x.f === 'neutral')); if (b) return `${_t(": antes hay que tomar ")}${b.name}${_t(", que tiene tropas")}`; return ''; }
   return noSeaWhy(a);
 }
 const noSeaWhy = a => !canSail(state.player, a.u) ? _t(': para cruzar el mar hacen falta transportes (astillero) o la investigación Embarque de tropas') : boardsShips(a.u) && a.at !== null && !hasYard(state.player, P(a.at)) ? _t(': las tropas con barcos embarcan en un astillero propio o aliado') : '';
@@ -11742,13 +11756,16 @@ function hover(sx, sy) {
   const mineSel = state.armies.find(x => x.id === selArmy && x.f === state.player);
   if (mineSel && playing && !(a && a.f === state.player)) {
     const [x, y] = toWorld(sx, sy), dest = a ? (a.at !== null ? a.at : a.to) : campoMode && provAt(x, y) >= 0 ? provAt(x, y) : placeAt(x, y); previewXY = [x, y]; if (campoMode) needFrame = true;
-    if (dest !== previewDest) {
+    if(enFrente(mineSel)||dest>=0&&ocultoRuta(P(dest))){previewDest=-2;previewPath=null;}
+    else if (dest !== previewDest) {
       previewDest = dest; previewPath = null;
       if (dest >= 0 && (P(dest).sea || passable(state.player, P(dest)))) { const st = mineSel.at !== null ? mineSel.at : mineSel.to; previewPath = st === dest ? [] : findPath(state.player, st, dest, mineSel.u, false, campoMode, mineSel); }
     }
     if (dest >= 0) {
       const q = P(dest);
-      if (!q.sea && !passable(state.player, q)) text = `${q.name}${_t(" · en paz con ")}${F[q.owner].name}${_t(": hay que declarar la guerra")}`;
+      if(enFrente(mineSel))text=avisoFrente();
+      else if(ocultoRuta(q))text=state.mapa13?.[state.player]?.[dest]?.name||_t("Niebla de guerra");
+      else if (!q.sea && !passable(state.player, q)) text = `${q.name}${_t(" · en paz con ")}${F[q.owner].name}${_t(": hay que declarar la guerra")}`;
       else if (!previewPath) text = `${q.name}${_t(" · no hay camino")}${noPathWhy(mineSel, dest)}`;
       else { text = `${_t("Enviar a ")}${q.name}${_t(" · llega en ")}${fmtH(etaOf({ ...mineSel, path: previewPath, fuera: campoMode && !a && dest < NL ? destinoCampo(q,x,y) : undefined }))}`;
         if (!q.sea && q.owner !== state.player) { const di = defInfo(q, state.player); text += `${_t(" · defensa ")}${di.lvl} ×${di.mult.toFixed(2)}${di.walls ? `${_t(" · murallas ")}${di.walls}` : ''}${di.superm ? _t(' + supermuralla') : ''}${riesgo(mineSel,q)}`; } }
@@ -11817,21 +11834,22 @@ function sendGroup(dest, chain) {
   previewDest = -2; renderPanel();
 }
 function sendTo(army, dest, chain = false, libre = null) {
+  if(enFrente(army)){toast(avisoFrente(),"bad");return;}
   if (!chain && mismaMarcha(army,dest,libre)) return;
   if (trapped(army)) { toast(_t('Asediados: solo pueden salir a pelear'), 'bad'); return; }
-  const q = P(dest);
+  const q = P(dest), oculta=ocultoRuta(q), nombre=oculta?(state.mapa13?.[state.player]?.[dest]?.name||_t("Niebla de guerra")):q.name;
   if (chain && (army.at === null || army.path.length || (army.ord && army.ord.length))) {
-    if (!q.sea && !passable(state.player, q)) { toast(`${_t("Estás en paz con ")}${F[q.owner].name}${_t(": declara la guerra antes de encadenar esa orden.")}`, 'bad'); return; }
+    if (!q.sea && !passable(state.player, q)) { if(oculta)return toast(_t("No hay camino"),"bad"); toast(`${_t("Estás en paz con ")}${F[q.owner].name}${_t(": declara la guerra antes de encadenar esa orden.")}`, 'bad'); return; }
     if (dest === lastStop(army)) return;
     if ((army.ord || []).length >= 8) { toast(_t('Máximo 8 órdenes encadenadas.'), 'bad'); return; }
-    cmd({ k: 'move', a: army.id, dest, chain: true }); toast(`${_t("Orden ")}${army.ord.length + 1}${_t(": luego irá a ")}${q.name}.`, 'me'); renderPanel(); return;
+    cmd({ k: 'move', a: army.id, dest, chain: true }); toast(`${_t("Orden ")}${army.ord.length + 1}${_t(": luego irá a ")}${nombre}.`, 'me'); renderPanel(); return;
   }
-  if (!q.sea && !passable(state.player, q)) { pendingWar = { f: q.owner, dest }; renderPanel(); return; }
+  if (!q.sea && !passable(state.player, q)) { if(oculta)return toast(_t('No hay camino'),'bad'); pendingWar = { f: q.owner, dest }; renderPanel(); return; }
   pendingWar = null;
   if (libre && army.at === dest) { const ok = cmd({ k: 'move', a: army.id, dest, libre: libre.map(v => Math.round(v * 10) / 10) }); toast(ok ? _t('El ejército cambia de lugar.') : _t('Ahí no se puede acampar: es agua, montaña o la ciudad.'), ok ? 'me' : 'bad'); if (ok) SND.play('march'); previewDest = -2; renderPanel(); return; }
-  if (!cmd({ k: 'move', a: army.id, dest, ...(libre ? { libre: libre.map(v => Math.round(v * 10) / 10) } : {}) })) toast(`${_t("No hay camino hacia ")}${q.name}${noPathWhy(army, dest) || _t(': hay provincias en paz o defendidas en medio')}.`, 'bad');
-  else if (army.at !== null && !army.path.length) toast(`${_t("El ejército ya está en ")}${q.name}.`);
-  else { tip.hidden = true; toast(`${_t("En marcha hacia ")}${q.name}${_t(" · llega en ")}${fmtH(etaOf(army))}${riesgo(army,q)}${!state.speed && !spTurns() ? ' · '+_t('En pausa') : ''}`, 'me'); SND.play(q.sea || q.owner === state.player ? 'march' : 'attack'); selArmy = -1; selGroup = []; previewPath = null; }
+  if (!cmd({ k: 'move', a: army.id, dest, ...(libre ? { libre: libre.map(v => Math.round(v * 10) / 10) } : {}) })) toast(`${_t("No hay camino hacia ")}${nombre}${noPathWhy(army, dest) || _t(': hay provincias en paz o defendidas en medio')}.`, 'bad');
+  else if (army.at !== null && !army.path.length) toast(`${_t("El ejército ya está en ")}${nombre}.`);
+  else { tip.hidden = true; toast(`${_t("En marcha hacia ")}${nombre}${_t(" · llega en ")}${fmtH(etaOf(army))}${oculta?"":riesgo(army,q)}${!state.speed && !spTurns() ? ' · '+_t('En pausa') : ''}`, 'me'); SND.play(q.sea || q.owner === state.player ? 'march' : 'attack'); selArmy = -1; selGroup = []; previewPath = null; }
   previewDest = -2; renderPanel();
 }
 // clic derecho con un ejército tuyo elegido: marchar hacia ahí (2D y 3D)
@@ -13683,7 +13701,7 @@ function showStart() {
     <nav class="mmsys">${MM_SYS.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mini" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}<span class="mmadm" hidden><button class="mmbtn mini" id="admBtn" title="${_t('Herramientas de administración')}"><svg><use href="#i-lock"/></svg><b>Admin</b></button><span class="mmadmlist" hidden>${items.filter(it => MM_ADMIN.includes(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</span></span>${langPicker('mmlang')}</nav>
     <p class="mmesc">${_t('¿Se ve muy chico? Tu navegador está en modo «Sitio de escritorio». Desactívalo en su menú para jugar más cómodo.')}</p>
     <p class="mmfoot">${_t('Flechas para moverte · Enter para elegir')}</p></div>
-  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? (' · PREPROD '+(pilotoLog?'B11':'B10')+(piloto13?' + B13':'')+(piloto14?' + B14':'')+(conjunto15?' + B15.1':'')+(window.M57?' + M57':'')+(zonaB8?' + B8':'')) : ''}</small>`;
+  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? (' · PREPROD '+(pilotoLog?'B11':'B10')+(piloto13?' + B13':'')+(piloto14?' + B14':'')+(conjunto15?' + B15.2':'')+(window.M57?' + M57':'')+(zonaB8?' + B8':'')) : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
   // ciudad viva de fondo (Emiliano 2026-12-28): un pueblo distinto en cada visita. Si no se puede cargar, vuelve el fondo del caballero
   const vivo = ov.querySelector('#mmVivo'); if (vivo) window.CIUDAD_VIVA.poner(vivo, { alFallar: () => { window.CIUDAD_VIVA = null; if (vivo.isConnected && document.getElementById('mainMenu')) showStart(); } });
