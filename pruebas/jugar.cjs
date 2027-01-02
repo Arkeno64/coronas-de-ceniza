@@ -48,6 +48,7 @@ function exigir(cond, msg) { if (!cond) throw new Error(msg); }
 async function jugar(nav, nombre, url) {
   const errores = [], ctx = await nav.newContext({ ...PANTALLAS[nombre], ...(process.env.RETINA ? {deviceScaleFactor:2} : {}), serviceWorkers: 'block' });
   const p = await ctx.newPage();
+  if(process.env.G1REGIONAL) await p.addInitScript(()=>{let s=20270102;Math.random=()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};});
   if(process.env.ILU2D) await p.addInitScript(()=>localStorage.setItem('valdmora-lejos','0'));
   if (process.env.SIN_COMPRESOR) await p.addInitScript(() => {
     Object.defineProperty(OffscreenCanvas.prototype,'convertToBlob',{value:undefined});
@@ -928,6 +929,11 @@ async function jugar(nav, nombre, url) {
                 console.log('G1 región fría',z,JSON.stringify(muestras));
                 await p.screenshot({path:path.join(CAPTURAS,'g1-regional-final-'+z+'.png')});
               }
+            }
+            if(process.env.G1REGIONAL){
+              const t=Date.now();await p.evaluate(at=>{cam.z=1.3;centerOn(...at);needFrame=true;},at);let n;
+              do{n=await p.evaluate(()=>({faltan:MUNDO.faltan(),bytes:MUNDO.mem()}));if(!n.faltan)break;await p.waitForTimeout(100);}while(Date.now()-t<5000);
+              console.log('G1 regreso tibio 1.3',JSON.stringify({ms:Date.now()-t,...n}));
             }
           }
           break;
