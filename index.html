@@ -35,7 +35,7 @@
 (function(){if(/iPhone|iPad|iPod/.test(navigator.userAgent)){var m=document.querySelector('meta[name=viewport]');m.content+=',maximum-scale=1'} /* iOS: no amplía solo al tocar un campo de texto; el gesto de pellizcar sigue andando */
 var v=window.visualViewport;if(!v)return;var r=document.documentElement;
 function f(){var z=v.scale>1.005&&v.scale<1.6,p=function(k,n){r.style.setProperty(k,(z?Math.max(0,Math.round(n)):0)+'px')};p('--vvl',v.offsetLeft);p('--vvr',r.clientWidth-v.offsetLeft-v.width);p('--vvb',r.clientHeight-v.offsetTop-v.height)}
-v.addEventListener('resize',f);v.addEventListener('scroll',f);f()})();</script><script>var VALD_VER="v279";/* Actualizar el identificador PRE_BUILD en cada publicación de Pre. Sólo informativo: no invalida el mapa ni guardados. */var PRE_BUILD="B35 · 02/01/2027 10:16 ART";</script><script>/* preprod (pre.valdmora.com): sin métricas, ranking ni compras reales */var VALD_PRE=location.hostname==="pre.valdmora.com";window.M57=VALD_PRE && new URLSearchParams(location.search).get("mapa")!=="M53";/* app de Android (Capacitor, packaging/mobile): sin compras, login por el navegador del sistema, enlaces a valdmora.com */var VALD_APP=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());if(VALD_APP){document.documentElement.classList.add('vapp');document.write('<style>.vapp a[href="/pricing"],.vapp .ysep:has(+ a[href="/pricing"]){display:none!important}</style>');}if(VALD_APP)document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(!h||h[0]==='#'||/^(javascript|mailto|tel):/i.test(h))return;var u=/^https?:/i.test(h)?h:h[0]==='/'?'https://valdmora.com'+h:null;if(!u||/^https?:\/\/localhost/i.test(u))return;e.preventDefault();Capacitor.Plugins.Browser.open({url:u});},true);</script><script>document.write('<script src="i18n.js?v40-' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=2"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
+v.addEventListener('resize',f);v.addEventListener('scroll',f);f()})();</script><script>var VALD_VER="v279";/* Actualizar el identificador PRE_BUILD en cada publicación de Pre. Sólo informativo: no invalida el mapa ni guardados. */var PRE_BUILD="B36 · 02/01/2027 10:24 ART";</script><script>/* preprod (pre.valdmora.com): sin métricas, ranking ni compras reales */var VALD_PRE=location.hostname==="pre.valdmora.com";window.M57=VALD_PRE && new URLSearchParams(location.search).get("mapa")!=="M53";/* app de Android (Capacitor, packaging/mobile): sin compras, login por el navegador del sistema, enlaces a valdmora.com */var VALD_APP=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());if(VALD_APP){document.documentElement.classList.add('vapp');document.write('<style>.vapp a[href="/pricing"],.vapp .ysep:has(+ a[href="/pricing"]){display:none!important}</style>');}if(VALD_APP)document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(!h||h[0]==='#'||/^(javascript|mailto|tel):/i.test(h))return;var u=/^https?:/i.test(h)?h:h[0]==='/'?'https://valdmora.com'+h:null;if(!u||/^https?:\/\/localhost/i.test(u))return;e.preventDefault();Capacitor.Plugins.Browser.open({url:u});},true);</script><script>document.write('<script src="i18n.js?v40-' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=2"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
 window.PWA = (() => {
   let prompt = null;
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -3764,10 +3764,10 @@ function conjuntoPre24(pre,search){
 function etiquetaPre30(search){
   const q=new URLSearchParams(search);
   const base='PRE · '+PRE_BUILD;
-  if(conjuntoPre24(true,search))return base+(q.get('solidos')==='G3'?' · Piloto G3':'');
+  if(conjuntoPre24(true,search))return base+(q.get('solidos')==='G3'?' · Piloto G3':'')+(q.get('nieblaVisual')==='G2'?' · Piloto G2':'');
   const modos=[['zona','B8'],['asedio','B14'],['niebla','B13'],['logistica','B10'],['logistica','B16'],['mapa','M53']].filter(([k,v])=>q.get(k)===v).map(([,v])=>v);
   if(q.get('prueba')==='B11')return base+' · Alternativa B11'+(modos.length?' ('+modos.join('/')+')':'');
-  return base+' · Variante '+(modos.length?modos.join('/'):'alternativa');
+  return base+' · Variante '+(modos.length?modos.join('/'):'alternativa')+(q.get('nieblaVisual')==='G2'&&q.get('niebla')==='B13'?' · Piloto G2':'');
 }
 const conjunto15=conjuntoPre24(window.VALD_PRE,location.search);
 const mando15=()=>conjunto15 && !NET && !state.camp && !spTurns();
@@ -7858,6 +7858,10 @@ const anyFog = () => fogOn() || hideOn();
 // B13: proyección local. No sustituye los datos autoritativos de simulación.
 const piloto13=conjunto15 || new URLSearchParams(location.search).get('niebla')==='B13';
 const activo13=()=>piloto13 && !!state && !NET && !state.camp && anyFog();
+// G2 (#79): filtros de fuga de lo vivo en lo explorado. Solo con ?nieblaVisual=G2 (Pre o local) y B13 activa; sin la flag todo queda igual.
+const flagG2=piloto13 && (!!window.VALD_PRE || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) && new URLSearchParams(location.search).get('nieblaVisual')==='G2';
+const fuga2=()=>flagG2 && activo13();
+const vivo2=id=>!fuga2() || zona13(id)==='visible';
 let vista13=null, sesion13=null, jugador13=null;
 const vigente13=()=>sesion13===state && jugador13===state.player;
 // B21: sólo hitos observados. La ocupación no demuestra procedencia cultural.
@@ -9621,7 +9625,7 @@ const mkSparks = () => [[255, 246, 200], [236, 214, 255], [214, 255, 246]].map((
   x.fillStyle = `rgba(255,255,255,0.85)`; x.beginPath(); x.moveTo(16, 1); x.lineTo(17.2, 14.8); x.lineTo(31, 16); x.lineTo(17.2, 17.2); x.lineTo(16, 31); x.lineTo(14.8, 17.2); x.lineTo(1, 16); x.lineTo(14.8, 14.8); x.closePath(); x.fill(); return c; }); let SPARK_IM = mkSparks();
 function drawSparks(k, now, vx0, vy0, vx1, vy1) {
   if (k < 0.5 || !SPARKS.length || !state || !state.pueblos || !Object.values(state.pueblos).includes('hada')) return;
-  const on = new Uint8Array(NL); let any = false; for (const p of state.provs) if (p.id < NL && p.owner !== 'neutral' && RACE(p.owner) === 'hada' && known(p.id)) { on[p.id] = 1; any = true; } if (!any) return;
+  const on = new Uint8Array(NL); let any = false; for (const p of state.provs) if (p.id < NL && p.owner !== 'neutral' && RACE(p.owner) === 'hada' && known(p.id) && vivo2(p.id)) { on[p.id] = 1; any = true; } if (!any) return;
   const a0 = Math.min(1, (k - 0.5) * 2.5), sz = 12 / Math.pow(k, 0.55); ctx.save(); ctx.globalCompositeOperation = 'lighter';
   for (const q of SPARKS) { if (!on[q.id] || q.x < vx0 || q.x > vx1 || q.y < vy0 || q.y > vy1) continue;
     const v = Math.sin(now * q.sp * 1.7 + q.ph); if (v < 0.35) continue; const a = Math.pow((v - 0.35) / 0.65, 2) * a0, r = sz * q.s * (0.55 + 0.45 * a), dy = -((now * 2.2 * q.sp + q.ph * 3) % 7);
@@ -11004,7 +11008,7 @@ function renderOver(k, s, lw, lod, isc, pol) {
   const vx0 = cam.x - 20, vy0 = cam.y - 20, vx1 = cam.x + viewW / k + 20, vy1 = cam.y + viewH / k + 20;
   ctx.imageSmoothingEnabled = true; ctx.setTransform(s, 0, 0, s, -cam.x * s, -cam.y * s);
   const SINV = f => window.MUNDO ? MUNDO.sin(f) : f();
-  SINV(() => { if (NEWART && !pol && k >= 1.5 && typeof ROADTEX !== 'undefined') roadFolk(ctx, buildRoads().filter(r => r.seed <= 0.5 && !(r.x1 < vx0 || r.x0 > vx1 || r.y1 < vy0 || r.y0 > vy1) && r.ids.every(id => known(id))), k);
+  SINV(() => { if (NEWART && !pol && k >= 1.5 && typeof ROADTEX !== 'undefined') roadFolk(ctx, buildRoads().filter(r => r.seed <= 0.5 && !(r.x1 < vx0 || r.x0 > vx1 || r.y1 < vy0 || r.y0 > vy1) && r.ids.every(id => known(id) && vivo2(id))), k);
   if (!pol) { drawAmbientSea(k, performance.now() / 1000, vx0, vy0, vx1, vy1); drawShoals(k, performance.now() / 1000, vx0, vy0, vx1, vy1); decor(k); }
   drawSharedWalls(k, vx0, vy0, vx1, vy1); });
   if (!pol) drawSparks(k, performance.now() / 1000, vx0, vy0, vx1, vy1);
@@ -11178,7 +11182,7 @@ function wallRuins(c, walls, w, towerEvery) {
 }
 function drawSharedWalls(k, vx0, vy0, vx1, vy1) {
   if (k < 0.45 || !BORD.length) return;
-  let walls = sharedWallPts().filter(w => !(w.x1 < vx0 || w.x0 > vx1 || w.y1 < vy0 || w.y0 > vy1)); if (!walls.length) return;
+  const g2 = fuga2(); let walls = sharedWallPts().filter(w => !(w.x1 < vx0 || w.x0 > vx1 || w.y1 < vy0 || w.y0 > vy1) && (!g2 || (vivo2(w.e.a) && vivo2(w.e.b)))); if (!walls.length) return;
   const c = ctx, w = Math.max(2, 4.2 / Math.sqrt(k)); c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
   const towerEvery = Math.max(12, Math.round(22 / Math.sqrt(k)));
   const ok = walls.filter(o => !o.broken), brk = walls.filter(o => o.broken);
@@ -16112,7 +16116,7 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
-<script src="mundo.js?v46-g3e" async></script>
+<script src="mundo.js?v46-g3e-g2" async></script>
 <script src="huellas.js?g3e" async></script>
 <script src="ejercitos.js?v16" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
