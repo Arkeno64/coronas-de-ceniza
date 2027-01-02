@@ -35,7 +35,7 @@
 (function(){if(/iPhone|iPad|iPod/.test(navigator.userAgent)){var m=document.querySelector('meta[name=viewport]');m.content+=',maximum-scale=1'} /* iOS: no amplía solo al tocar un campo de texto; el gesto de pellizcar sigue andando */
 var v=window.visualViewport;if(!v)return;var r=document.documentElement;
 function f(){var z=v.scale>1.005&&v.scale<1.6,p=function(k,n){r.style.setProperty(k,(z?Math.max(0,Math.round(n)):0)+'px')};p('--vvl',v.offsetLeft);p('--vvr',r.clientWidth-v.offsetLeft-v.width);p('--vvb',r.clientHeight-v.offsetTop-v.height)}
-v.addEventListener('resize',f);v.addEventListener('scroll',f);f()})();</script><script>var VALD_VER="v279";/* Actualizar el identificador PRE_BUILD en cada publicación de Pre. Sólo informativo: no invalida el mapa ni guardados. */var PRE_BUILD="B33 · 02/01/2027 09:24 ART";</script><script>/* preprod (pre.valdmora.com): sin métricas, ranking ni compras reales */var VALD_PRE=location.hostname==="pre.valdmora.com";window.M57=VALD_PRE && new URLSearchParams(location.search).get("mapa")!=="M53";/* app de Android (Capacitor, packaging/mobile): sin compras, login por el navegador del sistema, enlaces a valdmora.com */var VALD_APP=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());if(VALD_APP){document.documentElement.classList.add('vapp');document.write('<style>.vapp a[href="/pricing"],.vapp .ysep:has(+ a[href="/pricing"]){display:none!important}</style>');}if(VALD_APP)document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(!h||h[0]==='#'||/^(javascript|mailto|tel):/i.test(h))return;var u=/^https?:/i.test(h)?h:h[0]==='/'?'https://valdmora.com'+h:null;if(!u||/^https?:\/\/localhost/i.test(u))return;e.preventDefault();Capacitor.Plugins.Browser.open({url:u});},true);</script><script>document.write('<script src="i18n.js?v40-' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=2"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
+v.addEventListener('resize',f);v.addEventListener('scroll',f);f()})();</script><script>var VALD_VER="v279";/* Actualizar el identificador PRE_BUILD en cada publicación de Pre. Sólo informativo: no invalida el mapa ni guardados. */var PRE_BUILD="B34 · 02/01/2027 09:44 ART";</script><script>/* preprod (pre.valdmora.com): sin métricas, ranking ni compras reales */var VALD_PRE=location.hostname==="pre.valdmora.com";window.M57=VALD_PRE && new URLSearchParams(location.search).get("mapa")!=="M53";/* app de Android (Capacitor, packaging/mobile): sin compras, login por el navegador del sistema, enlaces a valdmora.com */var VALD_APP=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());if(VALD_APP){document.documentElement.classList.add('vapp');document.write('<style>.vapp a[href="/pricing"],.vapp .ysep:has(+ a[href="/pricing"]){display:none!important}</style>');}if(VALD_APP)document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(!h||h[0]==='#'||/^(javascript|mailto|tel):/i.test(h))return;var u=/^https?:/i.test(h)?h:h[0]==='/'?'https://valdmora.com'+h:null;if(!u||/^https?:\/\/localhost/i.test(u))return;e.preventDefault();Capacitor.Plugins.Browser.open({url:u});},true);</script><script>document.write('<script src="i18n.js?v40-' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=2"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
 window.PWA = (() => {
   let prompt = null;
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -3763,7 +3763,7 @@ function conjuntoPre24(pre,search){
 function etiquetaPre30(search){
   const q=new URLSearchParams(search);
   const base='PRE · '+PRE_BUILD;
-  if(conjuntoPre24(true,search))return base;
+  if(conjuntoPre24(true,search))return base+(q.get('solidos')==='G3'?' · Piloto G3':'');
   const modos=[['zona','B8'],['asedio','B14'],['niebla','B13'],['logistica','B10'],['logistica','B16'],['mapa','M53']].filter(([k,v])=>q.get(k)===v).map(([,v])=>v);
   if(q.get('prueba')==='B11')return base+' · Alternativa B11'+(modos.length?' ('+modos.join('/')+')':'');
   return base+' · Variante '+(modos.length?modos.join('/'):'alternativa');
@@ -3948,7 +3948,9 @@ function seco15(o,a,b){
   return true;
 }
 function rodear15(p,o,cruce,q,desde,meta,huye,silencio){
-  const f=q.a.f,prev=rodeos15.get(q.b),hoyo=hoyoDe(p);
+  // En G3 el perímetro urbano y los edificios ya están en cruce; el hoyo
+  // estratégico impediría TODA circulación dentro de la ciudad.
+  const f=q.a.f,prev=rodeos15.get(q.b),hoyo=silencio&&cruce?.solidos3?null:hoyoDe(p);
   const libre=(a,b)=>{
     if(cruce && cruce(a,b,f)<1)return false;
     if(hoyo){
@@ -4012,7 +4014,7 @@ function rodear15(p,o,cruce,q,desde,meta,huye,silencio){
 // No cambia datos de batalla, guardados ni geografía: el plano (CIUDAD.plano, el mismo del render) vive en memoria y se pide aparte.
 // Mientras no llega: el plano anterior de la misma ciudad en la misma partida, o el palacio/villa sincrónico (HUELLAS.centro).
 // Un fallo de arte o de carga nunca frena la simulación: sin plano ni huellas.js, todo sigue como antes.
-const solidos3On=(()=>{try{return new URLSearchParams(location.search).get('solidos')==='G3'}catch(e){return false}})();
+const solidos3On=(()=>{try{return !!window.VALD_PRE&&new URLSearchParams(location.search).get('solidos')==='G3'}catch(e){return false}})();
 const SOL3={m:new Map(),cola:[],corre:0,estado:null,margen:.35};
 const solidos3Usa=p=>solidos3On && !!window.HUELLAS && !!state && ciudad14(p);
 // partida: el objeto state (cargar, nueva partida o red lo reemplazan) y su gid. Al cambiar se olvida todo.
@@ -4238,14 +4240,25 @@ function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde
         const huye=tacHuye(b),objetivo=O.find(e=>e.id===b[5]);
         const meta=huye?[inicio[0]+dx*15/l,inicio[1]+dy*15/l]:Array.isArray(orden)?orden:objetivo?.b;
         const previo=rodeos15.get(b);
-        if(!seco15(o,inicio,b) || (meta && !b[4] && previo?.ruta.length && previo.huye===huye && state.time<previo.hasta && Math.hypot(previo.meta[0]-meta[0],previo.meta[1]-meta[1])<5)){
-          const via=meta && rodear15(p,o,cruce,q,inicio,meta,huye);
+        if(!seco15(o,inicio,b) || (!cruce?.solidos3 && meta && !b[4] && previo?.ruta.length && previo.huye===huye && state.time<previo.hasta && Math.hypot(previo.meta[0]-meta[0],previo.meta[1]-meta[1])<5)){
+          const via=meta && rodear15(p,o,cruce,q,inicio,meta,huye,!!cruce?.solidos3);
           b[0]=inicio[0];b[1]=inicio[1];b[4]=0;
           if(via){
             const x=via[0]-b[0],y=via[1]-b[1],t=Math.min(1,l/(Math.hypot(x,y)||1));
             b[0]+=x*t;b[1]+=y*t;b[2]=Math.atan2(y,x);
             if(!huye && Array.isArray(orden) && !q.T.q[q.k])q.T.q[q.k]=[orden];
           }else if(!huye && Array.isArray(orden))delete q.T.q[q.k];
+        }
+      }
+      // El render interpola entre el comienzo y el cierre del tick. Dos
+      // subpasos válidos alrededor de una esquina aún pueden cortar el
+      // edificio en esa cuerda. Con G3 conservamos el primer subpaso y
+      // aplazamos el giro al siguiente tick, sin perder la orden.
+      if(cruce?.solidos3 && inicio){
+        const origenTick=pasoTactico.get(q.b);
+        if(origenTick && cruce(origenTick,q.b,q.a.f)<1){
+          q.b[0]=inicio[0];q.b[1]=inicio[1];q.b[4]=0;
+          if(!tacHuye(q.b)&&Array.isArray(orden)&&!q.T.q[q.k])q.T.q[q.k]=[orden];
         }
       }
     }
@@ -13225,7 +13238,7 @@ function setSpeed(s) { if (spTurns()) { toast(_t('Partida por turnos: el reloj a
 // vista de cerca de la ciudad: ciudad.js se baja recién la primera vez que se abre
 let CVLOAD = null;
 const EMUNDO = !/[?&]sinfusion/.test(location.search);
-function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v44-b6'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
+function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v44-g3e'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
 function openCity(id) { cargaCiudad().then(() => { const p = P(id); if (window.MUNDO && p && MUNDO.puede(p) && isCity(p)) { MUNDO.vuela(p); } else CIUDAD.open(id); }, () => {}); } // con la ciudad viva en el mapa, la cámara baja hasta ella
 const cityBtn = () => ''; // «Ver ciudad» ya no existe: la ciudad se ve en el mapa, acercándose (Emiliano 2026-12-28)
 function renderPanel() { if (!state) return; renderSel(); renderDrawer(); tutPulse(); }

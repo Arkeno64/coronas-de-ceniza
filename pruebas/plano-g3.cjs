@@ -101,7 +101,7 @@ const opciones = (c, seguir = () => true) => ({ rnd: mulberry32(c.p.id * 131 + 5
     va(E1.leidas.every(f => /\.json$/.test(f)) && E1.leidas.includes(c.arte + '.json'), nom + ': el hueco sólo baja el JSON del reino: ' + E1.leidas.join());
     va(!E1.CIUDAD3.listo, nom + ': el hueco no crea contexto WebGL');
     // 2) la escena completa (otro contexto, WebGL de mentira): s.plano y s.items
-    const E2 = entorno(); const tr = Date.now(); const s = await E2.CIUDAD3.armar(c.p, c.r, opciones(c)); const msRender = Date.now() - tr;
+    const E2 = entorno(); const tr = Date.now(); const s = await E2.CIUDAD3.armar(c.p, c.r, Object.assign(opciones(c), {qaPlano:1})); const msRender = Date.now() - tr;
     va(s && s.plano, nom + ': la escena guarda su plano'); if (!s || !s.plano) continue;
     const a = JSON.stringify(P), b = JSON.stringify(s.plano);
     va(a === b, nom + ': plano hueco === plano de la escena (posiciones, esquinas, calles, caminos, puertas)');

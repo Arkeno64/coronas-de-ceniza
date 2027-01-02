@@ -43,8 +43,8 @@ const cruzaMuro = (a, b) => MURO.some(([u, v]) => { const dx = b[0] - a[0], dy =
 function contexto(search, conCiudad = true) {
   const avisos = [];
   const c = { console: { log() { }, warn: (...a) => avisos.push(a.join(' ')), error: (...a) => avisos.push(a.join(' ')) }, Math, JSON, Map, WeakMap, Set, Object, Array, Number, Promise, URLSearchParams, performance,
-    location: { search }, setInterval: () => 0, HUELLAS: H, NET: null, NL: 100, RS: 0.75, GW: 2250, GH: 1575, CY, TACY: CY, WSEED: 7,
-    GEO: { vids: new Proxy({}, { get: () => 0 }) }, wdx: x => x, toast: () => { }, _t: s => s, hoyoDe: () => null, enHoyo: () => false,
+    location: { search }, VALD_PRE:true, setInterval: () => 0, HUELLAS: H, NET: null, NL: 100, RS: 0.75, GW: 2250, GH: 1575, CY, TACY: CY, WSEED: 7,
+    GEO: { vids: new Proxy({}, { get: () => 0 }) }, wdx: x => x, toast: () => { }, _t: s => s, hoyoDe: () => ({city: true}), enHoyo: (h,x,y) => Math.abs(x-O0[0])<25 && Math.abs((y-O0[1])/CY)<25,
     wetAt: (X, Y) => estanque(X - O0[0], (Y - O0[1]) / CY), tacHuye: b => (b[8] || 0) > c.state.time, isHuman: f => f === 'yo',
     ciudad14: p => !!p && p.id === 1, P: id => c.CIUDADES[id], isReef: () => false, AF: f => f, artOwner: p => p.owner, cityR: () => 8, CITY_SCALE: 1, cityRace: () => 'aldric', mulberry32: () => () => 0.5,
     contornoCiudad: () => ({ outline: Array.from({ length: 12 }, (_, i) => [Math.cos(i / 2) * 8, Math.sin(i / 2) * 8]), site: { x: O0[0], y: O0[1] } }),

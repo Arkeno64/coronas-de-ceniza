@@ -134,3 +134,12 @@ huella = { k, pieza: "casa.3.1", pie: [x0,x1,y0,y1], esc, ancla: [a,b],
 6. `item()` del palacio sigue usando la caja fija `24·kp` (no el pie); no se cambió.
 7. `pruebas/huellas-g3-pies.cjs` (sin versionar) es el script de exploración que
    sacó la tabla `PIE`; se puede borrar.
+
+
+## B34 / G3E-F · integración piloto de Pre
+- Sólo `?solidos=G3` en Pre, modo solitario, piloto de asedio de ciudad interior de un anillo. No NET, campaña, doble anillo ni costa.
+- Plano precalculado por ciudad al acercarse el ejército; fallback central sincrónico, caché deduplicada y limitada en ciudad.js. No copiar el plano en escenas comunes: modo hueco o qaPlano explícito.
+- Se conservan muro y agua; se desvía o corrige el destino sólido. Restricción de cuerda del tick evita el recorte visual en las esquinas; no se usa el hueco estratégico para bloquear el interior táctico.
+- Prueba sintética: 68 controles, sin fallas. Plan y huellas: 1413 + 1241.
+- `G3E=asedio B15=1 RAPIDA=1 CHROME=1 node pruebas/jugar.cjs compu`: Kelias real (43–44 edificios), plano en 263–528 ms en pruebas locales, orden sobre palacio corregida, recorrido hacia calle en 8 ticks, distancia final 0; victorias manual y automática con brecha, captura y recarga, retirada sin salto.
+- Sin flag: B28/B29, costa, muros, guardado, consolidación, Beldun (151 ciudades) pasan. No se declara resuelto para otros tipos de ciudad ni se activa por defecto.
