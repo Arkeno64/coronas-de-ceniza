@@ -2030,7 +2030,21 @@ function genRise(a) { // ¿ya junta dos tipos de tropa de tierra?
 }
 // retratos: img/gen/<reino>.webp, lámina de 3×3 (0-4 hombres, 5-8 mujeres); no se repite mientras quede uno libre en el reino
 const genArt = f => ({ osric: 'aldric', antorcha: 'aldric', gharrak: 'umbral' })[f] || f;
-function genFace(a) { const w = !!(state.fem && state.fem[a.gen]), all = w ? [5, 6, 7, 8] : [0, 1, 2, 3, 4], used = state.armies.filter(b => b !== a && b.f === a.f && b.gl).map(b => b.av), free = all.filter(i => !used.includes(i)), nom = String(a.gen); if (nom.endsWith(w ? _t('la Joven') : _t('el Joven'))) return w ? 8 : 4; if (nom.endsWith(w ? _t('la Vieja') : _t('el Viejo'))) return w ? 7 : 0; return pick(free.length ? free : all); }
+function genFace(a) {
+  const w=!!state.fem?.[a.gen], all=w?[5,6,7,8]:[0,1,2,3,4], nom=String(a.gen);
+  const used=new Set(state.armies.filter(b=>b!==a && b.f===a.f && b.gl).map(b=>b.av));
+  const free=all.filter(i=>!used.has(i));
+  // Preferir la edad sin compartir retrato ni consumir azar adicional.
+  const joven=nom.endsWith(w?_t('la Joven'):_t('el Joven'));
+  const mayor=nom.endsWith(w?_t('la Vieja'):_t('el Viejo'));
+  if(joven || mayor){
+    const preferido=joven?(w?8:4):(w?7:0);
+    if(!used.has(preferido) || !free.length)return preferido;
+    return joven ? (w?[6,5,7]:[3,2,1,0]).find(i=>!used.has(i))
+                 : (w?[5,6,8]:[1,2,3,4]).find(i=>!used.has(i));
+  }
+  return pick(free.length ? free : all);
+}
 const genPic = (a, cls = '') => a.gl && a.av != null ? `<span class="gav ${cls}" style="background-image:url(img/gen/${genArt(a.f)}.webp);background-position:${a.av % 3 * 50}% ${Math.floor(a.av / 3) * 50}%"></span>` : '';
 function genLearn(a, k) { if (!GSK[k] || genPts(a) < 1 || genSk(a, k)) return false; (a.gsk || (a.gsk = [])).push(k); state.dirty = true; return true; }
 function genWin(a, solo) { // solo: el jugador le confió la batalla
