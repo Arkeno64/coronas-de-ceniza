@@ -67,7 +67,9 @@ module.exports=()=>{
  const distancia=f=>{calcHops();return (redLog11.get(f)||OWN_HOPS[f])[id]};
  const sin=distancia(me);ok(sin>0,'abandono');
  const g=newArmy(me,id,{lan:6});ok(distancia(me)===0,'guarnición');
- g.at=ruta[1];ok(distancia(me)===sin,'salida');
+ // Al trasladar los seis soldados se activa la base vecina, a un salto.
+ g.at=ruta[1];ok(distancia(me)===1&&!abastece11(P(id))&&abastece11(P(g.at)),'salida');
+ state.armies=[];ok(distancia(me)===sin,'retirar ambas guarniciones');
  state.time=hasta;ok(distancia(me)===0,'24h');
  capture(P(id),ia);ok(distancia(ia)>0,'IA conquista');
  const guardia=newArmy(ia,id,{lan:6});ok(distancia(ia)===0,'IA guarnición');

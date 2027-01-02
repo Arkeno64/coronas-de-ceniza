@@ -2258,6 +2258,7 @@ function costeZona(f,id,z) {
   const red=partidaLog11===state && redLog11.get(f);
   const p=P(id), saltos=Math.min(L.maxSaltos,(red||OWN_HOPS[f])?.[id]??0);
   const obras=p.owner===f && p.roadAt>state.time;
+  z.saltos=saltos;z.obras=obras;
   z.factor=1+saltos*L.porSalto+(obras?L.porCamino:0);
   return (z.n-z.cap)*L.coste*z.factor*(umb?L.costeUmbral:1);
 }
@@ -2280,11 +2281,54 @@ function avisoLog(a) {
   const detalle=txt('Ejércitos y flotas comparten suministros. Separá destinos o mejorá Estado mayor y liderazgo.','Armies and fleets share supplies. Spread out or improve General Staff and leadership.','Exércitos e frotas compartilham suprimentos. Separe destinos ou melhore Estado-maior e liderança.');
   return ` · <b class="warn" title="${esc(detalle)}">${razon} ${Math.ceil(z.n)}/${z.cap} · +${(extra*4).toFixed(1)} ${txt('grano/día','grain/day','grão/dia')}</b>${aviso}`;
 }
+const visible16=()=>conjunto15 || new URLSearchParams(location.search).get('logistica')==='B16';
+// B16. Lectura de la red B11 únicamente para la ficha propia.
+const texto16=(es,en,pt)=>window.LANG==='en'?en:window.LANG==='pt'?pt:es;
+function deposito16(p){
+  if(p.owner!==state.player||!logActiva(p.owner))return null;
+  return {id:p.id,activo:abastece11(p),horas:reciente11(p)?Math.ceil(p.log11.hasta-state.time):0,
+    tropas:Math.floor(unrMen(p)),min:LOG11.guarnicion,asedio:!!p.siege};
+}
+function textoBase16(p){
+  const d=deposito16(p),t=texto16;
+  if(!d)return '';
+  const puesto=d.tropas+'/'+d.min+' '+t('tropas fijas','stationary troops','tropas paradas');
+  if(d.activo)return t('Base activa','Active base','Base ativa')+(d.horas?' · '+puesto:'');
+  return t('Base en ','Base in ','Base em ')+d.horas+' h · '+puesto+(d.asedio?' · '+t('Levantá el asedio','Lift the siege','Rompa o cerco'):' · '+t('Completá la guarnición para activarla antes','Complete the garrison to activate earlier','Complete a guarnição para ativar antes'));
+}
+function suministro16(a){
+  if(a.f!==state.player||!logActiva(a.f))return null;
+  const id=zonaLog(a),grupos=new Map();
+  for(const b of state.armies)if(b.f===a.f&&zonaLog(b)===id)cargaLocal(grupos,b);
+  const z=grupos.get(id);if(!z)return null;
+  const extra=costeZona(a.f,id,z)*factorMant(a.f)*4;
+  const balance=income(a.f).grano;
+  return {id,carga:Math.ceil(z.n),cap:z.cap,extra,saltos:z.saltos||0,obras:!!z.obras,
+    neto:balance*4,reserva:state.factions[a.f].res.grano,base:deposito16(P(id))};
+}
+function detalle16(a,row){
+  if(!visible16())return "";
+  const z=suministro16(a),t=texto16;if(!z)return '';
+  const unidad=t(' grano/día',' grain/day',' grão/dia');
+  const estado=z.neto>=0?t('Suficiente','Sufficient','Suficiente'):z.reserva>0?t('Usando reservas','Using reserves','Usando reservas'):t('Sin reservas','Out of grain','Sem reservas');
+  const lugar=ocultoRuta(P(z.id))?'':esc(P(z.id).name)+' · ';
+  let s=row(t('Grano del reino','Realm grain','Grão do reino'),estado+' · '+(z.neto>0?'+':'')+z.neto.toFixed(1)+unidad);
+  if(z.neto<0)s+=row(t('Reserva','Reserve','Reserva'),Math.floor(z.reserva)+' · '+t('Conseguí grano en el mercado','Trade for grain at the market','Obtenha grão no mercado'));
+  s+=row(t('Carga de la zona','Zone load','Carga da zona'),lugar+z.carga+'/'+z.cap);
+  if(z.extra>0){
+    const dist=z.saltos*LOG11.porSalto*100;
+    const causa=t('Distancia','Distance','Distância')+' +'+dist+'%'+(z.obras?' · '+t('Caminos en obra','Roadworks','Estradas em obras')+' +'+LOG11.porCamino*100+'%':'');
+    s+=row(t('Recargo compartido','Shared surcharge','Adicional compartilhado'),'+'+z.extra.toFixed(1)+unidad+'<br>'+causa+'<br>'+t('Separá destinos o mejorá Estado mayor','Split destinations or improve General Staff','Separe destinos ou melhore o Estado-Maior'));
+  }
+  if(z.base?.horas)s+=row(t('Abastecimiento','Supply','Abastecimento'),textoBase16(P(z.id)));
+  return s;
+}
+function pesoMant16(a){return a.u.lan + a.u.arq + a.u.cab * 2 + (a.u.gua || 0) * 2.5 + a.u.tra * 0.5 + a.u.gal + a.u.nav * 1.5 + (a.u.lev || 0) * 3 + (EXTRA_U.length ? xsum(a.u, T => T.upk || 1) : 0);}
 function upkeepOf(f) {
   let g=0, extra=0;
   const grupos=logActiva(f)?new Map():null;
   for(const a of state.armies) if(a.f===f){
-    g += a.u.lan + a.u.arq + a.u.cab * 2 + (a.u.gua || 0) * 2.5 + a.u.tra * 0.5 + a.u.gal + a.u.nav * 1.5 + (a.u.lev || 0) * 3 + (EXTRA_U.length ? xsum(a.u, T => T.upk || 1) : 0);
+    g += pesoMant16(a);
     if(grupos)cargaLocal(grupos,a);
   }
   if(grupos)for(const [id,z] of grupos)extra+=costeZona(f,id,z);
@@ -11750,15 +11794,14 @@ function showArmyDetail0(id) {
   if (!el) { el = document.createElement('div'); el.id = 'pdet'; document.body.appendChild(el); el.addEventListener('click', e => { if (e.target === el || e.target.closest('[data-x]')) el.hidden = true; }); document.addEventListener('keydown', e => { if (e.key === 'Escape') el.hidden = true; }); }
   const row = (x, y) => `<tr><td>${x}</td><td>${y}</td></tr>`;
   const ks = UT.filter(k => a.u[k] >= 0.5);
-  const up = { lan: 1, arq: 1, cab: 2, gua: 2.5, tra: 0.5, gal: 1, nav: 1.5, lev: 3 };
-  const upk = ks.reduce((t, k) => t + a.u[k] * (up[k] ?? 1), 0) * (a.f === 'umbral' ? 0.4 : 0.5) * (has(a.f, 'intend') ? 0.65 : 1) * (has(a.f, 'u_hues') ? 0.5 : 1) * 4;
+  const upk=pesoMant16(a)*(a.f==='umbral'?.4:.5)*factorMant(a.f)*4;
   const loc = a.at !== null ? P(a.at).name : `${P(a.from).name} → ${P(a.to).name}`;
   const dest = (a.path || []).length ? P(a.path[a.path.length - 1]).name : a.at === null ? P(a.to).name : null;
   const bats = (state.battles || []).filter(b => b.gens && Object.values(b.gens).includes(a.gen)).slice(-6).reverse();
   const tot = count(a.u), lim = armySize(a.f);
   el.innerHTML = `${_t("<div class=\"frame pdcard armysheet\" role=\"dialog\" aria-label=\"Ficha de ")}${esc(armyName(a))}">
     <button class="pdx" data-x aria-label="Cerrar">✕</button>
-    <div class="pd-h">${genPic(a, 'big') || `<span class="shield big" style="background:${rgb(a.f)}">${embSvg(a.f)}</span>`}<div><h2>${esc(armyName(a))}</h2><p>${esc(F[a.f].name)}${a.gl ? `${_t(" · al mando de <b>")}${esc(a.gen)}</b> · ${a.gw || 0}${_t(" victorias")}${(a.gsk || []).map(k => ` · ${GSK[k].n}`).join('')}` : ''}${_t("</p></div></div>\n    <div class=\"pd-grid\">\n      <section><h3>Tropas</h3><table class=\"adt\"><tr><th></th><th>Cant.</th><th>Ataque</th><th>Defensa</th><th>Veloc.</th></tr>")}${ks.map(k => `<tr><td>${ico(k)} ${U[k].n}</td><td><b>${Math.ceil(a.u[k] - 0.001)}</b></td><td>${statOf(k, 'atk', a.f)}</td><td>${statOf(k, 'def', a.f)}</td><td>${U[k].spd != null ? '×' + U[k].spd : '—'}</td></tr>`).join('')}${_t("</table>\n        <p class=\"hint\">Tu reino: ")}${Math.round(troopsOf(a.f))}${_t(" de ")}${lim}${_t(" tropas")}${has(a.f, 'mando') ? '' : _t(' (100 con Estado mayor)')}${_t(" y ")}${armiesOf(a.f)}${_t(" de ")}${armyCap(a.f)}${_t(" ejércitos.</p></section>\n      <section><h3>Fuerza</h3><table>")}${row(`${ico('atk')}${_t(" Ataque")}${sea ? _t(' en el mar') : ''}`, `<b>${Math.round(power(a.u, null, 'atk', a.f, sea) * vm)}</b>`)}${row(`${ico('def')}${_t(" Defensa")}`, `<b>${Math.round(power(a.u, null, 'def', a.f, sea) * vm)}</b>`)}${row(_t('Moral'), `<b style="color:${mor >= 80 ? '#8fc36a' : mor >= 55 ? '#e8c06a' : '#e0715a'}">${mor}${_t(" %</b> · baja lejos de tu territorio")}`)}${row(_t('Experiencia'), `${_t("nivel <b>")}${vetLvl(a)}</b> · ${Math.floor(a.xp || 0)}${_t(" bajas causadas")}${vetNext(a) ? `${_t(" · próximo nivel a las ")}${vetNext(a)}` : ''}`)}${row(_t('Máquinas de asedio'), `${a.eng || 0}${_t(" de ")}${ENG_MAX}`)}${row(_t('Mantenimiento'), `${upk.toFixed(1)}${_t(" de grano por día")}`)}${_t("</table></section>\n      <section><h3>Situación</h3><table>")}${row(_t('Dónde está'), esc(loc))}${row(_t('Destino'), dest ? esc(dest) + (a.at === null || (a.path || []).length ? `${_t(" · llega en ")}${fmtH(etaOf(a))}` : '') : _t('quieto'))}${a.ord && a.ord.length ? row(_t('Luego'), a.ord.map(i => esc(P(i).name)).join(' → ')) : ''}${a.meet ? row(_t('Estado'), _t('<b class="warn">peleando en el camino</b>')) : ''}${a.atWall != null && a.at === null ? row(_t('Estado'), `${_t("<b class=\"warn\">derribando la muralla de ")}${esc(P(a.atWall).name)}</b> · ${Math.round(wallHp(P(a.atWall)))}/${Math.round(wallMax(P(a.atWall)))}`) : ''}${_t("</table>\n        <h3>Batallas de su general</h3>")}${bats.length ? `<ul class="sg-b">${bats.map(b => `<li class="${b.win === a.f ? 'win' : 'loss'}">${esc(b.name)} · ${dayS(b.t)} · ${b.win === a.f ? _t('victoria') : _t('derrota')}${b.story ? `<p class="sg-st">${esc(b.story)}</p>` : ''}</li>`).join('')}</ul>` : _t('<p class="hint">Todavía no peleó una batalla grande.</p>')}${_t("</section>\n    </div>\n    <div class=\"btns\"><button class=\"gbtn\" data-x>Cerrar</button>")}${a.f === me ? _t('<button class="gbtn gold" id="adGo">Centrar en el mapa</button>') : ''}</div></div>`;
+    <div class="pd-h">${genPic(a, 'big') || `<span class="shield big" style="background:${rgb(a.f)}">${embSvg(a.f)}</span>`}<div><h2>${esc(armyName(a))}</h2><p>${esc(F[a.f].name)}${a.gl ? `${_t(" · al mando de <b>")}${esc(a.gen)}</b> · ${a.gw || 0}${_t(" victorias")}${(a.gsk || []).map(k => ` · ${GSK[k].n}`).join('')}` : ''}${_t("</p></div></div>\n    <div class=\"pd-grid\">\n      <section><h3>Tropas</h3><table class=\"adt\"><tr><th></th><th>Cant.</th><th>Ataque</th><th>Defensa</th><th>Veloc.</th></tr>")}${ks.map(k => `<tr><td>${ico(k)} ${U[k].n}</td><td><b>${Math.ceil(a.u[k] - 0.001)}</b></td><td>${statOf(k, 'atk', a.f)}</td><td>${statOf(k, 'def', a.f)}</td><td>${U[k].spd != null ? '×' + U[k].spd : '—'}</td></tr>`).join('')}${_t("</table>\n        <p class=\"hint\">Tu reino: ")}${Math.round(troopsOf(a.f))}${_t(" de ")}${lim}${_t(" tropas")}${has(a.f, 'mando') ? '' : _t(' (100 con Estado mayor)')}${_t(" y ")}${armiesOf(a.f)}${_t(" de ")}${armyCap(a.f)}${_t(" ejércitos.</p></section>\n      <section><h3>Fuerza</h3><table>")}${row(`${ico('atk')}${_t(" Ataque")}${sea ? _t(' en el mar') : ''}`, `<b>${Math.round(power(a.u, null, 'atk', a.f, sea) * vm)}</b>`)}${row(`${ico('def')}${_t(" Defensa")}`, `<b>${Math.round(power(a.u, null, 'def', a.f, sea) * vm)}</b>`)}${row(_t('Moral'), `<b style="color:${mor >= 80 ? '#8fc36a' : mor >= 55 ? '#e8c06a' : '#e0715a'}">${mor}${_t(" %</b> · baja lejos de tu territorio")}`)}${row(_t('Experiencia'), `${_t("nivel <b>")}${vetLvl(a)}</b> · ${Math.floor(a.xp || 0)}${_t(" bajas causadas")}${vetNext(a) ? `${_t(" · próximo nivel a las ")}${vetNext(a)}` : ''}`)}${row(_t('Máquinas de asedio'), `${a.eng || 0}${_t(" de ")}${ENG_MAX}`)}${row(_t('Mantenimiento'), `${upk.toFixed(1)}${_t(" de grano por día")}`)}${detalle16(a,row)}${_t("</table></section>\n      <section><h3>Situación</h3><table>")}${row(_t('Dónde está'), esc(loc))}${row(_t('Destino'), dest ? esc(dest) + (a.at === null || (a.path || []).length ? `${_t(" · llega en ")}${fmtH(etaOf(a))}` : '') : _t('quieto'))}${a.ord && a.ord.length ? row(_t('Luego'), a.ord.map(i => esc(P(i).name)).join(' → ')) : ''}${a.meet ? row(_t('Estado'), _t('<b class="warn">peleando en el camino</b>')) : ''}${a.atWall != null && a.at === null ? row(_t('Estado'), `${_t("<b class=\"warn\">derribando la muralla de ")}${esc(P(a.atWall).name)}</b> · ${Math.round(wallHp(P(a.atWall)))}/${Math.round(wallMax(P(a.atWall)))}`) : ''}${_t("</table>\n        <h3>Batallas de su general</h3>")}${bats.length ? `<ul class="sg-b">${bats.map(b => `<li class="${b.win === a.f ? 'win' : 'loss'}">${esc(b.name)} · ${dayS(b.t)} · ${b.win === a.f ? _t('victoria') : _t('derrota')}${b.story ? `<p class="sg-st">${esc(b.story)}</p>` : ''}</li>`).join('')}</ul>` : _t('<p class="hint">Todavía no peleó una batalla grande.</p>')}${_t("</section>\n    </div>\n    <div class=\"btns\"><button class=\"gbtn\" data-x>Cerrar</button>")}${a.f === me ? _t('<button class="gbtn gold" id="adGo">Centrar en el mapa</button>') : ''}</div></div>`;
   if (a.gl && a.gen) {
     const bio=document.createElement('p');
     bio.className='hint'; bio.textContent=vidaGeneral(a.f,a.gen);
@@ -11785,6 +11828,10 @@ function showProvDetail(id) {
     <div class="pd-h">${p.owner !== 'neutral' ? `<span class="shield big" style="background:${rgb(p.owner)}">${embSvg(p.owner)}</span>` : ''}<div><h2>${esc(p.name)}</h2><p>${p.owner === 'neutral' ? _t('Neutral') : esc(F[p.owner].name)}${mine ? _t(' (tuya)') : p.owner !== 'neutral' ? `${_t(" · relación: ")}${_t(rel(me, p.owner).st)}` : ''} · ${TER[p.terrain].n}${ashNote(p)}${snowNote(p)}${p.capital ? _t(' · capital') : p.city ? _t(' · ciudad') : _t(' · aldea')}${p.coast ? _t(' · costa') : _t(' · interior')}${p.island ? _t(' · isla') : ''}${p.ruin ? _t(' · ruinas del Pacto') : ''}</p></div></div>
     <div class="pd-val v${n}"><b>${valLab(n)}</b> ${_t("· valor ")}${w.total}${_t("<small>producción ")}${w.prod}${_t(" · población ")}${w.pop}${w.seat ? ` · ${p.capital ? _t('capital') : _t('ciudad')} ${w.seat}` : ''}${w.won ? `${_t(" · maravilla ")}${w.won}` : ''}${w.bld ? `${_t(" · edificios ")}${w.bld}` : ''}${_t("</small></div>\n    <div class=\"pd-grid\">\n      <section><h3>Recursos por día</h3><table>")}${RES.map(k => row(`${ico(k)} ${RES_N[k]}`, `<b>+${Math.round(pr[k] * 4)}</b><small>${why(k)}</small>`)).join('')}${_t("</table><p class=\"hint\">Si cambia de dueño, el bono del pueblo cambia por el del nuevo reino.</p></section>\n      <section><h3>Población</h3><table>")}${row(_t('Habitantes'), `<b>${(p.pop ?? 0).toFixed(1)}${_t(" mil</b> de ")}${popCap(p)}${_t(" mil")}`)}${row(_t('Crecimiento'), `${(popGrowth(p) * 24).toFixed(1)}${_t(" mil por día")}`)}${row(_t('Velocidad de obras y reclutas'), `×${popSpeed(p).toFixed(2)}`)}${!isCity(p) ? row(_t('Fundar ciudad'), (p.pop ?? 0) >= CITY_POP ? _t('tiene habitantes suficientes') : `${_t("necesita ")}${CITY_POP}${_t(" mil")}`) : ''}${_t("</table>\n        <h3>Defensa</h3><table>")}${row(_t('Nivel'), `<b>${di.lvl}</b> ×${di.mult.toFixed(2)}`)}${row(_t('Terreno'), `×${di.terr.toFixed(2)}${p.trait === 'paso' ? _t(' · paso estratégico') : ''}`)}${row(_t('Murallas'), di.walls ? `${_t("nivel ")}${di.walls} · ${di.breach ? _t('derribadas') : Math.round(di.whp) + '/' + Math.round(di.wmax)}`+`${di.links ? ` · ${di.links}${_t(" vecinas compartidas")}` : ''}${di.superm ? _t(' · supermuralla') : ''}` : _t('ninguna'))}${row(_t('Guarnición'), see ? Math.round(di.gar) : _t('no la ves (niebla)'))}${di.milMax ? row(_t('Milicia'), see ? `${Math.round(di.mil)}${_t(" de ")}${Math.round(di.milMax)}` : '?') : ''}${row(mine ? _t('Un asedio tardaría') : _t('Tu asedio tardaría'), fmtH(di.siegeH))}${p.siege ? row(_t('Asedio en curso'), `${esc(fname(p.siege.f))}${_t(" · cae en ")}${fmtH(p.siege.left / (p.siege.r || 1))}`) : ''}${_t("</table></section>\n      <section><h3>Edificios</h3><div class=\"pd-blds\">")}${blds.map(k => { const l = bLvl(p, k); return `<div class="pd-b${l ? '' : ' off'}" title="${esc(BLD[k].d)}">${bIco(k, Math.max(1, l))}<span>${BLD[k].n}</span><b>${BLD[k].max > 1 ? `${l}/${BLD[k].max}` : l ? _t('sí') : 'no'}</b></div>`; }).join('')}</div>
         ${mine && p.queue.length ? `${_t("<h3>En cola</h3><p>")}${p.queue.map(q => q.kind === 'unit' ? `${q.n} ${U[q.t].n.toLowerCase()}` : BLD[q.k].n).join(', ')}${_t(" · lo primero listo en ")}${fmtH(p.queue[0].left)}</p>` : ''}${_t("</section>\n      <section><h3>Rasgos</h3><table>")}${row(_t('Yacimiento'), dep ? `${esc(DEP_N[dep])}: +${DEP_V[dep] * 4}${_t(" de ")}${RES_N[dep].toLowerCase()}${_t(" por día")}` : _t('ninguno'))}${row(_t('Rasgo'), p.trait ? `<span style="color:${(TRAITS[p.trait].good ? '#8fc36a' : '#e0715a')}">${esc(TRAITS[p.trait].n)}</span>: ${esc(TRAITS[p.trait].d)}` : _t('ninguno'))}${seas ? row(_t('Mares'), seas) : ''}${_t("</table>\n        <h3>Tropas aquí</h3><p>")}${!see ? _t('No ves lo que pasa en esta provincia.') : here.length ? here.map(a => `${a.f === 'neutral' ? _t('Neutrales') : esc(F[a.f].name)}: ${UT.filter(k => a.u[k] >= 0.5).map(k => Math.ceil(a.u[k]) + ' ' + U[k].n.toLowerCase()).join(', ')}`).join('<br>') : _t('Ninguna.')}${_t("</p>\n        <h3>Vecinas</h3><div class=\"pd-nb\">")}${nb}${_t("</div></section>\n    </div>\n    <div class=\"btns\"><button class=\"gbtn\" data-x>Cerrar</button><button class=\"gbtn gold\" id=\"pdGo\">Ir a la provincia</button></div></div>")}`;
+  if(mine && visible16() && logActiva(me)){
+    const dato=document.createElement('p');dato.className='hint';dato.textContent=textoBase16(p);
+    el.querySelector('.pd-h').after(dato);
+  }
   el.hidden = false;
   el.querySelector('#pdGo').addEventListener('click', () => { el.hidden = true; selProv = id; selArmy = -1; centerOn(p.x, p.y); tintDirty = true; renderPanel(); });
 }
@@ -13778,7 +13825,7 @@ function showStart() {
     <nav class="mmsys">${MM_SYS.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mini" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}<span class="mmadm" hidden><button class="mmbtn mini" id="admBtn" title="${_t('Herramientas de administración')}"><svg><use href="#i-lock"/></svg><b>Admin</b></button><span class="mmadmlist" hidden>${items.filter(it => MM_ADMIN.includes(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</span></span>${langPicker('mmlang')}</nav>
     <p class="mmesc">${_t('¿Se ve muy chico? Tu navegador está en modo «Sitio de escritorio». Desactívalo en su menú para jugar más cómodo.')}</p>
     <p class="mmfoot">${_t('Flechas para moverte · Enter para elegir')}</p></div>
-  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? (' · PREPROD '+(pilotoLog?'B11':'B10')+(piloto13?' + B13':'')+(piloto14?' + B14':'')+(conjunto15?' + B15.3':'')+(window.M57?' + M57':'')+(zonaB8?' + B8':'')) : ''}</small>`;
+  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? (' · PREPROD '+(pilotoLog?'B11':'B10')+(piloto13?' + B13':'')+(piloto14?' + B14':'')+(conjunto15?' + B15.3 + B16':visible16()?' + B16':'')+(window.M57?' + M57':'')+(zonaB8?' + B8':'')) : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
   // ciudad viva de fondo (Emiliano 2026-12-28): un pueblo distinto en cada visita. Si no se puede cargar, vuelve el fondo del caballero
   const vivo = ov.querySelector('#mmVivo'); if (vivo) window.CIUDAD_VIVA.poner(vivo, { alFallar: () => { window.CIUDAD_VIVA = null; if (vivo.isConnected && document.getElementById('mainMenu')) showStart(); } });
