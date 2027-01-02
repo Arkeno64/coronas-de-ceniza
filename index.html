@@ -3913,6 +3913,8 @@ function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde
       }
     }
     if (l > r && modo !== 'agu') { const m = Math.min(h, l - r); b[0] += x * m; b[1] += y * m; if (TAC_JIN[q.k] || modo === 'car') b[7] = Math.min(1, (b[7] || 0) + m / 18); } else if (l - r < 0.8) { b[7] = (b[7] || 0) * Math.exp(-dt / 2 / 0.35); if (b[7] < 0.05) { b[7] = 0; if (modo === 'car') delete q.T.m[q.k]; } } b[4] = l - r < 0.8 ? 1 : 0; b[3] = 0;
+    // B25: la fila que aguanta cede el impulso, no el puesto. El grupo móvil se separa.
+    if(manual15 && modo==='agu'){ b[7]=0; continue; }
     for (const e of L) if (e !== q && !TAC_TIRO[q.k]) { const u = b[0] - e.b[0], w = b[1] - e.b[1], g = Math.hypot(u, w), R = tacHuye(e.b) ? 0 : Math.min(14, (q.d[0] + e.d[0]) * 0.47); if (g < R) { const z = Math.min(1.5, (R - g) / 2), gg = g || 1; b[0] += (g ? u / gg : 1) * z; b[1] += w / gg * z * 0.4; } } // no se encima con los suyos
     } finally { // Incluye órdenes manuales, huida y separación entre filas.
       if(cruce){
@@ -3960,7 +3962,7 @@ function tacManda(a, v, siempre) { const T = tacOf(a); if (siempre != null) { if
 // órdenes de los botones: 'car' cargar, 'agu' aguantar, 'atr' retroceder, 'lib' pelear por su cuenta. Sin tropa, para todo el ejército
 function tacModo(a, m, t) { const T = tacOf(a); if (!T) return false; if (!T.m) T.m = {}; let n = 0;
   for (const k of t ? [t] : Object.keys(T.b)) { const b = T.b[k]; if (!b || tacHuye(b)) continue; n++; const tq = T.q[k]; delete T.m[k]; if(T.puestos15 && (m==='car'||m==='lib'))delete T.puestos15[k];
-    if (m === 'agu') { T.m[k] = 'agu'; delete T.q[k]; } else if (m === 'car') { if (TAC_TIRO[k] && !TAC_JIN[k]) { delete T.q[k]; continue; } T.m[k] = 'car'; if (tq && typeof tq[0] !== 'string') delete T.q[k]; } else if (m === 'lib') delete T.q[k];
+    if (m === 'agu') { T.m[k] = 'agu'; delete T.q[k]; if(mando15())b[7]=0; } else if (m === 'car') { if (TAC_TIRO[k] && !TAC_JIN[k]) { delete T.q[k]; continue; } T.m[k] = 'car'; if (tq && typeof tq[0] !== 'string') delete T.q[k]; } else if (m === 'lib') delete T.q[k];
     else if (m === 'atr') { let e = null, d = 1e9; for (const x of tacTodos()) { const V = x !== a && hostile(x.f, a.f) && tacOf(x); if (V && V.o[0] === T.o[0] && V.o[1] === T.o[1]) for (const j in V.b) { const l = Math.hypot(V.b[j][0] - b[0], V.b[j][1] - b[1]); if (l < d) { d = l; e = V.b[j]; } } } if (!e) continue; const x = b[0] - e[0], y = b[1] - e[1], l = Math.hypot(x, y) || 1; let X = b[0] + x / l * 22, Y = b[1] + y / l * 22; const R = tacR(a), g = Math.hypot(X, Y); if (g > R) { X *= R / g; Y *= R / g; } if (wetAt(T.o[0] + X, T.o[1] + Y * TACY)) continue; T.q[k] = [[X, Y]]; T.m[k] = undefined; delete T.m[k]; b[4] = 0; } }
   return n > 0;
 }
@@ -14932,7 +14934,7 @@ function btlTick() {
     };
     const proporcion=txt('Proporción de tropas','Troop ratio','Proporção de tropas');
     const preparar=txt('Despliegue','Deployment','Posicionamento');
-    const ordenes=`<button data-b="car" title="${_t('Corre y golpea fuerte en el choque. La caballería rinde más; contra lanceros que aguantan, menos.')}">${_t('Cargar')}</button><button data-b="agu" title="${_t('No se mueve y recibe menos golpes de frente. Los lanceros frenan la carga.')}">${_t('Aguantar')}</button><button data-b="atr" title="${_t('Se aparta del enemigo. Sirve para volver a cargar.')}">${_t('Atrás')}</button>${a.gl ? `<button data-b="are"  title="${_t('Una vez por batalla: los que huyen vuelven y todos pegan 25 % más durante una hora.')}">${_t('Arenga')}</button>` : ''}<button data-b="ret">${_t('Retirada')}</button>`;
+    const ordenes=`<button data-b="car" title="${_t('Corre y golpea fuerte en el choque. La caballería rinde más; contra lanceros que aguantan, menos.')}">${_t('Cargar')}</button><button data-b="agu" title="${mando15()?textoInicio('Mantiene el puesto y pierde el impulso de carga. Resiste mejor de frente, sobre todo con lanceros.','Holds position and loses charge momentum. Stronger against frontal attacks, especially with spearmen.','Mantém a posição e perde o impulso da carga. Resiste melhor de frente, especialmente com lanceiros.'):_t('No se mueve y recibe menos golpes de frente. Los lanceros frenan la carga.')}">${_t('Aguantar')}</button><button data-b="atr" title="${_t('Se aparta del enemigo. Sirve para volver a cargar.')}">${_t('Atrás')}</button>${a.gl ? `<button data-b="are"  title="${_t('Una vez por batalla: los que huyen vuelven y todos pegan 25 % más durante una hora.')}">${_t('Arenga')}</button>` : ''}<button data-b="ret">${_t('Retirada')}</button>`;
     el.innerHTML=`<div class="bandos">${casa(me,'a')}${casa(E.f,'b')}
         <span class="bfz" role="img" title="${proporcion}" aria-label="${proporcion}"><i></i></span><span class="medida">${proporcion}</span></div>
       <div class="btps">${ks.map(k=>`<button data-t="${k}">${ico(k)}<span></span><strong>${esc(U[k].n)}</strong><em class="bval"><i></i></em><small></small></button>`).join('')}</div>
