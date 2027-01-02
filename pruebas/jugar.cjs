@@ -26,6 +26,7 @@ function servidor() {
     fs.readFile(f, (e, b) => {
       if (e) { r.writeHead(404); return r.end(); }
       if(process.env.CIUDAD16 && f.endsWith('/ciudad3.js'))b=b.toString().replace('for (const e of E) { const [a, b] = aP(e.x - e.cx', 's.qa16=E.map(e=>[e.k,e.x,e.y,e.hx,e.hy]);for (const e of E) { const [a, b] = aP(e.x - e.cx');
+      if(process.env.BELDUN && f.endsWith('/index.html'))b=b.toString().replace('const quickSeed = () => seedWithLayout','const quickSeed = () => 3219773410 || seedWithLayout');
       if((process.env.B14||process.env.FOCAL15||process.env.B16) && f.endsWith('/index.html'))b=b.toString().replace('const quickSeed = () => seedWithLayout', 'const quickSeed = () => 1072763817 || seedWithLayout');
       if((process.env.SAROST||process.env.B29||process.env.B28||process.env.B24||process.env.B23||process.env.B22||process.env.B12||process.env.B18||process.env.B19) && f.endsWith('/index.html'))b=b.toString().replace('const quickSeed = () => seedWithLayout','const quickSeed = () => 1072035217 || seedWithLayout');
       if((process.env.B15||process.env.B24) && f.endsWith('/index.html'))b=b.toString().replace('var VALD_PRE=location.hostname==="pre.valdmora.com"','var VALD_PRE=true');
@@ -722,12 +723,14 @@ async function jugar(nav, nombre, url) {
         if(process.env.MURO||process.env.VICTORIA) await p.evaluate(()=>{ Math.random=mulberry32(20261222); });
         await tocar('#playBtn');
         await p.waitForFunction(()=>playing && state.tut && !document.querySelector('#genload') && document.querySelector('#overlay').hidden,null,{timeout:70000});
+        if(process.env.BELDUN){console.log(await p.evaluate(require('./beldun-b32.cjs')));if(errores.length)throw Error(errores.join(' '));break;}
         if(process.env.B29){
-          await p.evaluate(()=>{state.speed=0;Math.random=mulberry32(1818)});
+          const base29=await p.evaluate(()=>{state.speed=0;return JSON.stringify(state)});
           for(const m of ['palacio','repliegue','repliegueManual',true,false]){
-            await p.evaluate(()=>DISP.clear());
+            await p.evaluate(s=>{state=JSON.parse(s);DISP.clear();updateFog(true);calcHops();Math.random=mulberry32(1818)},base29);
             console.log(await p.evaluate(require('./asedio-b14.cjs'),m));
           }
+          await p.evaluate(s=>{state=JSON.parse(s);DISP.clear();updateFog(true);calcHops();Math.random=mulberry32(1818)},base29);
           if(errores.length)throw Error(errores.join(' '));
           if(!process.env.B28)break;
         }

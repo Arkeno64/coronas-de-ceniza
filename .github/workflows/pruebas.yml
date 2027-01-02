@@ -48,6 +48,10 @@ jobs:
           node jugar.cjs | tee salida.txt || R=$?
           { echo '```'; cat salida.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit ${R:-0}
+      - name: Regresión de campamentos y asedio (B32)
+        if: steps.tam.outputs.correr == 'si'
+        working-directory: pruebas
+        run: BELDUN=1 B15=1 RAPIDA=1 node jugar.cjs compu
       - name: Guardar las capturas
         if: always() && steps.tam.outputs.correr == 'si'
         uses: actions/upload-artifact@v4
