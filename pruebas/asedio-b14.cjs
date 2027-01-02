@@ -31,19 +31,51 @@ module.exports=(manual=false)=>{
  ok(!tacOrden(d,'lan',50,0),'rechazar salida');
  ok(tacOrden(d,'lan',0,0),'orden interior');
  tick();ok(posiciones()!==pos,'orden manual');
+ if(manual==='palacio'){
+   for(let i=0;i<12;i++)tick();
+   const [x,y]=d.tac.b.lan;
+   state=JSON.parse(initial);return {palacio:c.name,distanciaCentro:Math.hypot(x,y)};
+ }
  const tarde=posiciones();tacManda(d,1);tacManda(d,0);
  ok(!d.tac.prepara&&posiciones()===tarde,'toma tardía');
  tacManda(d,1);save();const st=load();
  ok(st.provs[c.id].breach&&JSON.stringify(st.armies.find(x=>x.id===a.id).tac.b)===JSON.stringify(a.tac.b),'guardado');
  state=st;c=P(c.id);a=state.armies.find(x=>x.id===a.id);d=state.armies.find(x=>x.id===d.id);
  ok(tacOf(d)&&tacOf(a)&&posiciones()===tarde,'reanudar');
- if(manual==='repliegue'){
+ if(manual==='repliegue'||manual==='repliegueManual'){
+   if(manual==='repliegueManual'){
+     state.player=f;tacManda(a,0);
+     ok(tacOrden(a,'lan',...d.tac.b.lan.slice(0,2)),'ataque manual');
+   }
    for(let i=0;i<6;i++)tick();
-   const antes=centroVivo(a.tac,a),at=a.at,frente=a.frente;
-   if(!retreat(a))throw Error('retirada no válida');
-   const fin=armyPos(a);
-   const salto=Math.hypot(wdx(fin[0]-antes[0]),fin[1]-antes[1]);
-   state=JSON.parse(initial);return {antes,fin,at,frente,salto};
+   const antes=centroVivo(a.tac,a),pos=armyPos(a),z=a.tac.o,muro=tacMuros(c,z);
+   const local=([x,y])=>[wdx(x-z[0]),(y-z[1])/CY];
+   const dist=(x,y)=>Math.hypot(wdx(x[0]-y[0]),x[1]-y[1]);
+   ok(muro.dentro(local(antes)),'el ensayo debe empezar dentro');
+   c.breach=false;
+   const congelado=JSON.stringify(a);
+   ok(!retreat(a)&&JSON.stringify(a)===congelado,'sin brecha no se invierte ni se cobran bajas');
+   c.breach=true;
+   ok(retreat(a),'retirada válida');
+   const salto=dist(armyPos(a),antes),eta=etaOf(a),n=a.salida29.length;
+   ok(salto<.001,'salto inicial '+salto);
+   for(let i=1;i<n;i++)ok(muro(local(a.salida29[i-1]),local(a.salida29[i]),f)===1,'tramo cerrado');
+   c.breach=false;stepMove(STEP);
+   ok(dist(armyPos(a),antes)<.001,'esperar si se cierra la brecha');
+   c.breach=true;
+   stepMove(STEP);const guardada=armyPos(a),t=etaOf(a);
+   save();state=load();a=state.armies.find(x=>x.id===a.id);
+   ok(dist(guardada,armyPos(a))<.001&&etaOf(a)===t&&t<eta,'recarga de repliegue');
+   let max=0,pasos=0;
+   while(a.salida29&&pasos++<150){
+     const u=armyPos(a),v=velocidadTramo(a,P(a.from),P(a.to),a.campo);
+     state.time+=STEP;stepMove(STEP);
+     const w=armyPos(a);max=Math.max(max,dist(u,w));
+     ok(dist(u,w)<=v*STEP+0.15,'salto en salida '+JSON.stringify({pasos,u,w,v}));
+     ok(muro(local(u),local(w),f)===1,'atajo entre pasos '+pasos);
+   }
+   ok(!a.salida29&&!muro.dentro(local(armyPos(a)))&&a.to===from,'volver a la ruta');
+   state=JSON.parse(initial);return {manual,salto,n,max,pasos,antes:dist(antes,pos)};
  }
  if(manual){
    state.player=f;tacManda(a,0);
