@@ -762,7 +762,7 @@ async function jugar(nav, nombre, url) {
           if(errores.length)throw Error(errores.join(' '));break;
         }
         if(process.env.MATRIZ37){console.log(JSON.stringify(await p.evaluate(require('./costas-b37-matriz.cjs'))));if(errores.length)throw Error(errores.join(' '));break;}
-        if(process.env.FORM37){console.log(JSON.stringify(await p.evaluate(require('./cabo-tororn-formaciones-b37.cjs'))));if(errores.length)throw Error(errores.join(' '));break;}
+        if(process.env.FORM37){console.log(JSON.stringify(await p.evaluate(require('./cabo-tororn-formaciones-b37.cjs'),!!process.env.FORM37_CAPTURE)));if(process.env.FORM37_CAPTURE)await foto('b37-cabo-tororn');if(errores.length)throw Error(errores.join(' '));break;}
         if(process.env.COSTA37){console.log(JSON.stringify(await p.evaluate(require('./cabo-tororn-b37.cjs'))));if(errores.length)throw Error(errores.join(' '));break;}
         if(process.env.BELDUN){console.log(await p.evaluate(require('./beldun-b32.cjs')));if(errores.length)throw Error(errores.join(' '));break;}
         if(process.env.G4){

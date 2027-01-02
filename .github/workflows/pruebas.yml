@@ -69,6 +69,19 @@ jobs:
         run: |
           B13=1 DETALLE=1072362209 node jugar.cjs compu
           B13=1 G2=1 DETALLE=1072362209 node jugar.cjs compu
+      - name: Coherencia costera cerca/lejos (G1)
+        if: steps.tam.outputs.correr == 'si'
+        working-directory: pruebas
+        run: |
+          node lod-g1.cjs
+          G1=1 RAPIDA=1 node jugar.cjs compu
+      - name: Retirada y formaciones costeras (B37)
+        if: steps.tam.outputs.correr == 'si'
+        working-directory: pruebas
+        run: |
+          BELDUN=1 B15=1 COSTA37=1 RAPIDA=1 node jugar.cjs compu
+          BELDUN=1 B15=1 FORM37=pilot MATRIZ37=1 RAPIDA=1 node jugar.cjs compu
+          BELDUN=1 B15=1 FORM37=pilot RAPIDA=1 node jugar.cjs compu
       - name: Guardar las capturas
         if: always() && steps.tam.outputs.correr == 'si'
         uses: actions/upload-artifact@v4

@@ -1,6 +1,6 @@
 // Semilla real de Cabo Tororn; jamás carga el guardado del usuario. Compara centros
 // tácticos y huellas de edificios de la ciudad realmente dibujada.
-module.exports=async()=>{
+module.exports=async(captura=false)=>{
  const ok=(v,m)=>{if(!v)throw Error('B37 formación '+m)},p=state.provs.find(q=>q.name==='Cabo Tororn');
  ok(p&&p.coast&&WSEED===3219773410,'semilla');
  const me=state.player,f='umbral';state.speed=0;state.tut=null;state.armies=[];state.btl={};state.opt.pace='eterna';
@@ -38,11 +38,13 @@ module.exports=async()=>{
  if(visInicio)ok(!visInicio.fallas.length,'puestos individuales '+JSON.stringify(visInicio));
  let render=null;
  if(costaPiloto37){
+  if(LIGHT==='soft')window.CAMPOYA=true; // CI software: habilita ruta gráfica sólo en fixture
   state.opt.fog=state.opt.hidden=false;updateFog(true);selProv=-1;selArmy=-1;selGroup=[];renderPanel();calcPads();cam.z=6;centerOn(plan.sitio[0],plan.sitio[1]);needFrame=true;
   let datos=[];for(let j=0;j<100;j++){await new Promise(r=>setTimeout(r,120));datos=[a,d].flatMap(q=>MUNDO.soldados(q)||[]);if(datos.length>=visInicio.n&&[a,d].map(q=>MUNDO.visibles37(q)).every(z=>z&&z.vis===z.total))break;}
   const fallas=datos.filter(([x,y])=>wetAt(x,y)||mtnAt(x,y)||huellas.some(h=>HUELLAS.dentro(h,wdx(x-plan.sitio[0]),(y-plan.sitio[1])/CY,.15)));
   render={n:datos.length,esperado:visInicio.n,fallas:fallas.length,vis:[a,d].map(q=>MUNDO.visibles37(q))};ok(datos.length===visInicio.n&&!fallas.length&&render.vis.every(z=>z.vis===z.total),'render real '+JSON.stringify(render));
  }
+ if(captura)return {ciudad:p.name,render,inicio};
  if(costaPiloto37)ok(inicio.every(x=>!x.centroAgua&&!x.centroEdificio),'centros al iniciar '+JSON.stringify(inicio));tacManda(a,0);delete a.tac.prepara;tacModo(a,'car','lan');
  for(let i=0;i<60&&a.tac&&d.tac;i++){const previo=costaPiloto37?capturarPuestos():null;tick();if(previo)medirPuestos(previo,capturarPuestos());const ahora=inspect();if(costaPiloto37&&i%3===0){const v=figuras();ok(!v.fallas.length,'puestos individuales tick '+i+' '+JSON.stringify(v));}if(costaPiloto37)ok(ahora.every(x=>!x.centroAgua&&!x.centroEdificio),'centro inválido tick '+i+' '+JSON.stringify(ahora));const bad=ahora.filter(x=>x.agua||x.macizo);if(bad.length&&incidencias.length<10)incidencias.push({i,bad});}
  let huida=null,fluidez=null;
