@@ -4086,8 +4086,9 @@ function stepCombat(dt) {
       }
       const kB = applyDamage(B, dB, sea), kA = applyDamage(A, dA, sea); giveXp(A, kB); giveXp(B, kA); tally(fa, 'dead', kA || 0); tally(fa, 'kill', kB || 0); tally(fb, 'dead', kB || 0); tally(fb, 'kill', kA || 0); if (state.obj) { objKill(fa, fb, kB); objKill(fb, fa, kA); }
       fought = true;
-      const sitio=A[0].frente!=null && tacOf(A[0]) ? A[0].tac.o : [p.x,p.y];
-      battleTick('p' + pid, p, fa, fb, (kA || 0) + (kB || 0), count(uA) + count(uB), sitio[0], sitio[1], false, A.concat(B));
+      const frente19=A[0].frente!=null && tacOf(A[0]);
+      const sitio=frente19 ? frente19.o : [p.x,p.y];
+      battleTick('p' + pid, p, fa, fb, (kA || 0) + (kB || 0), count(uA) + count(uB), sitio[0], sitio[1], false, A.concat(B),!!frente19);
       if (!p.battle || state.time - p.battle > 6) {
         addLog(`${sea ? _t('Batalla naval') : _t('Batalla')}${_t(" en ")}${p.name}: ${fname(fa)}${_t(" contra ")}${fname(fb)}.`, 'me', [fa, fb], p.id);
       }
@@ -4385,7 +4386,27 @@ function epicBattles(f, n = 3) {
   return mine.concat(((state.cnt || {}).sm || {})[f] || []).slice(0, n).sort((a, b) => a.t - b.t);
 }
 const BIG_BATTLE = 12; // bajas totales para que una batalla quede en la historia
-function battleTick(key, p, fa, fb, dead, size, x, y, road, armies) {
+// B19 · Proyección del registro existente. Nunca se usa el centro provincial como sustituto.
+function terreno19(p,x,y){
+  return p && !p.sea && Number.isFinite(x) && Number.isFinite(y) &&
+    x>=0 && x<W && y>=0 && y<H && !wetAt(x,y) && provAt(x,y)===p.id;
+}
+function cicatrices19(){
+  if(!memoria18())return [];
+  const vistas=new Set(),salida=[];
+  for(const b of (state.battles||[]).slice(-80)){
+    if(!b || !Number.isSafeInteger(b.id) || b.id<1 || vistas.has(b.id) ||
+       !['ruta','frente'].includes(b.suelo19) || !Number.isInteger(b.p) || b.p<0 || b.p>=NL ||
+       !Number.isFinite(b.t) || b.t<0 || b.t>state.time ||
+       !Number.isSafeInteger(b.dead) || b.dead<BIG_BATTLE)continue;
+    if(anyFog() && (b.visto13!==state.player || zona13(b.p)!=='visible'))continue;
+    if(!terreno19(P(b.p),b.x,b.y))continue;
+    vistas.add(b.id);
+    salida.push({id:b.id,provincia:b.p,x:b.x,y:b.y,inicio:b.t,bajas:b.dead,fuente:b.suelo19});
+  }
+  return salida;
+}
+function battleTick(key, p, fa, fb, dead, size, x, y, road, armies, frente19=false) {
   const B = state.btl || (state.btl = {}); let b = B[key];
   if (!b) {
     b = B[key] = { p: p.id, t0: state.time, f: {}, dead: 0, max: 0, x, y, road, gens: {} };
@@ -4393,6 +4414,11 @@ function battleTick(key, p, fa, fb, dead, size, x, y, road, armies) {
   }
   if(b.registrar18 && !b.id18 && armies.some(a=>a.f===state.player && a.id>0))
     b.id18=state.seq18=(state.seq18||0)+1;
+  if(b.registrar18){
+    // Un observador llegado después del último golpe no presenció la batalla.
+    if(anyFog() && zona13(p.id)!=='visible')b.oculta19=true;
+    b.suelo19=road?'ruta':frente19?'frente':null;
+  }
   b.t1 = state.time; b.dead += dead; b.max = Math.max(b.max, size); b.x = x; b.y = y;
   b.perdidas ||= {};
   for (const a of armies) {
@@ -4426,6 +4452,8 @@ function closeBattles(all) { // all: al terminar la partida se cierra también l
     try { rec.story = battleStory(b, rec, p); } catch (e) { rec.story = ''; }
     if (!big) { const sm = tallies().sm || (tallies().sm = {}); for (const f of fs) if (H.includes(f)) sm[f] = (sm[f] || []).concat(rec).sort((x, y) => y.dead - x.dead).slice(0, 3); continue; } // combates medianos del jugador: solo para el final de la partida
     if(activo13() && zona13(p.id)==="visible")rec.visto13=state.player;
+    if(!all && memoria18() && !b.oculta19 && lose.length && b.suelo19 && terreno19(p,b.x,b.y) &&
+       (!anyFog() || rec.visto13===state.player))rec.suelo19=b.suelo19;
     (state.battles || (state.battles = [])).push(rec); if (state.battles.length > 80) { const i = state.battles.findIndex(b => !H.some(h => b.win === h || b.lose.includes(h))); state.battles.splice(Math.max(0, i), 1); } // primero se olvidan las ajenas
     addLog(`${nm}: ${fname(win)}${_t(" vence a ")}${lose.map(fname).join(_t(' y '))}${_t(". Caen ")}${rec.dead}${_t(" hombres.")}`, 'me', fs, p.id);
     if (lose.length) for (const h of humanList()) if (fs.includes(h)) sagaBattle(h, rec); // batalla de un solo bando: sin capítulo (antes tiraba error)
@@ -7449,6 +7477,7 @@ function texto13(id){
 }
 if(piloto13)window.Niebla13=Object.freeze({
   activa:activo13,zona:zona13,provincia:dato13,
+  ...(conjunto15?{cicatrices:cicatrices19}:{}),
   ejercitos:()=>state.armies.filter(a=>zona13(armyPlace(a))==='visible'&&seeArmy(a))
     .map(a=>({id:a.id,f:a.f,provincia:armyPlace(a),cantidad:Math.ceil(count(a.u))}))
 });
@@ -13893,7 +13922,7 @@ function showStart() {
     <nav class="mmsys">${MM_SYS.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mini" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}<span class="mmadm" hidden><button class="mmbtn mini" id="admBtn" title="${_t('Herramientas de administración')}"><svg><use href="#i-lock"/></svg><b>Admin</b></button><span class="mmadmlist" hidden>${items.filter(it => MM_ADMIN.includes(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</span></span>${langPicker('mmlang')}</nav>
     <p class="mmesc">${_t('¿Se ve muy chico? Tu navegador está en modo «Sitio de escritorio». Desactívalo en su menú para jugar más cómodo.')}</p>
     <p class="mmfoot">${_t('Flechas para moverte · Enter para elegir')}</p></div>
-  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? (' · PREPROD '+(pilotoLog?'B11':'B10')+(piloto13?' + B13':'')+(piloto14?' + B14':'')+(conjunto15?' + B15.4 + B16 + B18':visible16()?' + B16':'')+(window.M57?' + M57':'')+(zonaB8?' + B8':'')) : ''}</small>`;
+  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? (' · PREPROD '+(pilotoLog?'B11':'B10')+(piloto13?' + B13':'')+(piloto14?' + B14':'')+(conjunto15?' + B15.4 + B16 + B18 + B19':visible16()?' + B16':'')+(window.M57?' + M57':'')+(zonaB8?' + B8':'')) : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
   // ciudad viva de fondo (Emiliano 2026-12-28): un pueblo distinto en cada visita. Si no se puede cargar, vuelve el fondo del caballero
   const vivo = ov.querySelector('#mmVivo'); if (vivo) window.CIUDAD_VIVA.poner(vivo, { alFallar: () => { window.CIUDAD_VIVA = null; if (vivo.isConnected && document.getElementById('mainMenu')) showStart(); } });
