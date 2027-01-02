@@ -93,7 +93,7 @@ async function jugar(nav, nombre, url) {
       await revisar('el menú');
       if(process.env.B24){
         const etiqueta=await p.locator('.vver').textContent();
-        exigir(etiqueta && etiqueta.startsWith('PRE · B30 · ') && etiqueta.includes('Alternativa B11')===(process.env.B24==='B11') && !etiqueta.includes('PREPROD'),'etiqueta '+etiqueta);
+        exigir(etiqueta && etiqueta.startsWith('PRE · '+await p.evaluate(()=>PRE_BUILD)) && etiqueta.includes('Alternativa B11')===(process.env.B24==='B11') && !etiqueta.includes('PREPROD'),'etiqueta '+etiqueta);
         console.log(etiqueta);
       }
       if (!process.env.RAPIDA) await foto('1-menu');
@@ -902,6 +902,21 @@ async function jugar(nav, nombre, url) {
         break;
       }
       t0 = Date.now(); await pasos[paso]();
+      if(process.env.SHOP31 && paso==='abrir el menú'){
+        console.log(await p.evaluate(async()=>{
+          const original=window.ONLINE, fake={user:{id:'qa'},wallet:{credits:10000,unlocks:[]},eq:{},nick:()=> 'QA',avaHtml:()=>'<span>QA</span>',has(id){return this.wallet.admin||this.wallet.unlocks.includes(id)},shopPrices:async()=>({}),loadWallet:async()=>{},stats:{score:10000},profile:{avatar:'yelmo'}};
+          const ok=(v,m)=>{if(!v)throw Error(m)}, cards=()=>[...document.querySelectorAll('[data-buy]')].map(x=>x.dataset.buy);
+          try{
+            window.ONLINE=fake;await showShop();
+            ok(!document.querySelector('#sh-estela,#sh-gala'),'sección oculta');ok(!cards().some(cosmeticoEnPausa),'cosmético sin 3D comprable');ok(cards().some(x=>x==='ejercito:gala'),'estandarte real preservado');
+            fake.wallet.unlocks=['estela:hojas','gala:aldric'];fake.eq={estela:'estela:hojas',gala_aldric:'gala:aldric'};await showShop();
+            ok(document.querySelector('#sh-estela')&&document.querySelector('#sh-gala'),'propiedad oculta');ok(document.querySelectorAll('#sh-estela+div .shopit, #sh-gala+div .shopit').length===2,'solo propiedad');ok(!cards().some(cosmeticoEnPausa),'venta a propietario');ok(document.querySelector('[data-eq=estela][data-id=""]')&&document.querySelector('[data-eq=gala_aldric][data-id=""]'),'quitar preservado');
+            fake.wallet.admin=true;fake.wallet.unlocks=[];await showShop();ok(!document.querySelector('#sh-estela,#sh-gala'),'admin no expone catálogo');
+            for(const id of ['estela:brasas','gala:aldric']){const r=await original.unlock(id);ok(r.error,'desbloqueo no bloqueado');}
+            ok(SHOP.some(x=>x.id==='gala:aldric')&&SHOP.some(x=>x.id==='estela:hojas'),'IDs borrados');ok(!visibleTienda31({id:'lote:qa',kind:'lote',items:['gala:aldric']},fake.wallet),'lote no debe ofertar gala');return {invitado:'verificado con wallet sin compras',propiedad:'equipado/quitar',admin:'categorías ocultas',rpc:'guardado antes de RPC',articulos:SHOP.length};
+          }finally{window.ONLINE=original;}
+        }));exigir(!errores.length,'errores tienda');break;
+      }
       if(process.env.MENU30 && paso==='abrir el menú'){
         if(!process.env.B24)exigir((await p.locator('.vver').textContent())==='v279','versión Prod cambió');
         const casos=await p.evaluate(()=>['','?prueba=B15','?prueba=B11','?zona=B8','?asedio=B14&zona=B8','?niebla=B13','?mapa=M53','?logistica=B10','?logistica=B16'].map(s=>[s,etiquetaPre30(s)]));
