@@ -717,6 +717,10 @@ async function jugar(nav, nombre, url) {
         if(process.env.MURO||process.env.VICTORIA) await p.evaluate(()=>{ Math.random=mulberry32(20261222); });
         await tocar('#playBtn');
         await p.waitForFunction(()=>playing && state.tut && !document.querySelector('#genload') && document.querySelector('#overlay').hidden,null,{timeout:70000});
+        if(process.env.B21){
+          console.log(await p.evaluate(require('./cartografia-b21.cjs')));
+          if(errores.length)throw Error(errores.join(' '));break;
+        }
         if(process.env.B19){
           console.log(await p.evaluate(require('./cicatrices-b19.cjs')));
           if(errores.length)throw Error(errores.join(' '));break;
