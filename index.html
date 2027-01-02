@@ -2337,8 +2337,8 @@ let redLog11=new Map(), partidaLog11=null;
 function reciente11(p){
   return p.log11?.f===p.owner && state.time<p.log11.hasta;
 }
-function abastece11(p){
-  return !reciente11(p) || (!p.siege && unrMen(p)>=LOG11.guarnicion);
+function abastece11(p,guarnicion){
+  return !reciente11(p) || (!p.siege && (guarnicion??unrMen(p))>=LOG11.guarnicion);
 }
 function marcarConquista11(p){
   if(logActiva(p.owner))p.log11={f:p.owner,hasta:state.time+LOG11.horas};
@@ -2412,7 +2412,11 @@ function detalle16(a,row){
     const causa=t('Distancia','Distance','Distância')+' +'+dist+'%'+(z.obras?' · '+t('Caminos en obra','Roadworks','Estradas em obras')+' +'+LOG11.porCamino*100+'%':'');
     s+=row(t('Recargo compartido','Shared surcharge','Adicional compartilhado'),'+'+z.extra.toFixed(1)+unidad+'<br>'+causa+'<br>'+t('Separá destinos o mejorá Estado mayor','Split destinations or improve General Staff','Separe destinos ou melhore o Estado-Maior'));
   }
-  if(z.base?.horas)s+=row(t('Abastecimiento','Supply','Abastecimento'),textoBase16(P(z.id)));
+  if(z.base?.horas){
+    const pausa=memoria18() && !z.base.activo && a.f!=='umbral' && !afloat(a) && landN(a.u)>0 && (a.at??a.to)===z.id;
+    s+=row(t('Abastecimiento','Supply','Abastecimento'),textoBase16(P(z.id))+
+      (pausa?' · '+t('Sin recuperación de moral hasta activar la base','No morale recovery until the base is active','Sem recuperação de moral até ativar a base'):''));
+  }
   return s;
 }
 function pesoMant16(a){return a.u.lan + a.u.arq + a.u.cab * 2 + (a.u.gua || 0) * 2.5 + a.u.tra * 0.5 + a.u.gal + a.u.nav * 1.5 + (a.u.lev || 0) * 3 + (EXTRA_U.length ? xsum(a.u, T => T.upk || 1) : 0);}
@@ -3524,6 +3528,9 @@ function calcHops() {
 }
 const capOfF = f => state.provs.find(p => p.capital && p.owner === f && SEEDS[p.id][4] === f) || state.provs.find(p => p.capital && p.owner === f);
 function stepMorale(dt) {
+  // B26: sólo se cuenta una vez por paso, si hay una conquista pendiente.
+  const consolidar=memoria18() && pilotoLog;
+  let puestos;
   for (const a of state.armies) {
     // trolls: un día sin pelear y vuelve el 25 % de las bajas (50 % con Furia de Grumvald)
     if (a.reg && state.time - a.regT >= 24) { const r = has(a.f, 'u_trfu') ? 0.5 : 0.25; for (const k in a.reg) if (a.u[k] != null) a.u[k] += a.reg[k] * r; a.reg = null; state.dirty = true; }
@@ -3542,6 +3549,14 @@ function stepMorale(dt) {
     if (d < 0 && decOn(a.f, 'raciones')) d *= 0.5;
     if (d < 0 && vetLvl(a) >= 5) d *= 0.75; // los veteranos aguantan mejor
     if (d < 0 && a.at !== null && P(a.at).owner !== a.f && P(a.at).owner !== 'neutral' && has(P(a.at).owner, 'u_velo')) d *= 2;
+    if(consolidar && d>0 && hops===0 && id<NL && P(id).owner===a.f && reciente11(P(id)) && !afloat(a) && landN(a.u)>0){
+      if(!puestos){
+        puestos=new Map();
+        for(const b of state.armies)if(b.at!=null && b.at<NL)
+          puestos.set(b.at,(puestos.get(b.at)||0)+fijos26(P(b.at),b));
+      }
+      if(!abastece11(P(id),puestos.get(id)??0))d=0;
+    }
     a.mor = Math.max(0.3, Math.min(1, a.mor + d * dt));
   }
 }
@@ -4950,7 +4965,8 @@ function answerProposal(i, yes, who = state.player) {
 // calma; sin ellos sube hasta que se rebela y vuelve con su reino (o queda libre). Mientras tanto produce menos. Al llegar a 0 se borra.
 const UNR = { start: 40, cap: 15, sack: 20, calm: 0.5, rise: 0.6, ai: 0.5, half: 200, menMax: 10 };
 const unrNeed = p => Math.min(UNR.menMax, Math.ceil(2 + (p.pop || 0) / 3)); // soldados que hacen falta para tenerla en calma
-const unrMen = p => state.armies.reduce((n, a) => n + (a.f === p.owner && a.at === p.id && !a.path.length ? landN(a.u) : 0), 0);
+const fijos26 = (p,a) => a.f === p.owner && a.at === p.id && !a.path.length ? landN(a.u) : 0;
+const unrMen = p => state.armies.reduce((n,a)=>n+fijos26(p,a),0);
 const unrCalm = p => unrMen(p) >= unrNeed(p) - 0.01;
 const unrRate = p => (unrCalm(p) ? -UNR.calm : UNR.rise * (isHuman(p.owner) ? 1 : UNR.ai)) / paceOf().t;
 const unrLeft = p => { const r = unrRate(p); return r > 0 ? (100 - p.unr.v) / r : p.unr.v / -r; }; // horas hasta la rebelión o hasta la calma
