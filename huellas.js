@@ -109,5 +109,41 @@
     const o = []; for (const tipo of ['calles', 'caminos']) (P[tipo] || []).forEach((L, i) => { for (let j = 1; j < L.length; j++) { const s = cruzaPlano(P, L[j - 1][0] / P.K, -L[j - 1][1] / P.K, L[j][0] / P.K, -L[j][1] / P.K, margen); if (s >= 0) o.push({ tipo, i, j, solido: s }); } }); return o;
   }
 
-  return { PIE, DAR, escala, centro, dentro, cruza, aP, reinoDe, solidos, bloquea, cruzaPlano, coste, callesCruzadas };
+  // ---------- G3E · para la simulación del asedio (index.html, flag ?solidos=G3). Coordenadas locales, S = lista de huellas ----------
+  // caja de cada huella (descarte rápido); se guarda aparte para no tocar el objeto del plano
+  const CAJA = new WeakMap();
+  function caja(h) { let c = CAJA.get(h); if (!c) { const X = h.L.map(q => q[0]), Y = h.L.map(q => q[1]); c = [Math.min(...X), Math.max(...X), Math.min(...Y), Math.max(...Y)]; CAJA.set(h, c); } return c; }
+  // t de entrada (0..1) del segmento en la huella agrandada por margen, o Infinity si no la toca (Cyrus–Beck, como cruza)
+  function entrada(h, x0, y0, x1, y1, margen = 0) {
+    const c = caja(h), m = Math.max(0, margen);
+    if (Math.max(x0, x1) < c[0] - m || Math.min(x0, x1) > c[1] + m || Math.max(y0, y1) < c[2] - m || Math.min(y0, y1) > c[3] + m) return Infinity;
+    let t0 = 0, t1 = 1; const dx = x1 - x0, dy = y1 - y0;
+    for (const [nx, ny, k] of lados(h)) {
+      const d0 = nx * x0 + ny * y0 + k + margen, dd = nx * dx + ny * dy;
+      if (Math.abs(dd) < 1e-12) { if (d0 < 0) return Infinity; continue; }
+      const t = -d0 / dd; if (dd > 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t);
+      if (t0 > t1) return Infinity;
+    }
+    return t0;
+  }
+  // Primer choque del tramo contra las huellas. Las huellas que ya contienen el inicio no cuentan (quien quedó adentro puede salir,
+  // nunca queda trabado). Devuelve { t: fracción libre 0..1 (1 = sin choque), i: índice del sólido o -1 }.
+  function tramo(S, x0, y0, x1, y1, margen = 0) {
+    let t = 1, i = -1;
+    for (let j = 0; j < S.length; j++) { if (dentro(S[j], x0, y0, margen)) continue; const e = entrada(S[j], x0, y0, x1, y1, margen); if (e < t) { t = e; i = j; } }
+    return { t: i < 0 ? 1 : t, i };
+  }
+  // Punto libre más cercano: si (x, y) cae en una huella (con margen) se corre al lado más próximo, un poco más afuera.
+  // Repite por si el corrimiento cae en otra huella; null si no encuentra un punto libre (p. ej. entre dos edificios pegados).
+  function afuera(S, x, y, margen = 0, holgura = 0.15) {
+    for (let n = 0; n < 6; n++) {
+      const j = S.findIndex(h => dentro(h, x, y, margen)); if (j < 0) return [x, y];
+      let mejor = null;
+      for (const [nx, ny, k] of lados(S[j])) { const d = nx * x + ny * y + k + margen; if (!mejor || d < mejor[0]) mejor = [d, nx, ny]; } // d ≥ 0 adentro: distancia al lado
+      const [d, nx, ny] = mejor; x -= nx * (d + holgura); y -= ny * (d + holgura);
+    }
+    return S.some(h => dentro(h, x, y, margen)) ? null : [x, y];
+  }
+
+  return { PIE, DAR, escala, centro, dentro, cruza, aP, reinoDe, solidos, bloquea, cruzaPlano, coste, callesCruzadas, entrada, tramo, afuera };
 });
