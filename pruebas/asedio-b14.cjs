@@ -37,6 +37,14 @@ module.exports=(manual=false)=>{
  ok(st.provs[c.id].breach&&JSON.stringify(st.armies.find(x=>x.id===a.id).tac.b)===JSON.stringify(a.tac.b),'guardado');
  state=st;c=P(c.id);a=state.armies.find(x=>x.id===a.id);d=state.armies.find(x=>x.id===d.id);
  ok(tacOf(d)&&tacOf(a)&&posiciones()===tarde,'reanudar');
+ if(manual==='repliegue'){
+   for(let i=0;i<6;i++)tick();
+   const antes=centroVivo(a.tac,a),at=a.at,frente=a.frente;
+   if(!retreat(a))throw Error('retirada no válida');
+   const fin=armyPos(a);
+   const salto=Math.hypot(wdx(fin[0]-antes[0]),fin[1]-antes[1]);
+   state=JSON.parse(initial);return {antes,fin,at,frente,salto};
+ }
  if(manual){
    state.player=f;tacManda(a,0);
    ok(tacOrden(a,'lan',...d.tac.b.lan.slice(0,2)),'orden de ataque');

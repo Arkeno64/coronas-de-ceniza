@@ -3678,6 +3678,55 @@ const conjunto15=conjuntoPre24(window.VALD_PRE,location.search);
 const mando15=()=>conjunto15 && !NET && !state.camp && !spTurns();
 const piloto14=conjunto15 || new URLSearchParams(location.search).get('asedio')==='B14';
 const ciudad14=p=>piloto14 && !NET && !state.camp && p && !p.sea && isCity(p) && p.owner!=='neutral' && p.b.muro && !p.b.supermuro && (!conjunto15 || (!p.coast && !isReef(p.id)));
+// B28: componer el límite urbano con los tramos de frontera. Coordenadas
+// tácticas locales, sin consultar la escena ni el nivel de detalle del mapa.
+function limite28(p,o,urbano){
+  if(!mando15() || !p || p.sea)return urbano;
+  const muros=sharedWallPts();
+  if(!muros.length)return urbano;
+  const cruzar=(a,b,f)=>{
+    let fin=urbano?urbano(a,b,f):1;
+    const dx=b[0]-a[0],dy=b[1]-a[1];
+    if(!fin || (!dx&&!dy))return fin;
+    const x=o[0]+a[0],y=o[1]+a[1]*CY;
+    // La cuadrícula política puede cambiar de provincia antes de tocar la polilínea.
+    const Xfin=o[0]+b[0],Yfin=o[1]+b[1]*CY;
+    const desde=provAt(x,y),hasta=provAt(Xfin,Yfin);
+    const izq=Math.min(0,dx),der=Math.max(0,dx),minY=Math.min(0,dy),maxY=Math.max(0,dy);
+    for(const w of muros){
+      const e=w.e;
+      const cambia=(desde===e.a&&hasta===e.b)||(desde===e.b&&hasta===e.a);
+      const inicio=wdx(w.x0-x);
+      if(!cambia&&(w.y1<y+minY*CY||w.y0>y+maxY*CY||inicio>der||inicio+w.x1-w.x0<izq))continue;
+      const permiso=q=>!walledUp(q)||q.owner===f||rel(f,q.owner).st==='alianza';
+      const abierto=(X,Y)=>{
+        const g=!w.broken&&permiso(P(e.a))&&permiso(P(e.b))&&pasoMuro(e.a,e.b);
+        if(!w.broken&&(!g||Math.hypot(wdx(X-g[0]),(Y-g[1])/CY)>2))return false;
+        const ciudad=hasta>=0&&hasta<NL&&hasta!==p.id&&hoyoDe(P(hasta));
+        return !wetAt(X,Y)&&!mtnAt(X,Y)&&!mtnAt(Xfin,Yfin)&&!(ciudad&&enHoyo(ciudad,Xfin,Yfin));
+      };
+      if(cambia){
+        // Una zancada larga puede tener ambos extremos fuera del portón.
+        const g=pasoMuro(e.a,e.b);
+        const t=g?Math.max(0,Math.min(1,(wdx(g[0]-x)*dx+(g[1]-y)*dy/CY)/(dx*dx+dy*dy))):1;
+        if(!abierto(x+t*dx,y+t*dy*CY))return 0;
+      }
+      for(let i=1;i<e.pts.length;i++){
+        const u=e.pts[i-1],v=e.pts[i],sx=v[0]-u[0],sy=(v[1]-u[1])/CY;
+        const det=dx*sy-dy*sx;
+        if(!det)continue;
+        const rx=inicio+(u[0]-w.x0),ry=(u[1]-y)/CY;
+        const t=(rx*sy-ry*sx)/det,h=(rx*dy-ry*dx)/det;
+        if(t<0||t>fin||h<0||h>1)continue;
+        const X=x+t*dx,Y=y+t*dy*CY;
+        if(abierto(X,Y))continue;
+        return 0; // conservar el último punto válido, sin acercar al píxel vecino
+      }
+    }
+    return fin;
+  };
+  return Object.assign(cruzar,urbano);
+}
 function tacMuros(p,o) {
   if (!p || !isCity(p) || !p.b.muro) return null;
   const r=contornoCiudad(p,cityR(p)*CITY_SCALE,mulberry32(p.id*977+13+WSEED),cityRace(p),p.owner==='neutral',p.b.supermuro);
@@ -3856,7 +3905,7 @@ function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde
   if (!E[0].length || !E[1].length || !E.flat().some(a => isHuman(a.f) || a.frente!=null)) return [E[1].length ? 1 : 8, E[0].length ? 1 : 8]; // a los restos sueltos se los termina enseguida
   const plaza=ciudad14(p) && E.some(l=>l.some(a=>a.f===p.owner));
   const v = E.flat().map(tacOf).find(Boolean), o = v ? v.o : plaza ? [citySite(p).x,citySite(p).y] : (p && A[0].frente===p.id ? campoEntrada(p,A.concat(B)) : tacCampo(p,A[0])).map(n => Math.round(n * 10) / 10), norte = p && p.owner !== fa && B.some(b => b.f === p.owner) ? 1 : 0; // el dueño forma del lado de su ciudad
-  const cruce=tacMuros(p,o);
+  const cruce=limite28(p,o,tacMuros(p,o));
   const G = E.map((l, s) => l.flatMap((a, i) => { const nuevo = !tacOf(a) || a.tac.o[0] !== o[0], T = nuevo ? tacPon(a, o, s === norte ? 1 : -1, i) : a.tac; if (nuevo && p && (a.frente===p.id || (mando15() && a.at===null && a.to===p.id && !a.meet))) formarEntrada(a,T); if(nuevo && plaza && (!v||v.ciudad14===p.id))puestos14(p,T,a,i,cruce); T.t = state.time; T.nw = nuevo ? 1 : 0;
     for (const k in T.b) if (!(a.u[k] >= 0.5)) { delete T.b[k]; delete T.q[k]; if (T.m) delete T.m[k]; } if (!T.m) T.m = {};
     return LANDU.filter(k => a.u[k] >= 0.5).map(k => ({ a, k, T, b: T.b[k] || (T.b[k] = [0, (s === norte ? -1 : 1) * TAC.sep, 0, 0, 0]), d: tacDim(a, k), n: a.u[k], id: a.id + k })); }));
