@@ -3788,7 +3788,9 @@ function etiquetaPre30(search){
 const conjunto15=conjuntoPre24(window.VALD_PRE,location.search);
 const mando15=()=>conjunto15 && !NET && !state.camp && !spTurns();
 const piloto14=conjunto15 || new URLSearchParams(location.search).get('asedio')==='B14';
-const ciudad14=p=>piloto14 && !NET && !state.camp && p && !p.sea && isCity(p) && p.owner!=='neutral' && p.b.muro && !p.b.supermuro && (!conjunto15 || (!p.coast && !isReef(p.id)));
+// B37: ampliación estrictamente optativa de la geometría urbana a costa de un anillo.
+const costaPiloto37=window.VALD_PRE&&new URLSearchParams(location.search).get('costa')==='B37'&&new URLSearchParams(location.search).get('solidos')==='G3';
+const ciudad14=p=>piloto14 && !NET && !state.camp && p && !p.sea && isCity(p) && p.owner!=='neutral' && p.b.muro && !p.b.supermuro && (!conjunto15 || ((!p.coast||costaPiloto37) && !isReef(p.id)));
 // B28: componer el límite urbano con los tramos de frontera. Coordenadas
 // tácticas locales, sin consultar la escena ni el nivel de detalle del mapa.
 function limite28(p,o,urbano){
@@ -4157,12 +4159,87 @@ function solidos3Puestos(p,o,T,a,cruce){
   if(!S)return;
   for(const k in T.b){
     const b=T.b[k];
+    if(costaPiloto37&&costa37(p)&&RACE(a.f)!=='triton'){
+      const lado=a.f===p.owner, libre=([x,y])=>cruce.dentro?.([x,y])===lado&&!S.macizo([x,y])&&!wetAt(o[0]+x,o[1]+y*TACY)&&!mtnAt(o[0]+x,o[1]+y*TACY);
+      if(libre(b))continue;
+      // Antes de desplegar, hallar suelo libre al mismo lado. Nunca corregir
+      // una formación que ya está marchando: la posición de combate no salta.
+      let c=null,dist=Infinity;
+      for(let r=1;r<=30&&!c;r++)for(let j=0;j<Math.max(8,r*4);j++){const g=j*Math.PI*2/Math.max(8,r*4),pt=[b[0]+r*Math.cos(g),b[1]+r*Math.sin(g)];if(libre(pt)&&r<dist){c=pt;dist=r;}}
+      if(c){b[0]=c[0];b[1]=c[1];}
+      continue;
+    }
     if(!S.macizo(b))continue;
     const c=S.afuera(b);
     if(!c||wetAt(o[0]+c[0],o[1]+c[1]*TACY))continue;
     if(cruce.dentro&&cruce.dentro(b)!==cruce.dentro(c))continue;
     b[0]=c[0];b[1]=c[1];
   }
+}
+// B37: la unidad táctica sigue teniendo un centro y cantidad; la formación
+// visual se ajusta a calles/shoreline con puestos individuales realmente libres.
+// Se calcula sólo en piloto costero, sin cambiar daño, alcance ni guardado.
+const puestosVis37=new WeakMap(),puestosRender37=new WeakMap();
+function formacion37(a,k,T,b,visual){
+  const p=T.ciudad14!=null&&P(T.ciudad14);
+  if(!costaPiloto37||!costa37(p)||RACE(a.f)==='triton'||!b)return null;
+  const plan=solidos3Plan(p);if(!plan||plan.provisional)return null;
+  const h=figurasPeloton(k,a.u[k]),m=TAC_JIN[k],K=plan.K,ex=(m?1.7:TAC_TIRO[k]?1.35:1.05)/K,ey=(m?3.3:TAC_TIRO[k]?1.7:1.35)/K;
+  const cols=Math.max(4,Math.ceil(Math.sqrt(h*2.2*ey/ex))),filas=Math.ceil(h/cols),g=b[2],x=b[0],y=b[1],mem=visual?puestosRender37:puestosVis37,old=mem.get(b);
+  const clave=[h,x,y,g,p.breach,p.wallDmg].join('|');if(old?.clave===clave&&old.plan===plan&&old.visual===visual?.key)return old.r;
+  const o=T.o,ox=wdx(o[0]-plan.sitio[0]),oy=(o[1]-plan.sitio[1])/CY,S=HUELLAS.solidos(plan),muro=tacMuros(p,o),side=muro.dentro(b),co=Math.cos(g),si=Math.sin(g),r=[],usados=new Set(),libre=(q)=>{
+    const [u,v]=q,X=o[0]+u,Y=o[1]+v*CY;
+    return muro.dentro(q)===side&&!wetAt(X,Y)&&!mtnAt(X,Y)&&seco15(o,b,q)&&muro(b,q,a.f)===1&&!S.some(s=>HUELLAS.dentro(s,ox+u,oy+v,.15))&&(!visual||visual(q));
+  };
+  const punto=(i,j)=>{const u=i*ex,v=j*ey;return [x+co*v-si*u,y+si*v+co*u];};
+  const toma=(i,j)=>{const id=i+','+j;if(usados.has(id))return;const pt=punto(i,j);if(libre(pt)){usados.add(id);r.push(pt);}};
+  // Mantener las filas convencionales cuando caben. Si no, buscar en las
+  // calles vecinas con los mismos pasos, siempre desde el centro del pelotón.
+  const iz=-Math.floor(cols/2),der=iz+cols-1,arr=-Math.floor(filas/2),aba=arr+filas-1;
+  for(let j=aba;j>=arr&&r.length<h;j--)for(let i=iz;i<=der&&r.length<h;i++)toma(i,j);
+  for(let f=1;f<=32&&r.length<h;f++){
+    for(let j=arr-f;j<=aba+f&&r.length<h;j++)for(const i of [iz-f,der+f]){toma(i,j);if(r.length>=h)break;}
+    for(let i=iz-f+1;i<der+f&&r.length<h;i++)for(const j of [arr-f,aba+f]){toma(i,j);if(r.length>=h)break;}
+  }
+  let resultado=r.length===h?r:null;
+  // Conservar la identidad de cada figura: al girar la formación se reservan
+  // primero los puestos más próximos a su puesto anterior, no el índice de fila.
+  if(resultado&&old?.plan===plan&&old.r?.length===h){
+    const libres=new Set(resultado.map((_,i)=>i)),orden=[];
+    for(const anterior of old.r){let best=-1,dd=Infinity;for(const i of libres){const q=resultado[i],d=(q[0]-anterior[0])**2+(q[1]-anterior[1])**2;if(d<dd){dd=d;best=i;}}libres.delete(best);orden.push(resultado[best]);}
+    resultado=orden;
+  }
+  mem.set(b,{clave,plan,visual:visual?.key,r:resultado});return resultado;
+}
+// Geometría táctica compartida: una sola construcción por ejército y tick,
+// luego movimientos visuales cortos por soldado sin pasar paredes ni mar.
+const contextoFigura37=new WeakMap();
+function pasoFigura37(a,T,desde,meta,max,visual){
+  if(!T||T.ciudad14==null||!costaPiloto37)return null;
+  const p=P(T.ciudad14);if(!costa37(p))return null;
+  let C=contextoFigura37.get(T);
+  if(!C||C.t!==state.time){const o=T.o,cruce=solidos3Cruce(p,o,limite28(p,o,tacMuros(p,o)));C={t:state.time,o,cruce};contextoFigura37.set(T,C);}
+  const o=C.o,X=C.cruce,S=X?.solidos3;
+  const pisa=q=>{const x=o[0]+q[0],y=o[1]+q[1]*CY;return !wetAt(x,y)&&!mtnAt(x,y)&&!(S&&S.macizo(q))&&(!visual||visual(q));};
+  const libre=(u,v)=>{if(!pisa(v)||!seco15(o,u,v)||X&&X(u,v,a.f)<1)return false;if(visual){const n=Math.ceil(Math.hypot(v[0]-u[0],v[1]-u[1])*3);for(let i=1;i<n;i++)if(!visual([u[0]+(v[0]-u[0])*i/n,u[1]+(v[1]-u[1])*i/n]))return false;}return true;};
+  const dx=meta[0]-desde[0],dy=meta[1]-desde[1],d=Math.hypot(dx,dy);if(d<.001||max<=0)return desde;
+  // La escena puede acabar de cargar una costa más precisa: recolocar sólo
+  // en un punto libre contiguo, nunca saltar hasta la meta lejana.
+  if(!pisa(desde)){
+    const ang=Math.atan2(dy,dx),muro=X?.dentro,side=muro?.(desde);
+    for(const r of [Math.min(.2,max),Math.min(.4,max),Math.min(.8,max),Math.min(1.2,max)])for(let j=0;j<12;j++){
+      const t=ang+j*Math.PI*2/12,q=[desde[0]+r*Math.cos(t),desde[1]+r*Math.sin(t)];
+      if(pisa(q)&&(!muro||muro(q)===side))return q;
+    }
+    return desde;
+  }
+  const ang=Math.atan2(dy,dx),l=Math.min(max,d);
+  // Los bordes no se saltan: elegir el mejor paso libre hacia el destino.
+  for(const largo of [l,l*.5,l*.25])for(const giro of [0,.35,-.35,.7,-.7,1.05,-1.05,1.57,-1.57]){
+    const q=[desde[0]+Math.cos(ang+giro)*largo,desde[1]+Math.sin(ang+giro)*largo];
+    if(libre(desde,q))return q;
+  }
+  return desde;
 }
 function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde cada bando
   const E = [A, B].map(l => l.filter(a => LANDU.some(k => a.u[k] >= 0.5))); // la guarnición también forma;  un resto de 0,3 lanceros y 0,3 arqueros ya no forma
@@ -4273,7 +4350,7 @@ function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde
       // aplazamos el giro al siguiente tick, sin perder la orden.
       if(cruce?.solidos3 && inicio){
         const origenTick=pasoTactico.get(q.b);
-        if(origenTick && cruce(origenTick,q.b,q.a.f)<1){
+        if(origenTick && (cruce(origenTick,q.b,q.a.f)<1 || (costaPiloto37&&costa37(p)&&seco&&!seco15(o,origenTick,q.b)))){
           q.b[0]=inicio[0];q.b[1]=inicio[1];q.b[4]=0;
           if(!tacHuye(q.b)&&Array.isArray(orden)&&!q.T.q[q.k])q.T.q[q.k]=[orden];
         }

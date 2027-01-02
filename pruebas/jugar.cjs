@@ -25,6 +25,7 @@ function servidor() {
     if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
     fs.readFile(f, (e, b) => {
       if (e) { r.writeHead(404); return r.end(); }
+      if(process.env.FORM37 && f.endsWith('/mundo.js')) b=b.toString().replace('sitioDe, soldados: a =>', 'sitioDe, visibles37:a=>{const r=R.get(a.id);return r?{vis:r.vis,total:r.G?.length,ocultas:r.ocultas37,maxPaso:r.maxPaso37||0,desborde:r.desborde37||0}:null}, soldados: a =>').replace('let vis = 0; const orden','let vis = 0; r.ocultas37={sinEscena:0,agua:0,pared:0}; const orden').replace('const D = donde(s, g.a, g.b); if (!D) continue;', 'const D = donde(s, g.a, g.b); if (!D) {r.ocultas37.sinEscena++;continue;}').replace('Math.abs(qb - s.puente[1]) < 5)) continue;', 'Math.abs(qb - s.puente[1]) < 5)) {r.ocultas37.agua++;continue;}').replace('o.dc(qa, qb) > (dm > -4 ? 2.5 : 4)) continue;', 'o.dc(qa, qb) > (dm > -4 ? 2.5 : 4)) {r.ocultas37.pared++;continue;}').replace('if (g.a !== g.a || r.nuevo) { g.a = ta; g.b = tb; }','const previo37=V&&costaPiloto37&&V.ciudad14!=null&&costa37(P(V.ciudad14))&&Number.isFinite(g.a)&&!r.nuevo?[g.a,g.b]:null; if (g.a !== g.a || r.nuevo) { g.a = ta; g.b = tb; }').replace('r.ca += g.a; r.cb += g.b;', 'if(previo37){const d=Math.hypot(g.a-previo37[0],g.b-previo37[1])/K;r.maxPaso37=Math.max(r.maxPaso37||0,d);if(d>dt*90*Math.max(1,state.speed)/K+.02)r.desborde37=(r.desborde37||0)+1;} r.ca += g.a; r.cb += g.b;');
       if(process.env.CIUDAD16 && f.endsWith('/ciudad3.js'))b=b.toString().replace('for (const e of E) { const [a, b] = aP(e.x - e.cx', 's.qa16=E.map(e=>[e.k,e.x,e.y,e.hx,e.hy]);for (const e of E) { const [a, b] = aP(e.x - e.cx');
       // G1: subir() suelta s.fijo tras cargarlo en la GPU; se copia justo al terminar la colocación, antes de vida() y subir(). Si el texto no está, la prueba falla (no se compara vacío con vacío).
       if(process.env.G1 && f.endsWith('/ciudad3.js'))b=b.toString().replace('s.foto = foto; if (foto) s.quietos', 's.qaG1 = s.fijo.map(e => [e.q && e.q.n, e.a, e.b, e.z, e.k, e.tono, e.pl, e.mu]); s.qaG1P = s.pasto.map(e => [e.k, e.a, e.b, e.ca, e.cb]); s.qaG1L = s.poblar.libre; s.foto = foto; if (foto) s.quietos');
@@ -91,7 +92,7 @@ async function jugar(nav, nombre, url) {
   let paso = '', t0 = 0;
   const pasos = {
     'abrir el menú': async () => {
-      await p.goto(url + (process.env.B24?(process.env.B24==='normal'?'/':'/?prueba='+process.env.B24):process.env.B15?'/?prueba=B15'+(process.env.G3E?'&solidos=G3':''):process.env.B16?'/?logistica=B16&zona=B8':process.env.B14?'/?asedio=B14&zona=B8':process.env.B13?'/?niebla=B13&zona=B8'+(process.env.G2?'&nieblaVisual=G2':''):process.env.B8?'/?zona=B8':'/'), { timeout: 60000 });
+      await p.goto(url + (process.env.B24?(process.env.B24==='normal'?'/':'/?prueba='+process.env.B24):process.env.B15?'/?prueba=B15'+(process.env.FORM37==='pilot'?'&solidos=G3&costa=B37':process.env.G3E?'&solidos=G3':''):process.env.B16?'/?logistica=B16&zona=B8':process.env.B14?'/?asedio=B14&zona=B8':process.env.B13?'/?niebla=B13&zona=B8'+(process.env.G2?'&nieblaVisual=G2':''):process.env.B8?'/?zona=B8':'/'), { timeout: 60000 });
       await p.waitForSelector('#startBtn', { timeout: 60000 });
       exigir(await p.evaluate(() => !!window.ONLINE), 'no arrancó la parte online (cuentas, nube, ranking)');
       await revisar('el menú');
@@ -760,6 +761,8 @@ async function jugar(nav, nombre, url) {
           }
           if(errores.length)throw Error(errores.join(' '));break;
         }
+        if(process.env.MATRIZ37){console.log(JSON.stringify(await p.evaluate(require('./costas-b37-matriz.cjs'))));if(errores.length)throw Error(errores.join(' '));break;}
+        if(process.env.FORM37){console.log(JSON.stringify(await p.evaluate(require('./cabo-tororn-formaciones-b37.cjs'))));if(errores.length)throw Error(errores.join(' '));break;}
         if(process.env.COSTA37){console.log(JSON.stringify(await p.evaluate(require('./cabo-tororn-b37.cjs'))));if(errores.length)throw Error(errores.join(' '));break;}
         if(process.env.BELDUN){console.log(await p.evaluate(require('./beldun-b32.cjs')));if(errores.length)throw Error(errores.join(' '));break;}
         if(process.env.G4){
