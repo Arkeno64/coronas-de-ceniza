@@ -52,6 +52,10 @@ jobs:
         if: steps.tam.outputs.correr == 'si'
         working-directory: pruebas
         run: BELDUN=1 B15=1 RAPIDA=1 node jugar.cjs compu
+      - name: Regresión del panel táctico (G4)
+        if: steps.tam.outputs.correr == 'si'
+        working-directory: pruebas
+        run: G4=1 B15=1 RAPIDA=1 node jugar.cjs
       - name: Guardar las capturas
         if: always() && steps.tam.outputs.correr == 'si'
         uses: actions/upload-artifact@v4

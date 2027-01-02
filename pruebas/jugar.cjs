@@ -724,6 +724,18 @@ async function jugar(nav, nombre, url) {
         await tocar('#playBtn');
         await p.waitForFunction(()=>playing && state.tut && !document.querySelector('#genload') && document.querySelector('#overlay').hidden,null,{timeout:70000});
         if(process.env.BELDUN){console.log(await p.evaluate(require('./beldun-b32.cjs')));if(errores.length)throw Error(errores.join(' '));break;}
+        if(process.env.G4){
+          const r=await p.evaluate(require('./panel-g4.cjs'));
+          console.log(nombre,r);
+          await foto('g4-despliegue');
+          await tocar('#btl [data-t="lan"]');
+          await tocar('#btl [data-b="comenzar"]');
+          await p.waitForSelector('#btl [data-b="agu"]');
+          await tocar('#btl [data-b="agu"]');
+          exigir(await p.evaluate(()=>{const a=state.armies.find(a=>a.id===selArmy);return a?.tac?.m.lan==='agu'}),'orden sin aplicar');
+          await foto('g4-combate');
+          if(errores.length)throw Error(errores.join(' '));break;
+        }
         if(process.env.B29){
           const base29=await p.evaluate(()=>{state.speed=0;return JSON.stringify(state)});
           for(const m of ['palacio','repliegue','repliegueManual',true,false]){
