@@ -2068,6 +2068,36 @@ const armyRoom = f => armiesOf(f) < armyCap(f);
 function memoria18(){
   return !!window.VALD_PRE && conjunto15 && state && !NET && !state.camp && state.opt?.mode==='single';
 }
+// B22: sólo transiciones propias confirmadas. Los encuentros viven en B18.
+function hito22(tipo,datos){
+  if(!memoria18() || !Number.isFinite(state.time))return;
+  const lista=state.hitos22??=[];
+  const n=state.seq22=(state.seq22||0)+1;
+  lista.push({id:'h'+n,n,t:state.time,f:state.player,tipo,...datos});
+  if(lista.length>80)lista.shift();
+}
+function cronica22(){
+  if(!memoria18())return [];
+  const vistos=new Set(),salida=[];
+  const lugar=p=>Number.isInteger(p)&&p>=0&&p<NL+SEAZ.length&&
+    (!anyFog()||zona13(p)==='visible'||(activo13()&&dato13(p).hora!=null))?p:null;
+  for(const b of state.encuentros18||[]){
+    if(b.f!==state.player||!Number.isSafeInteger(b.id)||!Number.isFinite(b.t)||typeof b.gano!=='boolean'||vistos.has(b.id))continue;
+    vistos.add(b.id);
+    salida.push({id:'b'+b.id,t:b.t,n:b.id,tipo:'batalla',gano:b.gano,p:lugar(b.p)});
+  }
+  for(const h of state.hitos22||[]){
+    if(h.f!==state.player||!Number.isFinite(h.t)||vistos.has(h.id))continue;
+    vistos.add(h.id);
+    const e={id:h.id,t:h.t,n:h.n,tipo:h.tipo};
+    if(h.tipo==='conquista')e.p=lugar(h.p);
+    else if(h.tipo==='alianza')e.aliado=h.aliado;
+    else if(h.tipo==='final')e.gano=h.gano;
+    else continue;
+    salida.push(e);
+  }
+  return salida.sort((a,b)=>a.t-b.t||Number(b.tipo==='batalla')-Number(a.tipo==='batalla')||a.n-b.n).slice(-80);
+}
 function registrar18(b,win,lose,all){
   const f=state.player;
   if(!b.id18 || !memoria18() || !b.f[f] || !lose.length || b.dead<1 || all)return;
@@ -4218,7 +4248,7 @@ function capture(p, f, hun = false) { // hun: cayó por hambre, vacía y sin pel
     return;
   }
   if (isCity(p) && !origen(p) && p.owner !== 'neutral') p.fo = p.owner; // la ciudad guarda los rasgos de quien la levantó
-  const old = p.owner; p.owner = f; ROADV++; if (old !== f) { marcarConquista11(p); tally(f, 'take', 1); tally(old, 'lost', 1); } if (old !== 'neutral' && old !== f) { const r = rel(f, old); if (r.st === 'guerra') { r.tk = state.time; r.net = (r.net || 0) + (f < old ? 1 : -1); } } p.siege = null; p.queue = []; if (hun) { p.pop = 0; p.wallDmg = 0; p.breach = false; p.slow = state.time + ASE.slowH; p.hunT = 1; } else { p.pop = Math.max(1, (p.pop ?? popInit(p)) * 0.75); if (!isCity(p)) p.b.muro = Math.max(0, p.b.muro - 1); p.wallDmg = wallMax(p); p.breach = p.b.muro > 0; } if (!isCity(p)) p.b.prod = Math.max(0, p.b.prod - 1); state.dirty = true;
+  const old = p.owner; p.owner = f; ROADV++; if (old !== f) { if(f===state.player)hito22("conquista",{p:p.id}); marcarConquista11(p); tally(f, 'take', 1); tally(old, 'lost', 1); } if (old !== 'neutral' && old !== f) { const r = rel(f, old); if (r.st === 'guerra') { r.tk = state.time; r.net = (r.net || 0) + (f < old ? 1 : -1); } } p.siege = null; p.queue = []; if (hun) { p.pop = 0; p.wallDmg = 0; p.breach = false; p.slow = state.time + ASE.slowH; p.hunT = 1; } else { p.pop = Math.max(1, (p.pop ?? popInit(p)) * 0.75); if (!isCity(p)) p.b.muro = Math.max(0, p.b.muro - 1); p.wallDmg = wallMax(p); p.breach = p.b.muro > 0; } if (!isCity(p)) p.b.prod = Math.max(0, p.b.prod - 1); state.dirty = true;
   if (isCity(p) && old !== 'neutral') { p.roadAt = state.time + 48; if (isHuman(f)) addLog(`${_t("Construyendo los caminos de ")}${p.name}${_t(": 2 días antes de cualquier otra obra.")}`, '', f); }
   if (hun) addLog(`${F[f].name}${_t(" asedió ")}${p.name}${_t(" hasta que todos murieron de hambre. La ciudad cayó sin pelea.")}`, 'me', { [f]: 'me', [old]: 'bad' }, p.id);
   else addLog(`${F[f].name}${_t(" toma ")}${p.name}${old === 'neutral' ? '' : _t(' de ') + F[old].name}.`, '', { [f]: 'good', [old]: 'bad' }, p.id);
@@ -4805,7 +4835,9 @@ function bfsHome(f, start) {
   while (q.length) { const id = q.shift(); if (id < NL && P(id).owner === f) { const path = []; let c = id; while (c !== start) { path.unshift(c); c = prev.get(c); } return path; } for (const n of GEO.adj[id]) if (!prev.has(n)) { prev.set(n, id); q.push(n); } }
   return null;
 }
-function makeAlliance(a, b) { const r = rel(a, b); ROADV++; r.st = 'alianza'; r.since = state.time; r.op += 15; addLog(`${F[a].name}${_t(" y ")}${F[b].name}${_t(" sellan una alianza.")}`, 'good', [a, b]); sagaEvent('ally', a, b); }
+function makeAlliance(a, b) { const r = rel(a, b);
+  const nueva=r.st!=='alianza' && (a===state.player||b===state.player);
+  ROADV++; r.st = 'alianza'; r.since = state.time; r.op += 15; addLog(`${F[a].name}${_t(" y ")}${F[b].name}${_t(" sellan una alianza.")}`, 'good', [a, b]); sagaEvent('ally', a, b); if(nueva)hito22('alianza',{aliado:a===state.player?b:a}); }
 function umbralThreat(f) { return state.factions.umbral.alive && strength('umbral') > strength(f) * 0.9; }
 function evalPeace(ai, other, extra = 0) {
   const r = rel(ai, other); const ratio = strength(other) / Math.max(1, strength(ai));
@@ -5934,7 +5966,11 @@ function stepSim(playerAI = false, move = true) {
   T.auto = (T.auto ?? 1) - dt; if (T.auto <= 0) { T.auto += 1; for (const h of humanList()) autoManage(h); }
   if (mpMode() === 'teams' && !state.teamWar && state.time >= 24) teamWar();
   T.raid = (T.raid ?? 12) - dt; if (T.raid <= 0) { T.raid += 12; neutralRaids(); }
-  T.check -= dt; if (T.check <= 0) { T.check += 1; calcHops(); mergeIdle(); aiEngines(); closeBattles(); stepUnrest(1); stepSpies(); stepEvents(); sagaTick(); objTick(); if (state.camp && window.CAMP) CAMP.tick(); checkEnd(); }
+  T.check -= dt; if (T.check <= 0) { T.check += 1; calcHops(); mergeIdle(); aiEngines(); closeBattles(); stepUnrest(1); stepSpies(); stepEvents(); sagaTick(); objTick(); if (state.camp && window.CAMP) CAMP.tick();
+    const anterior=state.over;
+    checkEnd();
+    if(!anterior && typeof state.over?.win==='boolean')hito22('final',{gano:state.over.win});
+  }
 }
 
 // ---------- Multijugador: partida con varios humanos ----------
@@ -7505,7 +7541,7 @@ function texto13(id){
 }
 if(piloto13)window.Niebla13=Object.freeze({
   activa:activo13,zona:zona13,provincia:dato13,
-  ...(conjunto15?{cicatrices:cicatrices19,cartografia:cartografia21}:{}),
+  ...(conjunto15?{cicatrices:cicatrices19,cartografia:cartografia21,cronica:cronica22}:{}),
   ejercitos:()=>state.armies.filter(a=>zona13(armyPlace(a))==='visible'&&seeArmy(a))
     .map(a=>({id:a.id,f:a.f,provincia:armyPlace(a),cantidad:Math.ceil(count(a.u))}))
 });
