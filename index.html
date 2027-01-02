@@ -35,7 +35,7 @@
 (function(){if(/iPhone|iPad|iPod/.test(navigator.userAgent)){var m=document.querySelector('meta[name=viewport]');m.content+=',maximum-scale=1'} /* iOS: no amplía solo al tocar un campo de texto; el gesto de pellizcar sigue andando */
 var v=window.visualViewport;if(!v)return;var r=document.documentElement;
 function f(){var z=v.scale>1.005&&v.scale<1.6,p=function(k,n){r.style.setProperty(k,(z?Math.max(0,Math.round(n)):0)+'px')};p('--vvl',v.offsetLeft);p('--vvr',r.clientWidth-v.offsetLeft-v.width);p('--vvb',r.clientHeight-v.offsetTop-v.height)}
-v.addEventListener('resize',f);v.addEventListener('scroll',f);f()})();</script><script>var VALD_VER="v279";/* Actualizar el identificador PRE_BUILD en cada publicación de Pre. Sólo informativo: no invalida el mapa ni guardados. */var PRE_BUILD="B31 · 02/01/2027 08:40 ART";</script><script>/* preprod (pre.valdmora.com): sin métricas, ranking ni compras reales */var VALD_PRE=location.hostname==="pre.valdmora.com";window.M57=VALD_PRE && new URLSearchParams(location.search).get("mapa")!=="M53";/* app de Android (Capacitor, packaging/mobile): sin compras, login por el navegador del sistema, enlaces a valdmora.com */var VALD_APP=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());if(VALD_APP){document.documentElement.classList.add('vapp');document.write('<style>.vapp a[href="/pricing"],.vapp .ysep:has(+ a[href="/pricing"]){display:none!important}</style>');}if(VALD_APP)document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(!h||h[0]==='#'||/^(javascript|mailto|tel):/i.test(h))return;var u=/^https?:/i.test(h)?h:h[0]==='/'?'https://valdmora.com'+h:null;if(!u||/^https?:\/\/localhost/i.test(u))return;e.preventDefault();Capacitor.Plugins.Browser.open({url:u});},true);</script><script>document.write('<script src="i18n.js?v40-' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=2"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
+v.addEventListener('resize',f);v.addEventListener('scroll',f);f()})();</script><script>var VALD_VER="v279";/* Actualizar el identificador PRE_BUILD en cada publicación de Pre. Sólo informativo: no invalida el mapa ni guardados. */var PRE_BUILD="B32 · 02/01/2027 09:02 ART";</script><script>/* preprod (pre.valdmora.com): sin métricas, ranking ni compras reales */var VALD_PRE=location.hostname==="pre.valdmora.com";window.M57=VALD_PRE && new URLSearchParams(location.search).get("mapa")!=="M53";/* app de Android (Capacitor, packaging/mobile): sin compras, login por el navegador del sistema, enlaces a valdmora.com */var VALD_APP=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());if(VALD_APP){document.documentElement.classList.add('vapp');document.write('<style>.vapp a[href="/pricing"],.vapp .ysep:has(+ a[href="/pricing"]){display:none!important}</style>');}if(VALD_APP)document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(!h||h[0]==='#'||/^(javascript|mailto|tel):/i.test(h))return;var u=/^https?:/i.test(h)?h:h[0]==='/'?'https://valdmora.com'+h:null;if(!u||/^https?:\/\/localhost/i.test(u))return;e.preventDefault();Capacitor.Plugins.Browser.open({url:u});},true);</script><script>document.write('<script src="i18n.js?v40-' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=2"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
 window.PWA = (() => {
   let prompt = null;
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -3205,7 +3205,7 @@ const legLen = a => a.lib ? Math.hypot(wdx(a.lib[2] - a.lib[0]), a.lib[3] - a.li
 // los tramos de una marcha libre: en línea recta hasta el punto elegido; por cada provincia intermedia se pasa por donde la cruza esa recta. [i] es el tramo que termina en la parada i (0: el actual)
 function libres(a) {
   const o = [a.at === null ? a.lib || null : null]; if (!a.fuera) return o; const L = a.path, fin = L.length ? P(L[L.length - 1]) : null; if (!fin) return o; const X = fin.x + a.fuera[1], Y = fin.y + a.fuera[2]; let c = a.at !== null ? puestoDe(a) : a.lib ? [a.lib[2], a.lib[3]] : campo0(P(a.to));
-  L.forEach((id, i) => { const q = P(id); let d = [X, Y]; if (i < L.length - 1) { const vx = wdx(X - c[0]), vy = Y - c[1], l2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, (wdx(q.x - c[0]) * vx + (q.y - c[1]) * vy) / l2)), nx = c[0] + vx * t, ny = c[1] + vy * t; d = campo0(q); for (const m of [1, 0.8, 0.6, 0.4, 0.2]) { const x = q.x + wdx(nx - q.x) * m, y = q.y + (ny - q.y) * m; if (pisable(q, x, y)) { d = [x, y]; break; } } } o.push(P(a.at ?? a.to).sea && !i || q.sea ? null : [c[0], c[1], d[0], d[1]].map(v => Math.round(v * 10) / 10)); c = d; }); return o;
+  L.forEach((id, i) => { const q = P(id); let d = [X, Y]; if (i < L.length - 1) { const vx = wdx(X - c[0]), vy = Y - c[1], l2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, (wdx(q.x - c[0]) * vx + (q.y - c[1]) * vy) / l2)), nx = c[0] + vx * t, ny = c[1] + vy * t; d = nodo154(q)||campo0(q); for (const m of [1, 0.8, 0.6, 0.4, 0.2]) { const x = q.x + wdx(nx - q.x) * m, y = q.y + (ny - q.y) * m; if (pisable(q, x, y)) { d = [x, y]; break; } } } o.push(P(a.at ?? a.to).sea && !i || q.sea ? null : [c[0], c[1], d[0], d[1]].map(v => Math.round(v * 10) / 10)); c = d; }); return o;
 }
 const campo0 = p => typeof campDe === 'function' && NEWART && !p.sea ? campDe(p) : [p.x, p.y + 15], puestoDe = a => a.esp && a.esp[0] === a.at ? [P(a.at).x + a.esp[1], P(a.at).y + a.esp[2]] : nodo154(P(a.at))||campo0(P(a.at));
 const pisable = (p, x, y) => { if (provAt(x, y) !== p.id || wetAt(x, y) || mtnAt(x, y)) return false; const h = hoyoDe(p); return !h || !enHoyo(h, x, y); }; // ¿se puede acampar ahí? Ni en el agua, ni en el cerro, ni dentro de la ciudad
@@ -3220,7 +3220,7 @@ function velocidadTramo(a,A,B,campo) {
     * (has(a.f,'u_send') ? (B.terrain==='bosque' ? 1.5 : 1.25) : 1);
 }
 function destinoCampo(p, x, y) {
-  if (!pisable(p,x,y)) [x,y]=campo0(p);
+  if (!pisable(p,x,y)) [x,y]=nodo154(p)||campo0(p);
   return [p.id,Math.round(wdx(x-p.x)*10)/10,Math.round((y-p.y)*10)/10];
 }
 function findPath(f, start, dest, u = LAND1, free = false, campo = false, ejercito = null) {
@@ -3269,7 +3269,7 @@ function cambiarRumbo(a,dest,libre,punto) {
   const prox=ruta[0]??dest;
   if (P(prox).sea || (prox===a.to && !libre && !a.campo)) return null;
   if (origen===dest && !libre && dest===a.from) { invierte(a); a.path=[]; delete a.fuera; return true; }
-  const q=P(prox), fin=punto && prox===dest ? [q.x+punto[1],q.y+punto[2]] : campo0(q);
+  const q=P(prox), fin=punto && prox===dest ? [q.x+punto[1],q.y+punto[2]] : nodo154(q)||campo0(q);
   const lib=[x,y,...fin], trazado=legRuta(origen,prox,lib);
   if (!trazado) return null;
   const inicio=legPos(origen,prox,0,lib);
@@ -3293,7 +3293,21 @@ function orderMove(a, dest, libre) { // libre: [x, y] del mapa, si el jugador el
     if (dest===a.from && a.to!==dest && a.atWall==null) { invierte(a); a.path=[]; delete a.fuera; return true; }
     start = a.to;
   }
-  if (start === dest && a.at !== null) { a.path = []; return true; }
+  if (start === dest && a.at !== null) {
+    const p=P(dest);
+    // B32: volver a ordenar la toma de una ciudad desde un campamento
+    // inválido/periférico de una partida antigua. Nunca saltar una muralla
+    // cerrada ni cambiar las coordenadas de un pelotón en pleno combate.
+    if(conjunto15 && !NET && !state.camp && isCity(p) && canAttack(a.f,p) &&
+       p.owner!==a.f && landN(a.u)>=.5 && !wallBlocks(a.f,p,a.lastFrom) &&
+       !lockStop(a.f,p) && !a.meet && !armiesAt(dest).some(b=>hostile(a.f,b.f)) &&
+       !controlaCentro(a,p)){
+      const q=nodo154(p)||campo0(p);
+      if(!pisable(p,...q))return false;
+      a.esp=[dest,wdx(q[0]-p.x),q[1]-p.y];delete a.pos;
+    }
+    a.path = []; return true;
+  }
   const path = findPath(a.f, start, dest, a.u, false, !!libre, a);
   if (!path) return false;
   if (libre && path.length) { a.fuera = punto || destinoCampo(P(dest), ...libre); } else delete a.fuera;
@@ -3349,7 +3363,7 @@ function depart(a) {
   if (!P(a.at).sea && !nx.sea && shipN(a.u) > 0.01 && landN(a.u) > 0.01) {
     const s = zero(); for (const k of SHIPU) { s[k] = a.u[k]; a.u[k] = 0; } newArmy(a.f, a.at, s).xp = a.xp || 0;
   }
-  { const L = a.fuera ? libres(a)[1] : a.esp && a.esp[0] === a.at && !P(a.at).sea && !P(a.path[0]).sea && !onRoad(a.at, a.path[0]) ? [...puestoDe(a), ...campo0(P(a.path[0]))] : null; if (L) a.lib = L; else delete a.lib; if (a.fuera) a.campo = 1; else delete a.campo; } delete a.esp;
+  { const L = a.fuera ? libres(a)[1] : a.esp && a.esp[0] === a.at && !P(a.at).sea && !P(a.path[0]).sea && !onRoad(a.at, a.path[0]) ? [...puestoDe(a), ...(nodo154(P(a.path[0]))||campo0(P(a.path[0])))] : null; if (L) a.lib = L; else delete a.lib; if (a.fuera) a.campo = 1; else delete a.campo; } delete a.esp;
   a.lastFrom = a.at; a.from = a.at; a.to = a.path.shift(); a.at = null; a.prog = 0;
 }
 // al dividir en alta mar cada parte se lleva barcos y solo la gente que cabe en ellos; si no alcanza para dos flotas no se divide (antes la parte sin barcos se ahogaba)
@@ -4237,9 +4251,10 @@ function enDisputaB8(a) { return zonaB8 && !NET && !state.camp && a.at===null &&
 // Conservar el área original. Solo se corrige el destino de marcha ordinaria.
 const nodos154=new WeakMap();
 function nodo154(p){
-  if(!conjunto15||NET||state.camp||!NEWART||p.sea||isCity(p))return null;
-  const mask=mtnMask(),prev=nodos154.get(p);
-  if(prev && prev.mask===mask)return prev.pt;
+  if(!conjunto15||NET||state.camp||!NEWART||p.sea)return null;
+  const mask=mtnMask(),prev=nodos154.get(p),h=hoyoDe(p);
+  const geo=[p.x,p.y,h?.s.x,h?.s.y,h?.r].join('|');
+  if(prev && prev.mask===mask && prev.geo===geo)return prev.pt;
   const [x,y]=campo0(p);
   let pt=null;
   if(!pisable(p,x,y)){
@@ -4251,13 +4266,13 @@ function nodo154(p){
       if(pisable(p,x+i,y+j)){pt=[wmod(x+i),y+j];best=d}
     }
   }
-  nodos154.set(p,{mask,pt});return pt;
+  nodos154.set(p,{mask,geo,pt});return pt;
 }
 function controlaCentro(a,p) {
   // Para una llegada por brecha, aplicar el mismo control de zona que a
   // la llegada normal al nodo urbano. El puesto interior permanece en esp.
   const urbano=a.at===p.id && a.esp?.[0]===p.id && a.esp[3]==='brecha';
-  const [x,y] = a.at === null ? armyPos(a) : urbano ? campo0(p) : puestoDe(a);
+  const [x,y] = a.at === null ? armyPos(a) : urbano ? (nodo154(p)||campo0(p)) : puestoDe(a);
   const [cx,cy] = campo0(p), [l,t,r,b] = provBox(p.id);
   const rx=Math.max(1,(r-l)*.3/RS), ry=Math.max(1,(b-t)*.3/RS);
   if (Math.hypot(wdx(x-cx)/rx,(y-cy)/ry)>1) return false;
@@ -8227,7 +8242,7 @@ function pasoMuro(a, b) {
 const conMuro = (a, b) => { sharedWallPts(); return SHARED_WALLS.some(o => !o.broken && ((o.e.a === a && o.e.b === b) || (o.e.a === b && o.e.b === a))); };
 function legRuta(from, to, lib) { // { pts, cum, len, g }: g es la fracción del recorrido donde está la puerta
   if (!NEWART || from == null || to == null || from >= NL || to >= NL || !BORD.length) return null; if (LEGS.geo !== BORD) { LEGS.geo = BORD; LEGS.m.clear(); LEGS.pasos.clear(); }
-  const rd = !lib && onRoad(from, to); if (rd) buildRoads(); const m = conMuro(from, to), hA = hoyoDe(P(from)), hB = hoyoDe(P(to)), key = [from, to, rd ? 1 : 0, m ? 1 : 0, hA ? hA.r | 0 : 0, hB ? hB.r | 0 : 0, lib ? lib.join() : ''].join('|'); if (LEGS.m.has(key)) return LEGS.m.get(key);
+  const rd = !lib && onRoad(from, to); if (rd) buildRoads(); const m = conMuro(from, to), hA = hoyoDe(P(from)), hB = hoyoDe(P(to)), key = [from, to, rd ? 1 : 0, m ? 1 : 0, hA ? [hA.s.x,hA.s.y,hA.r].join(',') : 0, hB ? [hB.s.x,hB.s.y,hB.r].join(',') : 0, lib ? lib.join() : ''].join('|'); if (LEGS.m.has(key)) return LEGS.m.get(key);
   let r = null; try {
     const inv = !lib && from > to, A = P(inv ? to : from), B = P(inv ? from : to), hs = [hA, hB].filter(Boolean), S = lib ? [lib[0], lib[1]] : (nodo154(A)||campDe(A)).slice(), T = lib ? [lib[2], lib[3]] : (nodo154(B)||campDe(B)).slice(); T[0] = S[0] + wdx(T[0] - S[0]); const ids = [A.id, B.id], une = (a, b, i) => trazo(a, b, i, hs) || [a, b]; let pts = null;
     const g = m || rd ? pasoMuro(from, to) : null; if (g) g.x = S[0] + wdx(g[0] - S[0]);
@@ -13432,12 +13447,16 @@ function renderSel() {
     const SG = a.at === null && a.atWall === a.to && !a.meet ? sgInfo(P(a.to)) : null;
     const loc = SG ? `${_t('Ante las murallas de ')}${esc(P(a.to).name)}${sgText(P(a.to), SG, true) ? ' · ' + sgText(P(a.to), SG, true) : ''}` : inGar(a) && !a.path.length ? `${_t('Guarnecido en ')}${esc(P(a.at).name)}${state.time < a.garAt ? `${_t(' · se acomoda en ')}${fmtH(a.garAt - state.time)}` : ''}${trapped(a) ? ` · <b class="warn">${_t('asediado')}</b>` : ''}` : a.at !== null ? (a.path.length ? `${_t("Parte hacia ")}${esc(P(a.path[a.path.length - 1]).name)}` : `${_t("Acampado en ")}${esc(P(a.at).name)}`) : `${_t("Marcha a ")}${esc(P(a.path.length ? a.path[a.path.length - 1] : a.to).name)}${_t(" · llega en ")}${fmtH(etaOf(a))}`;
     const fighting = a.at !== null && armiesAt(a.at).some(b => hostile(a.f, b.f));
+    const p32=a.at==null?null:P(a.at);
+    const aviso32=conjunto15 && !NET && !state.camp && p32 && isCity(p32) && canAttack(a.f,p32) && p32.owner!==a.f && !fighting && !wallBlocks(a.f,p32,a.lastFrom) && landN(a.u)>=.5
+      ? p32.siege?.f===a.f && controlaCentro(a,p32) ? ' · '+textoInicio('Asediando','Besieging','Sitiando')+' '+fmtH(p32.siege.left)
+      : !controlaCentro(a,p32) ? ' · <b class="warn">'+textoInicio('Fuera de la zona de control. Ordená avanzar a la ciudad.','Outside the control area. Select the city to advance.','Fora da área de controle. Selecione a cidade para avançar.')+'</b>' : '' : '';
     const embTxt = a.emb ? ` · <b class="warn">${a.emb.kind === 'up' ? _t('preparando el embarque') : _t('preparando el desembarco')}, ${fmtH(a.emb.left)}</b>` : '';
     const mor = Math.round((a.mor ?? 1) * 100), morTxt = `${_t(" · moral <b style=\"color:")}${mor >= 80 ? '#8fc36a' : mor >= 55 ? '#e8c06a' : '#e0715a'}${_t("\" title=\"La moral baja lejos de tu territorio y de tu capital y se recupera en tierra propia. Con moral baja pelea peor.\">")}${mor} %</b>`;
     const engTxt = a.eng || a.engB ? ` · ${ico('cat')} ${a.eng || 0}${_t(" máquinas de asedio")}${a.engB ? `${_t(" (otra lista en ")}${fmtH(a.engB)})` : ''}` : '';
     const ordTxt = a.ord && a.ord.length ? `${_t(" · luego ")}${a.ord.map(i => esc(P(i).name)).join(' → ')} <button class="linkbtn" data-act="clearord">quitar</button>` : '';
     portrait = `<div class="portrait aport" data-ainfo="${a.id}${_t("\" title=\"Ver ficha del ejército\" style=\"--fc:")}${rgb(a.f)}">${a.gl && a.av != null ? `<span class="gfull">${genPic(a)}</span>` : ico(dominant(a.u), 'big')}<span class="plabel">${Math.ceil(count(a.u))}</span>${vetLvl(a) > 1 ? `<span class="vetbadge l${vetLvl(a)}">${vetLvl(a)}</span>` : ''}</div>`;
-    info = `<div class="ttl"><h2 class="aname"><span>${esc(armyName(a))}</span><button class="linkbtn renbtn" data-act="rename" title="Cambiar el nombre del ejército">✎</button></h2><p>${loc}${embTxt}${fighting ? _t(' · <b class="warn">en batalla</b>') : ''}${morTxt}${engTxt}${ordTxt}${avisoLog(a)}</p></div>
+    info = `<div class="ttl"><h2 class="aname"><span>${esc(armyName(a))}</span><button class="linkbtn renbtn" data-act="rename" title="Cambiar el nombre del ejército">✎</button></h2><p>${loc}${aviso32}${embTxt}${fighting ? _t(' · <b class="warn">en batalla</b>') : ''}${morTxt}${engTxt}${ordTxt}${avisoLog(a)}</p></div>
       <div class="stack">${UT.filter(k => !isShip(k) || a.u[k] >= 0.5).map(k => `<div class="stk ${a.u[k] < 0.5 ? 'off' : ''}" title="${U[k].n}">${ico(k)}<b>${Math.ceil(a.u[k] - 0.001)}</b></div>`).join('')}${_t("\n      <div class=\"stat\" title=\"Ataque")}${afloat(a) ? _t(' en el mar') : ''}">${ico('atk')}<b>${Math.round(power(a.u, null, 'atk', a.f, afloat(a)) * vetMult(a))}</b></div><div class="stat" title="Defensa">${ico('def')}<b>${Math.round(power(a.u, null, 'def', a.f, afloat(a)) * vetMult(a))}</b></div></div>
       ${vetHtml(a)}${genHtml(a)}
       ${shipN(a.u) >= 0.5 ? `${_t("<p class=\"hint\">Flota: lleva ")}${Math.floor(capOf(a.u))}${_t(" tropas")}${landN(a.u) > capOf(a.u) + 0.01 ? `${_t(" · <b class=\"warn\">sobran ")}${Math.ceil(landN(a.u) - capOf(a.u))}</b>${has(me, 'embarque') ? _t(' (irán embarcadas, más lento)') : ''}` : ''}.${landN(a.u) >= 0.5 && a.at !== null && !P(a.at).sea && !hasYard(me, P(a.at)) ? _t(' Embarcan en un astillero.') : ''}</p>` : ''}
