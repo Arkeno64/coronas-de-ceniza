@@ -35,7 +35,7 @@
 (function(){if(/iPhone|iPad|iPod/.test(navigator.userAgent)){var m=document.querySelector('meta[name=viewport]');m.content+=',maximum-scale=1'} /* iOS: no amplía solo al tocar un campo de texto; el gesto de pellizcar sigue andando */
 var v=window.visualViewport;if(!v)return;var r=document.documentElement;
 function f(){var z=v.scale>1.005&&v.scale<1.6,p=function(k,n){r.style.setProperty(k,(z?Math.max(0,Math.round(n)):0)+'px')};p('--vvl',v.offsetLeft);p('--vvr',r.clientWidth-v.offsetLeft-v.width);p('--vvb',r.clientHeight-v.offsetTop-v.height)}
-v.addEventListener('resize',f);v.addEventListener('scroll',f);f()})();</script><script>var VALD_VER="v279";/* Actualizar el identificador PRE_BUILD en cada publicación de Pre. Sólo informativo: no invalida el mapa ni guardados. */var PRE_BUILD="B33 · 02/01/2027 09:24 ART";</script><script>/* preprod (pre.valdmora.com): sin métricas, ranking ni compras reales */var VALD_PRE=location.hostname==="pre.valdmora.com";window.M57=VALD_PRE && new URLSearchParams(location.search).get("mapa")!=="M53";/* app de Android (Capacitor, packaging/mobile): sin compras, login por el navegador del sistema, enlaces a valdmora.com */var VALD_APP=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());if(VALD_APP){document.documentElement.classList.add('vapp');document.write('<style>.vapp a[href="/pricing"],.vapp .ysep:has(+ a[href="/pricing"]){display:none!important}</style>');}if(VALD_APP)document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(!h||h[0]==='#'||/^(javascript|mailto|tel):/i.test(h))return;var u=/^https?:/i.test(h)?h:h[0]==='/'?'https://valdmora.com'+h:null;if(!u||/^https?:\/\/localhost/i.test(u))return;e.preventDefault();Capacitor.Plugins.Browser.open({url:u});},true);</script><script>document.write('<script src="i18n.js?v40-' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=2"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
+v.addEventListener('resize',f);v.addEventListener('scroll',f);f()})();</script><script>var VALD_VER="v279";/* Actualizar el identificador PRE_BUILD en cada publicación de Pre. Sólo informativo: no invalida el mapa ni guardados. */var PRE_BUILD="B34 · 02/01/2027 09:44 ART";</script><script>/* preprod (pre.valdmora.com): sin métricas, ranking ni compras reales */var VALD_PRE=location.hostname==="pre.valdmora.com";window.M57=VALD_PRE && new URLSearchParams(location.search).get("mapa")!=="M53";/* app de Android (Capacitor, packaging/mobile): sin compras, login por el navegador del sistema, enlaces a valdmora.com */var VALD_APP=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());if(VALD_APP){document.documentElement.classList.add('vapp');document.write('<style>.vapp a[href="/pricing"],.vapp .ysep:has(+ a[href="/pricing"]){display:none!important}</style>');}if(VALD_APP)document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(!h||h[0]==='#'||/^(javascript|mailto|tel):/i.test(h))return;var u=/^https?:/i.test(h)?h:h[0]==='/'?'https://valdmora.com'+h:null;if(!u||/^https?:\/\/localhost/i.test(u))return;e.preventDefault();Capacitor.Plugins.Browser.open({url:u});},true);</script><script>document.write('<script src="i18n.js?v40-' + VALD_VER + '"><\/script>')</script><meta name="theme-color" content="#1d1610"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=2"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Valdmora"><script>// ---------- App instalable (PWA): service worker para jugar sin conexión y botón «Instalar el juego» ----------
 window.PWA = (() => {
   let prompt = null;
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -3763,7 +3763,7 @@ function conjuntoPre24(pre,search){
 function etiquetaPre30(search){
   const q=new URLSearchParams(search);
   const base='PRE · '+PRE_BUILD;
-  if(conjuntoPre24(true,search))return base;
+  if(conjuntoPre24(true,search))return base+(q.get('solidos')==='G3'?' · Piloto G3':'');
   const modos=[['zona','B8'],['asedio','B14'],['niebla','B13'],['logistica','B10'],['logistica','B16'],['mapa','M53']].filter(([k,v])=>q.get(k)===v).map(([,v])=>v);
   if(q.get('prueba')==='B11')return base+' · Alternativa B11'+(modos.length?' ('+modos.join('/')+')':'');
   return base+' · Variante '+(modos.length?modos.join('/'):'alternativa');
@@ -3927,6 +3927,8 @@ function despliegue15(a){
 }
 // Desvíos locales. El siguiente paso siempre se comprueba contra el terreno actual.
 const rodeos15=new WeakMap();
+// G3E: largo del camino desde «a» entrando a la ruta por R[k] y siguiéndola hasta el final
+const largo15=(a,R,k)=>{let s=Math.hypot(R[k][0]-a[0],R[k][1]-a[1]);for(let i=k+1;i<R.length;i++)s+=Math.hypot(R[i][0]-R[i-1][0],R[i][1]-R[i-1][1]);return s;};
 function seco15(o,a,b){
   // Recorrer las celdas de wetAt incluso si se corta una esquina en diagonal.
   const x=(o[0]+a[0])*RS,y=(o[1]+a[1]*TACY)*RS;
@@ -3945,8 +3947,10 @@ function seco15(o,a,b){
   if(wetAt(o[0]+b[0],o[1]+b[1]*TACY))return false;
   return true;
 }
-function rodear15(p,o,cruce,q,desde,meta,huye){
-  const f=q.a.f,prev=rodeos15.get(q.b),hoyo=hoyoDe(p);
+function rodear15(p,o,cruce,q,desde,meta,huye,silencio){
+  // En G3 el perímetro urbano y los edificios ya están en cruce; el hoyo
+  // estratégico impediría TODA circulación dentro de la ciudad.
+  const f=q.a.f,prev=rodeos15.get(q.b),hoyo=silencio&&cruce?.solidos3?null:hoyoDe(p);
   const libre=(a,b)=>{
     if(cruce && cruce(a,b,f)<1)return false;
     if(hoyo){
@@ -3958,7 +3962,18 @@ function rodear15(p,o,cruce,q,desde,meta,huye){
   if(prev && prev.huye===huye && state.time<prev.hasta && Math.hypot(prev.meta[0]-meta[0],prev.meta[1]-meta[1])<5){
     if(!prev.ruta.length)return null;
     while(prev.ruta.length && Math.hypot(prev.ruta[0][0]-desde[0],prev.ruta[0][1]-desde[1])<.01)prev.ruta.shift();
-    if(prev.ruta.length && libre(desde,prev.ruta[0]))return prev.ruta[0];
+    if(silencio){
+      // G3E: entre rodeos la tropa avanza derecho hacia la orden (pasos libres) y se sale de la ruta. Se sigue desde el punto más
+      // adelantado que ya está a la vista, y sólo si lo que falta por la ruta bajó desde el último rodeo; si no (quedó en un rincón
+      // desde donde la ruta vieja la haría volver: ida y vuelta sin llegar), la ruta está vieja y se recalcula una vez desde acá.
+      const R=prev.ruta;let k=R.length-1;
+      while(k>0 && !libre(desde,R[k]))k--;
+      if(R.length && (k>0 || libre(desde,R[0]))){
+        const resto=largo15(desde,R,k);
+        if(resto<prev.resto-1e-6){R.splice(0,k);prev.resto=resto;return R[0];}
+      }
+    }
+    else if(prev.ruta.length && libre(desde,prev.ruta[0]))return prev.ruta[0];
   }
   const ruta=[],pendientes=[],costes=new Map();
   rodeos15.set(q.b,{huye,meta:meta.slice(0,2),hasta:state.time+2,ruta});
@@ -3987,20 +4002,158 @@ function rodear15(p,o,cruce,q,desde,meta,huye){
     if(libre(v.pt,meta)){
       ruta.push(meta.slice(0,2));
       while(v.padre){ruta.unshift(v.pt);v=v.padre}
-      rodeos15.get(q.b).hasta=state.time+12;return ruta[0];
+      const r=rodeos15.get(q.b);r.hasta=state.time+12;if(silencio)r.resto=largo15(desde,ruta,0);return ruta[0];
     }
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(i||j)agrega(v.i+i,v.j+j,v.g+(i&&j?2.82843:2),v);
   }
-  if(q.a.f===state.player && !q.T.au)toast(_t('No hay camino')+' · '+_t('Costa'),'bad');
+  if(!silencio && q.a.f===state.player && !q.T.au)toast(_t('No hay camino')+' · '+_t('Costa'),'bad');
   return null;
+}
+// ---------- G3E · edificios sólidos en el asedio ----------
+// Sólo con ?solidos=G3, sólo en las ciudades del piloto B14 (ciudad14: sin red, sin campaña) y sólo en la simulación táctica.
+// No cambia datos de batalla, guardados ni geografía: el plano (CIUDAD.plano, el mismo del render) vive en memoria y se pide aparte.
+// Mientras no llega: el plano anterior de la misma ciudad en la misma partida, o el palacio/villa sincrónico (HUELLAS.centro).
+// Un fallo de arte o de carga nunca frena la simulación: sin plano ni huellas.js, todo sigue como antes.
+const solidos3On=(()=>{try{return !!window.VALD_PRE&&new URLSearchParams(location.search).get('solidos')==='G3'}catch(e){return false}})();
+const SOL3={m:new Map(),cola:[],corre:0,estado:null,margen:.35};
+const solidos3Usa=p=>solidos3On && !!window.HUELLAS && !!state && ciudad14(p);
+// partida: el objeto state (cargar, nueva partida o red lo reemplazan) y su gid. Al cambiar se olvida todo.
+function solidos3Partida(){
+  if(SOL3.estado!==state || SOL3.gid!==state.gid){SOL3.m.clear();SOL3.cola.length=0;SOL3.estado=state;SOL3.gid=state.gid;}
+}
+// identidad de la ciudad: la misma clave que usa la escena (keyOf de ciudad.js) si ya está cargado
+const solidos3Clave=p=>window.CIUDAD&&CIUDAD.clave?CIUDAD.clave(p):null;
+const solidos3Estilo=p=>{const f=AF(artOwner(p));return HUELLAS.PIE.palacio[f]?f:f==='neutral'?'myrr':'aldric';};
+function solidos3Centro(p){ // palacio o villa sin escena ni JSON (mismo contorno que tacMuros)
+  const e=SOL3.m.get(p.id), k=[p.owner,p.capital?1:0,p.pop,p.b.supermuro?1:0].join('|');
+  if(e&&e.centro&&e.centro.k===k)return e.centro.P;
+  const r=contornoCiudad(p,cityR(p)*CITY_SCALE,mulberry32(p.id*977+13+WSEED),cityRace(p),p.owner==='neutral',p.b.supermuro);
+  const h=HUELLAS.centro({capital:!!p.capital,arte:isReef(p.id)?'triton':solidos3Estilo(p),pop:p.pop,outline:r.outline,centro:(p.id*5+(WSEED>>>0)%8)%8});
+  const P={K:h?h.K:1,centro:h,edificios:[],sitio:[r.site.x,r.site.y],provisional:1};
+  SOL3.m.set(p.id,Object.assign(e||{},{centro:{k,P}}));
+  return P;
+}
+// plano para la lógica, sincrónico: el completo si está al día; si no, lo pide y devuelve el provisional
+function solidos3Plan(p){
+  solidos3Partida();
+  const e=SOL3.m.get(p.id), clave=solidos3Clave(p);
+  if(e&&e.P&&clave!==null&&e.clave===clave)return e.P;
+  solidos3Pide(p);
+  return (e&&e.P)||solidos3Centro(p);
+}
+// pide el plano completo sin bloquear: una ciudad a la vez, sin repetir las que ya están en cola o al día
+function solidos3Pide(p){
+  if(!solidos3On||!p||!state)return;
+  solidos3Partida();
+  const e=SOL3.m.get(p.id);
+  if(e&&e.falla&&performance.now()<e.falla)return;
+  if(e&&e.P&&e.clave!==undefined&&e.clave===solidos3Clave(p))return;
+  if(!SOL3.cola.includes(p.id))SOL3.cola.push(p.id);
+  solidos3Corre();
+}
+async function solidos3Corre(){
+  if(SOL3.corre)return; SOL3.corre=1;
+  try{
+    while(SOL3.cola.length){
+      const id=SOL3.cola.shift(), est=state;
+      let clave=null;
+      try{
+        await cargaCiudad();
+        const p=est===state&&P(id);
+        if(!p||!ciudad14(p)||!window.CIUDAD||!CIUDAD.plano)continue;
+        clave=solidos3Clave(p);
+        const e0=SOL3.m.get(id);
+        if(e0&&e0.P&&e0.clave===clave)continue;
+        const Pl=await CIUDAD.plano(p,window.MUNDO&&MUNDO.campo||undefined);
+        if(est!==state)continue; // otra partida: se descarta
+        const e=SOL3.m.get(id)||{};
+        if(!Pl||!Pl.sitio){e.falla=performance.now()+20000;SOL3.m.set(id,e);continue;}
+        // si la ciudad cambió mientras se armaba (brecha, dueño, daño), se guarda igual y se vuelve a pedir
+        Object.assign(e,{clave,falla:0,P:{K:Pl.K,centro:Pl.centro,edificios:Pl.edificios||[],sitio:Pl.sitio,clave:Pl.clave}});
+        SOL3.m.set(id,e);
+        if(solidos3Clave(p)!==clave&&!SOL3.cola.includes(id))SOL3.cola.push(id);
+      }catch(err){
+        if(est===state){const e=SOL3.m.get(id)||{};e.falla=performance.now()+20000;SOL3.m.set(id,e);}
+        if(!solidos3Corre.avisa){solidos3Corre.avisa=1;console.warn('G3E: sin plano urbano, sigue con el central',err);}
+      }
+    }
+  }finally{SOL3.corre=0;}
+}
+// anticipar: ciudades del piloto donde hay combate o hacia donde marcha un ejército, sin generar todas
+function solidos3Anticipa(){
+  if(!solidos3On||!state||NET||state.camp)return;
+  let n=0;
+  for(const a of state.armies){
+    if(n>=3)break;
+    for(const id of [a.tac&&a.tac.ciudad14,a.frente,a.at===null?a.to:null]){
+      const p=id!=null&&id>=0&&id<NL&&P(id);
+      if(!p||!ciudad14(p)||!(isHuman(a.f)||isHuman(p.owner)))continue;
+      const e=SOL3.m.get(p.id);
+      if(e&&e.P&&e.clave===solidos3Clave(p))continue;
+      solidos3Pide(p);n++;
+    }
+  }
+}
+if(solidos3On)setInterval(()=>{try{solidos3Anticipa()}catch(e){}},1500);
+// Envuelve el cruce de murallas (tacMuros/limite28) con las huellas sólidas. Mismo contrato: (a, b, f) -> fracción libre del tramo,
+// con .dentro y .tramos de la muralla intactos; portones y brechas siguen siendo cosa de la muralla.
+// .solidos3: choque(a, b) sólo contra edificios; afuera(punto) corrige un destino que cae sobre un edificio.
+function solidos3Cruce(p,o,base){
+  if(!solidos3Usa(p))return base;
+  let Pl=null;
+  try{Pl=solidos3Plan(p)}catch(e){Pl=null}
+  const S=Pl?HUELLAS.solidos(Pl):[];
+  if(!S.length)return base;
+  const ox=wdx(o[0]-Pl.sitio[0]),oy=(o[1]-Pl.sitio[1])/CY,m=SOL3.margen;
+  const choque=(a,b)=>{
+    const r=HUELLAS.tramo(S,ox+a[0],oy+a[1],ox+b[0],oy+b[1],m);
+    return r.t>=1?1:Math.max(0,r.t-.04/(Math.hypot(b[0]-a[0],b[1]-a[1])||1));
+  };
+  const f=(a,b,fa)=>{let t=base?base(a,b,fa):1;if(t>0){const s=choque(a,b);if(s<t)t=s;}return t;};
+  if(base)Object.assign(f,base);
+  f.solidos3={choque,plan:Pl,
+    macizo:c=>S.some(h=>HUELLAS.dentro(h,ox+c[0],oy+c[1],m)),
+    afuera:c=>{const q=HUELLAS.afuera(S,ox+c[0],oy+c[1],m);return q&&[q[0]-ox,q[1]-oy];}};
+  return f;
+}
+// Tras el paso de una tropa: si un edificio la frenó, buscar el rodeo (el mismo A* local de rodear15, contra murallas, edificios,
+// agua y hoyos). Avanza como mucho lo que iba a avanzar, nunca salta, y si no hay rodeo se queda donde la frenó el edificio.
+function solidos3Rodeo(p,o,cruce,q,inicio,fin,O,orden){
+  const S=cruce&&cruce.solidos3;
+  if(!S)return;
+  const b=q.b,dx=fin[0]-inicio[0],dy=fin[1]-inicio[1],l=Math.hypot(dx,dy);
+  if(l<1e-6||S.choque(inicio,fin)>=1)return;
+  const huye=tacHuye(b),objetivo=O.find(e=>e.id===b[5]);
+  let meta=huye?[inicio[0]+dx*15/l,inicio[1]+dy*15/l]:Array.isArray(orden)?orden.slice(0,2):objetivo?objetivo.b.slice(0,2):fin;
+  if(!huye&&S.macizo(meta))meta=S.afuera(meta)||meta;
+  const via=rodear15(p,o,cruce,q,inicio,meta,huye,true);
+  if(!via)return;
+  const x=via[0]-inicio[0],y=via[1]-inicio[1],t=Math.min(1,l/(Math.hypot(x,y)||1)),dest=[inicio[0]+x*t,inicio[1]+y*t];
+  if(cruce(inicio,dest,q.a.f)<1)return;
+  if(q.a.f===p.owner&&cruce.dentro&&cruce.dentro(inicio)&&!cruce.dentro(dest))return; // la guarnición no sale por un rodeo
+  b[0]=dest[0];b[1]=dest[1];b[2]=Math.atan2(y,x);b[4]=0;
+  if(!huye&&Array.isArray(orden)&&!q.T.q[q.k])q.T.q[q.k]=[orden];
+}
+// Al crear la formación (puestos14), nadie arranca sobre un edificio: se corre al punto libre más cercano del mismo lado de la muralla.
+function solidos3Puestos(p,o,T,a,cruce){
+  const S=cruce&&cruce.solidos3;
+  if(!S)return;
+  for(const k in T.b){
+    const b=T.b[k];
+    if(!S.macizo(b))continue;
+    const c=S.afuera(b);
+    if(!c||wetAt(o[0]+c[0],o[1]+c[1]*TACY))continue;
+    if(cruce.dentro&&cruce.dentro(b)!==cruce.dentro(c))continue;
+    b[0]=c[0];b[1]=c[1];
+  }
 }
 function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde cada bando
   const E = [A, B].map(l => l.filter(a => LANDU.some(k => a.u[k] >= 0.5))); // la guarnición también forma;  un resto de 0,3 lanceros y 0,3 arqueros ya no forma
   if (!E[0].length || !E[1].length || !E.flat().some(a => isHuman(a.f) || a.frente!=null)) return [E[1].length ? 1 : 8, E[0].length ? 1 : 8]; // a los restos sueltos se los termina enseguida
   const plaza=ciudad14(p) && E.some(l=>l.some(a=>a.f===p.owner));
   const v = E.flat().map(tacOf).find(Boolean), o = v ? v.o : plaza ? [citySite(p).x,citySite(p).y] : (p && A[0].frente===p.id ? campoEntrada(p,A.concat(B)) : tacCampo(p,A[0])).map(n => Math.round(n * 10) / 10), norte = p && p.owner !== fa && B.some(b => b.f === p.owner) ? 1 : 0; // el dueño forma del lado de su ciudad
-  const cruce=limite28(p,o,tacMuros(p,o));
-  const G = E.map((l, s) => l.flatMap((a, i) => { const nuevo = !tacOf(a) || a.tac.o[0] !== o[0], T = nuevo ? tacPon(a, o, s === norte ? 1 : -1, i) : a.tac; if (nuevo && p && (a.frente===p.id || (mando15() && a.at===null && a.to===p.id && !a.meet))) formarEntrada(a,T); if(nuevo && plaza && (!v||v.ciudad14===p.id))puestos14(p,T,a,i,cruce); T.t = state.time; T.nw = nuevo ? 1 : 0;
+  const cruce=solidos3Cruce(p,o,limite28(p,o,tacMuros(p,o))); // G3E: sin el flag devuelve el mismo cruce de siempre
+  const G = E.map((l, s) => l.flatMap((a, i) => { const nuevo = !tacOf(a) || a.tac.o[0] !== o[0], T = nuevo ? tacPon(a, o, s === norte ? 1 : -1, i) : a.tac; if (nuevo && p && (a.frente===p.id || (mando15() && a.at===null && a.to===p.id && !a.meet))) formarEntrada(a,T); if(nuevo && plaza && (!v||v.ciudad14===p.id))puestos14(p,T,a,i,cruce); if(nuevo && cruce && cruce.solidos3)solidos3Puestos(p,o,T,a,cruce); T.t = state.time; T.nw = nuevo ? 1 : 0;
     for (const k in T.b) if (!(a.u[k] >= 0.5)) { delete T.b[k]; delete T.q[k]; if (T.m) delete T.m[k]; } if (!T.m) T.m = {};
     return LANDU.filter(k => a.u[k] >= 0.5).map(k => ({ a, k, T, b: T.b[k] || (T.b[k] = [0, (s === norte ? -1 : 1) * TAC.sep, 0, 0, 0]), d: tacDim(a, k), n: a.u[k], id: a.id + k })); }));
   // El primer paso crea la formación en el lugar de llegada, antes de
@@ -4077,22 +4230,35 @@ function tacStep(p, A, B, fa, dt) { // mueve las tropas y devuelve cuánto rinde
     } finally { // Incluye órdenes manuales, huida y separación entre filas.
       if(cruce){
         const guarda=plaza && q.T.ciudad14===p.id && q.a.f===p.owner;
+        const fin=cruce.solidos3&&q.b.slice(0,2);
         const t=guarda && cruce.dentro(inicio) && !cruce.dentro(q.b)?0:cruce(inicio,q.b,q.a.f);
         if(t<1) for(let i=0;i<2;i++) q.b[i]=inicio[i]+t*(q.b[i]-inicio[i]);
+        if(t<1 && fin && !(guarda && t===0 && !cruce.dentro(fin)))solidos3Rodeo(p,o,cruce,q,inicio,fin,O,orden); // G3E: lo frenó un edificio
       }
       if(seco && (q.b[0]!==inicio[0] || q.b[1]!==inicio[1])){
         const b=q.b,dx=b[0]-inicio[0],dy=b[1]-inicio[1],l=Math.hypot(dx,dy);
         const huye=tacHuye(b),objetivo=O.find(e=>e.id===b[5]);
         const meta=huye?[inicio[0]+dx*15/l,inicio[1]+dy*15/l]:Array.isArray(orden)?orden:objetivo?.b;
         const previo=rodeos15.get(b);
-        if(!seco15(o,inicio,b) || (meta && !b[4] && previo?.ruta.length && previo.huye===huye && state.time<previo.hasta && Math.hypot(previo.meta[0]-meta[0],previo.meta[1]-meta[1])<5)){
-          const via=meta && rodear15(p,o,cruce,q,inicio,meta,huye);
+        if(!seco15(o,inicio,b) || (!cruce?.solidos3 && meta && !b[4] && previo?.ruta.length && previo.huye===huye && state.time<previo.hasta && Math.hypot(previo.meta[0]-meta[0],previo.meta[1]-meta[1])<5)){
+          const via=meta && rodear15(p,o,cruce,q,inicio,meta,huye,!!cruce?.solidos3);
           b[0]=inicio[0];b[1]=inicio[1];b[4]=0;
           if(via){
             const x=via[0]-b[0],y=via[1]-b[1],t=Math.min(1,l/(Math.hypot(x,y)||1));
             b[0]+=x*t;b[1]+=y*t;b[2]=Math.atan2(y,x);
             if(!huye && Array.isArray(orden) && !q.T.q[q.k])q.T.q[q.k]=[orden];
           }else if(!huye && Array.isArray(orden))delete q.T.q[q.k];
+        }
+      }
+      // El render interpola entre el comienzo y el cierre del tick. Dos
+      // subpasos válidos alrededor de una esquina aún pueden cortar el
+      // edificio en esa cuerda. Con G3 conservamos el primer subpaso y
+      // aplazamos el giro al siguiente tick, sin perder la orden.
+      if(cruce?.solidos3 && inicio){
+        const origenTick=pasoTactico.get(q.b);
+        if(origenTick && cruce(origenTick,q.b,q.a.f)<1){
+          q.b[0]=inicio[0];q.b[1]=inicio[1];q.b[4]=0;
+          if(!tacHuye(q.b)&&Array.isArray(orden)&&!q.T.q[q.k])q.T.q[q.k]=[orden];
         }
       }
     }
@@ -4121,7 +4287,7 @@ function tacManda(a, v, siempre) { const T = tacOf(a); if (siempre != null) { if
 function tacModo(a, m, t) { const T = tacOf(a); if (!T) return false; if (!T.m) T.m = {}; let n = 0;
   for (const k of t ? [t] : Object.keys(T.b)) { const b = T.b[k]; if (!b || tacHuye(b)) continue; n++; const tq = T.q[k]; delete T.m[k]; if(T.puestos15 && (m==='car'||m==='lib'))delete T.puestos15[k];
     if (m === 'agu') { T.m[k] = 'agu'; delete T.q[k]; if(mando15())b[7]=0; } else if (m === 'car') { if (TAC_TIRO[k] && !TAC_JIN[k]) { delete T.q[k]; continue; } T.m[k] = 'car'; if (tq && typeof tq[0] !== 'string') delete T.q[k]; } else if (m === 'lib') delete T.q[k];
-    else if (m === 'atr') { let e = null, d = 1e9; for (const x of tacTodos()) { const V = x !== a && hostile(x.f, a.f) && tacOf(x); if (V && V.o[0] === T.o[0] && V.o[1] === T.o[1]) for (const j in V.b) { const l = Math.hypot(V.b[j][0] - b[0], V.b[j][1] - b[1]); if (l < d) { d = l; e = V.b[j]; } } } if (!e) continue; const x = b[0] - e[0], y = b[1] - e[1], l = Math.hypot(x, y) || 1; let X = b[0] + x / l * 22, Y = b[1] + y / l * 22; const R = tacR(a), g = Math.hypot(X, Y); if (g > R) { X *= R / g; Y *= R / g; } if (wetAt(T.o[0] + X, T.o[1] + Y * TACY)) continue; T.q[k] = [[X, Y]]; T.m[k] = undefined; delete T.m[k]; b[4] = 0; } }
+    else if (m === 'atr') { let e = null, d = 1e9; for (const x of tacTodos()) { const V = x !== a && hostile(x.f, a.f) && tacOf(x); if (V && V.o[0] === T.o[0] && V.o[1] === T.o[1]) for (const j in V.b) { const l = Math.hypot(V.b[j][0] - b[0], V.b[j][1] - b[1]); if (l < d) { d = l; e = V.b[j]; } } } if (!e) continue; const x = b[0] - e[0], y = b[1] - e[1], l = Math.hypot(x, y) || 1; let X = b[0] + x / l * 22, Y = b[1] + y / l * 22; const R = tacR(a), g = Math.hypot(X, Y); if (g > R) { X *= R / g; Y *= R / g; } if (piloto14 && T.ciudad14 != null) { const sol = solidos3Cruce(P(T.ciudad14), T.o, null); if (sol && sol.solidos3 && sol.solidos3.macizo([X, Y])) { const c = sol.solidos3.afuera([X, Y]); if (!c) continue; X = c[0]; Y = c[1]; } } /* G3E: el repliegue no apunta adentro de un edificio */ if (wetAt(T.o[0] + X, T.o[1] + Y * TACY)) continue; T.q[k] = [[X, Y]]; T.m[k] = undefined; delete T.m[k]; b[4] = 0; } }
   return n > 0;
 }
 function tacVa(p, A, B, fa, dt) { try { return tacStep(p, A, B, fa, dt); } catch (e) { if (!tacVa.e) { tacVa.e = 1; console.error(e); } return [1, 1]; } } // un fallo acá no puede frenar la partida
@@ -4135,6 +4301,10 @@ function tacOrden(a, t, x, y) { // el jugador manda una tropa a un lugar del cam
     const p=P(T.ciudad14);
     if(ciudad14(p)){
       const paso=tacMuros(p,T.o);
+      // G3E: un destino sobre un edificio se corre al punto libre más cercano (o se rechaza si no hay). El tramo hasta ahí sólo se
+      // compara con la muralla, como siempre: si hay un edificio en el medio, la tropa lo rodea al marchar.
+      const sol=solidos3Cruce(p,T.o,null);
+      if(sol&&sol.solidos3&&sol.solidos3.macizo([x,y])){const c=sol.solidos3.afuera([x,y]);if(!c)return false;x=c[0];y=c[1];}
       if((p.owner===a.f && !paso.dentro([x,y]))||paso(T.b[t],[x,y],a.f)<1)return false;
     }
   }
@@ -13068,7 +13238,7 @@ function setSpeed(s) { if (spTurns()) { toast(_t('Partida por turnos: el reloj a
 // vista de cerca de la ciudad: ciudad.js se baja recién la primera vez que se abre
 let CVLOAD = null;
 const EMUNDO = !/[?&]sinfusion/.test(location.search);
-function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v44-b6'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
+function cargaCiudad() { return (CVLOAD = CVLOAD || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ciudad.js?v44-g3e'; s.onload = ok; s.onerror = () => { CVLOAD = null; no(); }; document.head.appendChild(s); })); }
 function openCity(id) { cargaCiudad().then(() => { const p = P(id); if (window.MUNDO && p && MUNDO.puede(p) && isCity(p)) { MUNDO.vuela(p); } else CIUDAD.open(id); }, () => {}); } // con la ciudad viva en el mapa, la cámara baja hasta ella
 const cityBtn = () => ''; // «Ver ciudad» ya no existe: la ciudad se ve en el mapa, acercándose (Emiliano 2026-12-28)
 function renderPanel() { if (!state) return; renderSel(); renderDrawer(); tutPulse(); }
@@ -15906,7 +16076,8 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
-<script src="mundo.js?v46-b154" async></script>
+<script src="mundo.js?v46-g3e" async></script>
+<script src="huellas.js?g3e" async></script>
 <script src="ejercitos.js?v16" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>

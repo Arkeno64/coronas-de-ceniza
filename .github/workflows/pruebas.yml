@@ -56,6 +56,13 @@ jobs:
         if: steps.tam.outputs.correr == 'si'
         working-directory: pruebas
         run: G4=1 B15=1 RAPIDA=1 node jugar.cjs
+      - name: Regresión de colisiones urbanas (G3)
+        if: steps.tam.outputs.correr == 'si'
+        working-directory: pruebas
+        run: |
+          node huellas-g3.cjs
+          node solidos-g3e.cjs
+          G3E=asedio B15=1 RAPIDA=1 node jugar.cjs compu
       - name: Guardar las capturas
         if: always() && steps.tam.outputs.correr == 'si'
         uses: actions/upload-artifact@v4

@@ -208,8 +208,11 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
     A.Z = await hoja(bc, J.f[CC][n], { uno: 1, cerca: 1 }); A.B = await hoja(bc, J.f[CC][n + 1], { pre: 1, mip: 1 });
     A.T = COMUNES[su] || (COMUNES[su] = await hoja(sb, null, null, im => { const c = document.createElement('canvas'); c.width = 512; c.height = 512 * 16; const g = c.getContext('2d'); for (let i = 0; i < 16; i++) g.drawImage(im, i % 4 * 512, (i >> 2) * 512, 512, 512, 0, i * 512, 512, 512);
       const T = gl.createTexture(); gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D_ARRAY, T); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, 512, 512, 16, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(g.getImageData(0, 0, 512, 512 * 16).data.buffer)); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); c.width = c.height = 1; return T; }));
-    A.k = {}; for (const q of Object.keys(J.p)) { const [k, v, o] = q.split('.'), a = A.k[k] = A.k[k] || []; (a[v] = a[v] || [])[o] = J.p[q]; J.p[q].n = q; } return ARTE[r] = A;
+    A.k = indice(J); return ARTE[r] = A;
   }
+  function indice(J) { const k = {}; for (const q of Object.keys(J.p)) { const [n, v, o] = q.split('.'), a = k[n] = k[n] || []; (a[v] = a[v] || [])[o] = J.p[q]; J.p[q].n = q; } return k; } // pieza.variante.orientación
+  // G3 · sólo lo que hace falta para colocar (pie y alturas del JSON del reino), sin texturas ni WebGL: el plano vive sin escena
+  const JSONS = {}; function piezas(r) { if (ARTE[r]) return Promise.resolve({ J: ARTE[r].J, k: ARTE[r].k, r }); return JSONS[r] = JSONS[r] || baja(r + '.json', 'json').then(J => ({ J, k: indice(J), r })).catch(e => { delete JSONS[r]; throw e; }); }
   const hoja = (b, c, o, f) => trozo(b, c).then(async im => { const x = f ? f(im) : subeHoja(im, o); im.src = NADA; await espera(); return x; });
   function conGente(A) { return A.GV ? Promise.resolve(A) : A.pg = A.pg || (async () => { // la gente del reino y los animales
     // Nerath comparte una lámina para habitantes y fauna. No necesita animales terrestres.
@@ -343,9 +346,23 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
   }
   // cuánta gente vive (0 = pueblo chico, 1 = gran capital): con eso la ciudad ocupa más terreno y tiene más casas, más altas
   const poblada = p => clamp(((p.pop || 0) - 5) / 23, 0, 1);
+  // G3 · plano de la ciudad: copia plana (JSON) de lo que armar ya decidió, sin cámara, LOD ni escena. Contrato en pruebas/huellas-g3.md.
+  // Metros: a = derecha, b = fondo. Locales (los de citySprite): x = a/K, y = -b/K. Huella = el pie de la pieza dibujada, escalado, girado (ejes de edificio -> aP).
+  function plano(o) {
+    const { K, kp, PAL, E, A } = o, r3 = v => Math.round(v * 1e3) / 1e3, pM = q => [r3(q[0]), r3(q[1])], pL = q => [r3(q[0] / K), r3(-q[1] / K)];
+    const caja = (ax, ay, pie, k) => [[pie[0], pie[2]], [pie[1], pie[2]], [pie[1], pie[3]], [pie[0], pie[3]]].map(([x, y]) => aP(ax + x * k, ay + y * k)); // ancla en ejes + pie·k -> metros
+    const huella = (k, pieza, a, b, esc, extra) => { const [ax, ay] = aM(a, b), M = caja(ax, ay, pieza.pie, esc); return Object.assign({ k, pieza: pieza.n, pie: pieza.pie.slice(), esc, ancla: pM([a, b]), M: M.map(pM), L: M.map(pL) }, extra); };
+    let centro = null;
+    if (o.cap) centro = huella('palacio', A.k.palacio[0][0], PAL[0], PAL[1], kp, { reserva: [[-o.G, -o.G], [o.G, -o.G], [o.G, o.G], [-o.G, o.G]].map(q => { const e = aP(...q); return pM([PAL[0] + e[0], PAL[1] + e[1]]); }), darsena: o.dar ? o.DARS.map(pM) : null });
+    else if (!o.campo) { const vs = A.k.villa, v = (o.centro || 0) % vs.length; centro = huella('villa', vs[v][0], 0, 0, 1, { variante: v, reserva: [[-15, -14], [15, -14], [15, 14], [-15, 14]].map(q => pM(aP(...q))) }); }
+    const edificios = E.map(e => { const esc = e.esc || 1, [a, b] = aP(e.x - e.cx, e.y - e.cy); return huella(e.k, e.q, a, b, esc, { m: e.m ? { k: e.m.k, x: e.m.x, y: e.m.y } : null, fuera: !!e.fuera, item: [e.x, e.y, e.hx, e.hy].map(r3) }); });
+    const lineas = L => L.map(P => P.map(pM));
+    return { v: 1, reino: o.arte, K, kp, Rm: o.Rm, gen: o.gen, capital: !!o.cap, campo: !!o.campo, PAL: pM(PAL), rango: o.rango.map(r3), centro, edificios, calles: lineas(o.calles), caminos: lineas(o.cam), puertas: o.puertas.map(pM), muro: o.muro.map(pM) };
+  }
   async function armar(p, r, C) { // r = plano del mapa (citySprite); C = { rnd, seguir, wet }
     const gen = poblada(p), K = K0 * (1 + 0.34 * gen); // metros por unidad del mapa
-    if (!motor()) return null; const foto = !!C.seguir.foto; let A = await arte(C.arte); if (!foto) A = await gentes(await conGente(A), C.gente); if (!C.seguir()) return null;
+    // G3 · C.hueco: el mismo armado, sin WebGL ni texturas, hasta que los edificios quedan fijos; devuelve el plano (ver plano(), arriba) y no dibuja nada
+    const hueco = !!C.hueco; if (!hueco && !motor()) return null; const foto = !!C.seguir.foto; let A = hueco ? await piezas(C.arte) : await arte(C.arte); if (!foto && !hueco) A = await gentes(await conGente(A), C.gente); if (!C.seguir()) return null;
     const J = A.J, rnd = C.rnd, U = (a, b) => a + rnd() * (b - a), elige = a => a[Math.floor(rnd() * a.length)], cap = !!p.capital, dar = cap && !!REINOS[C.arte].dar, B = bVer(p), m2 = q => [q[0] * K, -q[1] * K], R0 = r.R;
     const s = { m3: 1, K, gen, clima: [p.terrain === 'nieve' ? 1 : REINOS[C.arte].nieve || 0, p.terrain === 'ceniza' ? 1 : REINOS[C.arte].ceniza || 0], p, r, R: R0, SX: R0 * 1.9, SY: R0 * 1.18, OY: -R0 * 0.06, aire: r.far ? 1.32 : 1.05, px: 50, items: [], A, fijo: [], movil: [], mastil: [], humo: [], rotos: [], gente: [], pasto: [], rutas: [] };
     const CA = C.campo || null; s.CA = CA; const PV = C.prov; s.PV = PV; if (CA) s.clima = CA.clima; if (PV) { s.SX = PV.sx; s.SY = PV.sy; s.OY = 0; } // la provincia entera: bosques y caminos salen del mapa (PV.arboles, PV.caminos)
@@ -418,6 +435,12 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
     // astilleros: en la orilla que les toca en el mapa (PV.astilleros), estén en una ciudad o en el campo; las casas que estorben se corren
     const lejos0 = r.far ? r.far.pts.map(m2) : null; if (PV && A.k.astillero && hayAgua) for (const [x, y, sup, mio] of PV.astilleros || []) { const [a0, b0] = m2([x, y]); let best = null; for (let i = -30; i <= 30; i++) for (let j = -30; j <= 30; j++) { const a = a0 + i * 3, b = b0 + j * 3, q = Math.hypot(i, j) * 3; if (q > 90 || Math.abs(a) > ga - 6 || b < gb0 + 6 || b > gb1 - 6) continue; const u = lee(dw, a, b); if (u < 7 || u > 15 || lee(dm, a, b) < 13) continue; const v = q + Math.abs(u - 10.5) * 1.5 + 2 * Math.max(0, 11 - lee(dk, a, b)) + 3 * alt(a, b) + (lejos0 && lejos0.some(q => (q[0] - a) ** 2 + (q[1] - b) ** 2 < 170) ? 60 : 0); if (!best || v < best[2]) best = [a, b, v]; } if (!best) continue;
       const e = nuevo('astillero', best[0], best[1], { k: 'astillero' }); cajas([e]); e.fuera = true; e.esc = sup ? 1.55 : 1.2; e.hx *= e.esc; e.hy *= e.esc; for (let i = E.length - 1; i >= 0; i--) if (Math.abs(E[i].x - e.x) < E[i].hx + e.hx && Math.abs(E[i].y - e.y) < E[i].hy + e.hy) E.splice(i, 1); if (!mio) e.m = { k: 'astillero', x, y }; E.push(e); }
+    // G3 · desde acá los edificios no se mueven: lo que sigue dibuja, siembra y planta. El plano sale de este punto, igual en la escena y en el modo hueco
+    // No copiar datos del plano en cada escena de mapa normal.
+    if (hueco || C.qaPlano) {
+      const PL = plano({ K, gen, kp, Rm, cap, campo: !!CA, PAL, G, dar, DARS, E, calles, cam, puertas, muro, A, centro: C.centro, arte: C.arte, rango: [ga, gb0, gb1] });
+      if (hueco) return PL; s.plano = PL;
+    }
     // --- lista de piezas a dibujar
     const dF = r.far ? await medirDistancia(mascara(() => linea([...r.far.pts, r.far.pts[0]].map(m2), 0.8)), w, h, d) : null, lejos = (a, b, m) => (!dF || lee(dF, a, b) > m) && (!dMu || lee(dMu, a, b) > Math.min(m, 5)); // la supermuralla despeja su franja sin correr lo demás
     const pon = (q, a, b, o = {}) => { if (!q) return null; if (o.verde && !lejos(a, b, o.verde)) return null; const e = { q, a, b, z: o.z || 0, k: o.k || 1, sesgo: o.sesgo || 0.35, tono: o.tono || 1, id: 0, fz: o.fz || 0, pl: o.plano || 0, mu: o.mu || 0 }; (o.movil ? s.movil : s.fijo).push(e); if (!o.sinExtra) { for (const m of q.mastil || []) { const c = aP(m[0], m[1]); s.mastil.push({ a: a + c[0] * e.k, b: b + c[1] * e.k, z: e.z + m[2] * e.k, w: (m[3] || 1.4) * e.k, f: rnd() * 9 }); } for (const m of q.humo || []) if (rnd() < 0.6) { const c = aP(m[0], m[1]); s.humo.push({ a: a + c[0] * e.k, b: b + c[1] * e.k, z: e.z + m[2] * e.k, f: rnd(), e: 0.8 + rnd() * 0.5 }); } } return e; };
@@ -430,6 +453,8 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
       [[-4.5, -30.5, 0], [11, -31.5, 1], [-18, -33, 2], [31.5, -9, 3], [30, 7.5, 4], [31, 18.5, 5], [35.5, 9, 2]].forEach(([x, y, n]) => { const q = pal(x, y); pon(A.k.bote[n][0], q[0], q[1], { z: AGUA, k: kp, movil: 1 }).f = rnd() * 9; });
       if (PTE) { pon(A.k.puente[0][0], PTE[0], PTE[1]); s.puente = PTE; } }
     if (!cap && !CA) { const vs = A.k.villa, e = pon(vs[(C.centro || 0) % vs.length][0], 0, 0); item(e, { k: 'centro', x: 0, y: 0 }, null, 0, 0, 11, 9, 20); }
+    // G3: huella dura del edificio central con el mismo pie que se dibuja (huellas.js); sin azar ni cámara. Queda null si huellas.js no está cargado
+    s.huella = C.qaPlano && typeof HUELLAS !== 'undefined' && (cap || !CA) ? HUELLAS.centro({ capital: cap, campo: !!CA, arte: C.arte, pop: p.pop, outline: r.outline, centro: C.centro, pie: (cap ? A.k.palacio[0][0] : A.k.villa[(C.centro || 0) % A.k.villa.length][0]).pie }) : null;
     if (canal && salida) { const L = canal.filter(q => q[1] < salida[1] - 12 && q[1] > gb0 + 6); if (L.length > 6) { s.canal = L.map(q => [q[0] - anc(q[1]) * 0.34, q[1]]); [[0.45, 7, 1], [0.8, 2, 1]].forEach(([t, n, l]) => { const q = L[Math.floor(L.length * t)]; pon(A.k.bote[n][0], q[0] + l * anc(q[1]) * 0.6, q[1], { z: -0.15, movil: 1 }).f = rnd() * 9; }); s.vela = pon(A.k.bote[8][0], ...L[0], { z: -0.15, movil: 1 }); s.vela.t = 0.35; } }
     else if (mar) { let n = 0; for (let t = 0; t < 900 && n < (foto ? 0 : CA ? 2 : 7); t++) { const a = U(-ga * 0.9, ga * 0.9), b = U(gb0 * 0.85, gb1 * 0.7), q = lee(dw, a, b); if (q > -5 || lee(dm, a, b) < -Rm * 0.6 || s.movil.some(e => Math.hypot(e.a - a, e.b - b) < 17)) continue; n++; pon(A.k.bote[[0, 1, 4, 6, 8, 7, 3][n - 1]][0], a, b, { z: lee(dm, a, b) < 5 ? AGUA : -0.15, movil: 1 }).f = rnd() * 9; } }
     // --- murallas
@@ -854,5 +879,7 @@ vec4 fin=vec4(k,1.);o=vec4(fin.rgb*al,al);}`;
     const K = s.K, a = x * K, yy = -y * K; let best = null, bb = 1e9; for (const it of s.items) for (let z = it.z; z >= 0; z -= 0.7) { const [u, v] = aM(a, (yy - z * CE) / SE); if (Math.abs(u - it.x) <= it.hx && Math.abs(v - it.y) <= it.hy) { const b = (it.y - it.x) * H2; if (b < bb) { bb = b; best = it; } break; } } return best;
   }
   function soltar(s) { if (!s || !gl) return; for (const t of [s.M1, s.M2, s.M3, s.Sm]) gl.deleteTexture(t); if (s.ib) gl.deleteBuffer(s.ib); for (const v of [s.vf, s.vm, s.vc, s.vq, s.vr]) if (v) { gl.deleteBuffer(v.b); gl.deleteVertexArray(v.v); } const i = QS.findIndex(q => q.s === s); if (i >= 0) { QS[i].s = null; QS[i].k = ''; QS[i].T = -9; } }
-  const api = { get listo() { return !!gl; }, REINOS, adelanta, prepararArte: arte, hojaTropa, CON_TROPA, rumbo, bioma, podar, caidas: 0, armar, hereda, dibujar, paso, tocar, soltar, motor, get cv() { return cv; }, get zona() { return zona; }, prueba: 0, SE, CE, perdido: false }; return api;
+  // G3 · plano sin WebGL: mismos p, r y C que armar (rnd nuevo con la misma semilla); devuelve el plano o null si seguir() cortó
+  const planoDe = (p, r, C) => armar(p, r, Object.assign({}, C, { hueco: 1 }));
+  const api = { get listo() { return !!gl; }, REINOS, adelanta, prepararArte: arte, hojaTropa, CON_TROPA, rumbo, bioma, podar, caidas: 0, armar, plano: planoDe, hereda, dibujar, paso, tocar, soltar, motor, get cv() { return cv; }, get zona() { return zona; }, prueba: 0, SE, CE, perdido: false }; return api;
 })();

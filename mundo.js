@@ -672,6 +672,8 @@ window.MUNDO = (() => {
     },
     elegida: () => eleg, elige(id, t) { eleg = t ? { id, t } : null; needFrame = true; },
     cuadro, fondo, sin, limpia, preparaCapital, get E() { return E; }, get visto() { return visto; },
+    campo, // G3E: lo que rodea a una ciudad en el mapa (caminos, murallas, astilleros), para CIUDAD.plano sin haber abierto su escena
+
     vive: p => { const s = visto.find(s => s.pid === p.id) || (p.city || p.capital ? null : visto.find(s => s.campo && lejos(s, p.x, p.y) < 0.86)); return Math.max(s ? fuerza(s) : 0, enFoto(p)); }, lejos(v) { LEJOS = v; ENTRA = v ? 3 : 2; LLENA = v ? 3.7 : 2.8; }, lamina, previa, moviendo: () => moviendo, conFotos: lejosOn, entrada, tapado: () => !!inicio, preparando: () => inicio && !inicio.pintar && lejosOn(), ocupado: () => saca, adelanta: (f, preparar = false) => { if (LEJOS && EMUNDO && f && !(navigator.connection && navigator.connection.saveData)) cargaCiudad().then(() => CIUDAD.adelanta(f, preparar)).catch(() => { }); }, get fotos() { return FOTOS; }, // cuánto reemplaza a la ciudad pintada
     llena: cubierto, vivo: () => visto.length > 0 || !!vuelo,
     fija: () => activo() && (LIGHT !== 'soft' || !!window.CAMPOYA), sitioDe, soldados: a => { const r = R.get(a.id); return r && r.G ? r.G.filter(g => g.a === g.a).map(g => aMapa(r, g.a, g.b, dpos(a)[0])) : null; },

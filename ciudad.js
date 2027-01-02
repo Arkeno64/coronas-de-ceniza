@@ -3,7 +3,7 @@
 // tamaño (img/ciudad/*.webp, los mismos dibujos agrandados) con gente, animales, humo, banderas y sombras. Se carga recién al abrirla.
 // Coordenadas: unidades del mapa desde el centro de la ciudad; «suelo» = (x, y) sin aplastar, en pantalla y * CY.
 window.CIUDAD = (() => {
-  const TAU = Math.PI * 2, VER = 'v1', VER3 = window.M57 ? 'm57-b6' : 'v40-b6', CAP = 0.7; // CAP: el palacio se ve algo más chico que en el mapa, así no tapa los edificios; en el lugar que deja van más casas
+  const TAU = Math.PI * 2, VER = 'v1', VER3 = window.M57 ? 'm57-g3e' : 'v40-g3e', CAP = 0.7; // CAP: el palacio se ve algo más chico que en el mapa, así no tapa los edificios; en el lugar que deja van más casas
   let el, cv, ctx, S = null, cam = { x: 0, y: 0, z: 10 }, raf = 0, last = 0, T = 0, night = 0, nightTo = 0, hover = null, pid = -1, checkT = 0, intro = 0, token = 0, dirtySize = true;
   const api = { on: false, open, close, get S() { return S; }, frame, cam };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
@@ -124,9 +124,22 @@ window.CIUDAD = (() => {
     if (!isReef(p.id)) return (x, y) => wetAt(r.site.x + x, r.site.y + y * CY); const O = r.outline.map(q => [q.x === undefined ? q[0] : q.x, q.y === undefined ? q[1] : q.y]), k = 1.07, dentro = (x, y) => { let c = false; for (let i = 0, j = O.length - 1; i < O.length; j = i++) { const [a, b] = O[i], [d, e] = O[j]; if ((b > y) !== (e > y) && x < (d - a) * (y - b) / (e - b) + a) c = !c; } return c; };
     return (x, y) => !dentro(x / k, y / k);
   }
+  // lo que recibe CIUDAD3.armar para la ciudad del mapa: la escena y el plano (G3) salen de esto mismo, con un azar nuevo de la misma semilla
+  const opciones3 = (p, r, seguir, campo) => ({ rnd: mulberry32(p.id * 131 + 5), seguir, wet: mojado(p, r), arte: isReef(p.id) ? 'triton' : ESTILO(p), gente: AF(artOwner(p)), centro: (p.id * 5 + (WSEED >>> 0) % 8) % 8, prov: campo(p, r.site), rotos: m => !!(p.dmg && p.dmg[m.k === 'almacen' || m.k === 'granero' && !p.b.prod ? 'almacen' : BK[m.k]]) });
+  async function sprite3(p, seguir) { const V = { px: 6, hi: () => null, cap: 1 }; let r = null; for (let i = 0; i < 200 && !r; i++) { r = citySprite(p, V); if (!r) await new Promise(q => setTimeout(q, 50)); if (!seguir()) return null; } if (!r) return null; r.R = cityR(p) * CITY_SCALE; return r; }
+  let campoMapa = null; // el campo(p, sitio) de mundo.js, tal como lo pasa a escena
   async function escena(p, seguir, campo) {
-    const fac = isReef(p.id) ? 'triton' : ESTILO(p); if (!await motor3()) return 'no'; if (!seguir()) return null; const V = { px: 6, hi: () => null, cap: 1 }; let r = null; for (let i = 0; i < 200 && !r; i++) { r = citySprite(p, V); if (!r) await new Promise(q => setTimeout(q, 50)); if (!seguir()) return null; } if (!r) return null; r.R = cityR(p) * CITY_SCALE;
-    return CIUDAD3.armar(p, r, { rnd: mulberry32(p.id * 131 + 5), seguir, wet: mojado(p, r), arte: fac, gente: AF(artOwner(p)), centro: (p.id * 5 + (WSEED >>> 0) % 8) % 8, prov: campo(p, r.site), rotos: m => !!(p.dmg && p.dmg[m.k === 'almacen' || m.k === 'granero' && !p.b.prod ? 'almacen' : BK[m.k]]) });
+    campoMapa = campo; if (!await motor3()) return 'no'; if (!seguir()) return null; const r = await sprite3(p, seguir); if (!r) return null;
+    return CIUDAD3.armar(p, r, opciones3(p, r, seguir, campo));
+  }
+  // G3 · plano de la ciudad del mapa sin WebGL ni escena: edificios (huella = pie dibujado), palacio/villa, calles, caminos, puertas. Mismo armado que escena().
+  // campo: el de mundo.js; si falta, el último que mundo.js pasó a escena. Sin ninguno no hay plano (los caminos y la rejilla dependen de él): null.
+  const PLANOS = new Map();
+  async function plano(p, campo = campoMapa) {
+    if (!campo || !ES3[ESTILO(p)]) return null; await guion3(); const seguir = () => true, r = await sprite3(p, seguir); if (!r) return null;
+    const C = opciones3(p, r, seguir, campo), V = C.prov || {}, k = [keyOf(p), JSON.stringify([V.sx, V.sy, V.caminos, V.muros, V.astilleros])].join('|'); // el plano cambia con la ciudad y con lo que la rodea (caminos, murallas, astilleros)
+    if (PLANOS.has(k)) return PLANOS.get(k);
+    const P = await CIUDAD3.plano(p, r, C); if (P) { P.clave = k; P.sitio = [r.site.x, r.site.y]; PLANOS.set(k, P); while (PLANOS.size > 48) PLANOS.delete(PLANOS.keys().next().value); } return P;
   }
   // campo abierto entre ciudades: una provincia sin plano de ciudad (mundo.js le pasa lo que hay en el mapa)
   async function campo(p, seguir, C, due) {
@@ -549,5 +562,5 @@ window.CIUDAD = (() => {
     const p = state && P(pid); if (!p || !playing || !isCity(p)) return close(); head(p); if (busy || !S || keyOf(p) === S.key) return; busy = true; const tk = token; try { const s = await build(p, tk); if (s && tk === token) { const v = S; S = s; hover = null; OB.puestos = null; if (v && v.m3) CIUDAD3.soltar(v); if (cv3) cv3.hidden = !s.m3; dirtySize = true; bound(); taller(true); } } catch (e) { console.error(e); } busy = false;
   }
   function close() { token++; api.on = false; cancelAnimationFrame(raf); if (S && S.m3) { CIUDAD3.soltar(S); if (cv3) cv3.width = cv3.height = 1; } S = null; hover = null; busy = false; OB.ficha = null; htHide(); for (const e of OB.car.values()) e.remove(); OB.car.clear(); if (el) { el.hidden = true; cv.width = cv.height = 1; } needFrame = true; }
-  Object.assign(api, { motor3, adelanta, enMapa, enMapaToca, enMapaSobre, enMapaFuera, escena, campo, clave: p => keyOf(p), hay: p => !!ES3[ESTILO(p)] }); return api;
+  Object.assign(api, { motor3, adelanta, enMapa, enMapaToca, enMapaSobre, enMapaFuera, escena, plano, campo, clave: p => keyOf(p), hay: p => !!ES3[ESTILO(p)] }); return api;
 })();

@@ -28,7 +28,7 @@ function servidor() {
       if(process.env.CIUDAD16 && f.endsWith('/ciudad3.js'))b=b.toString().replace('for (const e of E) { const [a, b] = aP(e.x - e.cx', 's.qa16=E.map(e=>[e.k,e.x,e.y,e.hx,e.hy]);for (const e of E) { const [a, b] = aP(e.x - e.cx');
       if(process.env.BELDUN && f.endsWith('/index.html'))b=b.toString().replace('const quickSeed = () => seedWithLayout','const quickSeed = () => 3219773410 || seedWithLayout');
       if((process.env.B14||process.env.FOCAL15||process.env.B16) && f.endsWith('/index.html'))b=b.toString().replace('const quickSeed = () => seedWithLayout', 'const quickSeed = () => 1072763817 || seedWithLayout');
-      if((process.env.SAROST||process.env.B29||process.env.B28||process.env.B24||process.env.B23||process.env.B22||process.env.B12||process.env.B18||process.env.B19) && f.endsWith('/index.html'))b=b.toString().replace('const quickSeed = () => seedWithLayout','const quickSeed = () => 1072035217 || seedWithLayout');
+      if((process.env.G3E||process.env.SAROST||process.env.B29||process.env.B28||process.env.B24||process.env.B23||process.env.B22||process.env.B12||process.env.B18||process.env.B19) && f.endsWith('/index.html'))b=b.toString().replace('const quickSeed = () => seedWithLayout','const quickSeed = () => 1072035217 || seedWithLayout');
       if((process.env.B15||process.env.B24) && f.endsWith('/index.html'))b=b.toString().replace('var VALD_PRE=location.hostname==="pre.valdmora.com"','var VALD_PRE=true');
       if(process.env.PERFIL_B8==='B7' && f.endsWith('/index.html')) b=require('child_process').execFileSync('git',['show','f99b99c:index.html'],{cwd:RAIZ,maxBuffer:8000000});
       if(process.env.DETALLE && f.endsWith('/mundo.js'))b=b.toString().replace('get E() { return E; }',`get E() { return E; }, densidad:p=>cuadros.filter(q=>!q.mar&&Math.abs(wdx(q.x-p.x))<720&&Math.abs(q.y-p.y)<428).length, mem:()=>bytes, faltan:()=>{
@@ -88,7 +88,7 @@ async function jugar(nav, nombre, url) {
   let paso = '', t0 = 0;
   const pasos = {
     'abrir el menú': async () => {
-      await p.goto(url + (process.env.B24?(process.env.B24==='normal'?'/':'/?prueba='+process.env.B24):process.env.B15?'/?prueba=B15':process.env.B16?'/?logistica=B16&zona=B8':process.env.B14?'/?asedio=B14&zona=B8':process.env.B13?'/?niebla=B13&zona=B8':process.env.B8?'/?zona=B8':'/'), { timeout: 60000 });
+      await p.goto(url + (process.env.B24?(process.env.B24==='normal'?'/':'/?prueba='+process.env.B24):process.env.B15?'/?prueba=B15'+(process.env.G3E?'&solidos=G3':''):process.env.B16?'/?logistica=B16&zona=B8':process.env.B14?'/?asedio=B14&zona=B8':process.env.B13?'/?niebla=B13&zona=B8':process.env.B8?'/?zona=B8':'/'), { timeout: 60000 });
       await p.waitForSelector('#startBtn', { timeout: 60000 });
       exigir(await p.evaluate(() => !!window.ONLINE), 'no arrancó la parte online (cuentas, nube, ranking)');
       await revisar('el menú');
@@ -723,6 +723,23 @@ async function jugar(nav, nombre, url) {
         if(process.env.MURO||process.env.VICTORIA) await p.evaluate(()=>{ Math.random=mulberry32(20261222); });
         await tocar('#playBtn');
         await p.waitForFunction(()=>playing && state.tut && !document.querySelector('#genload') && document.querySelector('#overlay').hidden,null,{timeout:70000});
+        if(process.env.G3E){
+          await p.waitForFunction(()=>window.HUELLAS && window.MUNDO,{},{timeout:60000});
+          const base3=await p.evaluate(()=>JSON.stringify(state));
+          console.log(await p.evaluate(require('./solidos-chrome-g3.cjs')));
+          if(process.env.G3E==='asedio'){
+            for(const m of [false,true,'repliegue','repliegueManual']){
+              await p.evaluate(async s=>{
+                state=JSON.parse(s);state.speed=0;DISP.clear();updateFog(true);calcHops();Math.random=mulberry32(1818);
+                const c=capOfF(state.player); c.b.muro=3;c.breach=false;c.wallDmg=0;c.gar=0;
+                for(let i=0;i<80;i++){const q=solidos3Plan(c);if(q&&!q.provisional&&q.edificios.length) return;await new Promise(r=>setTimeout(r,250));}
+                throw Error('G3 no cargó plano completo');
+              },base3);
+              console.log('G3 asedio',m,await p.evaluate(require('./asedio-b14.cjs'),m));
+            }
+          }
+          if(errores.length)throw Error(errores.join(' '));break;
+        }
         if(process.env.BELDUN){console.log(await p.evaluate(require('./beldun-b32.cjs')));if(errores.length)throw Error(errores.join(' '));break;}
         if(process.env.G4){
           const r=await p.evaluate(require('./panel-g4.cjs'));
