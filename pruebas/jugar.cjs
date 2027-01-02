@@ -92,8 +92,8 @@ async function jugar(nav, nombre, url) {
       exigir(await p.evaluate(() => !!window.ONLINE), 'no arrancó la parte online (cuentas, nube, ranking)');
       await revisar('el menú');
       if(process.env.B24){
-        const etiqueta=await p.evaluate(()=>document.body.textContent.match(/PREPROD B1[01][^<\n]{0,105}/)?.[0]);
-        exigir(etiqueta && etiqueta.includes('B24')===(process.env.B24!=='B11'),'etiqueta '+etiqueta);
+        const etiqueta=await p.locator('.vver').textContent();
+        exigir(etiqueta && etiqueta.startsWith('PRE · B30 · ') && etiqueta.includes('Alternativa B11')===(process.env.B24==='B11') && !etiqueta.includes('PREPROD'),'etiqueta '+etiqueta);
         console.log(etiqueta);
       }
       if (!process.env.RAPIDA) await foto('1-menu');
@@ -902,6 +902,13 @@ async function jugar(nav, nombre, url) {
         break;
       }
       t0 = Date.now(); await pasos[paso]();
+      if(process.env.MENU30 && paso==='abrir el menú'){
+        if(!process.env.B24)exigir((await p.locator('.vver').textContent())==='v279','versión Prod cambió');
+        const casos=await p.evaluate(()=>['','?prueba=B15','?prueba=B11','?zona=B8','?asedio=B14&zona=B8','?niebla=B13','?mapa=M53','?logistica=B10','?logistica=B16'].map(s=>[s,etiquetaPre30(s)]));
+        const [normal,alias,alternativa,...modos]=casos.map(c=>c[1]);
+        exigir(normal===alias&&alternativa.endsWith('Alternativa B11')&&modos.every(x=>x.includes('Variante ')),'variantes '+JSON.stringify(casos));
+        exigir(!errores.length,'errores en menú');console.log(casos);break;
+      }
       if (errores.length) throw new Error('hubo errores');
       lineas.push(`  ✓ ${paso} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
     }
