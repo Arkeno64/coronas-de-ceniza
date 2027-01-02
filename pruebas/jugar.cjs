@@ -760,6 +760,7 @@ async function jugar(nav, nombre, url) {
           }
           if(errores.length)throw Error(errores.join(' '));break;
         }
+        if(process.env.COSTA37){console.log(JSON.stringify(await p.evaluate(require('./cabo-tororn-b37.cjs'))));if(errores.length)throw Error(errores.join(' '));break;}
         if(process.env.BELDUN){console.log(await p.evaluate(require('./beldun-b32.cjs')));if(errores.length)throw Error(errores.join(' '));break;}
         if(process.env.G4){
           const r=await p.evaluate(require('./panel-g4.cjs'));

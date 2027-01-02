@@ -3445,8 +3445,11 @@ function retreatTarget(a) {
 const retiradasParte = new WeakMap();
 // B29 · En una salida urbana la marcha espera al otro lado del anillo.
 // Usar coordenadas de mapa para que el tramo sobreviva a guardar y recargar.
+// B37: también conservar la continuidad de retirada costera del frente
+// legacy, aunque el asalto urbano G3 todavía no esté habilitado allí.
+const costa37=p=>mando15()&&!NET&&!state.camp&&p&&!p.sea&&p.coast&&!isReef(p.id)&&isCity(p)&&p.owner!=='neutral'&&p.b.muro&&!p.b.supermuro;
 function salida29(a,p,inicio,fin){
-  if(!inicio||!fin||!ciudad14(p))return null;
+  if(!inicio||!fin||!(ciudad14(p)||costa37(p)))return null;
   const s=citySite(p),o=[s.x,s.y],m=tacMuros(p,o),paso=limite28(p,o,m);
   const local=([x,y])=>[wdx(x-o[0]),(y-o[1])/CY];
   const mundo=([x,y])=>[wmod(o[0]+x),o[1]+y*CY];
@@ -3465,8 +3468,8 @@ function salida29(a,p,inicio,fin){
   // Conectar los dos lados de cada brecha y los vértices exteriores.
   for(const l of m.tramos){
     const x=l.x+l.dx/2,y=l.y+l.dy/2,r=Math.hypot(x,y)||1;
-    if(l.roto)for(const d of [-1,1])puntos.push([x+x*d/r,y+y*d/r]);
-    puntos.push([l.x*1.12,l.y*1.12]);
+    if(l.roto)for(const d of (costa37(p)?[-3,-2,-1,1,2,3,5]:[-1,1]))puntos.push([x+x*d/r,y+y*d/r]);
+    for(const escala of costa37(p)?[1.12,1.25,1.5]:[1.12])puntos.push([l.x*escala,l.y*escala]);
   }
   const cola=[0],prev=[-1];
   for(let i=0;i<cola.length;i++){
@@ -3481,6 +3484,19 @@ function salida29(a,p,inicio,fin){
         return ruta;
       }
       cola.push(k);
+    }
+  }
+  // En costa el terreno puede obligar a rodear un tramo no transitable entre
+  // la brecha y el camino. Respaldo local acotado: cada arista pasa por libre().
+  if(costa37(p)){
+    const paso=2,radio=24,ix0=Math.floor((Math.min(u[0],v[0])-radio)/paso),ix1=Math.ceil((Math.max(u[0],v[0])+radio)/paso),iy0=Math.floor((Math.min(u[1],v[1])-radio)/paso),iy1=Math.ceil((Math.max(u[1],v[1])+radio)/paso);
+    const abiertos=[],visitados=new Map(),cerrados=new Set(),dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+    const mete=(i,j,prev,g)=>{if(i<ix0||i>ix1||j<iy0||j>iy1)return;const k=i+','+j;if(cerrados.has(k)||visitados.get(k)?.g<=g)return;const pos=[i*paso,j*paso],n={i,j,k,pos,prev,g,h:g+dist(pos,v)};visitados.set(k,n);abiertos.push(n)};
+    for(let i=Math.floor(u[0]/paso)-1;i<=Math.ceil(u[0]/paso)+1;i++)for(let j=Math.floor(u[1]/paso)-1;j<=Math.ceil(u[1]/paso)+1;j++){const w=[i*paso,j*paso];if(libre(u,w))mete(i,j,null,dist(u,w))}
+    for(let intentos=0;abiertos.length&&intentos<3500;intentos++){
+      abiertos.sort((a,b)=>b.h-a.h);const n=abiertos.pop();if(cerrados.has(n.k)||visitados.get(n.k)!==n)continue;cerrados.add(n.k);
+      if(dist(n.pos,v)<=paso*3&&libre(n.pos,v)){const ruta=[fin.slice(0,2)];for(let h=n;h;h=h.prev)ruta.unshift(mundo(h.pos));ruta.unshift(inicio.slice(0,2));return ruta}
+      for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++)if(di||dj){const i=n.i+di,j=n.j+dj,w=[i*paso,j*paso];if(libre(n.pos,w))mete(i,j,n,n.g+dist(n.pos,w))}
     }
   }
   return null;
@@ -3510,7 +3526,7 @@ function retreat(a) {
   const parte = hot && !NET && a.f===state.player && state.btl?.[a.meet
     ? 'm'+Math.min(a.id,a.meet)+'-'+Math.max(a.id,a.meet) : 'p'+(a.frente ?? a.at)];
   const previas = parte ? count(a.u) : 0;
-  if(mando15() && a.at===null && a.frente!=null && a.tac?.ciudad14===a.frente){
+  if(mando15() && a.at===null && a.frente!=null && a.tac && (a.tac.ciudad14===a.frente||costa37(P(a.frente)))){
     const retorno={...a};invierte(retorno);
     const ruta=salida29(a,P(a.frente),centroVivo(a.tac,a),armyPos(retorno));
     if(!ruta)return false;
@@ -3856,7 +3872,7 @@ function tacMuros(p,o) {
     }
     return fin;
   };
-  if(ciudad14(p)){
+  if(ciudad14(p)||costa37(p)){
     paso.dentro=b=>czInPoly(ox+b[0],oy+b[1],r.outline);
     paso.tramos=lados;
   }
