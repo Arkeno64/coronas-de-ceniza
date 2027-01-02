@@ -5,6 +5,21 @@ module.exports = async (p, out) => {
   const fs = require('fs'), path = require('path');
   await p.evaluate(() => { state.speed = 0; state.opt.fog = true; state.opt.hidden = true; state.seen = {}; delete state.mapa13; updateFog(true); });
   await p.waitForFunction(() => window.NIEBLA_G2 && NIEBLA_G2.listo(), null, { timeout: 20000 });
+  // El runner Linux usa SwiftShader y el juego activa deliberadamente el modo liviano.
+  // Comprobamos que la máscara cartográfica también funciona sin fotos, y luego habilitamos
+  // la ruta gráfica existente CAMPOYA exclusivamente en esta prueba de memoria fotográfica.
+  const gpu = await p.evaluate(() => {
+    const g = NIEBLA_G2, me = state.player;
+    const vis = state.provs.find(q=>q.owner===me&&q.capital);
+    const des = state.provs.find(q=>!q.sea&&Niebla13.zona(q.id)==='unknown');
+    if(!vis || !des || g.tapa(vis.x,vis.y).desconocido>.05 || g.tapa(des.x,des.y).desconocido<.9) throw Error('G2 máscara inicial incorrecta');
+    const antes=MUNDO.conFotos(), light=LIGHT;
+    if(light==='soft') window.CAMPOYA=true;
+    needFrame=true;
+    return { light, fotosAntes: antes, fotosDespues: MUNDO.conFotos() };
+  });
+  console.log('G2 modo gráfico',JSON.stringify(gpu));
+  if(!gpu.fotosDespues) throw Error('G2 ruta fotográfica no disponible '+JSON.stringify(gpu));
   const inicioFoto = Date.now();
   const muestra = await p.evaluate(() => {
     const me = state.player, vis = state.provs.find(q => q.owner === me && q.capital);
