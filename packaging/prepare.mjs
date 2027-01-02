@@ -16,6 +16,8 @@ const FILES = ['index.html', 'i18n.js', 'ciudad.js', 'ciudad3.js', 'ejercitos.js
 
 rmSync(dest, { recursive: true, force: true });
 mkdirSync(dest, { recursive: true });
+// atlas del mapa y de las tropas (arte/mapa.*.js, arte/tropas.*.js)
+if (!FILES.includes('arte')) FILES.push('arte');
 for (const f of FILES) {
   if (!existsSync(join(root, f))) throw new Error('Falta ' + f + ' en la raíz del repo');
   cpSync(join(root, f), join(dest, f), { recursive: true });
