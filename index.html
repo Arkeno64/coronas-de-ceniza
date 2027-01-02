@@ -3100,7 +3100,7 @@ function libres(a) {
   const o = [a.at === null ? a.lib || null : null]; if (!a.fuera) return o; const L = a.path, fin = L.length ? P(L[L.length - 1]) : null; if (!fin) return o; const X = fin.x + a.fuera[1], Y = fin.y + a.fuera[2]; let c = a.at !== null ? puestoDe(a) : a.lib ? [a.lib[2], a.lib[3]] : campo0(P(a.to));
   L.forEach((id, i) => { const q = P(id); let d = [X, Y]; if (i < L.length - 1) { const vx = wdx(X - c[0]), vy = Y - c[1], l2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, (wdx(q.x - c[0]) * vx + (q.y - c[1]) * vy) / l2)), nx = c[0] + vx * t, ny = c[1] + vy * t; d = campo0(q); for (const m of [1, 0.8, 0.6, 0.4, 0.2]) { const x = q.x + wdx(nx - q.x) * m, y = q.y + (ny - q.y) * m; if (pisable(q, x, y)) { d = [x, y]; break; } } } o.push(P(a.at ?? a.to).sea && !i || q.sea ? null : [c[0], c[1], d[0], d[1]].map(v => Math.round(v * 10) / 10)); c = d; }); return o;
 }
-const campo0 = p => typeof campDe === 'function' && NEWART && !p.sea ? campDe(p) : [p.x, p.y + 15], puestoDe = a => a.esp && a.esp[0] === a.at ? [P(a.at).x + a.esp[1], P(a.at).y + a.esp[2]] : campo0(P(a.at));
+const campo0 = p => typeof campDe === 'function' && NEWART && !p.sea ? campDe(p) : [p.x, p.y + 15], puestoDe = a => a.esp && a.esp[0] === a.at ? [P(a.at).x + a.esp[1], P(a.at).y + a.esp[2]] : nodo154(P(a.at))||campo0(P(a.at));
 const pisable = (p, x, y) => { if (provAt(x, y) !== p.id || wetAt(x, y) || mtnAt(x, y)) return false; const h = hoyoDe(p); return !h || !enHoyo(h, x, y); }; // ¿se puede acampar ahí? Ni en el agua, ni en el cerro, ni dentro de la ciudad
 const invierte = a => { [a.from, a.to] = [a.to, a.from]; a.prog = 1 - a.prog; if (a.lib) a.lib = [a.lib[2], a.lib[3], a.lib[0], a.lib[1]]; };
 // Misma velocidad para la marcha y el tiempo previsto. Conservar el orden
@@ -3280,6 +3280,7 @@ function armyPos(a) {
     if (inGar(a)) return [p.x + 17 + gs.indexOf(a) * 11, p.y - 5]; // guarnecidos: un escudo sobre la ciudad
     const here = gs.length ? armiesHere(a.at).filter(b => !inGar(b)) : armiesHere(a.at), i = here.indexOf(a), n = here.length;
     if (a.esp && a.esp[0] === a.at) return [p.x + a.esp[1], p.y + a.esp[2]]; // acampó donde el jugador lo mandó, fuera del camino
+    const llegada=nodo154(p);if(llegada)return llegada.slice();
     if (n < 2 || i < 0) return [p.x, p.y + 15]; // recién llegado: la lista de este cuadro todavía no lo tiene
     const ang = -Math.PI / 2 + (i / n) * Math.PI * 2, r = 13 + n * 1.5;
     return [p.x + Math.cos(ang) * r, p.y + 15 + Math.sin(ang) * r * 0.75];
@@ -3384,6 +3385,10 @@ function stepMove(dt) {
     a.atWall = null;
     if (a.prog >= 1) {
       a.at = a.to; a.from = a.to = null; a.prog = 0; if (a.campo && a.lib) a.esp = [B.id, Math.round(wdx(a.lib[2] - B.x) * 10) / 10, Math.round((a.lib[3] - B.y) * 10) / 10]; if (!a.path.length) delete a.fuera; delete a.lib; delete a.campo; delete a.pos;
+      if(a.esp?.[0]!==B.id){
+        const pt=nodo154(B);
+        if(pt)a.esp=[B.id,wdx(pt[0]-B.x),pt[1]-B.y];
+      }
       if (!B.sea && !passable(a.f, B)) a.path = []; // ahora en paz: se queda quieto
     }
   }
@@ -3849,8 +3854,11 @@ function tacModo(a, m, t) { const T = tacOf(a); if (!T) return false; if (!T.m) 
   return n > 0;
 }
 function tacVa(p, A, B, fa, dt) { try { return tacStep(p, A, B, fa, dt); } catch (e) { if (!tacVa.e) { tacVa.e = 1; console.error(e); } return [1, 1]; } } // un fallo acá no puede frenar la partida
+function radio154(a,T){
+  return mando15() && T.prepara ? (T.radio15??Math.max(tacR(a),...Object.values(T.b).map(b=>Math.hypot(b[0],b[1])+8))) : tacR(a);
+}
 function tacOrden(a, t, x, y) { // el jugador manda una tropa a un lugar del campo o contra una tropa enemiga
-  const T = tacOf(a); if (!T || !T.b[t] || tacHuye(T.b[t]) || !isFinite(x) || !isFinite(y)) return false; const R = mando15() && T.prepara ? (T.radio15??=Math.max(tacR(a),...Object.values(T.b).map(b=>Math.hypot(b[0],b[1])+8))) : tacR(a), l = Math.hypot(x, y); if (l > R) { x *= R / l; y *= R / l; }
+  const T = tacOf(a); if (!T || !T.b[t] || tacHuye(T.b[t]) || !isFinite(x) || !isFinite(y)) return false; const R=radio154(a,T),l=Math.hypot(x,y); if(mando15()&&T.prepara)T.radio15=R; if (l > R) { x *= R / l; y *= R / l; }
   for (const e of tacTodos()) { const V = e !== a && hostile(e.f, a.f) && tacOf(e); if (V && V.o[0] === T.o[0] && V.o[1] === T.o[1]) for (const k in V.b) if (Math.hypot(V.b[k][0] - x, V.b[k][1] - y) < tacDim(e, k)[0] / 2 + 1) { T.q[t] = [e.id + k]; if(T.puestos15)delete T.puestos15[t]; T.b[t][4] = 0; if (T.m && T.m[t] === 'agu') delete T.m[t]; return true; } }
   if(piloto14 && T.ciudad14!=null){
     const p=P(T.ciudad14);
@@ -3968,6 +3976,25 @@ function formarEntrada(a,T) {
 // B8 optativo. Los desplazamientos gráficos de una formación no deciden la conquista.
 const zonaB8 = conjunto15 || new URLSearchParams(location.search).get('zona') === 'B8';
 function enDisputaB8(a) { return zonaB8 && !NET && !state.camp && a.at===null && a.to!=null && tacOf(a)?.zonaB8===a.to; }
+// Conservar el área original. Solo se corrige el destino de marcha ordinaria.
+const nodos154=new WeakMap();
+function nodo154(p){
+  if(!conjunto15||NET||state.camp||!NEWART||p.sea||isCity(p))return null;
+  const mask=mtnMask(),prev=nodos154.get(p);
+  if(prev && prev.mask===mask)return prev.pt;
+  const [x,y]=campo0(p);
+  let pt=null;
+  if(!pisable(p,x,y)){
+    const [l,t,r,b]=provBox(p.id),rx=(r-l)*.3/RS,ry=(b-t)*.3/RS;
+    let best=Infinity;
+    for(let j=-Math.floor(ry);j<=ry;j++)for(let i=-Math.floor(rx);i<=rx;i++){
+      const d=i*i+j*j;
+      if(d>=best || (i/rx)**2+(j/ry)**2>1)continue;
+      if(pisable(p,x+i,y+j)){pt=[wmod(x+i),y+j];best=d}
+    }
+  }
+  nodos154.set(p,{mask,pt});return pt;
+}
 function controlaCentro(a,p) {
   // Para una llegada por brecha, aplicar el mismo control de zona que a
   // la llegada normal al nodo urbano. El puesto interior permanece en esp.
@@ -7882,7 +7909,7 @@ function legRuta(from, to, lib) { // { pts, cum, len, g }: g es la fracción del
   if (!NEWART || from == null || to == null || from >= NL || to >= NL || !BORD.length) return null; if (LEGS.geo !== BORD) { LEGS.geo = BORD; LEGS.m.clear(); LEGS.pasos.clear(); }
   const rd = !lib && onRoad(from, to); if (rd) buildRoads(); const m = conMuro(from, to), hA = hoyoDe(P(from)), hB = hoyoDe(P(to)), key = [from, to, rd ? 1 : 0, m ? 1 : 0, hA ? hA.r | 0 : 0, hB ? hB.r | 0 : 0, lib ? lib.join() : ''].join('|'); if (LEGS.m.has(key)) return LEGS.m.get(key);
   let r = null; try {
-    const inv = !lib && from > to, A = P(inv ? to : from), B = P(inv ? from : to), hs = [hA, hB].filter(Boolean), S = lib ? [lib[0], lib[1]] : campDe(A), T = lib ? [lib[2], lib[3]] : campDe(B); T[0] = S[0] + wdx(T[0] - S[0]); const ids = [A.id, B.id], une = (a, b, i) => trazo(a, b, i, hs) || [a, b]; let pts = null;
+    const inv = !lib && from > to, A = P(inv ? to : from), B = P(inv ? from : to), hs = [hA, hB].filter(Boolean), S = lib ? [lib[0], lib[1]] : (nodo154(A)||campDe(A)).slice(), T = lib ? [lib[2], lib[3]] : (nodo154(B)||campDe(B)).slice(); T[0] = S[0] + wdx(T[0] - S[0]); const ids = [A.id, B.id], une = (a, b, i) => trazo(a, b, i, hs) || [a, b]; let pts = null;
     const g = m || rd ? pasoMuro(from, to) : null; if (g) g.x = S[0] + wdx(g[0] - S[0]);
     const R = rd && ROADS.by.get(A.id + '-' + B.id);
     if (R) { let q = R.pts.map(v => v.slice()); const sh = S[0] + wdx(q[0][0] - S[0]) - q[0][0]; for (const v of q) v[0] += sh; const fuera = v => !hs.some(h => enHoyo(h, v[0], v[1], 1.03)); let i = q.findIndex(fuera), j = q.length - 1; while (j > i && !fuera(q[j])) j--;
@@ -11856,6 +11883,10 @@ function armyAtScreen(sx, sy) {
 const placeAt = (x, y) => { const id = provAt(x, y); return id >= 0 ? id : seaAt(x, y); };
 // por qué no hay camino: una provincia hostil defendida en medio, o el mar
 const enFrente=a=>a.frente!=null;
+function ordenPeloton154(a){
+  const e=window.MUNDO?.elegida?.();
+  return conjunto15 && e?.id===a.id && tacOf(a)?.b?.[e.t];
+}
 const avisoFrente=()=>_t('En combate')+' · '+_t('Retirada');
 const ocultoRuta=p=>activo13() && zona13(p.id)!=='visible';
 function noPathWhy(a, dest) {
@@ -11887,6 +11918,7 @@ function hover(sx, sy) {
     }
     if (dest >= 0) {
       const q = P(dest);
+      if(ordenPeloton154(mineSel)){tip.hidden=true;return;}
       if(enFrente(mineSel))text=avisoFrente();
       else if(ocultoRuta(q))text=state.mapa13?.[state.player]?.[dest]?.name||_t("Niebla de guerra");
       else if (!q.sea && !passable(state.player, q)) text = `${q.name}${_t(" · en paz con ")}${F[q.owner].name}${_t(": hay que declarar la guerra")}`;
@@ -11958,6 +11990,7 @@ function sendGroup(dest, chain) {
   previewDest = -2; renderPanel();
 }
 function sendTo(army, dest, chain = false, libre = null) {
+  if(ordenPeloton154(army))return;
   if(enFrente(army)){toast(avisoFrente(),"bad");return;}
   if (!chain && mismaMarcha(army,dest,libre)) return;
   if (trapped(army)) { toast(_t('Asediados: solo pueden salir a pelear'), 'bad'); return; }
@@ -13825,7 +13858,7 @@ function showStart() {
     <nav class="mmsys">${MM_SYS.filter(([id]) => items.some(it => it[0] === id)).map(([id, l, ic]) => `<button class="mmbtn mini" id="${id}" title="${esc(items.find(it => it[0] === id)[2])}"><svg><use href="#${ic}"/></svg><b>${esc(l)}</b></button>`).join('')}<span class="mmadm" hidden><button class="mmbtn mini" id="admBtn" title="${_t('Herramientas de administración')}"><svg><use href="#i-lock"/></svg><b>Admin</b></button><span class="mmadmlist" hidden>${items.filter(it => MM_ADMIN.includes(it[0])).map(it => `<button class="mmbtn mini" id="${it[0]}" title="${esc(it[2])}"><b>${esc(it[1])}</b></button>`).join('')}</span></span>${langPicker('mmlang')}</nav>
     <p class="mmesc">${_t('¿Se ve muy chico? Tu navegador está en modo «Sitio de escritorio». Desactívalo en su menú para jugar más cómodo.')}</p>
     <p class="mmfoot">${_t('Flechas para moverte · Enter para elegir')}</p></div>
-  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? (' · PREPROD '+(pilotoLog?'B11':'B10')+(piloto13?' + B13':'')+(piloto14?' + B14':'')+(conjunto15?' + B15.3 + B16':visible16()?' + B16':'')+(window.M57?' + M57':'')+(zonaB8?' + B8':'')) : ''}</small>`;
+  <div class="mmshields">${[...BASE_FIDS.filter(f => f !== 'umbral'), 'umbral', ...PIDS].map(f => `<button class="mmsh" data-f="${f}" title="${esc(fName(f))}">${MI['sh-' + f] ? `<img class="mmshimg" src="${MI['sh-' + f]}" alt="" draggable="false">` : `<span class="shield" style="background:${rgb(f)}">${embSvg(f)}</span>`}</button>`).join('')}${_t("</div><div class=\"yfirma\"><small class=\"ycopy\">© 2026 Yumio Games</small><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"ylogo\" href=\"https://yumiodesign.com\" target=\"_blank\" rel=\"noopener\" aria-label=\"Yumio Games\">yumio<em>games</em></a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/juego/\">Sobre el juego</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/pricing\">Precios</a><s class=\"ysep\" aria-hidden=\"true\"></s><a class=\"yabout\" href=\"/terms\">Términos</a></div><small class=\"vver\" aria-label=\"Versión\">")}${typeof VALD_VER !== 'undefined' ? VALD_VER : ''}${window.VALD_PRE ? (' · PREPROD '+(pilotoLog?'B11':'B10')+(piloto13?' + B13':'')+(piloto14?' + B14':'')+(conjunto15?' + B15.4 + B16':visible16()?' + B16':'')+(window.M57?' + M57':'')+(zonaB8?' + B8':'')) : ''}</small>`;
   ov.classList.add('ovmenu'); ov.hidden = false;
   // ciudad viva de fondo (Emiliano 2026-12-28): un pueblo distinto en cada visita. Si no se puede cargar, vuelve el fondo del caballero
   const vivo = ov.querySelector('#mmVivo'); if (vivo) window.CIUDAD_VIVA.poner(vivo, { alFallar: () => { window.CIUDAD_VIVA = null; if (vivo.isConnected && document.getElementById('mainMenu')) showStart(); } });
@@ -15524,7 +15557,7 @@ window.MP = MP;
 <script src="arte/mapa.8f1b7abc.js" async fetchpriority="high"></script>
 <script>/* si la descarga de las figuras falla, se vuelve a intentar (5 s, 10 s... hasta 1 min) */function artRetry(s,n){setTimeout(()=>{const e=document.createElement('script');e.onerror=()=>artRetry(s,n+1);e.src=s.src;document.head.append(e);s.remove()},Math.min(60,5*n)*1e3)}</script>
 <script src="arte/tropas.d69b3f4b.js" async fetchpriority="low" onerror="artRetry(this,1)"></script>
-<script src="mundo.js?v45-b10" async></script>
+<script src="mundo.js?v46-b154" async></script>
 <script src="ejercitos.js?v16" async></script>
 <script src="snd.js" async fetchpriority="low"></script>
 </body></html>
